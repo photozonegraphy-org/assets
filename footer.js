@@ -1,377 +1,372 @@
 /*!
-* PhotoZone Graphy — Universal Footer
-* Drop-in:
-<script src="footer.js" defer></script>
-* The script injects the footer element, all CSS, and runtime JS automatically.
-*/
+ * PhotoZone Graphy — Universal Footer
+ * Drop-in: <script src="footer.js" defer></script>
+ * The script injects the footer element, all CSS, and runtime JS automatically.
+ */
 (function () {
-'use strict';
+  'use strict';
 
-/* ─────────────────────────────────────────────
-1. CSS
-───────────────────────────────────────────── */
-const CSS = `
+  /* ─────────────────────────────────────────────
+     1.  CSS
+  ───────────────────────────────────────────── */
+  const CSS = `
 /* === PZG Footer Reset / Scope === */
 #pzg-footer *,
 #pzg-footer *::before,
 #pzg-footer *::after {
-box-sizing: border-box;
+  box-sizing: border-box;
 }
 
-/* === Token Bridge (inherits site tokens if present, else defines own) === */
+/* === Hardcoded design tokens — isolated from the host page === */
 #pzg-footer {
---cream: var(--cream, #fdf9f4);
---cream2: var(--cream2, #f5ede0);
---white: var(--white, #ffffff);
---ink: var(--ink, #18130e);
---ink3: var(--ink3, #4d4035);
---ink4: var(--ink4, #7a6b5e);
---ink5: var(--ink5, #a8998c);
---terra: var(--terra, #c0491f);
---terra2: var(--terra2, #d4622e);
---terra-dim: var(--terra-dim, rgba(192,73,31,.1));
---terra-glow: var(--terra-glow, rgba(192,73,31,.22));
---border: var(--border, rgba(24,19,14,.09));
---sh-lg: var(--sh-lg, 0 20px 56px rgba(24,19,14,.12));
---font-body: var(--font-body, 'Nunito', system-ui, sans-serif);
---font-display:var(--font-display,'Fraunces', Georgia, serif);
---font-serif: var(--font-serif, 'Lora', Georgia, serif);
---ease-spring: var(--ease-spring, cubic-bezier(.34,1.56,.64,1));
+  --ft-bg:        #f5ede0;
+  --ft-white:     #ffffff;
+  --ft-ink:       #18130e;
+  --ft-ink3:      #4d4035;
+  --ft-ink4:      #7a6b5e;
+  --ft-ink5:      #a8998c;
+  --ft-terra:     #c0491f;
+  --ft-terra-dim: rgba(192,73,31,.1);
+  --ft-terra-glow:rgba(192,73,31,.22);
+  --ft-border:    rgba(24,19,14,.09);
+  --ft-spring:    cubic-bezier(.34,1.56,.64,1);
 
-background: var(--cream2);
-border-top: 1px solid var(--border);
-padding: 64px 0 0;
-font-family: var(--font-body);
-color: var(--ink);
+  background: #f5ede0;
+  border-top: 1px solid rgba(24,19,14,.09);
+  padding: 64px 0 0;
+  font-family: 'Nunito', system-ui, sans-serif;
+  color: #18130e;
 }
 
 /* Wrapper */
 #pzg-footer .ft-wrap {
-width: 100%;
-max-width: 1160px;
-margin: 0 auto;
-padding: 0 clamp(16px, 4vw, 48px);
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 4vw, 48px);
 }
 
 /* ── Top grid ── */
 #pzg-footer .ft-grid {
-display: grid;
-grid-template-columns: 1.8fr 1fr 1fr 1.3fr;
-gap: clamp(24px, 4vw, 56px);
-padding-bottom: 48px;
-border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1.8fr 1fr 1fr 1.3fr;
+  gap: clamp(24px, 4vw, 56px);
+  padding-bottom: 48px;
+  border-bottom: 1px solid var(--ft-border);
 }
 
 /* Brand column */
 #pzg-footer .ft-brand-row {
-display: flex;
-align-items: center;
-gap: 10px;
-margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 #pzg-footer .ft-logo-img {
-height: 36px;
-width: auto;
-display: block;
-/* keep the transparent PNG looking clean on the parchment bg */
-filter: none;
+  height: 36px;
+  width: auto;
+  display: block;
+  /* keep the transparent PNG looking clean on the parchment bg */
+  filter: none;
 }
 
 #pzg-footer .ft-brand-desc {
-font-family: var(--font-serif);
-font-size: .81rem;
-color: var(--ink4);
-line-height: 1.85;
-margin-bottom: 20px;
-max-width: 270px;
+  font-family: 'Lora', Georgia, serif;
+  font-size: .81rem;
+  color: var(--ft-ink4);
+  line-height: 1.85;
+  margin-bottom: 20px;
+  max-width: 270px;
 }
 
 /* Socials */
 #pzg-footer .ft-socials {
-display: flex;
-flex-wrap: wrap;
-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 #pzg-footer .ft-social {
-width: 36px;
-height: 36px;
-border-radius: 9px;
-background: var(--white);
-border: 1px solid var(--border);
-display: flex;
-align-items: center;
-justify-content: center;
-color: var(--ink4);
-font-size: .84rem;
-text-decoration: none;
-transition: background .26s var(--ease-spring),
-border-color .26s,
-color .26s,
-transform .26s var(--ease-spring),
-box-shadow .26s;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--ft-white);
+  border: 1px solid var(--ft-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ft-ink4);
+  font-size: .84rem;
+  text-decoration: none;
+  transition: background .26s var(--ft-spring),
+              border-color .26s,
+              color .26s,
+              transform .26s var(--ft-spring),
+              box-shadow .26s;
 }
 
 #pzg-footer .ft-social:hover {
-background: var(--terra);
-border-color: var(--terra);
-color: #fff;
-transform: translateY(-4px);
-box-shadow: 0 7px 18px var(--terra-glow);
+  background: var(--ft-terra);
+  border-color: var(--ft-terra);
+  color: #fff;
+  transform: translateY(-4px);
+  box-shadow: 0 7px 18px var(--ft-terra-glow);
 }
 
 /* Column titles */
 #pzg-footer .ft-col-title {
-font-size: .64rem;
-font-weight: 800;
-letter-spacing: .2em;
-text-transform: uppercase;
-color: var(--ink3);
-margin-bottom: 16px;
-display: flex;
-align-items: center;
-gap: 8px;
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ft-ink3);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 #pzg-footer .ft-col-title::after {
-content: '';
-flex: 1;
-height: 1px;
-background: var(--border);
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ft-border);
 }
 
 /* Links */
 #pzg-footer .ft-links {
-display: flex;
-flex-direction: column;
-gap: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
 }
 
 #pzg-footer .ft-links a {
-font-size: .81rem;
-font-weight: 600;
-color: var(--ink4);
-display: flex;
-align-items: center;
-gap: 7px;
-padding: 2px 0;
-text-decoration: none;
-transition: color .2s;
+  font-size: .81rem;
+  font-weight: 600;
+  color: var(--ft-ink4);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+  text-decoration: none;
+  transition: color .2s;
 }
 
 #pzg-footer .ft-links a i {
-font-size: .55rem;
-color: var(--ink5);
-transition: color .2s, transform .2s;
+  font-size: .55rem;
+  color: var(--ft-ink5);
+  transition: color .2s, transform .2s;
 }
 
-#pzg-footer .ft-links a:hover { color: var(--terra); }
-#pzg-footer .ft-links a:hover i { color: var(--terra); transform: translateX(3px); }
+#pzg-footer .ft-links a:hover { color: var(--ft-terra); }
+#pzg-footer .ft-links a:hover i { color: var(--ft-terra); transform: translateX(3px); }
 
 /* Contacts */
 #pzg-footer .ft-contacts {
-display: flex;
-flex-direction: column;
-gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 #pzg-footer .ft-contact {
-display: flex;
-align-items: flex-start;
-gap: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 #pzg-footer .ft-c-icon {
-width: 32px;
-height: 32px;
-border-radius: 8px;
-flex-shrink: 0;
-background: var(--white);
-border: 1px solid var(--border);
-display: flex;
-align-items: center;
-justify-content: center;
-color: var(--terra);
-font-size: .72rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: var(--ft-white);
+  border: 1px solid var(--ft-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ft-terra);
+  font-size: .72rem;
 }
 
 #pzg-footer .ft-c-text {
-font-size: .78rem;
-color: var(--ink4);
-line-height: 1.6;
+  font-size: .78rem;
+  color: var(--ft-ink4);
+  line-height: 1.6;
 }
 
 #pzg-footer .ft-c-text strong {
-display: block;
-font-size: .6rem;
-font-weight: 800;
-letter-spacing: .12em;
-text-transform: uppercase;
-color: var(--ink5);
-margin-bottom: 1px;
+  display: block;
+  font-size: .6rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ft-ink5);
+  margin-bottom: 1px;
 }
 
 /* ── Bottom bar ── */
 #pzg-footer .ft-bottom {
-display: flex;
-align-items: center;
-justify-content: space-between;
-flex-wrap: wrap;
-gap: 12px;
-padding: 20px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px 0;
 }
 
 #pzg-footer .ft-copy {
-font-size: .73rem;
-font-weight: 500;
-color: var(--ink5);
-display: flex;
-align-items: center;
-gap: 5px;
-flex-wrap: wrap;
+  font-size: .73rem;
+  font-weight: 500;
+  color: var(--ft-ink5);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
 }
 
 #pzg-footer .ft-copy strong {
-color: var(--ink3);
-font-weight: 700;
+  color: var(--ft-ink3);
+  font-weight: 700;
 }
 
 #pzg-footer .ft-badge {
-display: inline-flex;
-align-items: center;
-gap: 6px;
-padding: 5px 12px;
-border-radius: 999px;
-background: var(--terra-dim);
-border: 1px solid rgba(192,73,31,.18);
-font-size: .65rem;
-font-weight: 800;
-color: var(--terra);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--ft-terra-dim);
+  border: 1px solid rgba(192,73,31,.18);
+  font-size: .65rem;
+  font-weight: 800;
+  color: var(--ft-terra);
 }
 
 #pzg-footer .ft-legal {
-display: flex;
-gap: 14px;
-flex-wrap: wrap;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
 #pzg-footer .ft-legal a {
-font-size: .71rem;
-font-weight: 600;
-color: var(--ink5);
-text-decoration: none;
-transition: color .2s;
+  font-size: .71rem;
+  font-weight: 600;
+  color: var(--ft-ink5);
+  text-decoration: none;
+  transition: color .2s;
 }
 
-#pzg-footer .ft-legal a:hover { color: var(--terra); }
+#pzg-footer .ft-legal a:hover { color: var(--ft-terra); }
 
 /* ════════════════════════════════════════════
-TABLET ≤ 1100 px
+   TABLET  ≤ 1100 px
 ════════════════════════════════════════════ */
 @media (max-width: 1100px) {
-#pzg-footer .ft-grid {
-grid-template-columns: 1fr 1fr;
-gap: 32px;
-}
+  #pzg-footer .ft-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px 40px;
+  }
 }
 
 /* ════════════════════════════════════════════
-MOBILE ≤ 640 px
+   MOBILE  ≤ 640 px
 ════════════════════════════════════════════ */
 @media (max-width: 640px) {
-#pzg-footer {
-padding-top: 44px;
-}
+  #pzg-footer {
+    padding-top: 36px;
+  }
 
-#pzg-footer .ft-grid {
-grid-template-columns: 1fr;
-gap: 0;
-padding-bottom: 0;
-border-bottom: none;
-}
+  /* Single column, each section separated by a hairline */
+  #pzg-footer .ft-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
 
-/* Each column gets a subtle divider instead of the grid gap */
-#pzg-footer .ft-col {
-padding: 20px 0;
-border-bottom: 1px solid var(--border);
-}
+  #pzg-footer .ft-col {
+    padding: 18px 0;
+    border-bottom: 1px solid rgba(24,19,14,.07);
+  }
+  #pzg-footer .ft-col:last-child { border-bottom: none; }
 
-#pzg-footer .ft-col:last-child {
-border-bottom: none;
-}
+  /* Logo stays its natural size */
+  #pzg-footer .ft-logo-img { height: 28px; }
 
-/* Brand row on mobile */
-#pzg-footer .ft-logo-img {
-height: 30px;
-}
+  /* Brand desc full width */
+  #pzg-footer .ft-brand-desc {
+    max-width: 100%;
+    font-size: .79rem;
+    margin-bottom: 14px;
+  }
 
-#pzg-footer .ft-brand-desc {
-max-width: 100%;
-}
+  /* Social row — keep compact, aligned left */
+  #pzg-footer .ft-socials { gap: 7px; }
+  #pzg-footer .ft-social { width: 34px; height: 34px; font-size: .8rem; }
 
-/* Social icons – multi per row already, keep compact */
-#pzg-footer .ft-socials {
-gap: 7px;
-}
+  /* Column title */
+  #pzg-footer .ft-col-title { margin-bottom: 12px; }
 
-/* Links: 2-column grid so the list stays compact */
-#pzg-footer .ft-links {
-display: grid;
-grid-template-columns: 1fr 1fr;
-gap: 8px 16px;
-}
+  /* Links — 2-col grid, tighter */
+  #pzg-footer .ft-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+  }
+  #pzg-footer .ft-links a {
+    font-size: .78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-/* Contacts: 2-column grid */
-#pzg-footer .ft-contacts {
-display: grid;
-grid-template-columns: 1fr 1fr;
-gap: 10px;
-}
+  /* Contacts — stack vertically, cleaner on narrow screens */
+  #pzg-footer .ft-contacts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #pzg-footer .ft-contact { align-items: center; }
+  #pzg-footer .ft-c-icon { width: 30px; height: 30px; font-size: .68rem; flex-shrink: 0; }
+  #pzg-footer .ft-c-text { font-size: .75rem; }
 
-/* Bottom bar stacks but stays tidy */
-#pzg-footer .ft-bottom {
-flex-direction: column;
-align-items: center;
-text-align: center;
-gap: 10px;
-padding: 18px 0 10px;
-}
-
-#pzg-footer .ft-legal {
-justify-content: center;
-}
-
-#pzg-footer .ft-copy {
-justify-content: center;
-}
+  /* Bottom bar — centred, compact */
+  #pzg-footer .ft-bottom {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    padding: 16px 0 8px;
+  }
+  #pzg-footer .ft-copy { justify-content: center; font-size: .7rem; }
+  #pzg-footer .ft-legal { justify-content: center; gap: 12px; }
+  #pzg-footer .ft-badge { font-size: .63rem; padding: 4px 10px; }
 }
 
 /* ════════════════════════════════════════════
-VERY SMALL ≤ 380 px
+   VERY SMALL  ≤ 380 px
 ════════════════════════════════════════════ */
 @media (max-width: 380px) {
-#pzg-footer .ft-links {
-grid-template-columns: 1fr;
-}
-
-#pzg-footer .ft-contacts {
-grid-template-columns: 1fr;
-}
+  #pzg-footer .ft-links { grid-template-columns: 1fr; }
 }
 `;
 
-/* ─────────────────────────────────────────────
-2. HTML
-───────────────────────────────────────────── */
-const HTML = `
+  /* ─────────────────────────────────────────────
+     2.  HTML
+  ───────────────────────────────────────────── */
+  const HTML = `
 <div class="ft-wrap">
   <div class="ft-grid">
 
     <!-- Brand -->
     <div class="ft-col">
       <div class="ft-brand-row">
-        <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png" alt="PhotoZone Graphy" />
+        <img
+          class="ft-logo-img"
+          src="https://img.photozonegraphy.com/assets/dark_logo.png"
+          alt="PhotoZone Graphy"
+        />
       </div>
       <p class="ft-brand-desc">
         An international photography platform inspiring young
@@ -379,20 +374,16 @@ const HTML = `
         and artistic recognition.
       </p>
       <div class="ft-socials">
-        <a href="https://www.facebook.com/profile.php?id=61571419907842" class="ft-social" title="Facebook"
-          rel="noopener noreferrer" target="_blank">
+        <a href="https://www.facebook.com/profile.php?id=61571419907842" class="ft-social" title="Facebook" rel="noopener noreferrer" target="_blank">
           <i class="fab fa-facebook-f"></i>
         </a>
-        <a href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram"
-          rel="noopener noreferrer" target="_blank">
+        <a href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram" rel="noopener noreferrer" target="_blank">
           <i class="fab fa-instagram"></i>
         </a>
-        <a href="https://www.youtube.com/@PhotoZoneGraphy" class="ft-social" title="YouTube" rel="noopener noreferrer"
-          target="_blank">
+        <a href="https://www.youtube.com/@PhotoZoneGraphy" class="ft-social" title="YouTube" rel="noopener noreferrer" target="_blank">
           <i class="fab fa-youtube"></i>
         </a>
-        <a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social" title="LinkedIn"
-          rel="noopener noreferrer" target="_blank">
+        <a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social" title="LinkedIn" rel="noopener noreferrer" target="_blank">
           <i class="fab fa-linkedin-in"></i>
         </a>
       </div>
@@ -473,60 +464,60 @@ const HTML = `
 </div><!-- /.ft-wrap -->
 `;
 
-/* ─────────────────────────────────────────────
-3. Inject CSS
-───────────────────────────────────────────── */
-function injectCSS() {
-if (document.getElementById('pzg-footer-css')) return;
-const style = document.createElement('style');
-style.id = 'pzg-footer-css';
-style.textContent = CSS;
-document.head.appendChild(style);
-}
+  /* ─────────────────────────────────────────────
+     3.  Inject CSS
+  ───────────────────────────────────────────── */
+  function injectCSS() {
+    if (document.getElementById('pzg-footer-css')) return;
+    const style = document.createElement('style');
+    style.id = 'pzg-footer-css';
+    style.textContent = CSS;
+    document.head.appendChild(style);
+  }
 
-/* ─────────────────────────────────────────────
-4. Inject Font Awesome (if not already on page)
-───────────────────────────────────────────── */
-function injectFontAwesome() {
-if (document.querySelector('link[href*="font-awesome"]')) return;
-const link = document.createElement('link');
-link.rel = 'stylesheet';
-link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
-document.head.appendChild(link);
-}
+  /* ─────────────────────────────────────────────
+     4.  Inject Font Awesome (if not already on page)
+  ───────────────────────────────────────────── */
+  function injectFontAwesome() {
+    if (document.querySelector('link[href*="font-awesome"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
+    document.head.appendChild(link);
+  }
 
-/* ─────────────────────────────────────────────
-5. Build & mount footer element
-───────────────────────────────────────────── */
-function mountFooter() {
-// Avoid double-mount
-if (document.getElementById('pzg-footer')) return;
+  /* ─────────────────────────────────────────────
+     5.  Build & mount footer element
+  ───────────────────────────────────────────── */
+  function mountFooter() {
+    // Avoid double-mount
+    if (document.getElementById('pzg-footer')) return;
 
-const footer = document.createElement('footer');
-footer.id = 'pzg-footer';
-footer.setAttribute('aria-label', 'Site footer');
-footer.innerHTML = HTML;
+    const footer = document.createElement('footer');
+    footer.id = 'pzg-footer';
+    footer.setAttribute('aria-label', 'Site footer');
+    footer.innerHTML = HTML;
 
-// Dynamic year
-const yearEl = footer.querySelector('#pzg-year');
-if (yearEl) yearEl.textContent = new Date().getFullYear();
+    // Dynamic year
+    const yearEl = footer.querySelector('#pzg-year');
+    if (yearEl) yearEl.textContent = new Date().getFullYear();
 
-document.body.appendChild(footer);
-}
+    document.body.appendChild(footer);
+  }
 
-/* ─────────────────────────────────────────────
-6. Init
-───────────────────────────────────────────── */
-function init() {
-injectFontAwesome();
-injectCSS();
-mountFooter();
-}
+  /* ─────────────────────────────────────────────
+     6.  Init
+  ───────────────────────────────────────────── */
+  function init() {
+    injectFontAwesome();
+    injectCSS();
+    mountFooter();
+  }
 
-if (document.readyState === 'loading') {
-document.addEventListener('DOMContentLoaded', init);
-} else {
-init();
-}
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 
 })();
