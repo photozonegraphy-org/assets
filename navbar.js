@@ -36,7 +36,6 @@
         }
     ];
 
-    // Profile button — icon-only, add subLinks here freely
     const profileData = [
         { label: "Sign Up", icon: "fa-user-plus", href: "#signup" },
         { label: "Log In", icon: "fa-right-to-bracket", href: "#login" },
@@ -58,14 +57,8 @@
             --pz-ease: cubic-bezier(0.22, 1, 0.36, 1);
             --pz-fast: 0.18s ease;
             --pz-smooth: 0.35s var(--pz-ease);
-            /* ── NAV TRANSPARENCY ──────────────────────────────────
-               Controls how visible the navbar background is.
-               Range: 0.0 (fully invisible) → 1.0 (fully opaque)
-               Light pages use white, dark pages use black — same alpha.
-               Blur: increase for more frosted-glass effect.
-            ── */
-            --pz-nav-alpha: 0.18;   /* adjust this value */
-            --pz-nav-blur: 8px;     /* adjust this value */
+            --pz-nav-alpha: 0.18;
+            --pz-nav-blur: 8px;
         }
 
         /* ---- Base header ---- */
@@ -78,8 +71,6 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
             border-bottom: 1px solid transparent;
         }
-
-        /* Navbar background — controlled by --pz-nav-alpha and --pz-nav-blur above */
         .pz-header.theme-light {
             background: rgba(255,255,255,var(--pz-nav-alpha)) !important;
             backdrop-filter: blur(var(--pz-nav-blur));
@@ -116,15 +107,12 @@
         }
         .pz-logo-img.pz-logo-light { opacity: 1; }
         .pz-logo-img.pz-logo-dark  { opacity: 0; }
-
         .pz-header.theme-dark .pz-logo-img.pz-logo-light { opacity: 0; }
         .pz-header.theme-dark .pz-logo-img.pz-logo-dark  { opacity: 1; }
 
         /* ---- Desktop Nav ---- */
         .pz-nav-main { display: flex; align-items: center; gap: 0.25rem; height: var(--pz-h); position: relative; }
-
         .pz-nav-item { display: flex; align-items: center; height: var(--pz-h); }
-
         .pz-main-link {
             text-decoration: none;
             font-size: 0.8rem;
@@ -139,8 +127,6 @@
             transition: color var(--pz-fast);
             position: relative;
         }
-
-        /* Animated underline pip */
         .pz-main-link::after {
             content: '';
             position: absolute;
@@ -150,29 +136,32 @@
             transform: translateX(-50%);
             transition: width var(--pz-smooth);
         }
-
-        /* Light theme text */
         .pz-header.theme-light .pz-main-link { color: #111; }
         .pz-header.theme-light .pz-main-link::after { background: #111; }
         .pz-header.theme-light .pz-main-link:hover { color: #000; }
-
-        /* Dark theme text */
         .pz-header.theme-dark .pz-main-link { color: rgba(255,255,255,0.88); }
         .pz-header.theme-dark .pz-main-link::after { background: #fff; }
         .pz-header.theme-dark .pz-main-link:hover { color: #fff; }
-
-        /* Active link pip */
         .pz-nav-item.pz-open .pz-main-link::after,
         .pz-nav-item:hover .pz-main-link::after { width: 20px; }
 
+        /* ---- Profile button ---- */
+        .pz-profile-btn {
+            background: none; border: none; cursor: pointer;
+            padding: 6px 1rem; height: 100%;
+            display: flex; align-items: center;
+            transition: color var(--pz-fast);
+        }
+        .pz-header.theme-light .pz-profile-btn { color: #111; }
+        .pz-header.theme-dark  .pz-profile-btn { color: rgba(255,255,255,0.88); }
+        .pz-header.theme-light .pz-profile-btn:hover { color: #000; }
+        .pz-header.theme-dark  .pz-profile-btn:hover { color: #fff; }
 
-
-        /* ---- MEGA PANEL — single panel, all columns, right-anchored ---- */
+        /* ---- MEGA PANEL ---- */
         .pz-mega-panel {
             position: absolute;
             top: calc(var(--pz-h) + 6px);
-            right: 0;
-            left: auto;
+            right: 0; left: auto;
             display: flex;
             gap: 0;
             width: max-content;
@@ -199,8 +188,7 @@
         }
         .pz-mega-col {
             padding: 1.4rem 1.5rem;
-            min-width: 0;
-            width: max-content;
+            min-width: 0; width: max-content;
             border-right: 1px solid rgba(0,0,0,0.055);
         }
         .pz-mega-col:last-child { border-right: none; }
@@ -219,10 +207,7 @@
             transition: background var(--pz-fast), transform 0.2s var(--pz-ease);
             margin-bottom: 1px;
         }
-        .pz-mega-link:hover {
-            background: rgba(0,0,0,0.04);
-            transform: translateX(3px);
-        }
+        .pz-mega-link:hover { background: rgba(0,0,0,0.04); transform: translateX(3px); }
         .pz-mega-link svg { color: #999; transition: color var(--pz-fast); }
         .pz-mega-link:hover svg { color: #111; }
         .pz-mega-label {
@@ -231,7 +216,7 @@
         }
         .pz-mega-link:hover .pz-mega-label { color: #000; }
 
-        /* ---- Hamburger ---- */
+        /* ---- Hamburger — hidden on desktop ---- */
         .pz-hamburger {
             display: none;
             flex-direction: column;
@@ -253,46 +238,47 @@
         .pz-hamburger span:nth-child(1) { width: 22px; }
         .pz-hamburger span:nth-child(2) { width: 16px; }
         .pz-hamburger span:nth-child(3) { width: 22px; }
-
         .pz-header.theme-light .pz-hamburger span { background: #111; }
         .pz-header.theme-dark  .pz-hamburger span { background: #fff; }
-
         .pz-hamburger.pz-active span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); width: 22px; }
         .pz-hamburger.pz-active span:nth-child(2) { opacity: 0; width: 0; }
         .pz-hamburger.pz-active span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); width: 22px; }
 
-        /* ── MOBILE ─────────────────────────────────────────────── */
+        /* ---- Mobile overlay + drawer — hidden on desktop ---- */
+        .pz-mobile-overlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            z-index: 9998;
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+        .pz-mobile-overlay.pz-active { opacity: 1; pointer-events: auto; }
+
+        .pz-mobile-drawer {
+            display: none;
+            position: fixed;
+            top: 0; right: -100%;
+            width: min(300px, 84vw);
+            height: 100dvh;
+            background: #111;
+            z-index: 9999;
+            transition: right 0.4s var(--pz-ease);
+            flex-direction: column;
+            box-shadow: -20px 0 60px rgba(0,0,0,0.5);
+        }
+        .pz-mobile-drawer.pz-active { right: 0; }
+
+        /* ── MOBILE — everything enabled at ≤991px ── */
         @media (max-width: 991px) {
             .pz-hamburger { display: flex; }
             .pz-nav-main  { display: none; }
 
-            /* Backdrop */
-            .pz-mobile-overlay {
-                position: fixed; inset: 0;
-                background: rgba(0,0,0,0.5);
-                backdrop-filter: blur(6px);
-                -webkit-backdrop-filter: blur(6px);
-                z-index: 9998;
-                opacity: 0; pointer-events: none;
-                transition: opacity 0.35s ease;
-            }
-            .pz-mobile-overlay.pz-active { opacity: 1; pointer-events: auto; }
+            .pz-mobile-overlay { display: block; pointer-events: none; }
+            .pz-mobile-drawer  { display: flex; }
 
-            /* Full-height drawer from right */
-            .pz-mobile-drawer {
-                position: fixed;
-                top: 0; right: -100%;
-                width: min(300px, 84vw);
-                height: 100dvh;
-                background: #111;
-                z-index: 9999;
-                transition: right 0.4s var(--pz-ease);
-                display: flex; flex-direction: column;
-                box-shadow: -20px 0 60px rgba(0,0,0,0.5);
-            }
-            .pz-mobile-drawer.pz-active { right: 0; }
-
-            /* Top: logo + close button */
             .pz-mob-header {
                 display: flex; align-items: center; justify-content: space-between;
                 padding: 0 1.5rem;
@@ -309,15 +295,12 @@
             }
             .pz-mob-close:hover { background: rgba(255,255,255,0.15); }
 
-            /* Scrollable nav */
             .pz-mob-nav { flex: 1; overflow-y: auto; padding: 1rem 0; }
             .pz-mob-nav::-webkit-scrollbar { width: 3px; }
             .pz-mob-nav::-webkit-scrollbar-track { background: transparent; }
             .pz-mob-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
 
-            /* Section */
             .pz-mobile-section { margin: 0 0.75rem 0.25rem; border-radius: 12px; overflow: hidden; }
-
             .pz-mobile-section-title {
                 display: flex; align-items: center; justify-content: space-between;
                 padding: 0.85rem 1rem;
@@ -331,7 +314,6 @@
             .pz-mobile-section-title:hover { color: #fff; background: rgba(255,255,255,0.05); }
             .pz-mobile-section.pz-open .pz-mobile-section-title { color: #fff; }
 
-            /* Chevron SVG */
             .pz-mobile-chevron {
                 width: 18px; height: 18px;
                 display: flex; align-items: center; justify-content: center;
@@ -339,7 +321,6 @@
             }
             .pz-mobile-section.pz-open .pz-mobile-chevron { transform: rotate(180deg); }
 
-            /* Sub-links panel */
             .pz-mobile-links {
                 max-height: 0; overflow: hidden;
                 transition: max-height 0.35s var(--pz-ease);
@@ -360,7 +341,6 @@
             .pz-mobile-link:hover { color: #fff; background: rgba(255,255,255,0.06); }
             .pz-mobile-link:hover svg { opacity: 1; }
 
-            /* Footer: social icons */
             .pz-mob-footer {
                 flex-shrink: 0;
                 padding: 1rem 1.5rem;
@@ -394,7 +374,6 @@
         "fa-shield-halved": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12V11c0 4.52-3.08 8.74-7 9.93V3.18z"/></svg>`,
     };
 
-
     const profileCol = `
         <div class="pz-mega-col pz-profile-col">
             <div class="pz-mega-col-title">Account</div>
@@ -423,7 +402,16 @@
         <div class="pz-nav-item">
             <a href="#" class="pz-main-link">${item.title}</a>
         </div>
-    `).join('') + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg></button></div>` + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
+    `).join('')
+        + `<div class="pz-nav-item pz-profile-item">
+        <button class="pz-profile-btn" aria-label="Account">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+            </svg>
+        </button>
+       </div>`
+        + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
 
     const mobSections = navData.map(item => `
         <div class="pz-mobile-section">
@@ -436,7 +424,6 @@
             </div>
         </div>
     `).join('');
-
 
     const mobProfileSection = `
         <div class="pz-mobile-section">
@@ -454,10 +441,15 @@
             </div>
         </div>
     `;
+
     const mobileDrawerHTML = `
         <div class="pz-mob-header">
             <img src="${logos.dark}" alt="PhotoZone Graphy" />
-            <button class="pz-mob-close" id="pzMobClose" aria-label="Close menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+            <button class="pz-mob-close" id="pzMobClose" aria-label="Close menu">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
         </div>
         <div class="pz-mob-nav">
             ${mobSections}${mobProfileSection}
@@ -479,11 +471,9 @@
                     <img src="${logos.dark}"  alt="PhotoZone Graphy" class="pz-logo-img pz-logo-dark"  />
                 </div>
             </a>
-
             <nav class="pz-nav-main" aria-label="Main navigation">
                 ${desktopNavHTML}
             </nav>
-
             <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
                 <span></span><span></span><span></span>
             </button>
@@ -494,26 +484,19 @@
     // 4. INJECT
     // ============================================================
     const initNavbar = () => {
-        // Inject styles
         const style = document.createElement('style');
         style.textContent = css;
         document.head.appendChild(style);
 
-        // Google Font
-
-
-        // Header element
         const header = document.createElement('header');
         header.className = 'pz-header theme-light';
         header.innerHTML = headerHTML;
         document.body.prepend(header);
 
-        // Spacer so page content doesn't hide under fixed nav
         const spacer = document.createElement('div');
         spacer.style.cssText = `height: 64px; display: block;`;
         document.body.insertBefore(spacer, header.nextSibling);
 
-        // Mobile overlay + drawer
         const overlay = document.createElement('div');
         overlay.className = 'pz-mobile-overlay';
         document.body.appendChild(overlay);
@@ -524,16 +507,8 @@
         document.body.appendChild(drawer);
 
         // ============================================================
-        // 5. SECTION-AWARE COLOR DETECTION
+        // 5. THEME DETECTION
         // ============================================================
-        /**
-         * Sample a small horizontal strip at Y = navHeight/2 of the
-         * visible area to determine the luminance of what's behind the navbar.
-         * Strategy: Collect all elements whose bounding box overlaps
-         * the navbar's centre-line, read their computed background-color,
-         * blend them top-to-bottom and compute relative luminance.
-         */
-
         let currentTheme = 'light';
 
         const getLuminance = (r, g, b) => {
@@ -549,19 +524,17 @@
             const m = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
             if (!m) return null;
             const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
-            if (alpha < 0.05) return null; // nearly transparent — skip
+            if (alpha < 0.05) return null;
             return { r: +m[1], g: +m[2], b: +m[3], a: alpha };
         };
 
         const blendOnWhite = (colors) => {
-            // Composite color list (front to back) onto white
             let r = 255, g = 255, b = 255;
             for (let i = colors.length - 1; i >= 0; i--) {
                 const c = colors[i];
-                const a = c.a;
-                r = c.r * a + r * (1 - a);
-                g = c.g * a + g * (1 - a);
-                b = c.b * a + b * (1 - a);
+                r = c.r * c.a + r * (1 - c.a);
+                g = c.g * c.a + g * (1 - c.a);
+                b = c.b * c.a + b * (1 - c.a);
             }
             return { r, g, b };
         };
@@ -569,26 +542,17 @@
         const detectTheme = () => {
             const navH = parseInt(getComputedStyle(header).height) || 64;
             const sampleY = window.scrollY + navH * 0.5;
-
-            // Walk the DOM and collect elements whose bbox vertically overlaps sampleY
             const all = document.body.querySelectorAll('*');
             const colors = [];
 
             for (let el of all) {
-                // Skip the navbar itself
                 if (header.contains(el) || el === header) continue;
                 if (el === spacer || el === overlay || el === drawer) continue;
-
                 const rect = el.getBoundingClientRect();
                 const absTop = rect.top + window.scrollY;
                 const absBottom = rect.bottom + window.scrollY;
-
-                // Must straddle the sample line
                 if (absTop > sampleY || absBottom < sampleY) continue;
-
-                // Must span the full width (rough heuristic for section-level elements)
                 if (rect.width < window.innerWidth * 0.4) continue;
-
                 const bg = window.getComputedStyle(el).backgroundColor;
                 const parsed = parseColor(bg);
                 if (parsed) colors.push(parsed);
@@ -596,7 +560,6 @@
 
             let lum;
             if (colors.length === 0) {
-                // Fallback: check body
                 const bodyBg = parseColor(window.getComputedStyle(document.body).backgroundColor);
                 lum = bodyBg ? getLuminance(bodyBg.r, bodyBg.g, bodyBg.b) : 1;
             } else {
@@ -604,9 +567,7 @@
                 lum = getLuminance(blended.r, blended.g, blended.b);
             }
 
-            // Luminance threshold: >0.35 = light background, ≤0.35 = dark background
             const newTheme = lum > 0.35 ? 'light' : 'dark';
-
             if (newTheme !== currentTheme) {
                 currentTheme = newTheme;
                 header.classList.remove('theme-light', 'theme-dark');
@@ -614,41 +575,23 @@
             }
         };
 
-        // Run detection frequently but efficiently
         let ticking = false;
-        const onScroll = () => {
+        window.addEventListener('scroll', () => {
             if (!ticking) {
                 requestAnimationFrame(() => {
                     detectTheme();
-                    // Scrolled glass effect
-                    if (window.scrollY > 10) {
-                        header.classList.add('pz-scrolled');
-                    } else {
-                        header.classList.remove('pz-scrolled');
-                    }
+                    header.classList.toggle('pz-scrolled', window.scrollY > 10);
                     ticking = false;
                 });
                 ticking = true;
             }
-        };
+        }, { passive: true });
 
-        window.addEventListener('scroll', onScroll, { passive: true });
-        detectTheme(); // Initial run
-
-        // Re-detect after images / fonts load (they may affect section heights)
+        detectTheme();
         window.addEventListener('load', detectTheme);
 
-        // Mega panel is CSS :hover driven — no JS needed for desktop open/close
-
-        // Close on outside click (accessibility)
-        document.addEventListener('click', (e) => {
-            if (!header.contains(e.target)) {
-                header.querySelectorAll('.pz-nav-item').forEach(i => i.classList.remove('pz-open'));
-            }
-        });
-
         // ============================================================
-        // 7. MOBILE MENU
+        // 6. MOBILE MENU
         // ============================================================
         const hamburger = header.querySelector('.pz-hamburger');
 
@@ -675,11 +618,9 @@
 
         overlay.addEventListener('click', closeMobile);
 
-        // Close button inside drawer
         const mobCloseBtn = drawer.querySelector('#pzMobClose');
         if (mobCloseBtn) mobCloseBtn.addEventListener('click', closeMobile);
 
-        // Accordion in drawer
         const mobileSections = drawer.querySelectorAll('.pz-mobile-section');
         mobileSections.forEach(section => {
             const title = section.querySelector('.pz-mobile-section-title');
@@ -694,14 +635,13 @@
             if (window.innerWidth >= 992) closeMobile();
         });
 
-        // Close mobile on link click
         drawer.querySelectorAll('.pz-mobile-link').forEach(link => {
             link.addEventListener('click', closeMobile);
         });
     };
 
     // ============================================================
-    // 8. BOOT
+    // 7. BOOT
     // ============================================================
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initNavbar);
