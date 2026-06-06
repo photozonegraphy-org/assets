@@ -294,6 +294,10 @@
             box-shadow: 0 0 0 3px rgba(255,255,255,0.1);
         }
 
+        /* Mobile elements hidden on desktop by default */
+        .pz-mobile-overlay,
+        .pz-mobile-drawer { display: none; }
+
         /* ── MOBILE ─────────────────────────────────────────────── */
         @media (max-width: 991px) {
         .pz-hamburger { display: flex; }
@@ -302,6 +306,7 @@
 
             /* Backdrop */
             .pz-mobile-overlay {
+                display: block;
                 position: fixed; inset: 0;
                 background: rgba(0,0,0,0.5);
                 backdrop-filter: blur(6px);
@@ -314,6 +319,7 @@
 
             /* Full-height drawer from right */
             .pz-mobile-drawer {
+                display: flex;
                 position: fixed;
                 top: 0; right: -100%;
                 width: min(300px, 84vw);
