@@ -1,5 +1,4 @@
- const GALLERY = <?= $gallery_json ?>;
-    let lbIdx = 0;
+   let lbIdx = 0;
 
     const bttEl = document.getElementById('btt');
     bttEl.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
