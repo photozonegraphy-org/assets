@@ -4,42 +4,50 @@
     // 1. CONFIGURATION — Edit here freely
     // ============================================================
     const navData = [
-        { title: "Portfolio", subLinks: [
-            { label: "Weddings",    icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z\"/></svg>" },
-            { label: "Portraits",   icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>" },
-            { label: "Landscapes",  icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M14.5 2.1L22 19H2L9.5 2.1l3 6 2-4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M14.5 2.1L22 19H2L9.5 2.1l3 6 2-4z\"/></svg>" },
-            { label: "Commercial",  icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 7h-4V5c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm-10-2h4v2h-4V5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 7h-4V5c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm-10-2h4v2h-4V5z\"/></svg>" }
-        ]},
-        { title: "Gallery", subLinks: [
-            { label: "Curated Gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>" },
-            { label: "General Gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>" },
-            { label: "Upload",          icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>" }
-        ]},
-        { title: "Services", subLinks: [
-            { label: "Photography", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z\"/></svg>" },
-            { label: "Videography", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z\"/></svg>" },
-            { label: "Editing",     icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M7.5 5.6L10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zm12 9.8L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14zM22 2l-2.5 1.4L17 2l1.4 2.5L17 7l2.5-1.4L22 7l-1.4-2.5zM13.34 12.78l-9.9 9.9-1.41-1.42 9.9-9.89zm1.41-1.41l-1.41-1.41 1.41-1.41 1.42 1.41z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M7.5 5.6L10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zm12 9.8L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14zM22 2l-2.5 1.4L17 2l1.4 2.5L17 7l2.5-1.4L22 7l-1.4-2.5zM13.34 12.78l-9.9 9.9-1.41-1.42 9.9-9.89zm1.41-1.41l-1.41-1.41 1.41-1.41 1.42 1.41z\"/></svg>" },
-            { label: "Workshops",   icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z\"/></svg>" }
-        ]},
-        { title: "About", subLinks: [
-            { label: "Our Story",  icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>" },
-            { label: "The Team",   icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>" },
-            { label: "Contact Us", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>" }
-        ]}
+        {
+            title: "Portfolio", subLinks: [
+                { label: "Weddings", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z\"/></svg>" },
+                { label: "Portraits", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>" },
+                { label: "Landscapes", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M14.5 2.1L22 19H2L9.5 2.1l3 6 2-4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M14.5 2.1L22 19H2L9.5 2.1l3 6 2-4z\"/></svg>" },
+                { label: "Commercial", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 7h-4V5c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm-10-2h4v2h-4V5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 7h-4V5c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm-10-2h4v2h-4V5z\"/></svg>" }
+            ]
+        },
+        {
+            title: "Gallery", subLinks: [
+                { label: "Curated Gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>" },
+                { label: "General Gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>" },
+                { label: "Upload", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>" }
+            ]
+        },
+        {
+            title: "Services", subLinks: [
+                { label: "Photography", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z\"/></svg>" },
+                { label: "Videography", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z\"/></svg>" },
+                { label: "Editing", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M7.5 5.6L10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zm12 9.8L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14zM22 2l-2.5 1.4L17 2l1.4 2.5L17 7l2.5-1.4L22 7l-1.4-2.5zM13.34 12.78l-9.9 9.9-1.41-1.42 9.9-9.89zm1.41-1.41l-1.41-1.41 1.41-1.41 1.42 1.41z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M7.5 5.6L10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zm12 9.8L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14zM22 2l-2.5 1.4L17 2l1.4 2.5L17 7l2.5-1.4L22 7l-1.4-2.5zM13.34 12.78l-9.9 9.9-1.41-1.42 9.9-9.89zm1.41-1.41l-1.41-1.41 1.41-1.41 1.42 1.41z\"/></svg>" },
+                { label: "Workshops", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z\"/></svg>" }
+            ]
+        },
+        {
+            title: "About", subLinks: [
+                { label: "Our Story", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>" },
+                { label: "The Team", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>" },
+                { label: "Contact Us", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>" }
+            ]
+        }
     ];
 
     // Profile button — icon-only, add subLinks here freely
     const profileData = [
-        { label: "Sign Up",    icon: "fa-user-plus",   href: "#signup" },
-        { label: "Log In",     icon: "fa-right-to-bracket", href: "#login" },
-        { label: "Terms",      icon: "fa-file-lines",  href: "#terms" },
-        { label: "Privacy",    icon: "fa-shield-halved", href: "#privacy" },
+        { label: "Sign Up", icon: "fa-user-plus", href: "#signup" },
+        { label: "Log In", icon: "fa-right-to-bracket", href: "#login" },
+        { label: "Terms", icon: "fa-file-lines", href: "#terms" },
+        { label: "Privacy", icon: "fa-shield-halved", href: "#privacy" },
     ];
 
     const logos = {
-        light: "https://pub-59fb7bdcb1b041a180d5501daa37d347.r2.dev/Website%20Important%20Images/PZ_Logo.png",
-        dark:  "https://pub-59fb7bdcb1b041a180d5501daa37d347.r2.dev/Website%20Important%20Images/PhotoZone_Logo-darken.png"
-    };
+        light: "https://pub-59fb7bdcb1b041a180d5501daa37d347.r2.dev/Website%20Important%20Images/PhotoZone_Logo-darken.png",
+        dark: "https://pub-59fb7bdcb1b041a180d5501daa37d347.r2.dev/Website%20Important%20Images/PZ_Logo.png"
+    }; 
 
     // ============================================================
     // 2. CSS
@@ -225,22 +233,6 @@
 
         /* ---- Hamburger ---- */
 
-        /* ---- Profile icon button ---- */
-        .pz-profile-btn {
-            width: 32px; height: 32px;
-            border-radius: 50%;
-            border: 1.5px solid currentColor;
-            background: transparent;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer;
-            opacity: 0.75;
-            transition: opacity var(--pz-fast), background var(--pz-fast), transform var(--pz-fast);
-            padding: 0; flex-shrink: 0;
-        }
-        .pz-profile-btn:hover { opacity: 1; transform: scale(1.08); }
-        .pz-header.theme-light .pz-profile-btn { color: #111; }
-        .pz-header.theme-dark  .pz-profile-btn { color: #fff; }
-        .pz-profile-item { display: flex; align-items: center; margin-left: 0.5rem; }
         .pz-hamburger {
             display: none;
             flex-direction: column;
@@ -274,23 +266,53 @@
         @media (max-width: 991px) {
     
         /* ---- Profile icon button ---- */
-        .pz-profile-btn {
-            width: 32px; height: 32px;
-            border-radius: 50%;
-            border: 1.5px solid currentColor;
-            background: transparent;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer;
-            opacity: 0.75;
-            transition: opacity var(--pz-fast), background var(--pz-fast), transform var(--pz-fast);
-            padding: 0; flex-shrink: 0;
+        /* ── Desktop: profile button ── */
+        .pz-profile-item {
+            display: flex; align-items: center;
+            margin-left: 0.6rem; flex-shrink: 0;
         }
-        .pz-profile-btn:hover { opacity: 1; transform: scale(1.08); }
-        .pz-header.theme-light .pz-profile-btn { color: #111; }
-        .pz-header.theme-dark  .pz-profile-btn { color: #fff; }
-        .pz-profile-item { display: flex; align-items: center; margin-left: 0.5rem; }
+        .pz-profile-btn {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.12);
+            border: 1.5px solid rgba(255,255,255,0.35);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; padding: 0; flex-shrink: 0;
+            transition: background var(--pz-fast), border-color var(--pz-fast),
+                        box-shadow var(--pz-fast), transform 0.2s var(--pz-ease);
+            box-shadow: 0 0 0 0 rgba(255,255,255,0);
+        }
+        .pz-profile-btn svg { display: block; }
+        .pz-profile-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 0 3px rgba(255,255,255,0.15);
+        }
+        /* Light theme */
+        .pz-header.theme-light .pz-profile-btn {
+            background: rgba(0,0,0,0.06);
+            border-color: rgba(0,0,0,0.2);
+            color: #111;
+        }
+        .pz-header.theme-light .pz-profile-btn:hover {
+            background: rgba(0,0,0,0.1);
+            border-color: rgba(0,0,0,0.35);
+            box-shadow: 0 0 0 3px rgba(0,0,0,0.07);
+        }
+        /* Dark theme */
+        .pz-header.theme-dark .pz-profile-btn {
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.3);
+            color: #fff;
+        }
+        .pz-header.theme-dark .pz-profile-btn:hover {
+            background: rgba(255,255,255,0.18);
+            border-color: rgba(255,255,255,0.55);
+        }
+
+        /* ── Mobile: show hamburger, hide nav + profile ── */
         .pz-hamburger { display: flex; }
-            .pz-nav-main  { display: none; }
+        .pz-nav-main  { display: none; }
+        .pz-profile-item { display: none; }
 
             /* Backdrop */
             .pz-mobile-overlay {
@@ -606,7 +628,7 @@
                 if (el === spacer || el === overlay || el === drawer) continue;
 
                 const rect = el.getBoundingClientRect();
-                const absTop    = rect.top + window.scrollY;
+                const absTop = rect.top + window.scrollY;
                 const absBottom = rect.bottom + window.scrollY;
 
                 // Must straddle the sample line
