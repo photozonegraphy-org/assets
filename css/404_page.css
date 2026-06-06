@@ -33,7 +33,6 @@
       flex-direction: column;
     }
 
-    /* ── page content wrapper ── */
     .page-shell {
       flex: 1;
       display: flex;
@@ -43,7 +42,6 @@
       padding: 64px 20px 72px;
     }
 
-    /* ── decorative film-strip strip ── */
     .film-strip {
       display: flex;
       gap: 3px;
@@ -78,7 +76,6 @@
           transparent 6px);
     }
 
-    /* ── 404 number ── */
     .error-number {
       font-family: Georgia, 'Times New Roman', serif;
       font-size: clamp(100px, 24vw, 180px);
@@ -96,7 +93,6 @@
       display: none;
     }
 
-    /* ── aperture icon ── */
     .aperture {
       margin: 24px auto 20px;
       width: 42px;
@@ -110,7 +106,6 @@
       height: 100%;
     }
 
-    /* ── text block ── */
     .error-heading {
       font-family: Georgia, 'Times New Roman', serif;
       font-size: clamp(22px, 5vw, 32px);
@@ -135,7 +130,6 @@
       animation: fadeSlideDown 0.6s 0.37s ease forwards;
     }
 
-    /* ── divider ── */
     .divider-ornament {
       display: flex;
       align-items: center;
@@ -163,7 +157,6 @@
       white-space: nowrap;
     }
 
-    /* ── nav cards ── */
     .nav-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -252,7 +245,6 @@
       line-height: 1;
     }
 
-    /* ── animations ── */
     @keyframes fadeSlideDown {
       from {
         opacity: 0;
@@ -265,7 +257,6 @@
       }
     }
 
-    /* ── responsive ── */
     @media (max-width: 440px) {
       .nav-grid {
         grid-template-columns: 1fr;
