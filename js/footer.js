@@ -1,8 +1,3 @@
-/*!
- * PhotoZone Graphy — Universal Footer
- * Drop-in: <script src="footer.js" defer></script>
- * The script injects the footer element, all CSS, and runtime JS automatically.
- */
 (function () {
   'use strict';
 
