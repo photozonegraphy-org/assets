@@ -180,3 +180,90 @@ input:focus{
   .fields{grid-template-columns:1fr;gap:12px}
   .field.span2{grid-column:1}
 }
+/* ── ID field with inline button ── */
+.id-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.id-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-check {
+  flex-shrink: 0;
+  padding: 0 16px;
+  height: 40px;
+  background: transparent;
+  border: 1px solid var(--border, #ffffff22);
+  border-radius: var(--radius, 8px);
+  color: var(--text-2, #8b95a7);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s;
+  line-height: 1;
+}
+
+.btn-check:hover {
+  border-color: var(--border-hover, #ffffff33);
+  color: var(--text, #e8ecf2);
+  background: rgba(255,255,255,.04);
+}
+
+.btn-check:active {
+  background: rgba(255,255,255,.07);
+}
+
+.btn-check:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* ── Status feedback ── */
+.id-status {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  border-radius: 6px;
+  padding: 8px 11px;
+}
+
+.id-status.show { display: flex; }
+
+.id-status.checking {
+  color: var(--text-2, #8b95a7);
+  background: rgba(255,255,255,.04);
+}
+
+.id-status.available {
+  color: #3dba6f;
+  background: rgba(61,186,111,.1);
+}
+
+.id-status.duplicate {
+  color: #e05c5c;
+  background: rgba(224,92,92,.1);
+}
+
+.id-status svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.id-status .status-text strong {
+  display: block;
+  font-weight: 600;
+}
+
+.id-status .status-text span {
+  opacity: .8;
+}
