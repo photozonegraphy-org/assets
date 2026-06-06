@@ -52,9 +52,9 @@
     ];
 
     const logos = {
-        light: "https://img.photozonegraphy.com/assets/light_logo.png",
-        dark: "https://img.photozonegraphy.com/assets/dark_logo.png"
-    };
+        light: "https://img.photozonegraphy.com/assets/dark_logo.png",
+        dark: "https://img.photozonegraphy.com/assets/light_logo.png"
+    }; 
 
     const css = `
         :root {
