@@ -1,0 +1,286 @@
+ *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #f4efe9;
+      --surface: #ffffff;
+      --surface-warm: #faf7f4;
+      --border: #e2d9ce;
+      --border-light: #ede7df;
+      --accent: #b07d4a;
+      --accent-light: rgba(176, 125, 74, 0.10);
+      --text: #1e1916;
+      --text-mid: #5a4f47;
+      --text-muted: #9c8f85;
+      --radius: 12px;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── page content wrapper ── */
+    .page-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 20px 72px;
+    }
+
+    /* ── decorative film-strip strip ── */
+    .film-strip {
+      display: flex;
+      gap: 3px;
+      margin-bottom: 48px;
+      opacity: 0;
+      animation: fadeSlideDown 0.6s 0.1s ease forwards;
+    }
+
+    .film-frame {
+      width: 32px;
+      height: 22px;
+      border: 1.5px solid var(--border);
+      border-radius: 2px;
+      background: var(--surface);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .film-frame::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 1px;
+      background: var(--border-light);
+    }
+
+    .film-frame.lost::before {
+      background: repeating-linear-gradient(45deg,
+          var(--border-light) 0px,
+          var(--border-light) 3px,
+          transparent 3px,
+          transparent 6px);
+    }
+
+    /* ── 404 number ── */
+    .error-number {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(100px, 24vw, 180px);
+      font-weight: 400;
+      line-height: 0.9;
+      letter-spacing: -0.02em;
+      color: #c8b49a;
+      position: relative;
+      user-select: none;
+      opacity: 0;
+      animation: fadeSlideDown 0.65s 0.15s ease forwards;
+    }
+
+    .error-number-fill {
+      display: none;
+    }
+
+    /* ── aperture icon ── */
+    .aperture {
+      margin: 24px auto 20px;
+      width: 42px;
+      height: 42px;
+      opacity: 0;
+      animation: fadeSlideDown 0.6s 0.25s ease forwards;
+    }
+
+    .aperture svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ── text block ── */
+    .error-heading {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(22px, 5vw, 32px);
+      font-weight: 400;
+      font-style: italic;
+      color: var(--text);
+      letter-spacing: -0.01em;
+      margin-bottom: 10px;
+      opacity: 0;
+      animation: fadeSlideDown 0.6s 0.3s ease forwards;
+    }
+
+    .error-sub {
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--text-mid);
+      line-height: 1.75;
+      max-width: 380px;
+      text-align: center;
+      margin: 0 auto 44px;
+      opacity: 0;
+      animation: fadeSlideDown 0.6s 0.37s ease forwards;
+    }
+
+    /* ── divider ── */
+    .divider-ornament {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 36px;
+      opacity: 0;
+      animation: fadeSlideDown 0.6s 0.42s ease forwards;
+    }
+
+    .divider-ornament::before,
+    .divider-ornament::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+      max-width: 60px;
+    }
+
+    .divider-ornament span {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* ── nav cards ── */
+    .nav-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      max-width: 440px;
+      opacity: 0;
+      animation: fadeSlideDown 0.6s 0.48s ease forwards;
+    }
+
+    .nav-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .nav-card:hover {
+      border-color: #c8a882;
+      box-shadow: 0 4px 16px rgba(176, 125, 74, 0.10);
+      transform: translateY(-2px);
+    }
+
+    .nav-card:active {
+      transform: translateY(0);
+    }
+
+    .nav-card.wide {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #fdf9f5 0%, var(--surface) 100%);
+      border-color: #b07d4a;
+      box-shadow: 0 0 12px rgba(176, 125, 74, 0.35), 0 0 28px rgba(176, 125, 74, 0.15);
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+    }
+
+    .nav-card.wide:hover {
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(176, 125, 74, 0.55), 0 0 48px rgba(176, 125, 74, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .card-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--accent-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(176, 125, 74, 0.15);
+    }
+
+    .card-icon svg {
+      width: 15px;
+      height: 15px;
+      stroke: var(--accent);
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .card-text {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .card-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    /* ── animations ── */
+    @keyframes fadeSlideDown {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ── responsive ── */
+    @media (max-width: 440px) {
+      .nav-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .nav-card.wide {
+        grid-column: 1;
+      }
+
+      .film-strip {
+        gap: 2px;
+      }
+
+      .film-frame {
+        width: 24px;
+        height: 16px;
+      }
+    }
