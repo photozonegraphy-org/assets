@@ -1,29 +1,29 @@
- :root {
-      --white: #ffffff;
-      --off: #f5f1ea;
-      --cream: #ede8df;
-      --cream2: #e5e0d6;
-      --ink: #0d0c0a;
-      --ink2: #1e1a14;
-      --ink3: #52493c;
-      --ink4: #8a7e6e;
-      --brd: #d8d2c6;
-      --brd2: #e4dfd4;
-      --sh-sm: 0 2px 12px rgba(0, 0, 0, .05);
-      --sh-md: 0 8px 32px rgba(0, 0, 0, .09);
-      --sh-lg: 0 20px 60px rgba(0, 0, 0, .13);
-      --sh-xl: 0 32px 90px rgba(0, 0, 0, .17);
-      --acc: <?=$acc ?>;
-      --acc-rgb: <?=$acc_rgb ?>;
-      --acc-bg: rgba(<?=$acc_rgb ?>, .08);
-      --acc-bg2: rgba(<?=$acc_rgb ?>, .14);
-      --acc-br: rgba(<?=$acc_rgb ?>, .26);
-      --ease: cubic-bezier(.25, .46, .45, .94);
-      --eout: cubic-bezier(.16, 1, .3, 1);
-      --sans: 'DM Sans', system-ui, sans-serif;
-      --serif: 'Playfair Display', Georgia, serif;
-      --mono: 'DM Mono', monospace;
-    }
+:root {
+  --white: #ffffff;
+  --off: #f5f1ea;
+  --cream: #ede8df;
+  --cream2: #e5e0d6;
+  --ink: #0d0c0a;
+  --ink2: #1e1a14;
+  --ink3: #52493c;
+  --ink4: #8a7e6e;
+  --brd: #d8d2c6;
+  --brd2: #e4dfd4;
+  --sh-sm: 0 2px 12px rgba(0, 0, 0, .05);
+  --sh-md: 0 8px 32px rgba(0, 0, 0, .09);
+  --sh-lg: 0 20px 60px rgba(0, 0, 0, .13);
+  --sh-xl: 0 32px 90px rgba(0, 0, 0, .17);
+  --acc: #000000;
+  --acc-rgb: 0,0,0;
+  --acc-bg: rgba(0, 0, 0, .08);
+  --acc-bg2: rgba(0, 0, 0, .14);
+  --acc-br: rgba(0, 0, 0, .26);
+  --ease: cubic-bezier(.25, .46, .45, .94);
+  --eout: cubic-bezier(.16, 1, .3, 1);
+  --sans: 'DM Sans', system-ui, sans-serif;
+  --serif: 'Playfair Display', Georgia, serif;
+  --mono: 'DM Mono', monospace;
+}
 
     *,
     *::before,
