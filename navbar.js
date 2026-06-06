@@ -61,6 +61,13 @@
         }
 
         /* ---- Base header ---- */
+        /* Added by JS when a modal is open — drops navbar behind it */
+        .pz-header.pz-behind {
+            z-index: 0 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+
         .pz-header {
             position: fixed;
             top: 0; left: 0; width: 100%;
@@ -683,12 +690,17 @@
         // ============================================================
         const hamburger = header.querySelector('.pz-hamburger');
 
+        // Hide/show Tawk.to so it doesn't overlap the drawer
+        const tawkHide = () => { try { Tawk_API.hideWidget(); } catch(e){} };
+        const tawkShow = () => { try { Tawk_API.showWidget(); } catch(e){} };
+
         const closeMobile = () => {
             hamburger.classList.remove('pz-active');
             hamburger.setAttribute('aria-expanded', 'false');
             overlay.classList.remove('pz-active');
             drawer.classList.remove('pz-active');
             document.body.style.overflow = '';
+            tawkShow();
         };
 
         hamburger.addEventListener('click', () => {
@@ -701,6 +713,7 @@
                 overlay.classList.add('pz-active');
                 drawer.classList.add('pz-active');
                 document.body.style.overflow = 'hidden';
+                tawkHide();
             }
         });
 
@@ -734,6 +747,26 @@
     // ============================================================
     // 8. BOOT
     // ============================================================
+    // ── Global helpers for page modals ──────────────────────────
+    // Call window.pzNavHide() when opening a modal, pzNavShow() when closing
+    window.pzNavHide = () => header.classList.add('pz-behind');
+    window.pzNavShow = () => header.classList.remove('pz-behind');
+
+    // Auto-detect: watch for any element gaining a class containing 'open','modal','active'
+    // on elements with high z-index — MutationObserver approach
+    const _pzObserver = new MutationObserver(() => {
+        // Check if any modal/lightbox is open on the page
+        const modalOpen = document.querySelector(
+            '.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active'
+        );
+        if (modalOpen) {
+            header.classList.add('pz-behind');
+        } else {
+            header.classList.remove('pz-behind');
+        }
+    });
+    _pzObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initNavbar);
     } else {
