@@ -262,54 +262,40 @@
         .pz-hamburger.pz-active span:nth-child(2) { opacity: 0; width: 0; }
         .pz-hamburger.pz-active span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); width: 22px; }
 
-        /* ── MOBILE ─────────────────────────────────────────────── */
-        @media (max-width: 991px) {
-    
-        /* ---- Profile icon button ---- */
-        /* ── Desktop: profile button ── */
+        /* ── Profile button (desktop) ── */
         .pz-profile-item {
             display: flex; align-items: center;
-            margin-left: 0.6rem; flex-shrink: 0;
+            margin-left: 0.5rem; flex-shrink: 0;
         }
         .pz-profile-btn {
-            width: 34px; height: 34px;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.12);
-            border: 1.5px solid rgba(255,255,255,0.35);
+            width: 34px; height: 34px; border-radius: 50%;
+            border: 1.5px solid rgba(0,0,0,0.22);
+            background: rgba(0,0,0,0.05);
             display: flex; align-items: center; justify-content: center;
             cursor: pointer; padding: 0; flex-shrink: 0;
             transition: background var(--pz-fast), border-color var(--pz-fast),
                         box-shadow var(--pz-fast), transform 0.2s var(--pz-ease);
-            box-shadow: 0 0 0 0 rgba(255,255,255,0);
-        }
-        .pz-profile-btn svg { display: block; }
-        .pz-profile-btn:hover {
-            transform: scale(1.08);
-            box-shadow: 0 0 0 3px rgba(255,255,255,0.15);
-        }
-        /* Light theme */
-        .pz-header.theme-light .pz-profile-btn {
-            background: rgba(0,0,0,0.06);
-            border-color: rgba(0,0,0,0.2);
             color: #111;
         }
-        .pz-header.theme-light .pz-profile-btn:hover {
-            background: rgba(0,0,0,0.1);
-            border-color: rgba(0,0,0,0.35);
-            box-shadow: 0 0 0 3px rgba(0,0,0,0.07);
+        .pz-profile-btn svg { display: block; pointer-events: none; }
+        .pz-profile-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 0 3px rgba(0,0,0,0.08);
+            background: rgba(0,0,0,0.09);
         }
-        /* Dark theme */
         .pz-header.theme-dark .pz-profile-btn {
-            background: rgba(255,255,255,0.1);
             border-color: rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
             color: #fff;
         }
         .pz-header.theme-dark .pz-profile-btn:hover {
             background: rgba(255,255,255,0.18);
-            border-color: rgba(255,255,255,0.55);
+            border-color: rgba(255,255,255,0.5);
+            box-shadow: 0 0 0 3px rgba(255,255,255,0.1);
         }
 
-        /* ── Mobile: show hamburger, hide nav + profile ── */
+        /* ── MOBILE ─────────────────────────────────────────────── */
+        @media (max-width: 991px) {
         .pz-hamburger { display: flex; }
         .pz-nav-main  { display: none; }
         .pz-profile-item { display: none; }
@@ -471,7 +457,7 @@
         <div class="pz-nav-item">
             <a href="#" class="pz-main-link">${item.title}</a>
         </div>
-    `).join('') + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg></button></div>` + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
+    `).join('') + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>` + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
 
     const mobSections = navData.map(item => `
         <div class="pz-mobile-section">
