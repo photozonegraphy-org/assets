@@ -1,14 +1,6 @@
-    const nav = document.getElementById('nav');
-    window.addEventListener('scroll', () => nav.classList.toggle('stuck', window.scrollY > 24), { passive: true });
-    const ham = document.getElementById('ham'), mobNav = document.getElementById('mob-nav');
-    ham.addEventListener('click', () => { ham.classList.toggle('open'); mobNav.classList.toggle('open'); document.body.style.overflow = mobNav.classList.contains('open') ? 'hidden' : ''; });
-    window.addEventListener('scroll', () => { const d = document.documentElement.scrollHeight - window.innerHeight; document.getElementById('readProgress').style.width = (d > 0 ? (window.scrollY / d) * 100 : 0) + '%'; }, { passive: true });
+window.addEventListener('scroll', () => { const d = document.documentElement.scrollHeight - window.innerHeight; document.getElementById('readProgress').style.width = (d > 0 ? (window.scrollY / d) * 100 : 0) + '%'; }, { passive: true });
     const rObs = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rObs.unobserve(e.target); } }), { threshold: .06, rootMargin: '0px 0px -28px 0px' });
     document.querySelectorAll('[data-r]').forEach(el => rObs.observe(el));
-    function hideBrandText(img) { const tf = img.closest('.brand-logo-container')?.querySelector('.brand-text-fallback'); if (img.complete && img.naturalHeight !== 0) { if (tf) tf.style.display = 'none'; img.style.display = 'block'; } }
-    function showBrandText(img) { const tf = img.closest('.brand-logo-container')?.querySelector('.brand-text-fallback'); if (tf) tf.style.display = 'flex'; img.style.display = 'none'; }
-    function hideFooterBrandText(img) { if (img.complete && img.naturalHeight !== 0) img.style.display = 'block'; else img.style.display = 'none'; }
-    function showFooterBrandText(img) { img.style.display = 'none'; const fb = document.getElementById('footerBrandText'); if (fb) fb.style.display = 'flex'; }
     document.addEventListener('DOMContentLoaded', () => { const li = document.querySelector('.brand-logo-img'); if (li && li.complete) { if (li.naturalHeight === 0) showBrandText(li); else hideBrandText(li); } });
     let currentType = 'url';
     let currentSize = 300;
