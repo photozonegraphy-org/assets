@@ -47,14 +47,35 @@
     const profileData = [
         { label: "Sign Up", icon: "fa-user-plus", href: "/auth/signup" },
         { label: "Log In", icon: "fa-right-to-bracket", href: "/auth/login" },
-        { label: "Terms & Conditions", icon: "fa-file-lines", href: "/terms" },
-        { label: "Privacy Policy", icon: "fa-shield-halved", href: "/privacy-policy" },
+        { label: "Terms & Conditions", icon: "fa-file-lines", href: "/legal/terms" },
+        { label: "Privacy Policy", icon: "fa-shield-halved", href: "/legal/privacy-policy" },
     ];
 
     const logos = {
         light: "https://img.photozonegraphy.com/assets/dark_logo.png",
         dark: "https://img.photozonegraphy.com/assets/light_logo.png"
-    }; 
+    };
+
+    const addResourceHints = () => {
+        const dnsPrefetch = document.createElement('link');
+        dnsPrefetch.rel = 'dns-prefetch';
+        dnsPrefetch.href = 'https://img.photozonegraphy.com';
+        document.head.appendChild(dnsPrefetch);
+        const preconnect = document.createElement('link');
+        preconnect.rel = 'preconnect';
+        preconnect.href = 'https://img.photozonegraphy.com';
+        preconnect.crossOrigin = 'anonymous';
+        document.head.appendChild(preconnect);
+        [logos.light, logos.dark].forEach(logoUrl => {
+            const preload = document.createElement('link');
+            preload.rel = 'preload';
+            preload.as = 'image';
+            preload.href = logoUrl;
+            preload.fetchPriority = 'high';
+            preload.setAttribute('importance', 'high');
+            document.head.appendChild(preload);
+        });
+    };
 
     const css = `
         :root {
@@ -107,10 +128,7 @@
 
         .pz-logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
         .pz-logo-wrap { position: relative; display: flex; align-items: center; }
-        .pz-logo-img {
-            height: 28px; width: auto; display: block;
-            transition: opacity 0.3s ease;
-        }
+        
         .pz-logo-img.pz-logo-dark {
             position: absolute; left: 0; top: 50%; transform: translateY(-50%);
         }
@@ -119,9 +137,29 @@
 
         .pz-header.theme-dark .pz-logo-img.pz-logo-light { opacity: 0; }
         .pz-header.theme-dark .pz-logo-img.pz-logo-dark  { opacity: 1; }
+                         /* ADD THESE NEW RULES for logo priority rendering */
+    .pz-logo-img {
+        height: 28px;
+        width: auto;
+        display: block;
+        transition: opacity 0.3s ease;
+        /* Critical rendering optimization */
+        content-visibility: auto;
+        contain-intrinsic-size: 28px auto;
+    }
+
+    .pz-logo-wrap {
+        min-width: 120px;
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .pz-logo {
+        contain: layout style;
+    }
 
         .pz-nav-main { display: flex; align-items: center; gap: 0.25rem; height: var(--pz-h); position: relative; }
-
         .pz-nav-item { display: flex; align-items: center; height: var(--pz-h); }
 
         .pz-main-link {
@@ -392,6 +430,7 @@
                 color: rgba(255,255,255,0.45); text-decoration: none;
                 transition: background var(--pz-fast), color var(--pz-fast);
             }
+
             .pz-mob-social:hover { background: rgba(255,255,255,0.14); color: #fff; }
             .pz-mob-social svg { display: block; }
         }
@@ -481,25 +520,38 @@
     `;
 
     const headerHTML = `
-        <div class="pz-nav-container">
-            <a href="/" class="pz-logo">
-                <div class="pz-logo-wrap">
-                    <img src="${logos.light}" alt="PhotoZone Graphy" class="pz-logo-img pz-logo-light" />
-                    <img src="${logos.dark}"  alt="PhotoZone Graphy" class="pz-logo-img pz-logo-dark"  />
-                </div>
-            </a>
+    <div class="pz-nav-container">
+        <a href="/" class="pz-logo">
+            <div class="pz-logo-wrap">
+                <img src="${logos.light}" 
+                     alt="PhotoZone Graphy" 
+                     class="pz-logo-img pz-logo-light" 
+                     fetchpriority="high"
+                     loading="eager"
+                     importance="high"
+                     decoding="async" />
+                <img src="${logos.dark}"  
+                     alt="PhotoZone Graphy" 
+                     class="pz-logo-img pz-logo-dark"  
+                     fetchpriority="high"
+                     loading="eager"
+                     importance="high"
+                     decoding="async" />
+            </div>
+        </a>
 
-            <nav class="pz-nav-main" aria-label="Main navigation">
-                ${desktopNavHTML}
-            </nav>
+        <nav class="pz-nav-main" aria-label="Main navigation">
+            ${desktopNavHTML}
+        </nav>
 
-            <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
-        </div>
-    `;
+        <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+`;
 
     const initNavbar = () => {
+        addResourceHints();
         const style = document.createElement('style');
         style.textContent = css;
         document.head.appendChild(style);
