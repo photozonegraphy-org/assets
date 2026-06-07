@@ -1,4 +1,4 @@
-    *,
+*,
     *::before,
     *::after {
       box-sizing: border-box;
@@ -93,6 +93,10 @@
       position: relative;
       overflow: hidden;
       border-bottom: 1px solid var(--border)
+    }
+
+    body {
+      background: var(--white);
     }
 
     .page-hero::before {
