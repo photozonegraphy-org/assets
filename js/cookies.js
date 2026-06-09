@@ -56,7 +56,7 @@
     logoImg.className = 'pzcb-logo';
     logoImg.alt = 'PhotoZone Graphy';
     logoImg.height = 32;
-    logoImg.src = 'https://img.photozonegraphy.com/assets/light_logo.png';
+    logoImg.src = 'https://img.photozonegraphy.com/assets/dark_logo.png';
 
     var logoWrap = document.createElement('div');
     logoWrap.className = 'pzcb-logo-wrap';
