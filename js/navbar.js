@@ -83,8 +83,8 @@
             --pz-ease: cubic-bezier(0.22, 1, 0.36, 1);
             --pz-fast: 0.18s ease;
             --pz-smooth: 0.35s var(--pz-ease);
-            --pz-nav-alpha: 0.18;
-            --pz-nav-blur: 8px;
+            --pz-nav-alpha: 0.18;   /* adjust this value */
+            --pz-nav-blur: 8px;     /* adjust this value */
         }
 
         .pz-header.pz-behind {
@@ -127,14 +127,8 @@
         }
 
         .pz-logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
-        .pz-logo-wrap { min-width: 120px; position: relative; display: flex; align-items: center; }
-
-        .pz-logo-img {
-            height: 28px;
-            width: auto;
-            display: block;
-            transition: opacity 0.3s ease;
-        }
+        .pz-logo-wrap { position: relative; display: flex; align-items: center; }
+        
         .pz-logo-img.pz-logo-dark {
             position: absolute; left: 0; top: 50%; transform: translateY(-50%);
         }
@@ -143,6 +137,27 @@
 
         .pz-header.theme-dark .pz-logo-img.pz-logo-light { opacity: 0; }
         .pz-header.theme-dark .pz-logo-img.pz-logo-dark  { opacity: 1; }
+                         /* ADD THESE NEW RULES for logo priority rendering */
+    .pz-logo-img {
+        height: 28px;
+        width: auto;
+        display: block;
+        transition: opacity 0.3s ease;
+        /* Critical rendering optimization */
+        content-visibility: auto;
+        contain-intrinsic-size: 28px auto;
+    }
+
+    .pz-logo-wrap {
+        min-width: 120px;
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .pz-logo {
+        contain: layout style;
+    }
 
         .pz-nav-main { display: flex; align-items: center; gap: 0.25rem; height: var(--pz-h); position: relative; }
         .pz-nav-item { display: flex; align-items: center; height: var(--pz-h); }
@@ -243,7 +258,6 @@
             color: #222; white-space: nowrap;
         }
         .pz-mega-link:hover .pz-mega-label { color: #000; }
-
         .pz-hamburger {
             display: none;
             flex-direction: column;
@@ -307,9 +321,9 @@
         .pz-mobile-drawer { display: none; }
 
         @media (max-width: 991px) {
-            .pz-hamburger { display: flex; }
-            .pz-nav-main  { display: none; }
-            .pz-profile-item { display: none; }
+        .pz-hamburger { display: flex; }
+        .pz-nav-main  { display: none; }
+        .pz-profile-item { display: none; }
 
             .pz-mobile-overlay {
                 display: block;
@@ -325,7 +339,6 @@
 
             .pz-mobile-drawer {
                 display: flex;
-                flex-direction: column;
                 position: fixed;
                 top: 0; right: -100%;
                 width: min(300px, 84vw);
@@ -333,6 +346,7 @@
                 background: #111;
                 z-index: 999999;
                 transition: right 0.4s var(--pz-ease);
+                display: flex; flex-direction: column;
                 box-shadow: -20px 0 60px rgba(0,0,0,0.5);
             }
             .pz-mobile-drawer.pz-active { right: 0; }
@@ -416,6 +430,7 @@
                 color: rgba(255,255,255,0.45); text-decoration: none;
                 transition: background var(--pz-fast), color var(--pz-fast);
             }
+
             .pz-mob-social:hover { background: rgba(255,255,255,0.14); color: #fff; }
             .pz-mob-social svg { display: block; }
         }
@@ -456,9 +471,7 @@
         <div class="pz-nav-item">
             <a href="#" class="pz-main-link">${item.title}</a>
         </div>
-    `).join('') +
-        `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>` +
-        `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
+    `).join('') + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>` + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
 
     const mobSections = navData.map(item => `
         <div class="pz-mobile-section">
@@ -471,6 +484,7 @@
             </div>
         </div>
     `).join('');
+
 
     const mobProfileSection = `
         <div class="pz-mobile-section">
@@ -488,7 +502,6 @@
             </div>
         </div>
     `;
-
     const mobileDrawerHTML = `
         <div class="pz-mob-header">
             <img src="${logos.dark}" alt="PhotoZone Graphy" />
@@ -507,63 +520,55 @@
     `;
 
     const headerHTML = `
-        <div class="pz-nav-container">
-            <a href="/" class="pz-logo">
-                <div class="pz-logo-wrap">
-                    <img src="${logos.light}"
-                         alt="PhotoZone Graphy"
-                         class="pz-logo-img pz-logo-light"
-                         fetchpriority="high"
-                         loading="eager"
-                         importance="high"
-                         decoding="async" />
-                    <img src="${logos.dark}"
-                         alt="PhotoZone Graphy"
-                         class="pz-logo-img pz-logo-dark"
-                         fetchpriority="high"
-                         loading="eager"
-                         importance="high"
-                         decoding="async" />
-                </div>
-            </a>
+    <div class="pz-nav-container">
+        <a href="/" class="pz-logo">
+            <div class="pz-logo-wrap">
+                <img src="${logos.light}" 
+                     alt="PhotoZone Graphy" 
+                     class="pz-logo-img pz-logo-light" 
+                     fetchpriority="high"
+                     loading="eager"
+                     importance="high"
+                     decoding="async" />
+                <img src="${logos.dark}"  
+                     alt="PhotoZone Graphy" 
+                     class="pz-logo-img pz-logo-dark"  
+                     fetchpriority="high"
+                     loading="eager"
+                     importance="high"
+                     decoding="async" />
+            </div>
+        </a>
 
-            <nav class="pz-nav-main" aria-label="Main navigation">
-                ${desktopNavHTML}
-            </nav>
+        <nav class="pz-nav-main" aria-label="Main navigation">
+            ${desktopNavHTML}
+        </nav>
 
-            <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
-        </div>
-    `;
+        <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+`;
 
     const initNavbar = () => {
-        if (document.querySelector('.pz-header')) return; // guard against double-init
-
         addResourceHints();
-
         const style = document.createElement('style');
         style.textContent = css;
         document.head.appendChild(style);
-
         const header = document.createElement('header');
         header.className = 'pz-header theme-light';
         header.innerHTML = headerHTML;
         document.body.prepend(header);
-
         const spacer = document.createElement('div');
         spacer.style.cssText = `height: 64px; display: block;`;
         document.body.insertBefore(spacer, header.nextSibling);
-
         const overlay = document.createElement('div');
         overlay.className = 'pz-mobile-overlay';
         document.body.appendChild(overlay);
-
         const drawer = document.createElement('div');
         drawer.className = 'pz-mobile-drawer';
         drawer.innerHTML = mobileDrawerHTML;
         document.body.appendChild(drawer);
-
         let currentTheme = 'light';
 
         const getLuminance = (r, g, b) => {
@@ -579,43 +584,56 @@
             const m = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
             if (!m) return null;
             const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
-            if (alpha < 0.05) return null;
+            if (alpha < 0.05) return null; // nearly transparent — skip
             return { r: +m[1], g: +m[2], b: +m[3], a: alpha };
+        };
+
+        const blendOnWhite = (colors) => {
+            let r = 255, g = 255, b = 255;
+            for (let i = colors.length - 1; i >= 0; i--) {
+                const c = colors[i];
+                const a = c.a;
+                r = c.r * a + r * (1 - a);
+                g = c.g * a + g * (1 - a);
+                b = c.b * a + b * (1 - a);
+            }
+            return { r, g, b };
         };
 
         const detectTheme = () => {
             const navH = parseInt(getComputedStyle(header).height) || 64;
-            // Sample a point just below the navbar centre — fast, no DOM walk
-            const sampleX = window.innerWidth / 2;
-            const sampleY = navH * 0.6;
-            // Temporarily hide header so elementFromPoint hits the content behind it
-            header.style.visibility = 'hidden';
-            const el = document.elementFromPoint(sampleX, sampleY);
-            header.style.visibility = '';
-            let lum = 1;
-            if (el && el !== document.body && el !== document.documentElement) {
+            const sampleY = window.scrollY + navH * 0.5;
+            const all = document.body.querySelectorAll('*');
+            const colors = [];
+
+            for (let el of all) {
+                if (header.contains(el) || el === header) continue;
+                if (el === spacer || el === overlay || el === drawer) continue;
+                const rect = el.getBoundingClientRect();
+                const absTop = rect.top + window.scrollY;
+                const absBottom = rect.bottom + window.scrollY;
+                if (absTop > sampleY || absBottom < sampleY) continue;
+                if (rect.width < window.innerWidth * 0.4) continue;
                 const bg = window.getComputedStyle(el).backgroundColor;
                 const parsed = parseColor(bg);
-                if (parsed) {
-                    lum = getLuminance(parsed.r, parsed.g, parsed.b);
-                } else {
-                    // Walk up to find first opaque background
-                    let node = el.parentElement;
-                    while (node && node !== document.body) {
-                        const c = parseColor(window.getComputedStyle(node).backgroundColor);
-                        if (c) { lum = getLuminance(c.r, c.g, c.b); break; }
-                        node = node.parentElement;
-                    }
-                }
-            } else {
-                const bodyBg = parseColor(window.getComputedStyle(document.body).backgroundColor);
-                if (bodyBg) lum = getLuminance(bodyBg.r, bodyBg.g, bodyBg.b);
+                if (parsed) colors.push(parsed);
             }
+
+            let lum;
+            if (colors.length === 0) {
+                const bodyBg = parseColor(window.getComputedStyle(document.body).backgroundColor);
+                lum = bodyBg ? getLuminance(bodyBg.r, bodyBg.g, bodyBg.b) : 1;
+            } else {
+                const blended = blendOnWhite(colors);
+                lum = getLuminance(blended.r, blended.g, blended.b);
+            }
+
             const newTheme = lum > 0.35 ? 'light' : 'dark';
+
             if (newTheme !== currentTheme) {
                 currentTheme = newTheme;
                 header.classList.remove('theme-light', 'theme-dark');
-                header.classList.add('theme-' + newTheme);
+                header.classList.add(`theme-${newTheme}`);
             }
         };
 
@@ -637,7 +655,7 @@
 
         window.addEventListener('scroll', onScroll, { passive: true });
         detectTheme();
-
+        window.addEventListener('load', detectTheme);
         document.addEventListener('click', (e) => {
             if (!header.contains(e.target)) {
                 header.querySelectorAll('.pz-nav-item').forEach(i => i.classList.remove('pz-open'));
@@ -645,6 +663,8 @@
         });
 
         const hamburger = header.querySelector('.pz-hamburger');
+        const tawkHide = () => { try { Tawk_API.hideWidget(); } catch (e) { } };
+        const tawkShow = () => { try { Tawk_API.showWidget(); } catch (e) { } };
 
         const closeMobile = () => {
             hamburger.classList.remove('pz-active');
@@ -652,6 +672,7 @@
             overlay.classList.remove('pz-active');
             drawer.classList.remove('pz-active');
             document.body.style.overflow = '';
+            tawkShow();
         };
 
         hamburger.addEventListener('click', () => {
@@ -664,14 +685,13 @@
                 overlay.classList.add('pz-active');
                 drawer.classList.add('pz-active');
                 document.body.style.overflow = 'hidden';
+                tawkHide();
             }
         });
 
         overlay.addEventListener('click', closeMobile);
-
         const mobCloseBtn = drawer.querySelector('#pzMobClose');
         if (mobCloseBtn) mobCloseBtn.addEventListener('click', closeMobile);
-
         const mobileSections = drawer.querySelectorAll('.pz-mobile-section');
         mobileSections.forEach(section => {
             const title = section.querySelector('.pz-mobile-section-title');
@@ -689,24 +709,20 @@
         drawer.querySelectorAll('.pz-mobile-link').forEach(link => {
             link.addEventListener('click', closeMobile);
         });
-
-        // Expose show/hide API — defined here so they close over the correct `header` reference
-        window.pzNavHide = () => header.classList.add('pz-behind');
-        window.pzNavShow = () => header.classList.remove('pz-behind');
-
-        // Auto-hide behind modals/lightboxes
-        const _pzObserver = new MutationObserver(() => {
-            const modalOpen = document.querySelector(
-                '.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active'
-            );
-            if (modalOpen) {
-                header.classList.add('pz-behind');
-            } else {
-                header.classList.remove('pz-behind');
-            }
-        });
-        _pzObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
     };
+    window.pzNavHide = () => header.classList.add('pz-behind');
+    window.pzNavShow = () => header.classList.remove('pz-behind');
+    const _pzObserver = new MutationObserver(() => {
+        const modalOpen = document.querySelector(
+            '.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active'
+        );
+        if (modalOpen) {
+            header.classList.add('pz-behind');
+        } else {
+            header.classList.remove('pz-behind');
+        }
+    });
+    _pzObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initNavbar);
