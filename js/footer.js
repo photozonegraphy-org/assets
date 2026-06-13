@@ -1,10 +1,10 @@
 (function () {
-  'use strict';
+    'use strict';
 
-  /* ─────────────────────────────────────────────
-     1.  CSS
-  ───────────────────────────────────────────── */
-  const CSS = `
+    /* ─────────────────────────────────────────────
+       1.  CSS
+    ───────────────────────────────────────────── */
+    const CSS = `
 /* === PZG Footer Reset / Scope === */
 #pzg-footer *,
 #pzg-footer *::before,
@@ -31,6 +31,20 @@
   padding: 64px 0 0;
   font-family: 'Nunito', system-ui, sans-serif;
   color: #18130e;
+  position: relative;
+}
+
+/* Thin accent line along the very top edge of the footer */
+#pzg-footer::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 5%, var(--ft-terra) 50%, transparent 95%);
+  opacity: .45;
+  pointer-events: none;
 }
 
 /* Wrapper */
@@ -200,6 +214,91 @@
   margin-bottom: 1px;
 }
 
+/* ── Partners (Collaboration / Promotion) ──
+   Self-flowing layout: each logo is an independent flex item with a
+   fixed height and a flexible width (capped by max-width). Adding or
+   removing <a class="ft-partner-logo"> blocks from either column just
+   re-wraps the row — no column counts or widths to maintain by hand.
+   Logos are expected to be transparent PNGs, so they sit directly on
+   the footer's parchment background with no card/border around them. */
+#pzg-footer .ft-partners {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(24px, 4vw, 56px);
+  padding: 40px 0;
+  border-bottom: 1px solid var(--ft-border);
+}
+
+#pzg-footer .ft-partners-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Separate from .ft-col-title so its size/spacing can be tuned for the
+   narrower partner columns without touching the other footer columns */
+#pzg-footer .ft-partners-title {
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ft-ink3);
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#pzg-footer .ft-partners-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--ft-border);
+}
+
+#pzg-footer .ft-partner-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 28px;
+  min-height: 68px; /* keeps row height steady even with 0 or 1 logo */
+}
+
+/* Promotion column lives on the right — keep its logos flush right */
+#pzg-footer .ft-partners-col-right .ft-partner-logos {
+  justify-content: flex-end;
+}
+
+/* Logo cards: fixed height keeps every logo perfectly aligned on the
+   same baseline regardless of its native size; width follows the
+   image's own aspect ratio up to max-width. */
+#pzg-footer .ft-partner-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 68px;
+  opacity: .82;
+  filter: grayscale(.15);
+  transition: transform .26s var(--ft-spring),
+              opacity .26s,
+              filter .26s;
+}
+
+#pzg-footer .ft-partner-logo:hover {
+  opacity: 1;
+  filter: none;
+  transform: translateY(-4px) scale(1.05);
+}
+
+#pzg-footer .ft-partner-logo img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+}
+
 /* ── Bottom bar ── */
 #pzg-footer .ft-bottom {
   display: flex;
@@ -326,6 +425,33 @@
   #pzg-footer .ft-c-icon { width: 30px; height: 30px; font-size: .68rem; flex-shrink: 0; }
   #pzg-footer .ft-c-text { font-size: .75rem; }
 
+  /* Partners — keep Collaboration (left) / Promotion (right) side by
+     side, just scaled down to fit narrow screens */
+  #pzg-footer .ft-partners {
+    gap: 14px;
+    padding: 28px 0;
+  }
+  #pzg-footer .ft-partners-title {
+    display: block;
+    font-size: .58rem;
+    letter-spacing: .12em;
+    line-height: 1.4;
+    margin-bottom: 12px;
+  }
+  #pzg-footer .ft-partners-title::after {
+    display: none;
+  }
+  #pzg-footer .ft-partner-logos {
+    gap: 12px;
+    min-height: 40px;
+  }
+  #pzg-footer .ft-partner-logo {
+    height: 40px;
+  }
+  #pzg-footer .ft-partner-logo img {
+    max-width: 92px;
+  }
+
   /* Bottom bar — centred, compact */
   #pzg-footer .ft-bottom {
     flex-direction: column;
@@ -344,13 +470,19 @@
 ════════════════════════════════════════════ */
 @media (max-width: 380px) {
   #pzg-footer .ft-links { grid-template-columns: 1fr; }
+
+  /* Partners — squeeze a little further on very narrow phones */
+  #pzg-footer .ft-partners { gap: 10px; }
+  #pzg-footer .ft-partners-title { font-size: .52rem; letter-spacing: .08em; }
+  #pzg-footer .ft-partner-logo { height: 34px; }
+  #pzg-footer .ft-partner-logo img { max-width: 74px; }
 }
 `;
 
-  /* ─────────────────────────────────────────────
-     2.  HTML
-  ───────────────────────────────────────────── */
-  const HTML = `
+    /* ─────────────────────────────────────────────
+       2.  HTML
+    ───────────────────────────────────────────── */
+    const HTML = `
 <div class="ft-wrap">
   <div class="ft-grid">
 
@@ -441,6 +573,68 @@
 
   </div><!-- /.ft-grid -->
 
+  <!-- Partners -->
+  <div class="ft-partners">
+
+    <!-- Collaboration Partner(s) — left column on desktop.
+         To add a partner: copy one <a class="ft-partner-logo"> block,
+         paste it inside .ft-partner-logos, set href + img src.
+         To remove one: delete its <a> block. Layout re-flows on its own. -->
+    <div class="ft-partners-col">
+      <div class="ft-partners-title">Supporting Partners</div>
+      <div class="ft-partner-logos">
+        <!-- Collaboration partner 1 — set href to its real destination -->
+       <a class="ft-partner-logo" href="/go/photozone-graphy" target="_blank" rel="noopener noreferrer">
+          <img
+            src="https://www.terjhazavandor.ro/wp-content/uploads/2018/10/terjhazavandorlogo-768x768.png"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
+          />
+        </a>
+        <!-- Collaboration partner 2 — set href to its real destination -->
+        <a class="ft-partner-logo" href="#" target="_blank" rel="noopener noreferrer">
+          <img
+            src="https://pub-59fb7bdcb1b041a180d5501daa37d347.r2.dev/Website%20Important%20Images/PhotoZone_Logo-darken.png"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
+          />
+        </a>
+      </div>
+    </div>
+
+    <!-- Promotion Partner(s) — right column on desktop. Same pattern as above. -->
+    <div class="ft-partners-col ft-partners-col-right">
+      <div class="ft-partners-title">Media Partners</div>
+      <div class="ft-partner-logos">
+        <!-- Promotion partner 1 — set href to its real destination -->
+        <a class="ft-partner-logo" href="#" target="_blank" rel="noopener noreferrer">
+          <img
+            src="https://www.terjhazavandor.ro/wp-content/uploads/2018/10/terjhazavandorlogo-768x768.png"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
+          />
+        </a>
+        <!-- Promotion partner 2 — set href to its real destination -->
+        <a class="ft-partner-logo" href="#" target="_blank" rel="noopener noreferrer">
+          <img
+            src="https://pub-59fb7bdcb1b041a180d5501daa37d347.r2.dev/Website%20Important%20Images/PhotoZone_Logo-darken.png"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            fetchpriority="low"
+          />
+        </a>
+      </div>
+    </div>
+
+  </div><!-- /.ft-partners -->
+
   <div class="ft-bottom">
     <div class="ft-copy">
       <i class="fa-regular fa-copyright" style="font-size:.68rem"></i>
@@ -459,60 +653,60 @@
 </div><!-- /.ft-wrap -->
 `;
 
-  /* ─────────────────────────────────────────────
-     3.  Inject CSS
-  ───────────────────────────────────────────── */
-  function injectCSS() {
-    if (document.getElementById('pzg-footer-css')) return;
-    const style = document.createElement('style');
-    style.id = 'pzg-footer-css';
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
+    /* ─────────────────────────────────────────────
+       3.  Inject CSS
+    ───────────────────────────────────────────── */
+    function injectCSS() {
+        if (document.getElementById('pzg-footer-css')) return;
+        const style = document.createElement('style');
+        style.id = 'pzg-footer-css';
+        style.textContent = CSS;
+        document.head.appendChild(style);
+    }
 
-  /* ─────────────────────────────────────────────
-     4.  Inject Font Awesome (if not already on page)
-  ───────────────────────────────────────────── */
-  function injectFontAwesome() {
-    if (document.querySelector('link[href*="font-awesome"]')) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
-    document.head.appendChild(link);
-  }
+    /* ─────────────────────────────────────────────
+       4.  Inject Font Awesome (if not already on page)
+    ───────────────────────────────────────────── */
+    function injectFontAwesome() {
+        if (document.querySelector('link[href*="font-awesome"]')) return;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
+        document.head.appendChild(link);
+    }
 
-  /* ─────────────────────────────────────────────
-     5.  Build & mount footer element
-  ───────────────────────────────────────────── */
-  function mountFooter() {
-    // Avoid double-mount
-    if (document.getElementById('pzg-footer')) return;
+    /* ─────────────────────────────────────────────
+       5.  Build & mount footer element
+    ───────────────────────────────────────────── */
+    function mountFooter() {
+        // Avoid double-mount
+        if (document.getElementById('pzg-footer')) return;
 
-    const footer = document.createElement('footer');
-    footer.id = 'pzg-footer';
-    footer.setAttribute('aria-label', 'Site footer');
-    footer.innerHTML = HTML;
+        const footer = document.createElement('footer');
+        footer.id = 'pzg-footer';
+        footer.setAttribute('aria-label', 'Site footer');
+        footer.innerHTML = HTML;
 
-    // Dynamic year
-    const yearEl = footer.querySelector('#pzg-year');
-    if (yearEl) yearEl.textContent = new Date().getFullYear();
+        // Dynamic year
+        const yearEl = footer.querySelector('#pzg-year');
+        if (yearEl) yearEl.textContent = new Date().getFullYear();
 
-    document.body.appendChild(footer);
-  }
+        document.body.appendChild(footer);
+    }
 
-  /* ─────────────────────────────────────────────
-     6.  Init
-  ───────────────────────────────────────────── */
-  function init() {
-    injectFontAwesome();
-    injectCSS();
-    mountFooter();
-  }
+    /* ─────────────────────────────────────────────
+       6.  Init
+    ───────────────────────────────────────────── */
+    function init() {
+        injectFontAwesome();
+        injectCSS();
+        mountFooter();
+    }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
 
 })();
