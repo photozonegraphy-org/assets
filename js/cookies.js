@@ -45,21 +45,21 @@
     panel.className = 'pz-cb';
     panel.innerHTML = [
         '<div class="pz-cb-head">',
-            '<div class="pz-cb-icon" aria-hidden="true">&#x1F36A;</div>',
-            '<p class="pz-cb-title" id="pzCbTitle">We use cookies</p>',
+        '<div class="pz-cb-icon" aria-hidden="true">&#x1F36A;</div>',
+        '<p class="pz-cb-title" id="pzCbTitle">We use cookies</p>',
         '</div>',
-        '<div class="pz-cb-badge"><span class="pz-cb-badge-dot"></span>Your privacy, your choice</div>',
+        '<div class="pz-cb-badge"><span class="pz-cb-badge-dot"></span>For Optimized Performance for browsing the Website</div>',
         '<p class="pz-cb-body">',
-            'PhotoZone Graphy uses cookies to keep you logged in, remember preferences, and improve your experience. ',
-            'By continuing you agree to our ',
-            '<a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, ',
-            '<a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>, and ',
-            '<a href="/cookie-policy" target="_blank" rel="noopener">Cookie Policy</a>.',
+        'PhotoZone Graphy uses cookies to keep you logged in, remember preferences, and improve your experience. ',
+        'By continuing you agree to our ',
+        '<a href="/legal/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, ',
+        '<a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>, and ',
+        '<a href="/legal/privacy-policy#sec-cookies" target="_blank" rel="noopener">Cookie Policy</a>.',
         '</p>',
         '<div class="pz-cb-divider"></div>',
         '<div class="pz-cb-btns">',
-            '<button class="pz-cb-btn pz-cb-btn-ess" id="pzAccEss">Accept Essential Only</button>',
-            '<button class="pz-cb-btn pz-cb-btn-all" id="pzAccAll">Accept All Cookies</button>',
+        '<button class="pz-cb-btn pz-cb-btn-ess" id="pzAccEss">Accept Essential Only</button>',
+        '<button class="pz-cb-btn pz-cb-btn-all" id="pzAccAll">Accept All Cookies</button>',
         '</div>'
     ].join('');
 
