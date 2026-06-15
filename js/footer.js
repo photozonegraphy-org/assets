@@ -317,21 +317,19 @@
     }
 
     #pzg-footer .ft-rate-logo {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 44px;
-      padding: 6px 14px;
-      border-radius: 10px;
-      background: var(--ft-white);
-      border: 1px solid var(--ft-border);
-      text-decoration: none;
-      flex-shrink: 0;
-      transition: border-color .24s,
-                  box-shadow .24s,
-                  transform .26s var(--ft-spring),
-                  background .24s;
-    }
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: border-color .24s,
+              box-shadow .24s,
+              transform .26s var(--ft-spring),
+              background .24s;
+}
 
     #pzg-footer .ft-rate-logo:hover {
       border-color: rgba(192, 73, 31, .35);
@@ -340,15 +338,13 @@
       background: #fff;
     }
 
-    #pzg-footer .ft-rate-logo img {
-      display: block;
-      height: 26px;
-      width: auto;
-      max-width: 130px;
-      object-fit: contain;
-      /* keeps transparent PNGs clean on parchment */
-      mix-blend-mode: multiply;
-    }
+   #pzg-footer .ft-rate-logo img {
+  display: block;
+  height: 26px;
+  width: auto;
+  max-width: 130px;
+  object-fit: contain;
+}
 
     /* ── Bottom bar ── */
     #pzg-footer .ft-bottom {
