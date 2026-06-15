@@ -1,7 +1,7 @@
 (function () {
-    'use strict';
+  'use strict';
 
-    const CSS=` #pzg-footer *,
+  const CSS = ` #pzg-footer *,
     #pzg-footer *::before,
     #pzg-footer *::after {
       box-sizing: border-box;
@@ -66,7 +66,6 @@
       height: 36px;
       width: auto;
       display: block;
-      /* keep the transparent PNG looking clean on the parchment bg */
       filter: none;
     }
 
@@ -111,7 +110,6 @@
       transform: translateY(-4px);
       box-shadow: 0 7px 18px var(--ft-terra-glow);
     }
-
 
     #pzg-footer .ft-col-title {
       font-size: .64rem;
@@ -206,6 +204,7 @@
       margin-bottom: 1px;
     }
 
+    /* ── Partners section ── */
     #pzg-footer .ft-partners {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -278,6 +277,80 @@
       object-fit: contain;
     }
 
+    /* ── Rate Us section ── */
+    #pzg-footer .ft-rate {
+      padding: 36px 0;
+      border-bottom: 1px solid var(--ft-border);
+      display: flex;
+      align-items: center;
+      gap: clamp(20px, 4vw, 56px);
+      flex-wrap: wrap;
+    }
+
+    #pzg-footer .ft-rate-label {
+      font-size: .64rem;
+      font-weight: 800;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      color: var(--ft-ink3);
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #pzg-footer .ft-rate-label::after {
+      content: '';
+      width: 1px;
+      height: 28px;
+      background: var(--ft-border);
+    }
+
+    #pzg-footer .ft-rate-logos {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    #pzg-footer .ft-rate-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: var(--ft-white);
+      border: 1px solid var(--ft-border);
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: border-color .24s,
+                  box-shadow .24s,
+                  transform .26s var(--ft-spring),
+                  background .24s;
+    }
+
+    #pzg-footer .ft-rate-logo:hover {
+      border-color: rgba(192, 73, 31, .35);
+      box-shadow: 0 4px 16px var(--ft-terra-glow);
+      transform: translateY(-3px);
+      background: #fff;
+    }
+
+    #pzg-footer .ft-rate-logo img {
+      display: block;
+      height: 26px;
+      width: auto;
+      max-width: 130px;
+      object-fit: contain;
+      /* keeps transparent PNGs clean on parchment */
+      mix-blend-mode: multiply;
+    }
+
+    /* ── Bottom bar ── */
     #pzg-footer .ft-bottom {
       display: flex;
       align-items: center;
@@ -333,6 +406,7 @@
       color: var(--ft-terra);
     }
 
+    /* ── Responsive ── */
     @media (max-width: 1100px) {
       #pzg-footer .ft-grid {
         grid-template-columns: 1fr 1fr;
@@ -444,6 +518,32 @@
         max-width: 92px;
       }
 
+      /* Rate Us — mobile */
+      #pzg-footer .ft-rate {
+        padding: 24px 0;
+        gap: 14px;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      #pzg-footer .ft-rate-label::after {
+        display: none;
+      }
+
+      #pzg-footer .ft-rate-logos {
+        gap: 8px;
+      }
+
+      #pzg-footer .ft-rate-logo {
+        height: 38px;
+        padding: 5px 10px;
+      }
+
+      #pzg-footer .ft-rate-logo img {
+        height: 22px;
+        max-width: 100px;
+      }
+
       #pzg-footer .ft-bottom {
         flex-direction: column;
         align-items: center;
@@ -485,11 +585,21 @@
       #pzg-footer .ft-partner-logo img {
         max-width: 74px;
       }
+
+      #pzg-footer .ft-rate-logo {
+        height: 34px;
+        padding: 4px 9px;
+      }
+
+      #pzg-footer .ft-rate-logo img {
+        height: 19px;
+        max-width: 84px;
+      }
     }
 
     `;
 
-const HTML=` <div class="ft-wrap">
+  const HTML = ` <div class="ft-wrap">
   <div class="ft-grid">
     <div class="ft-col">
       <div class="ft-brand-row"> <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png"
@@ -547,7 +657,7 @@ const HTML=` <div class="ft-wrap">
       <div class="ft-partners-title">Supporting Partners</div>
       <div class="ft-partner-logos"> <a class="ft-partner-logo" href="/go/faaphotography" target="_blank"
           rel="noopener noreferrer"> <img src="https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp" alt=""
-            loading="lazy" decoding="async" fetchpriority="low" /> </a> 
+            loading="lazy" decoding="async" fetchpriority="low" /> </a>
             <a class="ft-partner-logo" href="/go/george-wade-photography" target="_blank"
           rel="noopener noreferrer"> <img
             src="https://img.photozonegraphy.com/partners/georgewadephotography_logo.webp" alt="" loading="lazy"
@@ -562,6 +672,22 @@ const HTML=` <div class="ft-wrap">
             loading="lazy" decoding="async" fetchpriority="low" /> </a> </div>
     </div>
   </div>
+
+  <div class="ft-rate">
+    <div class="ft-rate-label"><i class="fa-solid fa-star" style="color:var(--ft-terra);font-size:.7rem"></i> Rate Us On</div>
+    <div class="ft-rate-logos">
+      <a class="ft-rate-logo" href="https://www.google.com/search?q=PhotoZone+Graphy#lrd=,1" target="_blank" rel="noopener noreferrer" title="Rate us on Google">
+        <img src="https://img.photozonegraphy.com/assets/rate/google.png" alt="Google" loading="lazy" decoding="async" fetchpriority="low" />
+      </a>
+      <a class="ft-rate-logo" href="https://www.facebook.com/profile.php?id=61571419907842&sk=reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Facebook">
+        <img src="https://img.photozonegraphy.com/assets/rate/facebook.png" alt="Facebook" loading="lazy" decoding="async" fetchpriority="low" />
+      </a>
+      <a class="ft-rate-logo" href="https://www.trustpilot.com/review/photozonegraphy.com" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
+        <img src="https://img.photozonegraphy.com/assets/rate/trustpilot.png" alt="Trustpilot" loading="lazy" decoding="async" fetchpriority="low" />
+      </a>
+    </div>
+  </div>
+
   <div class="ft-bottom">
     <div class="ft-copy"> <i class="fa-regular fa-copyright" style="font-size:.68rem"></i> <span
         id="pzg-year"></span>&nbsp; <strong>PhotoZone Graphy</strong> — Inspiring Creativity Across Borders </div>
@@ -571,45 +697,45 @@ const HTML=` <div class="ft-wrap">
   </div>
 </div> `;
 
-function injectCSS() {
-if (document.getElementById('pzg-footer-css')) return;
-const style=document.createElement('style');
-style.id='pzg-footer-css';
-style.textContent=CSS;
-document.head.appendChild(style);
-}
+  function injectCSS() {
+    if (document.getElementById('pzg-footer-css')) return;
+    const style = document.createElement('style');
+    style.id = 'pzg-footer-css';
+    style.textContent = CSS;
+    document.head.appendChild(style);
+  }
 
-function injectFontAwesome() {
-if (document.querySelector('link[href*="font-awesome"]')) return;
-const link=document.createElement('link');
-link.rel='stylesheet';
-link.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
-document.head.appendChild(link);
-}
+  function injectFontAwesome() {
+    if (document.querySelector('link[href*="font-awesome"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
+    document.head.appendChild(link);
+  }
 
-function mountFooter() {
-if (document.getElementById('pzg-footer')) return;
-const footer=document.createElement('footer');
-footer.id='pzg-footer';
-footer.setAttribute('aria-label', 'Site footer');
-footer.innerHTML=HTML;
-const yearEl=footer.querySelector('#pzg-year');
-if (yearEl) yearEl.textContent=new Date().getFullYear();
-document.body.appendChild(footer);
-}
+  function mountFooter() {
+    if (document.getElementById('pzg-footer')) return;
+    const footer = document.createElement('footer');
+    footer.id = 'pzg-footer';
+    footer.setAttribute('aria-label', 'Site footer');
+    footer.innerHTML = HTML;
+    const yearEl = footer.querySelector('#pzg-year');
+    if (yearEl) yearEl.textContent = new Date().getFullYear();
+    document.body.appendChild(footer);
+  }
 
-function init() {
-injectFontAwesome();
-injectCSS();
-mountFooter();
-}
+  function init() {
+    injectFontAwesome();
+    injectCSS();
+    mountFooter();
+  }
 
-if (document.readyState==='loading') {
-document.addEventListener('DOMContentLoaded', init);
-}
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  }
 
-else {
-init();
-}
+  else {
+    init();
+  }
 
 })();
