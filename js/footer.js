@@ -676,14 +676,14 @@
   <div class="ft-rate">
     <div class="ft-rate-label"><i class="fa-solid fa-star" style="color:var(--ft-terra);font-size:.7rem"></i> Rate Us On</div>
     <div class="ft-rate-logos">
-      <a class="ft-rate-logo" href="https://www.google.com/search?q=PhotoZone+Graphy#lrd=,1" target="_blank" rel="noopener noreferrer" title="Rate us on Google">
-        <img src="https://img.photozonegraphy.com/assets/rate/google.png" alt="Google" loading="lazy" decoding="async" fetchpriority="low" />
+      <a class="ft-rate-logo" href="/go/trustpilot" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
+        <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.webp" alt="Trustpilot" loading="lazy" decoding="async" fetchpriority="low" />
       </a>
-      <a class="ft-rate-logo" href="https://www.facebook.com/profile.php?id=61571419907842&sk=reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Facebook">
-        <img src="https://img.photozonegraphy.com/assets/rate/facebook.png" alt="Facebook" loading="lazy" decoding="async" fetchpriority="low" />
+      <a class="ft-rate-logo" href="/go/google-reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Google">
+        <img src="https://img.photozonegraphy.com/partners/Google_reviews_logo.webp" alt="Google" loading="lazy" decoding="async" fetchpriority="low" />
       </a>
-      <a class="ft-rate-logo" href="https://www.trustpilot.com/review/photozonegraphy.com" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
-        <img src="https://img.photozonegraphy.com/assets/rate/trustpilot.png" alt="Trustpilot" loading="lazy" decoding="async" fetchpriority="low" />
+       <a class="ft-rate-logo" href="/go/facebook-reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Facebook">
+        <img src="https://img.photozonegraphy.com/partners/Facebook_reviews_logo.webp" alt="Facebook" loading="lazy" decoding="async" fetchpriority="low" />
       </a>
     </div>
   </div>
