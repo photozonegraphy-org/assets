@@ -1,7 +1,7 @@
 (function () {
-  'use strict';
+    'use strict';
 
-  const CSS = ` #pzg-footer *,
+    const CSS = ` #pzg-footer *,
     #pzg-footer *::before,
     #pzg-footer *::after {
       box-sizing: border-box;
@@ -595,7 +595,7 @@
 
     `;
 
-  const HTML = ` <div class="ft-wrap">
+    const HTML = ` <div class="ft-wrap">
   <div class="ft-grid">
     <div class="ft-col">
       <div class="ft-brand-row"> <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png"
@@ -603,12 +603,15 @@
       <p class="ft-brand-desc"> An international photography platform inspiring young photographers through creative
         contests, global collaboration,
         and artistic recognition. </p>
-      <div class="ft-socials"> <a href="https://www.facebook.com/profile.php?id=61571419907842" class="ft-social"
+      <div class="ft-socials"> <a href="https://www.facebook.com/photozonegraphy" class="ft-social"
           title="Facebook" rel="noopener noreferrer" target="_blank"> <i class="fab fa-facebook-f"></i> </a> <a
           href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram" rel="noopener noreferrer"
           target="_blank"> <i class="fab fa-instagram"></i> </a> <a href="https://www.youtube.com/@PhotoZoneGraphy"
           class="ft-social" title="YouTube" rel="noopener noreferrer" target="_blank"> <i class="fab fa-youtube"></i>
-        </a> <a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social" title="LinkedIn"
+        </a><a href="https://github.com/photozonegraphy-org" class="ft-social" title="GitHub"
+   rel="noopener noreferrer" target="_blank">
+    <i class="fab fa-github"></i>
+</a><a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social" title="LinkedIn"
           rel="noopener noreferrer" target="_blank"> <i class="fab fa-linkedin-in"></i> </a> </div>
     </div>
     <div class="ft-col">
@@ -626,8 +629,10 @@
           href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Submit Photo</a> <a href="/archives"><i
             class="fa-solid fa-chevron-right"></i> Archives</a> <a href="/Team"><i
             class="fa-solid fa-chevron-right"></i> Jury Panel</a> <a href="/legal/privacy-policy"><i
-            class="fa-solid fa-chevron-right"></i> Privacy Policy</a> <a href="/legal/terms"><i
-            class="fa-solid fa-chevron-right"></i> Terms of Use</a> </div>
+            class="fa-solid fa-chevron-right"></i> Privacy Policy</a> <a href="/legal/privacy-policy#sec-cookies"><i
+            class="fa-solid fa-chevron-right"></i> Cookie Policies</a><a href="/legal/terms"><i
+            class="fa-solid fa-chevron-right"></i> Terms of Use</a>
+             </div>
     </div>
     <div class="ft-col">
       <div class="ft-col-title">Contact</div>
@@ -686,52 +691,52 @@
 
   <div class="ft-bottom">
     <div class="ft-copy"> <i class="fa-regular fa-copyright" style="font-size:.68rem"></i> <span
-        id="pzg-year"></span>&nbsp; <strong>PhotoZone Graphy</strong> — Inspiring Creativity Across Borders </div>
-    <div class="ft-badge"> <i class="fa-solid fa-flag" style="font-size:.62rem"></i> Hosted from Bangladesh </div>
+        id="pzg-year"></span>&nbsp; <strong>PhotoZone Graphy</strong> — Empowering Creativity Through Global Photography </div>
+    <div class="ft-badge"> <i class="fa-solid fa-globe" style="font-size:.62rem"></i> Multicultural Photography Platform </div>
     <div class="ft-legal"> <a href="/legal/privacy-policy">Privacy</a> <a href="/legal/terms">Terms</a> <a
-        href="/legal/privacy-policy">Cookies</a> </div>
+        href="/legal/privacy-policy#sec-cookies">Cookies</a> </div>
   </div>
 </div> `;
 
-  function injectCSS() {
-    if (document.getElementById('pzg-footer-css')) return;
-    const style = document.createElement('style');
-    style.id = 'pzg-footer-css';
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
+    function injectCSS() {
+        if (document.getElementById('pzg-footer-css')) return;
+        const style = document.createElement('style');
+        style.id = 'pzg-footer-css';
+        style.textContent = CSS;
+        document.head.appendChild(style);
+    }
 
-  function injectFontAwesome() {
-    if (document.querySelector('link[href*="font-awesome"]')) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
-    document.head.appendChild(link);
-  }
+    function injectFontAwesome() {
+        if (document.querySelector('link[href*="font-awesome"]')) return;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
+        document.head.appendChild(link);
+    }
 
-  function mountFooter() {
-    if (document.getElementById('pzg-footer')) return;
-    const footer = document.createElement('footer');
-    footer.id = 'pzg-footer';
-    footer.setAttribute('aria-label', 'Site footer');
-    footer.innerHTML = HTML;
-    const yearEl = footer.querySelector('#pzg-year');
-    if (yearEl) yearEl.textContent = new Date().getFullYear();
-    document.body.appendChild(footer);
-  }
+    function mountFooter() {
+        if (document.getElementById('pzg-footer')) return;
+        const footer = document.createElement('footer');
+        footer.id = 'pzg-footer';
+        footer.setAttribute('aria-label', 'Site footer');
+        footer.innerHTML = HTML;
+        const yearEl = footer.querySelector('#pzg-year');
+        if (yearEl) yearEl.textContent = new Date().getFullYear();
+        document.body.appendChild(footer);
+    }
 
-  function init() {
-    injectFontAwesome();
-    injectCSS();
-    mountFooter();
-  }
+    function init() {
+        injectFontAwesome();
+        injectCSS();
+        mountFooter();
+    }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    }
 
-  else {
-    init();
-  }
+    else {
+        init();
+    }
 
 })();
