@@ -1,0 +1,211 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --paper:       #faf5ea;
+  --paper-deep:  #f0e3cc;
+  --card:        #ffffff;
+  --ink:         #2b2218;
+  --ink-soft:    #6e5f4d;
+  --ink-faint:   #a4937d;
+  --line:        #e7dac0;
+  --terra:       #c1531f;
+  --terra-deep:  #9c4116;
+  --terra-wash:  #fbe6d4;
+  --gold:        #b3820a;
+  --gold-wash:   #f7ecc9;
+  --silver:      #76828f;
+  --silver-wash: #ebeef1;
+  --bronze:      #9c6b40;
+  --bronze-wash: #f2e2cf;
+  --shadow-sm:   0 1px 3px rgba(43,34,24,.07);
+  --shadow-md:   0 8px 22px rgba(43,34,24,.09);
+  --shadow-lg:   0 18px 40px rgba(43,34,24,.14);
+  --radius:      16px;
+  --sans:        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ease:        cubic-bezier(.25,.46,.45,.94);
+  --spring:      cubic-bezier(.34,1.56,.64,1);
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); line-height: 1.6; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+img { max-width: 100%; }
+:focus-visible { outline: 2.5px solid var(--terra); outline-offset: 2px; border-radius: 4px; }
+
+/* ── Hero ── */
+.merit-hero {
+  position: relative; overflow: hidden;
+  background:
+    linear-gradient(170deg, rgba(250,245,234,.88) 0%, rgba(240,227,204,.78) 55%, rgba(250,245,234,.95) 100%),
+    url('https://img.photozonegraphy.com/assets/404_page_image.webp') center / cover no-repeat;
+  padding: clamp(48px,8vw,84px) 0 clamp(40px,6vw,64px);
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.merit-hero-strip {
+  position: absolute; top: 18px; left: 0; right: 0;
+  display: flex; justify-content: center; gap: clamp(6px,1.4vw,14px);
+  opacity: .55; pointer-events: none; flex-wrap: wrap; padding: 0 12px;
+}
+.merit-frame { width: 30px; height: 22px; border: 2px solid var(--terra); border-radius: 4px; opacity: .35; transform: rotate(var(--r,0deg)); flex-shrink: 0; }
+.merit-frame:nth-child(odd) { border-color: var(--gold); }
+
+.merit-hero-inner { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 0 clamp(16px,4vw,48px); }
+.merit-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--terra-deep); background: var(--terra-wash); border: 1px solid rgba(193,83,31,.25);
+  padding: 6px 14px; border-radius: 999px; margin-bottom: 22px;
+}
+.merit-hero h1 {
+  font-family: var(--sans); font-size: clamp(1.9rem,5vw,3rem); font-weight: 800;
+  color: var(--ink); line-height: 1.25; letter-spacing: -.01em; margin-bottom: 16px;
+}
+.merit-hero h1 .hl { color: var(--terra); }
+.merit-hero-sub { font-size: clamp(.92rem,2vw,1.05rem); color: var(--ink-soft); max-width: 520px; margin: 0 auto 34px; }
+
+.merit-stats { display: flex; align-items: center; justify-content: center; gap: clamp(20px,4vw,40px); flex-wrap: wrap; }
+.merit-stat { text-align: center; }
+.merit-stat-n { font-size: clamp(1.5rem,3vw,2.1rem); font-weight: 800; color: var(--terra-deep); line-height: 1; margin-bottom: 4px; }
+.merit-stat-l { font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+
+/* ── Search ── */
+.ml-search-wrap { max-width: 600px; margin: 0 auto; padding: 0 clamp(16px,4vw,48px); transform: translateY(-26px); position: relative; z-index: 10; }
+.ml-search-box {
+  display: flex; gap: 0;
+  background: var(--card); border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden; border: 1.5px solid var(--line);
+}
+.ml-search-box input {
+  flex: 1; min-width: 0; padding: 14px 18px; font-size: .92rem; font-family: var(--sans);
+  border: none; outline: none; background: transparent; color: var(--ink);
+}
+.ml-search-box input::placeholder { color: var(--ink-faint); }
+.ml-search-btn {
+  padding: 0 22px; background: var(--terra); color: #fff;
+  border: none; font-size: .85rem; font-weight: 700; cursor: pointer;
+  transition: background .2s; letter-spacing: .02em; font-family: var(--sans);
+  white-space: nowrap; min-height: 48px;
+}
+.ml-search-btn:hover, .ml-search-btn:focus-visible { background: var(--terra-deep); }
+.ml-search-results {
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 12px;
+  margin-top: 8px; box-shadow: var(--shadow-md); overflow: hidden; display: none;
+  max-height: 360px; overflow-y: auto;
+}
+.ml-search-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-bottom: 1px solid var(--line);
+  text-decoration: none; transition: background .15s;
+}
+.ml-search-item:last-child { border-bottom: none; }
+.ml-search-item:hover, .ml-search-item:focus-visible { background: var(--paper); }
+.ml-search-thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--paper-deep); }
+.ml-search-name { font-size: .86rem; font-weight: 700; color: var(--ink); }
+.ml-search-meta { font-size: .74rem; color: var(--ink-faint); }
+.ml-search-rank {
+  margin-left: auto; flex-shrink: 0;
+  font-size: .65rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 999px;
+}
+.rank-1 { background: var(--gold-wash); color: var(--gold); }
+.rank-2 { background: var(--silver-wash); color: var(--silver); }
+.rank-3 { background: var(--bronze-wash); color: var(--bronze); }
+.rank-other { background: rgba(43,34,24,.06); color: var(--ink-soft); }
+.ml-search-empty { padding: 22px; text-align: center; font-size: .85rem; color: var(--ink-faint); }
+
+/* ── Main wrap ── */
+.merit-wrap { max-width: 1180px; margin: 0 auto; padding: 8px clamp(16px,4vw,48px) 80px; }
+.merit-section-title {
+  font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--ink-faint); display: flex; align-items: center; gap: 10px; margin-bottom: 26px;
+}
+.merit-section-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* ── Grid ── */
+.merit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: clamp(16px,2.4vw,26px); }
+
+/* ── Card ── */
+.merit-card {
+  background: var(--card); border-radius: var(--radius);
+  border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+  overflow: hidden; text-decoration: none; color: inherit;
+  display: flex; flex-direction: column; position: relative;
+  transition: transform .3s var(--spring), box-shadow .3s var(--ease), border-color .3s;
+}
+.merit-card::before {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.65) 48%, rgba(255,255,255,.65) 52%, transparent 80%);
+  background-size: 250% 100%; background-position: 150% 0;
+  transition: background-position .65s ease;
+}
+.merit-card:hover::before { background-position: -50% 0; }
+.merit-card:hover, .merit-card:focus-visible {
+  transform: translateY(-6px);
+  box-shadow: 0 22px 54px rgba(193,83,31,.24), 0 6px 18px rgba(193,83,31,.16);
+  border-color: rgba(193,83,31,.4);
+}
+.merit-card:hover .merit-card-title { color: var(--terra-deep); }
+.merit-card-cover { position: relative; padding: 10px 10px 0; background: var(--card); }
+.merit-card-cover-inner { position: relative; height: 190px; border-radius: 10px; overflow: hidden; background: var(--paper-deep); }
+.merit-card-cover-inner img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease); }
+.merit-card:hover .merit-card-cover-inner img { transform: scale(1.05); }
+.merit-card-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--paper-deep); color: var(--ink-faint); font-size: 2.6rem; }
+
+.merit-ribbon {
+  position: absolute; top: 14px; left: -6px; z-index: 2;
+  background: var(--terra); color: #fff; font-size: .62rem; font-weight: 800;
+  letter-spacing: .08em; text-transform: uppercase; padding: 5px 14px 5px 16px;
+  border-radius: 0 4px 4px 0; box-shadow: 0 3px 8px rgba(156,65,22,.35);
+  transform: rotate(-4deg);
+}
+.merit-ribbon::before {
+  content: ''; position: absolute; left: 0; top: 100%;
+  border-style: solid; border-width: 0 6px 6px 0;
+  border-color: transparent var(--terra-deep) transparent transparent;
+}
+
+.merit-card-body { padding: 16px 20px 20px; flex: 1; display: flex; flex-direction: column; }
+.merit-card-date {
+  font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--terra); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+}
+.merit-card-title { font-family: var(--sans); font-size: 1.12rem; font-weight: 800; color: var(--ink); line-height: 1.35; margin-bottom: 8px; }
+.merit-card-desc {
+  font-size: .85rem; color: var(--ink-soft); line-height: 1.6;
+  flex: 1; margin-bottom: 16px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.merit-card-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px; margin-top: auto; gap: 10px; }
+.merit-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.merit-chip { display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 700; color: var(--ink-soft); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+.merit-chip strong { color: var(--ink); }
+.merit-arrow {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--terra-wash);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--terra); font-size: .95rem; flex-shrink: 0;
+  transition: background .2s, transform .25s var(--spring), color .2s;
+}
+.merit-card:hover .merit-arrow { background: var(--terra); color: #fff; transform: translateX(3px); }
+
+/* ── Empty state ── */
+.merit-empty { text-align: center; padding: 70px 20px; color: var(--ink-faint); grid-column: 1 / -1; }
+.merit-empty-icon { font-size: 3rem; margin-bottom: 14px; opacity: .4; }
+.merit-empty p { font-size: .92rem; }
+
+/* ── Responsive ── */
+@media (max-width: 980px) {
+  .merit-hero { padding: clamp(40px,7vw,60px) 0 44px; }
+}
+@media (max-width: 640px) {
+  .merit-hero-strip { display: none; }
+  .merit-stats { gap: 22px; }
+  .merit-grid { grid-template-columns: 1fr; gap: 16px; }
+  .merit-card-cover-inner { height: 200px; }
+  .ml-search-box { flex-wrap: wrap; }
+  .ml-search-btn { width: 100%; padding: 12px; }
+}
+@media (max-width: 400px) {
+  .merit-hero h1 { font-size: 1.7rem; }
+}
