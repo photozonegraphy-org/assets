@@ -1,19 +1,3 @@
- const allCategories = [
-    "Portrait","Landscape","Street","Wildlife","Astro","Abstract",
-    "Macro","Architecture","Fashion","Food","Sports","Travel",
-    "Underwater","Aerial","Night","Black and White","Documentary",
-    "Fine Art","Wedding","Event","Product","Commercial"
-  ];
-
-  const allTags = [
-    "nature","night","golden hour","black and white","minimal",
-    "urban","portrait","vintage","modern","creative","dramatic",
-    "soft","vibrant","moody","cinematic","hdr","long exposure",
-    "silhouette","reflection","symmetry","pattern","texture",
-    "bokeh","sunset","sunrise","blue hour","clouds","water",
-    "mountain","forest","beach","city","people","animals",
-    "flowers","architecture","transportation","technology"
-  ];
 
   const originalTitle      = <?= json_encode($current_image['title'] ?? '') ?>;
   const originalCategories = <?= json_encode(parseJsonField($current_image['categories'] ?? '')) ?>;
