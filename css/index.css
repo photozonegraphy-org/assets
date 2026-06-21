@@ -1,17 +1,16 @@
 /* ═══════════════════════════════════════════════════════════
    PhotoZone Graphy — index.css
-   FULLY SELF-CONTAINED. No external <style> overrides required.
-   Admin panel controls TEXT, IMAGE URLS, and DATA only — never
-   touches anything in this file. Host on Cloudflare Pages / R2 /
-   Workers KV and link it from <head>; nothing here can break
-   because of what the admin panel does.
+   Self-contained. These design tokens are the single source of
+   truth — the admin panel only edits text content and image
+   URLs, never these values. Host this file on Cloudflare Pages /
+   R2 / Workers KV.
    ═══════════════════════════════════════════════════════════ */
 
 /* ── Reset ──────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
 
-/* ── Design tokens (fixed — not overridden anywhere) ──────── */
+/* ── Design tokens (fixed — single source of truth) ──────── */
 :root {
   --gold:           #c9a84c;
   --gold-lt:        #e8c97a;
@@ -27,23 +26,16 @@ html { scroll-behavior: smooth; }
   --muted-lt:       #a09080;
   --border:         rgba(201,168,76,.18);
   --border-subtle:  rgba(255,255,255,.06);
-
-  /* Hero / display font: Fraunces — warm, editorial serif with
-     real character (variable optical-size axis gives it a
-     refined, gallery-catalogue feel distinct from generic serifs) */
   --font-display:   'Fraunces', Georgia, 'Times New Roman', Times, serif;
-  /* Body / UI font: Plus Jakarta Sans — clean, modern, highly
-     legible at small sizes, pairs cleanly against Fraunces */
   --font-body:      'Plus Jakarta Sans', 'Segoe UI', Arial, Helvetica, sans-serif;
   --font-mono:      'JetBrains Mono', 'Fira Mono', monospace;
-
   --radius:         3px;
   --radius-lg:      8px;
   --max-w:          1200px;
   --section-pad:    clamp(64px, 8vw, 120px) clamp(20px, 5vw, 60px);
   --hero-min-h:     100svh;
   --hero-align:     left;
-  --transition:     .2s ease;
+  --transition:     .24s cubic-bezier(.4,0,.2,1);
 }
 
 /* ── Base ────────────────────────────────────────────────── */
@@ -59,8 +51,8 @@ a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
 button { cursor: pointer; font-family: var(--font-body); }
 
-/* ── Font import ─────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Fraunces:ital,opsz,wght@1,9..144,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+/* ── Google Fonts import ─────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
 
 /* ══════════════════════════════════════════════════════════
    HERO SECTION
@@ -80,11 +72,10 @@ button { cursor: pointer; font-family: var(--font-body); }
   background-size:     cover;
   background-position: center top;
   background-repeat:   no-repeat;
+  will-change:         transform;
   z-index:             0;
-  /* Static — no parallax transform, avoids scroll-jank entirely */
 }
-/* Dark gradient overlay — always present, guarantees text contrast
-   even if the admin-supplied image URL is broken/empty */
+/* Dark gradient overlay — always present */
 #hero-image::after {
   content:    '';
   position:   absolute;
@@ -96,18 +87,26 @@ button { cursor: pointer; font-family: var(--font-body); }
     rgba(0,0,0,.35) 100%
   );
 }
-/* Optional admin colour overlay (only rendered if a non-transparent
-   value is supplied as inline style by index.php) */
+/* Optional admin colour overlay */
 .admin-overlay {
   position: absolute;
   inset:    0;
   z-index:  1;
 }
 
+/* Particle canvas */
+#science-canvas {
+  position: absolute;
+  inset:    0;
+  z-index:  1;
+  opacity:  .45;
+  pointer-events: none;
+}
+
 /* Corner buttons */
 .hero-corner-btns {
   position:   absolute;
-  top:        clamp(24px, 5vh, 48px);
+  top:        clamp(80px, 12vh, 110px);
   right:      clamp(16px, 4vw, 48px);
   display:    flex;
   flex-direction: column;
@@ -139,7 +138,7 @@ button { cursor: pointer; font-family: var(--font-body); }
 #part1 .content {
   position:   relative;
   z-index:    5;
-  padding:    clamp(120px, 16vh, 180px) clamp(20px, 6vw, 80px) clamp(60px, 8vh, 100px);
+  padding:    clamp(100px, 14vh, 160px) clamp(20px, 6vw, 80px) clamp(60px, 8vh, 100px);
   max-width:  780px;
   text-align: var(--hero-align);
 }
@@ -166,25 +165,23 @@ button { cursor: pointer; font-family: var(--font-body); }
   flex-shrink:0;
 }
 
-/* Hero H1 — Fraunces display, optical-size axis gives it natural
-   weight/contrast at large sizes without needing a separate cut */
+/* Hero H1 — Fraunces display */
 #part1 .content h1 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
-  font-size:      clamp(2.7rem, 6.2vw, 4.9rem);
+  font-size:      clamp(2.8rem, 6.5vw, 5.2rem);
   font-weight:    600;
-  line-height:    1.06;
-  letter-spacing: -.01em;
+  line-height:    1.08;
+  letter-spacing: -.02em;
   color:          #fff;
   margin-bottom:  clamp(14px, 2.5vh, 24px);
 }
 #part1 .content h1 em {
   font-style:  italic;
-  font-weight: 500;
+  font-weight: 400;
   color:       var(--gold-lt);
 }
 #part1 .content p {
-  font-size:    clamp(.92rem, 1.6vw, 1.08rem);
+  font-size:    clamp(.9rem, 1.6vw, 1.05rem);
   color:        rgba(240,236,228,.72);
   max-width:    520px;
   margin-bottom:clamp(24px, 4vh, 40px);
@@ -283,7 +280,6 @@ section > * { position: relative; z-index: 1; }
 }
 .section-header h2 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
   font-size:      clamp(1.8rem, 4vw, 3rem);
   font-weight:    600;
   letter-spacing: -.01em;
@@ -338,10 +334,9 @@ section > * { position: relative; z-index: 1; }
 .vs-text .sec-label { margin-bottom: 12px; }
 .vs-text h2 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
   font-size:      clamp(1.6rem, 3.5vw, 2.5rem);
   font-weight:    600;
-  letter-spacing: -.01em;
+  letter-spacing: -.015em;
   color:          var(--white);
   margin-bottom:  16px;
   line-height:    1.18;
@@ -507,7 +502,7 @@ section > * { position: relative; z-index: 1; }
   display:               grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap:                   20px;
-  align-items:           start;
+  align-items:           start; /* cards align to top, no stretching mismatch */
 }
 .tool-card {
   background:    var(--surface);
@@ -518,6 +513,7 @@ section > * { position: relative; z-index: 1; }
   flex-direction:column;
   gap:           14px;
   transition:    transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+  /* No fixed height — grows with content, grid uses align-items:start */
 }
 .tool-card:hover {
   transform:    translateY(-4px);
@@ -539,6 +535,7 @@ section > * { position: relative; z-index: 1; }
   font-size:       1.1rem;
   flex-shrink:     0;
 }
+/* Color themes */
 .theme-cobalt  .tool-icon { background: rgba(60,100,220,.18);  color: #6a9aff; border: 1px solid rgba(60,100,220,.25); }
 .theme-terra   .tool-icon { background: rgba(200,100,50,.18);  color: #e08060; border: 1px solid rgba(200,100,50,.25); }
 .theme-sage    .tool-icon { background: rgba(60,160,100,.18);  color: #60c090; border: 1px solid rgba(60,160,100,.25); }
@@ -567,11 +564,13 @@ section > * { position: relative; z-index: 1; }
   font-weight:  600;
   color:        var(--white);
   line-height:  1.25;
+  /* no text overflow truncation — let it wrap naturally */
 }
 .tool-desc {
   font-size:   .82rem;
   color:       var(--muted-lt);
   line-height: 1.65;
+  /* allow full text, card height auto-adjusts */
 }
 .tool-tags {
   display:   flex;
@@ -610,8 +609,8 @@ section > * { position: relative; z-index: 1; }
   font-weight:     700;
   letter-spacing:  .07em;
   text-transform:  uppercase;
-  transition:      background var(--transition), transform var(--transition), box-shadow var(--transition);
-  margin-top:      auto;
+  transition:      all var(--transition);
+  margin-top:      auto; /* push to bottom */
 }
 .tool-link-active {
   background: var(--gold);
@@ -643,7 +642,6 @@ section > * { position: relative; z-index: 1; }
 }
 .stats-header h2 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
   font-size:      clamp(1.8rem, 4vw, 2.8rem);
   font-weight:    600;
   color:          var(--white);
@@ -675,6 +673,7 @@ section > * { position: relative; z-index: 1; }
   color:          var(--gold-lt);
   line-height:    1;
   margin-bottom:  8px;
+  /* no glow — clean */
 }
 .stat-box h3 {
   font-size:      .78rem;
@@ -703,7 +702,6 @@ section > * { position: relative; z-index: 1; }
 }
 .judges-header h2 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
   font-size:      clamp(1.8rem, 4vw, 2.8rem);
   font-weight:    600;
   color:          var(--white);
@@ -758,6 +756,7 @@ section > * { position: relative; z-index: 1; }
 .judge-type    { font-size: .65rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 3px; }
 .judge-country { font-size: .68rem; color: var(--gold); font-weight: 600; }
 
+/* Jury section background image (set via inline style in PHP) */
 #current-jury-panel::before,
 #judge-panel::before {
   opacity: .12;
@@ -777,15 +776,13 @@ section > * { position: relative; z-index: 1; }
 }
 .reviews-header h2 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
   font-size:      clamp(1.8rem, 4vw, 2.8rem);
   font-weight:    600;
   color:          var(--white);
   margin-bottom:  10px;
 }
 
-/* Scrolling track — pure CSS transform animation, GPU-composited,
-   paused automatically off-screen via content-visibility below */
+/* Scrolling track */
 .reviews-track-wrap {
   overflow:      hidden;
   margin-bottom: 32px;
@@ -793,16 +790,15 @@ section > * { position: relative; z-index: 1; }
           mask:  linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 .reviews-track {
-  display:    flex;
-  gap:        20px;
-  width:      max-content;
-  animation:  reviewsScroll 48s linear infinite;
-  will-change: transform;
+  display:   flex;
+  gap:       20px;
+  width:     max-content;
+  animation: reviewsScroll 42s linear infinite;
 }
 .reviews-track:hover { animation-play-state: paused; }
 @keyframes reviewsScroll {
-  0%   { transform: translate3d(0,0,0); }
-  100% { transform: translate3d(-50%,0,0); }
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
 .review-card {
   flex-shrink:   0;
@@ -854,7 +850,7 @@ section > * { position: relative; z-index: 1; }
   width:         100%;
   max-width:     480px;
   position:      relative;
-  transform:     translateY(16px);
+  transform:     translateY(20px);
   transition:    transform var(--transition);
 }
 .modal-overlay.open .modal-box { transform: translateY(0); }
@@ -890,7 +886,6 @@ section > * { position: relative; z-index: 1; }
 }
 #part5 h2 {
   font-family:    var(--font-display);
-  font-optical-sizing: auto;
   font-size:      clamp(1.8rem, 4vw, 2.8rem);
   font-weight:    600;
   color:          var(--white);
@@ -957,68 +952,34 @@ section > * { position: relative; z-index: 1; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   MINIMAL SOCIAL BAR (replaces footer)
-   ══════════════════════════════════════════════════════════ */
-.social-bar {
-  display:        flex;
-  align-items:    center;
-  justify-content:center;
-  gap:             10px;
-  flex-wrap:       wrap;
-  padding:         28px 20px 40px;
-  background:      var(--black);
-  text-align:      center;
-}
-.social-bar a {
-  font-size:      .7rem;
-  font-weight:    600;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color:          var(--muted-lt);
-  padding:        6px 4px;
-  transition:     color var(--transition);
-}
-.social-bar a:hover { color: var(--gold-lt); }
-.social-bar .dot {
-  color: var(--border-subtle);
-  font-size: .6rem;
-}
-.social-bar .copyright {
-  width:      100%;
-  font-size:  .68rem;
-  color:      var(--muted);
-  margin-top: 10px;
-}
-
-/* ══════════════════════════════════════════════════════════
-   SCROLL ANIMATIONS — lightweight, GPU-only properties
-   (opacity + transform), single shared observer, no per-frame JS
+   SCROLL ANIMATIONS
    ══════════════════════════════════════════════════════════ */
 [data-anim] {
   opacity:    0;
-  transform:  translateY(20px);
-  transition: opacity .45s ease, transform .45s ease;
-  will-change: opacity, transform;
+  transition: opacity .55s ease, transform .55s ease;
 }
-[data-anim="fade-left"] { transform: translateX(-20px); }
-[data-anim="fade-right"]{ transform: translateX(20px); }
+[data-anim="fade-up"]   { transform: translateY(30px); }
+[data-anim="fade-left"] { transform: translateX(-30px); }
+[data-anim="fade-right"]{ transform: translateX(30px); }
 [data-anim].in-view  { opacity: 1; transform: translate(0,0); }
+[data-anim].exit-up  { opacity: 0; transform: translateY(-20px); }
+[data-anim].exit-down{ opacity: 0; transform: translateY(30px); }
 
 .stagger-children > * {
   opacity:    0;
-  transform:  translateY(16px);
-  transition: opacity .4s ease, transform .4s ease;
+  transform:  translateY(24px);
+  transition: opacity .5s ease, transform .5s ease;
 }
 .stagger-children.in-view > * { opacity: 1; transform: translateY(0); }
-.stagger-children.in-view > *:nth-child(1) { transition-delay: .04s; }
-.stagger-children.in-view > *:nth-child(2) { transition-delay: .08s; }
-.stagger-children.in-view > *:nth-child(3) { transition-delay: .12s; }
-.stagger-children.in-view > *:nth-child(4) { transition-delay: .16s; }
-.stagger-children.in-view > *:nth-child(5) { transition-delay: .20s; }
-.stagger-children.in-view > *:nth-child(6) { transition-delay: .24s; }
+.stagger-children.in-view > *:nth-child(1) { transition-delay: .05s; }
+.stagger-children.in-view > *:nth-child(2) { transition-delay: .12s; }
+.stagger-children.in-view > *:nth-child(3) { transition-delay: .19s; }
+.stagger-children.in-view > *:nth-child(4) { transition-delay: .26s; }
+.stagger-children.in-view > *:nth-child(5) { transition-delay: .33s; }
+.stagger-children.in-view > *:nth-child(6) { transition-delay: .40s; }
 
 /* Lazy-load image fade */
-img[loading="lazy"] { opacity: 0; transition: opacity .35s ease; }
+img[loading="lazy"] { opacity: 0; transition: opacity .4s ease; }
 img[loading="lazy"].img-loaded { opacity: 1; }
 
 /* Reduced motion */
@@ -1037,7 +998,7 @@ img[loading="lazy"].img-loaded { opacity: 1; }
 }
 @media (max-width: 640px) {
   :root { --section-pad: 48px 18px; }
-  .hero-corner-btns { top: 16px; right: 14px; gap: 7px; }
+  .hero-corner-btns { top: 72px; right: 14px; gap: 7px; }
   .hero-btn-sm { font-size: .62rem; padding: 6px 12px; }
   .btns { flex-direction: column; align-items: flex-start; }
   .contests-grid { grid-template-columns: 1fr; }
