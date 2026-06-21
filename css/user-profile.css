@@ -1,4 +1,4 @@
-   *,
+ *,
         *::before,
         *::after {
             margin: 0;
@@ -65,6 +65,7 @@
             padding: 24px 20px 60px;
         }
 
+        /* ─────────────────────── PROFILE HERO ─────────────────────── */
         .profile-hero {
             position: relative;
             border-radius: var(--radius-lg);
@@ -176,6 +177,7 @@
             background: rgba(20, 22, 28, 0.75);
         }
 
+        /* ── Avatar + identity ── */
         .hero-body {
             padding: 0 28px 24px;
             margin-top: -56px;
@@ -376,6 +378,7 @@
             background: var(--red-soft);
         }
 
+        /* Stats strip */
         .stats-strip {
             display: flex;
             flex-wrap: wrap;
@@ -420,6 +423,7 @@
             font-weight: 500;
         }
 
+        /* Bio & details */
         .hero-extras {
             padding: 18px 28px 26px;
             border-top: 1px solid var(--border);
@@ -500,6 +504,7 @@
             font-size: 13px;
         }
 
+        /* ─────────────────────── TOP BAR ─────────────────────── */
         .top-bar {
             display: flex;
             align-items: center;
@@ -711,6 +716,7 @@
             display: block;
         }
 
+        /* ─────────────────────── GALLERY HEADER ─────────────────────── */
         .gallery-header {
             display: flex;
             align-items: baseline;
@@ -730,6 +736,7 @@
             margin-top: 2px;
         }
 
+        /* ─────────────────────── IMAGE GRID ─────────────────────── */
         .image-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -1081,6 +1088,7 @@
             cursor: not-allowed;
         }
 
+        /* Empty state */
         .empty-state {
             grid-column: 1 / -1;
             text-align: center;
@@ -1121,6 +1129,7 @@
             font-weight: 600;
         }
 
+        /* ─────────────────────── MODALS ─────────────────────── */
         .modal {
             display: none;
             position: fixed;
@@ -1195,6 +1204,7 @@
             font-size: 16px;
         }
 
+        /* Fullscreen lightbox */
         .lightbox-fullscreen {
             display: none;
             position: fixed;
@@ -1258,6 +1268,7 @@
             text-align: center;
         }
 
+        /* Image detail modal */
         .detail-layout {
             display: grid;
             grid-template-columns: 1fr 360px;
@@ -1445,6 +1456,7 @@
             background: #d4f5e0;
         }
 
+        /* Follow / liked list */
         .follow-list {
             max-height: 420px;
             overflow-y: auto;
@@ -1529,6 +1541,7 @@
             border-color: #f6c9c9;
         }
 
+        /* ─────────────────────── EDIT PROFILE FORM ─────────────────────── */
         .form-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -1718,6 +1731,7 @@
             background: #fbe7c1;
         }
 
+        /* ─────────────────────── BANNER MODAL ─────────────────────── */
         .banner-options {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -1811,6 +1825,7 @@
             color: var(--red);
         }
 
+        /* ─────────────────────── CACHE TOAST ─────────────────────── */
         .cache-toast {
             position: fixed;
             bottom: 16px;
@@ -1833,6 +1848,7 @@
             opacity: 1;
         }
 
+        /* ─────────────────────── TOAST ─────────────────────── */
         #toast-container {
             position: fixed;
             top: 20px;
@@ -1869,6 +1885,7 @@
             background: var(--accent);
         }
 
+        /* ─────────────────────── LOAD MORE ─────────────────────── */
         .load-more-wrap {
             display: flex;
             align-items: center;
@@ -1912,6 +1929,7 @@
             }
         }
 
+        /* ─────────────────────── RESPONSIVE ─────────────────────── */
         @media (max-width: 900px) {
             .detail-layout {
                 grid-template-columns: 1fr;
@@ -2010,6 +2028,7 @@
             }
         }
 
+        /* ─────────────────────── SCROLL ANIMATIONS ─────────────────────── */
         .fade-in-up {
             opacity: 0;
             transform: translateY(16px);
