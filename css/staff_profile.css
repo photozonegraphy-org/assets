@@ -1,7 +1,7 @@
-:root{
-    --acc:     <?= htmlspecialchars($m['accent_color'] ?: '#1d4ed8') ?>;
-    --acc-lt:  color-mix(in srgb, var(--acc) 12%, white);
-    --acc-dk:  color-mix(in srgb, var(--acc) 140%, black);
+  :root{
+    --acc: #1d4ed8;
+    --acc-lt: #dbeafe;
+    --acc-dk: #1e40af;
     --ink:     #0f172a;
     --ink2:    #1e293b;
     --ink3:    #334155;
