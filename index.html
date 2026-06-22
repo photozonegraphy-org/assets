@@ -1,1177 +1,146 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-DVKVBZX3RD"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag('js', new Date());
-    gtag('config', 'G-DVKVBZX3RD');
-  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PhotoZone Graphy – Ongoing & Upcoming Contests</title>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Barlow+Condensed:wght@300;400;600;700&family=Barlow:wght@300;400;500&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <link rel="stylesheet" href="/assets/css/contests.css">
-    <script src="https://cdn.photozonegraphy.com/js/navbar.js" defer></script>
+  <meta name="robots" content="noindex, nofollow" />
+  <title>404 — Page Not Found | PhotoZone Graphy</title>
+  <meta name="description" content="The page you're looking for couldn't be found." />
+  <meta name="theme-color" content="#0a0a0a" />
+  <link rel="stylesheet" href="https://cdn.photozonegraphy.com/css/error_page.css">
+  <script src="https://cdn.photozonegraphy.com/js/navbar.js" defer></script>
   <script src="https://cdn.photozonegraphy.com/js/footer.js" defer></script>
-
 </head>
-<style>
-        :root {
-      --sand: #d4a96a;
-      --dune: #c17a3a;
-      --terracotta: #b5522b;
-      --ochre: #e8c06e;
-      --rust: #8b3a1e;
-      --dust: #f0e0c0;
-      --night: #1a120a;
-      --shadow: #110d06;
-      --pale-sand: #faf3e8;
-    }
 
-    *,
-    *::before,
-    *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      background: var(--shadow);
-      color: var(--dust);
-      font-family: 'Barlow', sans-serif;
-      font-weight: 300;
-      overflow-x: hidden;
-      cursor: none;
-      min-height: 100vh;
-      position: relative;
-    }
-
-    .cursor {
-      position: fixed;
-      width: 12px;
-      height: 12px;
-      background: var(--ochre);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 9999;
-      transition: transform .15s ease, opacity .2s;
-      mix-blend-mode: difference;
-    }
-
-    .cursor-ring {
-      position: fixed;
-      width: 36px;
-      height: 36px;
-      border: 1.5px solid var(--sand);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 9998;
-      transition: transform .35s ease, opacity .3s;
-      mix-blend-mode: difference;
-    }
-
-    .particles-container {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 1;
-      overflow: hidden;
-    }
-
-    .particle {
-      position: absolute;
-      border-radius: 50%;
-      background: var(--ochre);
-      opacity: 0;
-      animation: float linear infinite;
-    }
-
-    @keyframes float {
-      0% {
-        opacity: 0;
-        transform: translateY(100vh) scale(0);
-      }
-
-      10% {
-        opacity: .35;
-      }
-
-      90% {
-        opacity: .15;
-      }
-
-      100% {
-        opacity: 0;
-        transform: translateY(-10vh) scale(1);
-      }
-    }
-
-    .hero {
-      position: relative;
-      min-height: 60vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .hero-bg {
-      position: absolute;
-      inset: 0;
-      background-image: url('https://img.photozonegraphy.com/assets/hompage_image.webp');
-      background-size: cover;
-      background-position: center;
-      opacity: .7;
-      transform: scale(1.05);
-      animation: heroDrift 20s ease-in-out infinite alternate;
-    }
-
-    @keyframes heroDrift {
-      from {
-        transform: scale(1.05) translateX(0);
-      }
-
-      to {
-        transform: scale(1.08) translateX(-20px);
-      }
-    }
-
-    .hero-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(160deg, rgba(17, 13, 6, .65) 0%, rgba(90, 40, 10, .25) 50%, rgba(17, 13, 6, .82) 100%);
-    }
-
-    .hero-content {
-      position: relative;
-      z-index: 2;
-      text-align: center;
-      padding: 20px;
-      animation: fadeUp 1.2s ease both;
-    }
-
-    @keyframes fadeUp {
-      from {
-        opacity: 0;
-        transform: translateY(40px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .hero-eyebrow {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: clamp(.7rem, 2vw, .85rem);
-      letter-spacing: .4em;
-      text-transform: uppercase;
-      color: var(--ochre);
-      margin-bottom: 20px;
-    }
-
-    .hero h1 {
-      font-family: 'Playfair Display', serif;
-      font-size: clamp(2.8rem, 8vw, 7rem);
-      font-weight: 900;
-      line-height: .95;
-      letter-spacing: -.02em;
-      color: var(--pale-sand);
-      text-shadow: 0 4px 40px rgba(0, 0, 0, .5);
-    }
-
-    .hero h1 em {
-      font-style: italic;
-      color: var(--ochre);
-    }
-
-    .hero-sub {
-      margin-top: 24px;
-      font-size: clamp(.85rem, 2vw, 1rem);
-      color: rgba(240, 224, 192, .75);
-      max-width: 600px;
-      margin-inline: auto;
-      line-height: 1.7;
-    }
-
-    .hero-scroll {
-      margin-top: 52px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .hero-scroll span {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .7rem;
-      letter-spacing: .4em;
-      text-transform: uppercase;
-      color: var(--sand);
-      opacity: .6;
-    }
-
-    .scroll-line {
-      width: 1px;
-      height: 60px;
-      background: linear-gradient(to bottom, var(--sand), transparent);
-      animation: scrollPulse 2s ease-in-out infinite;
-    }
-
-    @keyframes scrollPulse {
-
-      0%,
-      100% {
-        opacity: .4;
-        transform: scaleY(1);
-      }
-
-      50% {
-        opacity: 1;
-        transform: scaleY(1.1);
-      }
-    }
-
-    section {
-      position: relative;
-      overflow: hidden;
-    }
-
-    .section-bg {
-      position: absolute;
-      inset: 0;
-      background-size: cover;
-      background-position: center;
-      opacity: .7;
-    }
-
-    .section-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to bottom, rgba(17, 13, 6, .78), rgba(17, 13, 6, .60), rgba(17, 13, 6, .82));
-    }
-
-    .section-inner {
-      position: relative;
-      z-index: 2;
-      padding: clamp(60px, 10vw, 120px) clamp(20px, 6vw, 80px);
-    }
-
-    .section-label {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .72rem;
-      letter-spacing: .5em;
-      text-transform: uppercase;
-      color: var(--ochre);
-      margin-bottom: 12px;
-      display: block;
-    }
-
-    .section-title {
-      font-family: 'Playfair Display', serif;
-      font-size: clamp(1.8rem, 5vw, 3.5rem);
-      font-weight: 700;
-      line-height: 1.1;
-      color: var(--pale-sand);
-      margin-bottom: 16px;
-    }
-
-    .section-title em {
-      color: var(--ochre);
-      font-style: italic;
-    }
-
-    .section-desc {
-      font-size: clamp(.85rem, 1.5vw, 1rem);
-      color: rgba(240, 224, 192, .7);
-      max-width: 560px;
-      line-height: 1.8;
-      margin-bottom: 52px;
-    }
-
-    .divider {
-      width: 60px;
-      height: 2px;
-      background: linear-gradient(to right, var(--ochre), transparent);
-      margin: 18px 0 28px;
-    }
-
-    .contest-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
-      gap: 28px;
-      margin-top: 40px;
-      align-items: start;
-    }
-
-    .contest-card {
-      border: 1px solid rgba(212, 169, 106, .2);
-      background: rgba(17, 13, 6, .78);
-      padding: 30px 26px 26px;
-      position: relative;
-      transition: transform .4s, box-shadow .4s, border-color .4s;
-      backdrop-filter: blur(4px);
-      display: flex;
-      flex-direction: column;
-      gap: 0;
-    }
-
-    .contest-card:hover {
-      transform: translateY(-6px);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
-      border-color: rgba(212, 169, 106, .5);
-    }
-
-    .contest-card::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 36px;
-      height: 36px;
-      background: linear-gradient(315deg, rgba(212, 169, 106, .22), transparent);
-    }
-
-    .card-status {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .62rem;
-      font-weight: 700;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      padding: 3px 10px;
-      border-radius: 1px;
-    }
-
-    .card-status.active {
-      background: rgba(50, 180, 80, .18);
-      border: 1px solid rgba(50, 180, 80, .4);
-      color: #7de899;
-    }
-
-    .card-status.upcoming {
-      background: rgba(232, 192, 110, .12);
-      border: 1px solid rgba(232, 192, 110, .35);
-      color: var(--ochre);
-    }
-
-    .card-status.ended {
-      background: rgba(255, 255, 255, .06);
-      border: 1px solid rgba(255, 255, 255, .15);
-      color: rgba(240, 224, 192, .45);
-    }
-
-    .contest-title {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.55rem;
-      font-weight: 700;
-      color: var(--pale-sand);
-      margin-bottom: 10px;
-      padding-right: 60px;
-      line-height: 1.2;
-    }
-
-    .contest-dates {
-      display: flex;
-      flex-direction: column;
-      gap: .45rem;
-      margin: .8rem 0;
-      font-size: .88rem;
-      color: var(--dust);
-    }
-
-    .date-item {
-      display: flex;
-      align-items: baseline;
-      gap: 8px;
-    }
-
-    .date-item i {
-      color: var(--ochre);
-      width: 18px;
-      flex-shrink: 0;
-    }
-
-    .contest-fee {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .75rem;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: var(--ochre);
-      margin: .6rem 0;
-    }
-
-    .contest-fee i {
-      font-size: .8rem;
-    }
-
-    .countdown {
-      margin: .8rem 0;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .countdown-item {
-      background: rgba(0, 0, 0, .25);
-      border-left: 2px solid var(--ochre);
-      padding: .7rem .9rem;
-    }
-
-    .countdown-item.expired {
-      border-left-color: rgba(255, 255, 255, .2);
-    }
-
-    .countdown-label {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .62rem;
-      letter-spacing: .18em;
-      text-transform: uppercase;
-      color: var(--sand);
-      margin-bottom: .4rem;
-    }
-
-    .countdown-timer {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      font-family: 'Barlow', monospace;
-      font-weight: 500;
-      font-size: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .countdown-timer.expired-text {
-      color: rgba(240, 224, 192, .35);
-      font-size: .8rem;
-      font-family: 'Barlow Condensed', sans-serif;
-      letter-spacing: .1em;
-    }
-
-    .cd-seg {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-    }
-
-    .cd-val {
-      display: flex;
-      gap: 2px;
-    }
-
-    .countdown-digit {
-      background: rgba(17, 13, 6, .85);
-      padding: .14rem .32rem;
-      border-radius: 2px;
-      min-width: 22px;
-      text-align: center;
-      color: var(--ochre);
-      border: 1px solid rgba(212, 169, 106, .3);
-      font-size: .95rem;
-      display: inline-block;
-      line-height: 1.4;
-    }
-
-    .cd-unit {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .5rem;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color: rgba(212, 169, 106, .45);
-    }
-
-    .cd-colon {
-      color: rgba(212, 169, 106, .4);
-      font-size: .9rem;
-      align-self: flex-start;
-      margin-top: 2px;
-    }
-
-    .tags-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: .8rem 0;
-    }
-
-    .tag {
-      display: inline-block;
-      background: linear-gradient(135deg, var(--dune), var(--terracotta));
-      color: var(--night);
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .65rem;
-      font-weight: 700;
-      letter-spacing: .08em;
-      padding: 3px 10px;
-      border-radius: 1px;
-    }
-
-    .tag.jury {
-      background: rgba(212, 169, 106, .1);
-      border: 1px solid rgba(212, 169, 106, .3);
-      color: var(--sand);
-      font-weight: 400;
-    }
-
-    .card-btns {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 14px;
-    }
-
-    .submit-btn {
-      background: transparent;
-      border: 1.5px solid var(--sand);
-      color: var(--sand);
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .78rem;
-      font-weight: 600;
-      letter-spacing: .25em;
-      text-transform: uppercase;
-      text-decoration: none;
-      padding: 11px 20px;
-      border-radius: 1px;
-      position: relative;
-      overflow: hidden;
-      transition: color .35s, border-color .35s;
-      cursor: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 100%;
-    }
-
-    .submit-btn::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(135deg, var(--dune), var(--terracotta));
-      transform: translateX(-110%);
-      transition: transform .4s cubic-bezier(.77, 0, .175, 1);
-    }
-
-    .submit-btn:hover {
-      color: var(--night);
-      border-color: var(--dune);
-    }
-
-    .submit-btn:hover::before {
-      transform: translateX(0);
-    }
-
-    .submit-btn span {
-      position: relative;
-      z-index: 1;
-    }
-
-    .submit-btn.secondary {
-      border-color: rgba(212, 169, 106, .35);
-      color: rgba(212, 169, 106, .6);
-    }
-
-    .submit-btn.secondary::before {
-      background: rgba(212, 169, 106, .08);
-    }
-
-    .submit-btn.secondary:hover {
-      color: var(--sand);
-      border-color: var(--sand);
-    }
-
-    .stats-strip {
-      background: rgba(212, 169, 106, .06);
-      border-top: 1px solid rgba(212, 169, 106, .15);
-      border-bottom: 1px solid rgba(212, 169, 106, .15);
-      padding: 40px clamp(20px, 6vw, 80px);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 20px;
-      position: relative;
-      z-index: 2;
-    }
-
-    .stat {
-      text-align: center;
-    }
-
-    .stat-num {
-      font-family: 'Playfair Display', serif;
-      font-size: clamp(2rem, 5vw, 3.5rem);
-      font-weight: 900;
-      color: var(--ochre);
-      line-height: 1;
-      display: block;
-    }
-
-    .stat-label {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .68rem;
-      letter-spacing: .35em;
-      text-transform: uppercase;
-      color: rgba(240, 224, 192, .45);
-      margin-top: 6px;
-    }
-
-    .marquee-wrap {
-      overflow: hidden;
-      background: rgba(212, 169, 106, .05);
-      border-top: 1px solid rgba(212, 169, 106, .1);
-      border-bottom: 1px solid rgba(212, 169, 106, .1);
-      padding: 14px 0;
-    }
-
-    .marquee-track {
-      display: flex;
-      gap: 60px;
-      animation: marquee 25s linear infinite;
-      width: max-content;
-    }
-
-    .marquee-item {
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: .7rem;
-      letter-spacing: .35em;
-      text-transform: uppercase;
-      color: rgba(212, 169, 106, .45);
-      white-space: nowrap;
-    }
-
-    .marquee-dot {
-      color: var(--terracotta);
-      margin: 0 8px;
-    }
-
-    @keyframes marquee {
-      from {
-        transform: translateX(0);
-      }
-
-      to {
-        transform: translateX(-50%);
-      }
-    }
-
-    .footer-copy {
-      font-size: .78rem;
-      color: rgba(240, 224, 192, .25);
-    }
-
-    .reveal {
-      opacity: 0;
-      transform: translateY(30px);
-      transition: opacity .8s ease, transform .8s ease;
-    }
-
-    .reveal.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .reveal-delay-1 {
-      transition-delay: .15s;
-    }
-
-    .reveal-delay-2 {
-      transition-delay: .3s;
-    }
-
-    @media(max-width:768px) {
-      .hero h1 {
-        font-size: clamp(2.2rem, 10vw, 4rem);
-      }
-    }
-
-    @media(max-width:600px) {
-      .stats-strip {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
-      .contest-title {
-        font-size: 1.3rem;
-      }
-
-      .countdown-digit {
-        min-width: 18px;
-        font-size: .82rem;
-        padding: .1rem .25rem;
-      }
-    }
-
-    .no-contests {
-      grid-column: 1/-1;
-      text-align: center;
-      padding: 60px 20px;
-      color: rgba(240, 224, 192, .4);
-      font-family: 'Barlow Condensed', sans-serif;
-      font-size: 1.1rem;
-      letter-spacing: .2em;
-    }
-  
-</style>
 <body>
-
-  <script>
-    (function () {
-      if (!sessionStorage.getItem('pageReloaded')) {
-        sessionStorage.setItem('pageReloaded', 'true');
-        location.reload();
-      }
-    })();
-  </script>
-
-  <div class="cursor" id="cursor"></div>
-  <div class="cursor-ring" id="cursorRing"></div>
-  <div class="particles-container" id="particles"></div>
-
-  <section class="hero">
-    <div class="hero-bg"></div>
-    <div class="hero-overlay"></div>
+  <section class="hero" aria-label="404 error">
+    <div class="hero-overlay" aria-hidden="true"></div>
+    <div class="hero-fade" aria-hidden="true"></div>
     <div class="hero-content">
-      <p class="hero-eyebrow">Discover Photography Competitions</p>
-      <h1>Ongoing & <em>Upcoming</em><br>Contests</h1>
-      <p class="hero-sub">Discover our Latest Photography Competitions, including currently Active and Upcoming opportunities Open for
-      Participation</p>
-     
-      </div>
-    </div>
-  </section>
-
-  <div class="marquee-wrap">
-    <div class="marquee-track">
-      <span class="marquee-item">Yevhen Samuchenko <span class="marquee-dot">◆</span> The International Frame <span
-          class="marquee-dot">◆</span> Shane Hynan <span class="marquee-dot">◆</span> Ross Grieve <span
-          class="marquee-dot">◆</span> Fodor András <span class="marquee-dot">◆</span> Romania <span
-          class="marquee-dot">◆</span> 28 Winners <span class="marquee-dot">◆</span> PhotoZone Graphy</span>
-      <span class="marquee-item">Fodor András <span class="marquee-dot">◆</span> The Global Exposure <span
-          class="marquee-dot">◆</span> George Wade <span class="marquee-dot">◆</span> The Global Exposure <span
-          class="marquee-dot">◆</span> Istiak Ahmed Mozumder <span class="marquee-dot">◆</span> Bangladesh <span
-          class="marquee-dot">◆</span> Romania <span class="marquee-dot">◆</span> Canada</span>
-    </div>
-  </div>
-
-  <div class="stats-strip">
-    <div class="stat reveal">
-      <span class="stat-num" data-target="0">0</span>
-      <span class="stat-label">Active Contests</span>
-    </div>
-    <div class="stat reveal reveal-delay-1">
-      <span class="stat-num" id="stat-jurors">—</span>
-      <span class="stat-label">International Jurors</span>
-    </div>
-    <div class="stat reveal reveal-delay-2">
-      <span class="stat-num" id="stat-countries">—</span>
-      <span class="stat-label">Countries Reached</span>
-    </div>
-    <div class="stat reveal reveal-delay-2">
-      <span class="stat-num" id="stat-participants">—</span>
-      <span class="stat-label">Participants</span>
-    </div>
-  </div>
-
-  <section id="contests">
-    <div class="section-bg"
-      style="background-image:url('https://img.photozonegraphy.com/assets/Fodor_Andras_Daughter.jpg');">
-    </div>
-    <div class="section-overlay"></div>
-    <div class="section-inner">
-      <span class="section-label reveal">now accepting entries</span>
-      <h2 class="section-title reveal">Current & <em>Upcoming</em></h2>
-      <div class="divider reveal"></div>
-      <p class="section-desc reveal"
-        style="font-family: 'Poppins', sans-serif; font-weight: 500; letter-spacing: 0.2px;">
-        Some contests are restricted to specific regions, and participation from countries outside the eligible
-        regions is not accepted
+      <div class="eyebrow" aria-hidden="true">PhotoZone Graphy</div>
+      <h1 class="error-num">404</h1>
+      <p class="error-heading">Page not found.</p>
+      <p class="error-sub">
+        This page may have moved, been removed,
+        or the link you followed is incorrect.
       </p>
-
-      <div class="contest-grid">
-                        <div class="contest-card reveal " data-id="1"
-          data-opens="2026-04-19T00:00:00Z"
-          data-deadline="2026-05-20T23:59:59Z">
-          <span class="card-status ended">
-            ENDED          </span>
-
-          <h3 class="contest-title">
-            The Global Exposure          </h3>
-
-          <div class="contest-dates">
-            <div class="date-item">
-              <i class="far fa-calendar-alt"></i>
-              <span>Opens: <strong>
-                  Apr 19, 2026 00:00 UTC
-                </strong></span>
-            </div>
-            <div class="date-item">
-              <i class="far fa-clock"></i>
-              <span>Deadline: <strong>
-                  May 20, 2026 23:59 UTC
-                </strong></span>
-            </div>
-          </div>
-
-          <div class="contest-fee">
-            <i class="fas fa-ticket-alt"></i>
-            Entry Fees: <strong>
-              Free            </strong>
-          </div>
-
-          <div class="countdown">
-            <div class="countdown-item" id="opens-block-1">
-              <div class="countdown-label">⏳ until opens</div>
-              <div class="countdown-timer" id="opens-timer-1">—</div>
-            </div>
-            <div class="countdown-item" id="deadline-block-1">
-              <div class="countdown-label">⏳ time remaining</div>
-              <div class="countdown-timer" id="deadline-timer-1">—</div>
-            </div>
-          </div>
-
-                    <div class="tags-row">
-                        <span class="tag">
-              Open Worldwide            </span>
-                        <span class="tag">
-              No Certain Themes            </span>
-                      </div>
-          
-                    <div class="tags-row">
-                        <span class="tag jury"><i class="fas fa-user" style="font-size:.55rem;opacity:.6;margin-right:3px;"></i>
-              George Wade            </span>
-                        <span class="tag jury"><i class="fas fa-user" style="font-size:.55rem;opacity:.6;margin-right:3px;"></i>
-              Fodor Andras            </span>
-                      </div>
-          
-          <div class="card-btns">
-            <a class="submit-btn" href="https://photozonegraphy.rf.gd/Upload" target="_blank" rel="noopener">
-              <span><i class="fas fa-paper-plane" style="font-size:.75rem;opacity:.7;"></i></span>
-              <span>
-                Participate              </span>
-            </a>
-                      </div>
-
-        </div>
-                      </div>
+      <div class="icon-row" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 42 42" fill="none" xmlns="http://www.w3.org/2000/svg" opacity=".45">
+          <circle cx="21" cy="21" r="19.5" stroke="#c8a882" stroke-width="1.5" />
+          <circle cx="21" cy="21" r="7" stroke="#c8a882" stroke-width="1.5" />
+          <line x1="21" y1="2" x2="21" y2="14" stroke="#c8a882" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="21" y1="28" x2="21" y2="40" stroke="#c8a882" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="2" y1="21" x2="14" y2="21" stroke="#c8a882" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="28" y1="21" x2="40" y2="21" stroke="#c8a882" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="6.1" y1="6.1" x2="14.6" y2="14.6" stroke="#c8a882" stroke-width="1.2" stroke-linecap="round" />
+          <line x1="27.4" y1="27.4" x2="35.9" y2="35.9" stroke="#c8a882" stroke-width="1.2" stroke-linecap="round" />
+          <line x1="35.9" y1="6.1" x2="27.4" y2="14.6" stroke="#c8a882" stroke-width="1.2" stroke-linecap="round" />
+          <line x1="14.6" y1="27.4" x2="6.1" y2="35.9" stroke="#c8a882" stroke-width="1.2" stroke-linecap="round" />
+        </svg>
+        <span>Page not found</span>
+      </div>
     </div>
   </section>
+  <section class="nav-section" aria-label="Site navigation">
+    <div class="divider" aria-hidden="true">
+      <span>Where would you like to go?</span>
+    </div>
+    <nav class="nav-grid" aria-label="Site links">
+      <a class="nav-card wide" href="https://photozonegraphy.com">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5Z" />
+            <path d="M9 21V12h6v9" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">Back to Homepage</span>
+          <span class="card-desc">Start from the beginning</span>
+        </div>
+      </a>
+      <a class="nav-card" href="https://photozonegraphy.com/certificates/claim">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="8" height="8" rx="1.5" />
+            <rect x="13" y="3" width="8" height="8" rx="1.5" />
+            <rect x="3" y="13" width="8" height="8" rx="1.5" />
+            <rect x="13" y="13" width="8" height="8" rx="1.5" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">Claim Certificates</span>
+          <span class="card-desc">Download yours</span>
+        </div>
+      </a>
+      <a class="nav-card" href="https://photozonegraphy.com/certificates/verify">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="8" height="8" rx="1.5" />
+            <rect x="13" y="3" width="8" height="8" rx="1.5" />
+            <rect x="3" y="13" width="8" height="8" rx="1.5" />
+            <rect x="13" y="13" width="8" height="8" rx="1.5" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">Verify Certificates</span>
+          <span class="card-desc">Scan QR</span>
+        </div>
+      </a>
+      <a class="nav-card" href="https://photozonegraphy.com/Team">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <circle cx="9" cy="7" r="4" />
+            <path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            <path d="M21 21v-2a4 4 0 0 0-3-3.87" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">Our Team</span>
+          <span class="card-desc">Meet the staffs</span>
+        </div>
+      </a>
 
+      <a class="nav-card" href="https://photozonegraphy.com/archives">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="13" r="4.5" />
+            <path d="M9 5h6l1.5 2H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h3.5L9 5Z" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">Archives</span>
+          <span class="card-desc">Past materials</span>
+        </div>
+      </a>
 
+      <a class="nav-card" href="https://photozonegraphy.com/contact">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M22 16.92V20a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.07 11.9 19.8 19.8 0 0 1 1 3.18 2 2 0 0 1 2.98 1h3.09a2 2 0 0 1 2 1.72 12.8 12.8 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.09 8.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.8 12.8 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">Contact Us</span>
+          <span class="card-desc">Get in touch</span>
+        </div>
+      </a>
 
-
-<script type="text/javascript">
-var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
-(function(){
-var s1=document.createElement("script"),s0=document.getElementsByTagName("script")[0];
-s1.async=true;
-s1.src='https://embed.tawk.to/6a03ef17f651491c36a6cac4/1joflruaa';
-s1.charset='UTF-8';
-s1.setAttribute('crossorigin','*');
-s0.parentNode.insertBefore(s1,s0);
-})();
-</script>
-
-<script>
-    const cursor = document.getElementById('cursor');
-    const ring = document.getElementById('cursorRing');
-    let mx = 0, my = 0, rx = 0, ry = 0;
-    document.addEventListener('mousemove', e => {
-      mx = e.clientX; my = e.clientY;
-      cursor.style.left = (mx - 6) + 'px'; cursor.style.top = (my - 6) + 'px';
-    });
-    (function animRing() {
-      rx += (mx - rx - 18) * .12; ry += (my - ry - 18) * .12;
-      ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
-      requestAnimationFrame(animRing);
-    })();
-    document.querySelectorAll('a,button,.nav-btn,.submit-btn').forEach(el => {
-      el.addEventListener('mouseenter', () => { cursor.style.transform = 'scale(2.5)'; ring.style.transform = 'scale(1.6)'; });
-      el.addEventListener('mouseleave', () => { cursor.style.transform = ''; ring.style.transform = ''; });
-    });
-
-    const pc = document.getElementById('particles');
-    for (let i = 0; i < 22; i++) {
-      const p = document.createElement('div'); p.className = 'particle';
-      const s = Math.random() * 3 + 1;
-      p.style.cssText = `width:${s}px;height:${s}px;left:${Math.random() * 100}%;animation-duration:${Math.random() * 18 + 12}s;animation-delay:${Math.random() * 12}s;`;
-      pc.appendChild(p);
-    }
-
-    const obs = new IntersectionObserver(entries => {
-      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
-    }, { threshold: .12 });
-    document.querySelectorAll('.reveal').forEach(r => obs.observe(r));
-
-    const ctrObs = new IntersectionObserver(entries => {
-      entries.forEach(e => {
-        if (!e.isIntersecting) return;
-        const el = e.target, target = +el.dataset.target;
-        let curr = 0, step = target / 60;
-        const t = setInterval(() => {
-          curr += step;
-          if (curr >= target) { el.textContent = target.toLocaleString(); clearInterval(t); }
-          else el.textContent = Math.floor(curr).toLocaleString();
-        }, 22);
-        ctrObs.unobserve(el);
-      });
-    }, { threshold: .5 });
-    document.querySelectorAll('.stat-num[data-target]').forEach(c => ctrObs.observe(c));
-    
-
-    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSpZad5P5YkjubitrllbK1lE_VyhyWfICIhYtZjvGSDmkt8idDtqpWeDSF4HweoDOptlA0DgOENev6E/pub?gid=0&single=true&output=csv';
-    const CACHE_KEY = 'photozone_stats';
-    const CACHE_TIMESTAMP_KEY = 'photozone_stats_timestamp';
-    const CACHE_HASH_KEY = 'photozone_stats_hash';
-    const CACHE_DURATION = 30 * 60 * 1000; 
-
-    async function getContentHash(text) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(text);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    function parseStatsFromCSV(csvText) {
-      const rows = csvText.trim().split('\n').map(row => {
-        const match = row.match(/(".*?"|[^,]+)(?=\s*,|\s*$)/g);
-        if (!match) return [];
-        return match.map(val => val.replace(/^"|"$/g, '').trim());
-      });
-
-      const statsMap = {};
-      rows.forEach(row => {
-        if (row.length >= 2) {
-          const label = row[0].trim();
-          const value = parseInt(row[1], 10);
-          if (!isNaN(value)) {
-            statsMap[label] = value;
-          }
-        }
-      });
-
-      return {
-        jurors: statsMap['Jurors'] || 0,
-        countries: statsMap['Countries'] || 0,
-        participants: statsMap['Participants'] || 0,
-        rawData: statsMap
-      };
-    }
-
-    async function loadSheetStats() {
-      const now = Date.now();
-      const cachedTimestamp = localStorage.getItem(CACHE_TIMESTAMP_KEY);
-      const cachedHash = localStorage.getItem(CACHE_HASH_KEY);
-      const cachedData = localStorage.getItem(CACHE_KEY);
-      let shouldFetch = true;
-      let stats = null;
-
-      if (cachedData && cachedTimestamp && (now - parseInt(cachedTimestamp)) < CACHE_DURATION) {
-        stats = JSON.parse(cachedData);
-        shouldFetch = false;
-
-        console.log('Using cached stats from', new Date(parseInt(cachedTimestamp)).toLocaleTimeString());
-
-        animateStats(stats);
-      }
-
-      if (shouldFetch) {
-        try {
-          console.log('Fetching fresh stats from Google Sheets...');
-          const response = await fetch(SHEET_CSV_URL);
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-          const csvText = await response.text();
-          const newHash = await getContentHash(csvText);
-
-          if (cachedHash === newHash && cachedData) {
-            console.log('Content unchanged, updating timestamp only');
-            localStorage.setItem(CACHE_TIMESTAMP_KEY, now.toString());
-            stats = JSON.parse(cachedData);
-          } else {
-            console.log('Content changed, updating cache');
-            stats = parseStatsFromCSV(csvText);
-            localStorage.setItem(CACHE_KEY, JSON.stringify(stats));
-            localStorage.setItem(CACHE_HASH_KEY, newHash);
-            localStorage.setItem(CACHE_TIMESTAMP_KEY, now.toString());
-          }
-          animateStats(stats);
-
-        } catch (error) {
-          console.error('Error fetching sheet data:', error);
-
-          if (cachedData) {
-            console.log('Using expired cache as fallback');
-            stats = JSON.parse(cachedData);
-            animateStats(stats);
-          } else {
-            ['stat-jurors', 'stat-countries', 'stat-participants', 'stat-photographers'].forEach(id => {
-              const el = document.getElementById(id);
-              if (el) el.textContent = '—';
-            });
-          }
-        }
-      }
-    }
-
-    function animateStats(stats) {
-      if (!stats) return;
-
-      const elJurors = document.getElementById('stat-jurors');
-      const elCountries = document.getElementById('stat-countries');
-      const elParticipants = document.getElementById('stat-participants');
-      const elPhotographers = document.getElementById('stat-photographers');
-
-      const animateWhenVisible = (element, targetValue) => {
-        if (!element) return;
-
-        if (element.getAttribute('data-animated') === 'true') return;
-
-        const observer = new IntersectionObserver((entries) => {
-          entries.forEach(entry => {
-            if (entry.isIntersecting) {
-              let current = 0;
-              const increment = targetValue / 50;
-              const timer = setInterval(() => {
-                current += increment;
-                if (current >= targetValue) {
-                  element.textContent = targetValue.toLocaleString();
-                  clearInterval(timer);
-                  element.setAttribute('data-animated', 'true');
-                } else {
-                  element.textContent = Math.floor(current).toLocaleString();
-                }
-              }, 20);
-              observer.unobserve(element);
-            }
-          });
-        }, { threshold: 0.5 });
-
-        element.textContent = '0';
-        observer.observe(element);
-      };
-
-      animateWhenVisible(elJurors, stats.jurors);
-      animateWhenVisible(elCountries, stats.countries);
-      animateWhenVisible(elParticipants, stats.participants);
-      animateWhenVisible(elPhotographers, stats.photographers);
-    }
-
-    function manualRefreshStats() {
-      localStorage.removeItem(CACHE_KEY);
-      localStorage.removeItem(CACHE_TIMESTAMP_KEY);
-      localStorage.removeItem(CACHE_HASH_KEY);
-
-      ['stat-jurors', 'stat-countries', 'stat-participants', 'stat-photographers'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.removeAttribute('data-animated');
-      });
-
-      loadSheetStats();
-    }
-
-    loadSheetStats();
-
-    setInterval(() => {
-      if (!document.hidden) {
-        console.log('Background refresh checking for updates...');
-        loadSheetStats();
-      }
-    }, CACHE_DURATION);
-    function pad2(n) { return String(Math.max(0, Math.floor(n))).padStart(2, '0'); }
-
-    function renderDigits(container, ms) {
-      if (ms <= 0) {
-        container.className = 'countdown-timer expired-text';
-        container.innerHTML = 'EXPIRED';
-        return;
-      }
-      container.className = 'countdown-timer';
-      const d = Math.floor(ms / 86400000);
-      const h = Math.floor((ms % 86400000) / 3600000);
-      const m = Math.floor((ms % 3600000) / 60000);
-      const s = Math.floor((ms % 60000) / 1000);
-      const pd = pad2(d), ph = pad2(h), pm = pad2(m), ps = pad2(s);
-
-      function seg(val, unit) {
-        return `<div class="cd-seg">
-      <div class="cd-val">
-        <span class="countdown-digit">${val[0]}</span><span class="countdown-digit">${val[1]}</span>
-      </div>
-      <span class="cd-unit">${unit}</span>
-    </div>`;
-      }
-
-      container.innerHTML =
-        seg(pd, 'Days') +
-        '<span class="cd-colon">:</span>' +
-        seg(ph, 'Hrs') +
-        '<span class="cd-colon">:</span>' +
-        seg(pm, 'Min') +
-        '<span class="cd-colon">:</span>' +
-        seg(ps, 'Sec');
-    }
-
-    function updateCard(card) {
-      const id = card.dataset.id;
-      const opensTime = new Date(card.dataset.opens).getTime();
-      const deadTime = new Date(card.dataset.deadline).getTime();
-      const now = Date.now();
-
-      const opensTimer = document.getElementById('opens-timer-' + id);
-      const deadlineTimer = document.getElementById('deadline-timer-' + id);
-      const opensBlock = document.getElementById('opens-block-' + id);
-      const deadlineBlock = document.getElementById('deadline-block-' + id);
-
-      const msToOpen = opensTime - now;
-      const msToDeadline = deadTime - now;
-
-      if (msToOpen > 0) {
-        opensBlock.classList.remove('expired');
-        renderDigits(opensTimer, msToOpen);
-      } else {
-        opensBlock.classList.add('expired');
-        opensTimer.className = 'countdown-timer expired-text';
-        opensTimer.innerHTML = msToOpen < -86400000 * 30
-          ? 'OPENED'       
-          : 'NOW OPEN';
-      }
-
-      if (msToDeadline > 0) {
-        deadlineBlock.classList.remove('expired');
-        renderDigits(deadlineTimer, msToDeadline);
-      } else {
-        deadlineBlock.classList.add('expired');
-        deadlineTimer.className = 'countdown-timer expired-text';
-        deadlineTimer.innerHTML = 'ENDED';
-      }
-    }
-    const cards = document.querySelectorAll('.contest-card[data-id]');
-
-    function tickAll() {
-      cards.forEach(updateCard);
-    }
-    tickAll();
-    setInterval(tickAll, 1000);
-  </script>
- 
-
-
-<script src="/cookies.js"></script>
+      <a class="nav-card" href="https://photozonegraphy.com/about">
+        <div class="card-icon">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+        </div>
+        <div class="card-text">
+          <span class="card-title">About Us</span>
+          <span class="card-desc">Behind the initiative</span>
+        </div>
+      </a>
+    </nav>
+  </section>
 </body>
+</html>
