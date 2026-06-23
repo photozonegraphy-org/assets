@@ -92,3 +92,35 @@ img{display:block}
   position:relative;overflow:hidden;
   transition:transform .38s var(--ease),box-shadow .38s var(--ease),border-color .3s;
 }
+.mc-rank-badge i{font-size:.66rem}
+.mc-entry-photo{width:100%;background:#0a0a14;position:relative;overflow:hidden;display:block;cursor:pointer}
+.mc-entry-photo img{width:100%;height:auto;display:block;object-fit:contain;transition:transform .5s var(--ease)}
+.mc-entry:hover .mc-entry-photo img,.mc-honor-entry:hover .mc-entry-photo img{transform:scale(1.03)}
+.mc-entry-photo-placeholder{width:100%;min-height:220px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e2e8f0,#f1f5f9);color:#94a3b8;font-size:2.5rem}
+.mc-entry-photo::after{font-family:'Font Awesome 6 Free';font-weight:900;content:'\f065';position:absolute;bottom:10px;right:12px;font-size:.82rem;color:rgba(255,255,255,.85);background:rgba(0,0,0,.4);border-radius:6px;padding:5px 8px;opacity:0;transition:opacity .2s}
+.mc-entry:hover .mc-entry-photo::after,.mc-honor-entry:hover .mc-entry-photo::after{opacity:1}
+.mc-entry-photo-title{position:absolute;bottom:0;left:0;right:0;padding:28px 14px 12px;background:linear-gradient(to top,rgba(0,0,0,.68),transparent);font-size:.9rem;font-style:italic;font-weight:500;color:rgba(255,255,255,.92);pointer-events:none}
+.mc-entry-info{padding:16px 18px 20px;transition:background .3s}
+.mc-entry-photographer{font-size:1rem;font-weight:800;color:var(--ink);margin-bottom:3px;transition:color .25s}
+.mc-entry-country{font-size:.72rem;color:var(--blue);font-weight:700;display:flex;align-items:center;gap:5px;margin-bottom:12px;transition:color .25s}
+.mc-entry-specs{display:flex;flex-direction:column;gap:5px}
+.mc-spec{display:flex;align-items:flex-start;gap:8px;font-size:.74rem;line-height:1.45}
+.mc-spec-label{font-size:.58rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--red);min-width:70px;flex-shrink:0;padding-top:1px}
+.mc-spec-value{color:var(--ink-s);font-weight:600}
+.mc-spec-div{height:1px;background:var(--border);margin:6px 0}
+.mc-lightbox{position:fixed;inset:0;z-index:9000;background:rgba(14,8,4,.96);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .28s}
+.mc-lightbox.open{opacity:1;pointer-events:auto}
+.mc-lightbox-img{max-width:90vw;max-height:82vh;border-radius:12px;box-shadow:0 24px 80px rgba(0,0,0,.7);object-fit:contain;transform:scale(.95);transition:transform .3s var(--spring)}
+.mc-lightbox.open .mc-lightbox-img{transform:scale(1)}
+.mc-lb-close{position:absolute;top:18px;right:20px;font-size:1.6rem;color:rgba(255,255,255,.6);cursor:pointer;background:rgba(255,255,255,.08);border:none;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;transition:color .18s,background .18s;z-index:2}
+.mc-lb-close:hover{color:#fff;background:rgba(255,255,255,.18)}
+.mc-lb-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px);color:#fff;border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1.1rem;transition:background .18s,transform .2s;z-index:2}
+.mc-lb-nav:hover{background:rgba(255,255,255,.22);transform:translateY(-50%) scale(1.1)}
+.mc-lb-prev{left:20px}
+.mc-lb-next{right:20px}
+.mc-lb-caption{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);backdrop-filter:blur(8px);border-radius:10px;padding:8px 18px;font-size:.8rem;color:rgba(255,255,255,.75);text-align:center;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-lb-counter{position:absolute;top:20px;left:50%;transform:translateX(-50%);font-size:.72rem;color:rgba(255,255,255,.5);background:rgba(0,0,0,.4);padding:4px 12px;border-radius:999px}
+@media(max-width:640px){.mc-lb-nav{width:38px;height:38px;font-size:.95rem}.mc-lb-prev{left:8px}.mc-lb-next{right:8px}}
+@media(max-width:900px){.mc-juror{max-width:100%}}
+@media(max-width:640px){.mc-tabs{padding:10px 0;gap:6px}.mc-tab{font-size:.72rem;padding:6px 14px}}
+@media(prefers-reduced-motion:reduce){.mc-entry,.mc-honor-entry,.mc-entry-photo img,.mc-hero-cover img,.mc-hero-cover::after,.mc-hero-eyebrow,.mc-hero-title,.mc-hero-desc,.mc-hero-chips{transition:none!important;animation:none!important}.mc-entry:hover,.mc-honor-entry:hover{transform:none!important}}
