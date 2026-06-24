@@ -1,100 +1,101 @@
 (function () {
-  'use strict';
-  const navData = [
-    {
-      title: "Gallery", subLinks: [
-        { label: "Curated Gallery", href: "/curated_gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>" },
-        { label: "General Gallery", href: "/gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>" },
-        { label: "Initial Gallery", href: "/Gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z\"/></svg>" },
-        { label: "Upload Image", href: "/upload_image", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>" }
-      ]
-    },
-    {
-      title: "Contests", subLinks: [
-        { label: "View Contests", href: "/contests", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z\"/></svg>" },
-        { label: "View Archives", href: "/archives", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z\"/></svg>" }
-      ]
-    },
-    {
-      title: "Search", subLinks: [
-        { label: "Search Profile", href: "/search", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>" },
-        { label: "Jury Panel", href: "/Team", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>" }
-      ]
-    },
-    {
-      title: "Certificates", subLinks: [
-        { label: "Claim", href: "/certificates/claim", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z\"/></svg>" },
-        { label: "Verify", href: "/certificates/verify", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>" },
-        { label: "Merit List", href: "/404", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z\"/></svg>" }
-      ]
-    },
-    {
-      title: "Tools", subLinks: [
-        { label: "PDF to Image", href: "/tools/converter/pdf2img", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z\"/></svg>" },
-        { label: "Image to PDF", href: "/tools/converter/img2pdf", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>" },
-        { label: "Image Compressor", href: "/tools/imagecompressor", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>" },
-        { label: "AI Background Remover", href: "/tools/bg-remover", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M17.66 7.93L12 2.27 6.34 7.93c-3.12 3.12-3.12 8.19 0 11.31C7.9 20.8 9.95 21.58 12 21.58c2.05 0 4.1-.78 5.66-2.34 3.12-3.12 3.12-8.19 0-11.31zM12 19.59c-1.6 0-3.11-.62-4.24-1.76L12 6.44l4.24 11.39A5.986 5.986 0 0 1 12 19.59z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M17.66 7.93L12 2.27 6.34 7.93c-3.12 3.12-3.12 8.19 0 11.31C7.9 20.8 9.95 21.58 12 21.58c2.05 0 4.1-.78 5.66-2.34 3.12-3.12 3.12-8.19 0-11.31zM12 19.59c-1.6 0-3.11-.62-4.24-1.76L12 6.44l4.24 11.39A5.986 5.986 0 0 1 12 19.59z\"/></svg>" },
-        { label: "QR Code Generator", href: "/tools/qr-generator", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>" },
-        { label: "EXIF Extractor", href: "/tools/exif-extractor", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>" }
+    'use strict';
+    const navData = [
+        {
+            title: "Gallery", subLinks: [
+                { label: "Curated Gallery", href: "/curated_gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>" },
+                { label: "General Gallery", href: "/gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z\"/></svg>" },
+                { label: "Initial Gallery", href: "/Gallery", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z\"/></svg>" },
+                { label: "Upload Image", href: "/upload_image", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z\"/></svg>" }
+            ]
+        },
+        {
+            title: "Contests", subLinks: [
+                { label: "View Contests", href: "/contests", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z\"/></svg>" },
+                { label: "View Archives", href: "/archives", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z\"/></svg>" }
+            ]
+        },
+        {
+            title: "Search", subLinks: [
+                { label: "Search Profile", href: "/search", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z\"/></svg>" },
+                { label: "Jury Panel", href: "/Team", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>" }
+            ]
+        },
+        {
+            title: "Certificates", subLinks: [
+                { label: "Claim", href: "/certificates/claim", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z\"/></svg>" },
+                { label: "Verify", href: "/certificates/verify", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>" },
+                { label: "Merit List", href: "/404", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z\"/></svg>" }
+            ]
+        },
+        {
+            title: "Tools", subLinks: [
+                { label: "PDF to Image", href: "/tools/converter/pdf2img", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z\"/></svg>" },
+                { label: "Image to PDF", href: "/tools/converter/img2pdf", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>" },
+                { label: "Image Compressor", href: "/tools/imagecompressor", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z\"/></svg>" },
+                { label: "AI Background Remover", href: "/tools/bg-remover", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M17.66 7.93L12 2.27 6.34 7.93c-3.12 3.12-3.12 8.19 0 11.31C7.9 20.8 9.95 21.58 12 21.58c2.05 0 4.1-.78 5.66-2.34 3.12-3.12 3.12-8.19 0-11.31zM12 19.59c-1.6 0-3.11-.62-4.24-1.76L12 6.44l4.24 11.39A5.986 5.986 0 0 1 12 19.59z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M17.66 7.93L12 2.27 6.34 7.93c-3.12 3.12-3.12 8.19 0 11.31C7.9 20.8 9.95 21.58 12 21.58c2.05 0 4.1-.78 5.66-2.34 3.12-3.12 3.12-8.19 0-11.31zM12 19.59c-1.6 0-3.11-.62-4.24-1.76L12 6.44l4.24 11.39A5.986 5.986 0 0 1 12 19.59z\"/></svg>" },
+                { label: "QR Code Generator", href: "/tools/qr-generator", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>" },
+                { label: "EXIF Extractor", href: "/tools/exif-extractor", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z\"/></svg>" }
 
-      ]
-    },
-    {
-      title: "About", subLinks: [
-        { label: "Our Story", href: "/about", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>" },
-        { label: "Our Team", href: "/Team", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>" },
-        { label: "Contact", href: "/contact", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>" }
-      ]
-    }
-  ];
+            ]
+        },
+        {
+            title: "About", subLinks: [
+                { label: "Our Story", href: "/about", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z\"/></svg>" },
+                { label: "Our Team", href: "/Team", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z\"/></svg>" },
+                { label: "Contact", href: "/contact", icon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>", micon: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" style=\"flex-shrink:0;vertical-align:middle;margin-right:9px;opacity:0.45\"><path d=\"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z\"/></svg>" }
+            ]
+        }
+    ];
 
-  const profileData = [
-    { label: "Sign Up", icon: "fa-user-plus", href: "/auth/signup" },
-    { label: "Log In", icon: "fa-right-to-bracket", href: "/auth/login" },
-    { label: "Terms & Conditions", icon: "fa-file-lines", href: "/legal/terms" },
-    { label: "Privacy Policy", icon: "fa-shield-halved", href: "/legal/privacy-policy" },
-  ];
+    const profileData = [
+        { label: "My Profile", icon: "fa-user-plus", href: "/profile/" },
+        { label: "Sign Up", icon: "fa-user-plus", href: "/auth/signup" },
+        { label: "Log In", icon: "fa-right-to-bracket", href: "/auth/login" },
+        { label: "Terms & Conditions", icon: "fa-file-lines", href: "/legal/terms" },
+        { label: "Privacy Policy", icon: "fa-shield-halved", href: "/legal/privacy-policy" },
+    ];
 
-  const logos = {
-    light: "https://img.photozonegraphy.com/assets/dark_logo.png",
-    dark: "https://img.photozonegraphy.com/assets/light_logo.png"
-  };
+    const logos = {
+        light: "https://img.photozonegraphy.com/assets/dark_logo.png",
+        dark: "https://img.photozonegraphy.com/assets/light_logo.png"
+    };
 
-  const profileIcons = {
-    "fa-user-plus": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`,
-    "fa-right-to-bracket": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>`,
-    "fa-file-lines": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`,
-    "fa-shield-halved": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12V11c0 4.52-3.08 8.74-7 9.93V3.18z"/></svg>`,
-  };
+    const profileIcons = {
+        "fa-user-plus": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`,
+        "fa-right-to-bracket": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>`,
+        "fa-file-lines": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`,
+        "fa-shield-halved": `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12V11c0 4.52-3.08 8.74-7 9.93V3.18z"/></svg>`,
+    };
 
-  // ─── Resource hints ───────────────────────────────────────────────────────
-  const addResourceHints = () => {
-    const frag = document.createDocumentFragment();
+    // ─── Resource hints ───────────────────────────────────────────────────────
+    const addResourceHints = () => {
+        const frag = document.createDocumentFragment();
 
-    const dnsPrefetch = document.createElement('link');
-    dnsPrefetch.rel = 'dns-prefetch';
-    dnsPrefetch.href = 'https://img.photozonegraphy.com';
-    frag.appendChild(dnsPrefetch);
+        const dnsPrefetch = document.createElement('link');
+        dnsPrefetch.rel = 'dns-prefetch';
+        dnsPrefetch.href = 'https://img.photozonegraphy.com';
+        frag.appendChild(dnsPrefetch);
 
-    const preconnect = document.createElement('link');
-    preconnect.rel = 'preconnect';
-    preconnect.href = 'https://img.photozonegraphy.com';
-    preconnect.crossOrigin = 'anonymous';
-    frag.appendChild(preconnect);
+        const preconnect = document.createElement('link');
+        preconnect.rel = 'preconnect';
+        preconnect.href = 'https://img.photozonegraphy.com';
+        preconnect.crossOrigin = 'anonymous';
+        frag.appendChild(preconnect);
 
-    [logos.light, logos.dark].forEach(logoUrl => {
-      const preload = document.createElement('link');
-      preload.rel = 'preload';
-      preload.as = 'image';
-      preload.href = logoUrl;
-      preload.fetchPriority = 'high';
-      frag.appendChild(preload);
-    });
+        [logos.light, logos.dark].forEach(logoUrl => {
+            const preload = document.createElement('link');
+            preload.rel = 'preload';
+            preload.as = 'image';
+            preload.href = logoUrl;
+            preload.fetchPriority = 'high';
+            frag.appendChild(preload);
+        });
 
-    document.head.appendChild(frag);
-  };
+        document.head.appendChild(frag);
+    };
 
-  const css = `
+    const css = `
         :root {
             --pz-h: 64px;
             --pz-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -527,7 +528,7 @@
         }
     `;
 
-  const profileCol = `
+    const profileCol = `
         <div class="pz-mega-col pz-profile-col">
             <div class="pz-mega-col-title">Account</div>
             ${profileData.map(item => `
@@ -539,7 +540,7 @@
         </div>
     `;
 
-  const megaCols = navData.map(item => `
+    const megaCols = navData.map(item => `
         <div class="pz-mega-col">
             <div class="pz-mega-col-title">${item.title}</div>
             ${item.subLinks.map(sub => `
@@ -551,15 +552,15 @@
         </div>
     `).join('');
 
-  const desktopNavHTML = navData.map(item => `
+    const desktopNavHTML = navData.map(item => `
         <div class="pz-nav-item">
             <a href="#" class="pz-main-link">${item.title}</a>
         </div>
     `).join('')
-    + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>`
-    + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
+        + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>`
+        + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
 
-  const mobSections = navData.map(item => `
+    const mobSections = navData.map(item => `
         <div class="pz-mobile-section">
             <div class="pz-mobile-section-title">
                 <span>${item.title}</span>
@@ -571,7 +572,7 @@
         </div>
     `).join('');
 
-  const mobProfileSection = `
+    const mobProfileSection = `
         <div class="pz-mobile-section">
             <div class="pz-mobile-section-title">
                 <span>Account</span>
@@ -588,7 +589,7 @@
         </div>
     `;
 
-  const mobileDrawerHTML = `
+    const mobileDrawerHTML = `
         <div class="pz-mob-header">
             <img src="${logos.dark}" alt="PhotoZone Graphy" />
             <button class="pz-mob-close" id="pzMobClose" aria-label="Close menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
@@ -605,7 +606,7 @@
         </div>
     `;
 
-  const headerHTML = `
+    const headerHTML = `
         <div class="pz-nav-container">
             <a href="/" class="pz-logo">
                 <div class="pz-logo-wrap">
@@ -632,189 +633,189 @@
         </div>
     `;
 
-  const getLuminance = (r, g, b) => {
-    const toLinear = v => {
-      v /= 255;
-      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    const getLuminance = (r, g, b) => {
+        const toLinear = v => {
+            v /= 255;
+            return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
     };
-    return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  };
 
-  const parseColor = colorStr => {
-    if (!colorStr || colorStr === 'transparent' || colorStr === 'rgba(0, 0, 0, 0)') return null;
-    const m = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-    if (!m) return null;
-    const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
-    if (alpha < 0.05) return null;
-    return { r: +m[1], g: +m[2], b: +m[3], a: alpha };
-  };
+    const parseColor = colorStr => {
+        if (!colorStr || colorStr === 'transparent' || colorStr === 'rgba(0, 0, 0, 0)') return null;
+        const m = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        if (!m) return null;
+        const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
+        if (alpha < 0.05) return null;
+        return { r: +m[1], g: +m[2], b: +m[3], a: alpha };
+    };
 
-  const compositeOnWhite = layers => {
-    let r = 255, g = 255, b = 255;
-    for (const c of layers) {
-      const a = c.a;
-      r = c.r * a + r * (1 - a);
-      g = c.g * a + g * (1 - a);
-      b = c.b * a + b * (1 - a);
-    }
-    return { r, g, b };
-  };
-
-  const initNavbar = () => {
-    addResourceHints();
-    const style = document.createElement('style');
-    style.textContent = css;
-    document.head.appendChild(style);
-    const header = document.createElement('header');
-    header.className = 'pz-header theme-light';
-    header.innerHTML = headerHTML;
-    document.body.prepend(header);
-    const spacer = document.createElement('div');
-    spacer.style.cssText = 'height:64px;display:block;';
-    document.body.insertBefore(spacer, header.nextSibling);
-    const overlay = document.createElement('div');
-    overlay.className = 'pz-mobile-overlay';
-    document.body.appendChild(overlay);
-    const drawer = document.createElement('div');
-    drawer.className = 'pz-mobile-drawer';
-    drawer.innerHTML = mobileDrawerHTML;
-    document.body.appendChild(drawer);
-    window.pzNavHide = () => header.classList.add('pz-behind');
-    window.pzNavShow = () => header.classList.remove('pz-behind');
-    const modalObserver = new MutationObserver(() => {
-      const modalOpen = document.querySelector(
-        '.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active'
-      );
-      header.classList.toggle('pz-behind', !!modalOpen);
-    });
-    modalObserver.observe(document.body, {
-      attributes: true,
-      subtree: true,
-      attributeFilter: ['class', 'style']
-    });
-    let currentTheme = 'light';
-    const NAV_H = 64;
-
-    const detectTheme = () => {
-      const sampleY = window.scrollY + NAV_H * 0.5;
-      const viewportW = window.innerWidth;
-      const layers = [];
-
-      const testEl = el => {
-        if (el === header || header.contains(el)) return;
-        if (el === spacer || el === overlay || el === drawer) return;
-        const rect = el.getBoundingClientRect();
-        const absTop = rect.top + window.scrollY;
-        const absBottom = rect.bottom + window.scrollY;
-        if (absTop > sampleY || absBottom < sampleY) return;
-        if (rect.width < viewportW * 0.4) return;
-        const bg = getComputedStyle(el).backgroundColor;
-        const parsed = parseColor(bg);
-        if (parsed) layers.push(parsed);
-      };
-
-      const bodyChildren = document.body.children;
-      for (let i = 0; i < bodyChildren.length; i++) {
-        const child = bodyChildren[i];
-        testEl(child);
-        const grandChildren = child.children;
-        for (let j = 0; j < grandChildren.length; j++) {
-          testEl(grandChildren[j]);
+    const compositeOnWhite = layers => {
+        let r = 255, g = 255, b = 255;
+        for (const c of layers) {
+            const a = c.a;
+            r = c.r * a + r * (1 - a);
+            g = c.g * a + g * (1 - a);
+            b = c.b * a + b * (1 - a);
         }
-      }
-
-      if (layers.length === 0) {
-        const all = document.body.querySelectorAll('*');
-        for (const el of all) testEl(el);
-      }
-
-      let lum;
-      if (layers.length === 0) {
-        const bodyBg = parseColor(getComputedStyle(document.body).backgroundColor);
-        lum = bodyBg ? getLuminance(bodyBg.r, bodyBg.g, bodyBg.b) : 1;
-      } else {
-        const blended = compositeOnWhite(layers);
-        lum = getLuminance(blended.r, blended.g, blended.b);
-      }
-
-      const newTheme = lum > 0.35 ? 'light' : 'dark';
-      if (newTheme !== currentTheme) {
-        currentTheme = newTheme;
-        header.classList.remove('theme-light', 'theme-dark');
-        header.classList.add(`theme-${newTheme}`);
-      }
+        return { r, g, b };
     };
 
-    let rafPending = false;
-    const onScroll = () => {
-      if (rafPending) return;
-      rafPending = true;
-      requestAnimationFrame(() => {
-        detectTheme();
-        header.classList.toggle('pz-scrolled', window.scrollY > 10);
-        rafPending = false;
-      });
+    const initNavbar = () => {
+        addResourceHints();
+        const style = document.createElement('style');
+        style.textContent = css;
+        document.head.appendChild(style);
+        const header = document.createElement('header');
+        header.className = 'pz-header theme-light';
+        header.innerHTML = headerHTML;
+        document.body.prepend(header);
+        const spacer = document.createElement('div');
+        spacer.style.cssText = 'height:64px;display:block;';
+        document.body.insertBefore(spacer, header.nextSibling);
+        const overlay = document.createElement('div');
+        overlay.className = 'pz-mobile-overlay';
+        document.body.appendChild(overlay);
+        const drawer = document.createElement('div');
+        drawer.className = 'pz-mobile-drawer';
+        drawer.innerHTML = mobileDrawerHTML;
+        document.body.appendChild(drawer);
+        window.pzNavHide = () => header.classList.add('pz-behind');
+        window.pzNavShow = () => header.classList.remove('pz-behind');
+        const modalObserver = new MutationObserver(() => {
+            const modalOpen = document.querySelector(
+                '.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active'
+            );
+            header.classList.toggle('pz-behind', !!modalOpen);
+        });
+        modalObserver.observe(document.body, {
+            attributes: true,
+            subtree: true,
+            attributeFilter: ['class', 'style']
+        });
+        let currentTheme = 'light';
+        const NAV_H = 64;
+
+        const detectTheme = () => {
+            const sampleY = window.scrollY + NAV_H * 0.5;
+            const viewportW = window.innerWidth;
+            const layers = [];
+
+            const testEl = el => {
+                if (el === header || header.contains(el)) return;
+                if (el === spacer || el === overlay || el === drawer) return;
+                const rect = el.getBoundingClientRect();
+                const absTop = rect.top + window.scrollY;
+                const absBottom = rect.bottom + window.scrollY;
+                if (absTop > sampleY || absBottom < sampleY) return;
+                if (rect.width < viewportW * 0.4) return;
+                const bg = getComputedStyle(el).backgroundColor;
+                const parsed = parseColor(bg);
+                if (parsed) layers.push(parsed);
+            };
+
+            const bodyChildren = document.body.children;
+            for (let i = 0; i < bodyChildren.length; i++) {
+                const child = bodyChildren[i];
+                testEl(child);
+                const grandChildren = child.children;
+                for (let j = 0; j < grandChildren.length; j++) {
+                    testEl(grandChildren[j]);
+                }
+            }
+
+            if (layers.length === 0) {
+                const all = document.body.querySelectorAll('*');
+                for (const el of all) testEl(el);
+            }
+
+            let lum;
+            if (layers.length === 0) {
+                const bodyBg = parseColor(getComputedStyle(document.body).backgroundColor);
+                lum = bodyBg ? getLuminance(bodyBg.r, bodyBg.g, bodyBg.b) : 1;
+            } else {
+                const blended = compositeOnWhite(layers);
+                lum = getLuminance(blended.r, blended.g, blended.b);
+            }
+
+            const newTheme = lum > 0.35 ? 'light' : 'dark';
+            if (newTheme !== currentTheme) {
+                currentTheme = newTheme;
+                header.classList.remove('theme-light', 'theme-dark');
+                header.classList.add(`theme-${newTheme}`);
+            }
+        };
+
+        let rafPending = false;
+        const onScroll = () => {
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(() => {
+                detectTheme();
+                header.classList.toggle('pz-scrolled', window.scrollY > 10);
+                rafPending = false;
+            });
+        };
+
+        window.addEventListener('scroll', onScroll, { passive: true });
+        detectTheme(); // initial call
+        window.addEventListener('load', detectTheme);
+
+        const hamburger = header.querySelector('.pz-hamburger');
+
+        const tawkHide = () => { try { window.Tawk_API && window.Tawk_API.hideWidget(); } catch (e) { } };
+        const tawkShow = () => { try { window.Tawk_API && window.Tawk_API.showWidget(); } catch (e) { } };
+
+        const closeMobile = () => {
+            hamburger.classList.remove('pz-active');
+            hamburger.setAttribute('aria-expanded', 'false');
+            overlay.classList.remove('pz-active');
+            drawer.classList.remove('pz-active');
+            document.body.style.overflow = '';
+            tawkShow();
+        };
+
+        hamburger.addEventListener('click', () => {
+            const isOpen = drawer.classList.contains('pz-active');
+            if (isOpen) {
+                closeMobile();
+            } else {
+                hamburger.classList.add('pz-active');
+                hamburger.setAttribute('aria-expanded', 'true');
+                overlay.classList.add('pz-active');
+                drawer.classList.add('pz-active');
+                document.body.style.overflow = 'hidden';
+                tawkHide();
+            }
+        });
+
+        overlay.addEventListener('click', closeMobile);
+
+        const mobCloseBtn = drawer.querySelector('#pzMobClose');
+        if (mobCloseBtn) mobCloseBtn.addEventListener('click', closeMobile);
+        const mobileSections = drawer.querySelectorAll('.pz-mobile-section');
+        mobileSections.forEach(section => {
+            const title = section.querySelector('.pz-mobile-section-title');
+            title.addEventListener('click', () => {
+                const wasOpen = section.classList.contains('pz-open');
+                mobileSections.forEach(s => s.classList.remove('pz-open'));
+                if (!wasOpen) section.classList.add('pz-open');
+            });
+        });
+
+        drawer.querySelectorAll('.pz-mobile-link').forEach(link => {
+            link.addEventListener('click', closeMobile);
+        });
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 992) closeMobile();
+        }, { passive: true });
     };
 
-    window.addEventListener('scroll', onScroll, { passive: true });
-    detectTheme(); // initial call
-    window.addEventListener('load', detectTheme);
-
-    const hamburger = header.querySelector('.pz-hamburger');
-
-    const tawkHide = () => { try { window.Tawk_API && window.Tawk_API.hideWidget(); } catch (e) { } };
-    const tawkShow = () => { try { window.Tawk_API && window.Tawk_API.showWidget(); } catch (e) { } };
-
-    const closeMobile = () => {
-      hamburger.classList.remove('pz-active');
-      hamburger.setAttribute('aria-expanded', 'false');
-      overlay.classList.remove('pz-active');
-      drawer.classList.remove('pz-active');
-      document.body.style.overflow = '';
-      tawkShow();
-    };
-
-    hamburger.addEventListener('click', () => {
-      const isOpen = drawer.classList.contains('pz-active');
-      if (isOpen) {
-        closeMobile();
-      } else {
-        hamburger.classList.add('pz-active');
-        hamburger.setAttribute('aria-expanded', 'true');
-        overlay.classList.add('pz-active');
-        drawer.classList.add('pz-active');
-        document.body.style.overflow = 'hidden';
-        tawkHide();
-      }
-    });
-
-    overlay.addEventListener('click', closeMobile);
-
-    const mobCloseBtn = drawer.querySelector('#pzMobClose');
-    if (mobCloseBtn) mobCloseBtn.addEventListener('click', closeMobile);
-    const mobileSections = drawer.querySelectorAll('.pz-mobile-section');
-    mobileSections.forEach(section => {
-      const title = section.querySelector('.pz-mobile-section-title');
-      title.addEventListener('click', () => {
-        const wasOpen = section.classList.contains('pz-open');
-        mobileSections.forEach(s => s.classList.remove('pz-open'));
-        if (!wasOpen) section.classList.add('pz-open');
-      });
-    });
-
-    drawer.querySelectorAll('.pz-mobile-link').forEach(link => {
-      link.addEventListener('click', closeMobile);
-    });
-
-    window.addEventListener('resize', () => {
-      if (window.innerWidth >= 992) closeMobile();
-    }, { passive: true });
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initNavbar);
-  } else {
-    initNavbar();
-  }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initNavbar);
+    } else {
+        initNavbar();
+    }
 
 })();
