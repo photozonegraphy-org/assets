@@ -618,8 +618,7 @@
       <div class="ft-col-title">Quick Links</div>
       <div class="ft-links"> <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a> <a
           href="/contests"><i class="fa-solid fa-chevron-right"></i> Contests</a> <a href="/gallery"><i
-            class="fa-solid fa-chevron-right"></i> Gallery</a> <a href="/Team"><i class="fa-solid fa-chevron-right"></i>
-          Jury Panel</a> <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
+            class="fa-solid fa-chevron-right"></i> General Gallery</a> <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
         <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a> <a
           href="/contact"><i class="fa-solid fa-chevron-right"></i> Contact</a> </div>
     </div>
@@ -627,11 +626,10 @@
       <div class="ft-col-title">Platform</div>
       <div class="ft-links"> <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Join Free</a> <a
           href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Submit Photo</a> <a href="/archives"><i
-            class="fa-solid fa-chevron-right"></i> Archives</a> <a href="/Team"><i
-            class="fa-solid fa-chevron-right"></i> Jury Panel</a> <a href="/legal/privacy-policy"><i
+            class="fa-solid fa-chevron-right"></i> Archives</a> <a href="/legal/privacy-policy"><i
             class="fa-solid fa-chevron-right"></i> Privacy Policy</a> <a href="/legal/privacy-policy#sec-cookies"><i
             class="fa-solid fa-chevron-right"></i> Cookie Policies</a><a href="/legal/terms"><i
-            class="fa-solid fa-chevron-right"></i> Terms of Use</a>
+            class="fa-solid fa-chevron-right"></i> Terms & Conditions</a>
              </div>
     </div>
     <div class="ft-col">
@@ -657,20 +655,20 @@
     <div class="ft-partners-col">
       <div class="ft-partners-title">Supporting Partners</div>
       <div class="ft-partner-logos"> <a class="ft-partner-logo" href="/go/faaphotography" target="_blank"
-          rel="noopener noreferrer"> <img src="https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp" alt=""
+          rel="noopener noreferrer"> <img src="https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp" alt="FAAPhotography Romania"
             loading="lazy" decoding="async" fetchpriority="low" /> </a>
             <a class="ft-partner-logo" href="/go/george-wade-photography" target="_blank"
           rel="noopener noreferrer"> <img
-            src="https://img.photozonegraphy.com/partners/georgewadephotography_logo.webp" alt="" loading="lazy"
+            src="https://img.photozonegraphy.com/partners/georgewadephotography_logo.webp" alt="George Wade Photography Canada" loading="lazy"
             decoding="async" fetchpriority="low" /> </a> </div>
     </div>
     <div class="ft-partners-col ft-partners-col-right">
       <div class="ft-partners-title">Media Partners</div>
       <div class="ft-partner-logos"> <a class="ft-partner-logo" href="/go/terjhazavandor" target="_blank" rel="noopener noreferrer"> <img
-            src="https://img.photozonegraphy.com/partners/terjhazavandor_logo.webp" alt="" loading="lazy"
+            src="https://img.photozonegraphy.com/partners/terjhazavandor_logo.webp" alt="Terjhazavandor Romania" loading="lazy"
             decoding="async" fetchpriority="low" /> </a> <a class="ft-partner-logo" href="/go/nexteca" target="_blank"
-          rel="noopener noreferrer"> <img src="https://img.photozonegraphy.com/partners/nextECA_logo.webp" alt=""
-            loading="lazy" decoding="async" fetchpriority="low" /> </a> </div>
+          rel="noopener noreferrer"> <img src="https://img.photozonegraphy.com/partners/nextECA_logo.webp" alt="nextECA Bangladesh"
+            decoding="async" fetchpriority="low" /> </a> </div>
     </div>
   </div>
 
@@ -679,9 +677,6 @@
     <div class="ft-rate-logos">
       <a class="ft-rate-logo" href="/go/trustpilot" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
         <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.webp" alt="Trustpilot" loading="lazy" decoding="async" fetchpriority="low" />
-      </a>
-      <a class="ft-rate-logo" href="/go/google-reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Google">
-        <img src="https://img.photozonegraphy.com/partners/Google_reviews_logo.webp" alt="Google" loading="lazy" decoding="async" fetchpriority="low" />
       </a>
        <a class="ft-rate-logo" href="/go/facebook-reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Facebook">
         <img src="https://img.photozonegraphy.com/partners/Facebook_reviews_logo.webp" alt="Facebook" loading="lazy" decoding="async" fetchpriority="low" />
