@@ -53,7 +53,6 @@
             border-radius: 99px;
         }
 
-        /* ── NAVBAR ── */
         .navbar {
             position: sticky;
             top: 0;
@@ -159,7 +158,6 @@
             flex-shrink: 0;
         }
 
-        /* ── CONTROL / FILTER BAR ── */
         .control-bar {
             display: flex;
             align-items: center;
@@ -230,7 +228,6 @@
             flex: 1;
         }
 
-        /* ── STATS CHIPS ── */
         .stats-row {
             display: flex;
             gap: 8px;
@@ -268,14 +265,12 @@
             color: var(--reject);
         }
 
-        /* ── MAIN CONTENT ── */
         .page-content {
             max-width: 1100px;
             margin: 0 auto;
             padding: 28px 24px 60px;
         }
 
-        /* ── APPEAL CARD ── */
         .appeal-card {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -351,7 +346,6 @@
             border: 1px solid rgba(240, 107, 107, .3);
         }
 
-        /* ── CARD BODY ── */
         .card-body {
             display: grid;
             grid-template-columns: 320px 1fr;
@@ -439,13 +433,11 @@
             text-overflow: ellipsis;
         }
 
-        /* ── PANEL COL ── */
         .panel-col {
             display: flex;
             flex-direction: column;
         }
 
-        /* info grid */
         .info-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -504,7 +496,6 @@
             color: var(--text-soft);
         }
 
-        /* appeal message */
         .appeal-message-block {
             padding: 16px 18px;
             border-bottom: 1px solid var(--border);
@@ -524,7 +515,6 @@
             white-space: pre-wrap;
         }
 
-        /* rejection note */
         .rejection-block {
             padding: 14px 18px;
             border-bottom: 1px solid var(--border);
@@ -543,7 +533,6 @@
             line-height: 1.6;
         }
 
-        /* review section */
         .review-block {
             padding: 14px 18px;
             border-top: 1px solid var(--border);
@@ -615,7 +604,6 @@
             color: #fff;
         }
 
-        /* already reviewed */
         .reviewed-info {
             padding: 14px 18px;
             border-top: 1px solid var(--border);
@@ -645,7 +633,6 @@
             color: var(--text-soft);
         }
 
-        /* ── EMPTY STATE ── */
         .empty-wrap {
             display: flex;
             flex-direction: column;
@@ -679,7 +666,6 @@
             line-height: 1.7;
         }
 
-        /* ── IMAGE MODAL ── */
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -742,7 +728,6 @@
             transform: scale(1.1);
         }
 
-        /* ── TOAST ── */
         .toast {
             position: fixed;
             bottom: 24px;
@@ -783,7 +768,6 @@
             color: var(--warn);
         }
 
-        /* ── RESPONSIVE ── */
         @media (max-width: 900px) {
             .card-body {
                 grid-template-columns: 1fr;
