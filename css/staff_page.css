@@ -1,127 +1,128 @@
 * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0
-    }
-
-    body {
-      font-family: 'DM Sans', sans-serif;
-      background: #f0ece4;
-      color: #1a1612;
-      min-height: 100vh
-    }
-
-    .list-hdr {
-      padding: 8rem 6% 4rem;
-      background: #fff;
-      border-bottom: 1px solid #e0dbd0;
-      position: relative
-    }
-
-    .list-hdr::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 6%;
-      width: 56px;
-      height: 3px;
-      background: #1a3a5c
-    }
-
-    .site-logo {
-      height: 32px;
-      margin-bottom: 3rem;
-      display: block;
-      filter: brightness(0);
-      opacity: .8
-    }
-
-    h1 {
-      font-family: 'Playfair Display', serif;
-      font-size: clamp(2.2rem, 5vw, 3.8rem);
-      font-weight: 400;
-      line-height: 1.1;
-      margin-bottom: .5rem
-    }
-
-    h1 em {
-      font-style: italic;
-      color: #1a3a5c
-    }
-
-    .sub {
-      font-size: .7rem;
-      letter-spacing: .24em;
-      text-transform: uppercase;
-      color: #8a7a68
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 1px;
-      background: #ccc
-    }
-
-    .card {
-      background: #f0ece4;
-      text-decoration: none;
-      color: inherit;
-      display: block;
-      position: relative;
-      overflow: hidden
-    }
-
-    .card img {
-      width: 100%;
-      aspect-ratio: 3/4;
-      object-fit: cover;
-      display: block;
-      transition: transform .7s ease, filter .5s
-    }
-
-    .card:hover img {
-      transform: scale(1.06);
-      filter: brightness(.7)
-    }
-
-    .info {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 2.5rem 1.4rem 1.2rem;
-      background: linear-gradient(to top, rgba(0, 0, 0, .88), transparent);
-      transform: translateY(4px);
-      transition: transform .35s
-    }
-
-    .card:hover .info {
-      transform: translateY(0)
-    }
-
-    .cn {
-      font-family: 'Playfair Display', serif;
-      font-size: 1.05rem;
-      color: #fff;
-      margin-bottom: .2rem
-    }
-
-   
-.cr {
-  font-size: .6rem;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  margin-bottom: .1rem;
-  color: #000000;  
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0
 }
-    .cc {
-      font-size: .63rem;
-      color: rgba(255, 255, 255, .42)
-    }
 
-    @media(max-width:520px) {
-      .grid {
+body {
+    font-family: 'DM Sans', sans-serif;
+    background: #f0ece4;
+    color: #1a1612;
+    min-height: 100vh
+}
+
+.list-hdr {
+    padding: 8rem 6% 4rem;
+    background: #fff;
+    border-bottom: 1px solid #e0dbd0;
+    position: relative
+}
+
+.list-hdr::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 6%;
+    width: 56px;
+    height: 3px;
+    background: #1a3a5c
+}
+
+.site-logo {
+    height: 32px;
+    margin-bottom: 3rem;
+    display: block;
+    filter: brightness(0);
+    opacity: .8
+}
+
+h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    font-weight: 400;
+    line-height: 1.1;
+    margin-bottom: .5rem
+}
+
+h1 em {
+    font-style: italic;
+    color: #1a3a5c
+}
+
+.sub {
+    font-size: .7rem;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: #8a7a68
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 1px;
+    background: #ccc
+}
+
+.card {
+    background: #f0ece4;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    position: relative;
+    overflow: hidden
+}
+
+.card img {
+    width: 100%;
+    aspect-ratio: 3/4;
+    object-fit: cover;
+    display: block;
+    transition: transform .7s ease, filter .5s
+}
+
+.card:hover img {
+    transform: scale(1.06);
+    filter: brightness(.7)
+}
+
+.info {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 2.5rem 1.4rem 1.2rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, .88), transparent);
+    transform: translateY(4px);
+    transition: transform .35s
+}
+
+.card:hover .info {
+    transform: translateY(0)
+}
+
+.cn {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    color: #fff;
+    margin-bottom: .2rem
+}
+
+
+.cr {
+    font-size: .6rem;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    margin-bottom: .1rem;
+    color: #000000;
+}
+
+.cc {
+    font-size: .63rem;
+    color: rgba(255, 255, 255, .42)
+}
+
+@media(max-width:520px) {
+    .grid {
         grid-template-columns: repeat(2, 1fr)
-      }
     }
+}
