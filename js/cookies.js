@@ -46,9 +46,9 @@
     panel.innerHTML = [
         '<div class="pz-cb-head">',
         '<div class="pz-cb-icon" aria-hidden="true">&#x1F36A;</div>',
-        '<p class="pz-cb-title" id="pzCbTitle">We use cookies</p>',
+        '<p class="pz-cb-title" id="pzCbTitle">We value your privacy</p>',
         '</div>',
-        '<div class="pz-cb-badge"><span class="pz-cb-badge-dot"></span>Enhancing Website Performance & User Experience</div>',
+        '<div class="pz-cb-badge"><span class="pz-cb-badge-dot"></span>For Enhancing Platform Performance</div>',
         '<p class="pz-cb-body">',
         'PhotoZone Graphy uses cookies to keep you logged in, remember preferences, and improve your experience. ',
         'By continuing you agree to our ',
