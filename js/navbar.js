@@ -100,7 +100,7 @@
     const profileData = [
         { label: "My Profile", href: "/profile/", iconKey: "person" },
         { label: "Upload Image", href: "/upload_image", iconKey: "upload" },
-        { label: "My Analytics", href: "/analytics/", iconKey: "analytics" },
+        { label: "My Analytics", href: "/profile-analytics", iconKey: "analytics" },
         { label: "Search Profile", href: "/search", iconKey: "search" },
         { label: "Sign Up", href: "/auth/signup", iconKey: "team" },
         { label: "Log In", href: "/auth/login", iconKey: "login" },
