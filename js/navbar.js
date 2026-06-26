@@ -175,7 +175,7 @@
             text-decoration: none; font-size: 0.8rem; font-weight: 600;
             letter-spacing: 0.08em; text-transform: uppercase;
             padding: 0 1rem; height: 100%; display: flex; align-items: center;
-            cursor: pointer; white-space: nowrap; transition: color var(--pz-fast); position: relative;
+            cursor: default; white-space: nowrap; transition: color var(--pz-fast); position: relative;
         }
         .pz-main-link::after {
             content: ''; position: absolute; bottom: 14px; left: 50%;
@@ -186,7 +186,7 @@
         .pz-header.theme-light .pz-main-link::after { background: #111; }
         .pz-header.theme-dark  .pz-main-link { color: rgba(255,255,255,0.88); }
         .pz-header.theme-dark  .pz-main-link::after { background: #fff; }
-        .pz-nav-item:hover .pz-main-link::after { width: 20px; }
+        .pz-nav-item:hover .pz-main-link::after { width: 0; }
         .pz-mega-panel {
             position: absolute; top: calc(var(--pz-h) + 6px); right: 0; left: auto;
             display: flex; gap: 0; width: max-content;
@@ -326,7 +326,7 @@
         </div>`).join('');
 
     const desktopNavHTML = navData.map(item =>
-        `<div class="pz-nav-item"><a href="#" class="pz-main-link">${item.title}</a></div>`
+        `<div class="pz-nav-item"><span class="pz-main-link" role="button" tabindex="0">${item.title}</span></div>`
     ).join('')
         + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>`
         + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
@@ -412,7 +412,7 @@
         for (const c of candidates) {
             if (c.bgImg && c.bgImg !== 'none') {
                 const imgMatch = c.bgImg.match(/url\(["']?([^"')]+)["']?\)/);
-                if (imgMatch) return null; 
+                if (imgMatch) return null;
             }
             const parsed = parseRgba(c.bg);
             if (!parsed) continue;
@@ -427,7 +427,7 @@
     const samplePixelLuminance = (header) => {
         try {
             const W = window.innerWidth;
-            const sampleY = Math.round(window.scrollY + 32); 
+            const sampleY = Math.round(window.scrollY + 32);
             const points = [0.1, 0.25, 0.5, 0.75, 0.9].map(x => Math.round(x * W));
             let totalLum = 0;
             let count = 0;
