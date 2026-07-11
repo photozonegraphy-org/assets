@@ -1,5 +1,9 @@
 (function () {
     'use strict';
+
+    /* ================================================================
+       ICONS — remapped so each glyph actually matches its label
+       ================================================================ */
     const ICONS = {
         star: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`,
         gallery: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/></svg>`,
@@ -39,6 +43,9 @@
     const icon = (key, size = 13, extraStyle = '') =>
         `<span style="display:inline-flex;align-items:center;flex-shrink:0;width:${size}px;height:${size}px;${extraStyle}">${ICONS[key] || ''}</span>`;
 
+    /* ================================================================
+       NAV DATA — same structure as original, icons remapped to match labels
+       ================================================================ */
     const navData = [
         {
             title: "Gallery",
@@ -130,6 +137,19 @@
         document.head.appendChild(frag);
     };
 
+    /* ================================================================
+       CSS
+       Structure is IDENTICAL to the original: one shared .pz-mega-panel
+       holding all columns side by side, opened via :hover on .pz-nav-main
+       (unchanged). The only additions are:
+       1. A `.pz-nav-main.pz-pinned` class that keeps the panel open even
+          without hover (added/removed by JS on click), so a click "pins"
+          the existing hover panel open instead of creating a new one.
+       2. The panel is no longer glued to `right: 0` (which is what
+          overflowed off-screen at high browser zoom). JS now sets its
+          `left` inline style each time it opens/resizes, clamped so it
+          always stays fully inside the viewport, at any zoom level.
+       ================================================================ */
     const css = `
         :root {
             --pz-h: 64px;
@@ -191,6 +211,7 @@
         .pz-header.theme-dark  .pz-main-link::after { background: #fff; }
         .pz-nav-item:hover .pz-main-link::after { width: 0; }
 
+        /* ONE shared panel for the whole nav, same as original design.
            position:fixed (not absolute) so its left offset can be set in
            real viewport pixels by JS and always land inside the screen,
            no matter the zoom level or how wide its content naturally is. */
@@ -209,9 +230,11 @@
             overflow-x: auto;
         }
         .pz-mega-panel::before { content: ''; position: absolute; top: -12px; left: 0; width: 100%; height: 16px; }
+        /* Hover opens it — identical behavior to before */
         .pz-nav-main:hover .pz-mega-panel, .pz-mega-panel:hover {
             opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(6px) scale(1);
         }
+        /* Click "pins" it open regardless of hover state */
         .pz-nav-main.pz-pinned .pz-mega-panel {
             opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(6px) scale(1);
         }
@@ -332,12 +355,15 @@
             ${profileData.map(megaLink).join('')}
         </div>`;
 
+    // Same as original: ALL columns for ALL sections live in one shared panel.
     const megaCols = navData.map(item => `
         <div class="pz-mega-col">
             <div class="pz-mega-col-title">${item.title}</div>
             ${item.subLinks.map(megaLink).join('')}
         </div>`).join('');
 
+    // Same as original: plain spans (not buttons) as the visible triggers —
+    // the whole .pz-nav-main wrapper is what hover/click applies to.
     const desktopNavHTML = navData.map(item =>
         `<div class="pz-nav-item"><span class="pz-main-link" role="button" tabindex="0">${item.title}</span></div>`
     ).join('')
@@ -384,6 +410,9 @@
             </button>
         </div>`;
 
+    /* ================================================================
+       Theme (light/dark) detection — unchanged from original
+       ================================================================ */
     const parseRgba = (str) => {
         if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return null;
         const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
@@ -464,6 +493,9 @@
         } catch (e) { return null; }
     };
 
+    /* ================================================================
+       INIT
+       ================================================================ */
     const initNavbar = () => {
         addResourceHints();
         const style = document.createElement('style');
@@ -497,6 +529,7 @@
         });
         modalObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
 
+        /* ---------- theme (light/dark) ---------- */
         let currentTheme = 'light';
         const applyTheme = (lum) => {
             const newTheme = (lum !== null && lum < 0.35) ? 'dark' : 'light';
@@ -519,11 +552,21 @@
             applyTheme(lum);
         };
 
+        /* ---------- zoom-proof panel positioning ----------
+           The panel is one shared block (same as original) so it only
+           ever needs ONE position calculation. Right-edge-aligned to the
+           nav (matching the original visual intent), but clamped so it
+           can never spill past either side of the viewport — this is
+           the actual fix for the 110%+ browser zoom bug.
+        */
         const navMain = header.querySelector('.pz-nav-main');
         const megaPanel = header.querySelector('.pz-mega-panel');
         const GUTTER = 12;
+
         const positionPanel = () => {
             const vw = document.documentElement.clientWidth;
+
+            // Measure natural width unconstrained by any stale left offset.
             megaPanel.style.left = '0px';
             megaPanel.style.maxWidth = `${vw - GUTTER * 2}px`;
             const naturalWidth = megaPanel.getBoundingClientRect().width;
@@ -540,6 +583,7 @@
             megaPanel.style.maxWidth = `${vw - GUTTER * 2}px`;
         };
 
+        /* ---------- rAF-throttled scroll/resize handling ---------- */
         let rafPending = false;
         const onFrame = () => {
             detectTheme();
@@ -567,12 +611,23 @@
         const io = new IntersectionObserver(() => detectTheme(), { rootMargin: '-64px 0px 0px 0px', threshold: [0, 0.1, 0.5, 1] });
         document.querySelectorAll('section, [class*="hero"], [class*="banner"], [class*="cover"], [id*="hero"], main > *').forEach(el => io.observe(el));
 
+        /* ---------- click-to-pin the ONE shared panel ----------
+           Original behavior (hover opens/closes it) is untouched.
+           Added on top:
+           - Clicking anywhere on the navbar (.pz-nav-main) toggles a
+             "pinned" state that keeps the SAME panel open even when the
+             mouse leaves — exactly like the user described.
+           - Clicking the navbar again while pinned un-pins it (closes it).
+           - Clicking anywhere outside the navbar/panel closes it.
+        */
         const setPinned = (pinned) => {
             navMain.classList.toggle('pz-pinned', pinned);
             if (pinned) positionPanel();
         };
 
         navMain.addEventListener('click', (e) => {
+            // Let the profile button and real links still navigate normally;
+            // only toggle pin state, don't block default link behavior.
             const isPinned = navMain.classList.contains('pz-pinned');
             setPinned(!isPinned);
         });
@@ -585,10 +640,12 @@
             if (e.key === 'Escape') setPinned(false);
         });
 
+        // Clicking any link inside the panel should close/unpin it (normal nav away).
         megaPanel.addEventListener('click', (e) => {
             if (e.target.closest('a')) setPinned(false);
         });
 
+        /* ---------- mobile drawer ---------- */
         const hamburger = header.querySelector('.pz-hamburger');
         const tawkHide = () => { try { window.Tawk_API && window.Tawk_API.hideWidget(); } catch (e) { } };
         const tawkShow = () => { try { window.Tawk_API && window.Tawk_API.showWidget(); } catch (e) { } };
