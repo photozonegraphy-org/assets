@@ -1,37 +1,39 @@
 (function () {
     'use strict';
-
     const ICONS = {
         star: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`,
         gallery: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/></svg>`,
-        video: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>`,
+        clock: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.5 5v5.25l4.5 2.67-.75 1.23L11 13V7h1.5z"/></svg>`,
         upload: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>`,
         trophy: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>`,
         archive: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>`,
-        results: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>`,
+        clipboard: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm4 14H8v-2h8v2zm0-4H8v-2h8v2zm0-4H8V7h8v2z"/></svg>`,
         medal: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm-1 7.93V14h2v1.93c-.32.04-.66.07-1 .07s-.68-.03-1-.07zm2-9.86V4h-2v2.07C8.61 6.57 7 8.6 7 11v1l-2 2v-4C5 6.48 8.13 3 12 3s7 3.48 7 7v4l-2-2v-1c0-2.4-1.61-4.43-4-4.93z"/></svg>`,
         search: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>`,
-        person: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>`,
-        group: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
-        ambassador: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>`,
         gavel: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h12v2H1zM5.245 8.07l2.83-2.827 14.14 14.142-2.828 2.828zM12.317 1l5.657 5.656-2.83 2.83-5.655-5.657zM3.825 9.485l5.657 5.657-2.828 2.828-5.657-5.657z"/></svg>`,
-        staff: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 7H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2zm-8 9c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zM4 5h16v2H4z"/></svg>`,
+        badge: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 6.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm4.5 8.5c0-1.5-2-2.75-4.5-2.75S7.5 14.5 7.5 16v.7A8.7 8.7 0 0 0 12 18.5a8.7 8.7 0 0 0 4.5-1.8V16z"/></svg>`,
+        megaphone: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1v5l4-3.14V16h3l6 4V4l-6 4zm7 4c0-1.85-.79-3.55-2-4.9v9.8c1.21-1.35 2-3.05 2-4.9z"/></svg>`,
+        group: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
         shield: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>`,
         check: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
+        results: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>`,
         pdf: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z"/></svg>`,
         img2pdf: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z"/></svg>`,
-        compress: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 9H9v6h6V9zm-2 4h-2v-2h2v2zm8-2V9h-2V7c0-1.1-.9-2-2-2h-2V3h-2v2h-2V3H9v2H7c-1.1 0-2 .9-2 2v2H3v2h2v2H3v2h2v2c0 1.1.9 2 2 2h2v2h2v-2h2v2h2v-2h2c1.1 0 2-.9 2-2v-2h2v-2h-2v-2h2zm-4 6H7V7h10v10z"/></svg>`,
+        compress: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4V4H6v3H4v2zm10-5h-2v5h4V7h-2V4zM4 15h2v3h2v-5H4v2zm12 3v-3h4v-2h-4V8h-2v10h2z"/></svg>`,
         eraser: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.24 3.56l4.24 4.24c.78.78.78 2.05 0 2.83L11.46 19.6c-.78.78-2.05.78-2.83 0l-8.48-8.48c-.78-.78-.78-2.05 0-2.83L9.17 0l7.07 7.07zM6.69 18.07l-5.66-5.66L3.5 10l5.66 5.66 1.17-1.17L4.66 9.83l1.41-1.41 5.66 5.66 1.17-1.17L7.24 8.24l1.41-1.41 5.66 5.66 3.54-3.54-4.24-4.24-8.48 8.48 8.48 8.48 1.06-1.06z"/></svg>`,
         qr: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z"/></svg>`,
-        exif: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/></svg>`,
+        info: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 7h2v2h-2V7zm0 4h2v6h-2v-6zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>`,
         book: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>`,
         team: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
         mail: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>`,
         doc: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`,
-        login: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>`,
-        apply: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 2l5 5h-5V4zM6 20V4h6v6h6v10H6zm2-8v2h8v-2H8zm0 4v2h5v-2H8z"/></svg>`,
-        analytics: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>`,
         privacy: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>`,
+        person: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>`,
+        analytics: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>`,
+        person_add: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`,
+        login: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>`,
+        send: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
+        chevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
     };
 
     const icon = (key, size = 13, extraStyle = '') =>
@@ -43,7 +45,7 @@
             subLinks: [
                 { label: "Curated Gallery", href: "/curated_gallery", iconKey: "star" },
                 { label: "General Gallery", href: "/gallery", iconKey: "gallery" },
-                { label: "Initial Gallery", href: "/Gallery", iconKey: "video" },
+                { label: "Initial Gallery", href: "/Gallery", iconKey: "clock" },
                 { label: "Upload Image", href: "/upload_image", iconKey: "upload" },
             ]
         },
@@ -52,7 +54,7 @@
             subLinks: [
                 { label: "Active Contests", href: "/contests", iconKey: "trophy" },
                 { label: "Contest Archives", href: "/archives", iconKey: "archive" },
-                { label: "Contest Results", href: "/merit_list", iconKey: "results" },
+                { label: "Contest Results", href: "/merit_list", iconKey: "clipboard" },
                 { label: "Recent Merit List", href: "/merit-list/the-global-exposure", iconKey: "medal" },
             ]
         },
@@ -61,8 +63,8 @@
             subLinks: [
                 { label: "Search Photographers", href: "/search", iconKey: "search" },
                 { label: "Jury Panel", href: "/Juror", iconKey: "gavel" },
-                { label: "Staff Members", href: "/staff", iconKey: "staff" },
-                { label: "Ambassadors", href: "/amb", iconKey: "ambassador" },
+                { label: "Staff Members", href: "/staff", iconKey: "badge" },
+                { label: "Ambassadors", href: "/amb", iconKey: "megaphone" },
                 { label: "Full Team", href: "/Team", iconKey: "group" },
             ]
         },
@@ -82,7 +84,7 @@
                 { label: "Image Compressor", href: "/tools/imagecompressor", iconKey: "compress" },
                 { label: "AI Background Remover", href: "/tools/bg-remover", iconKey: "eraser" },
                 { label: "QR Code Generator", href: "/tools/qr-generator", iconKey: "qr" },
-                { label: "EXIF Extractor", href: "/tools/exif-extractor", iconKey: "exif" },
+                { label: "EXIF Extractor", href: "/tools/exif-extractor", iconKey: "info" },
             ]
         },
         {
@@ -102,9 +104,9 @@
         { label: "Upload Image", href: "/upload_image", iconKey: "upload" },
         { label: "My Analytics", href: "/profile-analytics", iconKey: "analytics" },
         { label: "Search Profile", href: "/search", iconKey: "search" },
-        { label: "Sign Up", href: "/auth/signup", iconKey: "team" },
+        { label: "Sign Up", href: "/auth/signup", iconKey: "person_add" },
         { label: "Log In", href: "/auth/login", iconKey: "login" },
-        { label: "Apply", href: "/apply", iconKey: "apply" },
+        { label: "Apply", href: "/apply", iconKey: "send" },
     ];
 
     const logos = {
@@ -157,9 +159,10 @@
             border-bottom-color: rgba(255,255,255,0.06) !important;
         }
         .pz-nav-container {
-            width: 100%; height: var(--pz-h);
+            width: 100%; height: var(--pz-h); max-width: 100vw;
             display: flex; align-items: center; justify-content: space-between;
             padding: 0 clamp(16px, 4vw, 52px); position: relative;
+            box-sizing: border-box;
         }
         .pz-logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
         .pz-logo-wrap { position: relative; display: flex; align-items: center; min-width: 120px; }
@@ -175,7 +178,7 @@
             text-decoration: none; font-size: 0.8rem; font-weight: 600;
             letter-spacing: 0.08em; text-transform: uppercase;
             padding: 0 1rem; height: 100%; display: flex; align-items: center;
-            cursor: default; white-space: nowrap; transition: color var(--pz-fast); position: relative;
+            cursor: pointer; white-space: nowrap; transition: color var(--pz-fast); position: relative;
         }
         .pz-main-link::after {
             content: ''; position: absolute; bottom: 14px; left: 50%;
@@ -187,9 +190,14 @@
         .pz-header.theme-dark  .pz-main-link { color: rgba(255,255,255,0.88); }
         .pz-header.theme-dark  .pz-main-link::after { background: #fff; }
         .pz-nav-item:hover .pz-main-link::after { width: 0; }
+
+           position:fixed (not absolute) so its left offset can be set in
+           real viewport pixels by JS and always land inside the screen,
+           no matter the zoom level or how wide its content naturally is. */
         .pz-mega-panel {
-            position: absolute; top: calc(var(--pz-h) + 6px); right: 0; left: auto;
+            position: fixed; top: var(--pz-h); left: 0; right: auto;
             display: flex; gap: 0; width: max-content;
+            max-width: calc(100vw - 24px);
             background: rgba(255,255,255,0.92);
             backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
             border: 1px solid rgba(0,0,0,0.13); border-radius: 14px;
@@ -197,10 +205,15 @@
             opacity: 0; visibility: hidden; pointer-events: none;
             transform: translateY(-10px) scale(0.995); transform-origin: top right;
             transition: opacity var(--pz-smooth), transform var(--pz-smooth), visibility var(--pz-smooth);
+            box-sizing: border-box;
+            overflow-x: auto;
         }
         .pz-mega-panel::before { content: ''; position: absolute; top: -12px; left: 0; width: 100%; height: 16px; }
         .pz-nav-main:hover .pz-mega-panel, .pz-mega-panel:hover {
-            opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1);
+            opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(6px) scale(1);
+        }
+        .pz-nav-main.pz-pinned .pz-mega-panel {
+            opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(6px) scale(1);
         }
         .pz-mega-col { padding: 1.4rem 1.5rem; min-width: 0; width: max-content; border-right: 1px solid rgba(0,0,0,0.055); }
         .pz-mega-col:last-child { border-right: none; }
@@ -328,7 +341,7 @@
     const desktopNavHTML = navData.map(item =>
         `<div class="pz-nav-item"><span class="pz-main-link" role="button" tabindex="0">${item.title}</span></div>`
     ).join('')
-        + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v1.2h19.2v-1.2c0-3.2-6.4-4.8-9.6-4.8z"/></svg></button></div>`
+        + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account">${icon('person', 16)}</button></div>`
         + `<div class="pz-mega-panel">${megaCols}${profileCol}</div>`;
 
     const mobileLink = (sub) =>
@@ -338,7 +351,7 @@
         <div class="pz-mobile-section">
             <div class="pz-mobile-section-title">
                 <span>${item.title}</span>
-                <span class="pz-mobile-chevron"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+                <span class="pz-mobile-chevron">${ICONS.chevron}</span>
             </div>
             <div class="pz-mobile-links">${item.subLinks.map(mobileLink).join('')}</div>
         </div>`).join('');
@@ -371,17 +384,24 @@
             </button>
         </div>`;
 
-    const sampleCanvas = (() => {
-        let canvas, ctx;
-        return () => {
-            if (!canvas) { canvas = document.createElement('canvas'); ctx = canvas.getContext('2d', { willReadFrequently: true }); }
-            const W = Math.min(window.innerWidth, 1920);
-            canvas.width = W; canvas.height = 1;
-            ctx.clearRect(0, 0, W, 1);
-            const sampleY = 32;
-            return { ctx, W, sampleY };
-        };
-    })();
+    const parseRgba = (str) => {
+        if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return null;
+        const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        if (!m) return null;
+        const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+        if (a < 0.05) return null;
+        return { r: +m[1], g: +m[2], b: +m[3], a };
+    };
+
+    const parseLuminance = (str) => {
+        const p = parseRgba(str);
+        return p ? toLuminance(p.r, p.g, p.b) : null;
+    };
+
+    const toLuminance = (r, g, b) => {
+        const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
 
     const detectBgLuminance = (header) => {
         const W = window.innerWidth;
@@ -427,7 +447,6 @@
     const samplePixelLuminance = (header) => {
         try {
             const W = window.innerWidth;
-            const sampleY = Math.round(window.scrollY + 32);
             const points = [0.1, 0.25, 0.5, 0.75, 0.9].map(x => Math.round(x * W));
             let totalLum = 0;
             let count = 0;
@@ -445,51 +464,39 @@
         } catch (e) { return null; }
     };
 
-    const parseRgba = (str) => {
-        if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return null;
-        const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-        if (!m) return null;
-        const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
-        if (a < 0.05) return null;
-        return { r: +m[1], g: +m[2], b: +m[3], a };
-    };
-
-    const parseLuminance = (str) => {
-        const p = parseRgba(str);
-        return p ? toLuminance(p.r, p.g, p.b) : null;
-    };
-
-    const toLuminance = (r, g, b) => {
-        const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    };
-
     const initNavbar = () => {
         addResourceHints();
         const style = document.createElement('style');
         style.textContent = css;
         document.head.appendChild(style);
+
         const header = document.createElement('header');
         header.className = 'pz-header theme-light';
         header.innerHTML = headerHTML;
         document.body.prepend(header);
+
         const spacer = document.createElement('div');
         spacer.style.cssText = 'height:64px;display:block;';
         document.body.insertBefore(spacer, header.nextSibling);
+
         const overlay = document.createElement('div');
         overlay.className = 'pz-mobile-overlay';
         document.body.appendChild(overlay);
+
         const drawer = document.createElement('div');
         drawer.className = 'pz-mobile-drawer';
         drawer.innerHTML = mobileDrawerHTML;
         document.body.appendChild(drawer);
+
         window.pzNavHide = () => header.classList.add('pz-behind');
         window.pzNavShow = () => header.classList.remove('pz-behind');
+
         const modalObserver = new MutationObserver(() => {
             const open = document.querySelector('.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active');
             header.classList.toggle('pz-behind', !!open);
         });
         modalObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+
         let currentTheme = 'light';
         const applyTheme = (lum) => {
             const newTheme = (lum !== null && lum < 0.35) ? 'dark' : 'light';
@@ -512,29 +519,76 @@
             applyTheme(lum);
         };
 
-        let rafPending = false;
-        const onScroll = () => {
-            if (rafPending) return;
-            rafPending = true;
-            requestAnimationFrame(() => {
-                detectTheme();
-                header.classList.toggle('pz-scrolled', window.scrollY > 10);
-                rafPending = false;
-            });
+        const navMain = header.querySelector('.pz-nav-main');
+        const megaPanel = header.querySelector('.pz-mega-panel');
+        const GUTTER = 12;
+        const positionPanel = () => {
+            const vw = document.documentElement.clientWidth;
+            megaPanel.style.left = '0px';
+            megaPanel.style.maxWidth = `${vw - GUTTER * 2}px`;
+            const naturalWidth = megaPanel.getBoundingClientRect().width;
+
+            const navRect = navMain.getBoundingClientRect();
+            // Original design right-aligned the panel to the nav's right edge.
+            let left = navRect.right - naturalWidth;
+            const maxLeft = vw - naturalWidth - GUTTER;
+            const minLeft = GUTTER;
+            if (left > maxLeft) left = maxLeft;
+            if (left < minLeft) left = minLeft;
+
+            megaPanel.style.left = `${Math.round(left)}px`;
+            megaPanel.style.maxWidth = `${vw - GUTTER * 2}px`;
         };
 
-        window.addEventListener('scroll', onScroll, { passive: true });
+        let rafPending = false;
+        const onFrame = () => {
+            detectTheme();
+            header.classList.toggle('pz-scrolled', window.scrollY > 10);
+            positionPanel();
+            rafPending = false;
+        };
+        const schedule = () => {
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(onFrame);
+        };
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule, { passive: true });
+
         detectTheme();
-        window.addEventListener('load', detectTheme);
+        positionPanel();
+        window.addEventListener('load', () => { detectTheme(); positionPanel(); });
         if (document.readyState !== 'complete') {
-            window.addEventListener('load', () => setTimeout(detectTheme, 100));
+            window.addEventListener('load', () => setTimeout(() => { detectTheme(); positionPanel(); }, 100));
         } else {
-            setTimeout(detectTheme, 100);
+            setTimeout(() => { detectTheme(); positionPanel(); }, 100);
         }
 
-        const ioCallback = () => detectTheme();
-        const io = new IntersectionObserver(ioCallback, { rootMargin: '-64px 0px 0px 0px', threshold: [0, 0.1, 0.5, 1] });
+        const io = new IntersectionObserver(() => detectTheme(), { rootMargin: '-64px 0px 0px 0px', threshold: [0, 0.1, 0.5, 1] });
         document.querySelectorAll('section, [class*="hero"], [class*="banner"], [class*="cover"], [id*="hero"], main > *').forEach(el => io.observe(el));
+
+        const setPinned = (pinned) => {
+            navMain.classList.toggle('pz-pinned', pinned);
+            if (pinned) positionPanel();
+        };
+
+        navMain.addEventListener('click', (e) => {
+            const isPinned = navMain.classList.contains('pz-pinned');
+            setPinned(!isPinned);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!header.contains(e.target)) setPinned(false);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') setPinned(false);
+        });
+
+        megaPanel.addEventListener('click', (e) => {
+            if (e.target.closest('a')) setPinned(false);
+        });
+
         const hamburger = header.querySelector('.pz-hamburger');
         const tawkHide = () => { try { window.Tawk_API && window.Tawk_API.hideWidget(); } catch (e) { } };
         const tawkShow = () => { try { window.Tawk_API && window.Tawk_API.showWidget(); } catch (e) { } };
