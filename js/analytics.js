@@ -18,7 +18,12 @@
       ref: document.referrer || ''
     };
 
-    var url = 'https://photozonegraphy.com/track.php';
+    // IMPORTANT: this site's .htaccess strips .php extensions via a 301
+    // redirect (e.g. /track.php -> /track). A 301 redirect drops POST data,
+    // so this MUST point at the extension-less URL, same as buy-package.php's
+    // own form does — otherwise every ping silently loses its POST body and
+    // track.php sees a GET, rejecting it with {"ok":false}.
+    var url = 'https://photozonegraphy.com/track';
 
     // Prefer sendBeacon — doesn't block page navigation, fire-and-forget.
     if (navigator.sendBeacon) {
