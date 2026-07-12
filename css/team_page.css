@@ -98,9 +98,7 @@
         position: fixed;
         inset: 0;
         z-index: 2000;
-        background: rgba(8, 5, 2, .82);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        background: rgba(8, 5, 2, .92);
         display: flex;
         align-items: flex-start;
         justify-content: center;
@@ -297,16 +295,9 @@
         background-size: cover;
         background-position: center;
         background-repeat: no-repeat;
-        background-attachment: fixed;
         opacity: 1;
-        transition: opacity .5s;
         filter: brightness(.65);
-    }
-
-    @media (max-width: 768px) {
-        .section-bg {
-            background-attachment: scroll;
-        }
+        will-change: auto;
     }
 
     .page-section:not(#hero)::before {
@@ -580,9 +571,14 @@
         border-radius: var(--r-lg);
         overflow: hidden;
         box-shadow: 0 2px 12px rgba(0, 0, 0, .18), 0 6px 28px rgba(0, 0, 0, .12);
-        transition: transform .38s var(--ease), box-shadow .38s, border-color .3s;
+        transition: transform .28s var(--ease-s), box-shadow .28s;
         cursor: pointer;
         position: relative;
+        contain: layout paint;
+    }
+
+    .person-card:hover {
+        will-change: transform;
     }
 
     .person-card::before {
@@ -592,18 +588,13 @@
         z-index: 3;
         pointer-events: none;
         border-radius: var(--r-lg);
-        background: linear-gradient(110deg,
-                transparent 20%,
-                rgba(255, 255, 255, .55) 48%,
-                rgba(255, 255, 255, .55) 52%,
-                transparent 80%);
-        background-size: 250% 100%;
-        background-position: 150% 0;
-        transition: background-position .65s ease;
+        background: linear-gradient(135deg, rgba(255, 255, 255, .12), transparent 60%);
+        opacity: 0;
+        transition: opacity .3s ease;
     }
 
     .person-card:hover::before {
-        background-position: -50% 0;
+        opacity: 1;
     }
 
     .person-card::after {
@@ -648,6 +639,14 @@
 
     .person-card:hover .card-photo {
         filter: brightness(1.02) saturate(1.05);
+    }
+
+    .card-evaluated {
+        margin-top: 6px;
+        font-size: .68rem;
+        font-weight: 600;
+        color: var(--gold, #7a5a20);
+        letter-spacing: .02em;
     }
 
     .card-badge {
@@ -719,7 +718,7 @@
     }
 
     #current-jury .person-card::after {
-        background: conic-gradient(from 0deg, #d4a84a, #f0d070, #d4a84a, #a07828, #d4a84a);
+        background: linear-gradient(135deg, #d4a84a, #f0d070, #a07828);
     }
 
     #current-jury .person-card:hover {
@@ -755,7 +754,7 @@
     }
 
     #past-jury .person-card::after {
-        background: conic-gradient(from 0deg, #7ec8e3, #c8eef8, #7ec8e3, #4a98b8, #7ec8e3);
+        background: linear-gradient(135deg, #7ec8e3, #c8eef8, #4a98b8);
     }
 
     #past-jury .person-card:hover {
@@ -791,7 +790,7 @@
     }
 
     #our-team .person-card::after {
-        background: conic-gradient(from 0deg, #b0b0c8, #e0e0ee, #b0b0c8, #8080a0, #b0b0c8);
+        background: linear-gradient(135deg, #b0b0c8, #e0e0ee, #8080a0);
     }
 
     #our-team .person-card:hover {
@@ -827,7 +826,7 @@
     }
 
     #ambassadors .person-card::after {
-        background: conic-gradient(from 0deg, #a0a0a0, #d8d8d8, #a0a0a0, #707070, #a0a0a0);
+        background: linear-gradient(135deg, #a0a0a0, #d8d8d8, #707070);
     }
 
     #ambassadors .person-card:hover {
