@@ -1,12 +1,3 @@
-/**
- * analytics.js
- * Host at: https://cdn.photozonegraphy.com/js/analytics.js
- * Embed on every page with:
- *   <script src="https://cdn.photozonegraphy.com/js/analytics.js" defer></script>
- *
- * Fails silently everywhere — if anything here breaks (ad blocker, offline,
- * old browser), the host page is completely unaffected.
- */
 (function () {
   try {
     var TRACK_URL = 'https://photozonegraphy.com/track';
@@ -123,6 +114,6 @@
     }, { passive: true });
 
   } catch (e) {
-    // Never let analytics break the page.
+
   }
 })();
