@@ -82,7 +82,6 @@ body::after {
     padding: 0 clamp(16px, 4vw, 48px)
 }
 
-/* ============ HERO (terra/stamp theme — watermarking = stamping) ============ */
 .page-hero {
     padding-top: 68px;
     background: var(--white);
@@ -326,7 +325,6 @@ body::after {
     }
 }
 
-/* ============ FEATURES STRIP ============ */
 .features-strip {
     background: linear-gradient(135deg, #6b2408, #c0491f 60%, #8a2a08);
     padding: clamp(24px, 4vw, 40px) 0;
@@ -384,7 +382,6 @@ body::after {
     line-height: 1.6
 }
 
-/* ============ MAIN / DROPZONE ============ */
 .main-content {
     padding: clamp(40px, 6vw, 80px) 0 clamp(60px, 8vw, 100px)
 }
@@ -474,7 +471,6 @@ body::after {
     color: var(--ink4)
 }
 
-/* mini thumbnail strip once images are loaded, sits inside the collapsed dropzone */
 .thumb-strip {
     display: flex;
     gap: 10px;
@@ -532,7 +528,6 @@ body::after {
     color: var(--terra)
 }
 
-/* ============ WORKSPACE (canvas + control panel) ============ */
 .results-wrap {
     max-width: 1100px;
     margin: 0 auto;
@@ -546,7 +541,6 @@ body::after {
     align-items: start
 }
 
-/* --- canvas stage --- */
 .stage-card {
     background: var(--white);
     border: 1px solid var(--border);
@@ -715,7 +709,6 @@ body::after {
     transform: none !important
 }
 
-/* ============ CONTROL PANEL (accordion) ============ */
 .control-panel {
     background: var(--white);
     border: 1px solid var(--border);
@@ -922,7 +915,6 @@ textarea.text-input {
     cursor: pointer
 }
 
-/* font picker */
 .font-search-wrap {
     position: relative
 }
@@ -984,7 +976,6 @@ textarea.text-input {
     flex-shrink: 0
 }
 
-/* toggle row */
 .toggle-row {
     display: flex;
     align-items: center;
@@ -1044,7 +1035,6 @@ textarea.text-input {
     transform: translateX(18px)
 }
 
-/* colour swatches */
 .swatch-row {
     display: flex;
     gap: 8px;
@@ -1092,7 +1082,6 @@ textarea.text-input {
     box-shadow: 0 0 0 1.5px var(--border)
 }
 
-/* position grid */
 .pos-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1135,7 +1124,6 @@ textarea.text-input {
     background: #fff
 }
 
-/* preset style chips (grid of quick style combos) */
 .preset-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1161,7 +1149,6 @@ textarea.text-input {
     background: var(--terra-dim)
 }
 
-/* logo upload mini dropzone */
 .logo-drop {
     border: 1.5px dashed var(--border);
     border-radius: 12px;
@@ -1265,7 +1252,6 @@ textarea.text-input {
     color: #fff
 }
 
-/* batch queue list inside panel */
 .batch-list {
     display: flex;
     flex-direction: column;
@@ -1304,7 +1290,6 @@ textarea.text-input {
     color: var(--sage)
 }
 
-/* ============ HOW / FAQ (shared with rest of site) ============ */
 .how-section,
 .faq-section {
     max-width: 1100px;
@@ -1419,7 +1404,6 @@ textarea.text-input {
     display: block
 }
 
-/* ============ TOAST / PROGRESS (shared) ============ */
 .toast {
     position: fixed;
     bottom: 28px;
@@ -1476,7 +1460,6 @@ textarea.text-input {
     transition: width .1s linear
 }
 
-/* ============ RESPONSIVE ============ */
 @media(max-width:900px) {
 
     .ph-inner {
