@@ -132,29 +132,33 @@ async function processFile(f) {
     document.getElementById('previewWrapper').classList.add('show');
     dropZone.style.display = 'none';
     updateSummary(); updateSteps();
-const statusEl = document.getElementById('compressStatus');
-const textEl = document.getElementById('compressText');
-statusEl.className = 'compress-status show';
-textEl.textContent = 'Preparing your photo…';
+    const statusEl = document.getElementById('compressStatus');
+    const textEl = document.getElementById('compressText');
+    statusEl.className = 'compress-status show';
+    textEl.textContent = 'Converting to WebP…';
 
-try {
-const blob = await compressToWebP(f);
-webpBlob = blob;
+    try {
+        const blob = await compressToWebP(f);
+        webpBlob = blob;
 
-statusEl.className = 'compress-status show done';
-textEl.textContent = 'Ready to upload';
+        const origKB = (f.size / 1024).toFixed(0);
+        const newKB = (blob.size / 1024).toFixed(0);
+        const saving = Math.max(0, Math.round((1 - blob.size / f.size) * 100));
 
-document.getElementById('fileMeta').textContent =
-f.name + ' · ' + (blob.size / 1024 / 1024).toFixed(2) + ' MB';
+        statusEl.className = 'compress-status show done';
+        textEl.textContent = `WebP ready — ${newKB} KB (saved ${saving}% vs original ${origKB} KB)`;
 
-updateSteps();
-} catch (err) {
-console.warn('WebP conversion failed, using original:', err);
-webpBlob = f;
-statusEl.className = 'compress-status show done';
-textEl.textContent = 'Ready to upload';
-updateSteps();
-}
+        document.getElementById('fileMeta').textContent =
+            f.name + '  ·  WebP ' + (blob.size / 1024 / 1024).toFixed(2) + ' MB';
+
+        updateSteps();
+    } catch (err) {
+        console.warn('WebP conversion failed, using original:', err);
+        webpBlob = f;
+        statusEl.className = 'compress-status show done';
+        textEl.textContent = 'Using original — conversion unavailable for this file';
+        updateSteps();
+    }
 
     URL.revokeObjectURL(objUrl);
 }
