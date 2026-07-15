@@ -1,6 +1,12 @@
+/* ================================================================
+   PhotoZone Graphy — Watermark Studio
+   100% client-side. Nothing is uploaded anywhere.
+   ================================================================ */
+
 (function () {
   'use strict';
 
+  /* ---------- Font catalogue (Google Fonts, grouped) ---------- */
   const FONT_CATALOGUE = {
     "Signature / Stylish": [
       "Great Vibes", "Dancing Script", "Alex Brush", "Pacifico", "Sacramento",
@@ -60,13 +66,14 @@
     return new Promise(res => setTimeout(res, 300));
   }
 
+  /* ---------- State ---------- */
   const state = {
-    images: [],        
+    images: [],        // {id, name, img, w, h}
     activeIndex: 0,
-    mode: 'text',       
+    mode: 'text',       // 'text' | 'logo'
     text: 'PhotoZone Graphy',
     font: 'Great Vibes',
-    fontSize: 8,       
+    fontSize: 8,         // % of image width
     bold: false,
     italic: false,
     color: '#ffffff',
@@ -75,13 +82,13 @@
     outline: true,
     outlineColor: '#000000',
     shadow: true,
-    posX: 50,        
+    posX: 50,            // % across image
     posY: 50,
     tile: false,
     tileSpacing: 220,
     logoImg: null,
     logoName: '',
-    logoScale: 22,       
+    logoScale: 22,        // % of image width
     logoTint: false,
     logoTintColor: '#ffffff'
   };
@@ -91,6 +98,7 @@
   let dragging = false;
   let dragOffset = { x: 0, y: 0 };
 
+  /* ---------- Utility ---------- */
   function hexToRgba(hex, alphaPct) {
     const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
     return `rgba(${r},${g},${b},${alphaPct / 100})`;
@@ -111,6 +119,7 @@
     return state.images[state.activeIndex];
   }
 
+  /* ---------- Core render ---------- */
   async function render() {
     const entry = currentImage();
     if (!entry) return;
@@ -187,6 +196,7 @@
         ctx.shadowBlur = targetW * 0.05;
       }
       if (state.logoTint) {
+        // draw tinted version via offscreen canvas
         const off = document.createElement('canvas');
         off.width = logo.width; off.height = logo.height;
         const octx = off.getContext('2d');
@@ -216,6 +226,7 @@
     }
   }
 
+  /* ---------- Image loading ---------- */
   function loadImageFile(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -296,6 +307,7 @@
     document.getElementById('downloadAllBtn').disabled = state.images.length < 2;
   }
 
+  /* ---------- Dropzone wiring ---------- */
   const dropZone = document.getElementById('dropZone');
   const fileInput = document.getElementById('fileInput');
   ['dragenter', 'dragover'].forEach(evt => dropZone.addEventListener(evt, e => {
@@ -307,6 +319,7 @@
   dropZone.addEventListener('drop', e => { handleFiles(e.dataTransfer.files); });
   fileInput.addEventListener('change', e => handleFiles(e.target.files));
 
+  /* ---------- Canvas drag-to-position ---------- */
   function getCanvasPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const x = ((clientX - rect.left) / rect.width) * canvas.width;
@@ -330,12 +343,14 @@
   canvas.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('pointercancel', () => { dragging = false; });
 
+  /* ---------- Accordion ---------- */
   document.querySelectorAll('.acc-head').forEach(head => {
     head.addEventListener('click', () => {
       head.parentElement.classList.toggle('open');
     });
   });
 
+  /* ---------- Mode switch ---------- */
   document.querySelectorAll('.mode-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
@@ -347,9 +362,11 @@
     });
   });
 
+  /* ---------- Text input ---------- */
   const textInput = document.getElementById('wmText');
   textInput.addEventListener('input', () => { state.text = textInput.value; render(); });
 
+  /* ---------- Font picker ---------- */
   const fontSearch = document.getElementById('fontSearch');
   const fontDropdown = document.getElementById('fontDropdown');
   function buildFontDropdown(filter) {
@@ -373,6 +390,7 @@
         await ensureFontLoaded(fn);
         render();
       });
+      // lazily load font for preview when visible
       ensureFontLoaded(opt.dataset.font);
     });
   }
@@ -382,6 +400,7 @@
     if (!e.target.closest('.font-search-wrap')) fontDropdown.classList.remove('show');
   });
 
+  /* ---------- Bold / Italic ---------- */
   document.getElementById('boldBtn').addEventListener('click', function () {
     state.bold = !state.bold; this.classList.toggle('active', state.bold); render();
   });
@@ -389,6 +408,7 @@
     state.italic = !state.italic; this.classList.toggle('active', state.italic); render();
   });
 
+  /* ---------- Font size ---------- */
   const fontSizeRange = document.getElementById('fontSizeRange');
   fontSizeRange.addEventListener('input', () => {
     state.fontSize = +fontSizeRange.value;
@@ -396,6 +416,7 @@
     render();
   });
 
+  /* ---------- Color swatches ---------- */
   const PRESET_COLORS = ['#ffffff', '#000000', '#c0491f', '#3a6e50', '#2855a0', '#b8760a', '#6b3fa0', '#ffd700'];
   function buildSwatches(containerId, onPick, activeColor) {
     const el = document.getElementById(containerId);
@@ -418,6 +439,7 @@
   buildSwatches('outlineColorSwatches', c => { state.outlineColor = c; render(); }, state.outlineColor);
   buildSwatches('logoTintSwatches', c => { state.logoTintColor = c; render(); }, state.logoTintColor);
 
+  /* ---------- Opacity / rotation ---------- */
   const opacityRange = document.getElementById('opacityRange');
   opacityRange.addEventListener('input', () => {
     state.opacity = +opacityRange.value;
@@ -431,6 +453,7 @@
     render();
   });
 
+  /* ---------- Outline / shadow toggles ---------- */
   document.getElementById('outlineToggle').addEventListener('change', function () {
     state.outline = this.checked;
     document.getElementById('outlineColorRow').style.display = this.checked ? 'block' : 'none';
@@ -440,6 +463,7 @@
     state.shadow = this.checked; render();
   });
 
+  /* ---------- Position grid ---------- */
   const POS_MAP = {
     tl: [10, 10], tc: [50, 10], tr: [90, 10],
     ml: [10, 50], mc: [50, 50], mr: [90, 50],
@@ -455,6 +479,7 @@
     });
   });
 
+  /* ---------- Tile mode ---------- */
   document.getElementById('tileToggle').addEventListener('change', function () {
     state.tile = this.checked;
     document.getElementById('tileSpacingRow').style.display = this.checked ? 'block' : 'none';
@@ -468,6 +493,7 @@
     render();
   });
 
+  /* ---------- Logo upload ---------- */
   const logoInput = document.getElementById('logoInput');
   logoInput.addEventListener('change', async e => {
     const file = e.target.files[0];
@@ -502,6 +528,7 @@
     render();
   });
 
+  /* ---------- Presets ---------- */
   document.querySelectorAll('.preset-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const preset = chip.dataset.preset;
@@ -548,6 +575,7 @@
     });
   });
 
+  /* ---------- Zoom ---------- */
   let zoomLevel = 1;
   document.getElementById('zoomInBtn').addEventListener('click', () => {
     zoomLevel = Math.min(2.5, zoomLevel + 0.25);
@@ -561,6 +589,7 @@
     zoomLevel = 1; canvas.style.transform = 'scale(1)';
   });
 
+  /* ---------- Reset all ---------- */
   document.getElementById('resetAllBtn').addEventListener('click', () => {
     state.text = 'PhotoZone Graphy'; textInput.value = state.text;
     state.font = 'Great Vibes'; fontSearch.value = state.font;
@@ -585,6 +614,7 @@
     toast('Settings reset');
   });
 
+  /* ---------- Download current ---------- */
   document.getElementById('downloadBtn').addEventListener('click', async () => {
     await render();
     const entry = currentImage();
@@ -598,14 +628,18 @@
     }, 'image/png', 1);
   });
 
+  /* ---------- Download all as ZIP (lightweight, no external lib needed) ---------- */
   async function renderImageToBlob(entry) {
     const off = document.createElement('canvas');
     off.width = entry.w; off.height = entry.h;
     const octx = off.getContext('2d');
     octx.drawImage(entry.img, 0, 0, entry.w, entry.h);
+
+    // temporarily swap canvas ref for drawing fns by reusing draw logic via main canvas approach:
     const savedActive = state.activeIndex;
     const idx = state.images.indexOf(entry);
     state.activeIndex = idx;
+    // draw onto off using same logic as render() but targeting off/octx
     const prevCanvasW = canvas.width, prevCanvasH = canvas.height;
     canvas.width = entry.w; canvas.height = entry.h;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -625,6 +659,7 @@
     if (state.images.length < 2) return;
     toast('Preparing your download…');
     try {
+      // minimal ZIP writer (store-only, no compression) so we don't need an external library
       const parts = [];
       let offset = 0;
       const central = [];
@@ -695,6 +730,7 @@
         centralParts.push(ch);
         centralSize += ch.length;
       }
+
       const end = new Uint8Array(22);
       const edv = new DataView(end.buffer);
       edv.setUint32(0, 0x06054b50, true);
@@ -705,6 +741,7 @@
       edv.setUint32(12, centralSize, true);
       edv.setUint32(16, offset, true);
       edv.setUint16(20, 0, true);
+
       const zipBlob = new Blob([...parts, ...centralParts, end], { type: 'application/zip' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(zipBlob);
@@ -717,6 +754,7 @@
     }
   });
 
+  /* ---------- Clear all ---------- */
   document.getElementById('clearAllBtn').addEventListener('click', () => {
     state.images = [];
     state.activeIndex = 0;
@@ -731,16 +769,22 @@
     document.getElementById('fileInput').addEventListener('change', e => handleFiles(e.target.files));
     toast('Cleared all photos');
   });
+
+  /* ---------- Init defaults on load ---------- */
   document.getElementById('fontSearch').value = state.font;
   ensureFontLoaded(state.font);
   ensureFontLoaded('Anton');
   ensureFontLoaded('Cormorant Garamond');
   ensureFontLoaded('Bebas Neue');
+
+  /* ---------- Scroll reveal (shared pattern) ---------- */
   const revealEls = document.querySelectorAll('[data-r]');
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
   }, { threshold: 0.1 });
   revealEls.forEach(el => io.observe(el));
+
+  /* ---------- Read progress bar ---------- */
   window.addEventListener('scroll', () => {
     const h = document.documentElement;
     const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
