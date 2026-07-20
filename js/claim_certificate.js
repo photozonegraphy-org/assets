@@ -1,4 +1,4 @@
-var API = "https://script.google.com/macros/s/AKfycbzlFtWudJlXxGLQfeBqm33aGRGPLsQpCHwjuelcPbnygx395ATDW_Podxw0f6O4xvRc/exec";
+var API = "/certificates/verify_certificate.php";
 
 async function verify() {
     var email = document.getElementById('email').value.trim();
@@ -12,12 +12,13 @@ async function verify() {
         + '&certificateId=' + encodeURIComponent(certId);
 
     try {
-        var response = await fetch(url, {
-            method: 'GET',
-            redirect: 'follow'
-        });
+        var response = await fetch(url, { method: 'GET' });
 
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (response.status === 401) {
+            closeModal('loadingModal');
+            window.location.href = '/auth/login';
+            return;
+        }
 
         var res = await response.json();
         closeModal('loadingModal');
