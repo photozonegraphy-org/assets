@@ -83,9 +83,12 @@ document.getElementById('downloadModal').addEventListener('click', function (e) 
 
 document.addEventListener('DOMContentLoaded', function () {
     ['email', 'certId'].forEach(function (id) {
-        document.getElementById(id).addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') verify();
-        });
+        var el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') verify();
+            });
+        }
     });
     fetchStats();
     setInterval(function () { if (!document.hidden) fetchStats(); }, 30 * 60 * 1000);
