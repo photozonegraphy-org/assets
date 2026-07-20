@@ -530,14 +530,34 @@ main { flex: 1; display: flex; align-items: center; }
 }
 
 .diff-email-check {
-    -webkit-appearance: checkbox;
-    appearance: checkbox;
+    -webkit-appearance: none;
+    appearance: none;
     width: 14px;
     height: 14px;
     flex: 0 0 14px;
     margin: 2px 0 0;
+    border: 1.5px solid rgba(0,0,0,0.25);
+    border-radius: 3px;
+    background: #fff;
     cursor: pointer;
-    accent-color: var(--blue);
+    position: relative;
+}
+
+.diff-email-check:checked {
+    background: var(--blue);
+    border-color: var(--blue);
+}
+
+.diff-email-check:checked::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 4px;
+    height: 8px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
 }
 
 .diff-email-label {
