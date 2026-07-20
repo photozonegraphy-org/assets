@@ -1,32 +1,18 @@
-/* ============================================================
-   PhotoZone Graphy — Certificate Portal
-   Design: Apple "Liquid Glass" — floating frosted panels over
-   a slow-moving aurora mesh. One family (Inter), huge weight
-   range, tight tracking, generous blur, specular highlights.
-   ============================================================ */
-
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap');
 
 :root {
-    /* Surface */
     --bg: #f5f5f7;
     --mesh-a: #7dd3fc;
     --mesh-b: #a78bfa;
     --mesh-c: #ff8a80;
     --mesh-d: #60a5fa;
-
-    /* Glass */
     --glass: rgba(255, 255, 255, 0.58);
     --glass-strong: rgba(255, 255, 255, 0.74);
     --glass-border: rgba(255, 255, 255, 0.85);
     --glass-shadow: 0 8px 32px rgba(31, 38, 68, 0.10), 0 1px 1px rgba(255,255,255,0.6) inset;
-
-    /* Text */
     --ink: #1d1d1f;
     --ink-soft: #48484d;
     --ink-faint: #86868b;
-
-    /* Accent */
     --blue: #0071e3;
     --blue-deep: #0058b0;
     --blue-glow: rgba(0, 113, 227, 0.35);
@@ -35,7 +21,6 @@
     --red-glow: rgba(255, 59, 48, 0.32);
     --green: #34c759;
     --green-deep: #1f9c40;
-
     --r-lg: 28px;
     --r-md: 18px;
     --r-sm: 12px;
@@ -61,10 +46,6 @@ body {
     position: relative;
 }
 
-/* ---------------------------------------------------
-   Aurora mesh — the signature element. Fixed behind
-   everything, slowly drifting, visible through glass.
---------------------------------------------------- */
 .aurora {
     position: fixed;
     inset: 0;
@@ -133,9 +114,6 @@ body {
     }
 }
 
-/* ---------------------------------------------------
-   Layout
---------------------------------------------------- */
 .page-wrap {
     position: relative;
     z-index: 1;
@@ -171,9 +149,6 @@ main { flex: 1; display: flex; align-items: center; }
     justify-content: center;
 }
 
-/* ---------------------------------------------------
-   Left panel — the ask
---------------------------------------------------- */
 .eyebrow {
     display: inline-flex;
     align-items: center;
@@ -220,9 +195,6 @@ main { flex: 1; display: flex; align-items: center; }
     font-weight: 600;
 }
 
-/* ---------------------------------------------------
-   Form card — glass-on-glass, deeper blur, specular edge
---------------------------------------------------- */
 .form-card {
     position: relative;
     background: var(--glass-strong);
@@ -343,9 +315,6 @@ main { flex: 1; display: flex; align-items: center; }
     cursor: not-allowed;
 }
 
-/* ---------------------------------------------------
-   Liquid glass buttons
---------------------------------------------------- */
 .btn-primary {
     width: 100%;
     padding: 14px 20px;
@@ -568,7 +537,6 @@ main { flex: 1; display: flex; align-items: center; }
     user-select: none;
 }
 
-/* Login-required state inside form-card */
 .login-note {
     font-size: 13.5px;
     line-height: 1.6;
@@ -576,9 +544,6 @@ main { flex: 1; display: flex; align-items: center; }
     margin: 12px 0 18px;
 }
 
-/* ---------------------------------------------------
-   Right panel — story + stats
---------------------------------------------------- */
 .right-eyebrow {
     font-size: 11px;
     font-weight: 700;
@@ -693,9 +658,6 @@ main { flex: 1; display: flex; align-items: center; }
     line-height: 1.5;
 }
 
-/* ---------------------------------------------------
-   Modals — deep frosted glass overlay
---------------------------------------------------- */
 .modal-bg {
     position: fixed;
     inset: 0;
@@ -802,9 +764,6 @@ main { flex: 1; display: flex; align-items: center; }
     background: rgba(0,0,0,0.07);
 }
 
-/* ---------------------------------------------------
-   Focus visibility (accessibility floor)
---------------------------------------------------- */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible {
@@ -812,9 +771,6 @@ input:focus-visible {
     outline-offset: 2px;
 }
 
-/* ---------------------------------------------------
-   Responsive
---------------------------------------------------- */
 @media (max-width: 980px) {
     .hero {
         grid-template-columns: 1fr;
