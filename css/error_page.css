@@ -1,6 +1,8 @@
 /* ==========================================================================
    PhotoZone Graphy — 404
    Apple "Liquid Glass" system: layered blur, specular edges, spring motion.
+   Signature: ambient aurora light-leak — like light refracting through a
+   lens prism onto film — drifting slowly behind the glass.
    ========================================================================== */
 
 *,
@@ -12,28 +14,32 @@
 }
 
 :root {
-  /* ---- palette (dark image, warm bronze accent lifted from source photo) ---- */
-  --bg: #050505;
+  /* ---- palette (deep-black canvas, warm bronze accent + cool light-leak duo) ---- */
+  --bg: #030303;
   --text: #f5f4f2;
-  --text-dim: rgba(245, 244, 242, 0.56);
-  --text-faint: rgba(245, 244, 242, 0.34);
+  --text-dim: rgba(245, 244, 242, 0.62);
+  --text-faint: rgba(245, 244, 242, 0.4);
 
   --accent: #d9a154;
   --accent-soft: #e8c184;
   --accent-rgb: 217, 161, 84;
 
-  /* ---- liquid glass surface tokens ---- */
-  --glass-fill: rgba(255, 255, 255, 0.07);
-  --glass-fill-hover: rgba(255, 255, 255, 0.12);
-  --glass-fill-press: rgba(255, 255, 255, 0.09);
-  --glass-border: rgba(255, 255, 255, 0.28);
-  --glass-border-soft: rgba(255, 255, 255, 0.14);
-  --glass-specular: rgba(255, 255, 255, 0.55);
-  --glass-shadow: rgba(0, 0, 0, 0.45);
+  /* light-leak duo — teal + magenta, kept subtle, bronze stays dominant */
+  --leak-teal-rgb: 90, 200, 190;
+  --leak-magenta-rgb: 200, 90, 160;
 
-  --glass-accent-fill: rgba(var(--accent-rgb), 0.16);
-  --glass-accent-fill-hover: rgba(var(--accent-rgb), 0.24);
-  --glass-accent-border: rgba(var(--accent-rgb), 0.5);
+  /* ---- liquid glass surface tokens ---- */
+  --glass-fill: rgba(255, 255, 255, 0.08);
+  --glass-fill-hover: rgba(255, 255, 255, 0.14);
+  --glass-fill-press: rgba(255, 255, 255, 0.1);
+  --glass-border: rgba(255, 255, 255, 0.32);
+  --glass-border-soft: rgba(255, 255, 255, 0.16);
+  --glass-specular: rgba(255, 255, 255, 0.6);
+  --glass-shadow: rgba(0, 0, 0, 0.55);
+
+  --glass-accent-fill: rgba(var(--accent-rgb), 0.18);
+  --glass-accent-fill-hover: rgba(var(--accent-rgb), 0.27);
+  --glass-accent-border: rgba(var(--accent-rgb), 0.55);
 
   --r-lg: 26px;
   --r-md: 18px;
@@ -65,19 +71,76 @@ body {
 }
 
 /* ==========================================================================
-   Ambient background glow — reinforces the dark hero photo instead of
-   fighting it; gives the glass something to refract.
+   Ambient aurora / light-leak canvas — drifts slowly behind everything,
+   including the nav section. Fixed so it reads as one continuous field
+   the glass cards float over, like light hitting a lens from off-frame.
    ========================================================================== */
 
-body::before {
-  content: "";
+.aurora {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.aurora::before,
+.aurora::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
   background:
-    radial-gradient(720px 480px at 12% -6%, rgba(var(--accent-rgb), 0.16), transparent 60%),
-    radial-gradient(600px 460px at 100% 18%, rgba(255, 255, 255, 0.05), transparent 55%);
+    radial-gradient(38% 30% at 18% 22%, rgba(var(--accent-rgb), 0.22), transparent 65%),
+    radial-gradient(32% 26% at 82% 12%, rgba(var(--leak-teal-rgb), 0.14), transparent 62%),
+    radial-gradient(36% 30% at 68% 82%, rgba(var(--leak-magenta-rgb), 0.13), transparent 64%),
+    radial-gradient(30% 24% at 8% 86%, rgba(var(--accent-rgb), 0.12), transparent 60%);
+  filter: blur(40px);
+  animation: drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.aurora::after {
+  background:
+    radial-gradient(26% 22% at 78% 68%, rgba(var(--leak-teal-rgb), 0.1), transparent 60%),
+    radial-gradient(30% 26% at 26% 78%, rgba(var(--accent-rgb), 0.14), transparent 62%),
+    radial-gradient(24% 20% at 60% 10%, rgba(var(--leak-magenta-rgb), 0.11), transparent 58%);
+  filter: blur(56px);
+  animation: drift-reverse 34s ease-in-out infinite alternate;
+  opacity: 0.85;
+}
+
+/* fine grain so the glow doesn't band on dark surfaces */
+.aurora-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+@keyframes drift {
+  0% {
+    transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, 3%, 0) rotate(4deg) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-2%, 4%, 0) rotate(-3deg) scale(1.02);
+  }
+}
+
+@keyframes drift-reverse {
+  0% {
+    transform: translate3d(3%, 2%, 0) rotate(0deg) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-2%, -3%, 0) rotate(-5deg) scale(1);
+  }
+  100% {
+    transform: translate3d(2%, -1%, 0) rotate(3deg) scale(1.07);
+  }
 }
 
 /* ==========================================================================
@@ -103,8 +166,8 @@ body::before {
   inset: 0;
   z-index: 1;
   background:
-    linear-gradient(100deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.5) 48%, rgba(0, 0, 0, 0.14) 100%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0%, transparent 42%, rgba(0, 0, 0, 0.4) 100%);
+    linear-gradient(100deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.56) 48%, rgba(0, 0, 0, 0.18) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.32) 0%, transparent 42%, rgba(0, 0, 0, 0.46) 100%);
 }
 
 /* fine grain sheen across the hero for a glassy, photographic depth */
@@ -112,7 +175,7 @@ body::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(1100px 620px at 82% 8%, rgba(255, 255, 255, 0.06), transparent 60%);
+  background: radial-gradient(1100px 620px at 82% 8%, rgba(255, 255, 255, 0.07), transparent 60%);
 }
 
 .hero-fade {
@@ -120,8 +183,8 @@ body::before {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 160px;
-  background: linear-gradient(to bottom, transparent, var(--bg));
+  height: 200px;
+  background: linear-gradient(to bottom, transparent, rgba(3, 3, 3, 0.985));
   z-index: 2;
   pointer-events: none;
 }
@@ -163,20 +226,20 @@ body::before {
   line-height: 1;
   letter-spacing: -0.02em;
   color: #ffffff;
-  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.78) 100%);
+  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.82) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   opacity: 0;
   animation: rise 0.75s 0.24s var(--ease-spring) forwards;
-  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.45));
 }
 
 .error-heading {
   font-family: var(--font-display);
   font-size: clamp(16px, 2.8vw, 23px);
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.9);
   margin-top: 16px;
   margin-bottom: 12px;
   letter-spacing: -0.01em;
@@ -187,7 +250,7 @@ body::before {
 .error-sub {
   font-size: clamp(13.5px, 1.8vw, 15px);
   font-weight: 400;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.58);
   line-height: 1.75;
   max-width: 380px;
   opacity: 0;
@@ -205,6 +268,8 @@ body::before {
 
 .icon-row svg {
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+  animation: spin-slow 18s linear infinite;
+  transform-origin: center;
 }
 
 .icon-row span {
@@ -212,7 +277,13 @@ body::before {
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.42);
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .scroll-hint {
@@ -227,7 +298,7 @@ body::before {
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.42);
   opacity: 0;
   animation: rise 0.7s 0.85s var(--ease-spring) forwards;
 }
@@ -235,8 +306,8 @@ body::before {
 .scroll-arrow {
   width: 16px;
   height: 16px;
-  border-right: 1.5px solid rgba(255, 255, 255, 0.3);
-  border-bottom: 1.5px solid rgba(255, 255, 255, 0.3);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.42);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
   transform: rotate(45deg);
   animation: bob 2.2s 1.3s ease-in-out infinite;
 }
@@ -271,7 +342,7 @@ body::before {
 .nav-section {
   position: relative;
   z-index: 1;
-  background: var(--bg);
+  background: transparent;
   padding: clamp(36px, 5vw, 64px) clamp(20px, 5vw, 60px) clamp(56px, 8vw, 96px);
   display: flex;
   flex-direction: column;
@@ -296,7 +367,7 @@ body::before {
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
 }
 
 .divider span {
@@ -304,7 +375,7 @@ body::before {
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.32);
+  color: rgba(255, 255, 255, 0.44);
   white-space: nowrap;
 }
 
@@ -330,14 +401,14 @@ body::before {
   overflow: hidden;
 
   background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
   border: 1px solid var(--glass-border-soft);
   border-radius: var(--r-md);
   padding: 16px 18px;
 
   box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 1px 0 0 rgba(255, 255, 255, 0.08) inset,
     0 14px 30px -14px var(--glass-shadow);
 
   transition:
@@ -347,7 +418,20 @@ body::before {
     transform 0.45s var(--ease-spring);
 
   will-change: transform;
+  opacity: 0;
+  animation: rise 0.6s var(--ease-out) forwards;
+  animation-timeline: view();
+  animation-range: entry 0% cover 25%;
 }
+
+/* stagger card entrance slightly so the grid doesn't pop in as one block */
+.nav-grid .nav-card:nth-child(1) { transition-delay: 0s; }
+.nav-grid .nav-card:nth-child(2) { transition-delay: 0.03s; }
+.nav-grid .nav-card:nth-child(3) { transition-delay: 0.06s; }
+.nav-grid .nav-card:nth-child(4) { transition-delay: 0.09s; }
+.nav-grid .nav-card:nth-child(5) { transition-delay: 0.12s; }
+.nav-grid .nav-card:nth-child(6) { transition-delay: 0.15s; }
+.nav-grid .nav-card:nth-child(7) { transition-delay: 0.18s; }
 
 /* specular top highlight — the defining "liquid glass" edge light */
 .nav-card::before {
@@ -359,17 +443,17 @@ body::before {
   background: linear-gradient(
     150deg,
     var(--glass-specular) 0%,
-    rgba(255, 255, 255, 0.08) 22%,
+    rgba(255, 255, 255, 0.1) 22%,
     transparent 45%,
     transparent 75%,
-    rgba(255, 255, 255, 0.12) 100%
+    rgba(255, 255, 255, 0.14) 100%
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0.5;
+  opacity: 0.55;
   pointer-events: none;
   transition: opacity 0.35s var(--ease-out);
 }
@@ -382,8 +466,8 @@ body::before {
   background: linear-gradient(
     115deg,
     transparent 40%,
-    rgba(255, 255, 255, 0.14) 48%,
-    rgba(255, 255, 255, 0.05) 54%,
+    rgba(255, 255, 255, 0.16) 48%,
+    rgba(255, 255, 255, 0.06) 54%,
     transparent 62%
   );
   transform: translateX(-30%);
@@ -396,13 +480,14 @@ body::before {
   background: var(--glass-fill-hover);
   border-color: var(--glass-border);
   box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.1) inset,
-    0 20px 40px -16px var(--glass-shadow);
-  transform: translateY(-3px) scale(1.008);
+    0 1px 0 0 rgba(255, 255, 255, 0.12) inset,
+    0 24px 48px -16px var(--glass-shadow),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+  transform: translateY(-4px) scale(1.012);
 }
 
 .nav-card:hover::before {
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .nav-card:hover::after {
@@ -413,7 +498,7 @@ body::before {
 
 .nav-card:active {
   background: var(--glass-fill-press);
-  transform: translateY(-1px) scale(0.99);
+  transform: translateY(-1px) scale(0.985);
   transition-duration: 0.15s;
 }
 
@@ -431,20 +516,20 @@ body::before {
 .nav-card.wide::before {
   background: linear-gradient(
     150deg,
-    rgba(232, 193, 132, 0.65) 0%,
-    rgba(232, 193, 132, 0.1) 22%,
+    rgba(232, 193, 132, 0.7) 0%,
+    rgba(232, 193, 132, 0.12) 22%,
     transparent 45%,
     transparent 75%,
-    rgba(232, 193, 132, 0.16) 100%
+    rgba(232, 193, 132, 0.18) 100%
   );
 }
 
 .nav-card.wide:hover {
   background: var(--glass-accent-fill-hover);
-  border-color: rgba(var(--accent-rgb), 0.68);
+  border-color: rgba(var(--accent-rgb), 0.72);
   box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.12) inset,
-    0 22px 44px -16px rgba(var(--accent-rgb), 0.28);
+    0 1px 0 0 rgba(255, 255, 255, 0.14) inset,
+    0 26px 52px -16px rgba(var(--accent-rgb), 0.32);
 }
 
 /* ---- icon capsule ---- */
@@ -453,8 +538,8 @@ body::before {
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: rgba(var(--accent-rgb), 0.14);
-  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.26);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -465,8 +550,8 @@ body::before {
 }
 
 .nav-card:hover .card-icon {
-  transform: scale(1.08) rotate(-4deg);
-  background: rgba(var(--accent-rgb), 0.22);
+  transform: scale(1.1) rotate(-5deg);
+  background: rgba(var(--accent-rgb), 0.26);
 }
 
 .card-icon svg {
@@ -499,7 +584,7 @@ body::before {
 .card-desc {
   font-size: 11.5px;
   font-weight: 400;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.5);
   line-height: 1.2;
 }
 
@@ -518,17 +603,24 @@ body::before {
 
   .hero-overlay {
     background:
-      linear-gradient(180deg, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0.42) 55%, rgba(0, 0, 0, 0.16) 100%);
+      linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.48) 55%, rgba(0, 0, 0, 0.2) 100%);
   }
 
   .nav-card {
     padding: 15px 16px;
     border-radius: var(--r-sm);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
   }
 
   .card-icon {
     width: 36px;
     height: 36px;
+  }
+
+  .aurora::before,
+  .aurora::after {
+    filter: blur(30px);
   }
 }
 
@@ -557,10 +649,10 @@ body::before {
 /* Devices without backdrop-filter support: solid glass fallback */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .nav-card {
-    background: rgba(24, 22, 20, 0.88);
+    background: rgba(18, 16, 15, 0.92);
   }
   .nav-card.wide {
-    background: rgba(58, 42, 22, 0.82);
+    background: rgba(58, 42, 22, 0.88);
   }
 }
 
@@ -571,5 +663,11 @@ body::before {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .aurora::before,
+  .aurora::after {
+    animation: none !important;
   }
 }
