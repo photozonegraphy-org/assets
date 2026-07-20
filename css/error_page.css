@@ -1,6 +1,9 @@
 /* ============================================================
    PhotoZone Graphy — 404 Not Found
-   Apple "Liquid Glass" — light theme, aurora mesh backdrop.
+   Apple "Liquid Glass" — dark theme, continuous neon aurora.
+   Single seamless canvas: the aurora runs behind .hero and
+   .nav-section with no dividing background/fade between them,
+   so the page reads as one surface instead of two stacked ones.
    This file targets ONLY the classes present in the page's
    own markup (.hero, .nav-card, .card-icon, etc). Nothing here
    assumes elements that aren't in the HTML.
@@ -17,30 +20,31 @@
 }
 
 :root {
-  /* Surface */
-  --bg: #f5f5f7;
+  /* Surface — near-black canvas */
+  --bg: #08080a;
   --mesh-a: #7dd3fc;
   --mesh-b: #a78bfa;
   --mesh-c: #ff8a80;
   --mesh-d: #60a5fa;
 
-  /* Glass */
-  --glass: rgba(255, 255, 255, 0.58);
-  --glass-strong: rgba(255, 255, 255, 0.74);
-  --glass-border: rgba(255, 255, 255, 0.85);
-  --glass-border-soft: rgba(255, 255, 255, 0.55);
-  --glass-shadow: 0 8px 32px rgba(31, 38, 68, 0.10), 0 1px 1px rgba(255, 255, 255, 0.6) inset;
+  /* Glass — dark, translucent, edge-lit rather than fill-lit */
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-strong: rgba(255, 255, 255, 0.11);
+  --glass-border: rgba(255, 255, 255, 0.28);
+  --glass-border-soft: rgba(255, 255, 255, 0.14);
+  --glass-specular: rgba(255, 255, 255, 0.55);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 1px 0 0 rgba(255, 255, 255, 0.07) inset;
 
-  /* Text */
-  --ink: #1d1d1f;
-  --ink-soft: #48484d;
-  --ink-faint: #86868b;
+  /* Text — near-white on dark */
+  --ink: #f5f5f7;
+  --ink-soft: rgba(245, 245, 247, 0.64);
+  --ink-faint: rgba(245, 245, 247, 0.42);
 
-  /* Accent — kept close to the source file's warm bronze (#c8a882) */
-  --accent: #a86a2e;
-  --accent-deep: #8a561f;
-  --accent-rgb: 168, 106, 46;
-  --accent-glow: rgba(168, 106, 46, 0.28);
+  /* Accent — same bronze family, lifted for dark-surface contrast */
+  --accent: #e0ab68;
+  --accent-deep: #f0c48c;
+  --accent-rgb: 224, 171, 104;
+  --accent-glow: rgba(224, 171, 104, 0.35);
 
   --r-lg: 28px;
   --r-md: 18px;
@@ -69,9 +73,12 @@ body {
 }
 
 /* ------------------------------------------------------------
-   Aurora mesh backdrop
-   Sits fixed behind everything. Matches the site's other pages;
-   is purely decorative and marked aria-hidden in the HTML.
+   Aurora mesh backdrop — continuous neon
+   Fixed behind the whole page (both sections share it, so there
+   is no seam). The outer .aurora wrapper cycles hue forever;
+   the blobs inside still drift position/scale as before. This
+   split (hue on the wrapper, motion on the blobs) keeps the
+   color cycle smooth instead of janky.
 ------------------------------------------------------------ */
 .aurora {
   position: fixed;
@@ -79,6 +86,7 @@ body {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  animation: neon-cycle 18s linear infinite;
 }
 
 .aurora::before,
@@ -87,7 +95,7 @@ body {
   position: absolute;
   border-radius: 50%;
   filter: blur(90px);
-  opacity: 0.5;
+  opacity: 0.55;
   will-change: transform;
 }
 
@@ -118,8 +126,24 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, var(--mesh-b), transparent 70%);
   filter: blur(100px);
-  opacity: 0.3;
+  opacity: 0.38;
   animation: drift3 22s ease-in-out infinite alternate;
+}
+
+/* fine grain over the whole mesh so neon glow doesn't band on
+   the near-black canvas */
+.aurora-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+@keyframes neon-cycle {
+  0%   { filter: hue-rotate(0deg) saturate(1.15); }
+  50%  { filter: hue-rotate(180deg) saturate(1.35); }
+  100% { filter: hue-rotate(360deg) saturate(1.15); }
 }
 
 @keyframes drift1 {
@@ -137,10 +161,10 @@ body {
 
 /* ============================================================
    HERO — same element structure as source: .hero > .hero-overlay,
-   .hero-fade, .hero-content. No background-image now (photo
-   removed); overlay/fade are repurposed as soft light washes
-   instead of dimming a photo, so the section keeps its layered
-   depth without the old dark-image assumptions.
+   .hero-fade, .hero-content. Both are now near-transparent: they
+   no longer paint a wash or a hard fade into a flat background,
+   so the aurora reads through continuously into .nav-section
+   below with no visible seam between the two sections.
    ============================================================ */
 
 .hero {
@@ -155,25 +179,27 @@ body {
   padding: clamp(28px, 7vw, 88px) clamp(20px, 6vw, 60px);
 }
 
-/* was a dark photo scrim; now a soft radial glow that lifts the
-   glass plate off the aurora without needing an image */
+/* was a light wash to lift the glass plate off a white bg; on
+   dark that lift comes from the glass itself, so this is now
+   just a very faint darkening to help the numeral's contrast,
+   not a section-defining background */
 .hero-overlay {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(60% 55% at 50% 42%, rgba(255, 255, 255, 0.55), transparent 72%);
+  background: radial-gradient(60% 55% at 50% 42%, rgba(0, 0, 0, 0.18), transparent 72%);
 }
 
-/* was a bottom fade into a dark bg; now a gentle fade into the
-   page background so the hero settles into .nav-section cleanly */
+/* no more fade-to-flat-bg: this is fully transparent now so the
+   aurora is continuous across the hero/nav boundary */
 .hero-fade {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
   height: 140px;
-  background: linear-gradient(to bottom, transparent, var(--bg));
+  background: none;
   z-index: 0;
   pointer-events: none;
 }
@@ -211,9 +237,9 @@ body {
   flex-shrink: 0;
 }
 
-/* the numeral itself becomes the glass signature element:
-   a frosted plate with a specular border, floating above the
-   aurora — this replaces the old photographic hero entirely */
+/* the numeral is the glass signature element: a frosted dark
+   plate with a bright specular border, floating above the
+   neon aurora */
 .error-num {
   position: relative;
   isolation: isolate;
@@ -230,8 +256,9 @@ body {
   -webkit-backdrop-filter: blur(34px) saturate(180%);
   backdrop-filter: blur(34px) saturate(180%);
   box-shadow:
-    0 1.5px 0 0 rgba(255, 255, 255, 0.85) inset,
-    0 24px 56px -22px rgba(31, 38, 68, 0.22);
+    0 1.5px 0 0 rgba(255, 255, 255, 0.18) inset,
+    0 24px 64px -20px rgba(0, 0, 0, 0.65),
+    0 0 60px -12px var(--accent-glow);
   opacity: 0;
   animation: rise 0.8s 0.22s var(--ease-spring) forwards;
   margin-bottom: 30px;
@@ -246,10 +273,10 @@ body {
   padding: 1px;
   background: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(255, 255, 255, 0.12) 30%,
+    rgba(255, 255, 255, 0.75) 0%,
+    rgba(255, 255, 255, 0.08) 30%,
     transparent 55%,
-    rgba(255, 255, 255, 0.5) 100%
+    rgba(255, 255, 255, 0.35) 100%
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
@@ -316,6 +343,8 @@ body {
 
 /* ============================================================
    NAV SECTION — .nav-section > .divider, .nav-grid > .nav-card
+   No background of its own: it inherits the same aurora as the
+   hero above it, so the two sections read as one canvas.
    ============================================================ */
 
 .nav-section {
@@ -341,7 +370,7 @@ body {
   content: '';
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(29, 29, 31, 0.14), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
 }
 
 .divider span {
@@ -377,9 +406,7 @@ body {
   border-radius: var(--r-md);
   padding: 16px 18px;
 
-  box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.7) inset,
-    0 12px 28px -16px rgba(31, 38, 68, 0.12);
+  box-shadow: var(--glass-shadow);
 
   transition:
     background 0.35s var(--ease-out),
@@ -390,7 +417,9 @@ body {
   will-change: transform;
 }
 
-/* specular border, same gradient-mask technique used throughout */
+/* specular border, same gradient-mask technique used throughout —
+   brighter on dark since it's the edge light doing the "glass"
+   work instead of a tinted fill */
 .nav-card::before {
   content: '';
   position: absolute;
@@ -399,16 +428,16 @@ body {
   padding: 1px;
   background: linear-gradient(
     150deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(255, 255, 255, 0.15) 24%,
+    var(--glass-specular) 0%,
+    rgba(255, 255, 255, 0.1) 24%,
     transparent 48%,
     transparent 76%,
-    rgba(255, 255, 255, 0.55) 100%
+    rgba(255, 255, 255, 0.16) 100%
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0.7;
+  opacity: 0.6;
   pointer-events: none;
   transition: opacity 0.35s var(--ease-out);
 }
@@ -423,7 +452,7 @@ body {
   border-radius: inherit;
   background: radial-gradient(
     260px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.16),
     transparent 60%
   );
   opacity: 0;
@@ -435,8 +464,8 @@ body {
   background: var(--glass-strong);
   border-color: var(--glass-border);
   box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.85) inset,
-    0 20px 42px -18px rgba(31, 38, 68, 0.16);
+    0 1px 0 0 rgba(255, 255, 255, 0.18) inset,
+    0 20px 44px -16px rgba(0, 0, 0, 0.55);
   transform: translateY(-3px) scale(1.008);
 }
 
@@ -460,35 +489,35 @@ body {
 
 .nav-card.wide {
   grid-column: 1 / -1;
-  background: rgba(255, 255, 255, 0.66);
-  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.38);
 }
 
 .nav-card.wide::before {
   background: linear-gradient(
     150deg,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(var(--accent-rgb), 0.18) 24%,
+    rgba(255, 255, 255, 0.7) 0%,
+    rgba(var(--accent-rgb), 0.3) 24%,
     transparent 48%,
     transparent 76%,
-    rgba(var(--accent-rgb), 0.22) 100%
+    rgba(var(--accent-rgb), 0.3) 100%
   );
 }
 
 .nav-card.wide:hover {
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.6);
   box-shadow:
-    0 1px 0 0 rgba(255, 255, 255, 0.9) inset,
-    0 22px 46px -18px var(--accent-glow);
+    0 1px 0 0 rgba(255, 255, 255, 0.22) inset,
+    0 22px 48px -16px var(--accent-glow);
 }
 
 .card-icon {
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: rgba(var(--accent-rgb), 0.12);
-  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -500,7 +529,7 @@ body {
 
 .nav-card:hover .card-icon {
   transform: scale(1.08) rotate(-4deg);
-  background: rgba(var(--accent-rgb), 0.2);
+  background: rgba(var(--accent-rgb), 0.26);
 }
 
 .card-icon svg {
@@ -590,13 +619,13 @@ body {
 /* Fallback for browsers without backdrop-filter support */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .nav-card {
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(18, 18, 20, 0.92);
   }
   .nav-card.wide {
-    background: rgba(255, 255, 255, 0.96);
+    background: rgba(58, 42, 22, 0.85);
   }
   .error-num {
-    background: rgba(255, 255, 255, 0.94);
+    background: rgba(18, 18, 20, 0.94);
   }
 }
 
@@ -607,6 +636,10 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .aurora {
+    animation: none;
   }
 
   .aurora::before,
