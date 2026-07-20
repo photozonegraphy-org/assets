@@ -532,13 +532,13 @@ main { flex: 1; display: flex; align-items: center; }
 .diff-email-check {
     -webkit-appearance: none;
     appearance: none;
-    width: 13px;
-    height: 13px;
-    flex: 0 0 13px;
-    margin: 2px 0 0;
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    margin: 3px 0 0;
     padding: 0;
-    border: 1.5px solid rgba(0,0,0,0.25);
-    border-radius: 3px;
+    border: 1px solid rgba(0,0,0,0.3);
+    border-radius: 2px;
     background: #fff;
     cursor: pointer;
     position: relative;
@@ -555,10 +555,10 @@ main { flex: 1; display: flex; align-items: center; }
     position: absolute;
     left: 50%;
     top: 45%;
-    width: 3px;
-    height: 6px;
+    width: 2.5px;
+    height: 5px;
     border: solid #fff;
-    border-width: 0 1.5px 1.5px 0;
+    border-width: 0 1.3px 1.3px 0;
     transform: translate(-50%, -50%) rotate(45deg);
 }
 
