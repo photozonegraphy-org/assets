@@ -14,7 +14,7 @@
 }
 
 :root {
-    --bg: #f5f5f7;
+    --bg: #ffffff;
     --mesh-a: #7dd3fc;
     --mesh-b: #a78bfa;
     --mesh-c: #ff8a80;
@@ -94,6 +94,7 @@ img { display: block; max-width: 100%; }
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
+    background: var(--bg);
 }
 
 .aurora::before,
@@ -101,39 +102,54 @@ img { display: block; max-width: 100%; }
     content: '';
     position: absolute;
     border-radius: 50%;
-    filter: blur(100px);
-    opacity: 0.45;
-    will-change: transform;
+    filter: blur(110px);
+    opacity: 0.32;
+    will-change: transform, filter;
+    animation: drift1 34s ease-in-out infinite alternate, breathe1 22s ease-in-out infinite;
 }
 
 .aurora::before {
-    width: 62vw; height: 62vw;
-    top: -22vw; left: -14vw;
+    width: 58vw; height: 58vw;
+    top: -20vw; left: -12vw;
     background: radial-gradient(circle at 30% 30%, var(--mesh-a), var(--mesh-d) 60%, transparent 75%);
-    animation: drift1 30s ease-in-out infinite alternate;
 }
 
 .aurora::after {
-    width: 56vw; height: 56vw;
-    bottom: -26vw; right: -14vw;
+    width: 52vw; height: 52vw;
+    bottom: -24vw; right: -12vw;
     background: radial-gradient(circle at 70% 70%, var(--mesh-c), var(--mesh-e) 55%, transparent 75%);
-    animation: drift2 34s ease-in-out infinite alternate;
+    animation: drift2 38s ease-in-out infinite alternate, breathe2 26s ease-in-out infinite;
 }
 
 .aurora-mid {
     position: absolute;
     top: 40%; left: 50%;
-    width: 42vw; height: 42vw;
+    width: 38vw; height: 38vw;
     border-radius: 50%;
     background: radial-gradient(circle, var(--mesh-b), transparent 70%);
-    filter: blur(110px);
-    opacity: 0.3;
-    animation: drift3 24s ease-in-out infinite alternate;
+    filter: blur(120px);
+    opacity: 0.2;
+    animation: drift3 28s ease-in-out infinite alternate, breathe3 30s ease-in-out infinite;
 }
 
 @keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(5vw,7vw) scale(1.1); } }
 @keyframes drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-6vw,-5vw) scale(1.06); } }
 @keyframes drift3 { from { transform: translate(-50%,-50%) rotate(0); } to { transform: translate(-44%,-56%) rotate(20deg); } }
+
+@keyframes breathe1 {
+    0%, 100% { filter: blur(110px) hue-rotate(0deg); }
+    50%      { filter: blur(110px) hue-rotate(45deg); }
+}
+
+@keyframes breathe2 {
+    0%, 100% { filter: blur(110px) hue-rotate(0deg); }
+    50%      { filter: blur(110px) hue-rotate(-40deg); }
+}
+
+@keyframes breathe3 {
+    0%, 100% { filter: blur(120px) hue-rotate(0deg); }
+    50%      { filter: blur(120px) hue-rotate(60deg); }
+}
 
 @media (prefers-reduced-motion: reduce) {
     .aurora::before, .aurora::after, .aurora-mid { animation: none; }
@@ -296,6 +312,7 @@ img { display: block; max-width: 100%; }
 }
 
 .btn-fill:hover { transform: translateY(-3px); box-shadow: 0 14px 30px var(--blue-glow), 0 1px 0 rgba(255,255,255,.5) inset; }
+.btn-fill:active { transform: translateY(-1px) scale(0.97); }
 .btn-fill i { font-size: .78rem; }
 
 .btn-out {
@@ -316,6 +333,7 @@ img { display: block; max-width: 100%; }
 }
 
 .btn-out:hover { border-color: var(--blue); color: var(--blue-deep); background: var(--blue-dim); transform: translateY(-2px); }
+.btn-out:active { transform: translateY(0) scale(0.97); }
 
 .btn-fill-lt {
     display: inline-flex;
@@ -335,6 +353,7 @@ img { display: block; max-width: 100%; }
 }
 
 .btn-fill-lt:hover { transform: translateY(-3px); box-shadow: var(--sh-lg); }
+.btn-fill-lt:active { transform: translateY(-1px) scale(0.97); }
 
 .btn-out-lt {
     display: inline-flex;
@@ -354,6 +373,7 @@ img { display: block; max-width: 100%; }
 }
 
 .btn-out-lt:hover { border-color: rgba(255,255,255,0.65); background: rgba(255,255,255,0.2); transform: translateY(-2px); }
+.btn-out-lt:active { transform: translateY(0) scale(0.97); }
 
 /* ---------------------------------------------------
    Hero visual — glass-framed image + floating pills
@@ -528,9 +548,21 @@ img { display: block; max-width: 100%; }
     transform: scaleX(0);
     transform-origin: left;
     transition: transform .38s var(--ease-out);
+    z-index: 1;
+}
+
+.s-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.5) 48%, transparent 65%);
+    transform: translateX(-120%);
+    transition: transform .7s var(--ease-out);
+    pointer-events: none;
 }
 
 .s-card:hover::before { transform: scaleX(1); }
+.s-card:hover::after { transform: translateX(120%); }
 .s-card:hover { transform: translateY(-6px); box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, var(--sh-md); }
 
 .s-card-icon {
@@ -698,7 +730,7 @@ img { display: block; max-width: 100%; }
     position: relative;
     min-height: 440px;
     overflow: hidden;
-    background: rgba(0,0,0,0.04);
+    background: linear-gradient(135deg, #f0f0f4, #e8e8ee);
 }
 
 .founder-img {
@@ -707,8 +739,11 @@ img { display: block; max-width: 100%; }
     width: 100%; height: 100%;
     object-fit: cover;
     object-position: top center;
-    transition: transform .6s var(--ease-out);
+    opacity: 0;
+    transition: opacity .5s ease, transform .6s var(--ease-out);
 }
+
+.founder-img.loaded { opacity: 1; }
 
 .founder-card:hover .founder-img { transform: scale(1.04); }
 
@@ -867,13 +902,7 @@ img { display: block; max-width: 100%; }
 }
 
 .cta-grid {
-    position: absolute;
-    inset: 0;
-    background-image:
-        linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px);
-    background-size: 48px 48px;
-    pointer-events: none;
+    display: none;
 }
 
 .cta-inner { position: relative; z-index: 1; max-width: 660px; margin: 0 auto; }
