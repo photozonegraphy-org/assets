@@ -44,7 +44,7 @@ body {
     background: var(--bg);
     color: var(--ink);
     height: 100%;
-    overflow: hidden;
+    overflow: auto;
     -webkit-font-smoothing: antialiased
 }
 
