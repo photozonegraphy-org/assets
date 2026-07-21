@@ -22,10 +22,6 @@
 :root {
   /* Surface — near-black canvas */
   --bg: #08080a;
-  --mesh-a: #7dd3fc;
-  --mesh-b: #a78bfa;
-  --mesh-c: #ff8a80;
-  --mesh-d: #60a5fa;
 
   /* Glass — dark, translucent, edge-lit rather than fill-lit */
   --glass: rgba(255, 255, 255, 0.06);
@@ -73,12 +69,12 @@ body {
 }
 
 /* ------------------------------------------------------------
-   Aurora mesh backdrop — continuous neon
+   Background photo backdrop
    Fixed behind the whole page (both sections share it, so there
-   is no seam). The outer .aurora wrapper cycles hue forever;
-   the blobs inside still drift position/scale as before. This
-   split (hue on the wrapper, motion on the blobs) keeps the
-   color cycle smooth instead of janky.
+   is no seam) — replaces the gradient-mesh aurora. A dark scrim
+   sits over the image so glass/text keep the same contrast the
+   neon version had. Slow, subtle Ken Burns drift keeps it from
+   feeling like a static poster.
 ------------------------------------------------------------ */
 .aurora {
   position: fixed;
@@ -86,52 +82,31 @@ body {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  animation: neon-cycle 18s linear infinite;
-}
-
-.aurora::before,
-.aurora::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.55;
-  will-change: transform;
 }
 
 .aurora::before {
-  width: 60vw;
-  height: 60vw;
-  top: -20vw;
-  left: -10vw;
-  background: radial-gradient(circle at 30% 30%, var(--mesh-a), var(--mesh-d) 60%, transparent 75%);
-  animation: drift1 26s ease-in-out infinite alternate;
+  content: '';
+  position: absolute;
+  inset: -4%;
+  background-image: url('https://img.photozonegraphy.com/assets/homepage_image.webp');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  animation: photo-drift 40s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 .aurora::after {
-  width: 55vw;
-  height: 55vw;
-  bottom: -25vw;
-  right: -12vw;
-  background: radial-gradient(circle at 70% 70%, var(--mesh-c), var(--mesh-b) 55%, transparent 75%);
-  animation: drift2 32s ease-in-out infinite alternate;
-}
-
-.aurora-mid {
+  content: '';
   position: absolute;
-  top: 30%;
-  left: 45%;
-  width: 40vw;
-  height: 40vw;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--mesh-b), transparent 70%);
-  filter: blur(100px);
-  opacity: 0.38;
-  animation: drift3 22s ease-in-out infinite alternate;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 8, 10, 0.86) 0%, rgba(8, 8, 10, 0.62) 38%, rgba(8, 8, 10, 0.88) 100%),
+    radial-gradient(60% 50% at 50% 38%, rgba(8, 8, 10, 0.2), transparent 70%);
 }
 
-/* fine grain over the whole mesh so neon glow doesn't band on
-   the near-black canvas */
+/* fine grain over the photo/scrim so gradients don't band on
+   the near-black overlay */
 .aurora-grain {
   position: absolute;
   inset: 0;
@@ -140,23 +115,9 @@ body {
   mix-blend-mode: overlay;
 }
 
-@keyframes neon-cycle {
-  0%   { filter: hue-rotate(0deg) saturate(1.15); }
-  50%  { filter: hue-rotate(180deg) saturate(1.35); }
-  100% { filter: hue-rotate(360deg) saturate(1.15); }
-}
-
-@keyframes drift1 {
-  from { transform: translate(0, 0) scale(1); }
-  to   { transform: translate(6vw, 8vw) scale(1.12); }
-}
-@keyframes drift2 {
-  from { transform: translate(0, 0) scale(1); }
-  to   { transform: translate(-7vw, -6vw) scale(1.08); }
-}
-@keyframes drift3 {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to   { transform: translate(-42%, -55%) rotate(25deg); }
+@keyframes photo-drift {
+  from { transform: scale(1.04) translate(0, 0); }
+  to   { transform: scale(1.1) translate(-1.5%, -1%); }
 }
 
 /* ============================================================
@@ -571,22 +532,57 @@ body {
    ============================================================ */
 
 @media (max-width: 600px) {
+  /* stay two-up on mobile instead of collapsing to one column */
   .nav-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
   }
 
+  /* "Back to Homepage" still spans full width so it reads as the
+     primary action, but at a compact height matching the row below */
   .nav-card.wide {
-    grid-column: 1;
+    grid-column: 1 / -1;
   }
 
   .nav-card {
-    padding: 15px 16px;
+    padding: 12px 10px;
     border-radius: var(--r-sm);
+    gap: 10px;
+  }
+
+  /* homepage card keeps its icon+label side by side since it's
+     a single full-width row, not squeezed into a half column */
+  .nav-card.wide {
+    flex-direction: row;
+  }
+
+  /* the six half-width cards go icon-over-label, compact and
+     centered, so two fit per row without crowding */
+  .nav-card:not(.wide) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
   }
 
   .card-icon {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .card-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .card-title {
+    font-size: 12.5px;
+  }
+
+  /* no subtext on mobile cards — title + icon only */
+  .nav-card:not(.wide) .card-desc {
+    display: none;
   }
 
   .error-num {
@@ -594,8 +590,8 @@ body {
     border-radius: var(--r-md);
   }
 
-  .aurora::before, .aurora::after, .aurora-mid {
-    filter: blur(60px);
+  .aurora::before {
+    animation-duration: 34s;
   }
 }
 
@@ -636,15 +632,5 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .aurora {
-    animation: none;
-  }
-
-  .aurora::before,
-  .aurora::after,
-  .aurora-mid {
-    animation: none;
   }
 }
