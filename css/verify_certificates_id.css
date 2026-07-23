@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 *,
@@ -15,8 +15,8 @@
     --mesh-b: #a78bfa;
     --mesh-c: #ff8a80;
     --mesh-d: #60a5fa;
-    --glass: rgba(255, 255, 255, 0.58);
-    --glass-strong: rgba(255, 255, 255, 0.74);
+    --glass: rgba(255, 255, 255, 0.7);
+    --glass-strong: rgba(255, 255, 255, 0.82);
     --glass-border: rgba(255, 255, 255, 0.85);
     --ink: #1d1d1f;
     --ink-mid: #3a3a3d;
@@ -46,18 +46,17 @@
     --shadow-lg: 0 24px 64px rgba(15, 15, 20, 0.20);
 }
 
-html {
-    scroll-behavior: smooth;
-}
-
 body {
     font-family: var(--font);
-    background: var(--bg);
+    /* Static gradient instead of animated blurred blobs — same "mesh" look,
+       zero paint/composite cost per frame. */
+    background:
+        radial-gradient(circle at 8% -10%, rgba(125, 211, 252, 0.30), transparent 45%),
+        radial-gradient(circle at 100% 105%, rgba(255, 138, 128, 0.24), transparent 45%),
+        var(--bg);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
     line-height: 1.6;
-    position: relative;
     min-height: 100vh;
 }
 
@@ -80,71 +79,8 @@ a {
     clip: rect(0, 0, 0, 0);
 }
 
-body::before,
-body::after {
-    content: '';
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(100px);
-    opacity: 0.42;
-    z-index: 0;
-    pointer-events: none;
-    will-change: transform;
-}
-
-body::before {
-    width: 60vw;
-    height: 60vw;
-    top: -22vw;
-    left: -12vw;
-    background: radial-gradient(circle at 30% 30%, var(--mesh-a), var(--mesh-d) 60%, transparent 75%);
-    animation: drift1 28s ease-in-out infinite alternate;
-}
-
-body::after {
-    width: 55vw;
-    height: 55vw;
-    bottom: -24vw;
-    right: -12vw;
-    background: radial-gradient(circle at 70% 70%, var(--mesh-c), var(--mesh-b) 55%, transparent 75%);
-    animation: drift2 32s ease-in-out infinite alternate;
-}
-
-@keyframes drift1 {
-    from {
-        transform: translate(0, 0) scale(1);
-    }
-
-    to {
-        transform: translate(5vw, 7vw) scale(1.1);
-    }
-}
-
-@keyframes drift2 {
-    from {
-        transform: translate(0, 0) scale(1);
-    }
-
-    to {
-        transform: translate(-6vw, -5vw) scale(1.07);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-    body::before,
-    body::after {
-        animation: none;
-    }
-
-    [data-r] {
-        transition: none !important;
-    }
-}
-
 .page {
     position: relative;
-    z-index: 1;
     max-width: 1200px;
     margin: 0 auto;
     padding: 32px 24px 100px;
@@ -158,8 +94,8 @@ body::after {
     background: var(--glass);
     border: 1px solid var(--glass-border);
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, var(--shadow-sm);
-    backdrop-filter: blur(24px) saturate(170%);
-    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
 .identity {
@@ -246,7 +182,7 @@ body::after {
     display: flex;
     align-items: center;
     gap: 18px;
-    transition: transform .2s cubic-bezier(.2, .8, .3, 1), box-shadow .2s;
+    transition: transform .15s ease, box-shadow .15s ease;
 }
 
 .qr-card:hover,
@@ -261,6 +197,8 @@ body::after {
     display: block;
     flex-shrink: 0;
     background: #fff;
+    width: 130px;
+    height: 130px;
 }
 
 .qr-card-info,
@@ -485,7 +423,7 @@ body::after {
     gap: 15px;
     padding: 15px 22px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-    transition: background .15s;
+    transition: background .12s ease;
 }
 
 .juror-row:last-child {
@@ -547,7 +485,7 @@ body::after {
     color: var(--ink-mid);
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
     border-right: 1px solid rgba(0, 0, 0, 0.06);
-    transition: background .18s;
+    transition: background .12s ease;
     width: 100%;
 }
 
@@ -703,7 +641,7 @@ body::after {
     justify-content: center;
     opacity: 0;
     visibility: hidden;
-    transition: opacity .25s, visibility .25s;
+    transition: opacity .15s ease, visibility .15s ease;
     padding: 20px;
 }
 
@@ -713,29 +651,16 @@ body::after {
 }
 
 .modal {
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.9);
     border: 1px solid rgba(255, 255, 255, 0.9);
     border-radius: var(--r-xl);
     padding: 24px;
     width: 100%;
     max-width: 380px;
     box-shadow: var(--shadow-lg), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
-    backdrop-filter: blur(30px) saturate(180%);
-    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
     position: relative;
-    animation: pop .22s cubic-bezier(.2, .8, .3, 1);
-}
-
-@keyframes pop {
-    from {
-        transform: scale(.94);
-        opacity: 0;
-    }
-
-    to {
-        transform: scale(1);
-        opacity: 1;
-    }
 }
 
 .mh {
@@ -764,7 +689,7 @@ body::after {
     align-items: center;
     justify-content: center;
     font-size: 0.8rem;
-    transition: all .15s;
+    transition: background .12s ease, color .12s ease;
 }
 
 .cx:hover {
@@ -835,6 +760,7 @@ body::after {
     border-radius: 0 0 4px 0;
 }
 
+/* Scan sweep kept — small, cheap, only runs while the scanner modal is open */
 .sweep {
     position: absolute;
     left: 12px;
@@ -918,7 +844,7 @@ body::after {
     justify-content: center;
     opacity: 0;
     visibility: hidden;
-    transition: opacity .22s, visibility .22s;
+    transition: opacity .15s ease, visibility .15s ease;
     padding: 20px;
 }
 
@@ -928,7 +854,7 @@ body::after {
 }
 
 .load-box {
-    background: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.9);
     border: 1px solid rgba(255, 255, 255, 0.9);
     border-radius: var(--r-xl);
     padding: 36px 42px;
@@ -936,8 +862,8 @@ body::after {
     max-width: 300px;
     width: 100%;
     box-shadow: var(--shadow-lg), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
-    backdrop-filter: blur(30px) saturate(180%);
-    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
 }
 
 .spinner {
@@ -983,7 +909,7 @@ body::after {
     height: 100%;
     background: linear-gradient(90deg, var(--blue), var(--red));
     width: 0%;
-    transition: width .4s ease;
+    transition: width .3s ease;
 }
 
 .prog-pct {
@@ -1005,27 +931,14 @@ body::after {
     font-size: 0.84rem;
     font-weight: 500;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
     opacity: 0;
     pointer-events: none;
-    transform: translateY(10px);
-    transition: opacity .25s, transform .25s;
+    transform: translateY(6px);
+    transition: opacity .15s ease, transform .15s ease;
     max-width: calc(100vw - 48px);
 }
 
 #toast.show {
-    opacity: 1;
-    transform: none;
-}
-
-[data-r] {
-    opacity: 0;
-    transform: translateY(14px);
-    transition: opacity .5s ease, transform .5s ease;
-}
-
-[data-r].vis {
     opacity: 1;
     transform: none;
 }
