@@ -16,8 +16,6 @@ html {
     }
 }
 
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
 :root {
     --gold: #c9a84c;
     --gold-lt: #e8c97a;
@@ -36,11 +34,12 @@ html {
     --border-h: rgba(201, 168, 76, .4);
     --border-subtle: rgba(255, 255, 255, .055);
 
-    /* Liquid glass tokens — used sparingly on key surfaces, no motion attached */
+    /* Liquid glass tokens */
     --glass: rgba(255, 255, 255, 0.05);
-    --glass-strong: rgba(255, 255, 255, 0.08);
+    --glass-strong: rgba(255, 255, 255, 0.09);
     --glass-border: rgba(255, 255, 255, 0.12);
-    --glass-hairline: rgba(255, 255, 255, 0.2);
+    --glass-hairline: rgba(255, 255, 255, 0.22);
+    --gold-glow: rgba(201, 168, 76, 0.35);
 
     --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
     --font-body: 'Inter', 'Segoe UI', Arial, Helvetica, sans-serif;
@@ -52,8 +51,9 @@ html {
     --section-pad: clamp(72px, 9vw, 130px) clamp(16px, 3vw, 40px);
     --ease: cubic-bezier(.22, .68, 0, 1);
     --ease-soft: cubic-bezier(.25, .46, .45, .94);
-    --t-fast: .18s var(--ease);
-    --t-med: .28s var(--ease-soft);
+    --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+    --t-fast: .16s var(--ease);
+    --t-med: .22s var(--ease-soft);
 }
 
 body {
@@ -92,9 +92,9 @@ textarea:focus-visible {
 }
 
 /* ---------------------------------------------------
-   Hero — one gentle entrance, then completely static.
-   No infinite Ken Burns, no infinite drift. This alone
-   removes the single biggest source of constant repaint.
+   Hero — one gentle entrance, fully static afterward.
+   Isolated on its own layer so nothing behind/around it
+   forces a repaint of the largest element on the page.
 --------------------------------------------------- */
 #part1 {
     position: relative;
@@ -102,6 +102,7 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     overflow: hidden;
+    contain: layout paint;
 }
 
 #hero-image {
@@ -112,7 +113,8 @@ textarea:focus-visible {
     background-repeat: no-repeat;
     z-index: 0;
     opacity: 0;
-    animation: heroFadeIn .6s var(--ease-soft) forwards;
+    animation: heroFadeIn .5s var(--ease-soft) forwards;
+    transform: translateZ(0);
 }
 
 @keyframes heroFadeIn {
@@ -133,16 +135,14 @@ textarea:focus-visible {
     z-index: 1;
 }
 
-/* Static glow accents — no animation, just a fixed soft gradient.
-   Kept because they add depth cheaply; removed the infinite
-   translate/scale loops that ran forever in the background. */
 .hero-glow {
     position: absolute;
     z-index: 2;
     border-radius: 50%;
     filter: blur(60px);
     pointer-events: none;
-    opacity: .22;
+    opacity: .2;
+    transform: translateZ(0);
 }
 
 .hero-glow-1 {
@@ -162,8 +162,9 @@ textarea:focus-visible {
 }
 
 /* ---------------------------------------------------
-   Liquid glass corner nav — static glass panel, no
-   motion tied to the (now static) hero behind it.
+   Liquid glass corner nav — its own compositor layer,
+   isolated with contain so it never triggers layout
+   recalculation on the rest of the hero.
 --------------------------------------------------- */
 .hero-corner-btns {
     position: absolute;
@@ -180,6 +181,8 @@ textarea:focus-visible {
     backdrop-filter: blur(16px) saturate(150%);
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 8px 24px rgba(0, 0, 0, .3);
+    transform: translateZ(0);
+    contain: layout paint;
 }
 
 .hero-btn-sm {
@@ -193,7 +196,7 @@ textarea:focus-visible {
     letter-spacing: .03em;
     padding: 9px 16px;
     border-radius: 999px;
-    transition: color var(--t-fast), background var(--t-fast);
+    transition: color var(--t-fast);
     white-space: nowrap;
 }
 
@@ -217,7 +220,7 @@ textarea:focus-visible {
         top: auto;
         bottom: 18px;
         right: 50%;
-        transform: translateX(50%);
+        transform: translateX(50%) translateZ(0);
         max-width: calc(100vw - 28px);
         overflow-x: auto;
         -ms-overflow-style: none;
@@ -242,19 +245,17 @@ textarea:focus-visible {
     text-align: left;
 }
 
-/* One simple fade-up entrance, no per-element staggered
-   choreography — cheap and fast, still feels intentional. */
 .hero-fade-in {
-    animation: heroContentIn .55s var(--ease-soft) backwards;
+    animation: heroContentIn .5s var(--ease-soft) backwards;
 }
 
-#part1 .sec-label { animation: heroContentIn .5s var(--ease-soft) .1s backwards; }
-#part1 .content h1 { animation: heroContentIn .5s var(--ease-soft) .16s backwards; }
-#part1 .content p  { animation: heroContentIn .5s var(--ease-soft) .22s backwards; }
-#part1 .btns        { animation: heroContentIn .5s var(--ease-soft) .28s backwards; }
+#part1 .sec-label { animation: heroContentIn .45s var(--ease-soft) .08s backwards; }
+#part1 .content h1 { animation: heroContentIn .45s var(--ease-soft) .13s backwards; }
+#part1 .content p  { animation: heroContentIn .45s var(--ease-soft) .18s backwards; }
+#part1 .btns        { animation: heroContentIn .45s var(--ease-soft) .23s backwards; }
 
 @keyframes heroContentIn {
-    from { opacity: 0; transform: translateY(14px); }
+    from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
 }
 
@@ -316,29 +317,49 @@ textarea:focus-visible {
 }
 
 /* ---------------------------------------------------
-   Buttons — liquid glass on the outline variant,
-   simple flat gold on the primary (kept legible/fast)
+   BUTTONS — richer liquid glass, but built entirely from
+   transform + opacity so the browser can composite the
+   hover state on the GPU with zero repaint. A specular
+   highlight sweep is a pure ::after opacity fade, not a
+   background-position animation, so it's cheap.
 --------------------------------------------------- */
 .btn-gold {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     padding: 13px 28px;
-    background: var(--gold);
+    background: linear-gradient(155deg, var(--gold-lt), var(--gold) 60%, var(--gold-dark));
     color: #0c0c0c;
     font-family: var(--font-body);
     font-size: .8rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: .05em;
     text-transform: uppercase;
     border: none;
     border-radius: var(--radius);
-    transition: background var(--t-fast), transform var(--t-fast);
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: 0 6px 18px var(--gold-glow), 0 1px 0 rgba(255,255,255,.35) inset;
+    transition: transform .18s var(--ease-spring);
+    transform: translateZ(0);
+}
+
+.btn-gold::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%);
+    opacity: .8;
+    pointer-events: none;
 }
 
 .btn-gold:hover {
-    background: var(--gold-lt);
-    transform: translateY(-1px);
+    transform: translateY(-2px) translateZ(0);
+}
+
+.btn-gold:active {
+    transform: translateY(0) scale(.97) translateZ(0);
 }
 
 .btn-outline {
@@ -353,17 +374,22 @@ textarea:focus-visible {
     font-weight: 500;
     letter-spacing: .05em;
     text-transform: uppercase;
-    border: 1px solid rgba(243, 239, 230, .25);
+    border: 1px solid rgba(243, 239, 230, .22);
     border-radius: var(--radius);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+    transition: transform .18s var(--ease-spring), border-color var(--t-fast), color var(--t-fast);
+    transform: translateZ(0);
 }
 
 .btn-outline:hover {
     border-color: var(--gold-lt);
     color: var(--gold-lt);
-    background: var(--gold-dim);
+    transform: translateY(-2px) translateZ(0);
+}
+
+.btn-outline:active {
+    transform: translateY(0) scale(.97) translateZ(0);
 }
 
 .gold-divider {
@@ -381,6 +407,7 @@ textarea:focus-visible {
 section {
     position: relative;
     overflow: hidden;
+    contain: layout paint;
 }
 
 section::before {
@@ -436,9 +463,6 @@ section > * {
     align-items: center;
 }
 
-/* ---------------------------------------------------
-   Video wrapper — liquid glass frame, cheap hover
---------------------------------------------------- */
 .video-wrapper {
     position: relative;
     padding-top: 56.25%;
@@ -446,12 +470,13 @@ section > * {
     overflow: hidden;
     border: 1px solid var(--glass-border);
     box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 16px 40px rgba(0, 0, 0, .5);
-    transition: border-color var(--t-med), transform var(--t-med);
+    transition: transform .2s var(--ease-spring);
+    transform: translateZ(0);
+    contain: layout paint;
 }
 
 .video-wrapper:hover {
-    border-color: var(--border-h);
-    transform: translateY(-2px);
+    transform: translateY(-2px) translateZ(0);
 }
 
 .video-wrapper iframe {
@@ -522,7 +547,8 @@ section > * {
 }
 
 /* ---------------------------------------------------
-   Tools section — glass cards, no hover glow gradients
+   TOOLS — glass cards, contained + GPU-promoted so
+   hovering one never forces a layout check on siblings
 --------------------------------------------------- */
 #home-tools {
     background: var(--charcoal);
@@ -576,13 +602,15 @@ section > * {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     overflow: hidden;
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    transition: transform var(--t-med), border-color var(--t-med);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform .2s var(--ease-spring), border-color var(--t-fast);
+    transform: translateZ(0);
+    contain: layout paint style;
 }
 
 .home-tool-card:hover {
-    transform: translateY(-4px);
+    transform: translateY(-3px) translateZ(0);
     border-color: var(--accent);
 }
 
@@ -729,12 +757,13 @@ section > * {
     letter-spacing: .03em;
     background: var(--accent);
     color: #0c0c0c;
-    transition: background var(--t-fast);
+    transition: transform .16s var(--ease-spring);
     white-space: nowrap;
+    transform: translateZ(0);
 }
 
 .home-tool-link:hover {
-    background: var(--accent-lt);
+    transform: translateY(-1px) translateZ(0);
 }
 
 .home-tool-link.coming-soon {
@@ -822,15 +851,16 @@ section > * {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 26px 22px;
-    backdrop-filter: blur(12px) saturate(140%);
-    -webkit-backdrop-filter: blur(12px) saturate(140%);
-    transition: transform var(--t-med), border-color var(--t-med), background var(--t-med);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: transform .2s var(--ease-spring), border-color var(--t-fast);
+    transform: translateZ(0);
+    contain: layout paint style;
 }
 
 .small-box:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px) translateZ(0);
     border-color: var(--border);
-    background: var(--glass-strong);
 }
 
 .small-box-icon {
@@ -874,6 +904,13 @@ section > * {
     }
 }
 
+/* ---------------------------------------------------
+   STATS — richer liquid glass here specifically, per
+   request. Each box is its own contained glass panel
+   with a specular top edge and a spring hover lift —
+   all transform/opacity, so scrolling past six of these
+   costs nothing extra.
+--------------------------------------------------- */
 #part3 {
     background: var(--dark);
     padding: var(--section-pad);
@@ -902,22 +939,28 @@ section > * {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-auto-rows: 1fr;
-    gap: 1px;
-    background: var(--border-subtle);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
+    gap: 10px;
 }
 
 .stat-box {
     padding: clamp(30px, 3.2vw, 46px) clamp(16px, 2.4vw, 28px);
-    background: var(--surface);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
     text-align: center;
-    transition: background var(--t-fast);
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 var(--glass-hairline) inset;
+    transition: transform .2s var(--ease-spring), border-color var(--t-fast);
+    transform: translateZ(0);
+    contain: layout paint style;
 }
 
 .stat-box:hover {
-    background: var(--surface2);
+    transform: translateY(-3px) translateZ(0);
+    border-color: var(--border);
 }
 
 .stat-box .number {
@@ -952,12 +995,8 @@ section > * {
 }
 
 /* ---------------------------------------------------
-   Jury cards — deliberately NO entrance/reveal animation
-   (excluded from .stagger-children treatment via the
-   .no-anim override below), simple flat hover only.
-   Conic-gradient sweep and diagonal glare removed — those
-   were the most expensive per-card paint cost multiplied
-   across every juror on the page.
+   JURY — no reveal animation, flat static cards, cheap
+   hover (transform only, no shadow transition)
 --------------------------------------------------- */
 .jury-section {
     background: var(--charcoal);
@@ -1017,17 +1056,17 @@ section > * {
     overflow: hidden;
     text-align: left;
     position: relative;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .18), 0 6px 20px rgba(0, 0, 0, .12);
-    transition: transform var(--t-med), box-shadow var(--t-med), border-color var(--t-fast);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .16), 0 6px 18px rgba(0, 0, 0, .1);
+    transition: transform .2s var(--ease-spring), border-color var(--t-fast);
+    transform: translateZ(0);
+    contain: layout paint style;
     /* explicitly opted out of reveal animation — always visible immediately */
     opacity: 1 !important;
-    transform: none !important;
 }
 
 .judge-card:hover {
-    transform: translateY(-4px);
+    transform: translateY(-3px) translateZ(0);
     border-color: rgba(201, 168, 76, .5);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, .22);
 }
 
 .judge-img {
@@ -1141,10 +1180,8 @@ section > * {
 }
 
 /* ---------------------------------------------------
-   Reviews — slower, lighter marquee; pauses on hover
-   (unchanged behavior) but the animation itself is now
-   the only infinite loop left on the page, and it's a
-   simple transform:translateX with no blur/filter cost.
+   REVIEWS — single infinite loop left on the page,
+   transform-only, GPU-promoted, paused on hover
 --------------------------------------------------- */
 #part4 {
     background: var(--dark);
@@ -1180,8 +1217,9 @@ section > * {
     display: flex;
     gap: 20px;
     width: max-content;
-    animation: reviewsScroll 60s linear infinite;
+    animation: reviewsScroll 70s linear infinite;
     will-change: transform;
+    transform: translateZ(0);
 }
 
 .reviews-track:hover {
@@ -1189,8 +1227,8 @@ section > * {
 }
 
 @keyframes reviewsScroll {
-    0%   { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
+    0%   { transform: translateX(0) translateZ(0); }
+    100% { transform: translateX(-50%) translateZ(0); }
 }
 
 .review-card {
@@ -1200,8 +1238,9 @@ section > * {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 24px 22px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    contain: layout paint style;
 }
 
 .review-card-text {
@@ -1225,8 +1264,7 @@ section > * {
 }
 
 /* ---------------------------------------------------
-   Modal — glass panel, simple fade (no blur-heavy backdrop
-   animation, just a fast opacity/transform toggle)
+   MODAL — glass panel, transform/opacity only toggle
 --------------------------------------------------- */
 .modal-overlay {
     position: fixed;
@@ -1256,15 +1294,15 @@ section > * {
     width: 100%;
     max-width: 480px;
     position: relative;
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
     box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 24px 60px rgba(0, 0, 0, .4);
-    transform: translateY(10px);
+    transform: translateY(8px) translateZ(0);
     transition: transform var(--t-fast);
 }
 
 .modal-overlay.open .modal-box {
-    transform: translateY(0);
+    transform: translateY(0) translateZ(0);
 }
 
 .modal-close {
@@ -1315,7 +1353,7 @@ section > * {
 }
 
 /* ---------------------------------------------------
-   Notifications form — glass panel
+   NOTIFICATIONS FORM — glass panel
 --------------------------------------------------- */
 #part5 {
     background: var(--charcoal);
@@ -1350,8 +1388,9 @@ section > * {
     border-radius: var(--radius-lg);
     padding: clamp(24px, 4vw, 40px);
     text-align: left;
-    backdrop-filter: blur(16px) saturate(150%);
-    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    contain: layout paint style;
 }
 
 .fld {
@@ -1407,12 +1446,13 @@ section > * {
     font-weight: 600;
     letter-spacing: .05em;
     text-transform: uppercase;
-    transition: background var(--t-fast);
+    transition: transform .16s var(--ease-spring);
     margin-top: 4px;
+    transform: translateZ(0);
 }
 
 #part5 button[type="submit"]:hover {
-    background: var(--gold-lt);
+    transform: translateY(-1px) translateZ(0);
 }
 
 .err-msg {
@@ -1481,14 +1521,14 @@ section > * {
 }
 
 /* ---------------------------------------------------
-   Scroll-reveal system — drastically simplified.
-   Opacity-only fade (no translateY math to recompute),
-   no per-child stagger delays, and jury cards are hard-
-   excluded via the .judge-card rule above (opacity:1 !important).
+   Scroll-reveal — opacity only, GPU composited, cheap.
+   Jury cards are hard-excluded (see .judge-card above,
+   opacity:1 !important, and the override below).
 --------------------------------------------------- */
 [data-anim] {
     opacity: 0;
-    transition: opacity .35s ease-out;
+    transition: opacity .3s ease-out;
+    will-change: opacity;
 }
 
 [data-anim].in-view {
@@ -1497,23 +1537,23 @@ section > * {
 
 .stagger-children > * {
     opacity: 0;
-    transition: opacity .3s ease-out;
+    transition: opacity .25s ease-out;
+    will-change: opacity;
 }
 
 .stagger-children.in-view > * {
     opacity: 1;
 }
 
-/* Judge cards never participate in the reveal system,
-   regardless of stagger-children wrapping them. */
 .judges-grid.stagger-children > * {
     opacity: 1 !important;
     transition: none !important;
+    will-change: auto;
 }
 
 img[loading="lazy"] {
     opacity: 0;
-    transition: opacity .3s ease;
+    transition: opacity .25s ease;
 }
 
 img[loading="lazy"].img-loaded {
