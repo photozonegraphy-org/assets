@@ -94,8 +94,14 @@ a {
     background: var(--glass);
     border: 1px solid var(--glass-border);
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, var(--shadow-sm);
-    backdrop-filter: blur(14px) saturate(160%);
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    /* Isolate each glass panel on its own compositor layer so the blur is
+       computed once per panel rather than re-sampled every time anything
+       nearby repaints — this is what actually made stacked frosted-glass
+       cards feel heavy, not the blur radius itself. */
+    transform: translateZ(0);
+    contain: layout paint;
 }
 
 .identity {
@@ -272,6 +278,13 @@ a {
 .img-card {
     border-radius: var(--r-lg);
     overflow: hidden;
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+
+.card:hover,
+.img-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, var(--shadow-md);
 }
 
 .ch {
@@ -319,6 +332,13 @@ a {
     max-height: 640px;
     border-radius: 6px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    cursor: zoom-in;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.img-wrap img:hover {
+    transform: scale(1.015);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
 .img-footer {
@@ -423,7 +443,10 @@ a {
     gap: 15px;
     padding: 15px 22px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-    transition: background .12s ease;
+    transition: background .12s ease, transform .12s ease;
+    /* Each row is a fixed height regardless of avatar load state, so rows
+       below never shift down as images arrive one by one. */
+    min-height: 78px;
 }
 
 .juror-row:last-child {
@@ -431,17 +454,28 @@ a {
 }
 
 .juror-row:hover {
-    background: rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.5);
+    transform: translateX(2px);
 }
 
 .juror-av {
     width: 48px;
     height: 48px;
+    /* Reserves the exact box before the image arrives — no layout shift,
+       no cascading reflow down the jury list as lazy images load in. */
+    aspect-ratio: 1 / 1;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
     border: 2px solid rgba(255, 255, 255, 0.9);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    background: rgba(0, 0, 0, 0.05);
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+
+.juror-row:hover .juror-av {
+    transform: scale(1.06);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
 .juror-name {
@@ -450,6 +484,11 @@ a {
     color: var(--ink);
     line-height: 1.2;
     margin-bottom: 2px;
+    transition: color .12s ease;
+}
+
+.juror-row:hover .juror-name {
+    color: var(--blue-deep);
 }
 
 .juror-role {
@@ -510,6 +549,11 @@ a {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    transition: transform .12s ease;
+}
+
+.act-btn:hover .act-ic {
+    transform: scale(1.08);
 }
 
 .act-ic svg {
