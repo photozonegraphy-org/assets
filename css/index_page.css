@@ -142,7 +142,6 @@ textarea:focus-visible {
     filter: blur(60px);
     pointer-events: none;
     opacity: .2;
-    transform: translateZ(0);
 }
 
 .hero-glow-1 {
@@ -181,7 +180,6 @@ textarea:focus-visible {
     backdrop-filter: blur(16px) saturate(150%);
     -webkit-backdrop-filter: blur(16px) saturate(150%);
     box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 8px 24px rgba(0, 0, 0, .3);
-    transform: translateZ(0);
     contain: layout paint;
 }
 
@@ -342,7 +340,6 @@ textarea:focus-visible {
     isolation: isolate;
     box-shadow: 0 6px 18px var(--gold-glow), 0 1px 0 rgba(255,255,255,.35) inset;
     transition: transform .18s var(--ease-spring);
-    transform: translateZ(0);
 }
 
 .btn-gold::after {
@@ -379,7 +376,6 @@ textarea:focus-visible {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     transition: transform .18s var(--ease-spring), border-color var(--t-fast), color var(--t-fast);
-    transform: translateZ(0);
 }
 
 .btn-outline:hover {
@@ -407,7 +403,8 @@ textarea:focus-visible {
 section {
     position: relative;
     overflow: hidden;
-    contain: layout paint;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
 }
 
 section::before {
@@ -471,7 +468,6 @@ section > * {
     border: 1px solid var(--glass-border);
     box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 16px 40px rgba(0, 0, 0, .5);
     transition: transform .2s var(--ease-spring);
-    transform: translateZ(0);
     contain: layout paint;
 }
 
@@ -605,7 +601,6 @@ section > * {
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     transition: transform .2s var(--ease-spring), border-color var(--t-fast);
-    transform: translateZ(0);
     contain: layout paint style;
 }
 
@@ -759,7 +754,6 @@ section > * {
     color: #0c0c0c;
     transition: transform .16s var(--ease-spring);
     white-space: nowrap;
-    transform: translateZ(0);
 }
 
 .home-tool-link:hover {
@@ -854,7 +848,6 @@ section > * {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     transition: transform .2s var(--ease-spring), border-color var(--t-fast);
-    transform: translateZ(0);
     contain: layout paint style;
 }
 
@@ -954,7 +947,6 @@ section > * {
     -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 1px 0 var(--glass-hairline) inset;
     transition: transform .2s var(--ease-spring), border-color var(--t-fast);
-    transform: translateZ(0);
     contain: layout paint style;
 }
 
@@ -1056,10 +1048,9 @@ section > * {
     overflow: hidden;
     text-align: left;
     position: relative;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, .16), 0 6px 18px rgba(0, 0, 0, .1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .14);
     transition: transform .2s var(--ease-spring), border-color var(--t-fast);
-    transform: translateZ(0);
-    contain: layout paint style;
+    contain: layout style;
     /* explicitly opted out of reveal animation — always visible immediately */
     opacity: 1 !important;
 }
@@ -1448,7 +1439,6 @@ section > * {
     text-transform: uppercase;
     transition: transform .16s var(--ease-spring);
     margin-top: 4px;
-    transform: translateZ(0);
 }
 
 #part5 button[type="submit"]:hover {
