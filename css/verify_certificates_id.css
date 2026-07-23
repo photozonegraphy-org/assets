@@ -1,3 +1,9 @@
+/*!
+ * PhotoZone Graphy — Certificate Page Styles
+ * File: verify_certificates_id.css
+ * Version: 2.1.0
+ * Last updated: 2026-07-23
+ */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
@@ -48,17 +54,16 @@
 
 body {
     font-family: var(--font);
-    /* Apple-style soft mesh gradient — fully static, no blur/animation, so
-       there is zero per-frame compositing cost. The soft "transparent"
-       stops do the blending work that a runtime blur would otherwise do. */
+    /* Apple-style soft mesh gradient. IMPORTANT: no `background-attachment:
+       fixed` — that forces the browser to repaint this entire gradient on
+       every scroll frame, which is brutal when a dozen backdrop-filter
+       glass panels are also live-sampling it. With normal attachment the
+       gradient paints once and scrolls with the page like any other
+       background, which is dramatically cheaper. */
     background-color: var(--bg);
     background-image:
-        radial-gradient(circle at 10% 0%, rgba(125, 211, 252, 0.38) 0%, transparent 48%),
-        radial-gradient(circle at 92% 6%, rgba(96, 165, 250, 0.30) 0%, transparent 46%),
-        radial-gradient(circle at 88% 96%, rgba(255, 138, 128, 0.30) 0%, transparent 48%),
-        radial-gradient(circle at 4% 100%, rgba(167, 139, 250, 0.28) 0%, transparent 46%);
-    background-attachment: fixed;
-    background-repeat: no-repeat;
+        radial-gradient(circle at 12% 8%, rgba(125, 211, 252, 0.32) 0%, transparent 50%),
+        radial-gradient(circle at 88% 92%, rgba(255, 138, 128, 0.26) 0%, transparent 50%);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
     line-height: 1.6;
