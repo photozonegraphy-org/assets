@@ -35,6 +35,13 @@ html {
     --border: rgba(201, 168, 76, .16);
     --border-h: rgba(201, 168, 76, .4);
     --border-subtle: rgba(255, 255, 255, .055);
+
+    /* Liquid glass tokens — used sparingly on key surfaces, no motion attached */
+    --glass: rgba(255, 255, 255, 0.05);
+    --glass-strong: rgba(255, 255, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-hairline: rgba(255, 255, 255, 0.2);
+
     --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
     --font-body: 'Inter', 'Segoe UI', Arial, Helvetica, sans-serif;
     --font-mono: 'JetBrains Mono', 'Fira Mono', monospace;
@@ -45,9 +52,8 @@ html {
     --section-pad: clamp(72px, 9vw, 130px) clamp(16px, 3vw, 40px);
     --ease: cubic-bezier(.22, .68, 0, 1);
     --ease-soft: cubic-bezier(.25, .46, .45, .94);
-    --t-fast: .2s var(--ease);
-    --t-med: .45s var(--ease-soft);
-    --t-slow: .9s var(--ease-soft);
+    --t-fast: .18s var(--ease);
+    --t-med: .28s var(--ease-soft);
 }
 
 body {
@@ -85,6 +91,11 @@ textarea:focus-visible {
     border-radius: 2px;
 }
 
+/* ---------------------------------------------------
+   Hero — one gentle entrance, then completely static.
+   No infinite Ken Burns, no infinite drift. This alone
+   removes the single biggest source of constant repaint.
+--------------------------------------------------- */
 #part1 {
     position: relative;
     min-height: 100svh;
@@ -95,91 +106,18 @@ textarea:focus-visible {
 
 #hero-image {
     position: absolute;
-    inset: -6% -6% -6% -6%;
+    inset: 0;
     background-size: cover;
     background-position: center top;
     background-repeat: no-repeat;
-    will-change: transform;
     z-index: 0;
-    animation: heroKenBurns 2.4s var(--ease-soft) forwards,
-        heroDrift 18s ease-in-out 2.4s infinite alternate;
+    opacity: 0;
+    animation: heroFadeIn .6s var(--ease-soft) forwards;
 }
 
-@keyframes heroKenBurns {
-    from {
-        transform: scale(1.12);
-        filter: saturate(.85) brightness(.92);
-    }
-
-    to {
-        transform: scale(1.045);
-        filter: saturate(1) brightness(1);
-    }
-}
-
-@keyframes heroDrift {
-    0% {
-        transform: scale(1.045) translate(0, 0);
-    }
-
-    50% {
-        transform: scale(1.075) translate(-1.2%, -0.8%);
-    }
-
-    100% {
-        transform: scale(1.045) translate(1%, 0.6%);
-    }
-}
-
-.hero-glow {
-    position: absolute;
-    z-index: 2;
-    border-radius: 50%;
-    filter: blur(60px);
-    pointer-events: none;
-    opacity: .35;
-}
-
-.hero-glow-1 {
-    width: 360px;
-    height: 360px;
-    background: radial-gradient(circle, var(--gold-dim), transparent 70%);
-    top: 8%;
-    left: -5%;
-    animation: glowFloat1 14s ease-in-out infinite;
-}
-
-.hero-glow-2 {
-    width: 280px;
-    height: 280px;
-    background: radial-gradient(circle, rgba(201, 168, 76, .18), transparent 70%);
-    bottom: 4%;
-    right: 8%;
-    animation: glowFloat2 17s ease-in-out infinite;
-}
-
-@keyframes glowFloat1 {
-
-    0%,
-    100% {
-        transform: translate(0, 0) scale(1);
-    }
-
-    50% {
-        transform: translate(40px, -30px) scale(1.15);
-    }
-}
-
-@keyframes glowFloat2 {
-
-    0%,
-    100% {
-        transform: translate(0, 0) scale(1);
-    }
-
-    50% {
-        transform: translate(-35px, 25px) scale(1.1);
-    }
+@keyframes heroFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 
 #hero-image::after {
@@ -195,14 +133,38 @@ textarea:focus-visible {
     z-index: 1;
 }
 
-#science-canvas {
+/* Static glow accents — no animation, just a fixed soft gradient.
+   Kept because they add depth cheaply; removed the infinite
+   translate/scale loops that ran forever in the background. */
+.hero-glow {
     position: absolute;
-    inset: 0;
-    z-index: 1;
-    opacity: .4;
+    z-index: 2;
+    border-radius: 50%;
+    filter: blur(60px);
     pointer-events: none;
+    opacity: .22;
 }
 
+.hero-glow-1 {
+    width: 360px;
+    height: 360px;
+    background: radial-gradient(circle, var(--gold-dim), transparent 70%);
+    top: 8%;
+    left: -5%;
+}
+
+.hero-glow-2 {
+    width: 280px;
+    height: 280px;
+    background: radial-gradient(circle, rgba(201, 168, 76, .14), transparent 70%);
+    bottom: 4%;
+    right: 8%;
+}
+
+/* ---------------------------------------------------
+   Liquid glass corner nav — static glass panel, no
+   motion tied to the (now static) hero behind it.
+--------------------------------------------------- */
 .hero-corner-btns {
     position: absolute;
     top: clamp(20px, 4vh, 36px);
@@ -211,13 +173,13 @@ textarea:focus-visible {
     align-items: center;
     gap: 2px;
     z-index: 10;
-    background: rgba(10, 10, 9, .55);
-    border: 1px solid var(--border);
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
     border-radius: 999px;
     padding: 4px;
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 8px 24px rgba(0, 0, 0, .3);
 }
 
 .hero-btn-sm {
@@ -280,45 +242,24 @@ textarea:focus-visible {
     text-align: left;
 }
 
+/* One simple fade-up entrance, no per-element staggered
+   choreography — cheap and fast, still feels intentional. */
 .hero-fade-in {
-    animation: heroContentIn 1s var(--ease-soft) backwards;
+    animation: heroContentIn .55s var(--ease-soft) backwards;
 }
 
-#part1 .sec-label {
-    animation: heroContentIn .8s var(--ease-soft) .25s backwards;
-}
-
-#part1 .content h1 {
-    animation: heroContentIn .9s var(--ease-soft) .4s backwards;
-}
-
-#part1 .content p {
-    animation: heroContentIn .9s var(--ease-soft) .55s backwards;
-}
-
-#part1 .btns {
-    animation: heroContentIn .9s var(--ease-soft) .7s backwards;
-}
+#part1 .sec-label { animation: heroContentIn .5s var(--ease-soft) .1s backwards; }
+#part1 .content h1 { animation: heroContentIn .5s var(--ease-soft) .16s backwards; }
+#part1 .content p  { animation: heroContentIn .5s var(--ease-soft) .22s backwards; }
+#part1 .btns        { animation: heroContentIn .5s var(--ease-soft) .28s backwards; }
 
 @keyframes heroContentIn {
-    from {
-        opacity: 0;
-        transform: translateY(22px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
 }
 
-#part1 .sec-label {
-    color: var(--gold);
-}
-
-#part1 .sec-label::before {
-    background: var(--gold);
-}
+#part1 .sec-label { color: var(--gold); }
+#part1 .sec-label::before { background: var(--gold); }
 
 .sec-label {
     display: inline-flex;
@@ -374,6 +315,10 @@ textarea:focus-visible {
     flex-wrap: wrap;
 }
 
+/* ---------------------------------------------------
+   Buttons — liquid glass on the outline variant,
+   simple flat gold on the primary (kept legible/fast)
+--------------------------------------------------- */
 .btn-gold {
     display: inline-flex;
     align-items: center;
@@ -388,13 +333,12 @@ textarea:focus-visible {
     text-transform: uppercase;
     border: none;
     border-radius: var(--radius);
-    transition: background var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+    transition: background var(--t-fast), transform var(--t-fast);
 }
 
 .btn-gold:hover {
     background: var(--gold-lt);
-    transform: translateY(-2px);
-    box-shadow: 0 10px 28px rgba(201, 168, 76, .32);
+    transform: translateY(-1px);
 }
 
 .btn-outline {
@@ -402,22 +346,24 @@ textarea:focus-visible {
     align-items: center;
     gap: 8px;
     padding: 12px 27px;
-    background: transparent;
+    background: var(--glass);
     color: var(--white);
     font-family: var(--font-body);
     font-size: .8rem;
     font-weight: 500;
     letter-spacing: .05em;
     text-transform: uppercase;
-    border: 1px solid rgba(243, 239, 230, .3);
+    border: 1px solid rgba(243, 239, 230, .25);
     border-radius: var(--radius);
-    transition: border-color var(--t-fast), color var(--t-fast), transform var(--t-fast);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
 }
 
 .btn-outline:hover {
     border-color: var(--gold-lt);
     color: var(--gold-lt);
-    transform: translateY(-2px);
+    background: var(--gold-dim);
 }
 
 .gold-divider {
@@ -449,7 +395,7 @@ section::before {
     pointer-events: none;
 }
 
-section>* {
+section > * {
     position: relative;
     z-index: 1;
 }
@@ -490,20 +436,22 @@ section>* {
     align-items: center;
 }
 
+/* ---------------------------------------------------
+   Video wrapper — liquid glass frame, cheap hover
+--------------------------------------------------- */
 .video-wrapper {
     position: relative;
     padding-top: 56.25%;
     border-radius: var(--radius-lg);
     overflow: hidden;
-    border: 1px solid var(--border);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
-    transition: border-color var(--t-med), box-shadow var(--t-med), transform var(--t-med);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 16px 40px rgba(0, 0, 0, .5);
+    transition: border-color var(--t-med), transform var(--t-med);
 }
 
 .video-wrapper:hover {
     border-color: var(--border-h);
-    box-shadow: 0 28px 72px rgba(0, 0, 0, .7), 0 0 0 1px rgba(201, 168, 76, .15);
-    transform: translateY(-4px);
+    transform: translateY(-2px);
 }
 
 .video-wrapper iframe {
@@ -573,6 +521,9 @@ section>* {
     flex-wrap: wrap;
 }
 
+/* ---------------------------------------------------
+   Tools section — glass cards, no hover glow gradients
+--------------------------------------------------- */
 #home-tools {
     background: var(--charcoal);
     padding: var(--section-pad);
@@ -621,31 +572,18 @@ section>* {
     max-width: 360px;
     display: flex;
     flex-direction: column;
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     overflow: hidden;
-    position: relative;
-    transition: transform var(--t-med), border-color var(--t-med), box-shadow var(--t-med);
-}
-
-.home-tool-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--surface);
-    z-index: 0;
-}
-
-.home-tool-card>* {
-    position: relative;
-    z-index: 1;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    transition: transform var(--t-med), border-color var(--t-med);
 }
 
 .home-tool-card:hover {
-    transform: translateY(-6px);
+    transform: translateY(-4px);
     border-color: var(--accent);
-    box-shadow: 0 20px 48px rgba(0, 0, 0, .45), 0 0 0 1px var(--accent-dim);
 }
 
 .home-tool-card.accent-cobalt {
@@ -698,12 +636,6 @@ section>* {
     background: var(--accent-dim);
     color: var(--accent-lt);
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    transition: transform var(--t-med), background var(--t-med);
-}
-
-.home-tool-card:hover .home-tool-icon {
-    transform: scale(1.08) rotate(-3deg);
-    background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 .home-tool-info {
@@ -768,7 +700,7 @@ section>* {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    background: var(--surface2);
+    background: rgba(0, 0, 0, .12);
 }
 
 .home-tool-meta {
@@ -797,13 +729,12 @@ section>* {
     letter-spacing: .03em;
     background: var(--accent);
     color: #0c0c0c;
-    transition: background var(--t-fast), transform var(--t-fast);
+    transition: background var(--t-fast);
     white-space: nowrap;
 }
 
 .home-tool-link:hover {
     background: var(--accent-lt);
-    transform: translateY(-1px);
 }
 
 .home-tool-link.coming-soon {
@@ -887,33 +818,19 @@ section>* {
 
 .small-box {
     display: block;
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 26px 22px;
-    transition: transform var(--t-med), border-color var(--t-med), box-shadow var(--t-med), background var(--t-med);
-    position: relative;
-    overflow: hidden;
-}
-
-.small-box::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 85% 15%, rgba(201, 168, 76, .12), transparent 60%);
-    opacity: 0;
-    transition: opacity var(--t-med);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    transition: transform var(--t-med), border-color var(--t-med), background var(--t-med);
 }
 
 .small-box:hover {
-    transform: translateY(-5px);
+    transform: translateY(-3px);
     border-color: var(--border);
-    background: var(--surface2);
-    box-shadow: 0 18px 44px rgba(0, 0, 0, .4);
-}
-
-.small-box:hover::after {
-    opacity: 1;
+    background: var(--glass-strong);
 }
 
 .small-box-icon {
@@ -927,12 +844,6 @@ section>* {
     color: var(--gold-lt);
     font-size: 1.15rem;
     margin-bottom: 16px;
-    transition: transform var(--t-med), background var(--t-med);
-}
-
-.small-box:hover .small-box-icon {
-    transform: scale(1.1) rotate(-4deg);
-    background: rgba(201, 168, 76, .22);
 }
 
 .small-box h3 {
@@ -1040,6 +951,14 @@ section>* {
     }
 }
 
+/* ---------------------------------------------------
+   Jury cards — deliberately NO entrance/reveal animation
+   (excluded from .stagger-children treatment via the
+   .no-anim override below), simple flat hover only.
+   Conic-gradient sweep and diagonal glare removed — those
+   were the most expensive per-card paint cost multiplied
+   across every juror on the page.
+--------------------------------------------------- */
 .jury-section {
     background: var(--charcoal);
     padding: var(--section-pad);
@@ -1098,47 +1017,17 @@ section>* {
     overflow: hidden;
     text-align: left;
     position: relative;
-    box-shadow: 0 2px 14px rgba(0, 0, 0, .22), 0 8px 32px rgba(0, 0, 0, .16);
-    transition: transform .4s var(--ease), box-shadow .4s var(--ease-soft), border-color .3s;
-}
-
-.judge-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    pointer-events: none;
-    border-radius: var(--radius-xl);
-    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, .5) 48%, rgba(255, 255, 255, .5) 52%, transparent 80%);
-    background-size: 250% 100%;
-    background-position: 150% 0;
-    transition: background-position .65s ease;
-}
-
-.judge-card:hover::before {
-    background-position: -50% 0;
-}
-
-.judge-card::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    border-radius: var(--radius-xl);
-    opacity: 0;
-    transition: opacity .4s;
-    background: conic-gradient(from 0deg, #d4a84a, #f0d070, #d4a84a, #a07828, #d4a84a);
-}
-
-.judge-card:hover::after {
-    opacity: 1;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .18), 0 6px 20px rgba(0, 0, 0, .12);
+    transition: transform var(--t-med), box-shadow var(--t-med), border-color var(--t-fast);
+    /* explicitly opted out of reveal animation — always visible immediately */
+    opacity: 1 !important;
+    transform: none !important;
 }
 
 .judge-card:hover {
-    transform: translateY(-8px);
+    transform: translateY(-4px);
     border-color: rgba(201, 168, 76, .5);
-    box-shadow: 0 22px 56px rgba(201, 168, 76, .28), 0 6px 20px rgba(201, 168, 76, .18);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .22);
 }
 
 .judge-img {
@@ -1154,12 +1043,6 @@ section>* {
     height: 100%;
     object-fit: cover;
     filter: brightness(.97) saturate(.96);
-    transition: transform .7s var(--ease-soft), filter .5s;
-}
-
-.judge-card:hover .judge-img img {
-    transform: scale(1.08);
-    filter: brightness(1.02) saturate(1.06);
 }
 
 .judge-card-body {
@@ -1167,11 +1050,6 @@ section>* {
     z-index: 1;
     padding: 20px 20px 22px;
     background: #fff;
-    transition: background .3s;
-}
-
-.judge-card:hover .judge-card-body {
-    background: #fffdf8;
 }
 
 .judge-name {
@@ -1181,11 +1059,6 @@ section>* {
     color: #1a1410;
     margin-bottom: 5px;
     line-height: 1.22;
-    transition: color .25s;
-}
-
-.judge-card:hover .judge-name {
-    color: #7a5010;
 }
 
 .judge-role-it {
@@ -1232,16 +1105,10 @@ section>* {
     width: 14px;
     height: 1px;
     background: #c8b898;
-    transition: width .3s, background .25s;
 }
 
 .judge-card:hover .judge-country {
     color: #9a7828;
-}
-
-.judge-card:hover .judge-country::before {
-    background: #d4a84a;
-    width: 22px;
 }
 
 @media (max-width: 900px) {
@@ -1273,6 +1140,12 @@ section>* {
     }
 }
 
+/* ---------------------------------------------------
+   Reviews — slower, lighter marquee; pauses on hover
+   (unchanged behavior) but the animation itself is now
+   the only infinite loop left on the page, and it's a
+   simple transform:translateX with no blur/filter cost.
+--------------------------------------------------- */
 #part4 {
     background: var(--dark);
     padding: var(--section-pad);
@@ -1307,7 +1180,8 @@ section>* {
     display: flex;
     gap: 20px;
     width: max-content;
-    animation: reviewsScroll 42s linear infinite;
+    animation: reviewsScroll 60s linear infinite;
+    will-change: transform;
 }
 
 .reviews-track:hover {
@@ -1315,28 +1189,19 @@ section>* {
 }
 
 @keyframes reviewsScroll {
-    0% {
-        transform: translateX(0);
-    }
-
-    100% {
-        transform: translateX(-50%);
-    }
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
 }
 
 .review-card {
     flex-shrink: 0;
     width: 320px;
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 24px 22px;
-    transition: transform var(--t-fast), border-color var(--t-fast);
-}
-
-.review-card:hover {
-    transform: translateY(-3px);
-    border-color: var(--border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 .review-card-text {
@@ -1359,11 +1224,15 @@ section>* {
     text-align: center;
 }
 
+/* ---------------------------------------------------
+   Modal — glass panel, simple fade (no blur-heavy backdrop
+   animation, just a fast opacity/transform toggle)
+--------------------------------------------------- */
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, .85);
-    backdrop-filter: blur(8px);
+    background: rgba(0, 0, 0, .8);
+    backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1380,14 +1249,17 @@ section>* {
 }
 
 .modal-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: 36px 32px;
     width: 100%;
     max-width: 480px;
     position: relative;
-    transform: translateY(20px);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: 0 1px 0 var(--glass-hairline) inset, 0 24px 60px rgba(0, 0, 0, .4);
+    transform: translateY(10px);
     transition: transform var(--t-fast);
 }
 
@@ -1442,6 +1314,9 @@ section>* {
     color: var(--muted-lt);
 }
 
+/* ---------------------------------------------------
+   Notifications form — glass panel
+--------------------------------------------------- */
 #part5 {
     background: var(--charcoal);
     padding: var(--section-pad);
@@ -1470,11 +1345,13 @@ section>* {
 #form-box {
     max-width: 480px;
     margin: 0 auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     padding: clamp(24px, 4vw, 40px);
     text-align: left;
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 
 .fld {
@@ -1497,7 +1374,7 @@ section>* {
 .fld select {
     width: 100%;
     padding: 10px 14px;
-    background: var(--surface2);
+    background: rgba(0, 0, 0, .18);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius);
     color: var(--white);
@@ -1530,13 +1407,12 @@ section>* {
     font-weight: 600;
     letter-spacing: .05em;
     text-transform: uppercase;
-    transition: background var(--t-fast), transform var(--t-fast);
+    transition: background var(--t-fast);
     margin-top: 4px;
 }
 
 #part5 button[type="submit"]:hover {
     background: var(--gold-lt);
-    transform: translateY(-1px);
 }
 
 .err-msg {
@@ -1604,68 +1480,40 @@ section>* {
     line-height: 1.7;
 }
 
+/* ---------------------------------------------------
+   Scroll-reveal system — drastically simplified.
+   Opacity-only fade (no translateY math to recompute),
+   no per-child stagger delays, and jury cards are hard-
+   excluded via the .judge-card rule above (opacity:1 !important).
+--------------------------------------------------- */
 [data-anim] {
     opacity: 0;
-    transition: opacity .6s var(--ease-soft), transform .6s var(--ease-soft);
-    will-change: opacity, transform;
-}
-
-[data-anim="fade-up"] {
-    transform: translateY(34px);
-}
-
-[data-anim="fade-left"] {
-    transform: translateX(-34px);
-}
-
-[data-anim="fade-right"] {
-    transform: translateX(34px);
+    transition: opacity .35s ease-out;
 }
 
 [data-anim].in-view {
     opacity: 1;
-    transform: translate(0, 0);
 }
 
-.stagger-children>* {
+.stagger-children > * {
     opacity: 0;
-    transform: translateY(26px);
-    transition: opacity .55s var(--ease-soft), transform .55s var(--ease-soft);
-    will-change: opacity, transform;
+    transition: opacity .3s ease-out;
 }
 
-.stagger-children.in-view>* {
+.stagger-children.in-view > * {
     opacity: 1;
-    transform: translateY(0);
 }
 
-.stagger-children.in-view>*:nth-child(1) {
-    transition-delay: .04s;
-}
-
-.stagger-children.in-view>*:nth-child(2) {
-    transition-delay: .09s;
-}
-
-.stagger-children.in-view>*:nth-child(3) {
-    transition-delay: .14s;
-}
-
-.stagger-children.in-view>*:nth-child(4) {
-    transition-delay: .19s;
-}
-
-.stagger-children.in-view>*:nth-child(5) {
-    transition-delay: .24s;
-}
-
-.stagger-children.in-view>*:nth-child(6) {
-    transition-delay: .29s;
+/* Judge cards never participate in the reveal system,
+   regardless of stagger-children wrapping them. */
+.judges-grid.stagger-children > * {
+    opacity: 1 !important;
+    transition: none !important;
 }
 
 img[loading="lazy"] {
     opacity: 0;
-    transition: opacity .4s ease;
+    transition: opacity .3s ease;
 }
 
 img[loading="lazy"].img-loaded {
@@ -1689,19 +1537,9 @@ img[loading="lazy"].img-loaded {
         animation: none;
     }
 
-    #hero-image {
-        animation: none;
-        transform: none;
-    }
-
-    .hero-glow {
-        display: none;
-    }
-
     [data-anim],
-    .stagger-children>* {
+    .stagger-children > * {
         opacity: 1 !important;
-        transform: none !important;
     }
 }
 
