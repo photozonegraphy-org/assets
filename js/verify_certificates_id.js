@@ -1,3 +1,9 @@
+/*!
+ * PhotoZone Graphy — Certificate Page Scripts
+ * File: verify_certificates_id.js
+ * Version: 2.1.0
+ * Last updated: 2026-07-23
+ */
 (function () {
     'use strict';
     document.getElementById('shareFb').href =
