@@ -46,16 +46,10 @@
         else fb();
     }
 
-    if ('IntersectionObserver' in window) {
-        var ro = new IntersectionObserver(function (es) {
-            es.forEach(function (e) {
-                if (e.isIntersecting) { e.target.classList.add('vis'); ro.unobserve(e.target); }
-            });
-        }, { threshold: 0.04 });
-        document.querySelectorAll('[data-r]').forEach(function (el) { ro.observe(el); });
-    } else {
-        document.querySelectorAll('[data-r]').forEach(function (el) { el.classList.add('vis'); });
-    }
+    /* Removed: [data-r] IntersectionObserver fade-in-on-scroll system.
+       Cards now render at full opacity immediately — no scroll-triggered
+       animation delaying perceived load. */
+
     var SO = document.getElementById('scanOv');
     var SV = document.getElementById('sv');
     var SS = document.getElementById('scanSt');
