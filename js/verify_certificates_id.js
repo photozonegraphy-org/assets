@@ -1,9 +1,3 @@
-/*!
- * PhotoZone Graphy — Certificate Page Scripts
- * File: verify_certificates_id.js
- * Version: 2.1.0
- * Last updated: 2026-07-23
- */
 (function () {
     'use strict';
     document.getElementById('shareFb').href =
@@ -51,10 +45,6 @@
         if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { if (cb) cb(); }).catch(fb);
         else fb();
     }
-
-    /* Removed: [data-r] IntersectionObserver fade-in-on-scroll system.
-       Cards now render at full opacity immediately — no scroll-triggered
-       animation delaying perceived load. */
 
     var SO = document.getElementById('scanOv');
     var SV = document.getElementById('sv');
