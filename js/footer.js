@@ -1,22 +1,3 @@
-/*!
- * PhotoZone Graphy — Global Site Footer
- * Version: 2.0.0
- * Changelog (2.0.0):
- *  - Fixed: Nunito/Lora were referenced in CSS but never actually loaded (silent fallback to system fonts).
- *           Now loaded via async, non-render-blocking <link> with font-display swap.
- *  - Fixed: nextECA logo intermittently failing to render until hover — caused by missing loading attr +
- *           no reserved width/height (layout engine deprioritized/mis-sized it near viewport edge).
- *           All images now ship explicit width/height + correct loading strategy.
- *  - Perf:  Brand logo now loading="eager" + fetchpriority="high" (loads first, as requested).
- *           All partner/rate logos now loading="lazy" + fetchpriority="low" (as requested) but with
- *           reserved dimensions so lazy-loading never causes missing/late images.
- *  - Perf:  Font Awesome + Google Fonts both load non-blocking (deferred stylesheet swap pattern),
- *           so first paint of the footer is never held up by third-party CSS.
- *  - Perf:  Removed redundant style recalcs, added GPU-cheap transitions only (transform/opacity).
- *  - Design: Tightened spacing, type scale, and logo/icon sizing across desktop + mobile for a
- *           denser, more professional footer that takes up noticeably less vertical space.
- *  - Robustness: Idempotent injection guards kept for CSS, fonts, Font Awesome, and mount.
- */
 (function () {
   'use strict';
 
@@ -221,7 +202,6 @@
     margin-bottom: 1px;
   }
 
-  /* Partners */
   #pzg-footer .ft-partners {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -287,7 +267,6 @@
     object-fit: contain;
   }
 
-  /* Rate Us */
   #pzg-footer .ft-rate {
     padding: 26px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -355,7 +334,6 @@
     object-fit: contain;
   }
 
-  /* Bottom bar */
   #pzg-footer .ft-bottom {
     display: flex;
     align-items: center;
@@ -402,7 +380,6 @@
 
   #pzg-footer .ft-legal a:hover { color: var(--ft-terra); }
 
-  /* Responsive */
   @media (max-width: 1100px) {
     #pzg-footer .ft-grid { grid-template-columns: 1fr 1fr; gap: 28px 36px; }
   }
@@ -642,12 +619,11 @@
     document.head.appendChild(style);
   }
 
-  // Non-render-blocking stylesheet loader (preload -> swap to stylesheet on load).
   function loadStylesheetAsync(id, href, crossorigin) {
     if (document.getElementById(id)) return;
 
     var preconnectHref = null;
-    try { preconnectHref = new URL(href).origin; } catch (e) {}
+    try { preconnectHref = new URL(href).origin; } catch (e) { }
     if (preconnectHref && !document.querySelector('link[rel="preconnect"][href="' + preconnectHref + '"]')) {
       var pre = document.createElement('link');
       pre.rel = 'preconnect';
@@ -665,7 +641,6 @@
     link.onload = function () { this.media = 'all'; };
     document.head.appendChild(link);
 
-    // Fallback for browsers/edge-cases that don't fire onload reliably.
     var noscript = document.createElement('noscript');
     var fallback = document.createElement('link');
     fallback.rel = 'stylesheet';
@@ -703,10 +678,10 @@
   }
 
   function init() {
-    injectCSS();     // critical, inline, blocks nothing external
-    mountFooter();    // paint footer immediately with system-font fallback
-    injectFonts();     // swap to Nunito/Lora once loaded, no block
-    injectFontAwesome(); // swap in icons once loaded, no block
+    injectCSS();    
+    mountFooter();  
+    injectFonts();  
+    injectFontAwesome();
   }
 
   if (document.readyState === 'loading') {
