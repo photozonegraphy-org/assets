@@ -35,11 +35,16 @@ html {
     --border-subtle: rgba(255, 255, 255, .055);
 
     /* Liquid glass tokens */
-    --glass: rgba(255, 255, 255, 0.05);
-    --glass-strong: rgba(255, 255, 255, 0.09);
-    --glass-border: rgba(255, 255, 255, 0.12);
-    --glass-hairline: rgba(255, 255, 255, 0.22);
+    --glass: rgba(255, 255, 255, 0.04);
+    --glass-strong: rgba(255, 255, 255, 0.07);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-hairline: rgba(255, 255, 255, 0.2);
     --gold-glow: rgba(201, 168, 76, 0.35);
+
+    --blue: #0a84ff;
+    --blue-lt: #5ac8fa;
+    --blue-deep: #0060c9;
+    --blue-glow: rgba(10, 132, 255, 0.4);
 
     --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
     --font-body: 'Inter', 'Segoe UI', Arial, Helvetica, sans-serif;
@@ -200,17 +205,17 @@ textarea:focus-visible {
 
 .hero-btn-sm:hover,
 .hero-btn-sm:focus-visible {
-    color: var(--black);
-    background: var(--gold-lt);
+    color: #fff;
+    background: var(--blue-lt);
 }
 
 .hero-btn-sm:first-child {
-    color: #0c0c0c;
-    background: var(--gold);
+    color: #fff;
+    background: var(--blue);
 }
 
 .hero-btn-sm:first-child:hover {
-    background: var(--gold-lt);
+    background: var(--blue-lt);
 }
 
 @media (max-width: 640px) {
@@ -326,8 +331,8 @@ textarea:focus-visible {
     align-items: center;
     gap: 8px;
     padding: 13px 28px;
-    background: linear-gradient(155deg, var(--gold-lt), var(--gold) 60%, var(--gold-dark));
-    color: #0c0c0c;
+    background: linear-gradient(155deg, var(--blue-lt), var(--blue) 60%, var(--blue-deep));
+    color: #fff;
     font-family: var(--font-body);
     font-size: .8rem;
     font-weight: 700;
@@ -338,7 +343,7 @@ textarea:focus-visible {
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    box-shadow: 0 6px 18px var(--gold-glow), 0 1px 0 rgba(255,255,255,.35) inset;
+    box-shadow: 0 6px 18px var(--blue-glow), 0 1px 0 rgba(255,255,255,.35) inset;
     transition: transform .18s var(--ease-spring);
 }
 
@@ -379,13 +384,13 @@ textarea:focus-visible {
 }
 
 .btn-outline:hover {
-    border-color: var(--gold-lt);
-    color: var(--gold-lt);
-    transform: translateY(-2px) translateZ(0);
+    border-color: var(--blue-lt);
+    color: var(--blue-lt);
+    transform: translateY(-2px);
 }
 
 .btn-outline:active {
-    transform: translateY(0) scale(.97) translateZ(0);
+    transform: translateY(0) scale(.97);
 }
 
 .gold-divider {
@@ -405,6 +410,17 @@ section {
     overflow: hidden;
     content-visibility: auto;
     contain-intrinsic-size: auto 600px;
+}
+
+.jury-section {
+    contain-intrinsic-size: auto 820px;
+}
+
+/* Stats section needs normal rendering timing so its
+   IntersectionObserver-driven count-up animation fires
+   reliably — content-visibility:auto can delay/skip that. */
+#part3 {
+    content-visibility: visible;
 }
 
 section::before {
@@ -598,8 +614,8 @@ section > * {
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-lg);
     overflow: hidden;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     transition: transform .2s var(--ease-spring), border-color var(--t-fast);
     contain: layout paint style;
 }
@@ -943,16 +959,16 @@ section > * {
     text-align: center;
     position: relative;
     overflow: hidden;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 1px 0 var(--glass-hairline) inset;
     transition: transform .2s var(--ease-spring), border-color var(--t-fast);
     contain: layout paint style;
 }
 
 .stat-box:hover {
-    transform: translateY(-3px) translateZ(0);
-    border-color: var(--border);
+    transform: translateY(-3px);
+    border-color: var(--blue-lt);
 }
 
 .stat-box .number {
@@ -1043,21 +1059,19 @@ section > * {
 .judge-card {
     display: block;
     background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, .08);
+    border: 1px solid rgba(0, 0, 0, .1);
     border-radius: var(--radius-xl);
     overflow: hidden;
     text-align: left;
     position: relative;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .14);
-    transition: transform .2s var(--ease-spring), border-color var(--t-fast);
+    transition: transform .18s var(--ease-spring);
     contain: layout style;
     /* explicitly opted out of reveal animation — always visible immediately */
     opacity: 1 !important;
 }
 
 .judge-card:hover {
-    transform: translateY(-3px) translateZ(0);
-    border-color: rgba(201, 168, 76, .5);
+    transform: translateY(-3px);
 }
 
 .judge-img {
@@ -1416,8 +1430,8 @@ section > * {
 
 .fld input:focus,
 .fld textarea:focus {
-    border-color: var(--gold);
-    box-shadow: 0 0 0 3px rgba(201, 168, 76, .12);
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, .16);
 }
 
 .fld textarea {
@@ -1429,8 +1443,8 @@ section > * {
 #notifForm button[type="submit"] {
     width: 100%;
     padding: 13px;
-    background: var(--gold);
-    color: #0c0c0c;
+    background: linear-gradient(155deg, var(--blue-lt), var(--blue) 60%, var(--blue-deep));
+    color: #fff;
     border: none;
     border-radius: var(--radius);
     font-size: .88rem;
