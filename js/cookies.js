@@ -238,8 +238,90 @@
             return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
         }
 
+        function hexToColor(hex) {
+            if (!hex || hex[0] !== '#') return null;
+            var h = hex.slice(1);
+            if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+            if (h.length !== 6 && h.length !== 8) return null;
+            var r = parseInt(h.substr(0, 2), 16);
+            var g = parseInt(h.substr(2, 2), 16);
+            var b = parseInt(h.substr(4, 2), 16);
+            var a = h.length === 8 ? parseInt(h.substr(6, 2), 16) / 255 : 1;
+            return { r: r, g: g, b: b, a: a };
+        }
+
         function relLuminance(r, g, b) {
-            return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            function ch(v) {
+                v = v / 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+        }
+
+        var sampleCanvas = document.createElement('canvas');
+        var sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+        sampleCanvas.width = 1;
+        sampleCanvas.height = 1;
+
+        function pixelFromDrawable(el, x, y) {
+            var rect = el.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return null;
+
+            var naturalW, naturalH, drawable;
+            if (el.tagName === 'IMG') {
+                if (!el.complete || !el.naturalWidth) return null;
+                drawable = el;
+                naturalW = el.naturalWidth;
+                naturalH = el.naturalHeight;
+            } else if (el.tagName === 'VIDEO') {
+                if (!el.videoWidth) return null;
+                drawable = el;
+                naturalW = el.videoWidth;
+                naturalH = el.videoHeight;
+            } else if (el.tagName === 'CANVAS') {
+                drawable = el;
+                naturalW = el.width;
+                naturalH = el.height;
+            } else {
+                return null;
+            }
+
+            var fx = Math.min(1, Math.max(0, (x - rect.left) / rect.width));
+            var fy = Math.min(1, Math.max(0, (y - rect.top) / rect.height));
+            var sx = Math.min(naturalW - 1, Math.floor(fx * naturalW));
+            var sy = Math.min(naturalH - 1, Math.floor(fy * naturalH));
+
+            try {
+                sampleCtx.clearRect(0, 0, 1, 1);
+                sampleCtx.drawImage(drawable, sx, sy, 1, 1, 0, 0, 1, 1);
+                var data = sampleCtx.getImageData(0, 0, 1, 1).data;
+                return { r: data[0], g: data[1], b: data[2], a: data[3] / 255 };
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function bgImageColorGuess(cs) {
+            var bgi = cs.backgroundImage;
+            if (!bgi || bgi === 'none') return null;
+            var m = bgi.match(/linear-gradient\(([^]+)\)/) || bgi.match(/radial-gradient\(([^]+)\)/);
+            if (!m) return null;
+            var stops = m[1].match(/rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}/g);
+            if (!stops || !stops.length) return null;
+            var total = { r: 0, g: 0, b: 0, a: 0, n: 0 };
+            stops.forEach(function (s) {
+                var c = parseColor(s) || hexToColor(s);
+                if (c) {
+                    total.r += c.r; total.g += c.g; total.b += c.b; total.a += c.a; total.n++;
+                }
+            });
+            if (!total.n) return null;
+            return { r: total.r / total.n, g: total.g / total.n, b: total.b / total.n, a: total.a / total.n };
+        }
+
+        function compositeOver(top, bottomLum) {
+            var topLum = relLuminance(top.r, top.g, top.b);
+            return topLum * top.a + bottomLum * (1 - top.a);
         }
 
         function sampleBackgroundLuminance(x, y) {
@@ -249,50 +331,89 @@
             } catch (e) {
                 return null;
             }
-            if (!els) return null;
+            if (!els || !els.length) return null;
 
+            var stack = [];
             for (var i = 0; i < els.length; i++) {
                 var el = els[i];
-                if (!el || el === overlay || panel.contains(el)) continue;
+                if (!el || el === overlay || panel.contains(el) || el === document.documentElement) continue;
+                stack.push(el);
+            }
+            stack.reverse();
 
-                var cs = window.getComputedStyle(el);
+            var lum = 1;
+            var hasReading = false;
+
+            for (var j = 0; j < stack.length; j++) {
+                var node = stack[j];
+                var cs = window.getComputedStyle(node);
+
+                if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+                var opacity = parseFloat(cs.opacity);
+                if (isNaN(opacity)) opacity = 1;
+                if (opacity <= 0.02) continue;
+
+                var pix = pixelFromDrawable(node, x, y);
+                if (pix && pix.a > 0.02) {
+                    lum = compositeOver({ r: pix.r, g: pix.g, b: pix.b, a: pix.a * opacity }, lum);
+                    hasReading = true;
+                    continue;
+                }
+
+                var gradGuess = bgImageColorGuess(cs);
+                if (gradGuess && gradGuess.a > 0.02) {
+                    lum = compositeOver({ r: gradGuess.r, g: gradGuess.g, b: gradGuess.b, a: gradGuess.a * opacity }, lum);
+                    hasReading = true;
+                }
+
                 var bg = parseColor(cs.backgroundColor);
-
-                if (bg && bg.a > 0.15) {
-                    return relLuminance(bg.r, bg.g, bg.b);
+                if (bg && bg.a > 0.02) {
+                    lum = compositeOver({ r: bg.r, g: bg.g, b: bg.b, a: bg.a * opacity }, lum);
+                    hasReading = true;
                 }
             }
-            return null;
+
+            return hasReading ? lum : null;
         }
 
         function applyTheme() {
             var rect = panel.getBoundingClientRect();
-            var points = [
-                [rect.left + rect.width * 0.5, rect.top + rect.height * 0.15],
-                [rect.left + rect.width * 0.2, rect.top + rect.height * 0.5],
-                [rect.left + rect.width * 0.8, rect.top + rect.height * 0.5],
-                [rect.left + rect.width * 0.5, rect.top + rect.height * 0.85]
-            ];
+            if (rect.width <= 0 || rect.height <= 0) return;
 
+            var cols = 5;
+            var rows = 4;
             var readings = [];
-            for (var i = 0; i < points.length; i++) {
-                var lum = sampleBackgroundLuminance(points[i][0], points[i][1]);
-                if (lum !== null) readings.push(lum);
+
+            for (var ry = 0; ry < rows; ry++) {
+                for (var rx = 0; rx < cols; rx++) {
+                    var fx = (rx + 0.5) / cols;
+                    var fy = (ry + 0.5) / rows;
+                    var x = rect.left + rect.width * fx;
+                    var y = rect.top + rect.height * fy;
+                    var lum = sampleBackgroundLuminance(x, y);
+                    if (lum !== null) readings.push(lum);
+                }
             }
 
             if (readings.length === 0) {
                 var bodyBg = parseColor(window.getComputedStyle(document.body).backgroundColor) ||
                     parseColor(window.getComputedStyle(document.documentElement).backgroundColor);
-                if (bodyBg && bodyBg.a > 0.05) {
+                if (bodyBg && bodyBg.a > 0.02) {
                     readings.push(relLuminance(bodyBg.r, bodyBg.g, bodyBg.b));
+                } else {
+                    readings.push(0);
                 }
             }
 
-            if (readings.length === 0) return;
-
+            readings.sort(function (a, b) { return a - b; });
+            var mid = Math.floor(readings.length / 2);
+            var median = readings.length % 2 === 0
+                ? (readings[mid - 1] + readings[mid]) / 2
+                : readings[mid];
             var avg = readings.reduce(function (a, b) { return a + b; }, 0) / readings.length;
+            var score = median * 0.6 + avg * 0.4;
 
-            if (avg > 0.55) {
+            if (score > 0.42) {
                 panel.classList.add('pz-cb--light');
             } else {
                 panel.classList.remove('pz-cb--light');
@@ -303,12 +424,21 @@
             requestAnimationFrame(applyTheme);
         });
 
-        var resizeHandler = function () { applyTheme(); };
-        window.addEventListener('resize', resizeHandler);
-        window.addEventListener('scroll', resizeHandler, { passive: true });
+        var scheduled = false;
+        function scheduleApply() {
+            if (scheduled) return;
+            scheduled = true;
+            requestAnimationFrame(function () {
+                scheduled = false;
+                applyTheme();
+            });
+        }
+
+        window.addEventListener('resize', scheduleApply);
+        window.addEventListener('scroll', scheduleApply, { passive: true });
         overlay.addEventListener('pz-dismissed', function () {
-            window.removeEventListener('resize', resizeHandler);
-            window.removeEventListener('scroll', resizeHandler);
+            window.removeEventListener('resize', scheduleApply);
+            window.removeEventListener('scroll', scheduleApply);
         });
     })();
 
