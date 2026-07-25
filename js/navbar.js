@@ -112,6 +112,19 @@
     { label: "Apply", href: "/apply", iconKey: "send" },
   ];
 
+  const SCRIPT_BASE = (() => {
+    const cur = document.currentScript ||
+      (function () {
+        const scripts = document.getElementsByTagName('script');
+        for (let i = scripts.length - 1; i >= 0; i--) {
+          if (/navbar(\.min)?\.js(\?.*)?$/.test(scripts[i].src)) return scripts[i];
+        }
+        return null;
+      })();
+    if (!cur || !cur.src) return '';
+    return cur.src.replace(/navbar(\.min)?\.js(\?.*)?$/, '');
+  })();
+
   const logos = {
     light: "https://img.photozonegraphy.com/assets/dark_logo.png",
     dark: "https://img.photozonegraphy.com/assets/light_logo.png"
@@ -193,6 +206,8 @@
         .pz-header.theme-dark  .pz-main-link { color: rgba(255,255,255,0.88); }
         .pz-header.theme-dark  .pz-main-link::after { background: #fff; }
         .pz-nav-item:hover .pz-main-link::after { width: 0; }
+        .pz-nav-item.pz-qr-item .pz-main-link { gap: 6px; }
+        .pz-nav-item.pz-qr-item .pz-main-link svg { width: 15px; height: 15px; }
 
 .pz-mega-panel-wrap {
     position: fixed; top: var(--pz-h); left: 0;
@@ -350,6 +365,7 @@
   const desktopNavHTML = navData.map(item =>
     `<div class="pz-nav-item"><span class="pz-main-link" role="button" tabindex="0">${item.title}</span></div>`
   ).join('')
+    + `<div class="pz-nav-item pz-qr-item"><span class="pz-main-link" id="pzQrTrigger" role="button" tabindex="0">${icon('qr', 15)}Scan QR</span></div>`
     + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account">${icon('person', 16)}</button></div>`
     + `<div class="pz-mega-panel-wrap"><div class="pz-mega-panel">${megaCols}${profileCol}</div></div>`;
 
@@ -370,7 +386,14 @@
             <img src="${logos.dark}" alt="PhotoZone Graphy" />
             <button class="pz-mob-close" id="pzMobClose" aria-label="Close menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
-        <div class="pz-mob-nav">${mobSections}</div>
+        <div class="pz-mob-nav">
+            <div class="pz-mobile-section" style="margin-top:0;">
+                <div class="pz-mobile-link" id="pzMobQrTrigger" role="button" tabindex="0" style="cursor:pointer;">
+                    ${icon('qr', 14, 'opacity:0.45;margin-right:2px')}Scan QR
+                </div>
+            </div>
+            ${mobSections}
+        </div>
         <div class="pz-mob-footer">
             <span class="pz-mob-footer-label">Follow</span>
             <a href="https://github.com/photozonegraphy-org" target="_blank" rel="noopener" class="pz-mob-social" aria-label="GitHub"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.49.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.8c.85 0 1.71.11 2.51.34 1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10.01 10.01 0 0 0 22 12c0-5.52-4.48-10-10-10z"/></svg></a>
@@ -471,6 +494,26 @@
       }
       return count > 0 ? totalLum / count : null;
     } catch (e) { return null; }
+  };
+
+  let qrScriptPromise = null;
+  const openQrScanner = () => {
+    if (window.__pzQrScanner) {
+      window.__pzQrScanner.open();
+      return;
+    }
+    if (!qrScriptPromise) {
+      qrScriptPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = `${SCRIPT_BASE}qr-scanner.js`;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = () => { qrScriptPromise = null; reject(new Error('Failed to load QR scanner')); };
+        document.head.appendChild(s);
+      });
+    }
+    qrScriptPromise.catch(() => {
+    });
   };
 
   const initNavbar = () => {
@@ -583,6 +626,11 @@
     };
 
     navMain.addEventListener('click', (e) => {
+      if (e.target.closest('#pzQrTrigger')) {
+        setPinned(false);
+        openQrScanner();
+        return;
+      }
       const isPinned = navMain.classList.contains('pz-pinned');
       if (!isPinned) {
         const currentLeft = megaPanelWrap.style.left;
@@ -590,6 +638,13 @@
         if (currentLeft) megaPanelWrap.style.left = currentLeft;
       } else {
         setPinned(false);
+      }
+    });
+
+    navMain.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#pzQrTrigger')) {
+        e.preventDefault();
+        openQrScanner();
       }
     });
 
@@ -635,12 +690,30 @@
     const mobCloseBtn = drawer.querySelector('#pzMobClose');
     if (mobCloseBtn) mobCloseBtn.addEventListener('click', closeMobile);
     drawer.querySelectorAll('.pz-mobile-section').forEach(section => {
-      section.querySelector('.pz-mobile-section-title').addEventListener('click', () => {
-        const wasOpen = section.classList.contains('pz-open');
-        drawer.querySelectorAll('.pz-mobile-section').forEach(s => s.classList.remove('pz-open'));
-        if (!wasOpen) section.classList.add('pz-open');
-      });
+      const titleEl = section.querySelector('.pz-mobile-section-title');
+      if (titleEl) {
+        titleEl.addEventListener('click', () => {
+          const wasOpen = section.classList.contains('pz-open');
+          drawer.querySelectorAll('.pz-mobile-section').forEach(s => s.classList.remove('pz-open'));
+          if (!wasOpen) section.classList.add('pz-open');
+        });
+      }
     });
+
+    const mobQrTrigger = drawer.querySelector('#pzMobQrTrigger');
+    if (mobQrTrigger) {
+      const handleMobQr = () => {
+        closeMobile();
+        openQrScanner();
+      };
+      mobQrTrigger.addEventListener('click', handleMobQr);
+      mobQrTrigger.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleMobQr();
+        }
+      });
+    }
 
     drawer.querySelectorAll('.pz-mobile-link').forEach(link => link.addEventListener('click', closeMobile));
     window.addEventListener('resize', () => {
