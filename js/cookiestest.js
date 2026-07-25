@@ -6,7 +6,6 @@
     if (localStorage.getItem(STORAGE_KEY)) return;
 
     var css = [
-        /* Root CSS Variables for Apple Liquid Glass */
         ':root {',
         '  --pz-glass-bg: rgba(18, 20, 29, 0.09);',
         '  --pz-glass-border-top: rgba(255, 255, 255, 0.35);',
@@ -21,7 +20,6 @@
         '  --pz-btn-sec-border: rgba(255, 255, 255, 0.22);',
         '}',
 
-        /* Ambient Glass Backdrop Overlay */
         '.pz-cb-overlay {',
         '  position: fixed;',
         '  inset: 0;',
@@ -40,7 +38,6 @@
         '  .pz-cb-overlay { align-items: center; padding: 24px; }',
         '}',
 
-        /* Main Crystal Glass Container */
         '.pz-cb {',
         '  background: var(--pz-glass-bg);',
         '  backdrop-filter: blur(48px) saturate(210%);',
@@ -61,7 +58,6 @@
         '  box-sizing: border-box;',
         '}',
 
-        /* Top Specular Liquid Light Sheen */
         '.pz-cb::before {',
         '  content: "";',
         '  position: absolute;',
@@ -71,7 +67,6 @@
         '  border-radius: 28px 28px 0 0;',
         '}',
 
-        /* Header Layout */
         '.pz-cb-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; position: relative; z-index: 1; }',
         '.pz-cb-icon {',
         '  width: 42px; height: 42px; border-radius: 14px;',
@@ -83,7 +78,6 @@
         '}',
         '.pz-cb-icon svg { width: 22px; height: 22px; fill: var(--pz-text-primary); filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }',
 
-        /* Typography */
         '.pz-cb-title {',
         '  font-family: "Georgia", "Times New Roman", Times, serif;',
         '  font-size: 20px; font-weight: 500; color: var(--pz-text-primary);',
@@ -91,7 +85,6 @@
         '  line-height: 1.25; text-wrap: balance;',
         '}',
 
-        /* Status Badge */
         '.pz-cb-badge {',
         '  display: inline-flex; align-items: center; gap: 7px;',
         '  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;',
@@ -101,7 +94,6 @@
         '}',
         '.pz-cb-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: #30d158; flex-shrink: 0; box-shadow: 0 0 10px #30d158; }',
 
-        /* Text Body */
         '.pz-cb-body {',
         '  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;',
         '  font-size: 13.5px; line-height: 1.55; color: var(--pz-text-secondary); margin: 0 0 22px;',
@@ -112,7 +104,6 @@
         '.pz-cb-body a { color: var(--pz-link); text-decoration: none; font-weight: 500; transition: all 0.2s; border-bottom: 1px solid rgba(100, 210, 255, 0.4); }',
         '.pz-cb-body a:hover { opacity: 0.9; border-bottom-color: var(--pz-link); text-shadow: 0 0 8px rgba(100, 210, 255, 0.6); }',
 
-        /* Action Buttons Grid */
         '.pz-cb-btns { display: flex; gap: 10px; position: relative; z-index: 1; }',
         '@media (max-width: 440px) { .pz-cb-btns { flex-direction: column-reverse; } }',
         '.pz-cb-btn {',
@@ -128,7 +119,6 @@
         '.pz-cb-btn:focus-visible { outline: 3px solid var(--pz-link); outline-offset: 2px; }',
         '.pz-cb-btn:active { transform: scale(0.96); }',
 
-        /* Primary Button */
         '.pz-cb-btn-all {',
         '  background: var(--pz-btn-pri-bg); color: #ffffff;',
         '  border: 1px solid var(--pz-btn-pri-border);',
@@ -142,7 +132,6 @@
         '  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 8px 24px rgba(10, 132, 255, 0.35);',
         '}',
 
-        /* Transparent Secondary Button */
         '.pz-cb-btn-ess {',
         '  background: var(--pz-btn-sec-bg); color: var(--pz-text-primary);',
         '  border: 1px solid var(--pz-btn-sec-border);',
@@ -155,7 +144,6 @@
         '  transform: translateY(-1px);',
         '}',
 
-        /* Keyframe Animations */
         '@keyframes pzOverlayIn { from { opacity: 0; } to { opacity: 1; } }',
         '@keyframes pzCbIn { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }'
     ].join('');
