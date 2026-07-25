@@ -22,6 +22,8 @@
         '  --pz-icon-border: rgba(255, 255, 255, 0.32);',
         '  --pz-text-shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.4);',
         '  --pz-text-shadow-strong: 0 2px 8px rgba(0, 0, 0, 0.5);',
+        '  --pz-theme-ease: cubic-bezier(0.4, 0, 0.2, 1);',
+        '  --pz-theme-dur: 0.55s;',
         '}',
 
         /* Light-background variant — flipped by JS luminance detection */
@@ -79,7 +81,9 @@
         '  position: relative;',
         '  overflow: hidden;',
         '  box-sizing: border-box;',
-        '  transition: background 0.4s ease, border-color 0.4s ease;',
+        '  transition: background var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    box-shadow var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    border-color var(--pz-theme-dur) var(--pz-theme-ease);',
         '}',
 
         '.pz-cb::before {',
@@ -90,75 +94,7 @@
         '  pointer-events: none;',
         '  border-radius: 28px 28px 0 0;',
         '  z-index: 1;',
-        '}',
-
-        /* Rain layer — sits above the glass tint, below the content */
-        '.pz-cb-rain {',
-        '  position: absolute;',
-        '  inset: 0;',
-        '  overflow: hidden;',
-        '  pointer-events: none;',
-        '  border-radius: 28px;',
-        '  z-index: 0;',
-        '  mix-blend-mode: normal;',
-        '}',
-        '.pz-drop {',
-        '  position: absolute;',
-        '  top: -40px;',
-        '  border-radius: 50%;',
-        '  will-change: transform, opacity;',
-        '  animation-name: pzDropFall;',
-        '  animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);',
-        '  animation-iteration-count: infinite;',
-        '}',
-        /* Each drop = highlight (top-left specular) + body shading + refraction rim, layered via box-shadow */
-        '.pz-drop::before {',
-        '  content: "";',
-        '  position: absolute;',
-        '  inset: 0;',
-        '  border-radius: 50%;',
-        '  background:',
-        '    radial-gradient(circle at 30% 22%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.35) 14%, rgba(255,255,255,0) 30%),',
-        '    radial-gradient(circle at 68% 78%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 24%),',
-        '    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.06) 40%, rgba(0,0,0,0.18) 78%, rgba(0,0,0,0.35) 100%);',
-        '  box-shadow:',
-        '    inset 0 1px 1px rgba(255,255,255,0.6),',
-        '    inset 0 -2px 3px rgba(0,0,0,0.25);',
-        '}',
-        /* Falling trail / smear behind the drop */
-        '.pz-drop::after {',
-        '  content: "";',
-        '  position: absolute;',
-        '  left: 50%;',
-        '  bottom: 100%;',
-        '  width: 34%;',
-        '  height: 46px;',
-        '  transform: translateX(-50%);',
-        '  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.16) 60%, rgba(255,255,255,0.32) 100%);',
-        '  border-radius: 50% 50% 40% 40% / 60% 60% 40% 40%;',
-        '  filter: blur(0.4px);',
-        '}',
-        '@keyframes pzDropFall {',
-        '  0% { transform: translate3d(0, -10%, 0) scale(var(--pz-drop-scale, 1)); opacity: 0; }',
-        '  8% { opacity: var(--pz-drop-op, 0.55); }',
-        '  78% { opacity: var(--pz-drop-op, 0.55); }',
-        '  92% { opacity: 0; }',
-        '  100% { transform: translate3d(var(--pz-drop-drift, 6px), 340%, 0) scale(var(--pz-drop-scale, 1)); opacity: 0; }',
-        '}',
-        /* Occasional small satellite droplets clinging near a big drop, for realism */
-        '.pz-drop-sm {',
-        '  position: absolute;',
-        '  border-radius: 50%;',
-        '  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.15) 30%, rgba(255,255,255,0) 55%), rgba(255,255,255,0.05);',
-        '  box-shadow: inset 0 1px 1px rgba(255,255,255,0.5), inset 0 -1px 2px rgba(0,0,0,0.2);',
-        '  will-change: transform, opacity;',
-        '  animation-name: pzDropFall;',
-        '  animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);',
-        '  animation-iteration-count: infinite;',
-        '}',
-
-        '@media (prefers-reduced-motion: reduce) {',
-        '  .pz-cb-rain { display: none; }',
+        '  transition: background var(--pz-theme-dur) var(--pz-theme-ease);',
         '}',
 
         '.pz-cb-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; position: relative; z-index: 2; }',
@@ -169,16 +105,18 @@
         '  border: 1px solid var(--pz-icon-border);',
         '  display: flex; align-items: center; justify-content: center; flex-shrink: 0;',
         '  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 8px 16px rgba(0, 0, 0, 0.15);',
-        '  transition: background 0.4s ease, border-color 0.4s ease;',
+        '  transition: background var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    border-color var(--pz-theme-dur) var(--pz-theme-ease);',
         '}',
-        '.pz-cb-icon svg { width: 22px; height: 22px; fill: var(--pz-text-primary); filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15)); transition: fill 0.4s ease; }',
+        '.pz-cb-icon svg { width: 22px; height: 22px; fill: var(--pz-text-primary); filter: drop-shadow(0 2px 4px rgba(0,0,0,0.15)); transition: fill var(--pz-theme-dur) var(--pz-theme-ease); }',
 
         '.pz-cb-title {',
         '  font-family: "Georgia", "Times New Roman", Times, serif;',
         '  font-size: 20px; font-weight: 500; color: var(--pz-text-primary);',
         '  margin: 0; letter-spacing: -0.3px; text-shadow: var(--pz-text-shadow-strong);',
         '  line-height: 1.25; text-wrap: balance;',
-        '  transition: color 0.4s ease, text-shadow 0.4s ease;',
+        '  transition: color var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    text-shadow var(--pz-theme-dur) var(--pz-theme-ease);',
         '}',
 
         '.pz-cb-badge {',
@@ -187,7 +125,7 @@
         '  font-size: 11px; font-weight: 600; color: var(--pz-text-secondary);',
         '  letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 14px;',
         '  position: relative; z-index: 2;',
-        '  transition: color 0.4s ease;',
+        '  transition: color var(--pz-theme-dur) var(--pz-theme-ease);',
         '}',
         '.pz-cb-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: #30d158; flex-shrink: 0; box-shadow: 0 0 10px #30d158; }',
 
@@ -197,9 +135,10 @@
         '  font-weight: 400; position: relative; z-index: 2;',
         '  -webkit-font-smoothing: antialiased;',
         '  text-shadow: var(--pz-text-shadow-soft);',
-        '  transition: color 0.4s ease, text-shadow 0.4s ease;',
+        '  transition: color var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    text-shadow var(--pz-theme-dur) var(--pz-theme-ease);',
         '}',
-        '.pz-cb-body a { color: var(--pz-link); text-decoration: none; font-weight: 500; transition: all 0.2s; border-bottom: 1px solid rgba(100, 210, 255, 0.4); }',
+        '.pz-cb-body a { color: var(--pz-link); text-decoration: none; font-weight: 500; transition: color var(--pz-theme-dur) var(--pz-theme-ease), opacity 0.2s, border-color 0.2s; border-bottom: 1px solid rgba(100, 210, 255, 0.4); }',
         '.pz-cb-body a:hover { opacity: 0.9; border-bottom-color: var(--pz-link); text-shadow: 0 0 8px rgba(100, 210, 255, 0.6); }',
 
         '.pz-cb-btns { display: flex; gap: 10px; position: relative; z-index: 2; }',
@@ -208,7 +147,11 @@
         '  flex: 1; padding: 12px 18px; border-radius: 16px; font-size: 14px; font-weight: 600;',
         '  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;',
         '  cursor: pointer; border: 1px solid transparent;',
-        '  transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);',
+        '  transition: background var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    border-color var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    color var(--pz-theme-dur) var(--pz-theme-ease), ',
+        '    box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), ',
+        '    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);',
         '  letter-spacing: -0.1px; line-height: 1.2; text-align: center;',
         '  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);',
         '  user-select: none; -webkit-user-select: none;',
@@ -235,7 +178,6 @@
         '  border: 1px solid var(--pz-btn-sec-border);',
         '  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.15);',
         '  text-shadow: var(--pz-text-shadow-soft);',
-        '  transition: background 0.4s ease, border-color 0.4s ease, color 0.4s ease;',
         '}',
         '.pz-cb-btn-ess:hover {',
         '  background: rgba(255, 255, 255, 0.12);',
@@ -264,7 +206,6 @@
     var panel = document.createElement('div');
     panel.className = 'pz-cb';
     panel.innerHTML = [
-        '<div class="pz-cb-rain" id="pzCbRain" aria-hidden="true"></div>',
         '<div class="pz-cb-head">',
         '<div class="pz-cb-icon" aria-hidden="true">',
         '<svg viewBox="0 0 24 24"><path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M10.5,5.5A1.5,1.5 0 0,1 12,7A1.5,1.5 0 0,1 10.5,8.5A1.5,1.5 0 0,1 9,7A1.5,1.5 0 0,1 10.5,5.5M7.5,10A1.5,1.5 0 0,1 9,11.5A1.5,1.5 0 0,1 7.5,13A1.5,1.5 0 0,1 6,11.5A1.5,1.5 0 0,1 7.5,10M15,11A1.5,1.5 0 0,1 16.5,12.5A1.5,1.5 0 0,1 15,14A1.5,1.5 0 0,1 13.5,12.5A1.5,1.5 0 0,1 15,11M11,15A1.5,1.5 0 0,1 12.5,16.5A1.5,1.5 0 0,1 11,18A1.5,1.5 0 0,1 9.5,16.5A1.5,1.5 0 0,1 11,15Z"/></svg>',
@@ -287,64 +228,6 @@
 
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
-
-    /* ---------- Rain generation ---------- */
-    (function buildRain() {
-        var rainLayer = document.getElementById('pzCbRain');
-        if (!rainLayer) return;
-
-        var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduceMotion) return;
-
-        var bigDropCount = 14;
-        var smallDropCount = 10;
-        var frag = document.createDocumentFragment();
-
-        function rand(min, max) { return Math.random() * (max - min) + min; }
-
-        for (var i = 0; i < bigDropCount; i++) {
-            var d = document.createElement('div');
-            d.className = 'pz-drop';
-            var size = rand(5, 13);
-            var left = rand(0, 100);
-            var duration = rand(2.6, 5.5);
-            var delay = rand(-5, 2);
-            var drift = rand(-14, 14);
-            var op = rand(0.35, 0.7);
-
-            d.style.width = size + 'px';
-            d.style.height = (size * rand(1.15, 1.4)) + 'px';
-            d.style.left = left + '%';
-            d.style.animationDuration = duration + 's';
-            d.style.animationDelay = delay + 's';
-            d.style.setProperty('--pz-drop-drift', drift + 'px');
-            d.style.setProperty('--pz-drop-op', op);
-            d.style.setProperty('--pz-drop-scale', rand(0.85, 1.15));
-            frag.appendChild(d);
-        }
-
-        for (var j = 0; j < smallDropCount; j++) {
-            var s = document.createElement('div');
-            s.className = 'pz-drop-sm';
-            var ssize = rand(2, 4.5);
-            var sleft = rand(0, 100);
-            var sduration = rand(1.8, 3.6);
-            var sdelay = rand(-4, 2);
-            var sdrift = rand(-8, 8);
-            var sop = rand(0.25, 0.5);
-
-            s.style.width = ssize + 'px';
-            s.style.height = ssize + 'px';
-            s.style.left = sleft + '%';
-            s.style.animationDuration = sduration + 's';
-            s.style.animationDelay = sdelay + 's';
-            s.style.setProperty('--pz-drop-drift', sdrift + 'px');
-            s.style.setProperty('--pz-drop-op', sop);
-            frag.appendChild(s);
-        }
-
-        rainLayer.appendChild(frag);
-    })();
 
     /* ---------- Adaptive text color based on background luminance ---------- */
     (function adaptTextColor() {
