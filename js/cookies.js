@@ -203,3 +203,4 @@
         if (btn) btn.focus();
     }, 300);
 })();
+<script src="https://cdn.photozonegraphy.com/js/analytics.js" defer></script>
