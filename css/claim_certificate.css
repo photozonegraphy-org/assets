@@ -790,6 +790,11 @@ input:focus-visible {
     .stat-pills { grid-template-columns: 1fr; }
 }
 
+/* ============================================================
+   My Certificates — matches the same Apple-liquid-glass system
+   as .form-card / .btn-primary / .btn-ghost elsewhere on this page
+   ============================================================ */
+
 .my-certs-card {
     position: relative;
     background: var(--glass-strong);
@@ -797,42 +802,246 @@ input:focus-visible {
     border-radius: var(--r-md);
     padding: 26px 26px 22px;
     max-width: 430px;
+    width: 100%;
     margin-bottom: 22px;
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
-    box-shadow: 0 1px 0 rgba(255,255,255,0.9) inset, 0 20px 40px -16px rgba(31,38,68,0.18);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 20px 40px -16px rgba(31, 38, 68, 0.18);
+    box-sizing: border-box;
 }
-.my-certs-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.my-certs-grid { display: flex; flex-direction: column; gap: 14px; }
 
+.my-certs-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 40%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+}
+
+.my-certs-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.my-certs-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* --- Individual certificate card ---
+   min-width:0 on every flex child in this chain is what actually fixes
+   the blowout: without it, a flex item's automatic minimum size is its
+   CONTENT size, so a long event name or ID can force the row wider than
+   its container and drag the whole card (and the fixed-size image) with
+   it. This is the #1 cause of "image looks huge / layout falls apart"
+   in flex rows with text + media side by side. */
 .my-cert-card {
-    display: flex; gap: 12px; border: 1px solid rgba(0,0,0,0.08);
-    border-radius: var(--r-sm); padding: 12px; background: rgba(255,255,255,0.5);
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    border-radius: var(--r-sm);
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(10px);
+    transition: transform .2s cubic-bezier(.2, .8, .3, 1), box-shadow .2s, border-color .2s;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
 }
+
+.my-cert-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(31, 38, 68, 0.08);
+    border-color: rgba(0, 113, 227, 0.2);
+}
+
+/* Fixed-size thumbnail — flex-shrink:0 AND flex-grow:0 AND an explicit
+   flex-basis lock its box size regardless of what its sibling does. */
 .my-cert-img-wrap {
-    width: 84px; height: 60px; flex-shrink: 0; border-radius: 8px; overflow: hidden;
-    background: rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: center;
+    flex: 0 0 88px;
+    width: 88px;
+    height: 64px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
 }
-.my-cert-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
-.my-cert-img-wrap.img-failed::after { content: 'No preview'; font-size: 10px; color: var(--ink-faint); }
-.my-cert-img-wrap.img-failed img { display: none; }
 
-.my-cert-body { flex: 1; min-width: 0; }
-.my-cert-type { font-size: 12px; font-weight: 700; color: var(--blue-deep); text-transform: uppercase; letter-spacing: .03em; }
-.my-cert-event { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 2px 0 4px; }
-.my-cert-meta { display: flex; gap: 10px; font-size: 11.5px; color: var(--ink-faint); margin-bottom: 8px; flex-wrap: wrap; }
-.my-cert-id { font-family: monospace; }
-.my-cert-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.my-cert-actions .btn-dl { width: auto; padding: 8px 14px; font-size: 12.5px; margin-top: 0; }
-.my-cert-actions .btn-ghost { width: auto; padding: 8px 14px; font-size: 12.5px; margin-top: 0; text-decoration: none; }
+.my-cert-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
 
-.my-certs-loadmore { text-align: center; margin-top: 6px; }
-.my-certs-loadmore .btn-ghost { width: auto; padding: 8px 18px; }
+.my-cert-img-wrap.img-failed {
+    position: relative;
+}
 
-.my-certs-fallback-note { font-size: 11.5px; color: var(--ink-faint); margin-top: 14px; text-align: center; }
+.my-cert-img-wrap.img-failed::after {
+    content: 'No preview';
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--ink-faint);
+    text-align: center;
+    padding: 0 6px;
+}
+
+.my-cert-img-wrap.img-failed img {
+    display: none;
+}
+
+/* The text column MUST be allowed to shrink — this is the other half
+   of the min-width:0 fix, paired with flex:1 so it fills remaining
+   space instead of pushing past it. */
+.my-cert-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.my-cert-type {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--blue-deep);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.my-cert-event {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    margin: 3px 0 6px;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.my-cert-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--ink-faint);
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.my-cert-id {
+    font-family: 'SF Mono', 'Menlo', monospace;
+    background: rgba(0, 0, 0, 0.05);
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.my-cert-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Compact variants of the SAME buttons used elsewhere on this page —
+   reusing .btn-dl / .btn-ghost's gradient + shadow language instead of
+   inventing flatter one-off styles, so it visually matches. */
+.my-cert-actions .btn-dl {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 108px;
+    padding: 9px 14px;
+    font-size: 12px;
+    margin-top: 0;
+    border-radius: 10px;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, 0.15) inset;
+}
+
+.my-cert-actions .btn-dl svg {
+    width: 13px;
+    height: 13px;
+}
+
+.my-cert-actions .btn-dl:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.my-cert-actions a.btn-ghost {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 90px;
+    padding: 9px 14px;
+    font-size: 12px;
+    margin-top: 0;
+    border-radius: 10px;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+.my-certs-loadmore {
+    text-align: center;
+    margin-top: 14px;
+}
+
+.my-certs-loadmore .btn-ghost {
+    width: auto;
+    display: inline-flex;
+    padding: 9px 22px;
+    margin-top: 0;
+}
+
+.my-certs-fallback-note {
+    font-size: 11.5px;
+    color: var(--ink-faint);
+    line-height: 1.5;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+    text-align: center;
+}
 
 @media (max-width: 640px) {
-    .my-certs-card { max-width: 100%; padding: 20px 18px 16px; }
-    .my-cert-card { flex-direction: column; }
-    .my-cert-img-wrap { width: 100%; height: 140px; }
+    .my-certs-card {
+        max-width: 100%;
+        padding: 20px 18px 16px;
+        border-radius: 22px;
+    }
+
+    /* Stack image above text on narrow screens instead of shrinking the
+       row further — this is what actually keeps small phones clean. */
+    .my-cert-card {
+        flex-direction: column;
+    }
+
+    .my-cert-img-wrap {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 150px;
+    }
+
+    .my-cert-actions .btn-dl,
+    .my-cert-actions a.btn-ghost {
+        min-width: 0;
+        flex: 1 1 0;
+    }
 }
