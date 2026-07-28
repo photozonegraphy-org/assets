@@ -59,78 +59,61 @@ img { max-width: 100%; display: block; }
     display: block;
 }
 
-/* ══════════ ABOUT — portrait left, name/meta/article right (desktop); stacked & centered on mobile ══════════
-   Structure mirrors the juror page's .about/.port-wrap/.bio-wrap pattern:
-   a fixed-width real portrait column on the left, with a flexible content
-   column on the right that holds the name, title, subtitle, caption, and
-   the full article — all in one continuous reading column. ══════════ */
-.about {
-    max-width: 1100px;
+/* ══════════ PHOTOGRAPHER BLOCK ══════════ */
+.photog {
+    max-width: var(--pzg-max);
     margin: 0 auto;
     padding: 44px 24px 8px;
     display: flex;
-    align-items: flex-start;
-    gap: 48px;
+    align-items: center;
+    gap: 22px;
     flex-wrap: wrap;
 }
 
-.port-wrap {
-    flex: 0 0 300px;
-    max-width: 320px;
-    width: 100%;
-}
-
-.portrait {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 3 / 4;
+.photog-pfp {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
     object-fit: cover;
-    border-radius: 14px;
-    box-shadow: 0 10px 32px rgba(26, 20, 16, 0.14);
-    border: 1px solid var(--pzg-border);
-    display: block;
-    transition: transform 0.35s ease, box-shadow 0.35s ease;
+    border: 3px solid var(--pzg-white);
+    box-shadow: 0 4px 16px rgba(26, 20, 16, 0.12);
+    flex-shrink: 0;
 }
 
-.portrait:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 16px 40px rgba(26, 20, 16, 0.18);
+.photog-info {
+    flex: 1;
+    min-width: 200px;
 }
 
-.bio-wrap {
-    flex: 1 1 320px;
-    min-width: 0;
-}
-
-.bio-name {
+.photog-name {
     font-family: 'Cormorant Garamond', Georgia, serif;
     font-size: clamp(1.9rem, 4vw, 2.7rem);
     font-weight: 600;
     color: var(--pzg-ink);
-    margin: 0 0 6px;
+    margin: 0 0 4px;
     line-height: 1.15;
 }
 
-.bio-title {
+.photog-title {
     font-size: 0.85rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--pzg-gold);
-    margin: 0 0 4px;
+    margin: 0 0 3px;
 }
 
-.bio-subtitle {
-    font-size: 1.05rem;
+.photog-subtitle {
+    font-size: 1rem;
     color: var(--pzg-ink-soft);
-    margin: 0 0 4px;
+    margin: 0 0 3px;
     font-style: italic;
 }
 
-.bio-caption {
+.photog-caption {
     font-size: 0.85rem;
     color: var(--pzg-ink-mute);
-    margin: 0 0 22px;
+    margin: 4px 0 0;
 }
 
 /* ══════════ SECTION HEADER pattern (reused by full-img, videos, qna, custom sections) ══════════ */
@@ -168,13 +151,18 @@ img { max-width: 100%; display: block; }
     border-radius: 2px;
 }
 
-/* ══════════ ARTICLE — one continuous piece, Times New Roman — flows inside .bio-wrap ══════════ */
+/* ══════════ ARTICLE — one continuous piece, Times New Roman ══════════ */
+.article-sec {
+    max-width: var(--pzg-max);
+    margin: 0 auto;
+    padding: 36px 24px 8px;
+}
+
 .article-body {
     font-family: 'Times New Roman', Times, serif;
-    font-size: 1.1rem;
+    font-size: 1.15rem;
     line-height: 1.85;
     color: var(--pzg-ink2);
-    margin-top: 6px;
 }
 
 .article-body p { margin: 0 0 1.2em; }
@@ -612,18 +600,12 @@ img { max-width: 100%; display: block; }
 @media (max-width: 640px) {
     .hero { max-height: 46vh; }
     .hero-img { max-height: 46vh; }
-    .about { flex-direction: column; align-items: center; text-align: center; gap: 22px; padding: 32px 18px 4px; }
-    .port-wrap { max-width: 200px; margin: 0 auto; }
-    .bio-wrap { text-align: left; width: 100%; }
-    .full-img-sec, .socials-sec, .talks-sec, .faq-sec,
+    .photog { padding: 32px 18px 4px; gap: 16px; }
+    .photog-pfp { width: 68px; height: 68px; }
+    .article-sec, .full-img-sec, .socials-sec, .talks-sec, .faq-sec,
     .custom-text-sec, .custom-image-sec, .custom-quote-sec { padding-left: 18px; padding-right: 18px; }
     .sec-hd { padding-left: 18px; padding-right: 18px; }
-    .article-body { font-size: 1.02rem; }
+    .article-body { font-size: 1.05rem; }
     .talks-grid { grid-template-columns: 1fr; }
     #btt { bottom: 16px; right: 16px; width: 40px; height: 40px; }
-}
-
-@media (max-width: 480px) {
-    .port-wrap { max-width: 160px; }
-    .bio-name { font-size: 1.6rem; }
 }
