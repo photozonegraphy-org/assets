@@ -789,3 +789,50 @@ input:focus-visible {
 @media (max-width: 400px) {
     .stat-pills { grid-template-columns: 1fr; }
 }
+
+.my-certs-card {
+    position: relative;
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-md);
+    padding: 26px 26px 22px;
+    max-width: 430px;
+    margin-bottom: 22px;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.9) inset, 0 20px 40px -16px rgba(31,38,68,0.18);
+}
+.my-certs-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.my-certs-grid { display: flex; flex-direction: column; gap: 14px; }
+
+.my-cert-card {
+    display: flex; gap: 12px; border: 1px solid rgba(0,0,0,0.08);
+    border-radius: var(--r-sm); padding: 12px; background: rgba(255,255,255,0.5);
+}
+.my-cert-img-wrap {
+    width: 84px; height: 60px; flex-shrink: 0; border-radius: 8px; overflow: hidden;
+    background: rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: center;
+}
+.my-cert-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
+.my-cert-img-wrap.img-failed::after { content: 'No preview'; font-size: 10px; color: var(--ink-faint); }
+.my-cert-img-wrap.img-failed img { display: none; }
+
+.my-cert-body { flex: 1; min-width: 0; }
+.my-cert-type { font-size: 12px; font-weight: 700; color: var(--blue-deep); text-transform: uppercase; letter-spacing: .03em; }
+.my-cert-event { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 2px 0 4px; }
+.my-cert-meta { display: flex; gap: 10px; font-size: 11.5px; color: var(--ink-faint); margin-bottom: 8px; flex-wrap: wrap; }
+.my-cert-id { font-family: monospace; }
+.my-cert-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.my-cert-actions .btn-dl { width: auto; padding: 8px 14px; font-size: 12.5px; margin-top: 0; }
+.my-cert-actions .btn-ghost { width: auto; padding: 8px 14px; font-size: 12.5px; margin-top: 0; text-decoration: none; }
+
+.my-certs-loadmore { text-align: center; margin-top: 6px; }
+.my-certs-loadmore .btn-ghost { width: auto; padding: 8px 18px; }
+
+.my-certs-fallback-note { font-size: 11.5px; color: var(--ink-faint); margin-top: 14px; text-align: center; }
+
+@media (max-width: 640px) {
+    .my-certs-card { max-width: 100%; padding: 20px 18px 16px; }
+    .my-cert-card { flex-direction: column; }
+    .my-cert-img-wrap { width: 100%; height: 140px; }
+}
