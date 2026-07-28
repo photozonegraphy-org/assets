@@ -1,0 +1,118 @@
+/* ============================================================
+   blogs_listing.css — PhotoZone Graphy Featured Winners listing
+   Used by: /blogs  (blogs.php, no path segments)
+   Host: cdn.photozonegraphy.com/css/blogs_listing.css
+   ============================================================ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+    --pzg-ink: #1a1410;
+    --pzg-ink-soft: #6b5d50;
+    --pzg-cream: #f5f0e8;
+    --pzg-cream-lt: #fdf9f3;
+    --pzg-gold: #c8923a;
+    --pzg-gold-lt: #e0aa55;
+    --pzg-border: rgba(200, 146, 58, 0.18);
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--pzg-cream);
+    color: var(--pzg-ink);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+body {
+    padding: 56px 20px 80px;
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+h1 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    font-weight: 600;
+    text-align: center;
+    color: var(--pzg-ink);
+    margin: 0 0 10px;
+    letter-spacing: 0.01em;
+}
+
+.sub {
+    text-align: center;
+    font-size: 0.95rem;
+    color: var(--pzg-ink-soft);
+    margin: 0 0 48px;
+    letter-spacing: 0.02em;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 28px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--pzg-border);
+    box-shadow: 0 2px 8px rgba(26, 20, 16, 0.06);
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(26, 20, 16, 0.14);
+}
+
+.card img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    display: block;
+    background: var(--pzg-cream-lt);
+}
+
+.cb {
+    padding: 16px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cn {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--pzg-ink);
+    line-height: 1.25;
+}
+
+.ct {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--pzg-gold);
+}
+
+.cc {
+    font-size: 0.82rem;
+    color: var(--pzg-ink-soft);
+    margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+    body { padding: 36px 14px 60px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+    .cb { padding: 12px 14px 16px; }
+    .cn { font-size: 1.05rem; }
+}
