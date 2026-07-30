@@ -1,73 +1,99 @@
 /*!
- * Chat Widget — Floating AI Assistant
- * Self-contained stylesheet. Safe to include on any page.
- * All customizable tokens live in :root / [data-theme] below.
+ * PhotoZone Graphy — AI Assistant Widget Stylesheet
+ * Self-contained. Safe to include on any page. No external fonts/libs.
+ * All customizable tokens live in :root / [data-caw-theme] below.
  * -------------------------------------------------------------
  */
 
 /* ==========================================================
-   1. THEME TOKENS — override these to reskin the widget
+   1. THEME TOKENS
    ========================================================== */
 :root {
   --caw-accent-1: #6d5bff;
   --caw-accent-2: #00d4c8;
   --caw-accent-grad: linear-gradient(135deg, var(--caw-accent-1) 0%, var(--caw-accent-2) 100%);
+  --caw-accent-grad-soft: linear-gradient(135deg, rgba(109,91,255,0.9) 0%, rgba(0,212,200,0.9) 100%);
 
+  --caw-radius-xl: 26px;
   --caw-radius-lg: 22px;
   --caw-radius-md: 16px;
   --caw-radius-sm: 10px;
   --caw-radius-pill: 999px;
 
-  --caw-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --caw-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  --caw-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --caw-font-mono: "SF Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
-  --caw-launcher-size: 60px;
-  --caw-panel-width: 380px;
-  --caw-panel-height: 620px;
+  --caw-launcher-size: 62px;
+  --caw-panel-width: 392px;
+  --caw-panel-height: 640px;
 
-  --caw-transition-fast: 160ms cubic-bezier(.4,0,.2,1);
-  --caw-transition-med: 260ms cubic-bezier(.4,0,.2,1);
-  --caw-transition-spring: 420ms cubic-bezier(.34,1.56,.64,1);
+  --caw-ease-out: cubic-bezier(.16,1,.3,1);
+  --caw-ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --caw-t-fast: 150ms cubic-bezier(.4,0,.2,1);
+  --caw-t-med: 240ms cubic-bezier(.4,0,.2,1);
+  --caw-t-liquid: 520ms var(--caw-ease-out);
+  --caw-t-spring: 460ms var(--caw-ease-spring);
 
   --caw-z: 2147483000;
 
-  /* Light theme surface colors */
-  --caw-bg: rgba(255, 255, 255, 0.72);
+  /* Light theme surface */
+  --caw-glass-tint: 255, 255, 255;
+  --caw-glass-alpha-1: 0.6;
+  --caw-glass-alpha-2: 0.4;
   --caw-bg-solid: #ffffff;
-  --caw-header-bg: rgba(255, 255, 255, 0.55);
-  --caw-border: rgba(15, 15, 20, 0.08);
-  --caw-text: #16161d;
-  --caw-text-muted: #6b6b78;
-  --caw-bubble-ai-bg: rgba(255, 255, 255, 0.85);
-  --caw-bubble-ai-text: #16161d;
+  --caw-header-bg: rgba(255, 255, 255, 0.5);
+  --caw-border: rgba(15, 15, 25, 0.09);
+  --caw-border-strong: rgba(15, 15, 25, 0.14);
+  --caw-text: #15151d;
+  --caw-text-muted: #6b6b7a;
+  --caw-bubble-ai-bg: rgba(255, 255, 255, 0.82);
+  --caw-bubble-ai-text: #15151d;
   --caw-bubble-user-bg: var(--caw-accent-grad);
   --caw-bubble-user-text: #ffffff;
-  --caw-input-bg: rgba(255, 255, 255, 0.65);
-  --caw-shadow: 0 20px 60px -12px rgba(20, 20, 40, 0.28), 0 4px 16px -4px rgba(20,20,40,0.12);
-  --caw-code-bg: rgba(15, 15, 25, 0.06);
+  --caw-input-bg: rgba(255, 255, 255, 0.6);
+  --caw-shadow-ambient: 0 24px 70px -16px rgba(30, 24, 70, 0.30), 0 6px 20px -6px rgba(30,24,70,0.14);
+  --caw-shadow-launcher: 0 12px 34px -8px rgba(109, 91, 255, 0.5), 0 3px 10px rgba(20,16,50,0.16);
+  --caw-code-bg: rgba(15, 15, 25, 0.055);
   --caw-code-text: #1f1f2b;
-  --caw-scrollbar: rgba(0,0,0,0.18);
-  --caw-backdrop-blur: 18px;
+  --caw-scrollbar: rgba(0,0,0,0.2);
+  --caw-backdrop-blur: 26px;
+  --caw-specular: rgba(255,255,255,0.65);
+  --caw-inner-glow: rgba(255,255,255,0.5);
+  --caw-particle-rgb: 90, 76, 200;
 }
 
 [data-caw-theme="dark"] {
-  --caw-bg: rgba(24, 24, 32, 0.72);
+  --caw-glass-tint: 26, 26, 36;
+  --caw-glass-alpha-1: 0.62;
+  --caw-glass-alpha-2: 0.42;
   --caw-bg-solid: #17171f;
-  --caw-header-bg: rgba(28, 28, 38, 0.6);
-  --caw-border: rgba(255, 255, 255, 0.09);
-  --caw-text: #f2f2f6;
-  --caw-text-muted: #9a9aab;
-  --caw-bubble-ai-bg: rgba(255, 255, 255, 0.06);
-  --caw-bubble-ai-text: #f2f2f6;
+  --caw-header-bg: rgba(22, 22, 30, 0.55);
+  --caw-border: rgba(255, 255, 255, 0.10);
+  --caw-border-strong: rgba(255, 255, 255, 0.16);
+  --caw-text: #f3f3f7;
+  --caw-text-muted: #9d9dad;
+  --caw-bubble-ai-bg: rgba(255, 255, 255, 0.07);
+  --caw-bubble-ai-text: #f3f3f7;
   --caw-bubble-user-bg: var(--caw-accent-grad);
   --caw-bubble-user-text: #ffffff;
-  --caw-input-bg: rgba(255, 255, 255, 0.05);
-  --caw-shadow: 0 24px 70px -14px rgba(0, 0, 0, 0.55), 0 4px 18px -4px rgba(0,0,0,0.35);
-  --caw-code-bg: rgba(0, 0, 0, 0.35);
-  --caw-code-text: #e8e8f0;
-  --caw-scrollbar: rgba(255,255,255,0.18);
-  --caw-backdrop-blur: 20px;
+  --caw-input-bg: rgba(255, 255, 255, 0.055);
+  --caw-shadow-ambient: 0 28px 80px -16px rgba(0, 0, 0, 0.6), 0 6px 20px -6px rgba(0,0,0,0.4);
+  --caw-shadow-launcher: 0 14px 38px -8px rgba(0,0,0,0.55), 0 3px 10px rgba(0,0,0,0.35);
+  --caw-code-bg: rgba(0, 0, 0, 0.38);
+  --caw-code-text: #e9e9f1;
+  --caw-scrollbar: rgba(255,255,255,0.2);
+  --caw-backdrop-blur: 30px;
+  --caw-specular: rgba(255,255,255,0.14);
+  --caw-inner-glow: rgba(255,255,255,0.08);
+  --caw-particle-rgb: 255, 255, 255;
 }
+
+/* Adaptive nudge: strengthen glass opacity when the host page behind the
+   widget reads as busy/bright, so bubbles stay legible without changing
+   the chosen light/dark palette itself. Progressive enhancement only —
+   see sampleHostLuminance() in the JS for how this attribute gets set. */
+#caw-root[data-caw-surface="on-light"] { --caw-glass-alpha-1: 0.78; --caw-glass-alpha-2: 0.58; }
+#caw-root[data-caw-surface="on-dark"] { --caw-glass-alpha-1: 0.7; --caw-glass-alpha-2: 0.48; }
 
 /* ==========================================================
    2. ROOT CONTAINER
@@ -98,96 +124,214 @@
   border-radius: 50%;
   border: none;
   cursor: pointer;
-  background: var(--caw-accent-grad);
-  box-shadow: 0 10px 30px -6px rgba(109, 91, 255, 0.55), 0 2px 8px rgba(0,0,0,0.15);
+  background: rgba(var(--caw-glass-tint), 0.5);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: var(--caw-shadow-launcher), inset 0 1px 1px var(--caw-specular);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform var(--caw-transition-med), box-shadow var(--caw-transition-med);
   padding: 0;
+  overflow: visible;
+  transform: translate3d(var(--caw-magnet-x, 0), var(--caw-magnet-y, 0), 0);
+  transition: transform var(--caw-t-fast), box-shadow var(--caw-t-med);
+  animation: caw-float 5.5s ease-in-out infinite;
+}
+
+/* Animated gradient border ring, drawn as a pseudo-element so the glass
+   center can stay translucent. */
+.caw-launcher::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  padding: 2px;
+  background: conic-gradient(from var(--caw-border-angle, 0deg), var(--caw-accent-1), var(--caw-accent-2), var(--caw-accent-1));
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: caw-border-spin 6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes caw-border-spin {
+  to { --caw-border-angle: 360deg; }
+}
+
+@property --caw-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes caw-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
 }
 
 .caw-launcher:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 14px 36px -6px rgba(109, 91, 255, 0.65), 0 4px 10px rgba(0,0,0,0.18);
+  box-shadow: var(--caw-shadow-launcher), inset 0 1px 1px var(--caw-specular), 0 0 0 6px rgba(109,91,255,0.08);
 }
 
-.caw-launcher:active {
-  transform: translateY(0) scale(0.97);
+.caw-launcher:active .caw-launcher-face {
+  transform: scale(0.94);
 }
 
 .caw-launcher:focus-visible {
   outline: 3px solid var(--caw-accent-2);
-  outline-offset: 3px;
+  outline-offset: 4px;
 }
 
-.caw-launcher svg {
-  width: 26px;
-  height: 26px;
-  color: #fff;
-  transition: transform var(--caw-transition-spring), opacity var(--caw-transition-fast);
-}
-
-.caw-launcher .caw-icon-close {
+/* Soft breathing glow behind the glass, independent of the hover shadow */
+.caw-launcher-glow {
   position: absolute;
-  opacity: 0;
-  transform: rotate(-90deg) scale(0.5);
+  inset: -10px;
+  border-radius: 50%;
+  background: var(--caw-accent-grad);
+  filter: blur(16px);
+  opacity: 0.35;
+  z-index: -1;
+  animation: caw-breathe 3.6s ease-in-out infinite;
+  pointer-events: none;
 }
 
-.caw-launcher .caw-icon-chat {
-  opacity: 1;
-  transform: rotate(0) scale(1);
+@keyframes caw-breathe {
+  0%, 100% { opacity: 0.28; transform: scale(0.96); }
+  50% { opacity: 0.48; transform: scale(1.05); }
 }
 
-#caw-root.caw-open .caw-launcher .caw-icon-chat {
-  opacity: 0;
-  transform: rotate(90deg) scale(0.5);
-}
-
-#caw-root.caw-open .caw-launcher .caw-icon-close {
-  opacity: 1;
-  transform: rotate(0) scale(1);
-}
-
-/* Pulse ring to draw attention (only while badge is active) */
-.caw-launcher .caw-pulse {
+/* Attention pulse ring — only while there's something to notice */
+.caw-launcher-ring {
   position: absolute;
   inset: 0;
   border-radius: 50%;
   background: var(--caw-accent-grad);
-  opacity: 0.55;
-  animation: caw-pulse-ring 2.4s ease-out infinite;
+  opacity: 0;
   pointer-events: none;
 }
 
-#caw-root.caw-open .caw-launcher .caw-pulse,
-#caw-root.caw-no-pulse .caw-launcher .caw-pulse {
-  display: none;
+#caw-root:not(.caw-open) .caw-launcher-ring {
+  animation: caw-pulse-ring 3.2s ease-out infinite;
 }
 
 @keyframes caw-pulse-ring {
-  0% { transform: scale(1); opacity: 0.45; }
-  100% { transform: scale(1.55); opacity: 0; }
+  0% { transform: scale(1); opacity: 0.4; }
+  70%, 100% { transform: scale(1.5); opacity: 0; }
+}
+
+.caw-launcher-face,
+.caw-launcher-close-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1px;
+  transition: opacity var(--caw-t-med) var(--caw-ease-out), transform var(--caw-t-spring);
+}
+
+.caw-launcher-logo-wrap {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.caw-launcher-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.25));
+}
+
+.caw-launcher-ai-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #fff;
+  opacity: 0.92;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.25);
+}
+
+.caw-launcher-close-face {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+  color: #fff;
+}
+
+.caw-launcher-close-face svg {
+  width: 24px;
+  height: 24px;
+}
+
+#caw-root.caw-open .caw-launcher-face {
+  opacity: 0;
+  transform: rotate(80deg) scale(0.4);
+}
+
+#caw-root.caw-open .caw-launcher-close-face {
+  opacity: 1;
+  transform: rotate(0) scale(1);
+}
+
+#caw-root.caw-open .caw-launcher {
+  animation: none;
+}
+
+/* Ripple click feedback */
+.caw-launcher-face::after,
+.caw-launcher-close-face::after { content: none; }
+
+.caw-launcher.caw-rippling::after {
+  content: "";
+  position: absolute;
+  left: var(--caw-ripple-x, 50%);
+  top: var(--caw-ripple-y, 50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.55);
+  transform: translate(-50%, -50%) scale(0);
+  animation: caw-ripple 560ms var(--caw-ease-out);
+  pointer-events: none;
+}
+
+@keyframes caw-ripple {
+  to { transform: translate(-50%, -50%) scale(9); opacity: 0; }
+}
+
+/* Notification bounce when a badge is freshly set */
+@keyframes caw-launcher-bounce {
+  0%, 100% { transform: translate3d(var(--caw-magnet-x,0), var(--caw-magnet-y,0), 0); }
+  30% { transform: translate3d(var(--caw-magnet-x,0), calc(var(--caw-magnet-y,0) - 9px), 0); }
+  50% { transform: translate3d(var(--caw-magnet-x,0), 0, 0); }
+  65% { transform: translate3d(var(--caw-magnet-x,0), -4px, 0); }
+}
+
+.caw-launcher.caw-launcher-bounce {
+  animation: caw-launcher-bounce 640ms var(--caw-ease-spring);
 }
 
 /* Notification badge */
 .caw-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 20px;
-  height: 20px;
+  top: -3px;
+  right: -3px;
+  min-width: 21px;
+  height: 21px;
   padding: 0 5px;
   border-radius: var(--caw-radius-pill);
-  background: #ff4d4f;
+  background: linear-gradient(135deg, #ff5b6e, #ff3b4e);
   color: #fff;
   font-size: 11px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 21px;
   text-align: center;
-  box-shadow: 0 0 0 2.5px var(--caw-bg-solid);
+  box-shadow: 0 0 0 2.5px var(--caw-bg-solid), 0 3px 8px rgba(255,59,78,0.45);
   transform: scale(1);
-  transition: transform var(--caw-transition-spring);
+  transition: transform var(--caw-t-spring);
 }
 
 .caw-badge.caw-badge-hidden {
@@ -195,45 +339,93 @@
 }
 
 /* ==========================================================
-   4. CHAT PANEL
+   4. CHAT PANEL — Liquid Glass expand
    ========================================================== */
 .caw-panel {
   position: absolute;
-  bottom: calc(var(--caw-launcher-size) + 16px);
+  bottom: calc(var(--caw-launcher-size) + 18px);
   right: 0;
   width: var(--caw-panel-width);
   height: var(--caw-panel-height);
   max-height: min(var(--caw-panel-height), 78vh);
   display: flex;
   flex-direction: column;
-  background: var(--caw-bg);
-  backdrop-filter: blur(var(--caw-backdrop-blur)) saturate(160%);
-  -webkit-backdrop-filter: blur(var(--caw-backdrop-blur)) saturate(160%);
+  background: linear-gradient(180deg, rgba(var(--caw-glass-tint), var(--caw-glass-alpha-1)) 0%, rgba(var(--caw-glass-tint), var(--caw-glass-alpha-2)) 100%);
+  backdrop-filter: blur(var(--caw-backdrop-blur)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--caw-backdrop-blur)) saturate(170%);
   border: 1px solid var(--caw-border);
-  border-radius: var(--caw-radius-lg);
-  box-shadow: var(--caw-shadow);
+  border-radius: var(--caw-radius-xl);
+  box-shadow:
+    var(--caw-shadow-ambient),
+    inset 0 1px 0 var(--caw-specular),
+    inset 0 0 40px var(--caw-inner-glow);
   overflow: hidden;
   transform-origin: bottom right;
-  transform: translateY(16px) scale(0.92);
+  transform: translate3d(0, 24px, 0) scale(0.85);
   opacity: 0;
+  filter: blur(6px);
   pointer-events: none;
-  transition: transform var(--caw-transition-spring), opacity var(--caw-transition-med);
+  transition:
+    transform var(--caw-t-liquid),
+    opacity 320ms var(--caw-ease-out),
+    filter 320ms var(--caw-ease-out);
+  will-change: transform, opacity, filter;
 }
 
 #caw-root.caw-open .caw-panel {
-  transform: translateY(0) scale(1);
+  transform: translate3d(0, 0, 0) scale(1);
   opacity: 1;
+  filter: blur(0);
   pointer-events: auto;
 }
 
-/* Minimized state: collapse panel to just the header */
+/* Ambient particle canvas + soft top glow layer sit behind all content */
+.caw-panel-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.caw-panel-bg::before {
+  content: "";
+  position: absolute;
+  top: -30%;
+  left: 50%;
+  width: 140%;
+  height: 60%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(109,91,255,0.16), transparent 70%);
+  opacity: 0.7;
+}
+
+.caw-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.caw-header,
+.caw-offline-banner,
+.caw-body,
+.caw-footer,
+.caw-scroll-latest {
+  position: relative;
+  z-index: 1;
+}
+
+/* Minimized state: collapse panel to just the header, still liquid */
 .caw-panel.caw-minimized {
   height: auto;
   max-height: none;
 }
 
 .caw-panel.caw-minimized .caw-body,
-.caw-panel.caw-minimized .caw-footer {
+.caw-panel.caw-minimized .caw-footer,
+.caw-panel.caw-minimized .caw-offline-banner,
+.caw-panel.caw-minimized .caw-scroll-latest {
   display: none;
 }
 
@@ -244,7 +436,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 14px 14px 16px;
+  padding: 14px 12px 14px 16px;
   background: var(--caw-header-bg);
   border-bottom: 1px solid var(--caw-border);
   flex-shrink: 0;
@@ -252,21 +444,23 @@
 }
 
 .caw-header-avatar {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: var(--caw-accent-grad);
+  background: rgba(var(--caw-glass-tint), 0.5);
+  border: 1px solid var(--caw-border);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   position: relative;
+  padding: 6px;
 }
 
-.caw-header-avatar svg {
-  width: 18px;
-  height: 18px;
-  color: #fff;
+.caw-header-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .caw-status-dot {
@@ -278,6 +472,14 @@
   border-radius: 50%;
   background: #2ecc71;
   border: 2px solid var(--caw-bg-solid);
+  box-shadow: 0 0 0 0 rgba(46,204,113,0.6);
+  animation: caw-status-ping 2.6s ease-out infinite;
+}
+
+@keyframes caw-status-ping {
+  0% { box-shadow: 0 0 0 0 rgba(46,204,113,0.5); }
+  70% { box-shadow: 0 0 0 5px rgba(46,204,113,0); }
+  100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); }
 }
 
 .caw-header-text {
@@ -285,9 +487,15 @@
   min-width: 0;
 }
 
+.caw-header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .caw-header-title {
   font-size: 14.5px;
-  font-weight: 650;
+  font-weight: 660;
   color: var(--caw-text);
   line-height: 1.25;
   white-space: nowrap;
@@ -295,10 +503,29 @@
   text-overflow: ellipsis;
 }
 
+.caw-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: var(--caw-accent-grad);
+  padding: 2px 6px 2px 4px;
+  border-radius: var(--caw-radius-pill);
+  flex-shrink: 0;
+}
+
+.caw-ai-badge-spark svg { width: 9px; height: 9px; }
+
 .caw-header-subtitle {
   font-size: 12px;
   color: var(--caw-text-muted);
   line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .caw-header-actions {
@@ -319,12 +546,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--caw-transition-fast), color var(--caw-transition-fast);
+  transition: background var(--caw-t-fast), color var(--caw-t-fast), transform var(--caw-t-fast);
 }
 
 .caw-icon-btn:hover {
   background: rgba(128,128,150,0.14);
   color: var(--caw-text);
+  transform: translateY(-1px);
+}
+
+.caw-icon-btn:active {
+  transform: translateY(0) scale(0.92);
 }
 
 .caw-icon-btn:focus-visible {
@@ -337,9 +569,8 @@
   height: 17px;
 }
 
-/* rotate the minimize chevron based on state */
 .caw-btn-minimize svg {
-  transition: transform var(--caw-transition-med);
+  transition: transform var(--caw-t-med);
 }
 
 .caw-panel.caw-minimized .caw-btn-minimize svg {
@@ -347,16 +578,43 @@
 }
 
 /* ==========================================================
-   6. BODY / MESSAGES
+   6. OFFLINE BANNER
+   ========================================================== */
+.caw-offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  max-height: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #ff8a3d, #ff5b6e);
+  transition: max-height var(--caw-t-med), padding var(--caw-t-med);
+  flex-shrink: 0;
+}
+
+.caw-offline-banner.caw-visible {
+  max-height: 40px;
+  padding: 9px 14px;
+}
+
+.caw-offline-banner svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+/* ==========================================================
+   7. BODY / MESSAGES
    ========================================================== */
 .caw-body {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 16px 14px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 .caw-body::-webkit-scrollbar { width: 6px; }
@@ -367,57 +625,110 @@
 .caw-body::-webkit-scrollbar-track { background: transparent; }
 .caw-body { scrollbar-width: thin; scrollbar-color: var(--caw-scrollbar) transparent; }
 
+/* --- Welcome screen --- */
 .caw-welcome {
   text-align: center;
-  padding: 18px 10px 6px;
+  padding: 12px 6px 6px;
   color: var(--caw-text-muted);
   font-size: 13px;
   line-height: 1.5;
+  animation: caw-msg-in var(--caw-t-spring) both;
+}
+
+.caw-welcome-logo {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 12px;
+  border-radius: 18px;
+  background: rgba(var(--caw-glass-tint), 0.5);
+  border: 1px solid var(--caw-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  box-shadow: inset 0 1px 0 var(--caw-specular);
+}
+
+.caw-welcome-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .caw-welcome strong {
   display: block;
   color: var(--caw-text);
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 700;
   margin-bottom: 4px;
 }
 
-.caw-day-divider {
+.caw-welcome-intro {
+  margin: 0 auto;
+  max-width: 280px;
+}
+
+.caw-suggested-prompts {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 2px 0;
-  color: var(--caw-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  margin-top: 16px;
+  padding: 0 4px;
 }
 
-.caw-day-divider::before,
-.caw-day-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--caw-border);
+.caw-prompt-chip {
+  border: 1px solid var(--caw-border);
+  background: rgba(var(--caw-glass-tint), 0.45);
+  color: var(--caw-text);
+  font-family: var(--caw-font);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 7px 13px;
+  border-radius: var(--caw-radius-pill);
+  cursor: pointer;
+  transition: background var(--caw-t-fast), transform var(--caw-t-fast), border-color var(--caw-t-fast);
+  animation: caw-msg-in var(--caw-t-spring) both;
+  animation-delay: var(--caw-chip-delay, 0ms);
 }
 
-/* Message row */
+.caw-prompt-chip:hover {
+  background: rgba(109,91,255,0.14);
+  border-color: rgba(109,91,255,0.35);
+  transform: translateY(-1px);
+}
+
+.caw-prompt-chip:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.caw-prompt-chip:focus-visible {
+  outline: 2px solid var(--caw-accent-1);
+  outline-offset: 2px;
+}
+
+/* --- Message row --- */
 .caw-msg {
   display: flex;
   flex-direction: column;
   max-width: 86%;
-  animation: caw-msg-in var(--caw-transition-spring) both;
+  animation: caw-msg-in var(--caw-t-spring) both;
 }
 
 @keyframes caw-msg-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .caw-msg-user {
   align-self: flex-end;
   align-items: flex-end;
+  animation-name: caw-msg-in-user;
+}
+
+@keyframes caw-msg-in-user {
+  from { opacity: 0; transform: translateX(10px) scale(0.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 .caw-msg-ai {
@@ -439,6 +750,7 @@
   background: var(--caw-bubble-user-bg);
   color: var(--caw-bubble-user-text);
   border-bottom-right-radius: 6px;
+  box-shadow: 0 4px 14px -4px rgba(109,91,255,0.45);
 }
 
 .caw-msg-ai .caw-bubble {
@@ -508,7 +820,7 @@
   gap: 4px;
   padding: 2px 6px;
   border-radius: 5px;
-  transition: background var(--caw-transition-fast), color var(--caw-transition-fast);
+  transition: background var(--caw-t-fast), color var(--caw-t-fast);
   text-transform: none;
   letter-spacing: normal;
 }
@@ -561,10 +873,11 @@
   gap: 3px;
   font-size: 10.5px;
   opacity: 0;
-  transition: opacity var(--caw-transition-fast), color var(--caw-transition-fast);
+  transition: opacity var(--caw-t-fast), color var(--caw-t-fast);
 }
 
-.caw-msg-ai:hover .caw-copy-btn {
+.caw-msg-ai:hover .caw-copy-btn,
+.caw-copy-btn:focus-visible {
   opacity: 0.85;
 }
 
@@ -575,33 +888,129 @@
 
 .caw-copy-btn svg { width: 12px; height: 12px; }
 
-/* Typing indicator */
-.caw-typing {
+/* --- Thinking card (frontend illusion) --- */
+.caw-bubble-thinking {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 11px 14px;
+  background: var(--caw-bubble-ai-bg);
+  border: 1px solid var(--caw-border);
+  overflow: hidden;
+  position: relative;
 }
 
-.caw-typing span {
-  width: 6px;
-  height: 6px;
+.caw-bubble-thinking::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: caw-shimmer 2.2s linear infinite;
+  pointer-events: none;
+}
+
+[data-caw-theme="dark"] .caw-bubble-thinking::before {
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.08) 50%, transparent 70%);
+  background-size: 200% 100%;
+}
+
+@keyframes caw-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+.caw-thinking-icon {
+  display: flex;
+  color: var(--caw-accent-1);
+  flex-shrink: 0;
+  animation: caw-spin-slow 2.4s linear infinite;
+}
+
+.caw-thinking-icon svg { width: 14px; height: 14px; }
+
+@keyframes caw-spin-slow {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}
+
+.caw-thinking-text {
+  font-size: 12.5px;
+  color: var(--caw-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.caw-thinking-text.caw-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.caw-thinking-dots {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.caw-thinking-dots span {
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--caw-text-muted);
-  opacity: 0.6;
+  background: var(--caw-accent-1);
+  opacity: 0.55;
   animation: caw-typing-bounce 1.2s ease-in-out infinite;
 }
 
-.caw-typing span:nth-child(2) { animation-delay: 0.15s; }
-.caw-typing span:nth-child(3) { animation-delay: 0.3s; }
+.caw-thinking-dots span:nth-child(2) { animation-delay: 0.15s; }
+.caw-thinking-dots span:nth-child(3) { animation-delay: 0.3s; }
 
 @keyframes caw-typing-bounce {
   0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
   30% { transform: translateY(-4px); opacity: 1; }
 }
 
+/* --- Scroll-to-latest floating button --- */
+.caw-scroll-latest {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%) translateY(8px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--caw-border-strong);
+  border-radius: var(--caw-radius-pill);
+  background: rgba(var(--caw-glass-tint), 0.85);
+  backdrop-filter: blur(12px);
+  color: var(--caw-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -4px rgba(0,0,0,0.2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--caw-t-fast), transform var(--caw-t-fast);
+  z-index: 2;
+}
+
+.caw-scroll-latest.caw-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+.caw-scroll-latest svg { width: 13px; height: 13px; }
+
+.caw-scroll-latest:hover { background: rgba(var(--caw-glass-tint), 0.95); }
+
 /* ==========================================================
-   7. FOOTER / INPUT AREA
+   8. FOOTER / INPUT AREA
    ========================================================== */
 .caw-footer {
   flex-shrink: 0;
@@ -613,18 +1022,35 @@
 .caw-input-row {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
   background: var(--caw-input-bg);
   border: 1px solid var(--caw-border);
   border-radius: var(--caw-radius-md);
-  padding: 6px 6px 6px 12px;
-  transition: border-color var(--caw-transition-fast), box-shadow var(--caw-transition-fast);
+  padding: 5px 5px 5px 4px;
+  transition: border-color var(--caw-t-fast), box-shadow var(--caw-t-fast);
 }
 
 .caw-input-row:focus-within {
   border-color: var(--caw-accent-1);
   box-shadow: 0 0 0 3px rgba(109, 91, 255, 0.16);
 }
+
+.caw-input-affix {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--caw-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.caw-input-affix svg { width: 16px; height: 16px; }
 
 .caw-textarea {
   flex: 1;
@@ -637,12 +1063,14 @@
   font-size: 13.5px;
   line-height: 1.4;
   max-height: 120px;
-  padding: 6px 0;
+  padding: 7px 2px;
 }
 
 .caw-textarea::placeholder { color: var(--caw-text-muted); }
+.caw-textarea:disabled { opacity: 0.6; }
 
 .caw-send-btn {
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -654,34 +1082,49 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform var(--caw-transition-fast), opacity var(--caw-transition-fast);
+  overflow: hidden;
+  transition: transform var(--caw-t-fast), opacity var(--caw-t-fast);
 }
 
 .caw-send-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .caw-send-btn:not(:disabled):hover {
-  transform: scale(1.07);
+  transform: scale(1.08);
 }
 
 .caw-send-btn:not(:disabled):active {
-  transform: scale(0.94);
+  transform: scale(0.93);
+}
+
+.caw-send-btn:focus-visible {
+  outline: 2px solid var(--caw-accent-2);
+  outline-offset: 2px;
 }
 
 .caw-send-btn svg {
   width: 15px;
   height: 15px;
   margin-left: -1px;
+  position: relative;
+  z-index: 1;
+}
+
+.caw-footer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 2px;
 }
 
 .caw-footer-hint {
-  text-align: center;
   font-size: 10.5px;
   color: var(--caw-text-muted);
   opacity: 0.75;
-  margin-top: 6px;
 }
 
 .caw-footer-hint kbd {
@@ -690,6 +1133,19 @@
   border-radius: 4px;
   padding: 0 4px;
   font-size: 10px;
+}
+
+.caw-char-counter {
+  font-size: 10px;
+  color: var(--caw-text-muted);
+  opacity: 0.6;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.caw-char-counter-warn {
+  color: #ff5b6e;
+  opacity: 1;
 }
 
 /* Error state banner */
@@ -703,7 +1159,7 @@
   background: rgba(255, 77, 79, 0.12);
   color: #d9363e;
   font-size: 12px;
-  animation: caw-msg-in var(--caw-transition-med) both;
+  animation: caw-msg-in var(--caw-t-med) both;
 }
 
 [data-caw-theme="dark"] .caw-error-banner {
@@ -729,12 +1185,26 @@
 }
 
 /* ==========================================================
-   8. RESPONSIVE / MOBILE
+   9. RESPONSIVE / MOBILE — full range down to very narrow screens
    ========================================================== */
+
+/* Tablets / smaller laptops: slightly trim panel footprint */
+@media (max-width: 820px) {
+  :root {
+    --caw-panel-width: 368px;
+  }
+}
+
+/* Phones: full-screen sheet, larger tap targets, safe-area aware */
 @media (max-width: 480px) {
   #caw-root {
     bottom: 14px;
     right: 14px;
+  }
+
+  .caw-launcher {
+    width: 56px;
+    height: 56px;
   }
 
   .caw-panel {
@@ -747,7 +1217,11 @@
     height: 100%;
     max-height: 100%;
     border-radius: 0;
-    bottom: 0;
+    transform: translate3d(0, 100%, 0) scale(1);
+  }
+
+  #caw-root.caw-open .caw-panel {
+    transform: translate3d(0, 0, 0) scale(1);
   }
 
   .caw-panel.caw-minimized {
@@ -757,26 +1231,117 @@
   }
 
   .caw-header {
-    padding-top: max(14px, env(safe-area-inset-top));
+    padding: max(14px, env(safe-area-inset-top)) 8px 14px 14px;
+  }
+
+  .caw-header-subtitle {
+    max-width: 44vw;
+  }
+
+  .caw-icon-btn {
+    width: 34px;
+    height: 34px;
   }
 
   .caw-footer {
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .caw-body {
+    padding: 14px 12px;
+  }
+
+  .caw-msg {
+    max-width: 92%;
+  }
+
+  .caw-bubble {
+    font-size: 14.5px;
+  }
+
+  .caw-textarea {
+    font-size: 16px; /* prevents iOS Safari auto-zoom on focus */
+  }
+
+  .caw-welcome-logo {
+    width: 50px;
+    height: 50px;
+  }
+
+  .caw-scroll-latest {
+    bottom: 108px;
+  }
+}
+
+/* Very small / narrow-width devices (small phones, folded screens) */
+@media (max-width: 340px) {
+  .caw-header-title { font-size: 13.5px; }
+  .caw-header-subtitle { display: none; }
+  .caw-ai-badge { display: none; }
+  .caw-footer-hint { display: none; }
+  .caw-footer-meta { justify-content: flex-end; }
+  .caw-suggested-prompts { gap: 6px; }
+  .caw-prompt-chip { font-size: 11.5px; padding: 6px 11px; }
+}
+
+/* Short viewports (landscape phones): shrink vertical chrome */
+@media (max-height: 560px) {
+  .caw-panel:not(.caw-minimized) { height: 100%; }
+  .caw-welcome-logo { width: 40px; height: 40px; margin-bottom: 8px; }
+  .caw-welcome { padding-top: 4px; }
+}
+
+/* Large desktop: allow the panel a touch more breathing room */
+@media (min-width: 1400px) {
+  :root {
+    --caw-panel-width: 410px;
+    --caw-panel-height: 668px;
   }
 }
 
 /* ==========================================================
-   9. REDUCED MOTION
+   10. REDUCED MOTION
    ========================================================== */
 @media (prefers-reduced-motion: reduce) {
   .caw-panel,
   .caw-launcher,
-  .caw-launcher svg,
+  .caw-launcher::before,
+  .caw-launcher-glow,
+  .caw-launcher-ring,
+  .caw-launcher-face,
+  .caw-launcher-close-face,
   .caw-msg,
   .caw-badge,
-  .caw-typing span,
-  .caw-launcher .caw-pulse {
+  .caw-thinking-dots span,
+  .caw-thinking-icon,
+  .caw-bubble-thinking::before,
+  .caw-status-dot,
+  .caw-prompt-chip,
+  .caw-welcome,
+  .caw-launcher.caw-launcher-bounce {
     animation: none !important;
     transition: opacity 120ms linear !important;
+  }
+
+  .caw-launcher {
+    transform: none !important;
+  }
+}
+
+/* ==========================================================
+   11. HIGH CONTRAST SUPPORT
+   ========================================================== */
+@media (prefers-contrast: more) {
+  :root {
+    --caw-border: rgba(0,0,0,0.4);
+    --caw-border-strong: rgba(0,0,0,0.55);
+  }
+  [data-caw-theme="dark"] {
+    --caw-border: rgba(255,255,255,0.4);
+    --caw-border-strong: rgba(255,255,255,0.55);
+  }
+  .caw-bubble-ai .caw-bubble,
+  .caw-msg-ai .caw-bubble {
+    border-width: 1.5px;
   }
 }
