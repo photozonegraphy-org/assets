@@ -694,11 +694,39 @@
       padding: 18px 0;
   }
 
-  @media(max-width:900px) {
-      .gal-cols {
-          column-count: 2;
-      }
-  }
+ @media(max-width:900px) {
+     .gal-cols {
+         column-count: 2;
+     }
+
+     .fsrch {
+         width: 170px;
+     }
+
+     .modal-info {
+         width: 300px;
+     }
+ }
+
+ @media(min-width:601px) and (max-width:900px) {
+     .fbar-in {
+         height: 56px;
+         gap: .7rem;
+     }
+
+     .chip {
+         font-size: .68rem;
+         padding: .32rem .85rem;
+     }
+
+     .stat-b {
+         padding: .9rem 1.6rem;
+     }
+
+     .gal-wrap {
+         padding: 0 12px 90px;
+     }
+ }
 
   @media(max-width:480px) {
       .gal-cols {
