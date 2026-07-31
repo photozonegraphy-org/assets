@@ -97,8 +97,6 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
     moon:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
-    settings:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
     send:
       '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.6l17.45-8.35a1 1 0 0 0 0-1.8L3.4 2.1a1 1 0 0 0-1.39 1.14l1.9 7.06 10.94 1.2-10.94 1.2-1.9 7.06A1 1 0 0 0 3.4 20.6z"/></svg>',
     copy:
@@ -111,10 +109,6 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
     arrowDown:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>',
-    paperclip:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
-    mic:
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>',
     sparkle:
       '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.6 5.8L19.4 9.6l-5.8 1.6L12 17l-1.6-5.8L4.6 9.6l5.8-1.6L12 2z"/></svg>',
   };
@@ -186,7 +180,7 @@
   }
 
   /* ========================================================
-     5. THEME (explicit + auto system + adaptive-to-page)
+     5. THEME (light / dark only — no transparent/adaptive mode)
      ======================================================== */
   function resolveTheme() {
     var saved = storage.get(CONFIG.themeStorageKey);
@@ -220,65 +214,6 @@
     var next = state.theme === "dark" ? "light" : "dark";
     applyTheme(next);
     storage.set(CONFIG.themeStorageKey, next);
-  }
-
-  /* --- Adaptive-to-background luminance sampling -----------------------
-     We cannot read arbitrary cross-origin pixels behind the widget, but we
-     CAN read the computed background-color/background-image of the actual
-     DOM element stack sitting under the launcher's anchor point (same-origin
-     host page). We walk up from that point, find the first element with a
-     resolvable solid background color, estimate its luminance, and use that
-     to nudge glass opacity + text contrast — without ever touching the
-     user's declared light/dark theme choice (that always wins). This is a
-     best-effort progressive enhancement, not a full page-behind sampler. */
-  function parseRgb(str) {
-    if (!str) return null;
-    var m = str.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/);
-    if (!m) return null;
-    var a = m[4] === undefined ? 1 : parseFloat(m[4]);
-    if (a === 0) return null; // fully transparent, keep walking up
-    return { r: +m[1], g: +m[2], b: +m[3], a: a };
-  }
-
-  function relLuminance(rgb) {
-    // Perceptual luminance approximation (sRGB, no gamma correction needed
-    // at this precision level for a UI heuristic).
-    return (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
-  }
-
-  function sampleHostLuminance() {
-    try {
-      var anchorX = window.innerWidth - 40;
-      var anchorY = window.innerHeight - 90;
-      var stack = document.elementsFromPoint
-        ? document.elementsFromPoint(anchorX, anchorY)
-        : [];
-      for (var i = 0; i < stack.length; i++) {
-        var elNode = stack[i];
-        if (elNode.closest && elNode.closest("#caw-root")) continue;
-        var cs = window.getComputedStyle(elNode);
-        var rgb = parseRgb(cs.backgroundColor);
-        if (rgb) return relLuminance(rgb);
-      }
-      // Fall back to <body>/<html>
-      var bodyRgb =
-        parseRgb(window.getComputedStyle(document.body).backgroundColor) ||
-        parseRgb(window.getComputedStyle(document.documentElement).backgroundColor);
-      if (bodyRgb) return relLuminance(bodyRgb);
-    } catch (e) {
-      /* cross-origin iframe context or unsupported API — skip adaptation */
-    }
-    return null;
-  }
-
-  function applyAdaptiveGlass() {
-    var lum = sampleHostLuminance();
-    if (lum === null) return;
-    // Map luminance to a glass-intensity token the CSS reads. We only ever
-    // adjust *glass opacity/tint strength*, never swap light/dark palettes —
-    // that keeps text contrast guaranteed by the chosen theme's own tokens.
-    var intensity = lum > 0.6 ? "on-light" : lum < 0.25 ? "on-dark" : "on-mid";
-    root.setAttribute("data-caw-surface", intensity);
   }
 
   /* ========================================================
@@ -404,15 +339,22 @@
   }
 
   /* ========================================================
-     7. FAKE THINKING EXPERIENCE (frontend-only, contextual)
+     7. FAKE THINKING EXPERIENCE (frontend-only, contextual,
+        non-repeating so it reads as genuinely "working" rather
+        than looping a fixed script)
      ======================================================== */
-  var THINKING_GENERIC = [
+  var THINKING_OPENERS = [
     "Understanding your question…",
+    "Reading your message…",
+    "Looking at what you're asking…",
+  ];
+
+  var THINKING_GENERIC = [
     "Searching PhotoZone Graphy knowledge…",
     "Checking platform documentation…",
-    "Preparing the best answer…",
-    "Almost done…",
-    "Finalizing response…",
+    "Cross-checking the details…",
+    "Putting the answer together…",
+    "Double-checking accuracy…",
   ];
 
   var THINKING_TOPICAL = [
@@ -424,24 +366,48 @@
     { test: /support|contact|help/i, msg: "Checking support resources…" },
   ];
 
+  var THINKING_CLOSERS = [
+    "Finalizing response…",
+    "Almost ready…",
+    "Wrapping this up…",
+  ];
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function pick(arr, exclude) {
+    var pool = exclude ? arr.filter(function (m) { return m !== exclude; }) : arr;
+    return pool[Math.floor(Math.random() * pool.length)] || arr[0];
+  }
+
+  // Builds a fresh, randomized sequence each call — same topic can produce
+  // a different path through the message pool, so consecutive questions
+  // never visibly replay the same script.
   function buildThinkingSequence(userText) {
-    var sequence = ["Understanding your question…"];
-    var topical = THINKING_TOPICAL.find(function (t) {
+    var sequence = [pick(THINKING_OPENERS)];
+
+    var topicalMatches = THINKING_TOPICAL.filter(function (t) {
       return t.test.test(userText);
     });
-    if (topical) sequence.push(topical.msg);
-    // Fill with a couple of generic, shuffled, non-repeating lines.
-    var pool = THINKING_GENERIC.slice(1, -1).filter(function (m) {
-      return sequence.indexOf(m) === -1;
-    });
-    for (var i = pool.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = pool[i];
-      pool[i] = pool[j];
-      pool[j] = tmp;
+    var genericPool = shuffle(THINKING_GENERIC);
+
+    if (topicalMatches.length) {
+      var topicalMsg = pick(topicalMatches.map(function (t) { return t.msg; }));
+      var middle = shuffle([topicalMsg].concat(genericPool.slice(0, 2)));
+      sequence = sequence.concat(middle);
+    } else {
+      sequence = sequence.concat(genericPool.slice(0, 2));
     }
-    sequence = sequence.concat(pool.slice(0, 2));
-    sequence.push("Finalizing response…");
+
+    sequence.push(pick(THINKING_CLOSERS));
     return sequence;
   }
 
@@ -466,9 +432,6 @@
     '<section class="caw-panel" role="dialog" aria-modal="false" aria-label="' +
     escapeHtml(CONFIG.title) +
     ' chat" aria-hidden="true">' +
-    '<div class="caw-panel-bg" aria-hidden="true">' +
-    '<canvas class="caw-particles"></canvas>' +
-    "</div>" +
     '<header class="caw-header">' +
     '<div class="caw-header-avatar">' +
     '<img class="caw-header-logo" alt="" src="' + escapeHtml(CONFIG.logoUrl) + '">' +
@@ -483,9 +446,6 @@
     "</div>" +
     '<div class="caw-header-actions">' +
     '<button type="button" class="caw-icon-btn caw-btn-theme" aria-label="Switch theme" title="Switch theme"></button>' +
-    '<button type="button" class="caw-icon-btn caw-btn-settings" aria-label="Settings" title="Settings">' +
-    ICONS.settings +
-    "</button>" +
     '<button type="button" class="caw-icon-btn caw-btn-minimize" aria-label="Minimize" title="Minimize">' +
     ICONS.minimize +
     "</button>" +
@@ -503,20 +463,13 @@
     '<footer class="caw-footer">' +
     '<div class="caw-error-area"></div>' +
     '<div class="caw-input-row">' +
-    '<button type="button" class="caw-input-affix caw-attach-btn" aria-label="Attach a file (coming soon)" title="Attach a file (coming soon)" disabled>' +
-    ICONS.paperclip +
-    "</button>" +
-    '<textarea class="caw-textarea" rows="1" maxlength="4000" placeholder="Type your message…" aria-label="Message"></textarea>' +
-    '<button type="button" class="caw-input-affix caw-mic-btn" aria-label="Voice input (coming soon)" title="Voice input (coming soon)" disabled>' +
-    ICONS.mic +
-    "</button>" +
+    '<textarea class="caw-textarea" rows="1" maxlength="4000" placeholder="Message PhotoZone Graphy AI…" aria-label="Message"></textarea>' +
     '<button type="button" class="caw-send-btn" aria-label="Send message" disabled>' +
-    '<span class="caw-send-ripple" aria-hidden="true"></span>' +
     ICONS.send +
     "</button>" +
     "</div>" +
     '<div class="caw-footer-meta">' +
-    '<span class="caw-footer-hint"><kbd>Enter</kbd> to send &nbsp;·&nbsp; <kbd>Shift</kbd>+<kbd>Enter</kbd> for new line</span>' +
+    '<span class="caw-footer-hint">AI can make mistakes. Check important info.</span>' +
     '<span class="caw-char-counter">0/4000</span>' +
     "</div>" +
     "</footer>" +
@@ -531,7 +484,6 @@
     headerTitle: root.querySelector(".caw-header-title"),
     headerSubtitle: root.querySelector(".caw-header-subtitle"),
     btnTheme: root.querySelector(".caw-btn-theme"),
-    btnSettings: root.querySelector(".caw-btn-settings"),
     btnMinimize: root.querySelector(".caw-btn-minimize"),
     btnClose: root.querySelector(".caw-btn-close"),
     body: root.querySelector(".caw-body"),
@@ -541,9 +493,6 @@
     textarea: root.querySelector(".caw-textarea"),
     charCounter: root.querySelector(".caw-char-counter"),
     sendBtn: root.querySelector(".caw-send-btn"),
-    attachBtn: root.querySelector(".caw-attach-btn"),
-    micBtn: root.querySelector(".caw-mic-btn"),
-    particles: root.querySelector(".caw-particles"),
   };
 
   el.headerTitle.textContent = CONFIG.title;
@@ -620,7 +569,7 @@
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "caw-prompt-chip";
-        btn.style.setProperty("--caw-chip-delay", i * 45 + "ms");
+        btn.style.setProperty("--caw-chip-delay", i * 40 + "ms");
         btn.textContent = prompt;
         btn.addEventListener("click", function () {
           sendSuggestedPrompt(prompt);
@@ -686,15 +635,21 @@
   }
 
   function renderAllMessages() {
+    // Build off-DOM then attach once — avoids layout thrashing on history load.
+    var frag = document.createDocumentFragment();
     el.body.innerHTML = "";
     renderWelcome();
     state.messages.forEach(function (msg) {
-      el.body.appendChild(buildMessageNode(msg));
+      frag.appendChild(buildMessageNode(msg));
     });
+    el.body.appendChild(frag);
     scrollToBottom(true);
   }
 
-  /* --- Thinking card (frontend-only illusion, no real streaming) ------ */
+  /* --- Thinking indicator: Gemini/Kimi-style neon pulse dots ----------
+     Three glowing dots (opacity + transform only — no layout-affecting
+     properties) plus a short rotating status line underneath. The status
+     line uses a randomized, non-repeating sequence per request. */
   var thinkingTimer = null;
 
   function showThinkingCard(userText) {
@@ -705,9 +660,8 @@
     row.id = "caw-thinking-row";
     row.innerHTML =
       '<div class="caw-bubble caw-bubble-thinking">' +
-      '<span class="caw-thinking-icon">' + ICONS.sparkle + "</span>" +
+      '<span class="caw-neon-dots"><span></span><span></span><span></span></span>' +
       '<span class="caw-thinking-text"></span>' +
-      '<span class="caw-thinking-dots"><span></span><span></span><span></span></span>' +
       "</div>";
     el.body.appendChild(row);
     scrollToBottom(true);
@@ -717,19 +671,26 @@
     function showStep() {
       if (!textEl) return;
       textEl.classList.remove("caw-in");
-      // Force reflow so the fade-out/in transition restarts every step.
-      void textEl.offsetWidth;
+      void textEl.offsetWidth; // restart the fade transition
       textEl.textContent = sequence[step % sequence.length];
       textEl.classList.add("caw-in");
       step++;
     }
     showStep();
-    thinkingTimer = setInterval(showStep, 1400);
+    // Slight randomized cadence (900-1300ms) so the rhythm itself doesn't
+    // feel like a metronome loop.
+    function scheduleNext() {
+      thinkingTimer = setTimeout(function () {
+        showStep();
+        scheduleNext();
+      }, 900 + Math.random() * 400);
+    }
+    scheduleNext();
   }
 
   function hideThinkingCard() {
     if (thinkingTimer) {
-      clearInterval(thinkingTimer);
+      clearTimeout(thinkingTimer);
       thinkingTimer = null;
     }
     var row = document.getElementById("caw-thinking-row");
@@ -761,101 +722,7 @@
   }
 
   /* ========================================================
-     10. AMBIENT PARTICLES (subtle, canvas, capped work per frame)
-     ======================================================== */
-  var particleCtx = null;
-  var particles = [];
-  var particleRAF = null;
-  var particlePointer = { x: -9999, y: -9999 };
-  var prefersReducedMotion =
-    window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  function setupParticles() {
-    if (prefersReducedMotion) return;
-    var canvas = el.particles;
-    particleCtx = canvas.getContext("2d", { alpha: true });
-    resizeParticleCanvas();
-    var count = window.innerWidth < 480 ? 10 : 16;
-    particles = [];
-    for (var i = 0; i < count; i++) {
-      particles.push(spawnParticle(canvas));
-    }
-    canvas.parentElement.addEventListener("mousemove", function (e) {
-      var rect = canvas.getBoundingClientRect();
-      particlePointer.x = e.clientX - rect.left;
-      particlePointer.y = e.clientY - rect.top;
-    });
-    canvas.parentElement.addEventListener("mouseleave", function () {
-      particlePointer.x = -9999;
-      particlePointer.y = -9999;
-    });
-  }
-
-  function spawnParticle(canvas) {
-    return {
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: 1 + Math.random() * 1.8,
-      vx: (Math.random() - 0.5) * 0.12,
-      vy: -0.05 - Math.random() * 0.12,
-      alpha: 0.08 + Math.random() * 0.18,
-    };
-  }
-
-  function resizeParticleCanvas() {
-    var canvas = el.particles;
-    var rect = canvas.parentElement.getBoundingClientRect();
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    canvas.style.width = rect.width + "px";
-    canvas.style.height = rect.height + "px";
-    if (particleCtx) particleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  function tickParticles() {
-    if (!particleCtx || !state.open || state.minimized) {
-      particleRAF = requestAnimationFrame(tickParticles);
-      return;
-    }
-    var canvas = el.particles;
-    var w = canvas.clientWidth;
-    var h = canvas.clientHeight;
-    particleCtx.clearRect(0, 0, w, h);
-    particleCtx.fillStyle = state.theme === "dark" ? "255,255,255" : "80,70,180";
-
-    particles.forEach(function (p) {
-      // Gentle mouse-repel for a living, ambient feel — never distracting.
-      var dx = p.x - particlePointer.x;
-      var dy = p.y - particlePointer.y;
-      var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 60) {
-        p.x += (dx / (dist || 1)) * 0.6;
-        p.y += (dy / (dist || 1)) * 0.6;
-      }
-      p.x += p.vx;
-      p.y += p.vy;
-      if (p.y < -10) {
-        p.y = h + 10;
-        p.x = Math.random() * w;
-      }
-      if (p.x < -10) p.x = w + 10;
-      if (p.x > w + 10) p.x = -10;
-
-      particleCtx.beginPath();
-      particleCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      particleCtx.fillStyle = "rgba(" + particleCtx.fillStyle.replace(/^#?/, "") + ")";
-      particleCtx.globalAlpha = p.alpha;
-      particleCtx.fill();
-    });
-    particleCtx.globalAlpha = 1;
-
-    particleRAF = requestAnimationFrame(tickParticles);
-  }
-
-  /* ========================================================
-     11. CLIPBOARD
+     10. CLIPBOARD
      ======================================================== */
   function copyTextToClipboard(text, triggerBtn) {
     var done = function (ok) {
@@ -910,7 +777,7 @@
   });
 
   /* ========================================================
-     12. NOTIFICATION SOUND (tiny inline WebAudio blip, optional)
+     11. NOTIFICATION SOUND (tiny inline WebAudio blip, optional, off by default)
      ======================================================== */
   function playNotificationSound() {
     if (!CONFIG.notificationSound) return;
@@ -938,7 +805,7 @@
   }
 
   /* ========================================================
-     13. PANEL OPEN / CLOSE / MINIMIZE
+     12. PANEL OPEN / CLOSE / MINIMIZE
      ======================================================== */
   function setBadge(count) {
     state.badgeCount = count;
@@ -961,7 +828,6 @@
     el.launcher.setAttribute("aria-expanded", "true");
     el.panel.setAttribute("aria-hidden", "false");
     setBadge(0);
-    applyAdaptiveGlass();
     setTimeout(function () {
       if (!state.minimized) el.textarea.focus();
     }, 320);
@@ -1004,7 +870,7 @@
   }
 
   /* ========================================================
-     14. SENDING MESSAGES / API  (contract unchanged)
+     13. SENDING MESSAGES / API  (contract unchanged)
      ======================================================== */
   function genId() {
     return "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
@@ -1116,7 +982,7 @@
   }
 
   /* ========================================================
-     15. ONLINE / OFFLINE DETECTION
+     14. ONLINE / OFFLINE DETECTION
      ======================================================== */
   function setOnlineState(online) {
     state.online = online;
@@ -1133,24 +999,26 @@
   });
 
   /* ========================================================
-     16. EVENT BINDINGS
+     15. EVENT BINDINGS
      ======================================================== */
   el.launcher.addEventListener("click", togglePanel);
   el.btnClose.addEventListener("click", closePanel);
   el.btnMinimize.addEventListener("click", toggleMinimize);
   el.btnTheme.addEventListener("click", toggleTheme);
-  el.btnSettings.addEventListener("click", function () {
-    // Reserved for future use (per spec). Currently a no-op placeholder
-    // so the button is visibly present without implying unfinished work.
-  });
   el.sendBtn.addEventListener("click", sendMessage);
+
+  // Magnetic hover — cheap, transform-only, capped to a few px so it never
+  // fights the browser's own compositing.
+  var prefersReducedMotion =
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   el.launcher.addEventListener("mousemove", function (e) {
     if (prefersReducedMotion) return;
     var rect = el.launcher.getBoundingClientRect();
     var relX = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
     var relY = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
-    var pull = 5; // px — subtle magnetic hover, never far from origin
+    var pull = 5;
     el.launcher.style.setProperty("--caw-magnet-x", (relX * pull).toFixed(2) + "px");
     el.launcher.style.setProperty("--caw-magnet-y", (relY * pull).toFixed(2) + "px");
   });
@@ -1186,8 +1054,7 @@
     }
   });
 
-  // Outside click closes the panel (per spec), ignoring clicks on the
-  // launcher itself (which has its own toggle handler).
+  // Outside click closes the panel.
   document.addEventListener("click", function (e) {
     if (!state.open) return;
     if (root.contains(e.target)) return;
@@ -1210,20 +1077,8 @@
     else if (mq.addListener) mq.addListener(mqHandler);
   }
 
-  var resizeRAF = null;
-  window.addEventListener(
-    "resize",
-    function () {
-      if (resizeRAF) cancelAnimationFrame(resizeRAF);
-      resizeRAF = requestAnimationFrame(function () {
-        if (particleCtx) resizeParticleCanvas();
-      });
-    },
-    { passive: true }
-  );
-
   /* ========================================================
-     17. INIT
+     16. INIT
      ======================================================== */
   function init() {
     loadUiState();
@@ -1241,11 +1096,6 @@
       el.panel.setAttribute("aria-hidden", "false");
     }
 
-    setupParticles();
-    if (!prefersReducedMotion) {
-      particleRAF = requestAnimationFrame(tickParticles);
-    }
-
     if (state.badgeCount > 0) {
       el.badge.textContent = state.badgeCount > 99 ? "99+" : String(state.badgeCount);
       el.badge.classList.remove("caw-badge-hidden");
@@ -1255,7 +1105,7 @@
   init();
 
   /* ========================================================
-     18. PUBLIC API (unchanged surface, kept for host-page integration)
+     17. PUBLIC API (unchanged surface, kept for host-page integration)
      ======================================================== */
   window.ChatWidget = {
     open: openPanel,
