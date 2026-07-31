@@ -499,6 +499,28 @@ body {
     overflow-y: auto;
 }
 
+.chips-selected {
+    max-height: none;
+    overflow: visible;
+    margin-bottom: 4px;
+}
+
+.chip-removable {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.chip-x {
+    font-size: 10px;
+    opacity: .6;
+}
+
+.chip-removable:hover .chip-x {
+    opacity: 1;
+    color: var(--reject);
+}
+
 .chip {
     font-family: var(--font);
     font-size: 12px;
