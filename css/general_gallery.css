@@ -1,28 +1,27 @@
-  :root {
-      --cr: #FAF8F3;
-      --cr2: #F3EDE0;
-      --cr3: #E8DFD0;
-      --sand: #C9B89A;
-      --sand2: #A8937A;
-      --ink: #18120C;
-      --ink2: #2A1F16;
-      --ink3: #54422E;
-      --ink4: #8A7260;
-      --gold: #B8860B;
-      --gold2: #D4A017;
-      --gold-lt: #FBF3DC;
-      --gold-glow: rgba(184, 134, 11, .18);
-      --teal: #1B4D48;
-      --teal2: #246860;
-      --teal-lt: #E5F0EF;
-      --red: #C0392B;
-      --white: #FFFFFF;
-      --nav-h: 68px;
-      --ease: cubic-bezier(.22, .68, 0, 1.15);
-      --ease2: cubic-bezier(.25, .46, .45, .94);
-      --r: 14px;
-      --rs: 9px;
-  }
+:root {
+    --cr: #FAF8F3;
+    --cr2: #F3EDE0;
+    --cr3: #E8DFD0;
+    --sand: #C9B89A;
+    --sand2: #A8937A;
+    --ink: #18120C;
+    --ink2: #2A1F16;
+    --ink3: #54422E;
+    --ink4: #8A7260;
+    --gold: #B8860B;
+    --gold2: #D4A017;
+    --gold-lt: #FBF3DC;
+    --gold-glow: rgba(184, 134, 11, .18);
+    --teal: #1B4D48;
+    --teal2: #246860;
+    --teal-lt: #E5F0EF;
+    --red: #C0392B;
+    --white: #FFFFFF;
+    --ease: cubic-bezier(.22, .68, 0, 1.15);
+    --ease2: cubic-bezier(.25, .46, .45, .94);
+    --r: 14px;
+    --rs: 9px;
+}
 
   *,
   *::before,
@@ -337,8 +336,8 @@
 
   .fbar {
       position: sticky;
-      top: var(--nav-h);
-      z-index: 100;
+      top: 0;
+      z-index: 90;
       background: rgba(250, 248, 243, .95);
       backdrop-filter: blur(28px) saturate(1.5);
       border-bottom: 1px solid rgba(200, 184, 154, .35);
@@ -1673,9 +1672,7 @@
   }
 
   @media(max-width:600px) {
-      :root {
-          --nav-h: 56px;
-      }
+   
 
       .hero {
           min-height: 400px;
