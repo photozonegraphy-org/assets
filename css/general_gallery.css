@@ -694,39 +694,39 @@
       padding: 18px 0;
   }
 
- @media(max-width:900px) {
-     .gal-cols {
-         column-count: 2;
-     }
+  @media(max-width:900px) {
+      .gal-cols {
+          column-count: 2;
+      }
 
-     .fsrch {
-         width: 170px;
-     }
+      .fsrch {
+          width: 170px;
+      }
 
-     .modal-info {
-         width: 300px;
-     }
- }
+      .modal-info {
+          width: 300px;
+      }
+  }
 
- @media(min-width:601px) and (max-width:900px) {
-     .fbar-in {
-         height: 56px;
-         gap: .7rem;
-     }
+  @media(min-width:601px) and (max-width:900px) {
+      .fbar-in {
+          height: 56px;
+          gap: .7rem;
+      }
 
-     .chip {
-         font-size: .68rem;
-         padding: .32rem .85rem;
-     }
+      .chip {
+          font-size: .68rem;
+          padding: .32rem .85rem;
+      }
 
-     .stat-b {
-         padding: .9rem 1.6rem;
-     }
+      .stat-b {
+          padding: .9rem 1.6rem;
+      }
 
-     .gal-wrap {
-         padding: 0 12px 90px;
-     }
- }
+      .gal-wrap {
+          padding: 0 12px 90px;
+      }
+  }
 
   @media(max-width:480px) {
       .gal-cols {
@@ -1318,6 +1318,34 @@
       border: 1px solid var(--cr3);
       color: var(--ink3);
       font-size: .68rem;
+  }
+
+  .m-camera {
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+      margin-bottom: .9rem;
+      padding: .7rem .85rem;
+      background: var(--white);
+      border: 1px solid var(--cr3);
+      border-radius: var(--rs);
+  }
+
+  .m-camera-item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .74rem;
+      color: var(--ink3);
+      font-weight: 500;
+  }
+
+  .m-camera-item i {
+      font-size: .68rem;
+      color: var(--gold);
+      width: 14px;
+      flex-shrink: 0;
+      text-align: center;
   }
 
   .m-counter {
@@ -1989,6 +2017,16 @@
       .m-tag-pill {
           font-size: .62rem;
           padding: .2rem .62rem;
+      }
+
+      .m-camera {
+          padding: .6rem .7rem;
+          gap: .3rem;
+          margin-bottom: .75rem;
+      }
+
+      .m-camera-item {
+          font-size: .68rem;
       }
 
       .m-counter {
