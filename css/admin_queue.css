@@ -364,6 +364,25 @@ body {
     color: var(--accent);
 }
 
+.meta-cell.meta-wide {
+    grid-column: 1 / -1;
+}
+
+.meta-val.meta-wrap {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    line-height: 1.5;
+}
+
+.meta-source-auto {
+    color: var(--approve);
+}
+
+.meta-source-manual {
+    color: var(--warn);
+}
+
 .panel-col {
     display: flex;
     flex-direction: column;
