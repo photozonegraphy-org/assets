@@ -194,6 +194,106 @@ function compressToWebP(file) {
 }
 
 // ============ EXIF detection (runs on the ORIGINAL file, before compression) ============
+//
+// Three independent libraries are tried in order. Cameras/phones encode EXIF
+// (and especially LensModel / MakerNote lens info) inconsistently enough that
+// no single parser reads every file correctly — if one returns nothing useful,
+// the next one gets a full independent attempt on the same original file.
+//   1. ExifReader — broadest tag dictionary, most reliable overall reader
+//   2. exifr      — different parser internals, good second opinion
+//   3. piexifjs   — low-level APP1/TIFF walker, last-resort for JPEGs
+//
+// Each helper below returns null (never throws past its own try/catch) so the
+// cascade always continues to the next tool instead of dying on one bad file.
+
+function normalizeCameraLens(make, model, lens) {
+    make = (make || '').toString().trim();
+    model = (model || '').toString().trim();
+    lens = (lens || '').toString().trim();
+
+    // Avoid duplicating the make inside the model (e.g. "Canon Canon EOS R5")
+    let cameraFull = model;
+    if (make && model && !model.toLowerCase().includes(make.toLowerCase())) {
+        cameraFull = `${make} ${model}`;
+    } else if (make && !model) {
+        cameraFull = make;
+    }
+    return { cameraFull: cameraFull.trim(), lens };
+}
+
+async function tryExifReader(file) {
+    try {
+        if (typeof ExifReader === 'undefined') return null;
+        const tags = await ExifReader.load(file, { expanded: true });
+        const exif = tags.exif || tags;
+        const get = (t) => t && (t.description ?? t.value);
+
+        const make = get(exif.Make);
+        const model = get(exif.Model);
+        const lens = get(exif.LensModel) || get(exif.Lens) || get(exif.LensInfo) || get(exif['Lens Model']);
+
+        if (!make && !model && !lens) return null;
+        return normalizeCameraLens(make, model, lens);
+    } catch (err) {
+        console.warn('[EXIF] ExifReader failed, trying next tool:', err);
+        return null;
+    }
+}
+
+async function tryExifr(file) {
+    try {
+        if (typeof exifr === 'undefined') return null;
+        const output = await exifr.parse(file, {
+            tiff: true, ifd0: true, exif: true, gps: false, xmp: false, icc: false, jfif: false, iptc: false
+        });
+        if (!output) return null;
+
+        const make = output.Make;
+        const model = output.Model;
+        const lens = output.LensModel || output.LensInfo || output.Lens;
+
+        if (!make && !model && !lens) return null;
+        return normalizeCameraLens(make, model, lens);
+    } catch (err) {
+        console.warn('[EXIF] exifr failed, trying next tool:', err);
+        return null;
+    }
+}
+
+function fileToBinaryString(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsBinaryString(file);
+    });
+}
+
+async function tryPiexifjs(file) {
+    try {
+        if (typeof piexif === 'undefined') return null;
+        // piexifjs only understands JPEG's APP1 segment
+        if (!/jpe?g$/i.test(file.name) && file.type !== 'image/jpeg') return null;
+
+        const binaryStr = await fileToBinaryString(file);
+        const exifObj = piexif.load(binaryStr);
+        if (!exifObj) return null;
+
+        const zeroth = exifObj['0th'] || {};
+        const exif = exifObj['Exif'] || {};
+
+        const make = zeroth[piexif.ImageIFD.Make];
+        const model = zeroth[piexif.ImageIFD.Model];
+        const lens = exif[piexif.ExifIFD.LensModel];
+
+        if (!make && !model && !lens) return null;
+        return normalizeCameraLens(make, model, lens);
+    } catch (err) {
+        console.warn('[EXIF] piexifjs failed, no more tools to try:', err);
+        return null;
+    }
+}
+
 async function readExifData(file) {
     const scanStatus = document.getElementById('exifScanStatus');
     const exifCard = document.getElementById('exifCard');
@@ -207,45 +307,30 @@ async function readExifData(file) {
 
     exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
 
-    try {
-        if (typeof exifr === 'undefined') throw new Error('exifr not loaded');
-        const output = await exifr.parse(file, {
-            tiff: true, ifd0: true, exif: true, gps: false, xmp: false, icc: false, jfif: false, iptc: false
-        });
+    // Run the cascade — first tool to find a camera or lens wins.
+    let result = await tryExifReader(file);
+    if (!result || (!result.cameraFull && !result.lens)) {
+        result = await tryExifr(file);
+    }
+    if (!result || (!result.cameraFull && !result.lens)) {
+        result = await tryPiexifjs(file);
+    }
 
-        if (output) {
-            exifCameraMake = (output.Make || '').toString().trim();
-            exifCameraModel = (output.Model || '').toString().trim();
-            exifLensModel = (output.LensModel || output.LensInfo || '').toString().trim();
-        }
+    scanStatus.style.display = 'none';
 
-        // Avoid duplicating the make inside the model (e.g. "Canon Canon EOS R5")
-        let cameraFull = exifCameraModel;
-        if (exifCameraMake && exifCameraModel && !exifCameraModel.toLowerCase().includes(exifCameraMake.toLowerCase())) {
-            cameraFull = `${exifCameraMake} ${exifCameraModel}`;
-        } else if (exifCameraMake && !exifCameraModel) {
-            cameraFull = exifCameraMake;
-        }
+    const cameraFull = result ? result.cameraFull : '';
+    const lens = result ? result.lens : '';
+    exifDetectedAny = !!(cameraFull || lens);
 
-        exifDetectedAny = !!(cameraFull || exifLensModel);
-
-        scanStatus.style.display = 'none';
-
-        if (exifDetectedAny) {
-            document.getElementById('exifCameraRow').style.display = cameraFull ? 'flex' : 'none';
-            document.getElementById('exifLensRow').style.display = exifLensModel ? 'flex' : 'none';
-            document.getElementById('exifCameraValue').textContent = cameraFull || '—';
-            document.getElementById('exifLensValue').textContent = exifLensModel || '—';
-            detectedBox.style.display = 'block';
-            // store the resolved camera full name back for submission
-            exifCameraModel = cameraFull;
-        } else {
-            notDetectedBox.style.display = 'block';
-        }
-    } catch (err) {
-        console.warn('EXIF read failed:', err);
-        scanStatus.style.display = 'none';
-        exifDetectedAny = false;
+    if (exifDetectedAny) {
+        document.getElementById('exifCameraRow').style.display = cameraFull ? 'flex' : 'none';
+        document.getElementById('exifLensRow').style.display = lens ? 'flex' : 'none';
+        document.getElementById('exifCameraValue').textContent = cameraFull || '—';
+        document.getElementById('exifLensValue').textContent = lens || '—';
+        detectedBox.style.display = 'block';
+        exifCameraModel = cameraFull;
+        exifLensModel = lens;
+    } else {
         notDetectedBox.style.display = 'block';
     }
 }
