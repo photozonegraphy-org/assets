@@ -1,23 +1,117 @@
 const categories = [
-    "Portrait", "Landscape", "Street", "Wildlife", "Astro", "Abstract",
-    "Macro", "Architecture", "Fashion", "Food", "Sports", "Travel",
-    "Underwater", "Aerial", "Night", "Black and White", "Documentary",
-    "Fine Art", "Wedding", "Event", "Product", "Commercial"
+    "Portrait", "Landscape", "Street", "Wildlife",
+    "Astrophotography", "Abstract", "Macro", "Architecture",
+    "Fashion", "Food", "Sports", "Travel",
+    "Underwater", "Aerial / Drone", "Night Photography", "Black and White",
+    "Documentary", "Fine Art", "Wedding", "Event",
+    "Product", "Commercial", "Nature", "Wildlife Birds",
+    "Marine Life", "Insects", "Seascape", "Mountain Landscape",
+    "Desert Landscape", "Urban Landscape", "Rural Life", "Cityscape",
+    "Skyline", "Nightscape", "Long Exposure", "Aerial Landscape",
+    "Panorama", "Minimalism", "Conceptual", "Fine Art Nude",
+    "Environmental Portrait", "Studio Portrait", "Candid Portrait", "Self-Portrait",
+    "Family Portrait", "Newborn", "Maternity", "Children",
+    "Pet Photography", "Equine Photography", "Fashion Editorial", "Fashion Beauty",
+    "Street Style", "Beauty", "Glamour", "Boudoir",
+    "Editorial", "Photojournalism", "War and Conflict", "Humanitarian",
+    "Social Documentary", "Cultural Heritage", "Travel Portrait", "Travel Landscape",
+    "Adventure", "Extreme Sports", "Motorsport", "Action Sports",
+    "Team Sports", "Individual Sports", "Outdoor Sports", "Water Sports",
+    "Winter Sports", "Concert Photography", "Music Festival", "Nightlife",
+    "Real Estate", "Interior Design", "Architecture Detail", "Interior Architecture",
+    "Industrial", "Urban Exploration", "Still Life", "Food Styling",
+    "Beverage Photography", "Studio Product", "Lifestyle Product", "E-commerce Product",
+    "Jewelry Photography", "Automotive", "Aviation", "Nautical and Boats",
+    "Agriculture", "Rural Landscape", "Forest", "Botanical",
+    "Fungi", "Weather Photography", "Storm Chasing", "Aurora",
+    "Milky Way", "Lunar and Solar", "Astro Landscape", "Drone Abstract",
+    "Underwater Portrait", "Freediving", "Scuba", "Surfing",
+    "Snow and Ice", "Waterfalls", "Rivers and Lakes", "National Parks",
+    "Wildlife Safari", "Birds in Flight", "Macro Insects", "Macro Flowers",
+    "Macro Water Drops", "Flat Lay", "Corporate and Business", "Headshot",
+    "Editorial Portrait", "Cosplay", "Dance Photography", "Theatre and Performance",
+    "Fine Art Landscape", "Fine Art Portrait", "Experimental", "Double Exposure",
+    "Film Photography", "Instant Film / Polaroid", "Infrared Photography", "Light Painting",
+    "Silhouette", "Reflections", "Symmetry and Patterns", "Autumn",
+    "Winter Scenes", "Spring", "Summer", "Monochrome",
+    "Vintage Style", "Conservation Photography", "Deep Sky Astro", "Aerial Cityscape",
+    "Religious and Spiritual", "Festivals and Celebrations", "Street Portrait", "Everyday Life",
+    "Photo Essay", "Other",
 ];
+
 const tags = [
-    "nature", "night", "golden hour", "black and white", "minimal",
-    "urban", "portrait", "vintage", "modern", "creative", "dramatic",
-    "soft", "vibrant", "moody", "cinematic", "hdr", "long exposure",
-    "silhouette", "reflection", "symmetry", "pattern", "texture",
-    "bokeh", "sunset", "sunrise", "blue hour", "clouds", "water",
-    "mountain", "forest", "beach", "city", "people", "animals",
-    "flowers", "architecture", "transportation", "technology"
+    "golden hour", "blue hour", "backlit", "side lighting", "rim light", "hard light",
+    "soft light", "natural light", "artificial light", "studio lighting", "flash photography", "off-camera flash",
+    "ambient light", "low light", "high key", "low key", "silhouette", "chiaroscuro",
+    "dappled light", "window light", "candlelight", "neon light", "string lights", "sun flare",
+    "lens flare", "overcast light", "diffused light", "spotlight", "moonlight", "starlight",
+    "twilight", "dusk", "dawn", "midday sun", "harsh shadows", "soft shadows",
+    "contre-jour", "long exposure", "short exposure", "double exposure", "light painting", "panning shot",
+    "motion blur", "freeze motion", "tilt-shift", "bokeh", "shallow depth of field", "deep depth of field",
+    "hdr", "panorama", "macro", "wide angle", "telephoto shot", "fisheye",
+    "infrared", "black and white", "sepia tone", "film grain", "cross processing", "multiple exposure",
+    "astrophotography", "star trails", "light trails", "zoom burst", "focus stacking", "drone shot",
+    "aerial view", "low angle", "high angle", "bird's eye view", "worm's eye view", "dutch angle",
+    "top down", "flat lay", "reflection shot", "mirror image", "through the lens", "fine art nude",
+    "split toning", "rule of thirds", "leading lines", "symmetry", "pattern", "texture",
+    "framing", "negative space", "minimalism", "depth", "layering", "foreground interest",
+    "repetition", "golden ratio", "centered composition", "asymmetry", "juxtaposition", "scale",
+    "contrast", "color contrast", "tonal contrast", "geometric shapes", "curves", "diagonal lines",
+    "vanishing point", "mountain", "forest", "waterfall", "river", "lake",
+    "ocean", "beach", "desert", "canyon", "valley", "cave",
+    "glacier", "volcano", "meadow", "wetland", "coastline", "cliff",
+    "sand dunes", "rock formation", "snow", "ice", "rain", "fog",
+    "mist", "clouds", "storm clouds", "lightning", "rainbow", "sunrise",
+    "sunset", "wildflowers", "autumn leaves", "cherry blossom", "tree", "forest path",
+    "countryside", "farmland", "vineyard", "tundra", "savanna", "jungle",
+    "rainforest", "lion", "tiger", "elephant", "bear", "wolf",
+    "fox", "deer", "eagle", "owl", "hawk", "hummingbird",
+    "butterfly", "dragonfly", "bee", "spider", "frog", "lizard",
+    "snake", "turtle", "shark", "dolphin", "whale", "seal",
+    "penguin", "flamingo", "peacock", "parrot", "horse", "cat",
+    "dog", "farm animal", "insect macro", "bird portrait", "bird in flight", "animal eye",
+    "safari animal", "skyline", "skyscraper", "bridge", "street scene", "alleyway",
+    "graffiti", "subway", "train station", "market", "crowd", "traffic",
+    "neon sign", "rooftop", "construction site", "abandoned building", "urban decay", "staircase",
+    "door", "window", "facade", "rooftop view", "city lights", "street market",
+    "urban texture", "industrial zone", "factory", "warehouse", "portrait", "candid portrait",
+    "environmental portrait", "couple", "family", "newborn", "child", "elderly",
+    "group photo", "crowd portrait", "street portrait", "fashion model", "dancer", "musician",
+    "athlete", "worker", "traditional dress", "cultural attire", "festival goer", "street performer",
+    "protest", "wedding couple", "bride", "groom", "first dance", "laughter",
+    "emotion", "expression", "eye contact", "hands", "silhouette portrait", "profile shot",
+    "food styling", "fine dining", "street food", "coffee", "dessert", "bakery",
+    "cocktail", "wine", "fresh produce", "spices", "food macro", "food flat lay",
+    "chef at work", "farmers market food", "bbq", "seafood", "vegan dish", "breakfast",
+    "picnic", "backpacking", "road trip", "hiking trail", "camping", "hotel room",
+    "airport", "train travel", "boat trip", "hot air balloon", "local market", "temple",
+    "mosque", "church", "castle", "ruins", "historic site", "village life",
+    "tuk tuk", "rickshaw", "festival travel", "souvenir", "street vendor", "travel portrait",
+    "moody", "dramatic", "serene", "peaceful", "vibrant", "muted tones",
+    "pastel", "warm tones", "cool tones", "earthy tones", "monochrome", "high contrast",
+    "dreamy", "ethereal", "nostalgic", "melancholic", "joyful", "cinematic",
+    "minimal", "maximalist", "bold color", "desaturated", "colorful", "grayscale",
+    "duotone", "teal and orange", "black and white contrast", "spring bloom", "summer heat", "autumn colors",
+    "winter snow", "rainy season", "foggy morning", "stormy sky", "clear sky", "heatwave",
+    "frost", "hailstorm", "monsoon", "film simulation", "vintage filter", "matte finish",
+    "split toning edit", "color grading", "dodge and burn", "composite image", "panorama stitch", "astro stack",
+    "black and white conversion", "selective color", "grain added", "clarity enhanced", "vignette", "breaking news",
+    "press photography", "conflict zone", "humanitarian aid", "protest march", "election coverage", "natural disaster",
+    "refugee crisis", "daily life documentary", "photo essay series", "street documentary", "corporate headshot", "team photo",
+    "office life", "startup culture", "product launch", "branding shoot", "behind the scenes", "event coverage",
+    "conference photography", "trade show",
 ];
 
 let webpBlob = null;
 let originalFile = null;
 let selectedCategories = new Set();
 let selectedTags = new Set();
+
+// EXIF state — populated before compression ever touches the file
+let exifCameraMake = '';
+let exifCameraModel = '';
+let exifLensModel = '';
+let exifDetectedAny = false;
 
 function slugify(str) {
     return str
@@ -37,6 +131,10 @@ function todayStamp() {
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}${m}${day}`;
 }
+function humanDate() {
+    const d = new Date();
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+}
 
 function buildFileKey(title, firstCategory) {
     const titleSlug = slugify(title) || 'untitled';
@@ -47,11 +145,19 @@ function buildFileKey(title, firstCategory) {
     return `gallery-images/${titleSlug}_${userSlug}_${catSlug}_${date}_${rand3}.webp`;
 }
 
+// Smart default alt text: title, photographer, country, upload date
 function buildAltText(title) {
-    const parts = [title, `Captured by ${PZ_USER.fullName}`];
+    const parts = [title || 'Untitled', `Captured by ${PZ_USER.fullName}`];
     if (PZ_USER.country) parts.push(PZ_USER.country);
+    parts.push(humanDate());
     parts.push('PhotoZoneGraphy');
-    return parts.join(' — ');
+    return parts.join(' — ').substring(0, 1000);
+}
+
+function updateAltPreview() {
+    const title = document.getElementById('title').value.trim();
+    const preview = buildAltText(title || 'Your photo title');
+    document.getElementById('altAutoPreview').textContent = preview;
 }
 
 const WEBP_QUALITY = 0.85;
@@ -78,13 +184,70 @@ function compressToWebP(file) {
             ctx.drawImage(img, 0, 0, w, h);
 
             canvas.toBlob(blob => {
-                if (!blob) { reject(new Error('WebP conversion failed')); return; }
+                if (!blob) { reject(new Error('Image processing failed')); return; }
                 resolve(blob);
             }, 'image/webp', WEBP_QUALITY);
         };
         img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
         img.src = objectUrl;
     });
+}
+
+// ============ EXIF detection (runs on the ORIGINAL file, before compression) ============
+async function readExifData(file) {
+    const scanStatus = document.getElementById('exifScanStatus');
+    const exifCard = document.getElementById('exifCard');
+    const detectedBox = document.getElementById('exifDetected');
+    const notDetectedBox = document.getElementById('exifNotDetected');
+
+    exifCard.classList.add('show');
+    detectedBox.style.display = 'none';
+    notDetectedBox.style.display = 'none';
+    scanStatus.style.display = 'flex';
+
+    exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
+
+    try {
+        if (typeof exifr === 'undefined') throw new Error('exifr not loaded');
+        const output = await exifr.parse(file, {
+            tiff: true, ifd0: true, exif: true, gps: false, xmp: false, icc: false, jfif: false, iptc: false
+        });
+
+        if (output) {
+            exifCameraMake = (output.Make || '').toString().trim();
+            exifCameraModel = (output.Model || '').toString().trim();
+            exifLensModel = (output.LensModel || output.LensInfo || '').toString().trim();
+        }
+
+        // Avoid duplicating the make inside the model (e.g. "Canon Canon EOS R5")
+        let cameraFull = exifCameraModel;
+        if (exifCameraMake && exifCameraModel && !exifCameraModel.toLowerCase().includes(exifCameraMake.toLowerCase())) {
+            cameraFull = `${exifCameraMake} ${exifCameraModel}`;
+        } else if (exifCameraMake && !exifCameraModel) {
+            cameraFull = exifCameraMake;
+        }
+
+        exifDetectedAny = !!(cameraFull || exifLensModel);
+
+        scanStatus.style.display = 'none';
+
+        if (exifDetectedAny) {
+            document.getElementById('exifCameraRow').style.display = cameraFull ? 'flex' : 'none';
+            document.getElementById('exifLensRow').style.display = exifLensModel ? 'flex' : 'none';
+            document.getElementById('exifCameraValue').textContent = cameraFull || '—';
+            document.getElementById('exifLensValue').textContent = exifLensModel || '—';
+            detectedBox.style.display = 'block';
+            // store the resolved camera full name back for submission
+            exifCameraModel = cameraFull;
+        } else {
+            notDetectedBox.style.display = 'block';
+        }
+    } catch (err) {
+        console.warn('EXIF read failed:', err);
+        scanStatus.style.display = 'none';
+        exifDetectedAny = false;
+        notDetectedBox.style.display = 'block';
+    }
 }
 
 function toast(type, title, body) {
@@ -122,9 +285,13 @@ dropZone.addEventListener('drop', e => {
 });
 document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) processFile(e.target.files[0]); };
 
+const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // 30 MB in the frontend
+
 async function processFile(f) {
-    if (!f.type.startsWith('image/')) { toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return; }
-    if (f.size > 15 * 1024 * 1024) { toast('error', 'File too large', 'Maximum file size is 15 MB'); return; }
+    if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) {
+        toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return;
+    }
+    if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is 30 MB'); return; }
     originalFile = f;
     webpBlob = null;
     const objUrl = URL.createObjectURL(f);
@@ -132,31 +299,31 @@ async function processFile(f) {
     document.getElementById('previewWrapper').classList.add('show');
     dropZone.style.display = 'none';
     updateSummary(); updateSteps();
+
     const statusEl = document.getElementById('compressStatus');
     const textEl = document.getElementById('compressText');
     statusEl.className = 'compress-status show';
-    textEl.textContent = 'Converting to WebP…';
+    textEl.textContent = 'Uploading…';
 
+    // 1) Read EXIF FIRST, on the original file — before any compression can strip it.
+    await readExifData(f);
+
+    // 2) Only now compress to WebP. User-facing copy never mentions compression/optimization.
     try {
         const blob = await compressToWebP(f);
         webpBlob = blob;
 
-        const origKB = (f.size / 1024).toFixed(0);
-        const newKB = (blob.size / 1024).toFixed(0);
-        const saving = Math.max(0, Math.round((1 - blob.size / f.size) * 100));
+        document.getElementById('fileMeta').textContent = f.name;
 
         statusEl.className = 'compress-status show done';
-        textEl.textContent = `WebP ready — ${newKB} KB (saved ${saving}% vs original ${origKB} KB)`;
-
-        document.getElementById('fileMeta').textContent =
-            f.name + '  ·  WebP ' + (blob.size / 1024 / 1024).toFixed(2) + ' MB';
+        textEl.textContent = 'Photo ready';
 
         updateSteps();
     } catch (err) {
-        console.warn('WebP conversion failed, using original:', err);
+        console.warn('Image processing failed, using original:', err);
         webpBlob = f;
         statusEl.className = 'compress-status show done';
-        textEl.textContent = 'Using original — conversion unavailable for this file';
+        textEl.textContent = 'Photo ready';
         updateSteps();
     }
 
@@ -170,6 +337,18 @@ function removeFile() {
     document.getElementById('fileInput').value = '';
     document.getElementById('compressStatus').className = 'compress-status';
     dropZone.style.display = '';
+
+    // reset EXIF state/UI
+    exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
+    document.getElementById('exifCard').classList.remove('show');
+    document.getElementById('exifDetected').style.display = 'none';
+    document.getElementById('exifNotDetected').style.display = 'none';
+    document.getElementById('exifScanStatus').style.display = 'none';
+    document.getElementById('manualCamera').value = '';
+    document.getElementById('manualLens').value = '';
+    const toggle = document.getElementById('stripExifToggle');
+    if (toggle) toggle.checked = true;
+
     updateSummary(); updateSteps();
 }
 
@@ -177,11 +356,18 @@ document.getElementById('title').addEventListener('input', function () {
     const cc = document.getElementById('charCount');
     cc.textContent = this.value.length + ' / 100';
     cc.classList.toggle('warning', this.value.length > 100);
-    updateSteps(); updateSummary();
+    updateSteps(); updateSummary(); updateAltPreview();
+});
+
+document.getElementById('altText').addEventListener('input', function () {
+    const cc = document.getElementById('altCharCount');
+    cc.textContent = this.value.length + ' / 1000';
+    cc.classList.toggle('warning', this.value.length > 1000);
+    document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
 });
 
 document.querySelectorAll('.card').forEach(card => {
-    card.querySelectorAll('input').forEach(inp => {
+    card.querySelectorAll('input, textarea').forEach(inp => {
         inp.addEventListener('focus', () => card.classList.add('focused'));
         inp.addEventListener('blur', () => card.classList.remove('focused'));
     });
@@ -214,14 +400,16 @@ function renderPills(cid, items, sel, toggleFn) {
     const box = document.getElementById(cid);
     if (!items.length) { box.innerHTML = '<div class="no-results">No matches found</div>'; return; }
     box.innerHTML = '';
+    const frag = document.createDocumentFragment();
     items.forEach((item, i) => {
         const el = document.createElement('div');
         el.className = 'pill' + (sel.has(item) ? ' selected' : '');
         el.textContent = item;
-        el.style.animationDelay = `${i * 20}ms`;
+        if (i < 60) el.style.animationDelay = `${i * 12}ms`;
         el.addEventListener('click', () => toggleFn(item));
-        box.appendChild(el);
+        frag.appendChild(el);
     });
+    box.appendChild(frag);
 }
 
 function renderCats(q = '') { renderPills('catBox', fuzzyMatch(categories, q), selectedCategories, toggleCat); }
@@ -302,9 +490,18 @@ async function upload() {
     if (!title) { toast('error', 'Title required', 'Give your photo a title before publishing'); return; }
     if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
     if (!selectedTags.size) { toast('error', 'No tags selected', 'Select at least one tag'); return; }
+
     const firstCategory = [...selectedCategories][0];
     const fileKey = buildFileKey(title, firstCategory);
-    const altText = buildAltText(title);
+
+    const altInput = document.getElementById('altText').value.trim();
+    const altText = (altInput || buildAltText(title)).substring(0, 1000);
+
+    // Resolve camera/lens: prefer EXIF-detected values, fall back to manual entry
+    const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
+    const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
+    const cameraModel = (exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera;
+    const lensModel = (exifDetectedAny && exifLensModel) ? exifLensModel : manualLens;
 
     const btn = document.getElementById('submitBtn');
     const btnInner = document.getElementById('btnInner');
@@ -353,6 +550,8 @@ async function upload() {
                 title,
                 categories: [...selectedCategories],
                 tags: [...selectedTags],
+                camera_model: cameraModel,
+                lens_model: lensModel,
                 csrf_token: document.getElementById('csrf_token').value,
             }),
         });
