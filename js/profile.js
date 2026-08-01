@@ -531,7 +531,10 @@ let pvHasMore = false;
 let pvLoading = false;
 
 function renderProfileViewItem(view) {
-  return `<div class="follow-item"><div class="follow-info" ${view.is_registered ? `onclick="location.href='/profile/${view.viewer_username}'"` : ''}><div class="f-avatar">${view.viewer_avatar ? `<img src="${esc(view.viewer_avatar)}" alt="">` : `<i class="fa-solid ${view.is_registered ? 'fa-user' : 'fa-globe'}"></i>`}</div><div><div class="follow-name">${view.is_registered ? esc(view.viewer_name) : 'Guest user'}${view.viewer_is_verified ? ' <i class="fa-solid fa-circle-check" style="color:var(--accent);font-size:11px;"></i>' : ''}</div><div class="follow-uname">${view.is_registered ? `@${esc(view.viewer_username)}` : 'Not logged in'}${view.viewer_country ? ` · ${esc(view.viewer_country)}` : ''}</div><div style="font-size:10.5px;color:var(--text-3);margin-top:2px;">Viewed ${toLocalShort(view.viewed_at)}</div></div></div></div>`;
+  const likelyTag = view.is_ip_matched
+    ? '<span style="font-size:9.5px;font-weight:700;color:var(--amber);background:var(--amber-soft);padding:1px 7px;border-radius:8px;margin-left:5px;text-transform:uppercase;letter-spacing:.03em;">Likely</span>'
+    : '';
+  return `<div class="follow-item"><div class="follow-info" ${view.is_registered ? `onclick="location.href='/profile/${view.viewer_username}'"` : ''}><div class="f-avatar">${view.viewer_avatar ? `<img src="${esc(view.viewer_avatar)}" alt="">` : `<i class="fa-solid ${view.is_registered ? 'fa-user' : 'fa-globe'}"></i>`}</div><div><div class="follow-name">${view.is_registered ? esc(view.viewer_name) : 'Guest user'}${view.viewer_is_verified ? ' <i class="fa-solid fa-circle-check" style="color:var(--accent);font-size:11px;"></i>' : ''}${likelyTag}</div><div class="follow-uname">${view.is_registered ? `@${esc(view.viewer_username)}` : 'Not logged in'}${view.viewer_country ? ` · ${esc(view.viewer_country)}` : ''}</div><div style="font-size:10.5px;color:var(--text-3);margin-top:2px;">Viewed ${toLocalShort(view.viewed_at)}</div></div></div></div>`;
 }
 
 async function openProfileViewsModal() {
