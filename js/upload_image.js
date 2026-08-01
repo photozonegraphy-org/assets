@@ -200,7 +200,7 @@ function renderQuotaBar() {
             <span>${atLimit ? 'Limit reached' : (limit - used) + ' left'}</span>
         </div>
         <div class="quota-track"><div class="quota-fill${atLimit ? ' full' : ''}" style="width:${pct}%"></div></div>
-        ${atLimit ? `<button type="button" class="quota-upgrade-link" onclick="openPaywallModal()">Upgrade to Pro for unlimited uploads →</button>` : ''}
+        <button type="button" class="quota-upgrade-link" onclick="openPaywallModal()">${atLimit ? 'Upgrade to Pro for unlimited uploads →' : 'Want higher limits? Go Pro →'}</button>
     `;
 }
 
@@ -392,6 +392,7 @@ async function readExifData(file) {
 function openPaywallModal() {
   let modal = document.getElementById('paywallModal');
   if (!modal) {
+    const atLimit = !PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
     modal = document.createElement('div');
     modal.id = 'paywallModal';
     modal.className = 'paywall-overlay';
@@ -399,8 +400,8 @@ function openPaywallModal() {
             <div class="paywall-card">
                 <button class="paywall-close" onclick="closePaywallModal()" aria-label="Close">✕</button>
                 <div class="paywall-icon">✦</div>
-                <h2 class="paywall-title">You've reached today's upload limit</h2>
-                <p class="paywall-sub">Free accounts get 5 uploads per day. Go Pro for unlimited daily uploads and more.</p>
+                <h2 class="paywall-title">${atLimit ? "You've reached today's upload limit" : 'Get more with Pro'}</h2>
+                <p class="paywall-sub">Free accounts get 5 uploads a day at 1 MB quality. Go Pro for unlimited daily uploads at 3 MB quality — plus more.</p>
                 <div class="paywall-benefits">
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Unlimited daily uploads</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Higher quality — 50 MB per photo, compressed to 3 MB (vs 1 MB on free)</div>
@@ -414,10 +415,17 @@ function openPaywallModal() {
             </div>
         `;
     document.body.appendChild(modal);
+  } else {
+    // Modal already built — refresh the headline in case quota state
+    // changed since it was first created (e.g. they've since hit the limit).
+    const atLimit = !PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
+    const titleEl = modal.querySelector('.paywall-title');
+    if (titleEl) titleEl.textContent = atLimit ? "You've reached today's upload limit" : 'Get more with Pro';
   }
   modal.classList.add('show');
   document.body.style.overflow = 'hidden';
 }
+
 function closePaywallModal() {
   const modal = document.getElementById('paywallModal');
   if (modal) modal.classList.remove('show');
