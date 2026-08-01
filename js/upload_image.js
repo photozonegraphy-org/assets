@@ -160,13 +160,56 @@ function updateAltPreview() {
   document.getElementById('altAutoPreview').textContent = preview;
 }
 
-const WEBP_QUALITY = 0.85;
 const MAX_DIMENSION = 4000;
+
+// Quota/tier state, populated by fetchQuota() before any upload can proceed.
+let PZ_QUOTA = { isPro: false, dailyLimit: 5, usedToday: 0, compressTargetBytes: 1 * 1024 * 1024 };
+
+async function fetchQuota() {
+  try {
+    const res = await fetch('get_upload_quota');
+    const data = await res.json();
+    if (data.success) {
+      PZ_QUOTA = {
+        isPro: !!data.is_pro,
+        dailyLimit: data.daily_limit,
+        usedToday: data.used_today,
+        compressTargetBytes: data.compress_target_bytes,
+      };
+    }
+  } catch (e) {
+    console.warn('Could not load quota info:', e);
+  }
+  renderQuotaBar();
+}
+
+function renderQuotaBar() {
+  const el = document.getElementById('quotaBar');
+  if (!el) return;
+  if (PZ_QUOTA.isPro) {
+    el.innerHTML = `<div class="quota-label"><span>Pro plan</span><span>Unlimited uploads today</span></div>`;
+    return;
+  }
+  const used = PZ_QUOTA.usedToday;
+  const limit = PZ_QUOTA.dailyLimit;
+  const pct = Math.min(100, Math.round((used / limit) * 100));
+  const atLimit = used >= limit;
+  el.innerHTML = `
+        <div class="quota-label">
+            <span>${used} / ${limit} uploads today</span>
+            <span>${atLimit ? 'Limit reached' : (limit - used) + ' left'}</span>
+        </div>
+        <div class="quota-track"><div class="quota-fill${atLimit ? ' full' : ''}" style="width:${pct}%"></div></div>
+        ${atLimit ? `<button type="button" class="quota-upgrade-link" onclick="openPaywallModal()">Upgrade to Pro for unlimited uploads →</button>` : ''}
+    `;
+}
+
 function compressToWebP(file) {
+  const targetBytes = PZ_QUOTA.compressTargetBytes;
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
+    img.onload = async () => {
       URL.revokeObjectURL(objectUrl);
       let { naturalWidth: w, naturalHeight: h } = img;
       if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
@@ -183,16 +226,27 @@ function compressToWebP(file) {
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
 
-      canvas.toBlob(blob => {
+      try {
+        // Step quality down until under the tier's target size, same
+        // pattern already used elsewhere in this codebase for avatars/banners.
+        let quality = 0.92;
+        const minQ = 0.5;
+        let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+        let guard = 0;
+        while (blob && blob.size > targetBytes && guard++ < 14 && quality > minQ) {
+          quality = Math.max(minQ, quality - 0.08);
+          blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+        }
         if (!blob) { reject(new Error('Image processing failed')); return; }
         resolve(blob);
-      }, 'image/webp', WEBP_QUALITY);
+      } catch (err) {
+        reject(err);
+      }
     };
     img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
     img.src = objectUrl;
   });
 }
-
 // ============ EXIF detection (runs on the ORIGINAL file, before compression) ============
 //
 // Three independent libraries are tried in order. Cameras/phones encode EXIF
@@ -333,6 +387,41 @@ async function readExifData(file) {
   } else {
     notDetectedBox.style.display = 'block';
   }
+}
+
+function openPaywallModal() {
+  let modal = document.getElementById('paywallModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'paywallModal';
+    modal.className = 'paywall-overlay';
+    modal.innerHTML = `
+            <div class="paywall-card">
+                <button class="paywall-close" onclick="closePaywallModal()" aria-label="Close">✕</button>
+                <div class="paywall-icon">✦</div>
+                <h2 class="paywall-title">You've reached today's upload limit</h2>
+                <p class="paywall-sub">Free accounts get 5 uploads per day. Go Pro for unlimited daily uploads and more.</p>
+                <div class="paywall-benefits">
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Unlimited daily uploads</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Higher quality — 50 MB per photo, compressed to 3 MB (vs 1 MB on free)</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Verified photographer badge</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Custom profile themes</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Premium banner templates</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> See who viewed your profile</div>
+                </div>
+                <a href="/verify-info" class="paywall-cta">See Pro plans →</a>
+                <button class="paywall-later" onclick="closePaywallModal()">Maybe later</button>
+            </div>
+        `;
+    document.body.appendChild(modal);
+  }
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function closePaywallModal() {
+  const modal = document.getElementById('paywallModal');
+  if (modal) modal.classList.remove('show');
+  document.body.style.overflow = '';
 }
 
 function toast(type, title, body) {
@@ -568,6 +657,10 @@ function resetBtn() {
 }
 
 async function upload() {
+  if (!PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit) {
+    openPaywallModal();
+    return;
+  }
   if (!webpBlob) {
     toast('error', 'No image selected', 'Please choose a photo to upload'); return;
   }
@@ -653,7 +746,13 @@ async function upload() {
     if (result === 'SUCCESS') {
       setProgress(100, 'Done!');
       toast('success', 'Uploaded!', 'Your Art will appear after moderation.');
+      PZ_QUOTA.usedToday++;
+      renderQuotaBar();
       setTimeout(() => location.reload(), 1800);
+    } else if (result === 'DAILY_LIMIT_REACHED') {
+      resetBtn();
+      openPaywallModal();
+      return;
     } else {
       throw new Error(result || 'Unknown server error');
     }
@@ -669,3 +768,4 @@ renderCats(); renderTags();
 renderChips('catChips', selectedCategories, toggleCat);
 renderChips('tagChips', selectedTags, toggleTag);
 updateSummary(); updateSteps();
+fetchQuota();
