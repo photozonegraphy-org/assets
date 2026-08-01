@@ -401,16 +401,16 @@ function openPaywallModal() {
                 <button class="paywall-close" onclick="closePaywallModal()" aria-label="Close">✕</button>
                 <div class="paywall-icon">✦</div>
                 <h2 class="paywall-title">${atLimit ? "You've reached today's upload limit" : 'Get more with Pro'}</h2>
-                <p class="paywall-sub">Free accounts get 5 uploads a day at 1 MB quality. Go Pro for unlimited daily uploads at 3 MB quality — plus more.</p>
+                <p class="paywall-sub">Free accounts get 5 uploads a day at 10 MB quality. Go Pro for unlimited daily uploads at 30 MB quality — plus more.</p>
                 <div class="paywall-benefits">
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Unlimited daily uploads</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Higher quality — 50 MB per photo, compressed to 3 MB (vs 1 MB on free)</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Higher quality — 50 MB per photo, (vs 10 MB on free version)</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Verified photographer badge</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Custom profile themes</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Premium banner templates</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> See who viewed your profile</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> See who viewed your profile and many more</div>
                 </div>
-                <a href="/verify-info" class="paywall-cta">See Pro plans →</a>
+                <a href="/verify-info" class="paywall-cta">Compare Plans →</a>
                 <button class="paywall-later" onclick="closePaywallModal()">Maybe later</button>
             </div>
         `;
