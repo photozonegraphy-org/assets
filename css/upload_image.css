@@ -1192,3 +1192,189 @@
           grid-template-columns: 1fr;
       }
   }
+/* ===== Quota bar ===== */
+  .quota-bar {
+      max-width: 1180px;
+      margin: 0 auto 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      box-shadow: var(--shadow-sm);
+  }
+
+  .quota-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: .04em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+  }
+
+  .quota-track {
+      height: 5px;
+      background: var(--rule);
+      border-radius: 3px;
+      overflow: hidden;
+  }
+
+  .quota-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 3px;
+      transition: width .3s ease;
+  }
+
+  .quota-fill.full {
+      background: var(--error);
+  }
+
+  .quota-upgrade-link {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: none;
+      border: none;
+      color: var(--warn);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: .04em;
+      padding: 8px 0 0;
+      cursor: pointer;
+      font-weight: 600;
+  }
+
+  .quota-upgrade-link:hover {
+      text-decoration: underline;
+  }
+
+  /* ===== Paywall modal ===== */
+  .paywall-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 5000;
+      background: rgba(0, 0, 0, .55);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+  }
+
+  .paywall-overlay.show {
+      display: flex;
+      animation: fadeIn .2s ease;
+  }
+
+  .paywall-card {
+      position: relative;
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      max-width: 440px;
+      width: 100%;
+      padding: 36px 30px 28px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      animation: fadeUp .3s ease;
+  }
+
+  .paywall-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: none;
+      border: none;
+      font-size: 14px;
+      color: var(--text-dim);
+      cursor: pointer;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+  }
+
+  .paywall-close:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+  }
+
+  .paywall-icon {
+      font-size: 28px;
+      color: var(--warn);
+      margin-bottom: 14px;
+  }
+
+  .paywall-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: var(--text);
+  }
+
+  .paywall-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 20px;
+  }
+
+  .paywall-benefits {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 24px;
+      padding: 16px;
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--rule);
+  }
+
+  .paywall-benefit {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.5;
+  }
+
+  .pb-check {
+      color: var(--success);
+      font-weight: 700;
+      flex-shrink: 0;
+  }
+
+  .paywall-cta {
+      display: block;
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      padding: 13px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 500;
+      font-style: italic;
+      margin-bottom: 10px;
+  }
+
+  .paywall-cta:hover {
+      background: #2d2d2d;
+  }
+
+  .paywall-later {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 6px;
+  }
+
+  .paywall-later:hover {
+      color: var(--text-muted);
+  }
