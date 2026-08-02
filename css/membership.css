@@ -29,10 +29,6 @@
     --r-lg: 22px;
     --r-xl: 28px;
     --nav-h: 68px;
-
-    /* Fluid container widths — grow with the viewport instead of
-       hard-capping, so large screens get a genuinely bigger page
-       rather than more empty margin. */
     --page-w: min(1400px, 94vw);
     --plans-w: min(1120px, 92vw);
 }
@@ -50,8 +46,13 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
         animation-duration: .001ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: .001ms !important;
@@ -97,10 +98,6 @@ body::before {
     margin: 0 auto;
     padding: 0 20px 100px
 }
-
-/* =========================================================================
-   HERO
-   ========================================================================= */
 
 .hero {
     padding: calc(var(--nav-h) + 64px) 0 48px;
@@ -164,10 +161,6 @@ body::before {
     animation: fadeDown .6s .14s ease both;
 }
 
-/* =========================================================================
-   SECTION LABEL
-   ========================================================================= */
-
 .sec-label {
     display: flex;
     align-items: center;
@@ -195,10 +188,6 @@ body::before {
 .info-section {
     margin: 72px 0
 }
-
-/* =========================================================================
-   INFO CARDS (Free vs Pro overview)
-   ========================================================================= */
 
 .info-grid {
     display: grid;
@@ -302,10 +291,6 @@ body::before {
     background: var(--border)
 }
 
-/* =========================================================================
-   MONTHLY / YEARLY TOGGLE
-   ========================================================================= */
-
 .toggle-wrap {
     display: flex;
     align-items: center;
@@ -375,11 +360,6 @@ body::before {
     letter-spacing: .04em;
     margin-left: 4px;
 }
-
-/* =========================================================================
-   PLAN CARDS — the main fix: these now actually grow on large screens
-   instead of sitting in a fixed 800px column
-   ========================================================================= */
 
 .plans-grid {
     display: grid;
@@ -775,10 +755,6 @@ body::before {
     font-weight: 600
 }
 
-/* =========================================================================
-   COMPARISON TABLE
-   ========================================================================= */
-
 .compare-wrap {
     background: var(--bg-card);
     border: 1px solid var(--border);
@@ -858,12 +834,8 @@ tbody tr:hover td {
     font-size: .86rem
 }
 
-/* =========================================================================
-   INTERNATIONAL PHOTOGRAPHERS CARD
-   ========================================================================= */
-
 .intl-card {
-    background: linear-gradient(135deg, var(--navy), #16213e);
+    background: linear-gradient(135deg, var(--navy), #121d3a);
     border-radius: var(--r-xl);
     padding: 48px 44px;
     color: #fff;
@@ -977,10 +949,6 @@ tbody tr:hover td {
     color: var(--gold-lt)
 }
 
-/* =========================================================================
-   TESTIMONIALS
-   ========================================================================= */
-
 .test-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -1061,10 +1029,6 @@ tbody tr:hover td {
     color: var(--gold-deep);
 }
 
-/* =========================================================================
-   FAQ
-   ========================================================================= */
-
 .faq-list {
     display: flex;
     flex-direction: column;
@@ -1140,10 +1104,6 @@ tbody tr:hover td {
     padding: 0 24px 20px
 }
 
-/* =========================================================================
-   DISCLAIMER
-   ========================================================================= */
-
 .disclaimer {
     background: var(--bg-card);
     border: 1px solid var(--border);
@@ -1186,10 +1146,6 @@ tbody tr:hover td {
     color: var(--green)
 }
 
-/* =========================================================================
-   SCROLL REVEAL
-   ========================================================================= */
-
 .reveal {
     opacity: 0;
     transform: translateY(22px)
@@ -1223,12 +1179,6 @@ tbody tr:hover td {
     }
 }
 
-/* =========================================================================
-   LARGE SCREENS — real growth, not just more margin.
-   Kicks in above laptop width so cards, type, and spacing all scale
-   up together instead of the content floating in a narrow column.
-   ========================================================================= */
-
 @media (min-width: 1440px) {
     .info-card {
         padding: 44px 42px;
@@ -1246,7 +1196,8 @@ tbody tr:hover td {
         padding: 32px 30px;
     }
 
-    th, td {
+    th,
+    td {
         padding-left: 28px;
         padding-right: 28px;
     }
@@ -1259,19 +1210,11 @@ tbody tr:hover td {
     }
 }
 
-/* =========================================================================
-   MID / TABLET
-   ========================================================================= */
-
 @media (max-width: 900px) {
     .plans-grid {
         max-width: 560px;
     }
 }
-
-/* =========================================================================
-   MOBILE
-   ========================================================================= */
 
 @media (max-width:720px) {
     .plans-grid {
