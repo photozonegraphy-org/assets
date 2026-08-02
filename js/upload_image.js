@@ -410,7 +410,7 @@ function openPaywallModal() {
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Premium banner templates</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> See who viewed your profile and many more</div>
                 </div>
-                <a href="/verify-info" class="paywall-cta">Compare Plans →</a>
+                <a href="/membership" class="paywall-cta">Compare Plans →</a>
                 <button class="paywall-later" onclick="closePaywallModal()">Maybe later</button>
             </div>
         `;
