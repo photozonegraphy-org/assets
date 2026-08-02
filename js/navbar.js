@@ -107,7 +107,7 @@
     { label: "My Analytics", href: "/profile-analytics", iconKey: "analytics" },
     { label: "Search Profile", href: "/search", iconKey: "search" },
     { label: "Sign Up", href: "/auth/signup", iconKey: "person_add" },
-    { label: "Pricing", href: "/verify-info", iconKey: "pricing" },
+    { label: "Pricing", href: "/membership", iconKey: "pricing" },
     { label: "Log In", href: "/auth/login", iconKey: "login" },
     { label: "Apply", href: "/apply", iconKey: "send" },
   ];
