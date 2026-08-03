@@ -806,8 +806,12 @@ tbody tr:last-child td {
     border-bottom: none
 }
 
-tbody tr:hover td {
+tbody tr:hover td:not(:nth-child(4)) {
     background: var(--gold-dim)
+}
+
+tbody tr:hover td:nth-child(4) {
+    background: rgba(196, 154, 42, .16);
 }
 
 .th-free {
@@ -824,6 +828,23 @@ tbody tr:hover td {
     letter-spacing: .04em
 }
 
+.th-lifetime {
+    color: var(--gold-lt);
+    font-family: var(--font-display);
+    font-size: .95rem;
+    letter-spacing: .04em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.th-lifetime::before {
+    content: '\2726';
+    /* small star glyph, purely decorative separation from Pro's plain gold */
+    font-size: .7rem;
+    opacity: .85;
+}
+
 .chk-y {
     color: var(--green);
     font-size: .92rem
@@ -832,6 +853,17 @@ tbody tr:hover td {
 .chk-n {
     color: var(--ink-4);
     font-size: .86rem
+}
+
+.compare-wrap table th:nth-child(4) {
+    background: rgba(196, 154, 42, .10);
+    border-left: 1px solid rgba(196, 154, 42, .25);
+}
+
+.compare-wrap table td:nth-child(4) {
+    background: rgba(196, 154, 42, .045);
+    border-left: 1px solid rgba(196, 154, 42, .12);
+    font-weight: 500;
 }
 
 .intl-card {
@@ -1325,237 +1357,305 @@ tbody tr:hover td {
         font-size: .88rem;
     }
 }
+
 /* ============================================================
    SMART RECOMMENDATION BLOCK
 ============================================================ */
-.reco-block{
-  max-width: 980px;
-  margin: 0 auto 32px;
-  padding: 0 20px;
+.reco-block {
+    max-width: 980px;
+    margin: 0 auto 32px;
+    padding: 0 20px;
 }
-.reco-inner{
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  background: linear-gradient(135deg, rgba(196,154,42,.12), rgba(26,26,46,.06));
-  border: 1px solid rgba(196,154,42,.35);
-  border-radius: 16px;
-  padding: 20px 24px;
-  flex-wrap: wrap;
-}
-.reco-icon{
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #c49a2a, #1a1a2e);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 20px;
-}
-.reco-text{ flex: 1; min-width: 220px; }
-.reco-headline{
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--ink-1, #1a1a2e);
-  margin-bottom: 4px;
-}
-.reco-reason{
-  font-size: .92rem;
-  color: var(--ink-3, #5a5a68);
-  line-height: 1.5;
-}
-.reco-cta{
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: #1a1a2e;
-  color: #fff;
-  padding: 11px 20px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: .9rem;
-  text-decoration: none;
-  transition: transform .15s ease, background .15s ease;
-  white-space: nowrap;
-}
-.reco-cta:hover{ transform: translateY(-2px); background: #2a2a44; }
-.reco-cta.gold{
-  background: linear-gradient(135deg, #c49a2a, #a37f1f);
-}
-.reco-cta.gold:hover{ background: linear-gradient(135deg, #d4aa3a, #b38f2f); }
 
-@media (max-width: 640px){
-  .reco-inner{ flex-direction: column; text-align: center; }
-  .reco-cta{ width: 100%; justify-content: center; }
+.reco-inner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: linear-gradient(135deg, rgba(196, 154, 42, .12), rgba(26, 26, 46, .06));
+    border: 1px solid rgba(196, 154, 42, .35);
+    border-radius: 16px;
+    padding: 20px 24px;
+    flex-wrap: wrap;
+}
+
+.reco-icon {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--gold), var(--navy));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1.2rem;
+    box-shadow: 0 4px 14px rgba(196, 154, 42, .3);
+}
+
+.reco-text {
+    flex: 1;
+    min-width: 220px;
+}
+
+.reco-headline {
+    font-family: var(--font-body);
+    font-size: 1.18rem;
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 6px;
+    letter-spacing: -.01em;
+}
+
+.reco-reason {
+    font-size: .88rem;
+    color: var(--ink-3);
+    line-height: 1.65;
+    font-weight: 400;
+    padding-left: 14px;
+    border-left: 2px solid rgba(196, 154, 42, .35);
+    margin-top: 6px;
+}
+
+.reco-cta {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #1a1a2e;
+    color: #fff;
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: .9rem;
+    text-decoration: none;
+    transition: transform .15s ease, background .15s ease;
+    white-space: nowrap;
+}
+
+.reco-cta:hover {
+    transform: translateY(-2px);
+    background: #2a2a44;
+}
+
+.reco-cta.gold {
+    background: linear-gradient(135deg, #c49a2a, #a37f1f);
+}
+
+.reco-cta.gold:hover {
+    background: linear-gradient(135deg, #d4aa3a, #b38f2f);
+}
+
+@media (max-width: 640px) {
+    .reco-inner {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .reco-cta {
+        width: 100%;
+        justify-content: center;
+    }
 }
 
 /* ============================================================
    3-COLUMN GRID OVERRIDES (Starter / Pro / Lifetime)
 ============================================================ */
-.info-grid-3{
-  grid-template-columns: repeat(3, 1fr);
+.info-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
 }
-.plans-grid-3{
-  grid-template-columns: repeat(3, 1fr);
-  align-items: start;
+
+.plans-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+    align-items: start;
 }
-@media (max-width: 980px){
-  .info-grid-3, .plans-grid-3{ grid-template-columns: 1fr; }
+
+@media (max-width: 980px) {
+
+    .info-grid-3,
+    .plans-grid-3 {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* ============================================================
    LIFETIME CARD — info overview card variant
 ============================================================ */
-.lifetime-accent{
-  border: 1.5px solid rgba(196,154,42,.5);
-  position: relative;
-  overflow: hidden;
+.lifetime-accent {
+    border: 1.5px solid rgba(196, 154, 42, .5);
+    position: relative;
+    overflow: hidden;
 }
-.lifetime-accent::before{
-  content: '';
-  position: absolute;
-  top: -40%; right: -20%;
-  width: 160px; height: 160px;
-  background: radial-gradient(circle, rgba(196,154,42,.18), transparent 70%);
-  pointer-events: none;
+
+.lifetime-accent::before {
+    content: '';
+    position: absolute;
+    top: -40%;
+    right: -20%;
+    width: 160px;
+    height: 160px;
+    background: radial-gradient(circle, rgba(196, 154, 42, .18), transparent 70%);
+    pointer-events: none;
 }
-.lifetime-tag{
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+
+.lifetime-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
 }
-.limited-pill{
-  font-size: .62rem;
-  font-weight: 800;
-  letter-spacing: .06em;
-  background: #c0392b;
-  color: #fff;
-  padding: 2px 8px;
-  border-radius: 20px;
+
+.limited-pill {
+    font-size: .62rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    background: #c0392b;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 20px;
 }
 
 /* ============================================================
    LIFETIME PLAN CARD (pricing grid)
 ============================================================ */
-.plan-lifetime{
-  border: 2px solid #c49a2a;
-  background: linear-gradient(180deg, rgba(196,154,42,.05), transparent 30%);
-  position: relative;
-}
-.lifetime-strip{
-  background: linear-gradient(90deg, #c49a2a, #e8c96a, #c49a2a);
-}
-.lifetime-icon{
-  background: linear-gradient(135deg, #c49a2a, #1a1a2e);
-  color: #fff;
-}
-.gold-pop{
-  background: linear-gradient(135deg, #c49a2a, #a37f1f) !important;
-  color: #fff !important;
-}
-.reco-pop{
-  background: linear-gradient(135deg, #16a34a, #0d8a3c) !important;
-  color: #fff !important;
-}
-.plan-recommended{
-  box-shadow: 0 0 0 3px rgba(196,154,42,.25), 0 12px 32px rgba(0,0,0,.12);
-  transform: translateY(-4px);
+.plan-lifetime {
+    border: 2px solid #c49a2a;
+    background: linear-gradient(180deg, rgba(196, 154, 42, .05), transparent 30%);
+    position: relative;
 }
 
-.lifetime-slots-bar{
-  width: 100%;
-  height: 6px;
-  border-radius: 6px;
-  background: rgba(196,154,42,.15);
-  overflow: hidden;
-  margin: 10px 0 6px;
-}
-.lifetime-slots-fill{
-  height: 100%;
-  background: linear-gradient(90deg, #c49a2a, #e8c96a);
-  border-radius: 6px;
-  transition: width .6s ease;
-}
-.lifetime-slots-txt{
-  font-size: .78rem;
-  color: #a37f1f;
-  font-weight: 600;
-  margin-bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.lifetime-slots-txt i{ color: #c0392b; }
-
-.lifetime-price-row .price-num{ color: #a37f1f; }
-.gold-check{ color: #c49a2a !important; }
-.gold-check i{ color: #c49a2a !important; }
-
-.gold-notice{
-  background: rgba(196,154,42,.08) !important;
-  border-color: rgba(196,154,42,.35) !important;
-  color: #7a5f18 !important;
-}
-.gold-notice i{ color: #c49a2a !important; }
-
-.cta-gold{
-  background: linear-gradient(135deg, #c49a2a, #a37f1f) !important;
-}
-.cta-gold:hover{
-  background: linear-gradient(135deg, #d4aa3a, #b38f2f) !important;
+.lifetime-strip {
+    background: linear-gradient(90deg, #c49a2a, #e8c96a, #c49a2a);
 }
 
-.bd-only-note{
-  font-size: .78rem;
-  color: var(--ink-4, #8a8a98);
-  text-align: center;
-  margin-top: 10px;
-  line-height: 1.5;
+.lifetime-icon {
+    background: linear-gradient(135deg, #c49a2a, #1a1a2e);
+    color: #fff;
 }
-.bd-only-note a{ color: #a37f1f; font-weight: 600; text-decoration: underline; }
-.lifetime-note{ color: #7a5f18; }
+
+.gold-pop {
+    background: linear-gradient(135deg, #c49a2a, #a37f1f) !important;
+    color: #fff !important;
+}
+
+.reco-pop {
+    background: linear-gradient(135deg, #16a34a, #0d8a3c) !important;
+    color: #fff !important;
+}
+
+.plan-recommended {
+    box-shadow: 0 0 0 3px rgba(196, 154, 42, .25), 0 12px 32px rgba(0, 0, 0, .12);
+    transform: translateY(-4px);
+}
+
+.lifetime-slots-bar {
+    width: 100%;
+    height: 6px;
+    border-radius: 6px;
+    background: rgba(196, 154, 42, .15);
+    overflow: hidden;
+    margin: 10px 0 6px;
+}
+
+.lifetime-slots-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #c49a2a, #e8c96a);
+    border-radius: 6px;
+    transition: width .6s ease;
+}
+
+.lifetime-slots-txt {
+    font-size: .78rem;
+    color: #a37f1f;
+    font-weight: 600;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.lifetime-slots-txt i {
+    color: #c0392b;
+}
+
+.lifetime-price-row .price-num {
+    color: #a37f1f;
+}
+
+.gold-check {
+    color: #c49a2a !important;
+}
+
+.gold-check i {
+    color: #c49a2a !important;
+}
+
+.gold-notice {
+    background: rgba(196, 154, 42, .08) !important;
+    border-color: rgba(196, 154, 42, .35) !important;
+    color: #7a5f18 !important;
+}
+
+.gold-notice i {
+    color: #c49a2a !important;
+}
+
+.cta-gold {
+    background: linear-gradient(135deg, #c49a2a, #a37f1f) !important;
+}
+
+.cta-gold:hover {
+    background: linear-gradient(135deg, #d4aa3a, #b38f2f) !important;
+}
+
+.bd-only-note {
+    font-size: .78rem;
+    color: var(--ink-4, #8a8a98);
+    text-align: center;
+    margin-top: 10px;
+    line-height: 1.5;
+}
+
+.bd-only-note a {
+    color: #a37f1f;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.lifetime-note {
+    color: #7a5f18;
+}
 
 /* ============================================================
    TABLE — 4th column (Lifetime) styling
 ============================================================ */
-.th-lifetime{
-  color: #a37f1f;
-  font-weight: 700;
-}
-.compare-wrap table td:nth-child(4),
-.compare-wrap table th:nth-child(4){
-  background: rgba(196,154,42,.05);
-}
+
 
 /* ============================================================
    International section — Lifetime cross-sell box
 ============================================================ */
-.intl-lifetime-cta{
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  background: rgba(196,154,42,.08);
-  border: 1px solid rgba(196,154,42,.3);
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-top: 16px;
-  font-size: .88rem;
-  line-height: 1.6;
-  color: #5a5a68;
+.intl-lifetime-cta {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: rgba(196, 154, 42, .08);
+    border: 1px solid rgba(196, 154, 42, .3);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-top: 16px;
+    font-size: .88rem;
+    line-height: 1.6;
+    color: #5a5a68;
 }
-.intl-lifetime-cta i{
-  color: #c49a2a;
-  font-size: 1.2rem;
-  margin-top: 2px;
-  flex-shrink: 0;
+
+.intl-lifetime-cta i {
+    color: #c49a2a;
+    font-size: 1.2rem;
+    margin-top: 2px;
+    flex-shrink: 0;
 }
-.intl-lifetime-cta a{
-  color: #a37f1f;
-  font-weight: 700;
-  text-decoration: underline;
-  white-space: nowrap;
+
+.intl-lifetime-cta a {
+    color: #a37f1f;
+    font-weight: 700;
+    text-decoration: underline;
+    white-space: nowrap;
 }
