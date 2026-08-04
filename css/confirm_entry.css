@@ -1,0 +1,498 @@
+/* =========================================================================
+   PhotoZone Graphy — Confirm Contest Entry
+   Liquid-glass UI over a photo background with a readability scrim.
+   ========================================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --gold: #c8923a;
+    --gold-lt: #e0aa55;
+    --gold-deep: #9c6f28;
+
+    --ink: #17130d;
+    --ink-2: #3d3228;
+    --ink-3: #6b5d50;
+    --ink-4: #9c8c7e;
+
+    --glass-bg: rgba(255, 255, 255, .78);
+    --glass-bg-strong: rgba(255, 255, 255, .9);
+    --glass-border: rgba(255, 255, 255, .55);
+    --glass-shadow: 0 24px 70px -14px rgba(10, 8, 4, .55), 0 2px 10px rgba(10, 8, 4, .18);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 0 0 1px rgba(255, 255, 255, .35);
+
+    --green: #1a8a4a;
+    --green-dim: rgba(26, 138, 74, .1);
+    --red: #a33328;
+    --red-dim: rgba(163, 51, 40, .08);
+    --amber: #8a6a1a;
+    --amber-dim: rgba(200, 146, 58, .1);
+
+    --r-sm: 10px;
+    --r: 16px;
+    --r-lg: 24px;
+
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* , *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+    * , *::before, *::after {
+        animation-duration: .001ms !important;
+        transition-duration: .001ms !important;
+    }
+}
+
+body {
+    font-family: var(--font-body);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+a { color: inherit; }
+button { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* =========================================================================
+   BACKGROUND — a real photo, softened just enough by the scrim that glass
+   panels stay fully readable at every zoom/width.
+   ========================================================================= */
+
+.confirm-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background-image: url('https://cdn.jsdelivr.net/gh/mozumderistiak/photozonegraphy/Home_Page_Elements/Morning_on_Piers.webp');
+    background-size: cover;
+    background-position: center 40%;
+    filter: saturate(1.05);
+}
+
+.confirm-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+        linear-gradient(180deg, rgba(10, 8, 4, .58) 0%, rgba(10, 8, 4, .72) 55%, rgba(10, 8, 4, .8) 100%);
+}
+
+/* =========================================================================
+   PAGE SHELL
+   ========================================================================= */
+
+.confirm-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+}
+
+.confirm-wrap {
+    max-width: 460px;
+    width: 100%;
+    animation: floatIn .5s cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes floatIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.brand-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .4);
+    margin-bottom: 28px;
+}
+.brand-mark i { color: var(--gold-lt); font-size: .95rem; }
+
+.step-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: .68rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--gold-lt);
+    background: rgba(200, 146, 58, .18);
+    border: 1px solid rgba(200, 146, 58, .35);
+    backdrop-filter: blur(8px);
+    padding: 6px 14px;
+    border-radius: 100px;
+    margin: 0 auto 16px;
+    justify-content: center;
+    width: fit-content;
+}
+
+.confirm-h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 4vw, 2rem);
+    font-weight: 600;
+    text-align: center;
+    color: #fff;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, .35);
+    margin-bottom: 10px;
+    line-height: 1.2;
+}
+
+.confirm-sub {
+    font-size: .9rem;
+    color: rgba(255, 255, 255, .82);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .3);
+    text-align: center;
+    margin-bottom: 26px;
+    line-height: 1.65;
+}
+
+.confirm-sub-wide { max-width: 40ch; margin-left: auto; margin-right: auto; }
+.confirm-sub strong { color: #fff; }
+
+/* =========================================================================
+   LIQUID GLASS CARD
+   ========================================================================= */
+
+.glass-card {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-lg);
+    padding: 30px 28px;
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+
+.msg-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 12px 15px;
+    border-radius: var(--r-sm);
+    font-size: .84rem;
+    line-height: 1.55;
+    margin-bottom: 18px;
+}
+.msg-banner.error { background: var(--red-dim); color: var(--red); border: 1px solid rgba(163, 51, 40, .22); }
+.msg-banner.success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(26, 138, 74, .22); }
+.msg-banner i { margin-top: 2px; flex-shrink: 0; }
+
+/* =========================================================================
+   OTP DIGIT BOXES — explicit color + background on every state, so the
+   invisible-text bug from a single unstyled input can't happen here.
+   ========================================================================= */
+
+.otp-digit-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.otp-digit {
+    width: 48px;
+    height: 58px;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-family: var(--font-body);
+    color: var(--ink) !important;
+    background: #ffffff !important;
+    border: 1.5px solid rgba(20, 16, 10, .14);
+    border-radius: var(--r-sm);
+    outline: none;
+    transition: border-color .18s ease, box-shadow .18s ease, transform .12s ease;
+    caret-color: var(--gold-deep);
+}
+
+.otp-digit:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 4px rgba(200, 146, 58, .18);
+    transform: translateY(-1px);
+}
+
+.otp-digit::placeholder { color: var(--ink-4); }
+
+/* =========================================================================
+   BUTTONS
+   ========================================================================= */
+
+.btn-glass-primary {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 15px 20px;
+    background: linear-gradient(135deg, var(--gold), var(--gold-lt));
+    color: #fff;
+    border: none;
+    border-radius: 100px;
+    font-size: .92rem;
+    font-weight: 800;
+    letter-spacing: .01em;
+    cursor: pointer;
+    text-decoration: none;
+    box-shadow: 0 8px 26px rgba(200, 146, 58, .38);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+    transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.btn-glass-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 34px rgba(200, 146, 58, .48);
+    filter: brightness(1.05);
+}
+.btn-glass-primary:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+
+.btn-glass-ghost {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 18px;
+    background: rgba(20, 16, 10, .04);
+    color: var(--ink-3);
+    border: 1px solid rgba(20, 16, 10, .1);
+    border-radius: 100px;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: background .18s ease, color .18s ease;
+}
+.btn-glass-ghost:hover { background: rgba(20, 16, 10, .08); color: var(--ink); }
+
+.btn-glass-secondary {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 14px 20px;
+    background: rgba(20, 16, 10, .06);
+    color: var(--ink-2);
+    border: 1px solid rgba(20, 16, 10, .12);
+    border-radius: 100px;
+    font-size: .88rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .18s ease, transform .18s ease;
+}
+.btn-glass-secondary:hover { background: rgba(20, 16, 10, .1); transform: translateY(-1px); }
+
+.btn-glass-ghost-solid {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 13px 20px;
+    background: transparent;
+    color: var(--gold-deep);
+    border: 1.5px solid rgba(200, 146, 58, .4);
+    border-radius: 100px;
+    font-size: .86rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .18s ease, transform .18s ease;
+}
+.btn-glass-ghost-solid:hover { background: rgba(200, 146, 58, .08); transform: translateY(-1px); }
+
+/* =========================================================================
+   ACCOUNT STEP
+   ========================================================================= */
+
+.entrant-summary {
+    background: rgba(20, 16, 10, .04);
+    border: 1px solid rgba(20, 16, 10, .08);
+    border-radius: var(--r-sm);
+    padding: 14px 16px;
+    margin-bottom: 22px;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    font-size: .82rem;
+}
+.sk { color: var(--ink-4); }
+.sv { font-weight: 700; color: var(--ink); text-align: right; }
+
+.fld { margin-bottom: 16px; }
+.fld label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--ink-2);
+    margin-bottom: 7px;
+}
+
+.fld input[type="password"] {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid rgba(20, 16, 10, .12);
+    border-radius: var(--r-sm);
+    font-size: .9rem;
+    font-family: inherit;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.fld input[type="password"]:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 4px rgba(200, 146, 58, .14);
+}
+
+.username-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border: 1.5px solid rgba(20, 16, 10, .12);
+    border-radius: var(--r-sm);
+    background: #fff;
+    transition: border-color .18s ease, box-shadow .18s ease;
+}
+.username-input-wrap:focus-within {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 4px rgba(200, 146, 58, .14);
+}
+
+.uname-at {
+    padding: 0 0 0 14px;
+    color: var(--ink-4);
+    font-size: .9rem;
+    flex-shrink: 0;
+}
+
+.username-input-wrap input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    padding: 12px 8px;
+    font-size: .9rem;
+    color: var(--ink);
+    font-family: inherit;
+    min-width: 0;
+}
+
+.uname-status {
+    flex-shrink: 0;
+    width: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .9rem;
+}
+.uname-status-checking { color: var(--ink-4); }
+.uname-status-available { color: var(--green); }
+.uname-status-taken, .uname-status-invalid { color: var(--red); }
+
+.uname-feedback {
+    font-size: .76rem;
+    margin-top: 7px;
+    min-height: 1em;
+    color: var(--ink-4);
+}
+
+.uname-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 9px;
+}
+
+.uname-chip {
+    padding: 6px 12px;
+    background: var(--amber-dim);
+    border: 1px solid rgba(200, 146, 58, .28);
+    color: var(--gold-deep);
+    border-radius: 100px;
+    font-size: .74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .16s ease, transform .12s ease;
+}
+.uname-chip:hover { background: rgba(200, 146, 58, .22); transform: translateY(-1px); }
+
+/* =========================================================================
+   SUCCESS STEP
+   ========================================================================= */
+
+.success-card { text-align: center; }
+
+.success-icon-ring {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--green-dim);
+    border: 1px solid rgba(26, 138, 74, .3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 18px;
+    color: var(--green);
+    font-size: 1.6rem;
+}
+
+.success-card .confirm-h1 {
+    color: var(--ink);
+    text-shadow: none;
+}
+
+.success-card .confirm-sub {
+    color: var(--ink-3);
+    text-shadow: none;
+    margin-bottom: 24px;
+}
+.success-card .confirm-sub strong { color: var(--ink); }
+
+.success-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+/* =========================================================================
+   RESPONSIVE
+   ========================================================================= */
+
+@media (max-width: 480px) {
+    .confirm-page { padding: 28px 16px; }
+    .glass-card { padding: 24px 20px; border-radius: var(--r); }
+    .confirm-h1 { font-size: 1.4rem; }
+    .confirm-sub { font-size: .85rem; margin-bottom: 22px; }
+
+    .otp-digit-row { gap: 7px; }
+    .otp-digit { width: 40px; height: 50px; font-size: 1.25rem; }
+
+    .brand-mark { font-size: .95rem; margin-bottom: 22px; }
+}
+
+@media (max-width: 360px) {
+    .otp-digit { width: 36px; height: 46px; font-size: 1.1rem; }
+    .otp-digit-row { gap: 5px; }
+}
