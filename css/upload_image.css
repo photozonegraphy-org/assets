@@ -1491,3 +1491,87 @@ textarea.text-input {
         border-radius: 20px;
     }
 }
+/* ===== Photo of the Month Awards card (append to upload_image.css) ===== */
+
+.monthly-card {
+    border-color: var(--rule);
+}
+
+.monthly-card.armed {
+    border-color: var(--accent);
+    box-shadow: var(--shadow), 0 0 0 3px rgba(0, 0, 0, .05);
+}
+
+.monthly-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.monthly-toggle-text {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.4;
+}
+
+.monthly-toggle-text .sub {
+    display: block;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 3px;
+}
+
+.monthly-body {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+    animation: fadeIn .22s ease;
+}
+
+.monthly-quota {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--rule);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+}
+
+.monthly-quota.full {
+    background: var(--error-bg);
+    border-color: #f5c6c6;
+    color: var(--error);
+}
+
+.monthly-select {
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6560' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 14px;
+    padding-right: 36px;
+}
+
+.monthly-select:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.monthly-select.error {
+    border-color: var(--error);
+}
+
+@media (max-width: 520px) {
+    .monthly-toggle-row {
+        align-items: flex-start;
+    }
+}
