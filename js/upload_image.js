@@ -664,6 +664,100 @@ function resetBtn() {
   hideProgress();
 }
 
+// ============ Photo of the Month Awards — state + helpers ============
+// Declared before upload() below since upload() reads PZ_MONTHLY directly.
+
+let PZ_MONTHLY = {
+    themes: [],
+    monthLabel: '',
+    monthKey: '',
+    usedThisMonth: 0,
+    limit: 3,
+    loaded: false,
+};
+
+function escapeHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML;
+}
+
+async function fetchMonthlyThemes() {
+    const select = document.getElementById('monthlyThemeSelect');
+    try {
+        const res = await fetch('get_monthly_themes');
+        const data = await res.json();
+        if (!data.success) throw new Error('Could not load themes');
+
+        PZ_MONTHLY.themes = data.themes || [];
+        PZ_MONTHLY.monthLabel = data.month_label || '';
+        PZ_MONTHLY.monthKey = data.month_key || '';
+        PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
+        PZ_MONTHLY.limit = data.monthly_limit || 3;
+        PZ_MONTHLY.loaded = true;
+
+        const labelEl = document.getElementById('monthlyMonthLabel');
+        if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
+        renderMonthlyQuota();
+        renderMonthlyThemeOptions();
+    } catch (e) {
+        console.warn('Could not load monthly themes:', e);
+        if (select) {
+            select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
+            select.disabled = true;
+        }
+    }
+}
+
+function renderMonthlyThemeOptions() {
+    const select = document.getElementById('monthlyThemeSelect');
+    if (!select) return;
+    if (!PZ_MONTHLY.themes.length) {
+        select.innerHTML = '<option value="">No themes open right now</option>';
+        select.disabled = true;
+        return;
+    }
+    const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
+    select.disabled = atLimit;
+    select.innerHTML = '<option value="">Select a theme…</option>' +
+        PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+}
+
+function renderMonthlyQuota() {
+    const el = document.getElementById('monthlyQuota');
+    if (!el) return;
+    const used = PZ_MONTHLY.usedThisMonth;
+    const limit = PZ_MONTHLY.limit;
+    const atLimit = used >= limit;
+    el.className = 'monthly-quota' + (atLimit ? ' full' : '');
+    el.innerHTML = atLimit
+        ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
+        : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
+}
+
+const monthlyToggleEl = document.getElementById('monthlyEnterToggle');
+if (monthlyToggleEl) {
+    monthlyToggleEl.addEventListener('change', function () {
+        const body = document.getElementById('monthlyBody');
+        const card = document.getElementById('cardMonthly');
+        if (this.checked) {
+            body.style.display = 'block';
+            card.classList.add('armed');
+            if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
+        } else {
+            body.style.display = 'none';
+            card.classList.remove('armed');
+            document.getElementById('monthlyThemeSelect').value = '';
+        }
+    });
+}
+
+// Kick off a background fetch early so the quota/theme data is warm
+// by the time someone toggles it on — cheap call, avoids a loading
+// flicker on the common path.
+fetchMonthlyThemes();
+
+// ============ upload() — base upload + monthly awards, fully wired ============
 async function upload() {
   if (!PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit) {
     openPaywallModal();
@@ -676,6 +770,23 @@ async function upload() {
   if (!title) { toast('error', 'Title required', 'Give your photo a title before publishing'); return; }
   if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
   if (!selectedTags.size) { toast('error', 'No tags selected', 'Select at least one tag'); return; }
+
+  // ---- Photo of the Month Awards: read + validate the opt-in before anything uploads ----
+  const monthlyToggle = document.getElementById('monthlyEnterToggle');
+  const enteringMonthly = !!(monthlyToggle && monthlyToggle.checked);
+  let monthlyThemeId = null;
+  if (enteringMonthly) {
+    const themeVal = document.getElementById('monthlyThemeSelect').value;
+    if (!themeVal) {
+      toast('error', 'Theme required', 'Choose a theme for the monthly awards, or turn off the toggle');
+      return;
+    }
+    if (PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit) {
+      toast('error', 'Monthly limit reached', `You've already submitted ${PZ_MONTHLY.limit} photos this month`);
+      return;
+    }
+    monthlyThemeId = parseInt(themeVal, 10);
+  }
 
   const firstCategory = [...selectedCategories][0];
   const fileKey = buildFileKey(title, firstCategory);
@@ -744,16 +855,41 @@ async function upload() {
         camera_model: cameraModel,
         lens_model: lensModel,
         metadata_source: metadataSource,
+        monthly_theme_id: monthlyThemeId,
         csrf_token: document.getElementById('csrf_token').value,
       }),
     });
 
     setProgress(90, 'Finalizing…');
-    const result = (await saveRes.text()).trim();
+
+    // save_image.php replies "SUCCESS" alone (unchanged base behavior), or
+    // "SUCCESS\nMONTHLY_ENTERED" / "SUCCESS\nMONTHLY_LIMIT_REACHED" /
+    // "SUCCESS\nMONTHLY_INVALID_THEME" / "SUCCESS\nMONTHLY_ERROR" when the
+    // user opted into the monthly awards. The base upload always succeeds
+    // independently of the monthly outcome.
+    const resultRaw = (await saveRes.text()).trim();
+    const resultLines = resultRaw.split('\n').map(l => l.trim());
+    const result = resultLines[0];
+    const monthlyStatus = resultLines[1] || null;
 
     if (result === 'SUCCESS') {
       setProgress(100, 'Done!');
-      toast('success', 'Uploaded!', 'Your Art will appear after moderation.');
+
+      if (monthlyStatus === 'MONTHLY_ENTERED') {
+        toast('success', 'Uploaded & entered!', 'Submitted to the moderation queue and this month\u2019s awards.');
+        PZ_MONTHLY.usedThisMonth++;
+        renderMonthlyQuota();
+        renderMonthlyThemeOptions();
+      } else if (monthlyStatus === 'MONTHLY_LIMIT_REACHED') {
+        toast('error', 'Monthly limit reached', 'Photo uploaded, but you\u2019ve already used your 3 monthly award entries.');
+      } else if (monthlyStatus === 'MONTHLY_INVALID_THEME') {
+        toast('error', 'Theme unavailable', 'Photo uploaded, but that theme is no longer open — please pick another next time.');
+      } else if (monthlyStatus === 'MONTHLY_ERROR') {
+        toast('error', 'Monthly entry failed', 'Photo uploaded, but something went wrong entering the awards. Contact support if this repeats.');
+      } else {
+        toast('success', 'Uploaded!', 'Your Art will appear after moderation.');
+      }
+
       PZ_QUOTA.usedToday++;
       renderQuotaBar();
       setTimeout(() => location.reload(), 1800);
@@ -777,180 +913,3 @@ renderChips('catChips', selectedCategories, toggleCat);
 renderChips('tagChips', selectedTags, toggleTag);
 updateSummary(); updateSteps();
 fetchQuota();
-
-
-// ============ Photo of the Month Awards (append to upload_image.js) ============
-
-let PZ_MONTHLY = {
-    themes: [],
-    monthLabel: '',
-    monthKey: '',
-    usedThisMonth: 0,
-    limit: 3,
-    loaded: false,
-};
-
-async function fetchMonthlyThemes() {
-    const select = document.getElementById('monthlyThemeSelect');
-    try {
-        const res = await fetch('get_monthly_themes');
-        const data = await res.json();
-        if (!data.success) throw new Error('Could not load themes');
-
-        PZ_MONTHLY.themes = data.themes || [];
-        PZ_MONTHLY.monthLabel = data.month_label || '';
-        PZ_MONTHLY.monthKey = data.month_key || '';
-        PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
-        PZ_MONTHLY.limit = data.monthly_limit || 3;
-        PZ_MONTHLY.loaded = true;
-
-        document.getElementById('monthlyMonthLabel').textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
-        renderMonthlyQuota();
-        renderMonthlyThemeOptions();
-    } catch (e) {
-        console.warn('Could not load monthly themes:', e);
-        select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
-        select.disabled = true;
-    }
-}
-
-function renderMonthlyThemeOptions() {
-    const select = document.getElementById('monthlyThemeSelect');
-    if (!PZ_MONTHLY.themes.length) {
-        select.innerHTML = '<option value="">No themes open right now</option>';
-        select.disabled = true;
-        return;
-    }
-    const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
-    select.disabled = atLimit;
-    select.innerHTML = '<option value="">Select a theme…</option>' +
-        PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
-}
-
-function renderMonthlyQuota() {
-    const el = document.getElementById('monthlyQuota');
-    const used = PZ_MONTHLY.usedThisMonth;
-    const limit = PZ_MONTHLY.limit;
-    const atLimit = used >= limit;
-    el.className = 'monthly-quota' + (atLimit ? ' full' : '');
-    el.innerHTML = atLimit
-        ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
-        : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
-}
-
-function escapeHtml(s) {
-    const d = document.createElement('div');
-    d.textContent = s ?? '';
-    return d.innerHTML;
-}
-
-document.getElementById('monthlyEnterToggle').addEventListener('change', function () {
-    const body = document.getElementById('monthlyBody');
-    const card = document.getElementById('cardMonthly');
-    if (this.checked) {
-        body.style.display = 'block';
-        card.classList.add('armed');
-        if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
-    } else {
-        body.style.display = 'none';
-        card.classList.remove('armed');
-        document.getElementById('monthlyThemeSelect').value = '';
-    }
-});
-
-// Kick off a background fetch early so the quota/theme data is warm
-// by the time someone toggles it on — cheap call, avoids a loading
-// flicker on the common path.
-fetchMonthlyThemes();
-
-// ============================================================
-// EXACT PATCH for the real upload() function in upload_image.js
-// ============================================================
-// save_image.php keeps its plain-text protocol. On success it now
-// replies "SUCCESS" alone (unchanged, existing behavior) OR
-// "SUCCESS\nMONTHLY_ENTERED" / "SUCCESS\nMONTHLY_LIMIT_REACHED" /
-// "SUCCESS\nMONTHLY_INVALID_THEME" / "SUCCESS\nMONTHLY_ERROR" when the
-// user opted into the monthly awards. The base upload ALWAYS succeeds
-// independently of the monthly outcome, so this only changes how the
-// first line is compared and adds a second toast when there's a
-// second line to react to.
-
-// ---- STEP 1: near the top of upload(), right after the existing
-// category/tag validation (`if (!selectedTags.size) { ... return; }`),
-// insert: ----
-/*
-  const enteringMonthly = document.getElementById('monthlyEnterToggle').checked;
-  let monthlyThemeId = null;
-  if (enteringMonthly) {
-    monthlyThemeId = document.getElementById('monthlyThemeSelect').value;
-    if (!monthlyThemeId) {
-      toast('error', 'Theme required', 'Choose a theme for the monthly awards, or turn off the toggle');
-      return;
-    }
-    if (PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit) {
-      toast('error', 'Monthly limit reached', `You've already submitted ${PZ_MONTHLY.limit} photos this month`);
-      return;
-    }
-  }
-*/
-
-// ---- STEP 2: inside the save_image fetch's JSON.stringify(...) body,
-// add one field alongside the existing ones (metadata_source, csrf_token, etc.): ----
-/*
-  monthly_theme_id: monthlyThemeId ? parseInt(monthlyThemeId, 10) : null,
-*/
-
-// ---- STEP 3: REPLACE this existing block in upload():
-//
-//   const result = (await saveRes.text()).trim();
-//
-//   if (result === 'SUCCESS') {
-//     setProgress(100, 'Done!');
-//     toast('success', 'Uploaded!', 'Your Art will appear after moderation.');
-//     PZ_QUOTA.usedToday++;
-//     renderQuotaBar();
-//     setTimeout(() => location.reload(), 1800);
-//   } else if (result === 'DAILY_LIMIT_REACHED') {
-//     resetBtn();
-//     openPaywallModal();
-//     return;
-//   } else {
-//     throw new Error(result || 'Unknown server error');
-//   }
-//
-// WITH this: ----
-/*
-  const resultRaw = (await saveRes.text()).trim();
-  const resultLines = resultRaw.split('\n').map(l => l.trim());
-  const result = resultLines[0];
-  const monthlyStatus = resultLines[1] || null;
-
-  if (result === 'SUCCESS') {
-    setProgress(100, 'Done!');
-
-    if (monthlyStatus === 'MONTHLY_ENTERED') {
-      toast('success', 'Uploaded & entered!', 'Submitted to the moderation queue and this month\u2019s awards.');
-      PZ_MONTHLY.usedThisMonth++;
-      renderMonthlyQuota();
-      renderMonthlyThemeOptions();
-    } else if (monthlyStatus === 'MONTHLY_LIMIT_REACHED') {
-      toast('error', 'Monthly limit reached', 'Photo uploaded, but you\u2019ve already used your 3 monthly award entries.');
-    } else if (monthlyStatus === 'MONTHLY_INVALID_THEME') {
-      toast('error', 'Theme unavailable', 'Photo uploaded, but that theme is no longer open — please pick another next time.');
-    } else if (monthlyStatus === 'MONTHLY_ERROR') {
-      toast('error', 'Monthly entry failed', 'Photo uploaded, but something went wrong entering the awards. Contact support if this repeats.');
-    } else {
-      toast('success', 'Uploaded!', 'Your Art will appear after moderation.');
-    }
-
-    PZ_QUOTA.usedToday++;
-    renderQuotaBar();
-    setTimeout(() => location.reload(), 1800);
-  } else if (result === 'DAILY_LIMIT_REACHED') {
-    resetBtn();
-    openPaywallModal();
-    return;
-  } else {
-    throw new Error(result || 'Unknown server error');
-  }
-*/
