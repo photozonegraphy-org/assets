@@ -24,14 +24,17 @@
   --line: rgba(10, 10, 10, 0.12);
   --line-strong: rgba(10, 10, 10, 0.22);
 
-  /* Real glass: lower opacity fill so the photo behind genuinely shows through */
+  /* Real glass: low opacity fill so the photo behind genuinely shows through,
+     plus a stronger blur/saturate combo for the frosted-pane look */
   --glass-rgb: 255, 255, 255;
-  --glass-fill: rgba(var(--glass-rgb), 0.34);
-  --glass-fill-strong: rgba(var(--glass-rgb), 0.55);
-  --glass-border: rgba(255, 255, 255, 0.55);
-  --glass-shadow: 0 1px 2px rgba(10, 10, 10, 0.06), 0 14px 34px -12px rgba(10, 10, 10, 0.30);
-  --glass-shadow-lg: 0 2px 6px rgba(10, 10, 10, 0.08), 0 26px 56px -18px rgba(10, 10, 10, 0.40);
-  --glass-blur: 16px;
+  --glass-fill: rgba(var(--glass-rgb), 0.22);
+  --glass-fill-strong: rgba(var(--glass-rgb), 0.42);
+  --glass-fill-hover: rgba(var(--glass-rgb), 0.50);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-border-bright: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 1px 1px rgba(255, 255, 255, 0.5) inset, 0 1px 2px rgba(10, 10, 10, 0.06), 0 14px 34px -12px rgba(10, 10, 10, 0.32);
+  --glass-shadow-lg: 0 1px 1px rgba(255, 255, 255, 0.6) inset, 0 2px 6px rgba(10, 10, 10, 0.08), 0 30px 64px -18px rgba(10, 10, 10, 0.44);
+  --glass-blur: 22px;
 
   --r-sm: 10px;
   --r-md: 16px;
@@ -206,7 +209,8 @@ a { color: var(--blue); text-decoration: none; }
 
 .stat:hover { background: rgba(255, 255, 255, 0.25); }
 
-.stat:last-child { border-right: none; }
+.stat:first-child { border-radius: var(--r-lg) 0 0 var(--r-lg); }
+.stat:last-child { border-radius: 0 var(--r-lg) var(--r-lg) 0; border-right: none; }
 
 .stat-num {
   display: block;
@@ -356,11 +360,21 @@ a { color: var(--blue); text-decoration: none; }
   pointer-events: none;
 }
 
+.contest-card::after {
+  /* faint bottom-edge shadow line — gives the glass pane a sense of thickness */
+  content: '';
+  position: absolute;
+  bottom: 0; left: 16px; right: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(10, 10, 10, 0.12), transparent);
+  pointer-events: none;
+}
+
 .contest-card:hover {
   transform: translateY(-5px) scale(1.008);
   box-shadow: var(--glass-shadow-lg);
-  background: var(--glass-fill-strong);
-  border-color: rgba(255, 255, 255, 0.8);
+  background: var(--glass-fill-hover);
+  border-color: var(--glass-border-bright);
 }
 
 .card-status {
@@ -442,7 +456,9 @@ a { color: var(--blue); text-decoration: none; }
 
 .countdown-item {
   flex: 1 1 100%;
-  background: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.26);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   padding: 11px 13px;
@@ -601,7 +617,9 @@ a { color: var(--blue); text-decoration: none; }
   gap: 9px;
   padding: 8px 10px;
   border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
   border: 1px solid var(--line);
   min-width: 0;
   transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
@@ -845,6 +863,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
   .stats-strip { grid-template-columns: repeat(2, 1fr); margin-top: -30px; }
   .stat:nth-child(2n) { border-right: none; }
   .stat:nth-child(1), .stat:nth-child(2) { border-bottom: 1px solid rgba(10, 10, 10, 0.08); }
+  /* Re-map corner radii for the 2x2 layout so hover highlights never square
+     off against the strip's rounded corners (same bug as desktop 1st/4th) */
+  .stat:first-child { border-radius: var(--r-lg) 0 0 0; }
+  .stat:nth-child(2) { border-radius: 0 var(--r-lg) 0 0; }
+  .stat:nth-child(3) { border-radius: 0 0 0 var(--r-lg); border-right: 1px solid rgba(10, 10, 10, 0.08); }
+  .stat:last-child { border-radius: 0 0 var(--r-lg) 0; }
 }
 
 @media (max-width: 720px) {
