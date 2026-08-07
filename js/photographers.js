@@ -3,13 +3,13 @@
 
     var CFG = window.PH_CONFIG || {};
     var grid        = document.getElementById('phGrid');
-    var sentinel     = document.getElementById('phLoadSentinel');
-    var spinner      = document.getElementById('phLoadingSpinner');
-    var endMsg       = document.getElementById('phEndMsg');
-    var resultLabel  = document.getElementById('phResultLabel');
-    var searchInput  = document.getElementById('phSearchInput');
-    var searchClear  = document.getElementById('phSearchClear');
-    var viewBtns     = document.querySelectorAll('.ph-view-btn');
+    var sentinel    = document.getElementById('phLoadSentinel');
+    var spinner     = document.getElementById('phLoadingSpinner');
+    var endMsg      = document.getElementById('phEndMsg');
+    var resultLabel = document.getElementById('phResultLabel');
+    var searchInput = document.getElementById('phSearchInput');
+    var searchClear = document.getElementById('phSearchClear');
+    var viewBtns    = document.querySelectorAll('.ph-view-btn');
 
     var state = {
         view: CFG.initialView || 'all',
@@ -23,10 +23,19 @@
     var VIEW_LABELS = {
         all: 'All Photographers',
         pro: 'Pro Members',
+        verified: 'Verified',
         most_liked: 'Most Liked',
         most_followers: 'Most Followers',
         recent: 'Recently Joined'
     };
+
+    var ICON_PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+    var ICON_PIN    = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+    var ICON_CROWN  = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 8l3 3 5-6 5 6 3-3-2 11H6L4 8z"/></svg>';
+    var ICON_BOLT   = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 11-14h-8l1-6z"/></svg>';
+    var ICON_CHECK_CIRCLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>';
+    var ICON_CHECK  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    var ICON_ADD_USER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>';
 
     function escHtml(s) {
         var d = document.createElement('div');
@@ -38,39 +47,40 @@
         var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
         var badge = '';
         if (tier === 'lifetime') {
-            badge = '<span class="ph-badge badge-lifetime"><i class="fa-solid fa-crown"></i> Lifetime</span>';
+            badge = '<span class="ph-badge badge-lifetime">' + ICON_CROWN + ' Lifetime</span>';
         } else if (tier === 'pro') {
-            badge = '<span class="ph-badge badge-pro"><i class="fa-solid fa-bolt"></i> Pro</span>';
+            badge = '<span class="ph-badge badge-pro">' + ICON_BOLT + ' Pro</span>';
         }
+
+        var verifiedHtml = u.is_verified
+            ? '<span class="ph-verified-tick" title="Verified photographer" aria-label="Verified photographer">' + ICON_CHECK_CIRCLE + '</span>'
+            : '';
 
         var bannerHtml = u.banner_image
             ? '<img src="' + escHtml(u.banner_image) + '" alt="" loading="lazy" decoding="async">'
             : '<div class="ph-card-banner-fallback"></div>';
 
         var avatarHtml = u.profile_image
-            ? '<img src="' + escHtml(u.profile_image) + '" alt="" loading="lazy" decoding="async" onerror="this.parentElement.innerHTML=\'<i class=&quot;fa-solid fa-camera&quot;></i>\';">'
-            : '<i class="fa-solid fa-camera"></i>';
+            ? '<img src="' + escHtml(u.profile_image) + '" alt="" loading="lazy" decoding="async" onerror="this.parentElement.classList.add(\'fallback\');this.remove();">'
+            : ICON_PERSON;
 
         var countryHtml = u.country
-            ? '<div class="ph-card-country"><i class="fa-solid fa-location-dot"></i> ' + escHtml(u.country) + '</div>'
+            ? '<div class="ph-card-country">' + ICON_PIN + ' ' + escHtml(u.country) + '</div>'
             : '';
 
         var isFollowing = !!u.is_following;
-        var followClass = isFollowing ? 'ph-follow-btn following' : 'ph-follow-btn';
-        var followIcon  = isFollowing ? 'fa-solid fa-check' : 'fa-solid fa-user-plus';
-        var followText  = isFollowing ? 'Following' : 'Follow';
-
         var followBtnHtml = '';
         if (CFG.isLoggedIn && u.id !== CFG.currentUserId) {
             followBtnHtml =
-                '<button type="button" class="' + followClass + '" data-uid="' + u.id + '" ' +
+                '<button type="button" class="ph-follow-btn' + (isFollowing ? ' following' : '') + '" data-uid="' + u.id + '" ' +
                 'onclick="event.preventDefault();event.stopPropagation();phToggleFollow(' + u.id + ',this);">' +
-                '<i class="' + followIcon + '"></i> <span>' + followText + '</span></button>';
+                '<span class="ph-follow-icon">' + (isFollowing ? ICON_CHECK : ICON_ADD_USER) + '</span>' +
+                '<span class="ph-follow-text">' + (isFollowing ? 'Following' : 'Follow') + '</span></button>';
         } else if (!CFG.isLoggedIn) {
             followBtnHtml =
                 '<button type="button" class="ph-follow-btn" data-uid="' + u.id + '" ' +
                 'onclick="event.preventDefault();event.stopPropagation();window.location.href=\'/auth/login\';">' +
-                '<i class="fa-solid fa-user-plus"></i> <span>Follow</span></button>';
+                '<span class="ph-follow-icon">' + ICON_ADD_USER + '</span><span class="ph-follow-text">Follow</span></button>';
         }
 
         return (
@@ -78,7 +88,7 @@
                 '<div class="ph-card-banner">' + bannerHtml + '</div>' +
                 '<div class="ph-card-body">' +
                     '<div class="ph-card-avatar">' + avatarHtml + '</div>' +
-                    badge +
+                    badge + verifiedHtml +
                     '<div class="ph-card-name">' + escHtml(u.full_name) + '</div>' +
                     countryHtml +
                     followBtnHtml +
@@ -126,7 +136,7 @@
         fetch(buildUrl(page))
             .then(function (r) { return r.json(); })
             .then(function (data) {
-                if (myToken !== state.requestToken) return; // stale response from an earlier filter/search
+                if (myToken !== state.requestToken) return;
                 if (!data.success) return;
 
                 if (!append) grid.innerHTML = '';
@@ -134,7 +144,7 @@
                 if (!data.users.length && !append) {
                     grid.innerHTML =
                         '<div class="ph-empty">' +
-                            '<div class="ph-empty-icon"><i class="fa-solid fa-camera-retro"></i></div>' +
+                            '<div class="ph-empty-icon">' + ICON_PERSON.replace('width="1.6"','width="1.5"') + '</div>' +
                             '<p class="ph-empty-title">No photographers found</p>' +
                             '<p class="ph-empty-sub">Try a different search or browse all photographers.</p>' +
                         '</div>';
@@ -207,14 +217,12 @@
         fetchPage(1, false);
     }
 
-    // ---- View button clicks ----
     viewBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
             switchView(btn.getAttribute('data-view'));
         });
     });
 
-    // ---- Search (debounced) ----
     if (searchInput) {
         var debounceTimer = null;
         searchInput.addEventListener('input', function () {
@@ -237,7 +245,6 @@
         });
     }
 
-    // ---- Infinite scroll ----
     var observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
             if (entry.isIntersecting && state.hasMore && !state.isLoading) {
@@ -248,17 +255,28 @@
 
     if (sentinel) observer.observe(sentinel);
 
-    // ---- Follow toggle ----
+    /* ------------------------------------------------------------------
+     * Follow toggle — optimistic UI. The button flips state and the
+     * icon/label swap INSTANTLY on click, before the network request
+     * resolves. If the request fails, the button reverts. Nothing
+     * about this depends on the page's query-result cache — every
+     * click always hits the live toggle endpoint directly.
+     * ---------------------------------------------------------------- */
     window.phToggleFollow = function (uid, btn) {
         if (!CFG.isLoggedIn) {
             window.location.href = '/auth/login';
             return;
         }
-        if (btn.disabled) return;
-        btn.disabled = true;
+        if (btn.dataset.pending === '1') return;
 
-        var isFollowing = btn.classList.contains('following');
-        var action = isFollowing ? 'unfollow' : 'follow';
+        var wasFollowing = btn.classList.contains('following');
+        var nowFollowing = !wasFollowing;
+
+        // Optimistic flip
+        applyFollowState(btn, nowFollowing);
+        btn.dataset.pending = '1';
+
+        var action = nowFollowing ? 'follow' : 'unfollow';
 
         fetch('toggle_follow', {
             method: 'POST',
@@ -267,28 +285,26 @@
         })
             .then(function (r) { return r.json(); })
             .then(function (data) {
-                if (!data.success) throw new Error('toggle failed');
-                var nowFollowing = action === 'follow';
-                btn.classList.toggle('following', nowFollowing);
-                var icon = btn.querySelector('i');
-                var label = btn.querySelector('span');
-                if (nowFollowing) {
-                    icon.className = 'fa-solid fa-check';
-                    label.textContent = 'Following';
-                } else {
-                    icon.className = 'fa-solid fa-user-plus';
-                    label.textContent = 'Follow';
-                }
+                if (!data || !data.success) throw new Error('toggle failed');
+                // Server confirmed — state already applied optimistically, nothing more to do.
             })
             .catch(function () {
-                // silently no-op on failure; button just re-enables
+                // Revert on failure
+                applyFollowState(btn, wasFollowing);
             })
             .finally(function () {
-                btn.disabled = false;
+                btn.dataset.pending = '0';
             });
     };
 
-    // If the page loaded with a search query already in the URL, reflect it in the view tabs.
+    function applyFollowState(btn, following) {
+        btn.classList.toggle('following', following);
+        var iconWrap = btn.querySelector('.ph-follow-icon');
+        var label = btn.querySelector('.ph-follow-text');
+        if (iconWrap) iconWrap.innerHTML = following ? ICON_CHECK : ICON_ADD_USER;
+        if (label) label.textContent = following ? 'Following' : 'Follow';
+    }
+
     if (state.query) {
         viewBtns.forEach(function (b) {
             b.classList.remove('active');
