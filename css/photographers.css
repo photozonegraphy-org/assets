@@ -1,6 +1,6 @@
 /* =========================================================
-   PhotoZone Graphy — Photographers Directory
-   Light theme, curved hero (500px-style), tiered neon cards
+   PhotoZone Graphy — Photographers Directory (v2)
+   Light theme, curved hero, tiered neon cards, fluid grid
    ========================================================= */
 
 :root {
@@ -14,25 +14,38 @@
     --ph-accent-2: #E0AA55;
     --ph-gold: #D4AF37;
     --ph-cobalt: #4A7FE0;
+    --ph-emerald: #2FA36B;
     --ph-red: #E0505A;
-    --ph-radius: 16px;
+    --ph-radius: 18px;
     --ph-radius-sm: 10px;
     --ph-shadow: 0 4px 24px rgba(32, 26, 18, 0.06);
     --ph-transition: 180ms cubic-bezier(.4,0,.2,1);
 }
 
-.ph-hero, .ph-filterbar, .ph-main, .ph-hero * , .ph-filterbar *, .ph-main * {
+.ph-hero, .ph-filterbar, .ph-main, .ph-hero *, .ph-filterbar *, .ph-main * {
     box-sizing: border-box;
     font-family: 'Nunito', sans-serif;
 }
 
 body { background: var(--ph-bg); margin: 0; }
 
+/* Base icon sizing — every inline SVG on this page inherits this
+   unless a more specific rule overrides it. Keeps stroke weight and
+   proportions consistent instead of relying on a webfont glyph set. */
+.ph-hero svg, .ph-view-btn svg, .ph-badge svg, .ph-verified-tick svg,
+.ph-card-country svg, .ph-card-avatar svg, .ph-follow-icon svg,
+.ph-empty-icon svg, .ph-search svg {
+    width: 1em;
+    height: 1em;
+    display: block;
+    flex-shrink: 0;
+}
+
 /* ---------- Hero ---------- */
 .ph-hero {
     position: relative;
     background: linear-gradient(180deg, #FDFBF7 0%, #F6EEDF 100%);
-    padding: 76px 24px 96px;
+    padding: 80px 24px 110px;
     text-align: center;
     overflow: hidden;
 }
@@ -58,11 +71,12 @@ body { background: var(--ph-bg); margin: 0; }
     border-radius: 999px;
     margin: 0 0 22px;
 }
+.ph-eyebrow svg { font-size: 13px; }
 
 .ph-title {
     font-family: 'Fraunces', serif;
     font-weight: 500;
-    font-size: clamp(30px, 5.2vw, 52px);
+    font-size: clamp(30px, 5.2vw, 54px);
     line-height: 1.14;
     color: var(--ph-ink);
     margin: 0 0 16px;
@@ -82,18 +96,20 @@ body { background: var(--ph-bg); margin: 0; }
     font-weight: 500;
 }
 
+/* Curve between hero and filter bar */
 .ph-hero-curve {
     position: absolute;
-    left: 0; right: 0; bottom: -1px;
+    left: 0; right: 0; bottom: -2px;
     width: 100%;
-    height: 60px;
+    height: 72px;
     display: block;
+    filter: drop-shadow(0 -6px 14px rgba(32,26,18,0.03));
 }
 .ph-hero-curve path { fill: var(--ph-bg); }
 
 @media (max-width: 640px) {
-    .ph-hero { padding: 52px 18px 64px; }
-    .ph-hero-curve { height: 34px; }
+    .ph-hero { padding: 56px 18px 72px; }
+    .ph-hero-curve { height: 40px; }
 }
 
 /* ---------- Filter bar ---------- */
@@ -101,7 +117,7 @@ body { background: var(--ph-bg); margin: 0; }
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(251, 248, 243, 0.92);
+    background: rgba(251, 248, 243, 0.94);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--ph-border);
@@ -109,7 +125,7 @@ body { background: var(--ph-bg); margin: 0; }
 }
 
 .ph-filterbar-in {
-    max-width: 1280px;
+    max-width: 1600px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -126,10 +142,11 @@ body { background: var(--ph-bg); margin: 0; }
     padding: 0 16px;
     height: 46px;
     max-width: 480px;
+    font-size: 15px;
+    color: var(--ph-ink-3);
     transition: border-color var(--ph-transition);
 }
-.ph-search:focus-within { border-color: var(--ph-accent); }
-.ph-search i.fa-magnifying-glass { color: var(--ph-ink-3); font-size: 14px; }
+.ph-search:focus-within { border-color: var(--ph-accent); color: var(--ph-ink); }
 .ph-search input {
     flex: 1;
     border: none;
@@ -146,8 +163,9 @@ body { background: var(--ph-bg); margin: 0; }
     background: none;
     color: var(--ph-ink-3);
     cursor: pointer;
-    font-size: 13px;
     padding: 4px;
+    font-size: 13px;
+    display: inline-flex;
 }
 .ph-search-clear:hover { color: var(--ph-ink); }
 
@@ -177,7 +195,7 @@ body { background: var(--ph-bg); margin: 0; }
     cursor: pointer;
     transition: all var(--ph-transition);
 }
-.ph-view-btn i { font-size: 12px; }
+.ph-view-btn svg { font-size: 13px; }
 .ph-view-btn:hover {
     border-color: var(--ph-accent);
     color: var(--ph-ink);
@@ -195,7 +213,7 @@ body { background: var(--ph-bg); margin: 0; }
 
 /* ---------- Main / status ---------- */
 .ph-main {
-    max-width: 1280px;
+    max-width: 1600px;
     margin: 0 auto;
     padding: 28px 24px 80px;
 }
@@ -209,17 +227,24 @@ body { background: var(--ph-bg); margin: 0; }
     margin-bottom: 18px;
 }
 
-/* ---------- Grid ---------- */
+/* ---------- Grid — fluid, scales card size with viewport instead of
+   stepping between fixed column counts. Cards settle between ~230px
+   and ~340px depending on available width. ---------- */
 .ph-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 24px;
 }
 
-@media (max-width: 1180px) { .ph-grid { grid-template-columns: repeat(4, 1fr); } }
-@media (max-width: 940px)  { .ph-grid { grid-template-columns: repeat(3, 1fr); gap: 16px; } }
-@media (max-width: 680px)  { .ph-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
-@media (max-width: 420px)  { .ph-grid { grid-template-columns: 1fr; gap: 12px; } }
+@media (min-width: 1400px) {
+    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px; }
+}
+@media (min-width: 1800px) {
+    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 32px; }
+}
+@media (max-width: 560px) {
+    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+}
 
 /* ---------- Card ---------- */
 .ph-card {
@@ -233,24 +258,21 @@ body { background: var(--ph-bg); margin: 0; }
     transition: transform var(--ph-transition), box-shadow var(--ph-transition);
     position: relative;
 }
-.ph-card:hover {
-    transform: translateY(-3px);
-}
+.ph-card:hover { transform: translateY(-4px); }
 
-/* Neon tiers — glow via box-shadow, border stays subtle */
 .ph-card.tier-lifetime {
     border-color: rgba(212, 175, 55, 0.55);
-    box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.35), 0 0 22px rgba(212, 175, 55, 0.35), var(--ph-shadow);
+    box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.35), 0 0 24px rgba(212, 175, 55, 0.38), var(--ph-shadow);
 }
 .ph-card.tier-lifetime:hover {
-    box-shadow: 0 0 0 1.5px rgba(212, 175, 55, 0.6), 0 0 30px rgba(212, 175, 55, 0.5), var(--ph-shadow);
+    box-shadow: 0 0 0 1.5px rgba(212, 175, 55, 0.62), 0 0 34px rgba(212, 175, 55, 0.52), var(--ph-shadow);
 }
 .ph-card.tier-pro {
     border-color: rgba(74, 127, 224, 0.5);
-    box-shadow: 0 0 0 1px rgba(74, 127, 224, 0.3), 0 0 20px rgba(74, 127, 224, 0.3), var(--ph-shadow);
+    box-shadow: 0 0 0 1px rgba(74, 127, 224, 0.3), 0 0 22px rgba(74, 127, 224, 0.32), var(--ph-shadow);
 }
 .ph-card.tier-pro:hover {
-    box-shadow: 0 0 0 1.5px rgba(74, 127, 224, 0.55), 0 0 28px rgba(74, 127, 224, 0.45), var(--ph-shadow);
+    box-shadow: 0 0 0 1.5px rgba(74, 127, 224, 0.58), 0 0 32px rgba(74, 127, 224, 0.48), var(--ph-shadow);
 }
 
 .ph-card-banner {
@@ -260,43 +282,43 @@ body { background: var(--ph-bg); margin: 0; }
     position: relative;
     overflow: hidden;
 }
-.ph-card-banner img {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-}
+.ph-card-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ph-card-banner-fallback {
     width: 100%; height: 100%;
     background: linear-gradient(135deg, #F1E7D2 0%, #E7D6B8 50%, #F1E7D2 100%);
 }
 
 .ph-card-body {
-    padding: 0 16px 18px;
+    padding: 0 18px 20px;
     position: relative;
     text-align: center;
 }
 
 .ph-card-avatar {
-    width: 64px; height: 64px;
+    width: 72px; height: 72px;
     border-radius: 50%;
     background: var(--ph-surface);
     border: 3px solid var(--ph-surface);
-    margin: -32px auto 8px;
+    margin: -36px auto 10px;
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
     position: relative;
     z-index: 2;
+    font-size: 26px;
+    color: var(--ph-ink-3);
 }
 .ph-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.ph-card-avatar i { color: var(--ph-ink-3); font-size: 22px; }
+.ph-card-avatar.fallback::after {
+    content: '';
+}
 
 .ph-badge {
     position: absolute;
     top: -14px;
-    right: 12px;
+    right: 14px;
     z-index: 3;
     display: inline-flex;
     align-items: center;
@@ -305,53 +327,71 @@ body { background: var(--ph-bg); margin: 0; }
     font-weight: 800;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    padding: 5px 9px;
+    padding: 5px 10px;
     border-radius: 999px;
     color: #fff;
 }
+.ph-badge svg { width: 10px; height: 10px; }
 .badge-lifetime { background: linear-gradient(135deg, #D4AF37, #F0CF6C); color: #3B2E05; }
 .badge-pro { background: linear-gradient(135deg, #4A7FE0, #7AA2F5); }
 
+.ph-verified-tick {
+    position: absolute;
+    top: -14px;
+    left: 14px;
+    z-index: 3;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--ph-emerald);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    box-shadow: 0 2px 8px rgba(47,163,107,0.4);
+    border: 2px solid var(--ph-surface);
+}
+
 .ph-card-name {
     font-family: 'Fraunces', serif;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 600;
     color: var(--ph-ink);
-    margin-bottom: 3px;
+    margin-bottom: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .ph-card-country {
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--ph-ink-3);
     font-weight: 600;
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
 }
-.ph-card-country i { font-size: 10px; }
 
 .ph-follow-btn {
     width: 100%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 7px;
     font-family: 'Nunito', sans-serif;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 800;
     color: #fff;
     background: var(--ph-ink);
     border: none;
     border-radius: 999px;
-    padding: 9px 0;
+    padding: 10px 0;
     cursor: pointer;
     transition: all var(--ph-transition);
 }
+.ph-follow-icon { display: inline-flex; font-size: 13px; }
 .ph-follow-btn:hover { background: var(--ph-accent); }
 .ph-follow-btn.following {
     background: var(--ph-surface);
@@ -370,17 +410,8 @@ body { background: var(--ph-bg); margin: 0; }
     text-align: center;
     padding: 70px 20px;
 }
-.ph-empty-icon {
-    font-size: 34px;
-    color: var(--ph-ink-3);
-    margin-bottom: 14px;
-}
-.ph-empty-title {
-    font-family: 'Fraunces', serif;
-    font-size: 20px;
-    color: var(--ph-ink);
-    margin: 0 0 6px;
-}
+.ph-empty-icon { font-size: 36px; color: var(--ph-ink-3); margin-bottom: 14px; }
+.ph-empty-title { font-family: 'Fraunces', serif; font-size: 20px; color: var(--ph-ink); margin: 0 0 6px; }
 .ph-empty-sub { font-size: 13px; color: var(--ph-ink-3); margin: 0; }
 
 /* ---------- Loading / end states ---------- */
@@ -394,24 +425,13 @@ body { background: var(--ph-bg); margin: 0; }
     animation: ph-spin 0.7s linear infinite;
 }
 @keyframes ph-spin { to { transform: rotate(360deg); } }
-.ph-end-msg {
-    text-align: center;
-    font-size: 13px;
-    color: var(--ph-ink-3);
-    font-weight: 600;
-    padding: 30px 0 10px;
-}
+.ph-end-msg { text-align: center; font-size: 13px; color: var(--ph-ink-3); font-weight: 600; padding: 30px 0 10px; }
 
-/* ---------- Skeleton (used by JS while a filter/search swap loads) ---------- */
-.ph-skel {
-    background: var(--ph-surface);
-    border-radius: var(--ph-radius);
-    overflow: hidden;
-    border: 1px solid var(--ph-border);
-}
+/* ---------- Skeleton ---------- */
+.ph-skel { background: var(--ph-surface); border-radius: var(--ph-radius); overflow: hidden; border: 1px solid var(--ph-border); }
 .ph-skel-banner { width: 100%; aspect-ratio: 16/7; background: #F1EBDC; }
-.ph-skel-body { padding: 16px; }
-.ph-skel-avatar { width: 64px; height: 64px; border-radius: 50%; background: #F1EBDC; margin: -32px auto 10px; }
+.ph-skel-body { padding: 18px; }
+.ph-skel-avatar { width: 72px; height: 72px; border-radius: 50%; background: #F1EBDC; margin: -36px auto 12px; }
 .ph-skel-line { height: 10px; background: #F1EBDC; border-radius: 6px; margin: 0 auto 8px; }
 .ph-skel-shimmer { animation: ph-shimmer 1.3s ease-in-out infinite; }
 @keyframes ph-shimmer { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
