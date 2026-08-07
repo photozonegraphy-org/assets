@@ -45,16 +45,20 @@
 
     function cardHtml(u) {
         var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
-        var badge = '';
-        if (tier === 'lifetime') {
-            badge = '<span class="ph-badge badge-lifetime">' + ICON_CROWN + ' Lifetime</span>';
-        } else if (tier === 'pro') {
-            badge = '<span class="ph-badge badge-pro">' + ICON_BOLT + ' Pro</span>';
-        }
 
-        var verifiedHtml = u.is_verified
-            ? '<span class="ph-verified-tick" title="Verified photographer" aria-label="Verified photographer">' + ICON_CHECK_CIRCLE + '</span>'
+        var verifiedTag = u.is_verified
+            ? '<span class="ph-tag ph-tag-verified" tabindex="0">' + ICON_CHECK_CIRCLE +
+              '<span class="ph-tooltip">Verified photographer</span></span>'
             : '';
+
+        var tierTag = '';
+        if (tier === 'lifetime') {
+            tierTag = '<span class="ph-tag ph-tag-lifetime" tabindex="0">' + ICON_CROWN +
+                       '<span class="ph-tooltip">Lifetime member</span></span>';
+        } else if (tier === 'pro') {
+            tierTag = '<span class="ph-tag ph-tag-pro" tabindex="0">' + ICON_BOLT +
+                       '<span class="ph-tooltip">Pro Member <a href="/membership" class="ph-tooltip-link" onclick="event.stopPropagation();">Learn more</a></span></span>';
+        }
 
         var bannerHtml = u.banner_image
             ? '<img src="' + escHtml(u.banner_image) + '" alt="" loading="lazy" decoding="async">'
@@ -88,8 +92,10 @@
                 '<div class="ph-card-banner">' + bannerHtml + '</div>' +
                 '<div class="ph-card-body">' +
                     '<div class="ph-card-avatar">' + avatarHtml + '</div>' +
-                    badge + verifiedHtml +
-                    '<div class="ph-card-name">' + escHtml(u.full_name) + '</div>' +
+                    '<div class="ph-card-name-row">' +
+                        '<span class="ph-card-name">' + escHtml(u.full_name) + '</span>' +
+                        verifiedTag + tierTag +
+                    '</div>' +
                     countryHtml +
                     followBtnHtml +
                 '</div>' +
@@ -278,18 +284,20 @@
 
         var action = nowFollowing ? 'follow' : 'unfollow';
 
-        fetch('toggle_follow', {
+        fetch('follow_action', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'user_id=' + encodeURIComponent(uid) + '&action=' + action
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: uid, action: action })
         })
             .then(function (r) { return r.json(); })
             .then(function (data) {
-                if (!data || !data.success) throw new Error('toggle failed');
-                // Server confirmed — state already applied optimistically, nothing more to do.
+                if (data && data.success) return; // confirmed — UI already correct
+                // "Already following" (race between tabs, or state drift) means the
+                // end state the user wanted is already true server-side — don't revert.
+                if (data && data.error === 'Already following') return;
+                throw new Error((data && data.error) || 'toggle failed');
             })
             .catch(function () {
-                // Revert on failure
                 applyFollowState(btn, wasFollowing);
             })
             .finally(function () {
