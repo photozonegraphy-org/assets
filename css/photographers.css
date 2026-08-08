@@ -27,7 +27,8 @@
     font-family: 'Nunito', sans-serif;
 }
 
-body { background: var(--ph-bg); margin: 0; }
+html { overflow-x: hidden; }
+body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%; }
 
 /* Visually hidden but present for screen readers and search crawlers.
    Used only to restate in real text what's already conveyed visually
@@ -255,11 +256,7 @@ body { background: var(--ph-bg); margin: 0; }
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
 }
-.ph-views::-webkit-scrollbar { display: none; }
 
 .ph-view-btn {
     display: inline-flex;
