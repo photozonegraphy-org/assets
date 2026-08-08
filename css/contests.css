@@ -691,6 +691,9 @@ a.jury-card:hover .jury-avatar { border-color: var(--blue); }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 100%;
+  display: block;
 }
 
 .tag.jury {
