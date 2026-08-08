@@ -688,9 +688,8 @@ a.jury-card:hover .jury-avatar { border-color: var(--blue); }
 .jury-role {
   font-size: 0.7rem;
   color: var(--black-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
   min-width: 0;
   max-width: 100%;
   display: block;
