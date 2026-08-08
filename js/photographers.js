@@ -102,7 +102,7 @@
         }
 
         return (
-            '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + '" data-uid="' + u.id + '" aria-label="' + cardLabel + '">' +
+            '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') + '" data-uid="' + u.id + '" aria-label="' + cardLabel + '">' +
                 '<div class="ph-card-banner">' + bannerHtml + '</div>' +
                 '<div class="ph-card-body">' +
                     '<span class="ph-sr-only">' + srText + '</span>' +
