@@ -64,7 +64,7 @@
     {
       title: "Community",
       subLinks: [
-        { label: "Search Photographers", href: "/search", iconKey: "search" },
+        { label: "Search Photographers", href: "/photographers", iconKey: "search" },
         { label: "Jury Panel", href: "/Juror", iconKey: "gavel" },
         { label: "Staff Members", href: "/staff", iconKey: "badge" },
         { label: "Ambassadors", href: "/amb", iconKey: "megaphone" },
