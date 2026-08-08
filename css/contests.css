@@ -259,10 +259,10 @@ a { color: var(--blue); text-decoration: none; }
   left: 0;
   right: 0;
   bottom: 0;
-  /* Flat, even veil for the FULL section height (not a fade to opaque),
-     so the photo stays visibly present behind every card, all the way
-     down the page — this is what makes the glass cards look like glass. */
-  background: rgba(238, 241, 246, 0.60);
+  /* Light veil so text stays legible, but low enough opacity that the photo
+     reads clearly through it — this was too opaque before and looked like a
+     flat gray/white panel instead of a tinted photo. */
+  background: rgba(238, 241, 246, 0.34);
   z-index: 1;
 }
 
@@ -673,6 +673,11 @@ a.jury-card:hover .jury-avatar { border-color: var(--blue); }
   font-weight: 700;
   color: var(--black);
   line-height: 1.25;
+  min-width: 0;
+}
+
+.jury-name .jn-text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -885,6 +890,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-vis
 @media (max-width: 420px) {
   .jury-grid { grid-template-columns: 1fr; }
   .countdown-digit { font-size: 0.9rem; min-width: 16px; }
+  .card-btns-secondary { flex-direction: column; }
+  .submit-btn.ghost { flex: 1 1 100%; font-size: 0.7rem; padding: 10px 14px; }
 }
 
 /* Backdrop-filter fallback: raise fill opacity so text stays legible */
