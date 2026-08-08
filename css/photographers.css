@@ -1,8 +1,3 @@
-/* =========================================================
-   PhotoZone Graphy — Photographers Directory (v2)
-   Light theme, curved hero, tiered neon cards, fluid grid
-   ========================================================= */
-
 :root {
     --ph-bg: #FBF8F3;
     --ph-surface: #FFFFFF;
@@ -19,48 +14,60 @@
     --ph-radius: 18px;
     --ph-radius-sm: 10px;
     --ph-shadow: 0 4px 24px rgba(32, 26, 18, 0.06);
-    --ph-transition: 180ms cubic-bezier(.4,0,.2,1);
+    --ph-transition: 180ms cubic-bezier(.4, 0, .2, 1);
 }
 
-.ph-hero, .ph-filterbar, .ph-main, .ph-hero *, .ph-filterbar *, .ph-main * {
+.ph-hero,
+.ph-filterbar,
+.ph-main,
+.ph-hero *,
+.ph-filterbar *,
+.ph-main * {
     box-sizing: border-box;
     font-family: 'Nunito', sans-serif;
 }
 
-html { overflow-x: hidden; }
-body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%; }
+html {
+    overflow-x: hidden;
+}
 
-/* Visually hidden but present for screen readers and search crawlers.
-   Used only to restate in real text what's already conveyed visually
-   via icons/badges (e.g. "Verified photographer") — never for
-   invented or unrelated keywords. */
+body {
+    background: var(--ph-bg);
+    margin: 0;
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
 .ph-sr-only {
     position: absolute;
-    width: 1px; height: 1px;
-    padding: 0; margin: -1px;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
 }
 
-/* Base icon sizing — every inline SVG on this page inherits this
-   unless a more specific rule overrides it. Keeps stroke weight and
-   proportions consistent instead of relying on a webfont glyph set. */
-.ph-hero svg, .ph-view-btn svg, .ph-tag svg,
-.ph-card-country svg, .ph-card-avatar svg, .ph-follow-icon svg,
-.ph-empty-icon svg, .ph-search svg {
+.ph-hero svg,
+.ph-view-btn svg,
+.ph-tag svg,
+.ph-card-country svg,
+.ph-card-avatar svg,
+.ph-follow-icon svg,
+.ph-empty-icon svg,
+.ph-search svg {
     width: 1em;
     height: 1em;
     display: block;
     flex-shrink: 0;
 }
 
-/* ---------- Hero ---------- */
 .ph-hero {
     position: relative;
     background:
-        linear-gradient(180deg, rgba(20,15,8,0.55) 0%, rgba(20,15,8,0.72) 55%, rgba(20,15,8,0.88) 100%),
+        linear-gradient(180deg, rgba(20, 15, 8, 0.55) 0%, rgba(20, 15, 8, 0.72) 55%, rgba(20, 15, 8, 0.88) 100%),
         url('https://img.photozonegraphy.com/user-profile-banner/abduljaberi_banner_3881.webp?v=1784907914174');
     background-size: cover;
     background-position: center;
@@ -70,20 +77,19 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     isolation: isolate;
 }
 
-/* Soft radial glow + vignette for depth, layered above the photo but
-   below the text content */
 .ph-hero::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 60% 50% at 50% 20%, rgba(224,170,85,0.22) 0%, transparent 70%);
+    background: radial-gradient(ellipse 60% 50% at 50% 20%, rgba(224, 170, 85, 0.22) 0%, transparent 70%);
     z-index: 0;
 }
+
 .ph-hero::after {
     content: '';
     position: absolute;
     inset: 0;
-    box-shadow: inset 0 -80px 90px -40px rgba(15,11,6,0.5);
+    box-shadow: inset 0 -80px 90px -40px rgba(15, 11, 6, 0.5);
     z-index: 0;
 }
 
@@ -103,14 +109,17 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     letter-spacing: 2px;
     text-transform: uppercase;
     color: #FFE3AE;
-    background: rgba(255,255,255,0.12);
-    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     backdrop-filter: blur(6px);
     padding: 7px 16px;
     border-radius: 999px;
     margin: 0 0 22px;
 }
-.ph-eyebrow svg { font-size: 13px; }
+
+.ph-eyebrow svg {
+    font-size: 13px;
+}
 
 .ph-title {
     font-family: 'Fraunces', serif;
@@ -120,7 +129,7 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     color: #FFFFFF;
     margin: 0 0 16px;
     letter-spacing: -0.01em;
-    text-shadow: 0 2px 24px rgba(0,0,0,0.35);
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
 }
 
 .ph-title em {
@@ -131,24 +140,30 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
 
 .ph-subtitle {
     font-size: clamp(14px, 1.8vw, 17px);
-    color: rgba(255,255,255,0.82);
+    color: rgba(255, 255, 255, 0.82);
     margin: 0 0 34px;
     font-weight: 500;
 }
 
-/* Hero stats strip */
 .ph-hero-stats {
     display: inline-flex;
     align-items: center;
     gap: 26px;
-    background: rgba(255,255,255,0.1);
-    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 999px;
     padding: 14px 34px;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
 }
-.ph-hero-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+
+.ph-hero-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
 .ph-hero-stat-num {
     font-family: 'Fraunces', serif;
     font-size: clamp(20px, 2.6vw, 26px);
@@ -156,30 +171,42 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     color: #fff;
     line-height: 1;
 }
+
 .ph-hero-stat-label {
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.6px;
     text-transform: uppercase;
-    color: rgba(255,255,255,0.68);
+    color: rgba(255, 255, 255, 0.68);
 }
-.ph-hero-stat-divider { width: 1px; height: 30px; background: rgba(255,255,255,0.22); }
+
+.ph-hero-stat-divider {
+    width: 1px;
+    height: 30px;
+    background: rgba(255, 255, 255, 0.22);
+}
 
 @media (max-width: 480px) {
-    .ph-hero-stats { gap: 18px; padding: 12px 22px; }
+    .ph-hero-stats {
+        gap: 18px;
+        padding: 12px 22px;
+    }
 }
 
-/* Curve between hero and filter bar — filled shape plus a visible
-   gradient accent line along the curve so it reads clearly against
-   the light background instead of disappearing. */
 .ph-hero-curve {
     position: absolute;
-    left: 0; right: 0; bottom: -2px;
+    left: 0;
+    right: 0;
+    bottom: -2px;
     width: 100%;
     height: 72px;
     display: block;
 }
-.ph-hero-curve-fill { fill: var(--ph-bg); }
+
+.ph-hero-curve-fill {
+    fill: var(--ph-bg);
+}
+
 .ph-hero-curve-line {
     stroke: var(--ph-accent);
     stroke-width: 3;
@@ -187,15 +214,23 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
 }
 
 @media (max-width: 640px) {
-    .ph-hero { padding: 64px 18px 84px; background-position: 60% center; }
-    .ph-hero-curve { height: 40px; }
+    .ph-hero {
+        padding: 64px 18px 84px;
+        background-position: 60% center;
+    }
+
+    .ph-hero-curve {
+        height: 40px;
+    }
 }
 
 @media (max-width: 380px) {
-    .ph-hero-stats { flex-wrap: wrap; row-gap: 10px; }
+    .ph-hero-stats {
+        flex-wrap: wrap;
+        row-gap: 10px;
+    }
 }
 
-/* ---------- Filter bar ---------- */
 .ph-filterbar {
     position: sticky;
     top: 0;
@@ -229,7 +264,12 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     color: var(--ph-ink-3);
     transition: border-color var(--ph-transition);
 }
-.ph-search:focus-within { border-color: var(--ph-accent); color: var(--ph-ink); }
+
+.ph-search:focus-within {
+    border-color: var(--ph-accent);
+    color: var(--ph-ink);
+}
+
 .ph-search input {
     flex: 1;
     border: none;
@@ -240,7 +280,11 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     color: var(--ph-ink);
     padding: 0 10px;
 }
-.ph-search input::placeholder { color: var(--ph-ink-3); }
+
+.ph-search input::placeholder {
+    color: var(--ph-ink-3);
+}
+
 .ph-search-clear {
     border: none;
     background: none;
@@ -250,7 +294,10 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     font-size: 13px;
     display: inline-flex;
 }
-.ph-search-clear:hover { color: var(--ph-ink); }
+
+.ph-search-clear:hover {
+    color: var(--ph-ink);
+}
 
 .ph-views {
     display: flex;
@@ -274,11 +321,16 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     cursor: pointer;
     transition: all var(--ph-transition);
 }
-.ph-view-btn svg { font-size: 13px; }
+
+.ph-view-btn svg {
+    font-size: 13px;
+}
+
 .ph-view-btn:hover {
     border-color: var(--ph-accent);
     color: var(--ph-ink);
 }
+
 .ph-view-btn.active {
     background: var(--ph-ink);
     border-color: var(--ph-ink);
@@ -286,11 +338,16 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
 }
 
 @media (max-width: 640px) {
-    .ph-filterbar { padding: 12px 14px; }
-    .ph-search { max-width: 100%; height: 42px; }
+    .ph-filterbar {
+        padding: 12px 14px;
+    }
+
+    .ph-search {
+        max-width: 100%;
+        height: 42px;
+    }
 }
 
-/* ---------- Main / status ---------- */
 .ph-main {
     max-width: 1600px;
     margin: 0 auto;
@@ -306,9 +363,6 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     margin-bottom: 18px;
 }
 
-/* ---------- Grid — fluid, scales card size with viewport instead of
-   stepping between fixed column counts. Cards settle between ~230px
-   and ~340px depending on available width. ---------- */
 .ph-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -316,16 +370,26 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
 }
 
 @media (min-width: 1400px) {
-    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px; }
-}
-@media (min-width: 1800px) {
-    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 32px; }
-}
-@media (max-width: 560px) {
-    .ph-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .ph-grid {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 28px;
+    }
 }
 
-/* ---------- Card ---------- */
+@media (min-width: 1800px) {
+    .ph-grid {
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 32px;
+    }
+}
+
+@media (max-width: 560px) {
+    .ph-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px;
+    }
+}
+
 .ph-card {
     display: block;
     text-decoration: none;
@@ -333,48 +397,64 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     border-radius: var(--ph-radius);
     box-shadow: var(--ph-shadow);
     border: 1px solid var(--ph-border);
-    transition: transform 220ms cubic-bezier(.34,1.4,.64,1), box-shadow var(--ph-transition);
+    transition: transform 220ms cubic-bezier(.34, 1.4, .64, 1), box-shadow var(--ph-transition);
     position: relative;
-    animation: ph-card-in 420ms cubic-bezier(.2,.7,.3,1) backwards;
+    animation: ph-card-in 420ms cubic-bezier(.2, .7, .3, 1) backwards;
 }
-.ph-card:hover { transform: translateY(-6px); }
+
+.ph-card:hover {
+    transform: translateY(-6px);
+}
 
 @keyframes ph-card-in {
-    from { opacity: 0; transform: translateY(14px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
+
 @media (prefers-reduced-motion: reduce) {
-    .ph-card { animation: none; }
+    .ph-card {
+        animation: none;
+    }
 }
 
 .ph-card.tier-lifetime {
     border-color: rgba(212, 175, 55, 0.55);
     box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.4), 0 0 26px rgba(212, 175, 55, 0.4), var(--ph-shadow);
 }
+
 .ph-card.tier-lifetime:hover {
     box-shadow: 0 0 0 1.5px rgba(212, 175, 55, 0.68), 0 0 38px rgba(212, 175, 55, 0.56), var(--ph-shadow);
 }
+
 .ph-card.tier-pro {
     border-color: rgba(74, 127, 224, 0.5);
     box-shadow: 0 0 0 1px rgba(74, 127, 224, 0.35), 0 0 24px rgba(74, 127, 224, 0.36), var(--ph-shadow);
 }
+
 .ph-card.tier-pro:hover {
     box-shadow: 0 0 0 1.5px rgba(74, 127, 224, 0.62), 0 0 36px rgba(74, 127, 224, 0.5), var(--ph-shadow);
 }
 
-/* Verified glow — independent of tier; a standard-tier verified card
-   gets its own (subtler) glow, and a lifetime/pro verified card gets
-   BOTH glows layered together via an extra shadow ring. */
 .ph-card.is-verified:not(.tier-lifetime):not(.tier-pro) {
     border-color: rgba(29, 155, 240, 0.5);
     box-shadow: 0 0 0 1px rgba(29, 155, 240, 0.32), 0 0 22px rgba(29, 155, 240, 0.32), var(--ph-shadow);
 }
+
 .ph-card.is-verified:not(.tier-lifetime):not(.tier-pro):hover {
     box-shadow: 0 0 0 1.5px rgba(29, 155, 240, 0.58), 0 0 32px rgba(29, 155, 240, 0.46), var(--ph-shadow);
 }
+
 .ph-card.is-verified.tier-lifetime {
     box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.4), 0 0 26px rgba(212, 175, 55, 0.4), 0 0 14px rgba(29, 155, 240, 0.28), var(--ph-shadow);
 }
+
 .ph-card.is-verified.tier-pro {
     box-shadow: 0 0 0 1px rgba(74, 127, 224, 0.35), 0 0 24px rgba(74, 127, 224, 0.36), 0 0 14px rgba(29, 155, 240, 0.28), var(--ph-shadow);
 }
@@ -387,24 +467,30 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     overflow: hidden;
     border-radius: var(--ph-radius) var(--ph-radius) 0 0;
 }
+
 .ph-card-banner img {
-    width: 100%; height: 100%;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 400ms cubic-bezier(.34,1.2,.64,1);
+    transition: transform 400ms cubic-bezier(.34, 1.2, .64, 1);
 }
-.ph-card:hover .ph-card-banner img { transform: scale(1.06); }
+
+.ph-card:hover .ph-card-banner img {
+    transform: scale(1.06);
+}
+
 .ph-card-banner-fallback {
-    width: 100%; height: 100%;
+    width: 100%;
+    height: 100%;
     background: linear-gradient(135deg, #F1E7D2 0%, #E7D6B8 50%, #F1E7D2 100%);
 }
-/* Subtle bottom gradient on the banner so the avatar's ring always
-   has contrast, even over a bright/busy banner photo */
+
 .ph-card-banner::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.14) 100%);
+    background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.14) 100%);
     pointer-events: none;
 }
 
@@ -416,11 +502,9 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     position: relative;
 }
 
-/* Avatar overlaps the banner/body seam via absolute positioning
-   anchored to the card itself — immune to margin-collapse or flow
-   quirks regardless of what else changes in the card's structure. */
 .ph-card-avatar {
-    width: 72px; height: 72px;
+    width: 72px;
+    height: 72px;
     border-radius: 50%;
     background: var(--ph-surface);
     border: 3px solid var(--ph-surface);
@@ -428,7 +512,7 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.16);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
     position: absolute;
     top: -36px;
     left: 50%;
@@ -436,17 +520,33 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     z-index: 3;
     font-size: 26px;
     color: var(--ph-ink-3);
-    transition: transform 220ms cubic-bezier(.34,1.4,.64,1);
+    transition: transform 220ms cubic-bezier(.34, 1.4, .64, 1);
 }
-.ph-card:hover .ph-card-avatar { transform: translateX(-50%) scale(1.05); }
-.ph-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.ph-card:hover .ph-card-avatar {
+    transform: translateX(-50%) scale(1.05);
+}
+
+.ph-card-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .ph-card-avatar.fallback::after {
     content: '';
 }
 
 @media (max-width: 560px) {
-    .ph-card-body { padding: 34px 12px 16px; }
-    .ph-card-avatar { width: 60px; height: 60px; top: -30px; }
+    .ph-card-body {
+        padding: 34px 12px 16px;
+    }
+
+    .ph-card-avatar {
+        width: 60px;
+        height: 60px;
+        top: -30px;
+    }
 }
 
 .ph-card-name-row {
@@ -468,30 +568,42 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     max-width: 100%;
 }
 
-/* Inline badge tags — verified, then lifetime/pro, in sequence beside the name.
-   All three render as a simple circular "verification tick" in a different
-   color, matching the familiar platform-verified-checkmark look. */
 .ph-tag {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 18px; height: 18px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     flex-shrink: 0;
     cursor: default;
 }
-.ph-tag svg { width: 11px; height: 11px; stroke-width: 3; }
 
-.ph-tag-verified { background: #1D9BF0; color: #fff; }   /* blue tick — verified */
-.ph-tag-lifetime { background: #D4AF37; color: #fff; }   /* gold tick — lifetime */
-.ph-tag-pro      { background: #E23F4E; color: #fff; }   /* red tick — pro */
+.ph-tag svg {
+    width: 11px;
+    height: 11px;
+    stroke-width: 3;
+}
 
-/* Tooltip — shown on hover or keyboard focus. Anchored to the whole
-   name-row (not the individual tag) and clamped with a max-width plus
-   wrapping so it can never spill past the card edge or the viewport,
-   regardless of where the card sits in the grid or which tag triggered it. */
-.ph-card-name-row { position: relative; }
+.ph-tag-verified {
+    background: #1D9BF0;
+    color: #fff;
+}
+
+.ph-tag-lifetime {
+    background: #D4AF37;
+    color: #fff;
+}
+
+.ph-tag-pro {
+    background: #E23F4E;
+    color: #fff;
+}
+
+.ph-card-name-row {
+    position: relative;
+}
 
 .ph-tooltip {
     position: absolute;
@@ -519,6 +631,7 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     gap: 4px;
     line-height: 1.35;
 }
+
 .ph-tooltip::after {
     content: '';
     position: absolute;
@@ -528,6 +641,7 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     border: 5px solid transparent;
     border-top-color: var(--ph-ink);
 }
+
 .ph-tag:hover .ph-tooltip,
 .ph-tag:focus .ph-tooltip,
 .ph-tag:focus-within .ph-tooltip {
@@ -536,12 +650,16 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     pointer-events: auto;
     transform: translateX(-50%) translateY(0);
 }
+
 .ph-tooltip-link {
     color: var(--ph-accent-2);
     text-decoration: underline;
     font-weight: 800;
 }
-.ph-tooltip-link:hover { color: #fff; }
+
+.ph-tooltip-link:hover {
+    color: #fff;
+}
 
 .ph-card-country {
     font-size: 12.5px;
@@ -571,48 +689,139 @@ body { background: var(--ph-bg); margin: 0; overflow-x: hidden; max-width: 100%;
     cursor: pointer;
     transition: all var(--ph-transition);
 }
-.ph-follow-icon { display: inline-flex; font-size: 13px; }
-.ph-follow-btn:hover { background: var(--ph-accent); transform: translateY(-1px); }
-.ph-follow-btn:active { transform: translateY(0) scale(0.97); }
+
+.ph-follow-icon {
+    display: inline-flex;
+    font-size: 13px;
+}
+
+.ph-follow-btn:hover {
+    background: var(--ph-accent);
+    transform: translateY(-1px);
+}
+
+.ph-follow-btn:active {
+    transform: translateY(0) scale(0.97);
+}
+
 .ph-follow-btn.following {
     background: var(--ph-surface);
     color: var(--ph-ink-2);
     border: 1.5px solid var(--ph-border);
 }
+
 .ph-follow-btn.following:hover {
     border-color: var(--ph-red);
     color: var(--ph-red);
 }
-.ph-follow-btn[disabled] { opacity: 0.6; cursor: default; }
 
-/* ---------- Empty state ---------- */
+.ph-follow-btn[disabled] {
+    opacity: 0.6;
+    cursor: default;
+}
+
 .ph-empty {
     grid-column: 1 / -1;
     text-align: center;
     padding: 70px 20px;
 }
-.ph-empty-icon { font-size: 36px; color: var(--ph-ink-3); margin-bottom: 14px; }
-.ph-empty-title { font-family: 'Fraunces', serif; font-size: 20px; color: var(--ph-ink); margin: 0 0 6px; }
-.ph-empty-sub { font-size: 13px; color: var(--ph-ink-3); margin: 0; }
 
-/* ---------- Loading / end states ---------- */
-.ph-load-sentinel { height: 1px; }
-.ph-loading-spinner { display: flex; justify-content: center; padding: 30px 0; }
+.ph-empty-icon {
+    font-size: 36px;
+    color: var(--ph-ink-3);
+    margin-bottom: 14px;
+}
+
+.ph-empty-title {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    color: var(--ph-ink);
+    margin: 0 0 6px;
+}
+
+.ph-empty-sub {
+    font-size: 13px;
+    color: var(--ph-ink-3);
+    margin: 0;
+}
+
+.ph-load-sentinel {
+    height: 1px;
+}
+
+.ph-loading-spinner {
+    display: flex;
+    justify-content: center;
+    padding: 30px 0;
+}
+
 .ph-loading-spinner .spin {
-    width: 28px; height: 28px;
+    width: 28px;
+    height: 28px;
     border: 3px solid var(--ph-border);
     border-top-color: var(--ph-accent);
     border-radius: 50%;
     animation: ph-spin 0.7s linear infinite;
 }
-@keyframes ph-spin { to { transform: rotate(360deg); } }
-.ph-end-msg { text-align: center; font-size: 13px; color: var(--ph-ink-3); font-weight: 600; padding: 30px 0 10px; }
 
-/* ---------- Skeleton ---------- */
-.ph-skel { background: var(--ph-surface); border-radius: var(--ph-radius); overflow: hidden; border: 1px solid var(--ph-border); }
-.ph-skel-banner { width: 100%; aspect-ratio: 16/7; background: #F1EBDC; }
-.ph-skel-body { padding: 18px; }
-.ph-skel-avatar { width: 72px; height: 72px; border-radius: 50%; background: #F1EBDC; margin: -36px auto 12px; }
-.ph-skel-line { height: 10px; background: #F1EBDC; border-radius: 6px; margin: 0 auto 8px; }
-.ph-skel-shimmer { animation: ph-shimmer 1.3s ease-in-out infinite; }
-@keyframes ph-shimmer { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+@keyframes ph-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.ph-end-msg {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ph-ink-3);
+    font-weight: 600;
+    padding: 30px 0 10px;
+}
+
+.ph-skel {
+    background: var(--ph-surface);
+    border-radius: var(--ph-radius);
+    overflow: hidden;
+    border: 1px solid var(--ph-border);
+}
+
+.ph-skel-banner {
+    width: 100%;
+    aspect-ratio: 16/7;
+    background: #F1EBDC;
+}
+
+.ph-skel-body {
+    padding: 18px;
+}
+
+.ph-skel-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #F1EBDC;
+    margin: -36px auto 12px;
+}
+
+.ph-skel-line {
+    height: 10px;
+    background: #F1EBDC;
+    border-radius: 6px;
+    margin: 0 auto 8px;
+}
+
+.ph-skel-shimmer {
+    animation: ph-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes ph-shimmer {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+}
