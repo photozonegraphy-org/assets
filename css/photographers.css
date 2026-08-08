@@ -29,6 +29,20 @@
 
 body { background: var(--ph-bg); margin: 0; }
 
+/* Visually hidden but present for screen readers and search crawlers.
+   Used only to restate in real text what's already conveyed visually
+   via icons/badges (e.g. "Verified photographer") — never for
+   invented or unrelated keywords. */
+.ph-sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* Base icon sizing — every inline SVG on this page inherits this
    unless a more specific rule overrides it. Keeps stroke weight and
    proportions consistent instead of relying on a webfont glyph set. */
@@ -290,7 +304,6 @@ body { background: var(--ph-bg); margin: 0; }
     text-decoration: none;
     background: var(--ph-surface);
     border-radius: var(--ph-radius);
-    overflow: hidden;
     box-shadow: var(--ph-shadow);
     border: 1px solid var(--ph-border);
     transition: transform var(--ph-transition), box-shadow var(--ph-transition);
@@ -319,6 +332,7 @@ body { background: var(--ph-bg); margin: 0; }
     background: linear-gradient(120deg, #EFE6D3, #F6EFE1);
     position: relative;
     overflow: hidden;
+    border-radius: var(--ph-radius) var(--ph-radius) 0 0;
 }
 .ph-card-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ph-card-banner-fallback {
@@ -330,6 +344,8 @@ body { background: var(--ph-bg); margin: 0; }
     padding: 0 18px 20px;
     position: relative;
     text-align: center;
+    background: var(--ph-surface);
+    border-radius: 0 0 var(--ph-radius) var(--ph-radius);
 }
 
 .ph-card-avatar {
@@ -372,26 +388,31 @@ body { background: var(--ph-bg); margin: 0; }
     max-width: 100%;
 }
 
-/* Inline badge tags — verified, then lifetime/pro, in sequence beside the name */
+/* Inline badge tags — verified, then lifetime/pro, in sequence beside the name.
+   All three render as a simple circular "verification tick" in a different
+   color, matching the familiar platform-verified-checkmark look. */
 .ph-tag {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 19px; height: 19px;
+    width: 18px; height: 18px;
     border-radius: 50%;
     flex-shrink: 0;
     cursor: default;
 }
-.ph-tag svg { width: 11px; height: 11px; }
+.ph-tag svg { width: 11px; height: 11px; stroke-width: 3; }
 
-.ph-tag-verified { background: var(--ph-emerald); color: #fff; }
-.ph-tag-lifetime { background: linear-gradient(135deg, #D4AF37, #F0CF6C); color: #3B2E05; }
-.ph-tag-pro { background: linear-gradient(135deg, #4A7FE0, #7AA2F5); color: #fff; }
+.ph-tag-verified { background: #1D9BF0; color: #fff; }   /* blue tick — verified */
+.ph-tag-lifetime { background: #D4AF37; color: #fff; }   /* gold tick — lifetime */
+.ph-tag-pro      { background: #E23F4E; color: #fff; }   /* red tick — pro */
 
-/* Tooltip — shown on hover or keyboard focus. Positioned above the tag,
-   with pointer-events enabled only while visible so the Pro tag's
-   "Learn more" link is actually clickable. */
+/* Tooltip — shown on hover or keyboard focus. Anchored to the whole
+   name-row (not the individual tag) and clamped with a max-width plus
+   wrapping so it can never spill past the card edge or the viewport,
+   regardless of where the card sits in the grid or which tag triggered it. */
+.ph-card-name-row { position: relative; }
+
 .ph-tooltip {
     position: absolute;
     bottom: calc(100% + 8px);
@@ -401,17 +422,22 @@ body { background: var(--ph-bg); margin: 0; }
     color: #fff;
     font-size: 11.5px;
     font-weight: 700;
-    white-space: nowrap;
+    white-space: normal;
+    width: max-content;
+    max-width: min(180px, calc(100vw - 32px));
+    text-align: center;
     padding: 7px 12px;
     border-radius: 8px;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition: opacity var(--ph-transition), transform var(--ph-transition);
-    z-index: 10;
+    z-index: 20;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
+    line-height: 1.35;
 }
 .ph-tooltip::after {
     content: '';
@@ -434,7 +460,6 @@ body { background: var(--ph-bg); margin: 0; }
     color: var(--ph-accent-2);
     text-decoration: underline;
     font-weight: 800;
-    white-space: nowrap;
 }
 .ph-tooltip-link:hover { color: #fff; }
 
