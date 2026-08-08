@@ -31,9 +31,6 @@
 
     var ICON_PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
     var ICON_PIN    = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
-    var ICON_CROWN  = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 8l3 3 5-6 5 6 3-3-2 11H6L4 8z"/></svg>';
-    var ICON_BOLT   = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 11-14h-8l1-6z"/></svg>';
-    var ICON_CHECK_CIRCLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>';
     var ICON_CHECK  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
     var ICON_ADD_USER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>';
 
@@ -43,34 +40,51 @@
         return d.innerHTML;
     }
 
+    function altText(u) {
+        var name = u.full_name || ('@' + u.username);
+        return u.country
+            ? 'Portrait of ' + name + ', photographer from ' + u.country + ' on PhotoZone Graphy'
+            : 'Portrait of ' + name + ', photographer on PhotoZone Graphy';
+    }
+
     function cardHtml(u) {
         var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
 
         var verifiedTag = u.is_verified
-            ? '<span class="ph-tag ph-tag-verified" tabindex="0">' + ICON_CHECK_CIRCLE +
+            ? '<span class="ph-tag ph-tag-verified" tabindex="0">' + ICON_CHECK +
               '<span class="ph-tooltip">Verified photographer</span></span>'
             : '';
 
         var tierTag = '';
         if (tier === 'lifetime') {
-            tierTag = '<span class="ph-tag ph-tag-lifetime" tabindex="0">' + ICON_CROWN +
+            tierTag = '<span class="ph-tag ph-tag-lifetime" tabindex="0">' + ICON_CHECK +
                        '<span class="ph-tooltip">Lifetime member</span></span>';
         } else if (tier === 'pro') {
-            tierTag = '<span class="ph-tag ph-tag-pro" tabindex="0">' + ICON_BOLT +
+            tierTag = '<span class="ph-tag ph-tag-pro" tabindex="0">' + ICON_CHECK +
                        '<span class="ph-tooltip">Pro Member <a href="/membership" class="ph-tooltip-link" onclick="event.stopPropagation();">Learn more</a></span></span>';
         }
 
         var bannerHtml = u.banner_image
-            ? '<img src="' + escHtml(u.banner_image) + '" alt="" loading="lazy" decoding="async">'
+            ? '<img src="' + escHtml(u.banner_image) + '" alt="' + escHtml((u.full_name || '') + "'s profile banner on PhotoZone Graphy") + '" loading="lazy" decoding="async">'
             : '<div class="ph-card-banner-fallback"></div>';
 
         var avatarHtml = u.profile_image
-            ? '<img src="' + escHtml(u.profile_image) + '" alt="" loading="lazy" decoding="async" onerror="this.parentElement.classList.add(\'fallback\');this.remove();">'
+            ? '<img src="' + escHtml(u.profile_image) + '" alt="' + escHtml(altText(u)) + '" loading="lazy" decoding="async" onerror="this.parentElement.classList.add(\'fallback\');this.remove();">'
             : ICON_PERSON;
 
         var countryHtml = u.country
             ? '<div class="ph-card-country">' + ICON_PIN + ' ' + escHtml(u.country) + '</div>'
             : '';
+
+        var srText = escHtml(u.full_name || '') +
+            (u.country ? ', photographer from ' + escHtml(u.country) : ', photographer') +
+            (u.is_verified ? '. Verified photographer on PhotoZone Graphy' : '') +
+            (tier === 'lifetime' ? '. Lifetime member' : (tier === 'pro' ? '. Pro member' : '')) + '.';
+
+        var cardLabel = escHtml(u.full_name || '') +
+            (u.country ? ', photographer from ' + escHtml(u.country) : ', photographer') +
+            (u.is_verified ? ' — Verified' : '') +
+            (tier === 'lifetime' ? ' — Lifetime member' : (tier === 'pro' ? ' — Pro member' : ''));
 
         var isFollowing = !!u.is_following;
         var followBtnHtml = '';
@@ -88,9 +102,10 @@
         }
 
         return (
-            '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + '" data-uid="' + u.id + '">' +
+            '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + '" data-uid="' + u.id + '" aria-label="' + cardLabel + '">' +
                 '<div class="ph-card-banner">' + bannerHtml + '</div>' +
                 '<div class="ph-card-body">' +
+                    '<span class="ph-sr-only">' + srText + '</span>' +
                     '<div class="ph-card-avatar">' + avatarHtml + '</div>' +
                     '<div class="ph-card-name-row">' +
                         '<span class="ph-card-name">' + escHtml(u.full_name) + '</span>' +
