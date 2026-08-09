@@ -296,6 +296,9 @@ function appendItem(img, idx) {
   const cats = Array.isArray(img.categories) ? img.categories : [];
   const firstCat = cats[0] || '';
 
+  // Owner never sees a report action on their own card.
+  const canReport = parseInt(img.user_id) !== currentUserId;
+
   item.innerHTML =
     '<div class="gal-img-w">' +
     '<img class="gal-img" data-src="' + eh(img.image_url) + '"' +
@@ -304,6 +307,7 @@ function appendItem(img, idx) {
     (firstCat ? '<div class="gh-cat">' + eh(firstCat) + '</div>' : '') +
     '<div class="gh-actions">' +
     '<button class="gh-btn" title="Copy link" data-action="copy"><i class="fas fa-link"></i></button>' +
+    (canReport ? '<button class="gh-btn" title="Report" data-action="report"><i class="fas fa-flag"></i></button>' : '') +
     '</div>' +
     '<div class="gal-hov">' +
     '<div class="gh-row">' +
@@ -323,6 +327,13 @@ function appendItem(img, idx) {
     copyBtn.addEventListener('click', function (e) {
       e.stopPropagation();
       copyImageLink(img.id);
+    });
+  }
+  var reportBtn = item.querySelector('[data-action="report"]');
+  if (reportBtn) {
+    reportBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openReportModal(img.id, parseInt(img.user_id));
     });
   }
 
@@ -547,9 +558,17 @@ function openModalByIndex(index) {
   }
 
   var shareBtn = document.getElementById('shareBtn');
+  var reportBtnModal = document.getElementById('reportBtn');
   var mprev = document.getElementById('mprev');
   var mnext = document.getElementById('mnext');
   if (shareBtn) shareBtn.onclick = function () { copyImageLink(img.id); };
+  if (reportBtnModal) {
+    // Owner never sees the report action on their own image, even when
+    // logged out this stays visible (isOwner is false when currentUserId
+    // is null), so the click still routes through the "please login" state.
+    reportBtnModal.style.display = isOwner ? 'none' : 'inline-flex';
+    reportBtnModal.onclick = function () { openReportModal(img.id, parseInt(img.user_id)); };
+  }
   if (mprev) mprev.style.opacity = currentModalIndex <= 0 ? '.3' : '1';
   if (mnext) mnext.style.opacity = currentModalIndex >= allImages.length - 1 ? '.3' : '1';
 }
@@ -643,12 +662,130 @@ async function submitEditRequest(event) {
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+ * REPORT IMAGE FEATURE
+ * ═══════════════════════════════════════════════════════════════════ */
+
+var _reportCurrentImageId = null;
+var _reportCurrentOwnerId = null;
+
+function openReportModal(imageId, ownerId) {
+  _reportCurrentImageId = imageId;
+  _reportCurrentOwnerId = ownerId;
+
+  ['reportStateLoggedOut', 'reportStateOwnImage', 'reportStateAlready', 'reportStateForm']
+    .forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+
+  var modalEl = document.getElementById('reportModal');
+  if (modalEl) modalEl.classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  // 1) Not logged in
+  if (!currentUserId) {
+    var loggedOutEl = document.getElementById('reportStateLoggedOut');
+    if (loggedOutEl) loggedOutEl.style.display = 'block';
+    return;
+  }
+
+  // 2) Own image — shouldn't normally reach here since the button is
+  // hidden for owners, but guard anyway in case of stale data.
+  if (String(currentUserId) === String(ownerId)) {
+    var ownEl = document.getElementById('reportStateOwnImage');
+    if (ownEl) ownEl.style.display = 'block';
+    return;
+  }
+
+  // 3) Ready to report — reset the form fresh each time it opens
+  var idField = document.getElementById('report_image_id');
+  var form = document.getElementById('reportForm');
+  var countEl = document.getElementById('reportCharCount');
+  if (idField) idField.value = imageId;
+  if (form) form.reset();
+  if (countEl) countEl.textContent = '0';
+  var formStateEl = document.getElementById('reportStateForm');
+  if (formStateEl) formStateEl.style.display = 'block';
+}
+
+function closeReportModal() {
+  var modalEl = document.getElementById('reportModal');
+  if (modalEl) modalEl.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function submitReport(event) {
+  event.preventDefault();
+
+  var checked = Array.from(document.querySelectorAll('#reportReasonsGrid input[type=checkbox]:checked'))
+    .map(function (c) { return c.value; });
+  if (checked.length === 0) {
+    showToast('Please select at least one reason', 'err');
+    return;
+  }
+
+  var btn = document.getElementById('reportSubmitBtn');
+  if (!btn) return;
+  btn.disabled = true;
+  var originalHtml = btn.innerHTML;
+  btn.innerHTML = 'Submitting…';
+
+  var notesEl = document.getElementById('reportNotes');
+
+  var fd = new FormData();
+  fd.append('image_id', _reportCurrentImageId);
+  checked.forEach(function (r) { fd.append('reasons[]', r); });
+  fd.append('notes', notesEl ? notesEl.value : '');
+  fd.append('csrf_token', csrfToken);
+
+  fetch(BASE_URL + '/report_action', { method: 'POST', body: fd })
+    .then(function (res) {
+      return res.json().then(function (data) { return { status: res.status, data: data }; });
+    })
+    .then(function (result) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+
+      if (result.data.success) {
+        showToast(result.data.message || 'Image reported. Thank you.', 'ok');
+        closeReportModal();
+        return;
+      }
+
+      if (result.data.error === 'already_reported') {
+        var formEl = document.getElementById('reportStateForm');
+        var alreadyEl = document.getElementById('reportStateAlready');
+        if (formEl) formEl.style.display = 'none';
+        if (alreadyEl) alreadyEl.style.display = 'block';
+        return;
+      }
+      if (result.data.error === 'login_required') {
+        var formEl2 = document.getElementById('reportStateForm');
+        var loggedOutEl2 = document.getElementById('reportStateLoggedOut');
+        if (formEl2) formEl2.style.display = 'none';
+        if (loggedOutEl2) loggedOutEl2.style.display = 'block';
+        return;
+      }
+      showToast(result.data.message || 'Failed to submit report', 'err');
+    })
+    .catch(function () {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      showToast('Network error — please try again', 'err');
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   var mclose = document.getElementById('mclose');
   var mImgSide = document.getElementById('mImgSide');
   var mprev = document.getElementById('mprev');
   var mnext = document.getElementById('mnext');
   var requestModal = document.getElementById('requestModal');
+  var reportModalEl = document.getElementById('reportModal');
+  var reportCloseBtns = document.querySelectorAll('.report-modal-close');
+  var reportNotesEl = document.getElementById('reportNotes');
+  var reportCharCountEl = document.getElementById('reportCharCount');
 
   if (mclose) mclose.addEventListener('click', closeModal);
   if (mImgSide) {
@@ -663,10 +800,26 @@ document.addEventListener('DOMContentLoaded', function () {
       if (e.target === this) closeRequestModal();
     });
   }
+  if (reportModalEl) {
+    reportModalEl.addEventListener('click', function (e) {
+      if (e.target === this) closeReportModal();
+    });
+  }
+  reportCloseBtns.forEach(function (btn) {
+    btn.addEventListener('click', closeReportModal);
+  });
+  if (reportNotesEl && reportCharCountEl) {
+    reportNotesEl.addEventListener('input', function () {
+      reportCharCountEl.textContent = this.value.length;
+    });
+  }
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (reportModalEl && reportModalEl.classList.contains('open')) { closeReportModal(); return; }
+      if (modal && modal.classList.contains('open')) { closeModal(); return; }
+    }
     if (!modal || !modal.classList.contains('open')) return;
-    if (e.key === 'Escape') closeModal();
     if (e.key === 'ArrowLeft') prevModal();
     if (e.key === 'ArrowRight') nextModal();
   });
