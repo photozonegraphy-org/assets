@@ -4,7 +4,7 @@
   var STATS_URL = 'https://cdn.photozonegraphy.com/data/stats.json';
   var CACHE_KEY = 'pzg_stats_v1';
   var CACHE_TS_KEY = 'pzg_stats_v1_ts';
-  var CACHE_MS = 60 * 60 * 1000; // 1 hour
+  var CACHE_MS = 60 * 60 * 1000;
 
   function readCache() {
     try {
