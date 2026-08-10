@@ -1,24 +1,3 @@
-/*
-  PZG Stats Loader — shared across all pages.
-  Fetches the full stats.json ONCE, caches it in localStorage for 1 hour,
-  and every page (regardless of which subset of stats it displays) reads
-  from that same cached copy instead of re-fetching.
-
-  Usage on any page:
-    <script src="https://cdn.photozonegraphy.com/js/stats-loader.js" defer></script>
-    <script>
-      PZGStats.get().then(function(stats) {
-        // stats.jurors, stats.countries, stats.participants, etc.
-      });
-    </script>
-
-  Elements can also opt in declaratively without any custom JS:
-    <span class="pzg-stat" data-stat="jurors" data-target="7">7</span>
-  The loader will find every element with [data-stat], animate it from its
-  current (server-rendered, non-zero) text to the live JSON value once the
-  cache/fetch resolves. If the live value matches what the server already
-  rendered, no animation runs (avoids a pointless 0->7->7 flash).
-*/
 (function (window) {
   'use strict';
 
@@ -44,7 +23,6 @@
       localStorage.setItem(CACHE_KEY, JSON.stringify(data));
       localStorage.setItem(CACHE_TS_KEY, Date.now().toString());
     } catch (e) {
-      /* localStorage unavailable (private mode, quota, etc.) — fine, just skip caching */
     }
   }
 
@@ -64,7 +42,6 @@
       })
       .catch(function (err) {
         pendingFetch = null;
-        // Fall back to a stale cache if we have one, rather than nothing
         var stale = null;
         try { stale = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) {}
         if (stale) return stale;
@@ -84,8 +61,7 @@
   function animateEl(el, targetVal) {
     var current = parseInt((el.textContent || '').replace(/[^\d]/g, ''), 10);
     if (isNaN(current)) current = 0;
-    if (current === targetVal) return; // already correct (server-rendered value matched) — no flash needed
-
+    if (current === targetVal) return; 
     var steps = 40;
     var stepVal = (targetVal - current) / steps;
     var i = 0;
@@ -117,8 +93,6 @@
       hydrateDom(stats);
       window.dispatchEvent(new CustomEvent('pzg-stats-ready', { detail: stats }));
     }).catch(function () {
-      // Network + no cache at all: leave server-rendered values as-is (they're
-      // already real numbers from PHP, never "0", so this fails gracefully).
     });
   }
 
