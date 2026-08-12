@@ -1,104 +1,319 @@
- :root {
-     --ink: #111827;
-     --ink2: #374151;
-     --mut: #6b7280;
-     --bg: #f8f9fb;
-     --sur: #ffffff;
-     --brd: #e5e7eb;
-     --brd2: #f0f1f3;
-     --acc: #1a56db;
-     --acc-lt: #dbeafe;
-     --gold: #b45309;
-     --gold-lt: #fef3c7;
-     --r: 10px;
- }
+/* ============================================================
+   PhotoZone Graphy — Juror Profiles Index
+   Redesigned: stronger visual hierarchy, richer card treatment,
+   proper mobile-first breakpoints (not just a 2-col fallback),
+   while staying lightweight — no extra images, no JS dependency,
+   pure CSS transitions.
+   ============================================================ */
 
- *,
- *::before,
- *::after {
-     box-sizing: border-box;
-     margin: 0;
-     padding: 0;
- }
+:root {
+    --ink: #0f172a;
+    --ink2: #1e293b;
+    --ink3: #334155;
+    --mut: #64748b;
+    --mut2: #94a3b8;
+    --bg: #f8f9fb;
+    --bg2: #f1f5f9;
+    --sur: #ffffff;
+    --brd: #e2e8f0;
+    --brd2: #cbd5e1;
+    --acc: #1a56db;
+    --acc-lt: #dbeafe;
+    --acc-dk: #1e40af;
+    --gold: #b45309;
+    --gold-lt: #fef3c7;
+    --dark: #0f172a;
+    --dark2: #1e293b;
+    --r: 14px;
+    --r-sm: 8px;
+    --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    --sh: 0 1px 3px rgba(15, 23, 42, .06), 0 4px 16px rgba(15, 23, 42, .05);
+    --sh-lg: 0 10px 34px rgba(15, 23, 42, .14), 0 2px 8px rgba(15, 23, 42, .06);
+}
 
- body {
-     font-family: 'Inter', sans-serif;
-     background: var(--bg);
-     color: var(--ink);
-     padding: 5rem 5% 5rem;
- }
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
 
- h1 {
-     font-family: 'Cormorant Garamond', serif;
-     font-size: clamp(1.8rem, 4vw, 2.8rem);
-     margin-bottom: .3rem;
-     color: var(--ink);
- }
+html {
+    scroll-behavior: smooth;
+}
 
- .sub {
-     color: var(--mut);
-     font-size: .93rem;
-     margin-bottom: 3rem;
-     font-style: italic;
- }
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
 
- .grid {
-     display: grid;
-     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-     gap: 1.2rem;
- }
+img {
+    max-width: 100%;
+    display: block;
+}
 
- .card {
-     background: var(--sur);
-     border-radius: var(--r);
-     overflow: hidden;
-     box-shadow: 0 1px 4px rgba(0, 0, 0, .07), 0 4px 16px rgba(0, 0, 0, .04);
-     text-decoration: none;
-     color: inherit;
-     transition: transform .25s, box-shadow .25s;
-     display: block;
-     border: 1px solid var(--brd);
- }
+::selection {
+    background: var(--acc-lt);
+    color: var(--acc-dk);
+}
 
- .card:hover {
-     transform: translateY(-4px);
-     box-shadow: 0 8px 28px rgba(0, 0, 0, .12);
- }
+/* ---- Page header ---- */
+.jp-header {
+    padding: 4.5rem 5% 3rem;
+    text-align: center;
+    max-width: 720px;
+    margin: 0 auto;
+}
 
- .card img {
-     width: 100%;
-     aspect-ratio: 3/4;
-     object-fit: cover;
-     display: block;
- }
+.jp-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .34em;
+    text-transform: uppercase;
+    color: var(--acc);
+    margin-bottom: 1.1rem;
+}
 
- .cb {
-     padding: .85rem 1rem;
- }
+.jp-eyebrow::before,
+.jp-eyebrow::after {
+    content: '';
+    width: 26px;
+    height: 1px;
+    background: var(--brd2);
+}
 
- .cn {
-     font-family: 'Cormorant Garamond', serif;
-     font-size: 1.05rem;
-     font-weight: 700;
-     margin-bottom: 2px;
- }
+h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.12;
+    margin-bottom: .6rem;
+    color: var(--ink);
+}
 
- .ct {
-     font-size: .68rem;
-     color: var(--gold);
-     text-transform: uppercase;
-     letter-spacing: .08em;
-     margin-bottom: 3px;
-     font-weight: 600;
- }
+.sub {
+    color: var(--mut);
+    font-size: .95rem;
+    font-style: italic;
+    max-width: 520px;
+    margin: 0 auto;
+    line-height: 1.7;
+}
 
- .cc {
-     font-size: .75rem;
-     color: var(--mut);
- }
+/* ---- Grid ---- */
+.jp-wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 5% 5rem;
+}
 
- @media(max-width:480px) {
-     .grid {
-         grid-template-columns: repeat(2, 1fr);
-     }
- }
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 1.6rem;
+}
+
+/* ---- Card ---- */
+.card {
+    background: var(--sur);
+    border-radius: var(--r);
+    overflow: hidden;
+    box-shadow: var(--sh);
+    border: 1px solid var(--brd);
+    text-decoration: none;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    transition: transform .32s var(--ease), box-shadow .32s var(--ease), border-color .32s var(--ease);
+    position: relative;
+}
+
+.card:hover,
+.card:focus-visible {
+    transform: translateY(-6px);
+    box-shadow: var(--sh-lg);
+    border-color: var(--brd2);
+}
+
+.card-img-wrap {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 3/4;
+    background: var(--bg2);
+}
+
+.card-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .55s var(--ease);
+}
+
+.card:hover .card-img-wrap img {
+    transform: scale(1.06);
+}
+
+/* Gradient wash at the bottom of the image so the name/type
+   never fights with a busy photo behind it, without needing a
+   solid color block. */
+.card-img-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 55%, rgba(15, 23, 42, .55) 100%);
+    opacity: 0;
+    transition: opacity .32s var(--ease);
+}
+
+.card:hover .card-img-wrap::after {
+    opacity: 1;
+}
+
+.card-country-tag {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .3rem .65rem;
+    background: rgba(15, 23, 42, .55);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    font-size: .64rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    border-radius: 30px;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity .28s var(--ease), transform .28s var(--ease);
+}
+
+.card:hover .card-country-tag {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.cb {
+    padding: 1.05rem 1.1rem 1.15rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.cn {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: .3rem;
+    color: var(--ink);
+    transition: color .2s;
+}
+
+.card:hover .cn {
+    color: var(--acc-dk);
+}
+
+.ct {
+    font-size: .66rem;
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    font-weight: 700;
+    margin-bottom: .5rem;
+    line-height: 1.4;
+}
+
+.cc {
+    display: inline-flex;
+    align-items: center;
+    gap: .32rem;
+    font-size: .76rem;
+    color: var(--mut);
+    margin-top: auto;
+    padding-top: .5rem;
+}
+
+.cc::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--acc);
+    flex-shrink: 0;
+}
+
+/* ---- Empty state (no active jurors) ---- */
+.jp-empty {
+    text-align: center;
+    padding: 4rem 1rem;
+    color: var(--mut);
+}
+
+.jp-empty p {
+    font-size: .92rem;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 900px) {
+    .grid {
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        gap: 1.2rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .jp-header {
+        padding: 3rem 6% 2.2rem;
+    }
+
+    .jp-wrap {
+        padding: 0 6% 3.5rem;
+    }
+
+    .grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: .9rem;
+    }
+
+    .cb {
+        padding: .8rem .85rem .9rem;
+    }
+
+    .cn {
+        font-size: 1rem;
+    }
+
+    .card:hover {
+        transform: translateY(-3px);
+    }
+}
+
+@media (max-width: 380px) {
+    .grid {
+        grid-template-columns: 1fr 1fr;
+        gap: .7rem;
+    }
+
+    .cb {
+        padding: .7rem .75rem .8rem;
+    }
+}
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}
