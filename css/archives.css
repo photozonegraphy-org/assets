@@ -447,6 +447,25 @@ section:nth-of-type(even) { background: var(--paper-soft); }
     line-height: 1.5;
 }
 
+.poster-date,
+.card-date {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: .68rem;
+    color: var(--mut-lt);
+    font-family: var(--cond);
+    letter-spacing: .04em;
+}
+
+.poster-date i,
+.card-date i {
+    font-size: .66rem;
+    color: var(--accent);
+    opacity: .75;
+}
+
 .poster-item.pz-fade-in { animation-play-state: running; }
 
 /* ── LOAD MORE ── */
@@ -733,6 +752,17 @@ section:nth-of-type(even) { background: var(--paper-soft); }
     color: var(--mut);
     font-family: var(--cond);
     letter-spacing: .04em;
+    margin-bottom: 8px;
+}
+
+.pz-modal-dates {
+    display: none; /* toggled to 'flex' / 'none' explicitly by JS — see openPosterModal() */
+    align-items: center;
+    gap: 6px;
+    font-size: .72rem;
+    color: var(--mut-lt);
+    font-family: var(--cond);
+    letter-spacing: .05em;
     margin-bottom: 18px;
 }
 
