@@ -629,6 +629,7 @@ function openEditModal() {
   document.body.style.overflow = 'hidden';
   updateBioCounter();
   filterSpecTags('');
+  validateMinimumPublicLink();
 }
 function closeEditModal(e) { const m = document.getElementById('editModal'); if (!e || e.target === m) { m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = ''; } }
 
@@ -666,10 +667,6 @@ function updateBioCounter() {
   const input = document.getElementById('bioInput');
   const counter = document.getElementById('bioCounter');
   if (!input || !counter) return;
-  // Counted the same way the browser's maxlength="700" attribute counts,
-  // so the number shown here always matches what the browser will allow —
-  // using a code-point count instead would let the counter under-report
-  // right up until the browser silently stops accepting more input.
   const len = input.value.length;
   counter.textContent = `${len} / 700`;
   counter.classList.remove('warn', 'over');
@@ -711,12 +708,10 @@ function toggleSocialMode(platformKey) {
   row.dataset.mode = goingToLink ? 'link' : 'username';
   modeField.value = goingToLink ? 'link' : 'username';
 
-  // Clear the field on mode switch — a username and a URL aren't
-  // interchangeable, so carrying the old value over would just be wrong.
   input.value = '';
 
   if (goingToLink) {
-    wrap.classList.add('phone-mode'); // reuse phone-mode styling: no @ prefix
+    wrap.classList.add('phone-mode');
     input.type = 'url';
     input.placeholder = 'https://…';
     toggleBtn.innerHTML = '<i class="fa-solid fa-at"></i> Use username';
@@ -727,6 +722,52 @@ function toggleSocialMode(platformKey) {
     toggleBtn.innerHTML = '<i class="fa-solid fa-link"></i> Use full link';
   }
   input.focus();
+}
+
+// ---- Social link / email privacy toggles ----------------------------
+function onMasterPrivacyToggle(el) {
+  const panel = document.getElementById('perLinkPrivacyPanel');
+  const perLinkToggles = document.querySelectorAll('.per-link-privacy-toggle');
+  if (el.checked) {
+    perLinkToggles.forEach(t => {
+      t.style.display = 'none';
+      const cb = t.querySelector('input[type=checkbox]');
+      if (cb) cb.checked = true;
+    });
+    if (panel) panel.style.display = 'none';
+  } else {
+    perLinkToggles.forEach(t => { t.style.display = 'inline-flex'; });
+    if (panel) panel.style.display = 'block';
+    validateMinimumPublicLink();
+  }
+}
+
+function onPerLinkPrivacyToggle() {
+  validateMinimumPublicLink();
+  const perLinkToggles = document.querySelectorAll('.per-link-privacy-toggle input[type=checkbox]');
+  const allPublic = Array.from(perLinkToggles).every(cb => cb.checked);
+  if (allPublic) {
+    const master = document.getElementById('privacyMasterToggle');
+    const panel = document.getElementById('perLinkPrivacyPanel');
+    if (master) master.checked = true;
+    document.querySelectorAll('.per-link-privacy-toggle').forEach(t => t.style.display = 'none');
+    if (panel) panel.style.display = 'none';
+  }
+}
+
+function validateMinimumPublicLink() {
+  const rows = Array.from(document.querySelectorAll('.social-input-card'));
+  let anyPublicWithValue = false;
+  rows.forEach(row => {
+    const input = row.querySelector('.social-input-wrap input');
+    const toggle = row.querySelector('.per-link-privacy-toggle input[type=checkbox]');
+    const hasValue = input && input.value.trim() !== '';
+    const isPublic = !toggle || toggle.checked;
+    if (hasValue && isPublic) anyPublicWithValue = true;
+  });
+  const submitBtn = document.querySelector('#editForm .btn-primary');
+  if (submitBtn) submitBtn.disabled = !anyPublicWithValue;
+  return anyPublicWithValue;
 }
 
 let pendingThemeKey = null;
@@ -809,10 +850,6 @@ async function selectBanner(bannerId, url) {
   closeBannerModal();
 }
 
-// ---- Upload handling. Compression happens silently: the user only ever
-// sees "Uploading…" / "Saving…", never implementation details like WebP
-// or compression. ----
-
 async function handleBannerUpload(input) {
   const file = input.files[0];
   if (!file) return;
@@ -820,8 +857,6 @@ async function handleBannerUpload(input) {
   if (file.size > 20 * 1024 * 1024) { toast('File too large — max 20 MB', 'error'); input.value = ''; return; }
   const url = URL.createObjectURL(file);
   input.value = '';
-  // Banner crop uses the real on-page banner ratio so what you crop is
-  // exactly what you'll see on your profile — no more surprise cropping.
   openCropModal(url, CFG.bannerRatio, 'banner', async (canvas) => {
     URL.revokeObjectURL(url);
     if (isUploading) return;
@@ -857,7 +892,7 @@ function isAllowedImageFile(file) {
 async function loadDecodedImage(file) {
   if ('createImageBitmap' in window) {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-    catch (e) { /* fall through, e.g. unsupported HEIC in this browser */ }
+    catch (e) { }
   }
   return await new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -887,13 +922,6 @@ function canvasToWebP(canvas, quality) {
 let cropperInstance = null;
 let cropCallback = null;
 
-/**
- * Opens the crop modal.
- * @param {string} imageUrl object URL of the picked file
- * @param {number} aspectRatio target width/height ratio (NaN = free-form)
- * @param {'avatar'|'banner'} kind used to show a helpful ratio hint under the cropper
- * @param {function} callback receives the cropped canvas
- */
 function openCropModal(imageUrl, aspectRatio, kind, callback) {
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
   cropCallback = callback;
@@ -987,7 +1015,6 @@ async function markAllNotifsRead() {
   } catch (err) { toast('Error: ' + err.message, 'error'); }
 }
 
-// Avatar upload saves immediately, not just staged for form submit.
 async function handleAvatarUpload(input) {
   const file = input.files[0];
   if (!file) return;
@@ -1038,6 +1065,10 @@ async function handleAvatarUpload(input) {
 
 async function saveProfile(e) {
   e.preventDefault();
+  if (!validateMinimumPublicLink()) {
+    toast('At least one social link must stay public before saving.', 'error');
+    return;
+  }
   const fd = new FormData(e.target);
   fd.set('specialization_tags', JSON.stringify(selectedSpecs));
   const newUser = fd.get('username');
