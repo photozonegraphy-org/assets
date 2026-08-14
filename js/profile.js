@@ -647,6 +647,61 @@ function closeSocialGateModal() {
   m.classList.remove('open');
   document.body.style.overflow = '';
 }
+
+function openEmailVerifiedModal() {
+  const m = document.getElementById('emailVerifiedModal');
+  if (!m) return;
+  m.style.display = 'flex';
+  m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeEmailVerifiedModal() {
+  const m = document.getElementById('emailVerifiedModal');
+  if (!m) return;
+  m.style.display = 'none';
+  m.classList.remove('open');
+  document.body.style.overflow = '';
+}
+async function emailVerifiedChoice(makePublic) {
+  const csrf = document.querySelector('#editForm input[name=csrf_token]')?.value
+    || document.querySelector('input[name=csrf_token]')?.value || '';
+  const fd = new FormData();
+  fd.set('csrf_token', csrf);
+  fd.set('is_public', makePublic ? '1' : '0');
+  try {
+    const res = await fetch('update_email_privacy', { method: 'POST', body: fd });
+    const r = await res.json();
+    if (r.success) {
+      toast(makePublic ? 'Email set to public' : 'Email kept private', 'success');
+      closeEmailVerifiedModal();
+      setTimeout(() => location.reload(), 800);
+    } else {
+      toast(r.error || 'Could not save your choice.', 'error');
+    }
+  } catch (err) {
+    toast('Could not save your choice: ' + err.message, 'error');
+  }
+}
+
+// Instant-save toggle for an already-verified email's public/private state
+// (shown inside the edit modal, separate from the just-verified modal above).
+async function onEmailPrivacyToggle(el) {
+  const csrf = document.querySelector('#editForm input[name=csrf_token]')?.value || '';
+  const fd = new FormData();
+  fd.set('csrf_token', csrf);
+  fd.set('is_public', el.checked ? '1' : '0');
+  try {
+    const res = await fetch('update_email_privacy', { method: 'POST', body: fd });
+    const r = await res.json();
+    if (!r.success) {
+      toast(r.error || 'Could not save.', 'error');
+      el.checked = !el.checked; // revert UI to match the server's actual state
+    }
+  } catch (err) {
+    toast('Could not save: ' + err.message, 'error');
+    el.checked = !el.checked;
+  }
+}
 // Opens the edit modal directly to the "Social links & websites" accordion
 // section, so "Add a social link now" drops them right where they need to be.
 function openSocialSection() {
@@ -725,48 +780,83 @@ function toggleSocialMode(platformKey) {
 }
 
 // ---- Social link / email privacy toggles ----------------------------
+// The master switch is a VIEW toggle only — it shows/hides the per-link
+// controls, it never mutates their checked state. Whatever each per-link
+// toggle was last set to (loaded from the DB, or changed by the user) is
+// preserved no matter how many times master is flipped off and back on.
+// This fixes the earlier bug where turning master back on force-checked
+// every link, silently discarding a deliberate private selection.
 function onMasterPrivacyToggle(el) {
   const panel = document.getElementById('perLinkPrivacyPanel');
   const perLinkToggles = document.querySelectorAll('.per-link-privacy-toggle');
   if (el.checked) {
-    perLinkToggles.forEach(t => {
-      t.style.display = 'none';
-      const cb = t.querySelector('input[type=checkbox]');
-      if (cb) cb.checked = true;
-    });
+    perLinkToggles.forEach(t => { t.style.display = 'none'; });
     if (panel) panel.style.display = 'none';
   } else {
     perLinkToggles.forEach(t => { t.style.display = 'inline-flex'; });
     if (panel) panel.style.display = 'block';
-    validateMinimumPublicLink();
+  }
+  validateMinimumPublicLink();
+}
+
+// Per-link toggle: saves immediately via AJAX (no waiting for the main
+// Save button), then re-validates the minimum-one-public rule. Portfolio
+// counts toward that minimum too, so it's included in the check even
+// though it has no toggle of its own.
+let privacySaveTimer = null;
+function onPerLinkPrivacyToggle() {
+  const ok = validateMinimumPublicLink();
+  clearTimeout(privacySaveTimer);
+  privacySaveTimer = setTimeout(saveSocialPrivacyNow, 250);
+  return ok;
+}
+
+async function saveSocialPrivacyNow() {
+  const fd = new FormData();
+  fd.set('csrf_token', document.querySelector('#editForm input[name=csrf_token]')?.value || '');
+  document.querySelectorAll('.per-link-privacy-toggle').forEach(t => {
+    const platform = t.getAttribute('data-platform');
+    const cb = t.querySelector('input[type=checkbox]');
+    if (platform && cb && cb.checked) fd.append('public[' + platform + ']', '1');
+  });
+  try {
+    const res = await fetch('update_social_privacy', { method: 'POST', body: fd });
+    const r = await res.json();
+    if (!r.success) {
+      toast(r.error || 'Could not save privacy setting.', 'error');
+      // Server is the source of truth — if it rejected the change (e.g. the
+      // minimum-one rule), don't leave the UI showing a state that wasn't
+      // actually saved. Re-validate so the Save button / message reflect reality.
+      validateMinimumPublicLink();
+    }
+  } catch (err) {
+    toast('Could not save privacy setting: ' + err.message, 'error');
   }
 }
 
-function onPerLinkPrivacyToggle() {
-  validateMinimumPublicLink();
-  const perLinkToggles = document.querySelectorAll('.per-link-privacy-toggle input[type=checkbox]');
-  const allPublic = Array.from(perLinkToggles).every(cb => cb.checked);
-  if (allPublic) {
-    const master = document.getElementById('privacyMasterToggle');
-    const panel = document.getElementById('perLinkPrivacyPanel');
-    if (master) master.checked = true;
-    document.querySelectorAll('.per-link-privacy-toggle').forEach(t => t.style.display = 'none');
-    if (panel) panel.style.display = 'none';
-  }
+// Portfolio link counts toward "at least one public social link" too — a
+// user with only a public portfolio and every platform toggled private is
+// still valid. hasPortfolioValue checks the live form field, not a stale
+// page-load snapshot, since the user could clear it while this modal is open.
+function hasPortfolioValue() {
+  const input = document.querySelector('input[name="portfolio_link"]');
+  return !!(input && input.value.trim() !== '');
 }
 
 function validateMinimumPublicLink() {
   const rows = Array.from(document.querySelectorAll('.social-input-card'));
-  let anyPublicWithValue = false;
+  let anyPublicWithValue = hasPortfolioValue();
   rows.forEach(row => {
     const input = row.querySelector('.social-input-wrap input');
     const toggle = row.querySelector('.per-link-privacy-toggle input[type=checkbox]');
     const hasValue = input && input.value.trim() !== '';
-    const isPublic = !toggle || toggle.checked;
+    const isPublic = !toggle || toggle.checked; // toggle hidden (master=on) counts as public
     if (hasValue && isPublic) anyPublicWithValue = true;
   });
   const submitBtn = document.querySelector('#editForm .btn-primary');
   if (submitBtn) submitBtn.disabled = !anyPublicWithValue;
+  const errEl = document.getElementById('privacyMinError');
+  if (errEl) errEl.style.display = anyPublicWithValue ? 'none' : 'block';
   return anyPublicWithValue;
 }
 
@@ -1111,6 +1201,7 @@ window.addEventListener('DOMContentLoaded', () => {
   trackProfileView();
   loadBanner();
   if (CFG.hasAnySocialLink === false) openSocialGateModal();
+  if (CFG.emailJustVerified) openEmailVerifiedModal();
 });
 
 setInterval(() => { if (!document.hidden) syncMeta(); }, 2 * 60 * 1000);
