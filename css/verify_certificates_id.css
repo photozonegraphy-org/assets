@@ -412,9 +412,10 @@ a {
 
 .narrative {
     padding: 22px 24px;
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     color: var(--ink-soft);
     line-height: 1.9;
+    font-family: "Times New Roman", Times, serif;
 }
 
 .juror-row {
