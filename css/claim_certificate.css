@@ -1147,3 +1147,47 @@ input:focus-visible {
         flex: 1 1 0;
     }
 }
+
+/* ============================================================
+   ADD THIS BLOCK to claim_certificate.css — append at the end of
+   the file. Uses the exact same design tokens (--r-sm, --glass,
+   --blue, --ink-faint, etc.) already defined in :root there, so
+   it inherits the same Apple-glass look with no new variables.
+
+   This is the certificate image + download preview that renders
+   inline in #resultArea after a successful email+ID lookup, i.e.
+   what replaces the old "opens certificate in a new tab" flow.
+   ============================================================ */
+
+.claimed-cert-preview {
+    width: 100%;
+    border-radius: var(--r-sm);
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.08);
+    background: rgba(0,0,0,0.04);
+    margin-bottom: 14px;
+    position: relative;
+    min-height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.claimed-cert-preview img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.claimed-cert-preview.img-failed {
+    padding: 32px 16px;
+}
+.claimed-cert-preview.img-failed img { display: none; }
+.claimed-cert-preview.img-failed::after {
+    content: 'Certificate image is temporarily unavailable — try the verify page link below.';
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    text-align: center;
+    line-height: 1.5;
+    max-width: 280px;
+}
