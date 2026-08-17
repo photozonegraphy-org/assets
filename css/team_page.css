@@ -281,6 +281,7 @@ button {
     position: relative;
     padding: clamp(56px, 8vw, 96px) clamp(18px, 5vw, 64px);
     background: var(--bg2);
+    contain: layout paint;
 }
 
 .page-section:nth-child(even) {
@@ -293,6 +294,8 @@ button {
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
+    background-attachment: scroll;
+    contain: strict;
 }
 
 .page-section:not(#hero)::before {
@@ -301,7 +304,8 @@ button {
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, .93) 0%, rgba(255, 255, 255, .96) 100%);
+    background: rgba(255, 255, 255, .94);
+    contain: strict;
 }
 
 .section-content {
@@ -309,6 +313,7 @@ button {
     z-index: 2;
     max-width: 1240px;
     margin: 0 auto;
+    contain: layout;
 }
 
 .label {
@@ -443,33 +448,32 @@ button {
 .hero-stats {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    margin-top: 56px;
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
+    gap: 14px;
+    margin-top: 52px;
 }
 
 .hero-stat {
-    padding: 28px 16px;
+    padding: 26px 14px;
     text-align: center;
-    border-right: 1px solid var(--border);
-}
-
-.hero-stat:last-child {
-    border-right: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--sh-card);
 }
 
 .stat-num {
     font-family: var(--serif);
-    font-size: 2.6rem;
+    font-size: 2.5rem;
     color: var(--accent);
     line-height: 1;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
-    font-size: .66rem;
+    font-size: .64rem;
     font-weight: 700;
-    letter-spacing: .16em;
+    letter-spacing: .14em;
     text-transform: uppercase;
     color: var(--muted);
 }
@@ -477,23 +481,21 @@ button {
 @media (max-width: 700px) {
     .hero-stats {
         grid-template-columns: repeat(2, 1fr);
-    }
-
-    .hero-stat:nth-child(2) {
-        border-right: none;
+        gap: 10px;
     }
 
     .hero-stat {
         padding: 20px 10px;
-        border-bottom: 1px solid var(--border);
-    }
-
-    .hero-stat:nth-last-child(-n+2) {
-        border-bottom: none;
     }
 
     .stat-num {
-        font-size: 2rem;
+        font-size: 1.9rem;
+    }
+}
+
+@media (max-width: 380px) {
+    .hero-stats {
+        grid-template-columns: 1fr;
     }
 }
 
