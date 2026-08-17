@@ -5,7 +5,6 @@
   const bonusRow = document.getElementById('bonusRow');
   let yearly = false, dragging = false, startX = 0, curX = 0;
   const MAX = 38;
-
   function set(val) {
     yearly = val;
     track.classList.toggle('yearly', val);
@@ -13,19 +12,24 @@
     mL.classList.toggle('active', !val);
     yL.classList.toggle('active', val);
     if (bonusRow) bonusRow.style.display = val ? 'flex' : 'none';
-    document.querySelectorAll('.plan').forEach(c => {
+    // Scoped to Pro Local only — Pro Foreign has a fixed yearly-only price
+    // block with no .price-monthly / .price-yearly pair, and the Free card
+    // has neither, so querying every .plan would silently no-op on those
+    // (harmless) but is wasted work and fragile if their markup ever gains
+    // similarly-named elements. Scope to the one card that actually has this.
+    const proLocalCard = document.getElementById('plan-pro-local');
+    if (proLocalCard) {
       setTimeout(() => {
-        c.querySelector('.price-monthly').style.display = val ? 'none' : 'block';
-        c.querySelector('.price-yearly').style.display = val ? 'block' : 'none';
+        const monthlyBlock = proLocalCard.querySelector('.price-monthly');
+        const yearlyBlock = proLocalCard.querySelector('.price-yearly');
+        if (monthlyBlock) monthlyBlock.style.display = val ? 'none' : 'block';
+        if (yearlyBlock) yearlyBlock.style.display = val ? 'block' : 'none';
       }, 140);
-    });
+    }
   }
-
   function cx(e) { return e.touches ? e.touches[0].clientX : e.clientX }
-
   track.addEventListener('mousedown', e => { dragging = true; startX = cx(e); curX = yearly ? MAX : 0 });
   track.addEventListener('touchstart', e => { dragging = true; startX = cx(e); curX = yearly ? MAX : 0 }, { passive: true });
-
   document.addEventListener('mousemove', e => {
     if (!dragging) return;
     const dx = cx(e) - startX;
@@ -37,7 +41,6 @@
     const dx = cx(e) - startX;
     track.querySelector('.tog-thumb').style.transform = `translateX(${Math.max(0, Math.min(MAX, curX + dx))}px)`;
   }, { passive: false });
-
   function end(e) {
     if (!dragging) return;
     dragging = false;
@@ -48,7 +51,6 @@
   }
   document.addEventListener('mouseup', end);
   document.addEventListener('touchend', end);
-
   track.addEventListener('click', e => { if (Math.abs(cx(e) - startX) < 4) set(!yearly) });
   track.addEventListener('keydown', e => {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); set(!yearly) }
@@ -56,14 +58,12 @@
     if (e.key === 'ArrowLeft') set(false);
   });
 })();
-
 (function () {
   const obs = new IntersectionObserver(entries => entries.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('vis'); obs.unobserve(e.target) }
   }), { threshold: .1 });
   document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
 })();
-
 document.querySelectorAll('.cta').forEach(btn => {
   btn.addEventListener('click', e => {
     const r = btn.getBoundingClientRect();
@@ -75,7 +75,6 @@ document.querySelectorAll('.cta').forEach(btn => {
     setTimeout(() => s.remove(), 700);
   });
 });
-
 if (window.innerWidth > 720) {
   document.querySelectorAll('.plan').forEach(c => {
     c.addEventListener('mousemove', e => {
@@ -87,7 +86,6 @@ if (window.innerWidth > 720) {
     c.addEventListener('mouseleave', () => c.style.transform = '');
   });
 }
-
 document.querySelectorAll('.faq-q').forEach(q => {
   q.addEventListener('click', () => {
     const item = q.parentElement;
