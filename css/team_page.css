@@ -295,7 +295,7 @@ button {
     background-position: center;
     background-repeat: no-repeat;
     background-attachment: scroll;
-    contain: strict;
+    contain: layout paint;
 }
 
 .page-section:not(#hero)::before {
@@ -305,7 +305,7 @@ button {
     z-index: 1;
     pointer-events: none;
     background: rgba(255, 255, 255, .94);
-    contain: strict;
+    contain: layout paint;
 }
 
 .section-content {
@@ -313,7 +313,6 @@ button {
     z-index: 2;
     max-width: 1240px;
     margin: 0 auto;
-    contain: layout;
 }
 
 .label {
