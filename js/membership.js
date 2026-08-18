@@ -41,30 +41,6 @@
   document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
 })();
 
-document.querySelectorAll('.cta').forEach(btn => {
-  btn.addEventListener('click', e => {
-    const r = btn.getBoundingClientRect();
-    const s = document.createElement('span');
-    s.className = 'ripple';
-    const sz = Math.max(r.width, r.height) * .8;
-    s.style.cssText = `width:${sz}px;height:${sz}px;left:${e.clientX - r.left - sz / 2}px;top:${e.clientY - r.top - sz / 2}px`;
-    btn.appendChild(s);
-    setTimeout(() => s.remove(), 700);
-  });
-});
-
-if (window.innerWidth > 720) {
-  document.querySelectorAll('.plan').forEach(c => {
-    c.addEventListener('mousemove', e => {
-      const r = c.getBoundingClientRect();
-      const cx = (e.clientX - r.left) / r.width - .5;
-      const cy = (e.clientY - r.top) / r.height - .5;
-      c.style.transform = `translateY(-3px) rotateY(${cx * 3}deg) rotateX(${-cy * 2}deg)`;
-    });
-    c.addEventListener('mouseleave', () => c.style.transform = '');
-  });
-}
-
 document.querySelectorAll('.faq-q').forEach(q => {
   q.addEventListener('click', () => {
     const item = q.parentElement;
