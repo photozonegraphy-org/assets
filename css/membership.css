@@ -157,13 +157,20 @@ img { max-width: 100%; display: block; }
    PRICING TABLE — the core redesign. Price row + feature rows in ONE table.
    ========================================================================== */
 .toggle-wrap { display: none; }
-.toggle-note { display: none; }
 
-.plans-grid-3 {
-    /* legacy hook kept so nothing outside this file breaks; the actual
-       layout is now the .price-table below, not a card grid */
-    display: none;
+.toggle-note {
+    font-family: var(--mono);
+    font-size: .78rem;
+    color: var(--ink-4);
+    max-width: 640px;
+    margin: 0 0 20px;
+    line-height: 1.6;
+    display: flex;
+    align-items: center;
+    gap: 7px;
 }
+.toggle-note i { color: var(--ink-4); flex-shrink: 0; }
+.toggle-note strong { color: var(--ink-3); }
 
 .price-table-wrap {
     border: 1px solid var(--line);
