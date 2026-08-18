@@ -234,7 +234,9 @@ async function batchCompressAll() {
         });
     }
 }
-
+function toggleExpandPanel(header) {
+    header.parentElement.classList.toggle('open');
+}
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 async function downloadZip() {
     if (typeof JSZip === 'undefined') { toast('JSZip not loaded. Please refresh.', 'err'); return; }
