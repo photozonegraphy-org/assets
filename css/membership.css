@@ -72,7 +72,7 @@ img { max-width: 100%; display: block; }
    ========================================================================== */
 .hero {
     padding: clamp(64px, 8vw, 96px) 0 8px;
-    max-width: 640px;
+    max-width: 760px;
     border-bottom: none;
 }
 
@@ -106,7 +106,7 @@ img { max-width: 100%; display: block; }
     font-weight: 400;
     color: var(--ink-3);
     line-height: 1.6;
-    max-width: 52ch;
+    max-width: 640px;
 }
 
 /* ==========================================================================
@@ -635,7 +635,7 @@ img { max-width: 100%; display: block; }
     margin-top: 48px;
 }
 
-.disclaimer p { font-size: .82rem; color: var(--ink-4); line-height: 1.75; max-width: 74ch; }
+.disclaimer p { font-size: .82rem; color: var(--ink-4); line-height: 1.75; max-width: none; }
 .disclaimer strong { color: var(--ink-2); }
 .disclaimer a { color: var(--ink); text-decoration: underline; font-weight: 600; }
 
