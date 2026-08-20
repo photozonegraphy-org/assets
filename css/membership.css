@@ -228,6 +228,7 @@ img { max-width: 100%; display: block; }
     border-radius: 100px;
     padding: 2px 8px;
     margin-left: 6px;
+    white-space: nowrap;
     vertical-align: middle;
 }
 
@@ -257,6 +258,7 @@ img { max-width: 100%; display: block; }
     border: none;
     background: transparent;
     color: var(--ink-3);
+    white-space: nowrap;
     cursor: pointer;
     transition: background .12s ease, color .12s ease;
 }
@@ -268,12 +270,14 @@ img { max-width: 100%; display: block; }
     align-items: baseline;
     gap: 4px;
     justify-content: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
     margin-bottom: 2px;
 }
 
-.price-cur { font-size: .8rem; color: var(--ink-4); }
-.price-num { font-size: 2.1rem; font-weight: 600; color: var(--ink); line-height: 1; letter-spacing: -0.02em; }
-.price-per { font-size: .78rem; color: var(--ink-4); }
+.price-cur { font-size: .8rem; color: var(--ink-4); white-space: nowrap; }
+.price-num { font-size: 2.1rem; font-weight: 600; color: var(--ink); line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.price-per { font-size: .78rem; color: var(--ink-4); white-space: nowrap; }
 .price-free-txt { font-size: 1.8rem; font-weight: 600; color: var(--ink); line-height: 1; letter-spacing: -0.02em; }
 
 .price-sub, .price-equiv {
@@ -281,6 +285,7 @@ img { max-width: 100%; display: block; }
     font-size: .74rem;
     color: var(--ink-4);
     margin-top: 4px;
+    white-space: nowrap;
 }
 
 .price-save {
@@ -289,6 +294,7 @@ img { max-width: 100%; display: block; }
     font-weight: 600;
     color: var(--good);
     margin-top: 4px;
+    white-space: nowrap;
 }
 
 .pt-cta {
@@ -298,7 +304,7 @@ img { max-width: 100%; display: block; }
     gap: 6px;
     width: 100%;
     max-width: 200px;
-    padding: 9px 16px;
+    padding: 9px 12px;
     border-radius: var(--r);
     border: 1px solid var(--line-strong);
     background: var(--bg);
@@ -306,6 +312,7 @@ img { max-width: 100%; display: block; }
     font-family: var(--font);
     font-size: .84rem;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
     transition: background .12s ease, border-color .12s ease;
     margin-top: 14px;
@@ -633,7 +640,7 @@ img { max-width: 100%; display: block; }
 .disclaimer a { color: var(--ink); text-decoration: underline; font-weight: 600; }
 
 .disclaimer-icons { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
-.disc-ic { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--ink-4); }
+.disc-ic { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--ink-4); white-space: nowrap; }
 .disc-ic i { color: var(--good); }
 
 /* ==========================================================================
@@ -748,10 +755,11 @@ img { max-width: 100%; display: block; }
 
     .pt-tab {
         flex: 1;
+        min-width: 0;
         font-family: var(--font);
-        font-size: .82rem;
+        font-size: .8rem;
         font-weight: 600;
-        padding: 9px 8px;
+        padding: 9px 4px;
         border-radius: 6px;
         border: none;
         background: transparent;
@@ -759,6 +767,8 @@ img { max-width: 100%; display: block; }
         cursor: pointer;
         transition: background .15s ease, color .15s ease;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .pt-tab.active { background: var(--ink); color: #fff; }
 
