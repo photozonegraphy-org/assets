@@ -157,6 +157,7 @@ img { max-width: 100%; display: block; }
    PRICING TABLE — the core redesign. Price row + feature rows in ONE table.
    ========================================================================== */
 .toggle-wrap { display: none; }
+.pt-tabs { display: none; }
 
 .toggle-note {
     font-family: var(--mono);
@@ -718,6 +719,80 @@ img { max-width: 100%; display: block; }
 
     .test-grid { grid-template-columns: 1fr; border-left: none; }
     .test-card { border-right: none; }
+
+    /* ----------------------------------------------------------------------
+       PRICING TABLE — mobile pattern change, not a squeeze.
+       A real 4-column table with a sticky column is unreadable under ~860px
+       even with horizontal scroll: the feature-name column alone eats most
+       of a phone's width, and comparing a plan means scrolling sideways
+       through a table taller than the screen. Below this breakpoint we
+       switch to a single-plan view: three tab buttons pick which ONE plan
+       column is visible (plus the always-visible feature-name column), so
+       browsing a plan means scrolling down, never sideways.
+
+       The underlying <table> markup is unchanged — same 4 columns, same
+       rows — so nothing here duplicates content or needs separate markup.
+       Visibility is driven by a data-active-plan attribute the JS toggles
+       on .price-table-wrap; the nth-child rules below just show/hide the
+       matching column for whichever plan is active.
+       ---------------------------------------------------------------------- */
+
+    .pt-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 16px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r);
+        padding: 3px;
+    }
+
+    .pt-tab {
+        flex: 1;
+        font-family: var(--font);
+        font-size: .82rem;
+        font-weight: 600;
+        padding: 9px 8px;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: var(--ink-3);
+        cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+        white-space: nowrap;
+    }
+    .pt-tab.active { background: var(--ink); color: #fff; }
+
+    .price-table-wrap { overflow-x: visible; }
+    .price-table { min-width: 0; width: 100%; }
+
+    /* Hide sticky-column behavior — irrelevant once only 2 columns show */
+    .price-table thead th:first-child,
+    .price-table tbody td:first-child { position: static; }
+
+    /* Base state: hide all three plan columns (2,3,4); the active one is
+       re-shown per data-active-plan below. Feature-name column (1) always
+       shows. */
+    .price-table th:nth-child(2), .price-table td:nth-child(2),
+    .price-table th:nth-child(3), .price-table td:nth-child(3),
+    .price-table th:nth-child(4), .price-table td:nth-child(4) {
+        display: none;
+    }
+
+    .price-table-wrap[data-active-plan="free"] th:nth-child(2),
+    .price-table-wrap[data-active-plan="free"] td:nth-child(2) { display: table-cell; }
+
+    .price-table-wrap[data-active-plan="local"] th:nth-child(3),
+    .price-table-wrap[data-active-plan="local"] td:nth-child(3) { display: table-cell; }
+
+    .price-table-wrap[data-active-plan="foreign"] th:nth-child(4),
+    .price-table-wrap[data-active-plan="foreign"] td:nth-child(4) { display: table-cell; }
+
+    /* Two visible columns now: let the feature name breathe, let the
+       value column take the rest instead of the old fixed 24.66% split */
+    .price-table th:first-child, .price-table td:first-child { width: 58%; }
+    .price-table th:not(:first-child), .price-table td:not(:first-child) { width: 42%; }
+
+    .pt-group-row td:first-child { position: static; }
 }
 
 @media (max-width: 640px) {
@@ -731,4 +806,13 @@ img { max-width: 100%; display: block; }
     .disclaimer-icons { gap: 12px; }
     .price-table th, .price-table td { padding: 12px 14px; }
     .pt-cta { max-width: none; }
+    .pt-tab { font-size: .78rem; padding: 8px 6px; }
+    .pt-tagline { min-height: 0; }
+}
+
+@media (max-width: 400px) {
+    .price-num { font-size: 1.85rem; }
+    .price-free-txt { font-size: 1.6rem; }
+    .pt-head-cell { padding-top: 18px; padding-bottom: 16px; }
+    .price-table th, .price-table td { padding: 10px 12px; }
 }
