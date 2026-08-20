@@ -1,7 +1,4 @@
 (function () {
-  // New segmented Monthly/Yearly control lives inside the Pro Local card.
-  // Replaces the old page-level drag-slider entirely — no more track/thumb,
-  // no drag math, just two buttons toggling one card's price display.
   const card = document.getElementById('plan-pro-local');
   if (!card) return;
 
@@ -25,7 +22,6 @@
   monthlyBtn.addEventListener('click', () => set(false));
   yearlyBtn.addEventListener('click', () => set(true));
 
-  // Arrow-key support between the two tabs, matching role="tablist" semantics.
   [monthlyBtn, yearlyBtn].forEach(btn => {
     btn.addEventListener('keydown', e => {
       if (e.key === 'ArrowRight') { e.preventDefault(); yearlyBtn.focus(); set(true); }
@@ -35,11 +31,6 @@
 })();
 
 (function () {
-  // Mobile plan-tab selector. Only visible below the 860px breakpoint (CSS
-  // hides .pt-tabs above that), but the listener is harmless to attach
-  // regardless of viewport — it just won't be reachable until the tabs
-  // are visible. Toggles data-active-plan on the table wrapper, which the
-  // CSS uses to show/hide the matching plan column.
   const tabs = document.getElementById('ptTabs');
   const wrap = document.getElementById('plans-grid');
   if (!tabs || !wrap) return;
