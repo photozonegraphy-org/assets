@@ -35,6 +35,32 @@
 })();
 
 (function () {
+  // Mobile plan-tab selector. Only visible below the 860px breakpoint (CSS
+  // hides .pt-tabs above that), but the listener is harmless to attach
+  // regardless of viewport — it just won't be reachable until the tabs
+  // are visible. Toggles data-active-plan on the table wrapper, which the
+  // CSS uses to show/hide the matching plan column.
+  const tabs = document.getElementById('ptTabs');
+  const wrap = document.getElementById('plans-grid');
+  if (!tabs || !wrap) return;
+
+  const buttons = Array.from(tabs.querySelectorAll('.pt-tab'));
+
+  function activate(plan) {
+    wrap.setAttribute('data-active-plan', plan);
+    buttons.forEach(b => {
+      const isActive = b.dataset.targetPlan === plan;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', String(isActive));
+    });
+  }
+
+  buttons.forEach(b => {
+    b.addEventListener('click', () => activate(b.dataset.targetPlan));
+  });
+})();
+
+(function () {
   const obs = new IntersectionObserver(entries => entries.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('vis'); obs.unobserve(e.target) }
   }), { threshold: .1 });
