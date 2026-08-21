@@ -1,0 +1,127 @@
+/* =========================================================================
+   ADDITION TO curated_gallery.php's existing <style> block.
+   Matches the page's existing --cr / --gold / --teal / --ink custom
+   properties and modal-info card conventions already defined there.
+   ========================================================================= */
+
+.pzg-modal-section {
+  padding: 18px 20px 4px;
+  border-top: 1px solid var(--cr3);
+}
+.pzg-modal-section-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 12px;
+  letter-spacing: -.01em;
+}
+.pzg-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pzg-modal-card {
+  cursor: pointer;
+  border-radius: var(--rs);
+  overflow: hidden;
+  background: var(--cr3);
+  position: relative;
+  transition: transform .18s var(--ease2), box-shadow .18s;
+}
+.pzg-modal-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(24,18,12,.16);
+}
+.pzg-modal-card-img-w {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: var(--cr2);
+}
+.pzg-modal-card-img-w img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pzg-modal-card-name {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 5px 26px 4px 7px;
+  font-size: .64rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(to top, rgba(24,18,12,.82), transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pzg-modal-like-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 20px;
+  border: none;
+  background: rgba(24,18,12,.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(255,255,255,.92);
+  font-size: .6rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .18s var(--ease2);
+  z-index: 2;
+}
+.pzg-modal-like-btn:hover {
+  background: rgba(24,18,12,.72);
+  transform: scale(1.06);
+}
+.pzg-modal-like-btn.liked {
+  background: rgba(220,60,60,.88);
+  color: #fff;
+}
+.pzg-modal-like-btn.liked:hover {
+  background: rgba(220,60,60,.98);
+}
+.pzg-modal-like-btn i {
+  font-size: .62rem;
+}
+.pzg-modal-like-btn span {
+  line-height: 1;
+}
+.pzg-modal-spinner {
+  display: none;
+  justify-content: center;
+  padding: 14px 0;
+}
+.pzg-modal-spinner.show { display: flex; }
+.pzg-modal-spinner::after {
+  content: '';
+  width: 20px; height: 20px;
+  border: 2px solid var(--cr3);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+.pzg-modal-end {
+  display: none;
+  text-align: center;
+  color: var(--ink4);
+  font-size: .68rem;
+  font-style: italic;
+  padding: 10px 0 16px;
+}
+.pzg-modal-end.show { display: block; }
+.pzg-modal-sentinel {
+  height: 1px;
+}
+
+@media (max-width: 768px) {
+  .pzg-modal-section { padding: 14px 14px 2px; }
+  .pzg-modal-grid { gap: 6px; }
+}
