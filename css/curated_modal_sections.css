@@ -28,6 +28,9 @@
   background: var(--cr3);
   position: relative;
   transition: transform .18s var(--ease2), box-shadow .18s;
+  text-decoration: none;
+  color: inherit;
+  display: block;
 }
 .pzg-modal-card:hover {
   transform: translateY(-2px);
