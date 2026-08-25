@@ -1,484 +1,1690 @@
-/**
- * PhotoZone Graphy — Under Development Modal (Dark Horizon Edition)
- * Premium dark theme with 3D spatial mouse-tracking, glassmorphism, and neon CSS effects.
- * Self-contained: CSS + HTML + JS in one file
- * Version: 3.0.0
+/*
+ * ============================================================
+ *  UNDER DEVELOPMENT OVERLAY
+ *  PhotoZone Graphy / Merge Scholars Style
+ *
+ *  Full-screen, non-dismissible development overlay
+ *  with the original hero science/network Canvas animation.
+ *
+ *  Self-contained: CSS + HTML + JS
+ * ============================================================
  */
 
-(function() {
+(function () {
     'use strict';
 
-    // ── Configuration ──
+    /* =========================================================
+       CONFIGURATION
+       ========================================================= */
+
     const CONFIG = {
-        title: 'A New Vision is Forging',
-        message: 'We are currently architecting a completely reimagined experience in the darkroom. The core engines are spinning up — expect a pixel-perfect reveal very soon.',
-        buttonText: 'Stay Tuned',
-        zIndex: 99999,
-        animationDuration: 800,
+        title: 'This Page Is Under Development',
+
+        message:
+            'We are currently working on this page and carefully building every part of the experience. Please check back soon.',
+
+        zIndex: 2147483647,
+
+        animationDuration: 900,
+
+        desktopNodes: 100,
+        mobileNodes: 40,
+
+        mobileBreakpoint: 768,
+
+        connectionDistanceDesktop: 120,
+        connectionDistanceMobile: 80
     };
 
-    // ── Inject Styles ──
-    const style = document.createElement('style');
-    style.textContent = `
-        /* ── Keyframes ── */
-        @keyframes ud-pulse-glow {
-            0%, 100% { opacity: 0.4; transform: scale(1); }
-            50% { opacity: 0.8; transform: scale(1.1); }
-        }
-        @keyframes ud-float-slow {
-            0%, 100% { transform: translateY(0) scale(1); }
-            50% { transform: translateY(-20px) scale(1.05); }
-        }
-        @keyframes ud-float-medium {
-            0%, 100% { transform: translateY(0) scale(1); }
-            50% { transform: translateY(15px) scale(0.95); }
-        }
-        @keyframes ud-scanline {
-            0% { transform: translateY(-100%); }
-            100% { transform: translateY(100%); }
-        }
-        @keyframes ud-spin-slow {
-            100% { transform: rotate(360deg); }
-        }
-        @keyframes ud-dot-flash {
-            0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
-            40% { opacity: 1; transform: scale(1.2); box-shadow: 0 0 10px rgba(99,102,241,0.8); }
-        }
 
-        /* ── Root ── */
-        #ud-root {
+    /* =========================================================
+       STYLE
+       ========================================================= */
+
+    const style = document.createElement('style');
+
+    style.id = 'udx-styles';
+
+    style.textContent = `
+
+        /* =====================================================
+           ROOT
+           ===================================================== */
+
+        #udx-root {
             position: fixed;
             inset: 0;
+            width: 100vw;
+            height: 100vh;
+
             z-index: ${CONFIG.zIndex};
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+
             display: flex;
             align-items: center;
             justify-content: center;
+
             overflow: hidden;
+
+            background:
+                radial-gradient(
+                    circle at 50% 40%,
+                    rgba(255, 255, 255, 0.025),
+                    transparent 55%
+                ),
+                #050505;
+
+            color: #ffffff;
+
+            font-family:
+                system-ui,
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                Roboto,
+                Helvetica,
+                Arial,
+                sans-serif;
+
             -webkit-font-smoothing: antialiased;
-            perspective: 1200px; /* For 3D modal effect */
+            -moz-osx-font-smoothing: grayscale;
+
+            isolation: isolate;
+
+            user-select: none;
+
+            overscroll-behavior: none;
+
+            animation:
+                udx-root-enter ${CONFIG.animationDuration}ms
+                cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
-        /* ── Backdrop ── */
-        #ud-backdrop {
-            position: absolute;
-            inset: 0;
-            background: rgba(5, 7, 12, 0.85);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            transition: opacity ${CONFIG.animationDuration}ms ease;
-            opacity: 0;
+
+        @keyframes udx-root-enter {
+
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+
         }
 
-        /* ── Spatial Particles (Ambient Neon Glows) ── */
-        #ud-particles {
+
+        /* =====================================================
+           ABSOLUTE CANVAS
+           ===================================================== */
+
+        #udx-canvas {
             position: absolute;
+
             inset: 0;
-            pointer-events: none;
+
+            width: 100%;
+            height: 100%;
+
+            display: block;
+
             z-index: 1;
-            overflow: hidden;
-            mix-blend-mode: screen;
+
+            pointer-events: none;
         }
-        .ud-particle {
+
+
+        /* =====================================================
+           DARK ATMOSPHERIC LAYER
+           ===================================================== */
+
+        #udx-atmosphere {
+
             position: absolute;
-            border-radius: 50%;
-            will-change: transform;
-            filter: blur(60px);
-        }
-        .ud-particle-1 {
-            width: 300px; height: 300px;
-            background: rgba(99, 102, 241, 0.25);
-            top: 10%; left: 15%;
-            animation: ud-float-slow 12s ease-in-out infinite;
-        }
-        .ud-particle-2 {
-            width: 250px; height: 250px;
-            background: rgba(236, 72, 153, 0.2);
-            top: 60%; left: 70%;
-            animation: ud-float-medium 15s ease-in-out infinite;
-        }
-        .ud-particle-3 {
-            width: 350px; height: 350px;
-            background: rgba(34, 211, 238, 0.15);
-            top: 40%; left: 40%;
-            animation: ud-float-slow 18s ease-in-out infinite 2s;
-        }
 
-        /* ── Modal Positioning Wrapper ── */
-        #ud-modal-wrapper {
-            position: relative;
+            inset: 0;
+
             z-index: 2;
-            width: 90%;
-            max-width: 480px;
-            transition: transform ${CONFIG.animationDuration}ms cubic-bezier(0.34, 1.56, 0.64, 1), 
-                        opacity ${CONFIG.animationDuration}ms ease;
-            transform: scale(0.85) translateY(40px);
-            opacity: 0;
+
+            pointer-events: none;
+
+            background:
+
+                radial-gradient(
+                    ellipse at center,
+                    transparent 0%,
+                    rgba(0, 0, 0, 0.12) 45%,
+                    rgba(0, 0, 0, 0.72) 100%
+                ),
+
+                linear-gradient(
+                    180deg,
+                    rgba(0, 0, 0, 0.22),
+                    rgba(0, 0, 0, 0.08) 45%,
+                    rgba(0, 0, 0, 0.38)
+                );
         }
 
-        /* ── The 3D Glass Modal ── */
-        #ud-modal {
+
+        /* =====================================================
+           VIGNETTE
+           ===================================================== */
+
+        #udx-vignette {
+
+            position: absolute;
+
+            inset: -10%;
+
+            z-index: 3;
+
+            pointer-events: none;
+
+            background:
+
+                radial-gradient(
+                    ellipse at center,
+                    transparent 38%,
+                    rgba(0, 0, 0, 0.28) 68%,
+                    rgba(0, 0, 0, 0.78) 100%
+                );
+        }
+
+
+        /* =====================================================
+           TOP / BOTTOM FADE
+           ===================================================== */
+
+        #udx-fade {
+
+            position: absolute;
+
+            inset: 0;
+
+            z-index: 4;
+
+            pointer-events: none;
+
+            background:
+
+                linear-gradient(
+                    180deg,
+                    rgba(5, 5, 5, 0.65) 0%,
+                    transparent 22%,
+                    transparent 76%,
+                    rgba(5, 5, 5, 0.72) 100%
+                );
+        }
+
+
+        /* =====================================================
+           CONTENT
+           ===================================================== */
+
+        #udx-content {
+
             position: relative;
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 28px;
-            padding: 56px 40px 48px;
+
+            z-index: 10;
+
+            width: min(760px, calc(100vw - 40px));
+
             text-align: center;
-            box-shadow: 
-                0 30px 60px rgba(0,0,0,0.5),
-                inset 0 1px 0 rgba(255,255,255,0.1),
-                inset 0 -1px 20px rgba(0,0,0,0.5);
-            overflow: hidden;
-            will-change: transform;
-            transform-style: preserve-3d;
+
+            display: flex;
+
+            flex-direction: column;
+
+            align-items: center;
+
+            justify-content: center;
+
+            pointer-events: none;
+
+            transform:
+                translateY(24px)
+                scale(0.98);
+
+            opacity: 0;
+
+            animation:
+                udx-content-enter
+                1100ms
+                250ms
+                cubic-bezier(0.22, 1, 0.36, 1)
+                forwards;
         }
 
-        /* Cyber Grid Background inside Modal */
-        #ud-modal::before {
-            content: '';
+
+        @keyframes udx-content-enter {
+
+            from {
+                opacity: 0;
+
+                transform:
+                    translateY(24px)
+                    scale(0.98);
+            }
+
+            to {
+                opacity: 1;
+
+                transform:
+                    translateY(0)
+                    scale(1);
+            }
+
+        }
+
+
+        /* =====================================================
+           STATUS LABEL
+           ===================================================== */
+
+        .udx-status {
+
+            display: inline-flex;
+
+            align-items: center;
+
+            gap: 9px;
+
+            padding: 8px 14px;
+
+            margin-bottom: 25px;
+
+            border-radius: 999px;
+
+            background:
+                rgba(255, 255, 255, 0.045);
+
+            border:
+                1px solid rgba(255, 255, 255, 0.10);
+
+            box-shadow:
+                0 0 0 1px rgba(255, 255, 255, 0.015),
+                0 10px 40px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+            backdrop-filter:
+                blur(14px)
+                saturate(130%);
+
+            -webkit-backdrop-filter:
+                blur(14px)
+                saturate(130%);
+
+            color:
+                rgba(255, 255, 255, 0.72);
+
+            font-size: 11px;
+
+            font-weight: 700;
+
+            letter-spacing:
+                0.16em;
+
+            text-transform:
+                uppercase;
+        }
+
+
+        .udx-status-dot {
+
+            width: 7px;
+
+            height: 7px;
+
+            border-radius: 50%;
+
+            background: #ffffff;
+
+            box-shadow:
+                0 0 8px rgba(255, 255, 255, 0.9),
+                0 0 20px rgba(255, 255, 255, 0.45);
+
+            animation:
+                udx-status-pulse
+                1.8s
+                ease-in-out
+                infinite;
+        }
+
+
+        @keyframes udx-status-pulse {
+
+            0%,
+            100% {
+                transform: scale(0.75);
+                opacity: 0.45;
+            }
+
+            50% {
+                transform: scale(1.1);
+                opacity: 1;
+            }
+
+        }
+
+
+        /* =====================================================
+           TITLE
+           ===================================================== */
+
+        .udx-title {
+
+            margin: 0;
+
+            max-width: 760px;
+
+            font-size:
+                clamp(2.25rem, 5vw, 4.8rem);
+
+            line-height: 1.02;
+
+            font-weight: 800;
+
+            letter-spacing:
+                -0.055em;
+
+            color: #ffffff;
+
+            text-wrap: balance;
+
+            text-shadow:
+
+                0 2px 20px rgba(0, 0, 0, 0.7),
+
+                0 0 40px rgba(255, 255, 255, 0.05),
+
+                0 0 80px rgba(255, 255, 255, 0.035);
+        }
+
+
+        /* =====================================================
+           TITLE GLOW
+           ===================================================== */
+
+        .udx-title::selection,
+        .udx-message::selection {
+            background: transparent;
+        }
+
+
+        /* =====================================================
+           MESSAGE
+           ===================================================== */
+
+        .udx-message {
+
+            margin:
+
+                22px
+                auto
+                0;
+
+            max-width: 570px;
+
+            font-size:
+                clamp(0.95rem, 1.4vw, 1.1rem);
+
+            line-height: 1.75;
+
+            font-weight: 450;
+
+            letter-spacing:
+                0.005em;
+
+            color:
+                rgba(255, 255, 255, 0.60);
+
+            text-shadow:
+                0 2px 12px rgba(0, 0, 0, 0.75);
+        }
+
+
+        /* =====================================================
+           LOADING INDICATOR
+           ===================================================== */
+
+        .udx-loading {
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            gap: 7px;
+
+            margin-top: 31px;
+
+            height: 20px;
+        }
+
+
+        .udx-loading span {
+
+            width: 6px;
+
+            height: 6px;
+
+            border-radius: 50%;
+
+            background:
+                rgba(255, 255, 255, 0.82);
+
+            box-shadow:
+                0 0 10px rgba(255, 255, 255, 0.45);
+
+            animation:
+                udx-dot
+                1.5s
+                ease-in-out
+                infinite;
+        }
+
+
+        .udx-loading span:nth-child(1) {
+            animation-delay: 0s;
+        }
+
+        .udx-loading span:nth-child(2) {
+            animation-delay: 0.18s;
+        }
+
+        .udx-loading span:nth-child(3) {
+            animation-delay: 0.36s;
+        }
+
+
+        @keyframes udx-dot {
+
+            0%,
+            80%,
+            100% {
+                transform: translateY(0) scale(0.55);
+                opacity: 0.25;
+            }
+
+            40% {
+                transform: translateY(-5px) scale(1);
+                opacity: 1;
+            }
+
+        }
+
+
+        /* =====================================================
+           SMALL BOTTOM LABEL
+           ===================================================== */
+
+        .udx-footer {
+
             position: absolute;
-            inset: 0;
-            background: 
-                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-            background-size: 24px 24px;
-            mask-image: radial-gradient(circle at center, black 10%, transparent 80%);
-            -webkit-mask-image: radial-gradient(circle at center, black 10%, transparent 80%);
-            z-index: -1;
+
+            bottom: 28px;
+
+            left: 50%;
+
+            transform: translateX(-50%);
+
+            z-index: 12;
+
+            white-space: nowrap;
+
+            color:
+                rgba(255, 255, 255, 0.28);
+
+            font-size: 10px;
+
+            font-weight: 600;
+
+            letter-spacing:
+                0.16em;
+
+            text-transform:
+                uppercase;
+
             pointer-events: none;
         }
 
-        /* ── Top Neon Accent Line ── */
-        .ud-accent-line {
+
+        /* =====================================================
+           LIGHT CENTER HALO
+           ===================================================== */
+
+        #udx-halo {
+
             position: absolute;
-            top: 0; left: 0; right: 0;
-            height: 3px;
-            background: linear-gradient(90deg, transparent, #6366f1, #ec4899, #22d3ee, transparent);
-            background-size: 200% 100%;
-            animation: ud-pulse-glow 4s linear infinite alternate;
+
+            left: 50%;
+            top: 50%;
+
+            width: min(800px, 100vw);
+
+            height: min(800px, 100vw);
+
+            transform:
+                translate(-50%, -50%);
+
+            z-index: 5;
+
+            pointer-events: none;
+
+            background:
+                radial-gradient(
+                    circle,
+                    rgba(255, 255, 255, 0.025) 0%,
+                    rgba(255, 255, 255, 0.012) 25%,
+                    transparent 65%
+                );
+
+            animation:
+                udx-halo-breathe
+                8s
+                ease-in-out
+                infinite;
         }
 
-        /* ── Animated Icon Setup ── */
-        .ud-icon-stage {
-            position: relative;
-            width: 80px; height: 80px;
-            margin: 0 auto 32px;
-            transform-style: preserve-3d;
-            transform: translateZ(30px); /* Pops out in 3D */
-        }
-        
-        /* Rotating Outer Rings */
-        .ud-icon-ring {
-            position: absolute;
-            inset: 0;
-            border-radius: 50%;
-            border: 1px dashed rgba(99, 102, 241, 0.4);
-            animation: ud-spin-slow 10s linear infinite;
-        }
-        .ud-icon-ring:nth-child(2) {
-            inset: -8px;
-            border: 1px solid rgba(236, 72, 153, 0.2);
-            animation: ud-spin-slow 15s linear infinite reverse;
+
+        @keyframes udx-halo-breathe {
+
+            0%,
+            100% {
+                transform:
+                    translate(-50%, -50%)
+                    scale(0.94);
+
+                opacity: 0.65;
+            }
+
+            50% {
+                transform:
+                    translate(-50%, -50%)
+                    scale(1.08);
+
+                opacity: 1;
+            }
+
         }
 
-        /* Core Glowing Center */
-        .ud-icon-core {
-            position: absolute;
-            inset: 8px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #1e1b4b, #312e81);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 
-                0 0 20px rgba(99,102,241,0.4),
-                inset 0 0 15px rgba(0,0,0,0.8);
-            border: 1px solid rgba(99, 102, 241, 0.5);
-            overflow: hidden;
-        }
-        .ud-icon-core svg {
-            width: 32px; height: 32px;
-            color: #a5b4fc;
-            filter: drop-shadow(0 0 8px rgba(165, 180, 252, 0.8));
-            z-index: 2;
-        }
-        /* Scanning Laser Line inside icon */
-        .ud-icon-core::after {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; height: 2px;
-            background: #22d3ee;
-            box-shadow: 0 0 10px #22d3ee;
-            animation: ud-scanline 2.5s ease-in-out infinite;
-            z-index: 1;
-            opacity: 0.7;
+
+        /* =====================================================
+           MOBILE
+           ===================================================== */
+
+        @media (max-width: 768px) {
+
+            #udx-content {
+                width: calc(100vw - 34px);
+            }
+
+            .udx-status {
+                margin-bottom: 20px;
+
+                padding:
+                    7px 12px;
+
+                font-size: 9px;
+            }
+
+            .udx-title {
+                letter-spacing:
+                    -0.045em;
+            }
+
+            .udx-message {
+                margin-top: 18px;
+
+                max-width: 430px;
+
+                line-height: 1.65;
+            }
+
+            .udx-loading {
+                margin-top: 25px;
+            }
+
+            .udx-footer {
+                bottom: 20px;
+
+                font-size: 8px;
+            }
         }
 
-        /* ── Typography ── */
-        .ud-title {
-            margin: 0 0 16px;
-            font-size: 1.75rem;
-            font-weight: 800;
-            color: #f8fafc;
-            letter-spacing: -0.02em;
-            line-height: 1.2;
-            transform: translateZ(20px);
-            text-shadow: 0 4px 12px rgba(0,0,0,0.5);
+
+        /* =====================================================
+           VERY SMALL MOBILE
+           ===================================================== */
+
+        @media (max-width: 420px) {
+
+            .udx-title {
+                font-size: 2.15rem;
+            }
+
+            .udx-message {
+                font-size: 0.9rem;
+            }
+
+            .udx-status {
+                margin-bottom: 17px;
+            }
         }
 
-        .ud-message {
-            margin: 0 auto 32px;
-            font-size: 0.95rem;
-            line-height: 1.7;
-            color: #94a3b8;
-            font-weight: 400;
-            max-width: 360px;
-            transform: translateZ(10px);
-        }
 
-        /* ── Neon Loading Dots ── */
-        .ud-dots {
-            display: flex;
-            justify-content: center;
-            gap: 10px;
-            margin-bottom: 36px;
-            transform: translateZ(15px);
-        }
-        .ud-dot {
-            width: 8px; height: 8px;
-            border-radius: 50%;
-            background: #818cf8;
-        }
-        .ud-dot:nth-child(1) { animation: ud-dot-flash 1.4s infinite 0s; }
-        .ud-dot:nth-child(2) { animation: ud-dot-flash 1.4s infinite 0.2s; }
-        .ud-dot:nth-child(3) { animation: ud-dot-flash 1.4s infinite 0.4s; }
+        /* =====================================================
+           REDUCED MOTION
+           ===================================================== */
 
-        /* ── Button ── */
-        #ud-close-btn {
-            position: relative;
-            padding: 14px 40px;
-            border-radius: 14px;
-            border: 1px solid rgba(99, 102, 241, 0.4);
-            background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(49,46,129,0.4));
-            color: #e0e7ff;
-            font-size: 0.95rem;
-            font-weight: 600;
-            cursor: pointer;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            font-family: inherit;
-            letter-spacing: 0.05em;
-            overflow: hidden;
-            transform: translateZ(25px);
-        }
-        #ud-close-btn::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-            transform: translateX(-100%);
-            transition: transform 0.6s ease;
-        }
-        #ud-close-btn:hover {
-            border-color: #818cf8;
-            color: #fff;
-            background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(49,46,129,0.6));
-            box-shadow: 0 0 20px rgba(99, 102, 241, 0.4), 0 12px 28px rgba(0,0,0,0.5);
-            transform: translateZ(35px) translateY(-2px);
-        }
-        #ud-close-btn:hover::before {
-            transform: translateX(100%);
-        }
-        #ud-close-btn:active {
-            transform: translateZ(15px) translateY(1px);
-        }
-
-        /* ── Reduced Motion ── */
         @media (prefers-reduced-motion: reduce) {
-            .ud-particle, .ud-dot, .ud-icon-ring, .ud-icon-core::after, .ud-accent-line {
+
+            #udx-root,
+            #udx-content,
+            #udx-halo,
+            .udx-status-dot,
+            .udx-loading span {
                 animation: none !important;
             }
-            #ud-modal-wrapper, #ud-backdrop, #ud-modal {
-                transition: none !important;
-                transform: none !important;
+
+            #udx-content {
+                opacity: 1;
+                transform: none;
             }
         }
 
-        /* ── Mobile Tweaks ── */
-        @media (max-width: 480px) {
-            #ud-modal { padding: 48px 28px 40px; }
-            .ud-title { font-size: 1.4rem; }
-            .ud-message { font-size: 0.9rem; max-width: 100%; }
-            .ud-icon-stage { width: 64px; height: 64px; }
-            .ud-icon-core svg { width: 24px; height: 24px; }
-        }
     `;
+
     document.head.appendChild(style);
 
-    // ── Build Modal HTML ──
+
+    /* =========================================================
+       BUILD OVERLAY
+       ========================================================= */
+
     const root = document.createElement('div');
-    root.id = 'ud-root';
-    root.style.display = 'none'; // Hidden by default
+
+    root.id = 'udx-root';
+
+    root.setAttribute('role', 'dialog');
+
+    root.setAttribute('aria-modal', 'true');
+
+    root.setAttribute(
+        'aria-label',
+        'Page under development'
+    );
+
 
     root.innerHTML = `
-        <div id="ud-backdrop"></div>
 
-        <div id="ud-particles">
-            <div class="ud-particle ud-particle-1"></div>
-            <div class="ud-particle ud-particle-2"></div>
-            <div class="ud-particle ud-particle-3"></div>
+        <canvas
+            id="udx-canvas"
+            aria-hidden="true">
+        </canvas>
+
+
+        <div
+            id="udx-atmosphere"
+            aria-hidden="true">
         </div>
 
-        <div id="ud-modal-wrapper">
-            <div id="ud-modal" role="dialog" aria-modal="true" aria-labelledby="ud-title">
-                <div class="ud-accent-line"></div>
-                
-                <div class="ud-icon-stage">
-                    <div class="ud-icon-ring"></div>
-                    <div class="ud-icon-ring"></div>
-                    <div class="ud-icon-core">
-                        <!-- Code/Tech Icon -->
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="16 18 22 12 16 6"></polyline>
-                            <polyline points="8 6 2 12 8 18"></polyline>
-                            <line x1="14" y1="4" x2="10" y2="20"></line>
-                        </svg>
-                    </div>
-                </div>
 
-                <h2 id="ud-title" class="ud-title">${CONFIG.title}</h2>
-                <p class="ud-message">${CONFIG.message}</p>
+        <div
+            id="udx-vignette"
+            aria-hidden="true">
+        </div>
 
-                <div class="ud-dots">
-                    <span class="ud-dot"></span>
-                    <span class="ud-dot"></span>
-                    <span class="ud-dot"></span>
-                </div>
 
-                <button id="ud-close-btn" type="button">${CONFIG.buttonText}</button>
+        <div
+            id="udx-fade"
+            aria-hidden="true">
+        </div>
+
+
+        <div
+            id="udx-halo"
+            aria-hidden="true">
+        </div>
+
+
+        <main id="udx-content">
+
+            <div class="udx-status">
+
+                <span
+                    class="udx-status-dot">
+                </span>
+
+                <span>
+                    IN DEVELOPMENT
+                </span>
+
             </div>
+
+
+            <h1 class="udx-title">
+                ${CONFIG.title}
+            </h1>
+
+
+            <p class="udx-message">
+                ${CONFIG.message}
+            </p>
+
+
+            <div
+                class="udx-loading"
+                aria-hidden="true">
+
+                <span></span>
+                <span></span>
+                <span></span>
+
+            </div>
+
+        </main>
+
+
+        <div class="udx-footer">
+            Something new is being built
         </div>
+
     `;
+
 
     document.body.appendChild(root);
 
-    // ── Elements ──
-    const backdrop = document.getElementById('ud-backdrop');
-    const modalWrapper = document.getElementById('ud-modal-wrapper');
-    const modalCard = document.getElementById('ud-modal');
-    const closeBtn = document.getElementById('ud-close-btn');
-    const particles = document.querySelectorAll('.ud-particle');
 
-    // ── Spatial & 3D Mouse Tracking Variables ──
-    let mouseX = 0, mouseY = 0;
-    let currentX = 0, currentY = 0;
-    let animationFrameId = null;
-    let originalOverflow = '';
-    let isModalActive = false;
+    /* =========================================================
+       PREVENT PAGE INTERACTION
+       ========================================================= */
 
-    // Capture mouse coordinates (normalized -1 to 1)
-    document.addEventListener('mousemove', function(e) {
-        if (!isModalActive) return;
-        const cx = window.innerWidth / 2;
-        const cy = window.innerHeight / 2;
-        mouseX = (e.clientX - cx) / cx;  
-        mouseY = (e.clientY - cy) / cy;  
+    const previousOverflow =
+        document.documentElement.style.overflow;
+
+    const previousBodyOverflow =
+        document.body.style.overflow;
+
+    const previousTouchAction =
+        document.body.style.touchAction;
+
+
+    document.documentElement.style.overflow = 'hidden';
+
+    document.body.style.overflow = 'hidden';
+
+    document.body.style.touchAction = 'none';
+
+
+    /*
+     * Block interaction with anything underneath.
+     *
+     * The overlay itself also does not expose any dismiss action.
+     */
+
+    const blockedEvents = [
+        'wheel',
+        'touchmove',
+        'scroll',
+        'contextmenu'
+    ];
+
+
+    blockedEvents.forEach(function (eventName) {
+
+        document.addEventListener(
+            eventName,
+            blockEvent,
+            {
+                capture: true,
+                passive: false
+            }
+        );
+
     });
 
-    // ── Smooth Render Loop ──
-    function renderLoop() {
-        if (!isModalActive) return;
 
-        // Smoothly interpolate current coords towards mouse coords
-        currentX += (mouseX - currentX) * 0.06;
-        currentY += (mouseY - currentY) * 0.06;
+    function blockEvent(event) {
 
-        // 1. 3D Tilt for the Modal Card
-        // Rotate X relies on Y mouse movement, Rotate Y relies on X mouse movement
-        const tiltX = -(currentY * 8); // Max 8 degrees up/down
-        const tiltY = (currentX * 12);  // Max 12 degrees left/right
-        modalCard.style.transform = `rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
+        if (!root.contains(event.target)) {
 
-        // 2. Parallax Spatial Particles (move in opposite direction to mouse)
-        particles.forEach((p, i) => {
-            const depth = (i + 1) * 30; // Further particles move more
-            const tx = -(currentX * depth);
-            const ty = -(currentY * depth);
-            p.style.transform = `translate(${tx}px, ${ty}px)`;
+            event.preventDefault();
+
+        }
+
+    }
+
+
+    /* =========================================================
+       CANVAS ENGINE
+       ========================================================= */
+
+    const canvas =
+        document.getElementById('udx-canvas');
+
+    const ctx =
+        canvas.getContext('2d', {
+            alpha: true
         });
 
-        animationFrameId = requestAnimationFrame(renderLoop);
-    }
 
-    // ── Open / Close Logic ──
-    function openModal() {
-        if (isModalActive) return;
-        isModalActive = true;
-        
-        originalOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        root.style.display = 'flex';
+    let animationId = null;
 
-        // Reset tracking vars
-        mouseX = 0; mouseY = 0; currentX = 0; currentY = 0;
+    let dpr =
+        Math.min(
+            window.devicePixelRatio || 1,
+            2
+        );
 
-        // Force reflow
-        void root.offsetWidth; 
+    let isMobile =
+        window.innerWidth <
+        CONFIG.mobileBreakpoint;
 
-        // Animate In
-        backdrop.style.opacity = '1';
-        modalWrapper.style.opacity = '1';
-        modalWrapper.style.transform = 'scale(1) translateY(0)';
+    let nodeCount =
+        isMobile
+            ? CONFIG.mobileNodes
+            : CONFIG.desktopNodes;
 
-        // Start render loop
-        renderLoop();
-    }
 
-    function closeModal() {
-        if (!isModalActive) return;
-        isModalActive = false;
+    const nodes = [];
 
-        // Animate Out
-        backdrop.style.opacity = '0';
-        modalWrapper.style.opacity = '0';
-        modalWrapper.style.transform = 'scale(0.9) translateY(30px)';
-        
-        // Reset card 3D tilt smoothly
-        modalCard.style.transform = `rotateX(0deg) rotateY(0deg)`;
 
-        cancelAnimationFrame(animationFrameId);
+    /* =========================================================
+       NODE
+       ========================================================= */
 
-        setTimeout(() => {
-            root.style.display = 'none';
-            document.body.style.overflow = originalOverflow || '';
-        }, CONFIG.animationDuration);
-    }
+    class Node {
 
-    // ── Event Listeners ──
-    closeBtn.addEventListener('click', closeModal);
-    backdrop.addEventListener('click', closeModal);
+        constructor(x, y) {
 
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && isModalActive) {
-            closeModal();
+            this.x = x;
+
+            this.y = y;
+
+
+            this.vx =
+                (Math.random() - 0.5) *
+                (isMobile ? 1.0 : 1.5);
+
+
+            this.vy =
+                (Math.random() - 0.5) *
+                (isMobile ? 1.0 : 1.5);
+
+
+            this.radius =
+                (isMobile ? 1.0 : 1.5) +
+                Math.random() *
+                (isMobile ? 1.5 : 2.5);
+
+
+            /*
+             * Keep the original hero animation's
+             * independent hue per node.
+             */
+
+            this.baseHue =
+                Math.random() * 360;
+
+
+            this.hueOffset = 0;
+
         }
-    });
 
-    // ── Public API ──
-    window.UnderDevModal = {
-        open: openModal,
-        close: closeModal,
-        destroy: function() {
-            closeModal();
-            setTimeout(() => {
-                root.remove();
-                style.remove();
-                delete window.UnderDevModal;
-            }, CONFIG.animationDuration);
+
+        update(width, height) {
+
+            this.x += this.vx;
+
+            this.y += this.vy;
+
+
+            /*
+             * Bounce from horizontal edges.
+             */
+
+            if (
+                this.x < 0 ||
+                this.x > width
+            ) {
+
+                this.vx *= -1;
+
+                this.vx +=
+                    (Math.random() - 0.5) *
+                    0.2;
+
+            }
+
+
+            /*
+             * Bounce from vertical edges.
+             */
+
+            if (
+                this.y < 0 ||
+                this.y > height
+            ) {
+
+                this.vy *= -1;
+
+                this.vy +=
+                    (Math.random() - 0.5) *
+                    0.2;
+
+            }
+
+
+            /*
+             * Keep velocity inside safe bounds.
+             */
+
+            const speed =
+                Math.sqrt(
+                    this.vx * this.vx +
+                    this.vy * this.vy
+                );
+
+
+            const maxSpeed =
+                isMobile
+                    ? 1.8
+                    : 2.5;
+
+
+            if (speed > maxSpeed) {
+
+                this.vx =
+                    (this.vx / speed) *
+                    maxSpeed;
+
+                this.vy =
+                    (this.vy / speed) *
+                    maxSpeed;
+
+            }
+
+
+            /*
+             * Continuously shift hue.
+             */
+
+            this.hueOffset =
+                (this.hueOffset + 0.5) %
+                360;
+
         }
-    };
 
-    // Auto-open for demonstration (remove in production if triggered via button)
-    setTimeout(() => window.UnderDevModal.open(), 200);
+
+        draw() {
+
+            const hue =
+                (this.baseHue +
+                    this.hueOffset) %
+                360;
+
+
+            /*
+             * Main particle.
+             */
+
+            ctx.beginPath();
+
+            ctx.arc(
+                this.x,
+                this.y,
+                this.radius,
+                0,
+                Math.PI * 2
+            );
+
+
+            ctx.fillStyle =
+                `hsla(
+                    ${hue},
+                    70%,
+                    60%,
+                    0.8
+                )`;
+
+
+            ctx.fill();
+
+
+            /*
+             * Desktop glow.
+             */
+
+            if (!isMobile) {
+
+                ctx.beginPath();
+
+                ctx.arc(
+                    this.x,
+                    this.y,
+                    this.radius * 1.5,
+                    0,
+                    Math.PI * 2
+                );
+
+
+                const gradient =
+                    ctx.createRadialGradient(
+                        this.x,
+                        this.y,
+                        this.radius,
+
+                        this.x,
+                        this.y,
+                        this.radius * 3
+                    );
+
+
+                gradient.addColorStop(
+                    0,
+                    `hsla(
+                        ${hue},
+                        70%,
+                        60%,
+                        0.3
+                    )`
+                );
+
+
+                gradient.addColorStop(
+                    1,
+                    'transparent'
+                );
+
+
+                ctx.fillStyle = gradient;
+
+                ctx.fill();
+
+            }
+
+        }
+
+    }
+
+
+    /* =========================================================
+       RESIZE
+       ========================================================= */
+
+    function resizeCanvas() {
+
+        const width =
+            window.innerWidth;
+
+        const height =
+            window.innerHeight;
+
+
+        isMobile =
+            width <
+            CONFIG.mobileBreakpoint;
+
+
+        dpr =
+            Math.min(
+                window.devicePixelRatio || 1,
+                2
+            );
+
+
+        /*
+         * Physical canvas resolution.
+         */
+
+        canvas.width =
+            Math.round(width * dpr);
+
+        canvas.height =
+            Math.round(height * dpr);
+
+
+        /*
+         * CSS resolution.
+         */
+
+        canvas.style.width =
+            width + 'px';
+
+        canvas.style.height =
+            height + 'px';
+
+
+        /*
+         * Reset transform before scaling.
+         *
+         * This avoids the cumulative scaling issue
+         * that can happen after repeated resize calls.
+         */
+
+        ctx.setTransform(
+            dpr,
+            0,
+            0,
+            dpr,
+            0,
+            0
+        );
+
+
+        return {
+            width: width,
+            height: height
+        };
+
+    }
+
+
+    /* =========================================================
+       CREATE NODES
+       ========================================================= */
+
+    function initNodes(dimensions) {
+
+        nodes.length = 0;
+
+
+        nodeCount =
+            isMobile
+                ? CONFIG.mobileNodes
+                : CONFIG.desktopNodes;
+
+
+        for (
+            let i = 0;
+            i < nodeCount;
+            i++
+        ) {
+
+            nodes.push(
+                new Node(
+                    Math.random() *
+                        dimensions.width,
+
+                    Math.random() *
+                        dimensions.height
+                )
+            );
+
+        }
+
+    }
+
+
+    /* =========================================================
+       HEX → RGB
+       ========================================================= */
+
+    function hexToRgb(hex) {
+
+        const result =
+            /^#?([a-f\\d]{2})([a-f\\d]{2})([a-f\\d]{2})$/i
+                .exec(hex);
+
+
+        return result
+            ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            }
+            : {
+                r: 255,
+                g: 255,
+                b: 255
+            };
+
+    }
+
+
+    /* =========================================================
+       HERO SCIENCE PATTERN
+       ========================================================= */
+
+    function drawSciencePattern(time) {
+
+        const width =
+            canvas.width / dpr;
+
+        const height =
+            canvas.height / dpr;
+
+
+        /*
+         * Transparent dark wash.
+         *
+         * This keeps the previous frames from leaving
+         * harsh trails while allowing the network to feel
+         * atmospheric.
+         */
+
+        ctx.clearRect(
+            0,
+            0,
+            width,
+            height
+        );
+
+
+        const background =
+            ctx.createLinearGradient(
+                0,
+                0,
+                width,
+                height
+            );
+
+
+        background.addColorStop(
+            0,
+            'rgba(255,255,255,0.025)'
+        );
+
+
+        background.addColorStop(
+            1,
+            'rgba(255,255,255,0)'
+        );
+
+
+        ctx.fillStyle =
+            background;
+
+
+        ctx.fillRect(
+            0,
+            0,
+            width,
+            height
+        );
+
+
+        /* =====================================================
+           UPDATE + DRAW NODES
+           ===================================================== */
+
+        nodes.forEach(function (node) {
+
+            node.update(
+                width,
+                height
+            );
+
+            node.draw();
+
+        });
+
+
+        /* =====================================================
+           CONNECTIONS
+           ===================================================== */
+
+        const connectionDistance =
+            isMobile
+                ? Math.min(
+                    CONFIG.connectionDistanceMobile,
+                    width * 0.25
+                )
+                : Math.min(
+                    CONFIG.connectionDistanceDesktop,
+                    width * 0.3
+                );
+
+
+        for (
+            let i = 0;
+            i < nodes.length;
+            i++
+        ) {
+
+            for (
+                let j = i + 1;
+                j < nodes.length;
+                j++
+            ) {
+
+                const dx =
+                    nodes[i].x -
+                    nodes[j].x;
+
+
+                const dy =
+                    nodes[i].y -
+                    nodes[j].y;
+
+
+                const distance =
+                    Math.sqrt(
+                        dx * dx +
+                        dy * dy
+                    );
+
+
+                if (
+                    distance <
+                    connectionDistance
+                ) {
+
+                    const opacity =
+                        0.7 -
+                        distance /
+                        connectionDistance;
+
+
+                    /*
+                     * White/light network lines.
+                     *
+                     * The original hero uses the page's
+                     * text color here. Because this overlay
+                     * is isolated from the original page,
+                     * we reproduce that visual directly.
+                     */
+
+                    ctx.beginPath();
+
+                    ctx.moveTo(
+                        nodes[i].x,
+                        nodes[i].y
+                    );
+
+
+                    ctx.lineTo(
+                        nodes[j].x,
+                        nodes[j].y
+                    );
+
+
+                    ctx.strokeStyle =
+                        `rgba(
+                            255,
+                            255,
+                            255,
+                            ${Math.max(
+                                0,
+                                opacity
+                            ) * 0.26}
+                        )`;
+
+
+                    ctx.lineWidth =
+                        0.5 +
+                        opacity * 1.5;
+
+
+                    ctx.stroke();
+
+                }
+
+            }
+
+        }
+
+
+        /* =====================================================
+           SCIENTIFIC SYMBOLS
+           ===================================================== */
+
+        /*
+         * Original animation periodically creates
+         * mathematical/scientific symbols.
+         */
+
+        if (time % 120 < 3) {
+
+            const symbols = [
+                "∑",
+                "∫",
+                "∂",
+                "Δ",
+                "π",
+                "Ω",
+                "∞",
+                "√",
+                "α",
+                "β",
+                "γ"
+            ];
+
+
+            const randomSymbol =
+                symbols[
+                    Math.floor(
+                        Math.random() *
+                        symbols.length
+                    )
+                ];
+
+
+            const x =
+                Math.random() *
+                width;
+
+
+            const y =
+                Math.random() *
+                height;
+
+
+            const baseSize =
+                isMobile
+                    ? Math.min(
+                        20,
+                        width * 0.06
+                    )
+                    : Math.min(
+                        30,
+                        width * 0.08
+                    );
+
+
+            const size =
+                baseSize +
+                Math.random() *
+                baseSize;
+
+
+            const opacity =
+                0.1 +
+                Math.random() *
+                0.2;
+
+
+            ctx.font =
+                `bold ${size}px Arial, sans-serif`;
+
+
+            ctx.fillStyle =
+                `rgba(
+                    255,
+                    255,
+                    255,
+                    ${opacity}
+                )`;
+
+
+            ctx.textAlign =
+                'center';
+
+
+            ctx.textBaseline =
+                'middle';
+
+
+            ctx.fillText(
+                randomSymbol,
+                x,
+                y
+            );
+
+        }
+
+
+        /* =====================================================
+           CONTINUE
+           ===================================================== */
+
+        animationId =
+            requestAnimationFrame(
+                drawSciencePattern
+            );
+
+    }
+
+
+    /* =========================================================
+       START
+       ========================================================= */
+
+    function startAnimation() {
+
+        const dimensions =
+            resizeCanvas();
+
+
+        initNodes(
+            dimensions
+        );
+
+
+        if (animationId) {
+
+            cancelAnimationFrame(
+                animationId
+            );
+
+        }
+
+
+        animationId =
+            requestAnimationFrame(
+                drawSciencePattern
+            );
+
+    }
+
+
+    /* =========================================================
+       RESIZE DEBOUNCE
+       ========================================================= */
+
+    let resizeTimer = null;
+
+
+    function handleResize() {
+
+        clearTimeout(
+            resizeTimer
+        );
+
+
+        resizeTimer =
+            setTimeout(
+                function () {
+
+                    startAnimation();
+
+                },
+                180
+            );
+
+    }
+
+
+    window.addEventListener(
+        'resize',
+        handleResize,
+        {
+            passive: true
+        }
+    );
+
+
+    /* =========================================================
+       DISABLE ESCAPE
+       ========================================================= */
+
+    document.addEventListener(
+        'keydown',
+        function (event) {
+
+            /*
+             * Intentionally do nothing.
+             *
+             * Escape cannot dismiss the overlay.
+             */
+
+            if (
+                event.key === 'Escape' ||
+                event.key === 'Esc'
+            ) {
+
+                event.preventDefault();
+
+                event.stopPropagation();
+
+            }
+
+        },
+        true
+    );
+
+
+    /* =========================================================
+       DISABLE BACK NAVIGATION EFFECTS
+       ========================================================= */
+
+    /*
+     * The overlay remains mounted regardless of normal
+     * interaction. No close API is exposed.
+     */
+
+
+    /* =========================================================
+       START EVERYTHING
+       ========================================================= */
+
+    startAnimation();
+
+
+    /* =========================================================
+       KEEP FOCUS TRAPPED
+       ========================================================= */
+
+    root.setAttribute(
+        'tabindex',
+        '-1'
+    );
+
+
+    try {
+
+        root.focus();
+
+    } catch (error) {
+
+        /* Ignore focus errors. */
+
+    }
+
+
+    /* =========================================================
+       PUBLIC STATE
+       ========================================================= */
+
+    /*
+     * Deliberately do NOT expose:
+     *
+     * window.UnderDevModal.close()
+     * window.UnderDevModal.destroy()
+     *
+     * The overlay is intended to be permanent.
+     */
+
 
 })();
