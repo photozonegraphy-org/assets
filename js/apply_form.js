@@ -723,7 +723,11 @@
   if (rolePanelEl) rolePanelEl.querySelectorAll('.role-opt-row').forEach(row => row.addEventListener('click', updateIdCard));
   updateIdCard();
 
-  /* 3D tilt — disabled on touch devices (no hover) to save cycles on mobile */
+  /* Gentle hover tilt — disabled on touch devices (no hover) and for users
+     who prefer reduced motion. Toned down from the original version: lower
+     max angle, and no continuous idle "floating" animation — a card that's
+     always subtly moving on its own reads as a tech demo rather than a
+     premium, static credential that responds to touch. */
   (function () {
     const stage = document.getElementById('idcardStage');
     const card = document.getElementById('idcard');
@@ -731,37 +735,26 @@
     if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    let raf = null, idle = null, t = 0;
+    let raf = null;
     function onMove(e) {
       const rect = stage.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width;
       const y = (e.clientY - rect.top) / rect.height;
-      const rotY = (x - 0.5) * 18;
-      const rotX = (0.5 - y) * 18;
+      const rotY = (x - 0.5) * 8;
+      const rotX = (0.5 - y) * 8;
       if (raf) cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        card.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg) scale(1.015)';
+        card.style.transition = 'transform .1s ease-out';
+        card.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg) scale(1.008)';
       });
     }
     function onLeave() {
       if (raf) cancelAnimationFrame(raf);
-      card.style.transition = 'transform .5s cubic-bezier(.22,1,.36,1)';
+      card.style.transition = 'transform .45s cubic-bezier(.22,1,.36,1)';
       card.style.transform = 'rotateX(0deg) rotateY(0deg) scale(1)';
-      setTimeout(() => { card.style.transition = 'transform .15s ease-out'; startIdle(); }, 500);
-    }
-    function startIdle() {
-      if (idle) cancelAnimationFrame(idle);
-      function loop() {
-        t += 0.01;
-        card.style.transform = 'translateY(' + (Math.sin(t) * 2.5) + 'px) rotateX(' + (Math.sin(t) * 2.5) + 'deg) rotateY(' + (Math.cos(t * 0.8) * 3) + 'deg)';
-        idle = requestAnimationFrame(loop);
-      }
-      idle = requestAnimationFrame(loop);
     }
     stage.addEventListener('mousemove', onMove);
     stage.addEventListener('mouseleave', onLeave);
-    stage.addEventListener('mouseenter', () => { if (idle) cancelAnimationFrame(idle); });
-    startIdle();
   })();
 
   /* ────────────────────────────────────────────────────────────
