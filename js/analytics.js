@@ -2,14 +2,8 @@
   try {
     var TRACK_URL = 'https://photozonegraphy.com/track';
     var EVENT_URL = 'https://photozonegraphy.com/track_event';
-
     var SID_COOKIE_NAME = 'pzg_sid';
     var SID_COOKIE_DAYS = 1;
-
-    // Persistent, long-lived anonymous device identity — separate from the
-    // 1-day session cookie above. Survives across visits weeks apart, so
-    // the backend can recognize "same browser as last month" directly
-    // instead of guessing from IP (which breaks on shared/mobile networks).
     var DID_COOKIE_NAME = 'pzg_did';
     var DID_COOKIE_DAYS = 365;
 
@@ -28,7 +22,6 @@
       return out;
     }
 
-    // ── Session cookie (1 day) ──
     var sid = readCookie(SID_COOKIE_NAME);
     var isFirstPingThisSession = !sid || !/^[a-f0-9]{32}$/.test(sid);
     if (isFirstPingThisSession) {
@@ -36,13 +29,11 @@
     }
     writeCookie(SID_COOKIE_NAME, sid, SID_COOKIE_DAYS);
 
-    // ── Device cookie (1 year) ──
     var did = readCookie(DID_COOKIE_NAME);
     if (!did || !/^[a-f0-9]{32}$/.test(did)) {
       did = randomHex32();
     }
-    // Re-write on every visit to keep sliding the 1-year expiry forward,
-    // so an active visitor's device identity never quietly expires.
+
     writeCookie(DID_COOKIE_NAME, did, DID_COOKIE_DAYS);
 
     function send(url, payload) {
@@ -61,7 +52,6 @@
       } catch (e) {}
     }
 
-    // ── UTM / campaign params, parsed once from the current URL ──
     function getUtmParams() {
       var out = {};
       try {
@@ -74,7 +64,6 @@
       return out;
     }
 
-    // ── Environment signals ──
     function getTimezone() {
       try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }
       catch (e) { return ''; }
@@ -166,10 +155,6 @@
       }
     }, { passive: true });
 
-    // ── Time on page ──
-    // Fired once when the visitor leaves/hides the tab, not on a timer, so
-    // it costs nothing while they're actively reading and never fires more
-    // than once per page per visit.
     var pageEnteredAt = Date.now();
     var timeOnPageSent = false;
     function sendTimeOnPage() {
