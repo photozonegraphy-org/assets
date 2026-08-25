@@ -267,7 +267,7 @@
           ? 'Status changed ' + (h.old_value ? esc(h.old_value) + ' \u2192 ' : '') + esc(h.new_value || '')
           : (h.action === 'viewed' ? 'Viewed' : esc(h.action));
         return '<div class="mrow" style="margin-bottom:5px"><span class="mk" style="min-width:auto;font-size:.68rem">' + esc(h.created_at) + '</span>' +
-          '<span class="mv" style="font-size:.72rem">' + label + (h.username ? ' \u2014 ' + esc(h.username) : '') + '</span></div>';
+          '<span class="mv" style="font-size:.72rem">' + label + (h.admin_user_id ? ' \u2014 admin #' + esc(String(h.admin_user_id)) : '') + '</span></div>';
       }).join('');
     }
 
