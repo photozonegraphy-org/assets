@@ -1,8 +1,8 @@
 /**
  * PhotoZone Graphy — Under Development Modal
- * Permanent modal with Apple Liquid Glass effects
+ * Clean light theme with spatial mouse-tracking particles
  * Self-contained: CSS + HTML + JS in one file
- * Version: 1.0.0
+ * Version: 2.0.0
  */
 
 (function() {
@@ -14,46 +14,36 @@
         message: 'This page is currently being crafted with care. We\'re building something amazing — check back soon to see what\'s new.',
         buttonText: 'Got it',
         zIndex: 99999,
-        animationDuration: 700, // ms
+        animationDuration: 600,
     };
 
     // ── Inject Styles ──
     const style = document.createElement('style');
     style.textContent = `
         /* ── Keyframes ── */
-        @keyframes ud-float1 {
-            0%,100% { transform: translate(0,0) scale(1); }
-            33% { transform: translate(30px,-20px) scale(1.1); }
-            66% { transform: translate(-20px,15px) scale(0.95); }
-        }
-        @keyframes ud-float2 {
-            0%,100% { transform: translate(0,0) scale(1); }
-            50% { transform: translate(-25px,-30px) scale(1.15); }
-        }
-        @keyframes ud-float3 {
-            0%,100% { transform: translate(0,0) scale(1); }
-            40% { transform: translate(20px,25px) scale(1.05); }
-            80% { transform: translate(-15px,-10px) scale(0.9); }
-        }
-        @keyframes ud-pulse {
-            0%,100% { box-shadow: 0 8px 32px rgba(99,102,241,0.25), inset 0 1px 1px rgba(255,255,255,0.3); }
-            50% { box-shadow: 0 12px 40px rgba(99,102,241,0.4), inset 0 1px 1px rgba(255,255,255,0.4); }
-        }
         @keyframes ud-bounce {
-            0%,80%,100% { transform: scale(0.6); opacity: 0.4; }
+            0%, 80%, 100% { transform: scale(0.5); opacity: 0.3; }
             40% { transform: scale(1); opacity: 1; }
         }
-        @keyframes ud-shimmer {
-            0% { background-position: -200% center; }
-            100% { background-position: 200% center; }
+        @keyframes ud-float-slow {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(3deg); }
+        }
+        @keyframes ud-float-medium {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(12px) rotate(-2deg); }
+        }
+        @keyframes ud-pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.6; }
+            100% { transform: scale(2); opacity: 0; }
         }
 
-        /* ── Modal Root ── */
+        /* ── Root ── */
         #ud-root {
             position: fixed;
             inset: 0;
             z-index: ${CONFIG.zIndex};
-            font-family: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -66,141 +56,142 @@
         #ud-backdrop {
             position: absolute;
             inset: 0;
-            background: rgba(10, 12, 18, 0.5);
-            backdrop-filter: blur(20px) saturate(150%);
-            -webkit-backdrop-filter: blur(20px) saturate(150%);
-            transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            background: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: opacity 0.5s ease;
             opacity: 0;
         }
 
-        /* ── Ambient Orbs ── */
-        .ud-orb {
+        /* ── Spatial Particles ── */
+        #ud-particles {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+        .ud-particle {
             position: absolute;
             border-radius: 50%;
-            pointer-events: none;
-            filter: blur(40px);
+            will-change: transform;
         }
-        .ud-orb-1 {
-            width: 320px; height: 320px;
-            background: radial-gradient(circle, rgba(99,102,241,0.4) 0%, transparent 70%);
-            top: 8%; left: 10%;
-            animation: ud-float1 9s ease-in-out infinite;
+        .ud-particle-1 {
+            width: 140px; height: 140px;
+            background: radial-gradient(circle, rgba(99,102,241,0.14) 0%, transparent 70%);
+            top: 15%; left: 12%;
+            animation: ud-float-slow 8s ease-in-out infinite;
         }
-        .ud-orb-2 {
-            width: 260px; height: 260px;
-            background: radial-gradient(circle, rgba(236,72,153,0.35) 0%, transparent 70%);
-            bottom: 12%; right: 15%;
-            animation: ud-float2 11s ease-in-out infinite;
+        .ud-particle-2 {
+            width: 100px; height: 100px;
+            background: radial-gradient(circle, rgba(236,72,153,0.11) 0%, transparent 70%);
+            top: 65%; left: 75%;
+            animation: ud-float-medium 10s ease-in-out infinite;
         }
-        .ud-orb-3 {
-            width: 200px; height: 200px;
-            background: radial-gradient(circle, rgba(34,211,238,0.3) 0%, transparent 70%);
-            top: 55%; left: 55%;
-            animation: ud-float3 13s ease-in-out infinite;
+        .ud-particle-3 {
+            width: 120px; height: 120px;
+            background: radial-gradient(circle, rgba(34,211,238,0.1) 0%, transparent 70%);
+            top: 35%; left: 55%;
+            animation: ud-float-slow 12s ease-in-out infinite 1s;
+        }
+        .ud-particle-4 {
+            width: 80px; height: 80px;
+            background: radial-gradient(circle, rgba(251,191,36,0.1) 0%, transparent 70%);
+            top: 78%; left: 20%;
+            animation: ud-float-medium 9s ease-in-out infinite 0.5s;
+        }
+        .ud-particle-5 {
+            width: 110px; height: 110px;
+            background: radial-gradient(circle, rgba(139,92,246,0.09) 0%, transparent 70%);
+            top: 10%; left: 80%;
+            animation: ud-float-slow 11s ease-in-out infinite 2s;
         }
 
-        /* ── Glass Modal Container ── */
+        /* ── Modal ── */
         #ud-modal {
             position: relative;
             z-index: 2;
-            max-width: 500px;
+            max-width: 440px;
             width: 90%;
-            padding: 2px;
-            border-radius: 28px;
-            background: linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.2) 100%);
+            background: #ffffff;
+            border-radius: 24px;
             box-shadow:
-                0 32px 100px rgba(0,0,0,0.4),
-                inset 0 1px 1px rgba(255,255,255,0.5),
-                0 0 0 1px rgba(255,255,255,0.12);
-            transform: scale(0.85) translateY(40px);
+                0 25px 80px rgba(0,0,0,0.12),
+                0 0 0 1px rgba(0,0,0,0.04);
+            padding: 48px 36px 40px;
+            text-align: center;
+            transform: scale(0.9) translateY(30px);
             opacity: 0;
             transition: all ${CONFIG.animationDuration}ms cubic-bezier(0.22, 1, 0.36, 1);
             overflow: hidden;
         }
 
-        /* ── Inner Glass Surface ── */
-        .ud-glass-surface {
-            position: relative;
-            border-radius: 26px;
-            background: rgba(255, 255, 255, 0.06);
-            backdrop-filter: blur(3px) saturate(180%);
-            -webkit-backdrop-filter: blur(3px) saturate(180%);
-            overflow: hidden;
-        }
-
-        /* ── Specular Highlight Top ── */
-        .ud-highlight-top {
+        /* ── Top Accent Line ── */
+        .ud-accent-line {
             position: absolute;
             top: 0; left: 0; right: 0;
-            height: 1.5px;
-            background: linear-gradient(90deg,
-                transparent 0%,
-                rgba(255,255,255,0.4) 15%,
-                rgba(255,255,255,0.8) 50%,
-                rgba(255,255,255,0.4) 85%,
-                transparent 100%
-            );
-            z-index: 5;
+            height: 4px;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899);
+            border-radius: 24px 24px 0 0;
+        }
+
+        /* ── Top Glow ── */
+        .ud-top-glow {
+            position: absolute;
+            top: 0; left: 50%;
+            transform: translateX(-50%);
+            width: 220px; height: 90px;
+            background: radial-gradient(ellipse, rgba(99,102,241,0.06) 0%, transparent 70%);
             pointer-events: none;
         }
 
-        /* ── Content Area ── */
-        .ud-content {
-            position: relative;
-            z-index: 3;
-            padding: 48px 40px 40px;
-            text-align: center;
-            color: #f0f2f5;
-        }
-
-        /* ── Icon Box ── */
-        .ud-icon-box {
-            width: 76px;
-            height: 76px;
-            margin: 0 auto 26px;
-            border-radius: 24px;
-            background: linear-gradient(135deg, rgba(99,102,241,0.35), rgba(236,72,153,0.25));
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+        /* ── Icon ── */
+        .ud-icon-wrap {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 24px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #f5f3ff, #ede9fe);
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow:
-                0 10px 40px rgba(99,102,241,0.3),
-                inset 0 1px 1px rgba(255,255,255,0.35);
-            border: 1px solid rgba(255,255,255,0.18);
-            animation: ud-pulse 3.5s ease-in-out infinite;
+            box-shadow: 0 4px 16px rgba(99,102,241,0.1);
+            border: 1px solid rgba(99,102,241,0.08);
+            position: relative;
         }
-        .ud-icon-box svg {
-            width: 34px;
-            height: 34px;
-            color: #e0e7ff;
-            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+        .ud-icon-wrap svg {
+            width: 28px;
+            height: 28px;
+            color: #6366f1;
+        }
+        /* Pulsing ring behind icon */
+        .ud-icon-wrap::after {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 24px;
+            border: 2px solid rgba(99,102,241,0.15);
+            animation: ud-pulse-ring 2s ease-out infinite;
         }
 
         /* ── Title ── */
         .ud-title {
-            margin: 0 0 14px;
-            font-size: 1.7rem;
+            margin: 0 0 12px;
+            font-size: 1.5rem;
             font-weight: 800;
-            letter-spacing: -0.025em;
+            color: #111827;
+            letter-spacing: -0.02em;
             line-height: 1.2;
-            background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 50%, #a5b4fc 100%);
-            background-size: 200% auto;
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            animation: ud-shimmer 4s linear infinite;
         }
 
         /* ── Message ── */
         .ud-message {
-            margin: 0 0 32px;
-            font-size: 1.05rem;
+            margin: 0 0 28px;
+            font-size: 0.95rem;
             line-height: 1.65;
-            color: rgba(224, 231, 255, 0.78);
+            color: #6b7280;
             font-weight: 500;
-            max-width: 380px;
+            max-width: 340px;
             margin-left: auto;
             margin-right: auto;
         }
@@ -209,76 +200,48 @@
         .ud-dots {
             display: flex;
             justify-content: center;
-            gap: 10px;
-            margin-bottom: 32px;
+            gap: 8px;
+            margin-bottom: 28px;
         }
         .ud-dot {
-            width: 10px;
-            height: 10px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #818cf8, #c084fc);
-            box-shadow: 0 2px 8px rgba(99,102,241,0.4);
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
         }
         .ud-dot:nth-child(1) { animation: ud-bounce 1.4s ease-in-out infinite 0s; }
-        .ud-dot:nth-child(2) { animation: ud-bounce 1.4s ease-in-out infinite 0.22s; }
-        .ud-dot:nth-child(3) { animation: ud-bounce 1.4s ease-in-out infinite 0.44s; }
+        .ud-dot:nth-child(2) { animation: ud-bounce 1.4s ease-in-out infinite 0.2s; }
+        .ud-dot:nth-child(3) { animation: ud-bounce 1.4s ease-in-out infinite 0.4s; }
 
-        /* ── Action Button ── */
+        /* ── Button ── */
         #ud-close-btn {
-            padding: 14px 36px;
-            border-radius: 16px;
-            border: 1px solid rgba(255,255,255,0.22);
-            background: linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.06));
+            padding: 13px 36px;
+            border-radius: 12px;
+            border: none;
+            background: #111827;
             color: #ffffff;
-            font-size: 1rem;
+            font-size: 0.95rem;
             font-weight: 700;
             cursor: pointer;
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            box-shadow:
-                0 6px 24px rgba(0,0,0,0.2),
-                inset 0 1px 1px rgba(255,255,255,0.3);
-            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+            transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
             font-family: inherit;
-            letter-spacing: 0.02em;
+            letter-spacing: 0.01em;
             position: relative;
             overflow: hidden;
         }
-        #ud-close-btn::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
         #ud-close-btn:hover {
-            transform: translateY(-3px);
-            background: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.12));
-            box-shadow:
-                0 12px 40px rgba(0,0,0,0.25),
-                inset 0 1px 1px rgba(255,255,255,0.4);
-        }
-        #ud-close-btn:hover::before {
-            opacity: 1;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+            background: #1f2937;
         }
         #ud-close-btn:active {
-            transform: translateY(-1px) scale(0.97);
-        }
-
-        /* ── Bottom Gradient Glow ── */
-        .ud-bottom-glow {
-            position: absolute;
-            bottom: 0; left: 0; right: 0;
-            height: 100px;
-            background: linear-gradient(to top, rgba(99,102,241,0.1), transparent);
-            pointer-events: none;
-            z-index: 1;
+            transform: translateY(0) scale(0.97);
         }
 
         /* ── Reduced Motion ── */
         @media (prefers-reduced-motion: reduce) {
-            .ud-orb, .ud-icon-box, .ud-dot, .ud-title {
+            .ud-particle, .ud-dot, .ud-icon-wrap::after {
                 animation: none !important;
             }
             #ud-modal, #ud-backdrop {
@@ -286,13 +249,13 @@
             }
         }
 
-        /* ── Mobile Adjustments ── */
+        /* ── Mobile ── */
         @media (max-width: 480px) {
-            .ud-content { padding: 36px 28px 32px; }
-            .ud-title { font-size: 1.4rem; }
-            .ud-message { font-size: 0.95rem; }
-            .ud-icon-box { width: 64px; height: 64px; }
-            .ud-icon-box svg { width: 28px; height: 28px; }
+            #ud-modal { padding: 40px 28px 32px; }
+            .ud-title { font-size: 1.3rem; }
+            .ud-message { font-size: 0.9rem; }
+            .ud-icon-wrap { width: 56px; height: 56px; }
+            .ud-icon-wrap svg { width: 24px; height: 24px; }
         }
     `;
     document.head.appendChild(style);
@@ -302,55 +265,50 @@
     root.id = 'ud-root';
 
     root.innerHTML = `
-        <!-- Backdrop -->
         <div id="ud-backdrop"></div>
 
-        <!-- Ambient Orbs -->
-        <div style="position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1;">
-            <div class="ud-orb ud-orb-1"></div>
-            <div class="ud-orb ud-orb-2"></div>
-            <div class="ud-orb ud-orb-3"></div>
+        <div id="ud-particles">
+            <div class="ud-particle ud-particle-1"></div>
+            <div class="ud-particle ud-particle-2"></div>
+            <div class="ud-particle ud-particle-3"></div>
+            <div class="ud-particle ud-particle-4"></div>
+            <div class="ud-particle ud-particle-5"></div>
         </div>
 
-        <!-- Glass Modal -->
         <div id="ud-modal" role="dialog" aria-modal="true" aria-labelledby="ud-title">
-            <div class="ud-glass-surface">
-                <div class="ud-highlight-top"></div>
+            <div class="ud-accent-line"></div>
+            <div class="ud-top-glow"></div>
 
-                <div class="ud-content">
-                    <div class="ud-icon-box">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                            <path d="M2 17l10 5 10-5"/>
-                            <path d="M2 12l10 5 10-5"/>
-                        </svg>
-                    </div>
-
-                    <h2 id="ud-title" class="ud-title">${CONFIG.title}</h2>
-                    <p class="ud-message">${CONFIG.message}</p>
-
-                    <div class="ud-dots">
-                        <span class="ud-dot"></span>
-                        <span class="ud-dot"></span>
-                        <span class="ud-dot"></span>
-                    </div>
-
-                    <button id="ud-close-btn" type="button">${CONFIG.buttonText}</button>
-                </div>
-
-                <div class="ud-bottom-glow"></div>
+            <div class="ud-icon-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                    <path d="M2 17l10 5 10-5"/>
+                    <path d="M2 12l10 5 10-5"/>
+                </svg>
             </div>
+
+            <h2 id="ud-title" class="ud-title">${CONFIG.title}</h2>
+            <p class="ud-message">${CONFIG.message}</p>
+
+            <div class="ud-dots">
+                <span class="ud-dot"></span>
+                <span class="ud-dot"></span>
+                <span class="ud-dot"></span>
+            </div>
+
+            <button id="ud-close-btn" type="button">${CONFIG.buttonText}</button>
         </div>
     `;
 
     document.body.appendChild(root);
 
-    // ── Animation & Logic ──
+    // ── Elements ──
     const backdrop = document.getElementById('ud-backdrop');
     const modal = document.getElementById('ud-modal');
     const closeBtn = document.getElementById('ud-close-btn');
+    const particles = document.querySelectorAll('.ud-particle');
 
-    // Entrance animation
+    // ── Entrance Animation ──
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
             backdrop.style.opacity = '1';
@@ -359,11 +317,39 @@
         });
     });
 
-    // Prevent body scroll
+    // ── Prevent Body Scroll ──
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Close handler — fades out but keeps root in DOM (permanent modal behavior)
+    // ── Spatial Mouse Tracking ──
+    // Particles move opposite to cursor direction (parallax depth effect)
+    let mouseX = 0, mouseY = 0;
+    let currentX = 0, currentY = 0;
+
+    document.addEventListener('mousemove', function(e) {
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        mouseX = (e.clientX - cx) / cx;  // -1 to 1
+        mouseY = (e.clientY - cy) / cy;  // -1 to 1
+    });
+
+    // Smooth interpolation loop for buttery particle movement
+    function animateParticles() {
+        currentX += (mouseX - currentX) * 0.08;
+        currentY += (mouseY - currentY) * 0.08;
+
+        particles.forEach((p, i) => {
+            const depth = (i + 1) * 12; // Different depth per particle
+            const tx = currentX * depth;
+            const ty = currentY * depth;
+            p.style.transform = `translate(${tx}px, ${ty}px)`;
+        });
+
+        requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+
+    // ── Close Handler ──
     function closeModal() {
         backdrop.style.opacity = '0';
         modal.style.opacity = '0';
@@ -378,14 +364,14 @@
     closeBtn.addEventListener('click', closeModal);
     backdrop.addEventListener('click', closeModal);
 
-    // Escape key to close
+    // Escape key
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' && root.style.display !== 'none') {
             closeModal();
         }
     });
 
-    // Expose API for manual control
+    // ── Public API ──
     window.UnderDevModal = {
         open: function() {
             root.style.display = 'flex';
