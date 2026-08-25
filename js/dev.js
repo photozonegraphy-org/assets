@@ -1,20 +1,14 @@
-/**
- * PhotoZone Graphy — Ultra-Minimal Dark Theme Modal
- * Permanent Overlay | Low & High Width Responsive
- * Version: 4.0.0
- */
 (function() {
     'use strict';
 
     const CONFIG = {
         title: 'Under Development',
-        message: 'This section is currently undergoing scheduled maintenance. Please reach out to us directly if you require assistance.',
+        message: 'This page is currently undergoing scheduled maintenance. Please reach out to us directly if you require assistance.',
         buttonText: 'Contact Us',
         contactUrl: '/contact',
         zIndex: 999999
     };
 
-    // ── Inject Minimal Styles ──
     const style = document.createElement('style');
     style.textContent = `
         html.ud-locked, body.ud-locked {
@@ -96,7 +90,6 @@
     `;
     document.head.appendChild(style);
 
-    // ── Build DOM ──
     const root = document.createElement('div');
     root.id = 'ud-root';
     root.innerHTML = `
@@ -110,7 +103,6 @@
 
     document.body.appendChild(root);
 
-    // ── Lock & Reveal ──
     document.documentElement.classList.add('ud-locked');
     document.body.classList.add('ud-locked');
 
@@ -121,7 +113,6 @@
         modal.style.transform = 'scale(1)';
     });
 
-    // ── Block Keyboard Shortcuts ──
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' || e.keyCode === 27) {
             e.preventDefault();
