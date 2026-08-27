@@ -102,16 +102,31 @@ const tags = [
   "conference photography", "trade show",
 ];
 
-let webpBlob = null;
-let originalFile = null;
+// ============================================================
+// Core state
+// ============================================================
+// workingFile: the file actively being edited (original, or the
+// cropped/rotated result). Nothing is compressed until Submit is
+// clicked — the user works against full quality the whole time.
+let originalFile = null;   // the untouched file as dropped/selected
+let workingFile = null;    // originalFile, or the cropped/rotated version
+let webpBlob = null;       // set only at submit-time, after final compression
 let selectedCategories = new Set();
 let selectedTags = new Set();
 
-// EXIF state — populated before compression ever touches the file
+// EXIF state — read once from the ORIGINAL file the moment it's
+// selected, before any cropping/compression can touch it. Preserved
+// independently of workingFile so cropping (which produces a canvas
+// blob with no EXIF of its own) never loses this.
 let exifCameraMake = '';
 let exifCameraModel = '';
 let exifLensModel = '';
 let exifDetectedAny = false;
+
+// Duplicate-check result for the CURRENT working file, cleared any
+// time the image changes (new file, crop, rotate) so a stale "looks
+// similar" warning never survives an edit.
+let duplicateCheckResult = null;
 
 function slugify(str) {
   return str
@@ -204,8 +219,11 @@ function renderQuotaBar() {
     `;
 }
 
-function compressToWebP(file) {
-  const targetBytes = PZ_QUOTA.compressTargetBytes;
+// ============================================================
+// Compression — now ONLY called at submit-time, against
+// whatever workingFile currently is (original, or cropped result).
+// ============================================================
+function compressToWebP(file, targetBytes) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
@@ -227,8 +245,6 @@ function compressToWebP(file) {
       ctx.drawImage(img, 0, 0, w, h);
 
       try {
-        // Step quality down until under the tier's target size, same
-        // pattern already used elsewhere in this codebase for avatars/banners.
         let quality = 0.92;
         const minQ = 0.5;
         let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
@@ -247,7 +263,32 @@ function compressToWebP(file) {
     img.src = objectUrl;
   });
 }
-// ============ EXIF detection (runs on the ORIGINAL file, before compression) ============
+
+// Strips EXIF by redrawing through a canvas (canvas output never
+// carries source EXIF). Only called when the user explicitly opts
+// in via the toggle — default behavior now KEEPS metadata.
+function stripExifViaCanvas(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      canvas.toBlob(blob => {
+        if (!blob) { reject(new Error('EXIF strip failed')); return; }
+        resolve(blob);
+      }, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.98);
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
+    img.src = objectUrl;
+  });
+}
+
+// ============ EXIF detection (runs on the ORIGINAL file, before anything else) ============
 //
 // Three independent libraries are tried in order. Cameras/phones encode EXIF
 // (and especially LensModel / MakerNote lens info) inconsistently enough that
@@ -265,7 +306,6 @@ function normalizeCameraLens(make, model, lens) {
   model = (model || '').toString().trim();
   lens = (lens || '').toString().trim();
 
-  // Avoid duplicating the make inside the model (e.g. "Canon Canon EOS R5")
   let cameraFull = model;
   if (make && model && !model.toLowerCase().includes(make.toLowerCase())) {
     cameraFull = `${make} ${model}`;
@@ -326,7 +366,6 @@ function fileToBinaryString(file) {
 async function tryPiexifjs(file) {
   try {
     if (typeof piexif === 'undefined') return null;
-    // piexifjs only understands JPEG's APP1 segment
     if (!/jpe?g$/i.test(file.name) && file.type !== 'image/jpeg') return null;
 
     const binaryStr = await fileToBinaryString(file);
@@ -361,7 +400,6 @@ async function readExifData(file) {
 
   exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
 
-  // Run the cascade — first tool to find a camera or lens wins.
   let result = await tryExifReader(file);
   if (!result || (!result.cameraFull && !result.lens)) {
     result = await tryExifr(file);
@@ -416,8 +454,6 @@ function openPaywallModal() {
         `;
     document.body.appendChild(modal);
   } else {
-    // Modal already built — refresh the headline in case quota state
-    // changed since it was first created (e.g. they've since hit the limit).
     const atLimit = !PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
     const titleEl = modal.querySelector('.paywall-title');
     if (titleEl) titleEl.textContent = atLimit ? "You've reached today's upload limit" : 'Get more with Pro';
@@ -443,7 +479,7 @@ function toast(type, title, body) {
 
 function updateSteps() {
   const states = [
-    !!webpBlob,
+    !!workingFile,
     document.getElementById('title').value.trim().length > 0,
     selectedCategories.size > 0 && selectedTags.size > 0,
     false
@@ -469,13 +505,21 @@ document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) pr
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // 30 MB in the frontend
 
+// processFile no longer compresses. It reads EXIF, then simply sets
+// workingFile = originalFile and shows the preview + crop/remove
+// controls. Compression happens once, at submit-time.
 async function processFile(f) {
   if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) {
     toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return;
   }
   if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is 30 MB'); return; }
+
   originalFile = f;
+  workingFile = f;
   webpBlob = null;
+  duplicateCheckResult = null;
+  clearDuplicateWarning();
+
   const objUrl = URL.createObjectURL(f);
   document.getElementById('preview').src = objUrl;
   document.getElementById('previewWrapper').classList.add('show');
@@ -484,43 +528,29 @@ async function processFile(f) {
 
   const statusEl = document.getElementById('compressStatus');
   const textEl = document.getElementById('compressText');
-  statusEl.className = 'compress-status show';
-  textEl.textContent = 'Uploading…';
+  statusEl.className = 'compress-status show done';
+  textEl.textContent = 'Photo ready';
 
-  // 1) Read EXIF FIRST, on the original file — before any compression can strip it.
+  document.getElementById('fileMeta').textContent = f.name;
+
+  // Read EXIF on the untouched original — this never re-runs on crop,
+  // since cropping doesn't change what camera/lens took the photo.
   await readExifData(f);
 
-  // 2) Only now compress to WebP. User-facing copy never mentions compression/optimization.
-  try {
-    const blob = await compressToWebP(f);
-    webpBlob = blob;
-
-    document.getElementById('fileMeta').textContent = f.name;
-
-    statusEl.className = 'compress-status show done';
-    textEl.textContent = 'Photo ready';
-
-    updateSteps();
-  } catch (err) {
-    console.warn('Image processing failed, using original:', err);
-    webpBlob = f;
-    statusEl.className = 'compress-status show done';
-    textEl.textContent = 'Photo ready';
-    updateSteps();
-  }
-
   URL.revokeObjectURL(objUrl);
+  updateSteps();
 }
 
 function removeFile() {
-  webpBlob = null; originalFile = null;
+  originalFile = null; workingFile = null; webpBlob = null;
+  duplicateCheckResult = null;
+  clearDuplicateWarning();
   document.getElementById('preview').src = '';
   document.getElementById('previewWrapper').classList.remove('show');
   document.getElementById('fileInput').value = '';
   document.getElementById('compressStatus').className = 'compress-status';
   dropZone.style.display = '';
 
-  // reset EXIF state/UI
   exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
   document.getElementById('exifCard').classList.remove('show');
   document.getElementById('exifDetected').style.display = 'none';
@@ -528,10 +558,139 @@ function removeFile() {
   document.getElementById('exifScanStatus').style.display = 'none';
   document.getElementById('manualCamera').value = '';
   document.getElementById('manualLens').value = '';
+  // Toggle now DEFAULTS to unchecked (keep EXIF) — only reset to that
+  // default, never force-check it.
   const toggle = document.getElementById('stripExifToggle');
-  if (toggle) toggle.checked = true;
+  if (toggle) toggle.checked = false;
 
   updateSummary(); updateSteps();
+}
+
+// ============================================================
+// Cropping (Cropper.js) — non-mandatory. A "Crop" button sits next
+// to "Remove" in the preview overlay; clicking it opens a modal.
+// Cropper always operates on ORIGINAL_FILE (full quality, uncompressed),
+// never on a previously-cropped result, so repeated crops never
+// compound quality loss — each crop starts fresh from the original.
+// ============================================================
+let cropperInstance = null;
+
+function openCropModal() {
+  if (!originalFile) return;
+  const modal = document.getElementById('cropModal');
+  const img = document.getElementById('cropperImage');
+  const objUrl = URL.createObjectURL(originalFile);
+  img.src = objUrl;
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden';
+
+  img.onload = () => {
+    if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+    cropperInstance = new Cropper(img, {
+      viewMode: 1,
+      dragMode: 'move',
+      autoCropArea: 1,
+      background: false,
+      responsive: true,
+      zoomOnWheel: true,
+      zoomOnTouch: true,
+      wheelZoomRatio: 0.08,      // fine-grained zoom steps for precise framing
+      minCropBoxWidth: 40,
+      minCropBoxHeight: 40,
+      guides: true,
+      center: true,
+      highlight: true,
+    });
+  };
+}
+
+function closeCropModal() {
+  document.getElementById('cropModal').classList.remove('show');
+  document.body.style.overflow = '';
+  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+}
+
+function cropRotate(deg) {
+  if (cropperInstance) cropperInstance.rotate(deg);
+}
+
+function cropZoom(delta) {
+  if (cropperInstance) cropperInstance.zoom(delta);
+}
+
+function cropReset() {
+  if (cropperInstance) cropperInstance.reset();
+}
+
+async function applyCrop() {
+  if (!cropperInstance) return;
+  const canvas = cropperInstance.getCroppedCanvas({
+    maxWidth: 6000,
+    maxHeight: 6000,
+    imageSmoothingQuality: 'high',
+  });
+  if (!canvas) { toast('error', 'Crop failed', 'Please try again'); return; }
+
+  canvas.toBlob(async (blob) => {
+    if (!blob) { toast('error', 'Crop failed', 'Please try again'); return; }
+    // Preserve the original filename so downstream naming/EXIF-toggle
+    // messaging still reads naturally; the blob itself has no EXIF
+    // (canvas output never carries it) — that's fine, since the
+    // camera/lens values already captured in exifCameraModel/
+    // exifLensModel from the ORIGINAL file are unaffected and still
+    // get sent to save_image regardless of what workingFile becomes.
+    workingFile = new File([blob], originalFile.name, { type: 'image/webp' });
+    webpBlob = null; // force recompression at submit-time from the new crop
+    duplicateCheckResult = null;
+    clearDuplicateWarning();
+
+    const objUrl = URL.createObjectURL(workingFile);
+    document.getElementById('preview').src = objUrl;
+    document.getElementById('fileMeta').textContent = originalFile.name + ' (cropped)';
+    URL.revokeObjectURL(objUrl);
+
+    closeCropModal();
+    toast('success', 'Crop applied', 'Your framing will be used on submit');
+  }, 'image/webp', 0.97);
+}
+
+// ============================================================
+// Duplicate detection — advisory only, never blocks submission.
+// Runs against the FINAL bytes right before upload (after crop +
+// compression), scoped to the user's own past images only.
+// ============================================================
+function clearDuplicateWarning() {
+  const box = document.getElementById('duplicateWarning');
+  if (box) box.style.display = 'none';
+  duplicateCheckResult = null;
+}
+
+async function checkForDuplicate(blob) {
+  try {
+    const fd = new FormData();
+    fd.append('file', blob, 'check.webp');
+    fd.append('csrf_token', document.getElementById('csrf_token').value);
+    const res = await fetch('check_duplicate', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!data.success) return null;
+    return data;
+  } catch (e) {
+    console.warn('Duplicate check failed (non-blocking):', e);
+    return null;
+  }
+}
+
+function showDuplicateWarning(result) {
+  const box = document.getElementById('duplicateWarning');
+  if (!box) return;
+  const label = result.is_exact_duplicate
+    ? "This looks identical to a photo you've already uploaded."
+    : "This looks very similar to a photo you've already uploaded.";
+  box.innerHTML = `
+    <div class="dup-warning-text">⚠ ${label} You can still continue if this is intentional.</div>
+    <button type="button" class="dup-dismiss" onclick="document.getElementById('duplicateWarning').style.display='none'">Continue anyway</button>
+  `;
+  box.style.display = 'flex';
 }
 
 document.getElementById('title').addEventListener('input', function () {
@@ -539,6 +698,7 @@ document.getElementById('title').addEventListener('input', function () {
   cc.textContent = this.value.length + ' / 100';
   cc.classList.toggle('warning', this.value.length > 100);
   updateSteps(); updateSummary(); updateAltPreview();
+  scheduleDraftSave();
 });
 
 document.getElementById('altText').addEventListener('input', function () {
@@ -546,6 +706,7 @@ document.getElementById('altText').addEventListener('input', function () {
   cc.textContent = this.value.length + ' / 1000';
   cc.classList.toggle('warning', this.value.length > 1000);
   document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
+  scheduleDraftSave();
 });
 
 document.querySelectorAll('.card').forEach(card => {
@@ -601,13 +762,13 @@ function toggleCat(cat) {
   selectedCategories.has(cat) ? selectedCategories.delete(cat) : selectedCategories.add(cat);
   renderCats(document.getElementById('catSearch').value);
   renderChips('catChips', selectedCategories, toggleCat);
-  updateSteps(); updateSummary();
+  updateSteps(); updateSummary(); scheduleDraftSave();
 }
 function toggleTag(tag) {
   selectedTags.has(tag) ? selectedTags.delete(tag) : selectedTags.add(tag);
   renderTags(document.getElementById('tagSearch').value);
   renderChips('tagChips', selectedTags, toggleTag);
-  updateSteps(); updateSummary();
+  updateSteps(); updateSummary(); scheduleDraftSave();
 }
 
 function renderChips(cid, set, toggleFn) {
@@ -653,6 +814,141 @@ function setProgress(pct, label) {
 }
 function hideProgress() { document.getElementById('progressWrap').classList.remove('show'); }
 
+// ============================================================
+// Drafts — client-side only (localStorage). Max 3. Image data is
+// NOT persisted (can't safely serialize large blobs into localStorage
+// at scale) — only title/tags/categories/alt text are saved, and the
+// user is warned that closing the tab loses the selected photo.
+// ============================================================
+const DRAFT_KEY = 'pzg_upload_drafts';
+const MAX_DRAFTS = 3;
+
+function getDrafts() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+
+function setDrafts(drafts) {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); }
+  catch (e) { console.warn('Could not save draft:', e); }
+}
+
+let currentDraftId = null;
+let draftSaveTimer = null;
+
+function scheduleDraftSave() {
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(saveCurrentDraft, 900);
+}
+
+function saveCurrentDraft() {
+  const title = document.getElementById('title').value.trim();
+  const altText = document.getElementById('altText').value.trim();
+  // Don't create a draft out of a totally empty form.
+  if (!title && !altText && selectedCategories.size === 0 && selectedTags.size === 0) return;
+
+  let drafts = getDrafts();
+  const payload = {
+    id: currentDraftId || ('draft_' + Date.now()),
+    title, altText,
+    categories: [...selectedCategories],
+    tags: [...selectedTags],
+    hasImage: !!originalFile,
+    imageName: originalFile ? originalFile.name : null,
+    savedAt: Date.now(),
+  };
+  currentDraftId = payload.id;
+
+  const idx = drafts.findIndex(d => d.id === currentDraftId);
+  if (idx >= 0) drafts[idx] = payload;
+  else drafts.unshift(payload);
+
+  if (drafts.length > MAX_DRAFTS) drafts = drafts.slice(0, MAX_DRAFTS);
+  setDrafts(drafts);
+  renderDraftBanner();
+}
+
+function loadDraft(id) {
+  const drafts = getDrafts();
+  const d = drafts.find(x => x.id === id);
+  if (!d) return;
+
+  currentDraftId = d.id;
+  document.getElementById('title').value = d.title || '';
+  document.getElementById('title').dispatchEvent(new Event('input'));
+  document.getElementById('altText').value = d.altText || '';
+  document.getElementById('altText').dispatchEvent(new Event('input'));
+
+  selectedCategories = new Set(d.categories || []);
+  selectedTags = new Set(d.tags || []);
+  renderCats(); renderTags();
+  renderChips('catChips', selectedCategories, toggleCat);
+  renderChips('tagChips', selectedTags, toggleTag);
+  updateSteps(); updateSummary();
+
+  if (d.hasImage) {
+    toast('error', 'Photo not restored', 'Drafts only save text — please re-select your photo: ' + (d.imageName || ''));
+  }
+  closeDraftsModal();
+}
+
+function deleteDraft(id) {
+  let drafts = getDrafts().filter(d => d.id !== id);
+  setDrafts(drafts);
+  if (currentDraftId === id) currentDraftId = null;
+  renderDraftsList();
+  renderDraftBanner();
+}
+
+function renderDraftBanner() {
+  const el = document.getElementById('draftBanner');
+  if (!el) return;
+  const drafts = getDrafts();
+  if (!drafts.length) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  document.getElementById('draftCount').textContent = drafts.length;
+}
+
+function openDraftsModal() {
+  renderDraftsList();
+  document.getElementById('draftsModal').classList.add('show');
+}
+function closeDraftsModal() {
+  document.getElementById('draftsModal').classList.remove('show');
+}
+function renderDraftsList() {
+  const box = document.getElementById('draftsList');
+  const drafts = getDrafts();
+  if (!drafts.length) {
+    box.innerHTML = '<div class="no-results">No saved drafts</div>';
+    return;
+  }
+  box.innerHTML = drafts.map(d => `
+    <div class="draft-row">
+      <div class="draft-info">
+        <div class="draft-title">${(d.title || 'Untitled').replace(/</g, '&lt;')}</div>
+        <div class="draft-meta">${d.categories.length} categories · ${d.tags.length} tags · saved ${new Date(d.savedAt).toLocaleString()}</div>
+      </div>
+      <div class="draft-actions">
+        <button class="btn secondary small" onclick="loadDraft('${d.id}')">Resume</button>
+        <button class="btn danger small" onclick="deleteDraft('${d.id}')">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// Warn on tab close if there's unsaved work in progress (image selected
+// or any field filled) — matches the "closing this tab will remove the
+// draft" messaging since the image itself is never persisted.
+window.addEventListener('beforeunload', function (e) {
+  const hasWork = !!originalFile || document.getElementById('title').value.trim().length > 0;
+  if (hasWork) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 const WORKER_URL = 'https://img.photozonegraphy.com';
 const BTN_RESET_HTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Submit to PhotoZone Graphy`;
@@ -665,8 +961,6 @@ function resetBtn() {
 }
 
 // ============ Photo of the Month Awards — state + helpers ============
-// Declared before upload() below since upload() reads PZ_MONTHLY directly.
-
 let PZ_MONTHLY = {
     themes: [],
     monthLabel: '',
@@ -752,18 +1046,15 @@ if (monthlyToggleEl) {
     });
 }
 
-// Kick off a background fetch early so the quota/theme data is warm
-// by the time someone toggles it on — cheap call, avoids a loading
-// flicker on the common path.
 fetchMonthlyThemes();
 
-// ============ upload() — base upload + monthly awards, fully wired ============
+// ============ upload() — compress at submit-time, then base upload + monthly awards ============
 async function upload() {
   if (!PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit) {
     openPaywallModal();
     return;
   }
-  if (!webpBlob) {
+  if (!workingFile) {
     toast('error', 'No image selected', 'Please choose a photo to upload'); return;
   }
   const title = document.getElementById('title').value.trim();
@@ -771,7 +1062,6 @@ async function upload() {
   if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
   if (!selectedTags.size) { toast('error', 'No tags selected', 'Select at least one tag'); return; }
 
-  // ---- Photo of the Month Awards: read + validate the opt-in before anything uploads ----
   const monthlyToggle = document.getElementById('monthlyEnterToggle');
   const enteringMonthly = !!(monthlyToggle && monthlyToggle.checked);
   let monthlyThemeId = null;
@@ -794,26 +1084,73 @@ async function upload() {
   const altInput = document.getElementById('altText').value.trim();
   const altText = (altInput || buildAltText(title)).substring(0, 1000);
 
-  // Resolve camera/lens: prefer EXIF-detected values, fall back to manual entry
   const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
   const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
   const cameraModel = (exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera;
   const lensModel = (exifDetectedAny && exifLensModel) ? exifLensModel : manualLens;
-  // 'auto' only when EXIF actually supplied the value being sent; any manual
-  // typing (camera, lens, or alt text) marks the whole submission 'manual'
   const altWasTyped = altInput.length > 0;
   const cameraLensWasAuto = exifDetectedAny && !!exifCameraModel && cameraModel === exifCameraModel;
   const metadataSource = (!altWasTyped && cameraLensWasAuto) ? 'auto' : 'manual';
 
+  // EXIF stripping: only when the user explicitly opted in. Default is
+  // OFF (keep metadata) — this reads the toggle's actual current state.
+  const stripExifToggle = document.getElementById('stripExifToggle');
+  const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
+
   const btn = document.getElementById('submitBtn');
   const btnInner = document.getElementById('btnInner');
   btn.disabled = true;
-  btnInner.innerHTML = '<div class="spinner"></div> Uploading…';
-  setProgress(10, 'Uploading to cloud storage…');
+  btnInner.innerHTML = '<div class="spinner"></div> Preparing…';
+  setProgress(5, 'Finalizing your photo…');
+
+  // ---- Compression happens HERE, at submit-time, not on file select ----
+  let finalBlob;
+  try {
+    let sourceForCompression = workingFile;
+
+    // Only strip EXIF if the user opted in. Stripping happens on the
+    // working (possibly cropped) file, before the compression pass —
+    // canvas re-encoding at the compression step would already drop
+    // EXIF as a side effect, but we do this explicitly so the
+    // metadata_stripped flag we send is accurate even if compression's
+    // internal behavior ever changes.
+    if (shouldStripExif) {
+      try {
+        sourceForCompression = await stripExifViaCanvas(workingFile);
+      } catch (e) {
+        console.warn('EXIF strip failed, continuing with original bytes:', e);
+      }
+    }
+
+    finalBlob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes);
+    webpBlob = finalBlob;
+  } catch (err) {
+    console.warn('Compression failed:', err);
+    toast('error', 'Processing failed', 'Could not prepare your photo — please try again');
+    resetBtn();
+    return;
+  }
+
+  // ---- Duplicate check (advisory, non-blocking) ----
+  setProgress(15, 'Checking your gallery…');
+  const dupResult = await checkForDuplicate(finalBlob);
+  let exactHash = null, phash = null;
+  if (dupResult) {
+    exactHash = dupResult.exact_hash || null;
+    phash = dupResult.phash || null;
+    if (dupResult.is_exact_duplicate || dupResult.is_similar) {
+      duplicateCheckResult = dupResult;
+      showDuplicateWarning(dupResult);
+      // Non-blocking: continue the upload. The warning stays visible
+      // in the UI so the user sees it, but does not stop submission.
+    }
+  }
+
+  setProgress(30, 'Uploading to cloud storage…');
   let uploadData;
   try {
     const fd = new FormData();
-    fd.append('file', webpBlob, fileKey.split('/').pop());
+    fd.append('file', finalBlob, fileKey.split('/').pop());
     fd.append('type', 'gallery');
     fd.append('key', fileKey);
 
@@ -840,7 +1177,7 @@ async function upload() {
     console.error('[PZ upload] Worker fetch error:', err);
     resetBtn(); return;
   }
-  setProgress(60, 'Saving to database…');
+  setProgress(70, 'Saving to database…');
   try {
     const saveRes = await fetch('save_image', {
       method: 'POST',
@@ -855,6 +1192,9 @@ async function upload() {
         camera_model: cameraModel,
         lens_model: lensModel,
         metadata_source: metadataSource,
+        strip_exif: shouldStripExif,
+        exact_hash: exactHash,
+        phash: phash,
         monthly_theme_id: monthlyThemeId,
         csrf_token: document.getElementById('csrf_token').value,
       }),
@@ -862,11 +1202,6 @@ async function upload() {
 
     setProgress(90, 'Finalizing…');
 
-    // save_image.php replies "SUCCESS" alone (unchanged base behavior), or
-    // "SUCCESS\nMONTHLY_ENTERED" / "SUCCESS\nMONTHLY_LIMIT_REACHED" /
-    // "SUCCESS\nMONTHLY_INVALID_THEME" / "SUCCESS\nMONTHLY_ERROR" when the
-    // user opted into the monthly awards. The base upload always succeeds
-    // independently of the monthly outcome.
     const resultRaw = (await saveRes.text()).trim();
     const resultLines = resultRaw.split('\n').map(l => l.trim());
     const result = resultLines[0];
@@ -892,6 +1227,10 @@ async function upload() {
 
       PZ_QUOTA.usedToday++;
       renderQuotaBar();
+
+      // Clear the draft this upload came from, if any.
+      if (currentDraftId) { deleteDraft(currentDraftId); currentDraftId = null; }
+
       setTimeout(() => location.reload(), 1800);
     } else if (result === 'DAILY_LIMIT_REACHED') {
       resetBtn();
@@ -913,3 +1252,4 @@ renderChips('catChips', selectedCategories, toggleCat);
 renderChips('tagChips', selectedTags, toggleTag);
 updateSummary(); updateSteps();
 fetchQuota();
+renderDraftBanner();
