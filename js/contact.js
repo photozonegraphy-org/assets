@@ -128,12 +128,42 @@
 
   const quickHelp = document.getElementById('quickHelp');
   const quickHelpText = document.getElementById('quickHelpText');
+  const quickHelpMore = document.getElementById('quickHelpMore');
   const topicFaqHints = CFG.topicFaqHints || {};
+  const QUICK_HELP_PREVIEW_LEN = 220;
+  let quickHelpFullText = '';
+  let quickHelpExpanded = false;
+
+  function renderQuickHelp() {
+    if (!quickHelpText) return;
+    if (quickHelpExpanded || quickHelpFullText.length <= QUICK_HELP_PREVIEW_LEN) {
+      quickHelpText.textContent = quickHelpFullText;
+      quickHelpMore.style.display = 'none';
+    } else {
+      quickHelpText.textContent = quickHelpFullText.slice(0, QUICK_HELP_PREVIEW_LEN).trim() + '…';
+      quickHelpMore.style.display = 'inline-block';
+      quickHelpMore.textContent = 'Read more';
+    }
+  }
+
+  if (quickHelpMore) {
+    quickHelpMore.addEventListener('click', () => {
+      quickHelpExpanded = !quickHelpExpanded;
+      if (quickHelpExpanded) {
+        quickHelpText.textContent = quickHelpFullText;
+        quickHelpMore.textContent = 'Show less';
+      } else {
+        renderQuickHelp();
+      }
+    });
+  }
 
   function showQuickHelp(topicId) {
     const hint = topicFaqHints[topicId];
     if (quickHelp && hint) {
-      quickHelpText.textContent = hint;
+      quickHelpFullText = hint;
+      quickHelpExpanded = false;
+      renderQuickHelp();
       quickHelp.style.display = 'block';
     } else if (quickHelp) {
       quickHelp.style.display = 'none';
@@ -230,6 +260,85 @@
       const b = document.getElementById('submitBtn');
       b.disabled = true;
       b.querySelector('span').textContent = 'Sending\u2026';
+    });
+  }
+
+  /* ── FAQ fuzzy search (client-side, no API) ──
+     Simple scored word-overlap search across the full FAQ dataset already
+     present in the page. Typing shows ranked matches with expandable
+     answers; clearing the box restores the default short FAQ list. */
+  const faqSearchInput = document.getElementById('faqSearchInput');
+  const faqSearchResults = document.getElementById('faqSearchResults');
+  const faqDefaultBody = document.getElementById('faqDefaultBody');
+  const ALL_FAQS = CFG.allFaqs || [];
+
+  function scoreFaq(faq, queryWords) {
+    const haystack = (faq.q + ' ' + faq.a).toLowerCase();
+    let score = 0;
+    queryWords.forEach(w => {
+      if (haystack.includes(w)) score += faq.q.toLowerCase().includes(w) ? 3 : 1;
+    });
+    return score;
+  }
+
+  function runFaqSearch(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      faqSearchResults.style.display = 'none';
+      faqSearchResults.innerHTML = '';
+      if (faqDefaultBody) faqDefaultBody.style.display = '';
+      return;
+    }
+    const queryWords = q.split(/\s+/).filter(w => w.length > 1);
+    const scored = ALL_FAQS
+      .map(f => ({ f, score: scoreFaq(f, queryWords) }))
+      .filter(x => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8);
+
+    if (faqDefaultBody) faqDefaultBody.style.display = 'none';
+    faqSearchResults.style.display = 'block';
+
+    if (!scored.length) {
+      faqSearchResults.innerHTML = '<p class="faq-empty">No matching questions found. Try different words, or use the contact form above.</p>';
+      return;
+    }
+
+    faqSearchResults.innerHTML = scored.map((x, i) => `
+      <div class="faq-item search-result">
+        <button class="faq-btn" data-search-toggle="${i}" aria-expanded="false">
+          <span class="faq-btn-text">${escHtml(x.f.q)}</span>
+          <span class="faq-toggle" aria-hidden="true"></span>
+        </button>
+        <div class="faq-answer-wrap" id="sr-${i}">
+          <div class="faq-answer-inner">
+            <div class="faq-answer">${escHtml(x.f.a)}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (faqSearchInput) {
+    let searchTimer = null;
+    faqSearchInput.addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      const val = this.value;
+      searchTimer = setTimeout(() => runFaqSearch(val), 180);
+    });
+  }
+
+  if (faqSearchResults) {
+    faqSearchResults.addEventListener('click', e => {
+      const btn = e.target.closest('[data-search-toggle]');
+      if (!btn) return;
+      const item = btn.closest('.faq-item');
+      const open = item.classList.contains('open');
+      faqSearchResults.querySelectorAll('.faq-item.open').forEach(el => {
+        el.classList.remove('open');
+        el.querySelector('.faq-btn').setAttribute('aria-expanded', 'false');
+      });
+      if (!open) { item.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
     });
   }
 })();
