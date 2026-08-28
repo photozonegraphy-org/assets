@@ -1622,3 +1622,332 @@ textarea.text-input {
 .crop-image-wrap { max-height: 60vh; overflow: hidden; background: #111; border-radius: 8px; }
 .crop-image-wrap img { display: block; max-width: 100%; }
 .crop-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* ============================================================
+   ADDITIONS for upload_image.css — append this entire block.
+   Covers: moderation team link, weekly+daily quota bar, preview
+   action buttons (crop/remove), upload status indicator, duplicate
+   warning, draft banner/modal, crop modal — all rebuilt with
+   consistent z-index layering and centered/contained sizing to fix
+   the earlier modal/crop layout issues.
+   ============================================================ */
+
+/* ---- Moderation team link in header ---- */
+.mod-team-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .06em;
+    color: var(--text-muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2px;
+    transition: color var(--transition), border-color var(--transition);
+}
+.mod-team-link:hover {
+    color: var(--text);
+    border-color: var(--text);
+}
+
+/* ---- Quota bar: daily + weekly side by side ---- */
+.quota-row {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 8px;
+}
+.quota-block { flex: 1; min-width: 0; }
+.quota-block .quota-label { margin-bottom: 6px; }
+@media (max-width: 560px) {
+    .quota-row { flex-direction: column; gap: 12px; }
+}
+
+/* ---- Preview overlay action buttons (Crop / Remove) ----
+   Rebuilt as a proper flex row with equal-weight buttons instead of
+   the earlier ad hoc inline-styled pair, so both are legible against
+   the photo and don't crowd each other on narrow previews. */
+.preview-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.preview-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .32);
+    color: white;
+    padding: 6px 13px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+}
+.preview-action-btn:hover {
+    background: rgba(255, 255, 255, .3);
+}
+.preview-action-btn.danger:hover {
+    background: rgba(155, 34, 38, .65);
+    border-color: rgba(155, 34, 38, .5);
+}
+.preview-action-btn svg { flex-shrink: 0; }
+
+/* ---- Upload status indicator (shows during/after early R2 upload) ---- */
+.upload-status-indicator {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-light);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    color: var(--text-muted);
+    margin-top: 10px;
+}
+.upload-status-indicator.show { display: flex; }
+.upload-status-indicator.done {
+    background: var(--success-bg);
+    border-color: #b7e4c7;
+    color: var(--success);
+}
+
+/* ---- Duplicate warning banner ----
+   Moved out from under preview-wrapper's relative positioning context
+   (in HTML now — this rule just makes sure it never gets caught by an
+   ancestor overflow:hidden either). */
+.dup-warning {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--warn-bg);
+    border: 1px solid #f0d999;
+    font-size: 12.5px;
+    color: var(--warn);
+}
+.dup-warning-text { flex: 1; line-height: 1.4; }
+.dup-dismiss {
+    background: none;
+    border: 1px solid var(--warn);
+    color: var(--warn);
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* ---- Draft banner ---- */
+.draft-banner {
+    max-width: 1180px;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--accent-light);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 11px 16px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+}
+
+/* ---- Shared modal z-index scale ----
+   Established explicitly so paywall / drafts / crop modals never
+   fight each other: paywall highest (can appear on top of anything,
+   e.g. mid-crop if quota runs out), crop modal above drafts, drafts
+   above the base page. Previously these had ad hoc/duplicate values. */
+.paywall-overlay { z-index: 7000; }
+.crop-modal-overlay { z-index: 6000; }
+.modal-overlay { z-index: 5000; }
+
+/* ---- Drafts modal ---- */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 18, 26, .42);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 40px 20px;
+}
+.modal-overlay.show { display: flex; }
+.modal-card {
+    background: #fff;
+    border-radius: 16px;
+    max-width: 560px;
+    width: 100%;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    padding: 32px;
+    box-shadow: var(--shadow);
+    position: relative;
+}
+.modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-muted);
+    z-index: 2;
+}
+.modal-close:hover { background: var(--bg-hover); color: var(--text); }
+.modal-title-serif {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 1.5rem;
+    padding-right: 30px;
+}
+.drafts-list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.drafts-note {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 14px;
+    line-height: 1.5;
+}
+.draft-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+}
+.draft-info { min-width: 0; }
+.draft-title {
+    font-weight: 500;
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.draft-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.draft-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.licensing-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: not-allowed;
+}
+.licensing-row input {
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+.licensing-row span {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+.licensing-row a {
+    color: var(--text);
+    text-decoration: underline;
+}
+#cardLicensing { padding: 16px 32px; }
+
+/* ---- Crop modal ----
+   Rebuilt: fixed max-height with an internal scrollable image area so
+   the modal never overflows the viewport on short screens (the
+   earlier version had no height ceiling, which is almost certainly
+   what "kinda messed up" meant on smaller windows). Controls sit in
+   their own row below, never overlapping the image. */
+.crop-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 18, 26, .75);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.crop-modal-overlay.show { display: flex; }
+.crop-modal-card {
+    background: #1a1a1a;
+    border-radius: 16px;
+    max-width: 900px;
+    width: 100%;
+    max-height: calc(100vh - 40px);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: relative;
+    box-shadow: 0 24px 70px -12px rgba(0, 0, 0, .5);
+}
+.crop-modal-card .modal-close {
+    background: rgba(255, 255, 255, .12);
+    border-color: rgba(255, 255, 255, .2);
+    color: #fff;
+}
+.crop-modal-card .modal-close:hover { background: rgba(255, 255, 255, .22); }
+.crop-image-wrap {
+    flex: 1;
+    min-height: 320px;
+    max-height: 60vh;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+    /* Cropper.js sizes itself off the image element's natural
+       dimensions and this container's box — giving it an explicit
+       height (not just max-height) is what was likely missing before,
+       causing the collapsed/oversized crop area. */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.crop-image-wrap img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+}
+.crop-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.crop-controls-spacer { flex: 1; }
+.crop-controls .btn.secondary {
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+    border-color: rgba(255, 255, 255, .25);
+}
+.crop-controls .btn.secondary:hover { background: rgba(255, 255, 255, .18); }
+
+@media (max-width: 560px) {
+    .crop-modal-card { padding: 14px; border-radius: 12px; }
+    .crop-image-wrap { min-height: 220px; max-height: 50vh; }
+    .crop-controls { justify-content: center; }
+    .crop-controls-spacer { display: none; }
+}
