@@ -1017,3 +1017,245 @@
   .phone-row { flex-direction: column; }
   .phone-row select { width: 100%; }
 }
+
+/* ==========================================================================
+   ADDITIONS for the rebuilt contact form (topic/subtopic picker, phone
+   field, identity switch). Append this to the END of the existing
+   contact.css on the CDN. Written against your ACTUAL design tokens
+   (--accent, --ink-3, --paper-2, --rule, --rule-hi, --card-r, --fm, --sh)
+   as confirmed from the real file — not guessed names.
+   ========================================================================== */
+
+.identity-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--card-r);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  transition: opacity .2s;
+}
+.identity-block.dim { opacity: .5; }
+
+.identity-as-label {
+  font-family: var(--fm);
+  font-size: .54rem;
+  font-weight: 300;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 3px;
+}
+.identity-as-name {
+  font-family: 'Mulish', sans-serif;
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.identity-as-email {
+  font-family: 'Mulish', sans-serif;
+  font-size: .78rem;
+  font-weight: 300;
+  color: var(--ink-3);
+}
+
+.identity-switch-btn {
+  background: none;
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-family: var(--fm);
+  font-size: .62rem;
+  font-weight: 400;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .2s;
+}
+.identity-switch-btn:hover {
+  background: var(--accent-pale);
+  border-color: var(--accent-border-hi);
+}
+
+.identity-alt-fields { margin-bottom: 14px; }
+
+.phone-row {
+  display: flex;
+  gap: 8px;
+}
+.phone-row select {
+  flex: 0 0 auto;
+  width: 148px;
+  min-width: 148px;
+  background: #faf7f2;
+  border: 1px solid var(--rule-hi);
+  border-radius: 2px;
+  padding: 9px 30px 9px 10px;
+  font-family: 'Mulish', sans-serif;
+  font-size: .84rem;
+  font-weight: 300;
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.phone-row select:focus {
+  outline: none;
+  border-color: var(--accent-border-hi);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+.phone-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Topic/Subtopic <select> elements reuse the same visual treatment as the
+   existing text inputs, since contact.css styles inputs/textareas but not
+   selects specifically. */
+.f-group select {
+  width: 100%;
+  background: #faf7f2;
+  border: 1px solid var(--rule-hi);
+  border-radius: 2px;
+  padding: 9px 13px;
+  font-family: 'Mulish', sans-serif;
+  font-size: .9rem;
+  font-weight: 300;
+  color: var(--ink);
+  line-height: 1.5;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  padding-right: 30px;
+}
+.f-group select:focus {
+  outline: none;
+  border-color: var(--accent-border-hi);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+
+#subtopicWrap {
+  animation: pzgFadeIn .18s var(--ease, ease);
+}
+@keyframes pzgFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 440px) {
+  .identity-block { flex-direction: column; align-items: flex-start; }
+  .identity-switch-btn { width: 100%; text-align: center; }
+  .phone-row { flex-direction: column; }
+  .phone-row select { width: 100%; }
+}
+
+/* ==========================================================================
+   Compact page header — replaces the old full-height decorative .hero.
+   The form is now the first thing visible on load; this is a slim intro
+   strip, not a hero section.
+   ========================================================================== */
+.page-head {
+  position: relative;
+  z-index: 1;
+  padding-top: var(--nav-h);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.page-head-inner {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 34px 56px 30px;
+}
+@media (max-width: 860px) {
+  .page-head-inner { padding: 26px 24px 22px; }
+}
+@media (max-width: 480px) {
+  .page-head-inner { padding: 20px 20px 18px; }
+}
+.page-head-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fm);
+  font-size: .56rem;
+  font-weight: 300;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: var(--warm);
+  margin-bottom: 10px;
+}
+.page-head-eyebrow-dash {
+  width: 18px;
+  height: 1px;
+  background: var(--warm);
+  flex-shrink: 0;
+}
+.page-head-h1 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.05;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.page-head-h1 em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--accent);
+}
+.page-head-sub {
+  font-family: 'Mulish', sans-serif;
+  font-size: .9rem;
+  font-weight: 300;
+  font-style: italic;
+  color: var(--ink-3);
+  max-width: 520px;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Quick-help inline hint — shown in the form panel once a topic is picked,
+   previewing the most relevant FAQ answer without replacing either the
+   side FAQ panel or the full "Common Questions" section below.
+   ========================================================================== */
+.quick-help {
+  background: var(--accent-pale);
+  border: 1px solid var(--accent-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 2px;
+  padding: 11px 14px;
+  margin-bottom: 16px;
+}
+.quick-help-label {
+  display: block;
+  font-family: var(--fm);
+  font-size: .52rem;
+  font-weight: 300;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.quick-help-text {
+  font-family: 'Mulish', sans-serif;
+  font-size: .82rem;
+  font-weight: 300;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
