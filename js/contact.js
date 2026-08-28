@@ -126,12 +126,27 @@
   if (subjectField) subjectField.addEventListener('input', () => { userEditedSubject = true; });
   if (messageField) messageField.addEventListener('input', () => { userEditedMessage = true; });
 
+  const quickHelp = document.getElementById('quickHelp');
+  const quickHelpText = document.getElementById('quickHelpText');
+  const topicFaqHints = CFG.topicFaqHints || {};
+
+  function showQuickHelp(topicId) {
+    const hint = topicFaqHints[topicId];
+    if (quickHelp && hint) {
+      quickHelpText.textContent = hint;
+      quickHelp.style.display = 'block';
+    } else if (quickHelp) {
+      quickHelp.style.display = 'none';
+    }
+  }
+
   if (topicSelect) {
     topicSelect.addEventListener('change', function () {
       const topicId = this.value;
       topicIdField.value = topicId;
       subtopicIdField.value = '';
       subtopicSelect.innerHTML = '<option value="">Loading…</option>';
+      showQuickHelp(topicId);
 
       if (!topicId) {
         subtopicWrap.style.display = 'none';
