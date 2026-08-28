@@ -122,6 +122,26 @@ body::before {
     margin-bottom: 14px;
 }
 
+/* ---- Moderation team link in header ---- */
+.mod-team-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .06em;
+    color: var(--text-muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2px;
+    transition: color var(--transition), border-color var(--transition);
+}
+.mod-team-link:hover {
+    color: var(--text);
+    border-color: var(--text);
+}
+
 .steps {
     display: flex;
     align-items: center;
@@ -242,41 +262,15 @@ body::before {
     box-shadow: var(--shadow), 0 0 0 3px rgba(0, 0, 0, .06);
 }
 
-.col-left .card:nth-child(1) {
-    animation-delay: .10s
-}
-
-.col-left .card:nth-child(2) {
-    animation-delay: .16s
-}
-
-.col-left .card:nth-child(3) {
-    animation-delay: .22s
-}
-
-.col-right .card:nth-child(1) {
-    animation-delay: .14s
-}
-
-.col-right .card:nth-child(2) {
-    animation-delay: .20s
-}
-
-.col-right .card:nth-child(3) {
-    animation-delay: .26s
-}
-
-.col-right .card:nth-child(4) {
-    animation-delay: .32s
-}
-
-.col-right .card:nth-child(5) {
-    animation-delay: .38s
-}
-
-.col-right .card:nth-child(6) {
-    animation-delay: .44s
-}
+.col-left .card:nth-child(1) { animation-delay: .10s }
+.col-left .card:nth-child(2) { animation-delay: .16s }
+.col-left .card:nth-child(3) { animation-delay: .22s }
+.col-right .card:nth-child(1) { animation-delay: .14s }
+.col-right .card:nth-child(2) { animation-delay: .20s }
+.col-right .card:nth-child(3) { animation-delay: .26s }
+.col-right .card:nth-child(4) { animation-delay: .32s }
+.col-right .card:nth-child(5) { animation-delay: .38s }
+.col-right .card:nth-child(6) { animation-delay: .44s }
 
 .card-label {
     display: flex;
@@ -365,15 +359,8 @@ body::before {
 }
 
 @keyframes pulse {
-
-    0%,
-    100% {
-        opacity: .3
-    }
-
-    50% {
-        opacity: 1
-    }
+    0%, 100% { opacity: .3 }
+    50% { opacity: 1 }
 }
 
 .drop-zone {
@@ -508,6 +495,40 @@ input[type="file"] {
     overflow-wrap: break-word;
 }
 
+/* ---- Preview overlay action buttons (Crop / Remove) ---- */
+.preview-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.preview-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, .16);
+    border: 1px solid rgba(255, 255, 255, .32);
+    color: white;
+    padding: 6px 13px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+}
+.preview-action-btn:hover {
+    background: rgba(255, 255, 255, .3);
+}
+.preview-action-btn.danger:hover {
+    background: rgba(155, 34, 38, .65);
+    border-color: rgba(155, 34, 38, .5);
+}
+.preview-action-btn svg { flex-shrink: 0; }
+
+/* Legacy single-button class kept as an alias in case any older
+   markup still uses it instead of .preview-action-btn */
 .remove-file {
     background: rgba(255, 255, 255, .15);
     border: 1px solid rgba(255, 255, 255, .3);
@@ -526,6 +547,55 @@ input[type="file"] {
 .remove-file:hover {
     background: rgba(155, 34, 38, .6);
     border-color: rgba(155, 34, 38, .5);
+}
+
+/* ---- Upload status indicator (shows during/after early R2 upload) ---- */
+.upload-status-indicator {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-light);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    color: var(--text-muted);
+    margin-top: 10px;
+}
+.upload-status-indicator.show { display: flex; }
+.upload-status-indicator.done {
+    background: var(--success-bg);
+    border-color: #b7e4c7;
+    color: var(--success);
+}
+
+/* ---- Duplicate warning banner ---- */
+.dup-warning {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--warn-bg);
+    border: 1px solid #f0d999;
+    font-size: 12.5px;
+    color: var(--warn);
+}
+.dup-warning-text { flex: 1; line-height: 1.4; }
+.dup-dismiss {
+    background: none;
+    border: 1px solid var(--warn);
+    color: var(--warn);
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 /* ===== EXIF card ===== */
@@ -833,18 +903,9 @@ textarea.text-input {
     scrollbar-color: var(--border) transparent;
 }
 
-.pills-wrap::-webkit-scrollbar {
-    width: 3px;
-}
-
-.pills-wrap::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.pills-wrap::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 2px;
-}
+.pills-wrap::-webkit-scrollbar { width: 3px; }
+.pills-wrap::-webkit-scrollbar-track { background: transparent; }
+.pills-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
 
 .pill {
     padding: 5px 13px;
@@ -861,15 +922,8 @@ textarea.text-input {
 }
 
 @keyframes pillIn {
-    from {
-        opacity: 0;
-        transform: scale(.92)
-    }
-
-    to {
-        opacity: 1;
-        transform: scale(1)
-    }
+    from { opacity: 0; transform: scale(.92) }
+    to { opacity: 1; transform: scale(1) }
 }
 
 .pill:hover {
@@ -970,14 +1024,8 @@ textarea.text-input {
     border-right: 1px solid var(--rule);
 }
 
-.summary-item:first-child {
-    padding-left: 0;
-}
-
-.summary-item:last-child {
-    padding-right: 0;
-    border-right: none;
-}
+.summary-item:first-child { padding-left: 0; }
+.summary-item:last-child { padding-right: 0; border-right: none; }
 
 .summary-key {
     font-family: var(--font-mono);
@@ -1050,11 +1098,7 @@ textarea.text-input {
     animation: spin .7s linear infinite;
 }
 
-@keyframes spin {
-    to {
-        transform: rotate(360deg)
-    }
-}
+@keyframes spin { to { transform: rotate(360deg) } }
 
 .progress-bar-wrap {
     margin-top: 14px;
@@ -1118,13 +1162,8 @@ textarea.text-input {
     animation: slideUp .28s cubic-bezier(.34, 1.56, .64, 1) both;
 }
 
-.toast.error {
-    border-left: 3px solid var(--error);
-}
-
-.toast.success {
-    border-left: 3px solid var(--success);
-}
+.toast.error { border-left: 3px solid var(--error); }
+.toast.success { border-left: 3px solid var(--success); }
 
 .toast-icon {
     width: 16px;
@@ -1139,125 +1178,47 @@ textarea.text-input {
     font-weight: 700;
 }
 
-.toast.error .toast-icon {
-    background: var(--error-bg);
-    color: var(--error);
-}
+.toast.error .toast-icon { background: var(--error-bg); color: var(--error); }
+.toast.success .toast-icon { background: var(--success-bg); color: var(--success); }
 
-.toast.success .toast-icon {
-    background: var(--success-bg);
-    color: var(--success);
-}
-
-.toast-title {
-    font-weight: 500;
-    margin-bottom: 2px;
-}
-
-.toast-body {
-    color: var(--text-muted);
-    font-size: 12px;
-}
-
-.toast.out {
-    animation: slideOut .22s ease forwards;
-}
+.toast-title { font-weight: 500; margin-bottom: 2px; }
+.toast-body { color: var(--text-muted); font-size: 12px; }
+.toast.out { animation: slideOut .22s ease forwards; }
 
 @keyframes fadeUp {
-    from {
-        opacity: 0;
-        transform: translateY(14px)
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0)
-    }
+    from { opacity: 0; transform: translateY(14px) }
+    to { opacity: 1; transform: translateY(0) }
 }
 
 @keyframes fadeIn {
-    from {
-        opacity: 0
-    }
-
-    to {
-        opacity: 1
-    }
+    from { opacity: 0 }
+    to { opacity: 1 }
 }
 
 @keyframes slideUp {
-    from {
-        opacity: 0;
-        transform: translateY(10px)
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0)
-    }
+    from { opacity: 0; transform: translateY(10px) }
+    to { opacity: 1; transform: translateY(0) }
 }
 
 @keyframes slideOut {
-    to {
-        opacity: 0;
-        transform: translateX(16px)
-    }
+    to { opacity: 0; transform: translateX(16px) }
 }
 
 @media (max-width:520px) {
-    .page-wrap {
-        padding: 88px 14px 64px;
-    }
-
-    .card {
-        padding: 18px 16px;
-    }
-
-    .step-line {
-        width: 26px;
-    }
-
-    .steps {
-        gap: 0;
-    }
-
-    .summary-row {
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    .summary-item {
-        border-right: none;
-        border-bottom: 1px solid var(--rule);
-        padding: 0 0 12px;
-        flex-basis: auto;
-    }
-
-    .summary-item:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-    }
-
-    .toast-container {
-        bottom: 14px;
-        right: 14px;
-        left: 14px;
-    }
-
-    .drop-zone {
-        padding: 36px 16px;
-    }
-
-    .card-label .hint {
-        display: none;
-    }
-
-    .exif-manual.show {
-        grid-template-columns: 1fr;
-    }
+    .page-wrap { padding: 88px 14px 64px; }
+    .card { padding: 18px 16px; }
+    .step-line { width: 26px; }
+    .steps { gap: 0; }
+    .summary-row { flex-direction: column; gap: 12px; }
+    .summary-item { border-right: none; border-bottom: 1px solid var(--rule); padding: 0 0 12px; flex-basis: auto; }
+    .summary-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .toast-container { bottom: 14px; right: 14px; left: 14px; }
+    .drop-zone { padding: 36px 16px; }
+    .card-label .hint { display: none; }
+    .exif-manual.show { grid-template-columns: 1fr; }
 }
 
-/* ===== Quota bar ===== */
+/* ===== Quota bar (daily + weekly side by side) ===== */
 .quota-bar {
     max-width: 1180px;
     margin: 0 auto 20px;
@@ -1266,6 +1227,17 @@ textarea.text-input {
     border-radius: var(--radius-sm);
     padding: 12px 16px;
     box-shadow: var(--shadow-sm);
+}
+
+.quota-row {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 8px;
+}
+.quota-block { flex: 1; min-width: 0; }
+.quota-block .quota-label { margin-bottom: 6px; }
+@media (max-width: 560px) {
+    .quota-row { flex-direction: column; gap: 12px; }
 }
 
 .quota-label {
@@ -1292,9 +1264,7 @@ textarea.text-input {
     transition: width .3s ease;
 }
 
-.quota-fill.full {
-    background: var(--error);
-}
+.quota-fill.full { background: var(--error); }
 
 .quota-upgrade-link {
     display: block;
@@ -1311,16 +1281,236 @@ textarea.text-input {
     font-weight: 600;
 }
 
-.quota-upgrade-link:hover {
+.quota-upgrade-link:hover { text-decoration: underline; }
+
+/* ---- Draft banner ---- */
+.draft-banner {
+    max-width: 1180px;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--accent-light);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 11px 16px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+}
+
+/* ============================================================
+   Shared modal z-index scale — set once, here, so paywall / drafts
+   / crop modals never fight each other. Paywall highest (can appear
+   over anything, e.g. mid-crop if quota runs out), crop above
+   drafts, drafts above the base page.
+   ============================================================ */
+.modal-overlay { z-index: 5000; }
+.crop-modal-overlay { z-index: 6000; }
+.paywall-overlay { z-index: 7000; }
+
+/* ===== Drafts modal ===== */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 18, 26, .42);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 40px 20px;
+}
+.modal-overlay.show { display: flex; }
+
+.modal-card {
+    background: #fff;
+    border-radius: 16px;
+    max-width: 560px;
+    width: 100%;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    padding: 32px;
+    box-shadow: var(--shadow);
+    position: relative;
+}
+
+.modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-muted);
+    z-index: 2;
+}
+.modal-close:hover { background: var(--bg-hover); color: var(--text); }
+
+.modal-title-serif {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 1.5rem;
+    padding-right: 30px;
+}
+
+.drafts-list {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.drafts-note {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-top: 14px;
+    line-height: 1.5;
+}
+
+.draft-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+}
+.draft-info { min-width: 0; }
+.draft-title {
+    font-weight: 500;
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.draft-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.draft-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* ===== Licensing confirmation card ===== */
+.licensing-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: not-allowed;
+}
+.licensing-row input { margin-top: 2px; flex-shrink: 0; }
+.licensing-row span {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+.licensing-row a {
+    color: var(--text);
     text-decoration: underline;
 }
+#cardLicensing { padding: 16px 32px; }
+
+/* ===== Crop modal (dark theme, height-capped, single definition) ===== */
+.crop-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 18, 26, .75);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.crop-modal-overlay.show { display: flex; }
+
+.crop-modal-card {
+    background: #1a1a1a;
+    border-radius: 16px;
+    max-width: 900px;
+    width: 100%;
+    max-height: calc(100vh - 40px);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: relative;
+    box-shadow: 0 24px 70px -12px rgba(0, 0, 0, .5);
+}
+
+.crop-modal-card .modal-close {
+    background: rgba(255, 255, 255, .12);
+    border-color: rgba(255, 255, 255, .2);
+    color: #fff;
+}
+.crop-modal-card .modal-close:hover { background: rgba(255, 255, 255, .22); }
+
+.crop-image-wrap {
+    flex: 1;
+    min-height: 320px;
+    max-height: 60vh;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.crop-image-wrap img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.crop-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.crop-controls-spacer { flex: 1; }
+.crop-controls .btn.secondary {
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+    border-color: rgba(255, 255, 255, .25);
+}
+.crop-controls .btn.secondary:hover { background: rgba(255, 255, 255, .18); }
+
+@media (max-width: 560px) {
+    .crop-modal-card { padding: 14px; border-radius: 12px; }
+    .crop-image-wrap { min-height: 220px; max-height: 50vh; }
+    .crop-controls { justify-content: center; }
+    .crop-controls-spacer { display: none; }
+}
+
+/* ===== Generic button classes used inside modals (secondary/danger/small) ===== */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 20px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s ease;
+}
+.btn:hover { background: #2d2d2d; border-color: #2d2d2d; }
+.btn.secondary { background: var(--bg-card); color: var(--text); border-color: var(--border); }
+.btn.secondary:hover { background: var(--bg-hover); }
+.btn.danger { background: var(--error-bg); color: var(--error); border-color: #f5c6c6; }
+.btn.small { padding: 6px 12px; font-size: 12px; }
 
 /* ===== Paywall modal — liquid glass ===== */
 .paywall-overlay {
     display: none;
     position: fixed;
     inset: 0;
-    z-index: 5000;
     background: rgba(16, 18, 26, .42);
     backdrop-filter: blur(6px);
     align-items: flex-start;
@@ -1335,13 +1525,8 @@ textarea.text-input {
 }
 
 @keyframes paywallScrimIn {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .paywall-card {
@@ -1365,15 +1550,8 @@ textarea.text-input {
 }
 
 @keyframes paywallCardIn {
-    from {
-        opacity: 0;
-        transform: translateY(18px) scale(.97);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+    from { opacity: 0; transform: translateY(18px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .paywall-close {
@@ -1445,11 +1623,7 @@ textarea.text-input {
     line-height: 1.5;
 }
 
-.pb-check {
-    color: var(--success);
-    font-weight: 700;
-    flex-shrink: 0;
-}
+.pb-check { color: var(--success); font-weight: 700; flex-shrink: 0; }
 
 .paywall-cta {
     display: block;
@@ -1481,21 +1655,14 @@ textarea.text-input {
     padding: 6px;
 }
 
-.paywall-later:hover {
-    color: var(--text-muted);
-}
+.paywall-later:hover { color: var(--text-muted); }
 
 @media (max-width: 520px) {
-    .paywall-card {
-        padding: 28px 22px 22px;
-        border-radius: 20px;
-    }
+    .paywall-card { padding: 28px 22px 22px; border-radius: 20px; }
 }
-/* ===== Photo of the Month Awards card (append to upload_image.css) ===== */
 
-.monthly-card {
-    border-color: var(--rule);
-}
+/* ===== Photo of the Month Awards card ===== */
+.monthly-card { border-color: var(--rule); }
 
 .monthly-card.armed {
     border-color: var(--accent);
@@ -1561,393 +1728,9 @@ textarea.text-input {
     padding-right: 36px;
 }
 
-.monthly-select:disabled {
-    opacity: .55;
-    cursor: not-allowed;
-}
-
-.monthly-select.error {
-    border-color: var(--error);
-}
+.monthly-select:disabled { opacity: .55; cursor: not-allowed; }
+.monthly-select.error { border-color: var(--error); }
 
 @media (max-width: 520px) {
-    .monthly-toggle-row {
-        align-items: flex-start;
-    }
-}
-/* Duplicate warning banner */
-.dup-warning {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
-    padding: 12px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--warn-bg);
-    border: 1px solid #f0d999;
-    font-size: 12.5px;
-    color: var(--warn);
-}
-.dup-warning-text { flex: 1; line-height: 1.4; }
-.dup-dismiss {
-    background: none; border: 1px solid var(--warn); color: var(--warn);
-    padding: 5px 12px; border-radius: 6px; font-size: 11px; cursor: pointer; white-space: nowrap;
-}
-
-/* Draft banner */
-.draft-banner {
-    max-width: 1180px; margin: 0 auto 14px; display: flex; align-items: center;
-    justify-content: space-between; background: var(--accent-light); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 10px 16px; font-size: 12.5px; color: var(--text-muted);
-}
-.draft-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--bg-input);
-}
-.draft-title { font-weight: 500; font-size: 13.5px; }
-.draft-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
-.draft-actions { display: flex; gap: 6px; }
-
-/* Crop modal */
-.crop-modal-overlay {
-    display: none; position: fixed; inset: 0; background: rgba(16,18,26,.7); z-index: 6000;
-    align-items: center; justify-content: center; padding: 20px;
-}
-.crop-modal-overlay.show { display: flex; }
-.crop-modal-card {
-    background: #fff; border-radius: 16px; max-width: 800px; width: 100%; padding: 20px;
-    display: flex; flex-direction: column; gap: 14px;
-}
-.crop-image-wrap { max-height: 60vh; overflow: hidden; background: #111; border-radius: 8px; }
-.crop-image-wrap img { display: block; max-width: 100%; }
-.crop-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-
-/* ============================================================
-   ADDITIONS for upload_image.css — append this entire block.
-   Covers: moderation team link, weekly+daily quota bar, preview
-   action buttons (crop/remove), upload status indicator, duplicate
-   warning, draft banner/modal, crop modal — all rebuilt with
-   consistent z-index layering and centered/contained sizing to fix
-   the earlier modal/crop layout issues.
-   ============================================================ */
-
-/* ---- Moderation team link in header ---- */
-.mod-team-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 14px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: .06em;
-    color: var(--text-muted);
-    text-decoration: none;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 2px;
-    transition: color var(--transition), border-color var(--transition);
-}
-.mod-team-link:hover {
-    color: var(--text);
-    border-color: var(--text);
-}
-
-/* ---- Quota bar: daily + weekly side by side ---- */
-.quota-row {
-    display: flex;
-    gap: 20px;
-    margin-bottom: 8px;
-}
-.quota-block { flex: 1; min-width: 0; }
-.quota-block .quota-label { margin-bottom: 6px; }
-@media (max-width: 560px) {
-    .quota-row { flex-direction: column; gap: 12px; }
-}
-
-/* ---- Preview overlay action buttons (Crop / Remove) ----
-   Rebuilt as a proper flex row with equal-weight buttons instead of
-   the earlier ad hoc inline-styled pair, so both are legible against
-   the photo and don't crowd each other on narrow previews. */
-.preview-actions {
-    display: flex;
-    gap: 8px;
-    flex-shrink: 0;
-}
-.preview-action-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(255, 255, 255, .16);
-    border: 1px solid rgba(255, 255, 255, .32);
-    color: white;
-    padding: 6px 13px;
-    border-radius: 5px;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all var(--transition);
-    white-space: nowrap;
-}
-.preview-action-btn:hover {
-    background: rgba(255, 255, 255, .3);
-}
-.preview-action-btn.danger:hover {
-    background: rgba(155, 34, 38, .65);
-    border-color: rgba(155, 34, 38, .5);
-}
-.preview-action-btn svg { flex-shrink: 0; }
-
-/* ---- Upload status indicator (shows during/after early R2 upload) ---- */
-.upload-status-indicator {
-    display: none;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--accent-light);
-    border: 1px solid var(--border);
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: .06em;
-    color: var(--text-muted);
-    margin-top: 10px;
-}
-.upload-status-indicator.show { display: flex; }
-.upload-status-indicator.done {
-    background: var(--success-bg);
-    border-color: #b7e4c7;
-    color: var(--success);
-}
-
-/* ---- Duplicate warning banner ----
-   Moved out from under preview-wrapper's relative positioning context
-   (in HTML now — this rule just makes sure it never gets caught by an
-   ancestor overflow:hidden either). */
-.dup-warning {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 10px;
-    padding: 12px 14px;
-    border-radius: var(--radius-sm);
-    background: var(--warn-bg);
-    border: 1px solid #f0d999;
-    font-size: 12.5px;
-    color: var(--warn);
-}
-.dup-warning-text { flex: 1; line-height: 1.4; }
-.dup-dismiss {
-    background: none;
-    border: 1px solid var(--warn);
-    color: var(--warn);
-    padding: 5px 12px;
-    border-radius: 6px;
-    font-size: 11px;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-/* ---- Draft banner ---- */
-.draft-banner {
-    max-width: 1180px;
-    margin: 0 auto 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: var(--accent-light);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 11px 16px;
-    font-size: 12.5px;
-    color: var(--text-muted);
-}
-
-/* ---- Shared modal z-index scale ----
-   Established explicitly so paywall / drafts / crop modals never
-   fight each other: paywall highest (can appear on top of anything,
-   e.g. mid-crop if quota runs out), crop modal above drafts, drafts
-   above the base page. Previously these had ad hoc/duplicate values. */
-.paywall-overlay { z-index: 7000; }
-.crop-modal-overlay { z-index: 6000; }
-.modal-overlay { z-index: 5000; }
-
-/* ---- Drafts modal ---- */
-.modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(16, 18, 26, .42);
-    backdrop-filter: blur(4px);
-    align-items: center;
-    justify-content: center;
-    overflow-y: auto;
-    padding: 40px 20px;
-}
-.modal-overlay.show { display: flex; }
-.modal-card {
-    background: #fff;
-    border-radius: 16px;
-    max-width: 560px;
-    width: 100%;
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
-    padding: 32px;
-    box-shadow: var(--shadow);
-    position: relative;
-}
-.modal-close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: #fff;
-    cursor: pointer;
-    font-size: 13px;
-    color: var(--text-muted);
-    z-index: 2;
-}
-.modal-close:hover { background: var(--bg-hover); color: var(--text); }
-.modal-title-serif {
-    font-family: var(--font-display);
-    font-style: italic;
-    font-weight: 500;
-    font-size: 1.5rem;
-    padding-right: 30px;
-}
-.drafts-list {
-    margin-top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-.drafts-note {
-    font-size: 11.5px;
-    color: var(--text-dim);
-    margin-top: 14px;
-    line-height: 1.5;
-}
-.draft-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
-    border: 1px solid var(--rule);
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-}
-.draft-info { min-width: 0; }
-.draft-title {
-    font-weight: 500;
-    font-size: 13.5px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.draft-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
-.draft-actions { display: flex; gap: 6px; flex-shrink: 0; }
-
-.licensing-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    cursor: not-allowed;
-}
-.licensing-row input {
-    margin-top: 2px;
-    flex-shrink: 0;
-}
-.licensing-row span {
-    font-size: 13px;
-    color: var(--text-muted);
-    line-height: 1.5;
-}
-.licensing-row a {
-    color: var(--text);
-    text-decoration: underline;
-}
-#cardLicensing { padding: 16px 32px; }
-
-/* ---- Crop modal ----
-   Rebuilt: fixed max-height with an internal scrollable image area so
-   the modal never overflows the viewport on short screens (the
-   earlier version had no height ceiling, which is almost certainly
-   what "kinda messed up" meant on smaller windows). Controls sit in
-   their own row below, never overlapping the image. */
-.crop-modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(16, 18, 26, .75);
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-}
-.crop-modal-overlay.show { display: flex; }
-.crop-modal-card {
-    background: #1a1a1a;
-    border-radius: 16px;
-    max-width: 900px;
-    width: 100%;
-    max-height: calc(100vh - 40px);
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    position: relative;
-    box-shadow: 0 24px 70px -12px rgba(0, 0, 0, .5);
-}
-.crop-modal-card .modal-close {
-    background: rgba(255, 255, 255, .12);
-    border-color: rgba(255, 255, 255, .2);
-    color: #fff;
-}
-.crop-modal-card .modal-close:hover { background: rgba(255, 255, 255, .22); }
-.crop-image-wrap {
-    flex: 1;
-    min-height: 320px;
-    max-height: 60vh;
-    overflow: hidden;
-    border-radius: 10px;
-    background: #000;
-    /* Cropper.js sizes itself off the image element's natural
-       dimensions and this container's box — giving it an explicit
-       height (not just max-height) is what was likely missing before,
-       causing the collapsed/oversized crop area. */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.crop-image-wrap img {
-    display: block;
-    max-width: 100%;
-    max-height: 100%;
-}
-.crop-controls {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-}
-.crop-controls-spacer { flex: 1; }
-.crop-controls .btn.secondary {
-    background: rgba(255, 255, 255, .1);
-    color: #fff;
-    border-color: rgba(255, 255, 255, .25);
-}
-.crop-controls .btn.secondary:hover { background: rgba(255, 255, 255, .18); }
-
-@media (max-width: 560px) {
-    .crop-modal-card { padding: 14px; border-radius: 12px; }
-    .crop-image-wrap { min-height: 220px; max-height: 50vh; }
-    .crop-controls { justify-content: center; }
-    .crop-controls-spacer { display: none; }
+    .monthly-toggle-row { align-items: flex-start; }
 }
