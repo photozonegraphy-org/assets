@@ -105,28 +105,37 @@ const tags = [
 // ============================================================
 // Core state
 // ============================================================
-// workingFile: the file actively being edited (original, or the
-// cropped/rotated result). Nothing is compressed until Submit is
-// clicked — the user works against full quality the whole time.
-let originalFile = null;   // the untouched file as dropped/selected
-let workingFile = null;    // originalFile, or the cropped/rotated version
-let webpBlob = null;       // set only at submit-time, after final compression
+let originalFile = null;   // untouched file as dropped/selected — crop always re-derives from this
+let workingFile = null;    // originalFile, or the cropped/rotated result currently active
 let selectedCategories = new Set();
 let selectedTags = new Set();
 
-// EXIF state — read once from the ORIGINAL file the moment it's
-// selected, before any cropping/compression can touch it. Preserved
-// independently of workingFile so cropping (which produces a canvas
-// blob with no EXIF of its own) never loses this.
+// EXIF state — read once from the ORIGINAL file, survives crops.
 let exifCameraMake = '';
 let exifCameraModel = '';
 let exifLensModel = '';
 let exifDetectedAny = false;
 
-// Duplicate-check result for the CURRENT working file, cleared any
-// time the image changes (new file, crop, rotate) so a stale "looks
-// similar" warning never survives an edit.
+// Duplicate-check result for whatever is CURRENTLY uploaded to R2.
 let duplicateCheckResult = null;
+
+// ---- Early-upload state machine ----
+// The image is uploaded to R2 as soon as title + at least one category
+// are both filled in — not at final Submit. This is tracked against a
+// "generation" counter: every time workingFile changes (new file, or a
+// crop applied), the generation increments. An R2 upload is only valid
+// for the generation it was made for; if the user crops again after an
+// upload already fired, the generation mismatch triggers a fresh
+// compress+upload that REPLACES the stored R2 key (and best-effort
+// deletes the old one so orphans don't pile up).
+let workingFileGeneration = 0;
+let r2UploadedForGeneration = -1; // generation the CURRENT r2ImageUrl/r2FileKey belong to
+let r2ImageUrl = null;
+let r2FileKey = null;
+let r2ExactHash = null;
+let r2Phash = null;
+let isUploadingToR2 = false;
+let pendingR2UploadPromise = null; // Submit awaits this if a trigger just fired
 
 function slugify(str) {
   return str
@@ -160,7 +169,6 @@ function buildFileKey(title, firstCategory) {
   return `gallery-images/${titleSlug}_${userSlug}_${catSlug}_${date}_${rand3}.webp`;
 }
 
-// Smart default alt text: title, photographer, country, upload date
 function buildAltText(title) {
   const parts = [title || 'Untitled', `Captured by ${PZ_USER.fullName}`];
   if (PZ_USER.country) parts.push(PZ_USER.country);
@@ -177,8 +185,10 @@ function updateAltPreview() {
 
 const MAX_DIMENSION = 4000;
 
-// Quota/tier state, populated by fetchQuota() before any upload can proceed.
-let PZ_QUOTA = { isPro: false, dailyLimit: 5, usedToday: 0, compressTargetBytes: 1 * 1024 * 1024 };
+// ============================================================
+// Quota — now daily AND weekly, unlimited tier = Verified OR Pro
+// ============================================================
+let PZ_QUOTA = { isUnlimited: false, dailyLimit: 10, weeklyLimit: 26, usedToday: 0, usedThisWeek: 0, compressTargetBytes: 1 * 1024 * 1024 };
 
 async function fetchQuota() {
   try {
@@ -186,9 +196,11 @@ async function fetchQuota() {
     const data = await res.json();
     if (data.success) {
       PZ_QUOTA = {
-        isPro: !!data.is_pro,
+        isUnlimited: !!data.is_pro,
         dailyLimit: data.daily_limit,
+        weeklyLimit: data.weekly_limit,
         usedToday: data.used_today,
+        usedThisWeek: data.used_this_week,
         compressTargetBytes: data.compress_target_bytes,
       };
     }
@@ -201,27 +213,32 @@ async function fetchQuota() {
 function renderQuotaBar() {
   const el = document.getElementById('quotaBar');
   if (!el) return;
-  if (PZ_QUOTA.isPro) {
-    el.innerHTML = `<div class="quota-label"><span>Pro plan</span><span>Unlimited uploads today</span></div>`;
+  if (PZ_QUOTA.isUnlimited) {
+    el.innerHTML = `<div class="quota-label"><span>Verified / Pro</span><span>Unlimited uploads — daily &amp; weekly</span></div>`;
     return;
   }
-  const used = PZ_QUOTA.usedToday;
-  const limit = PZ_QUOTA.dailyLimit;
-  const pct = Math.min(100, Math.round((used / limit) * 100));
-  const atLimit = used >= limit;
+  const usedD = PZ_QUOTA.usedToday, limitD = PZ_QUOTA.dailyLimit;
+  const usedW = PZ_QUOTA.usedThisWeek, limitW = PZ_QUOTA.weeklyLimit;
+  const pctD = Math.min(100, Math.round((usedD / limitD) * 100));
+  const pctW = Math.min(100, Math.round((usedW / limitW) * 100));
+  const atLimit = usedD >= limitD || usedW >= limitW;
   el.innerHTML = `
-        <div class="quota-label">
-            <span>${used} / ${limit} uploads today</span>
-            <span>${atLimit ? 'Limit reached' : (limit - used) + ' left'}</span>
+        <div class="quota-row">
+            <div class="quota-block">
+                <div class="quota-label"><span>${usedD} / ${limitD} today</span><span>${Math.max(0, limitD - usedD)} left</span></div>
+                <div class="quota-track"><div class="quota-fill${usedD >= limitD ? ' full' : ''}" style="width:${pctD}%"></div></div>
+            </div>
+            <div class="quota-block">
+                <div class="quota-label"><span>${usedW} / ${limitW} this week</span><span>${Math.max(0, limitW - usedW)} left</span></div>
+                <div class="quota-track"><div class="quota-fill${usedW >= limitW ? ' full' : ''}" style="width:${pctW}%"></div></div>
+            </div>
         </div>
-        <div class="quota-track"><div class="quota-fill${atLimit ? ' full' : ''}" style="width:${pct}%"></div></div>
-        <button type="button" class="quota-upgrade-link" onclick="openPaywallModal()">${atLimit ? 'Upgrade to Pro for unlimited uploads →' : 'Want higher limits? Go Pro →'}</button>
+        <button type="button" class="quota-upgrade-link" onclick="openPaywallModal()">${atLimit ? 'Upgrade for unlimited uploads →' : 'Want higher limits? Go Pro →'}</button>
     `;
 }
 
 // ============================================================
-// Compression — now ONLY called at submit-time, against
-// whatever workingFile currently is (original, or cropped result).
+// Compression
 // ============================================================
 function compressToWebP(file, targetBytes) {
   return new Promise((resolve, reject) => {
@@ -235,7 +252,6 @@ function compressToWebP(file, targetBytes) {
         w = Math.round(w * ratio);
         h = Math.round(h * ratio);
       }
-
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
@@ -264,9 +280,6 @@ function compressToWebP(file, targetBytes) {
   });
 }
 
-// Strips EXIF by redrawing through a canvas (canvas output never
-// carries source EXIF). Only called when the user explicitly opts
-// in via the toggle — default behavior now KEEPS metadata.
 function stripExifViaCanvas(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -288,24 +301,12 @@ function stripExifViaCanvas(file) {
   });
 }
 
-// ============ EXIF detection (runs on the ORIGINAL file, before anything else) ============
-//
-// Three independent libraries are tried in order. Cameras/phones encode EXIF
-// (and especially LensModel / MakerNote lens info) inconsistently enough that
-// no single parser reads every file correctly — if one returns nothing useful,
-// the next one gets a full independent attempt on the same original file.
-//   1. ExifReader — broadest tag dictionary, most reliable overall reader
-//   2. exifr      — different parser internals, good second opinion
-//   3. piexifjs   — low-level APP1/TIFF walker, last-resort for JPEGs
-//
-// Each helper below returns null (never throws past its own try/catch) so the
-// cascade always continues to the next tool instead of dying on one bad file.
+// ============ EXIF detection (runs once on the ORIGINAL file) ============
 
 function normalizeCameraLens(make, model, lens) {
   make = (make || '').toString().trim();
   model = (model || '').toString().trim();
   lens = (lens || '').toString().trim();
-
   let cameraFull = model;
   if (make && model && !model.toLowerCase().includes(make.toLowerCase())) {
     cameraFull = `${make} ${model}`;
@@ -321,11 +322,9 @@ async function tryExifReader(file) {
     const tags = await ExifReader.load(file, { expanded: true });
     const exif = tags.exif || tags;
     const get = (t) => t && (t.description ?? t.value);
-
     const make = get(exif.Make);
     const model = get(exif.Model);
     const lens = get(exif.LensModel) || get(exif.Lens) || get(exif.LensInfo) || get(exif['Lens Model']);
-
     if (!make && !model && !lens) return null;
     return normalizeCameraLens(make, model, lens);
   } catch (err) {
@@ -341,11 +340,9 @@ async function tryExifr(file) {
       tiff: true, ifd0: true, exif: true, gps: false, xmp: false, icc: false, jfif: false, iptc: false
     });
     if (!output) return null;
-
     const make = output.Make;
     const model = output.Model;
     const lens = output.LensModel || output.LensInfo || output.Lens;
-
     if (!make && !model && !lens) return null;
     return normalizeCameraLens(make, model, lens);
   } catch (err) {
@@ -367,18 +364,14 @@ async function tryPiexifjs(file) {
   try {
     if (typeof piexif === 'undefined') return null;
     if (!/jpe?g$/i.test(file.name) && file.type !== 'image/jpeg') return null;
-
     const binaryStr = await fileToBinaryString(file);
     const exifObj = piexif.load(binaryStr);
     if (!exifObj) return null;
-
     const zeroth = exifObj['0th'] || {};
     const exif = exifObj['Exif'] || {};
-
     const make = zeroth[piexif.ImageIFD.Make];
     const model = zeroth[piexif.ImageIFD.Model];
     const lens = exif[piexif.ExifIFD.LensModel];
-
     if (!make && !model && !lens) return null;
     return normalizeCameraLens(make, model, lens);
   } catch (err) {
@@ -401,12 +394,8 @@ async function readExifData(file) {
   exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
 
   let result = await tryExifReader(file);
-  if (!result || (!result.cameraFull && !result.lens)) {
-    result = await tryExifr(file);
-  }
-  if (!result || (!result.cameraFull && !result.lens)) {
-    result = await tryPiexifjs(file);
-  }
+  if (!result || (!result.cameraFull && !result.lens)) result = await tryExifr(file);
+  if (!result || (!result.cameraFull && !result.lens)) result = await tryPiexifjs(file);
 
   scanStatus.style.display = 'none';
 
@@ -427,10 +416,30 @@ async function readExifData(file) {
   }
 }
 
-function openPaywallModal() {
+// ============================================================
+// Modals — single shared open/close helpers so z-index & body-scroll
+// locking behave consistently across paywall / crop / drafts modals
+// instead of each modal managing overflow/z-index ad hoc.
+// ============================================================
+let openModalCount = 0;
+function lockScroll() {
+  openModalCount++;
+  document.body.style.overflow = 'hidden';
+}
+function unlockScroll() {
+  openModalCount = Math.max(0, openModalCount - 1);
+  if (openModalCount === 0) document.body.style.overflow = '';
+}
+
+function openPaywallModal(reason) {
   let modal = document.getElementById('paywallModal');
+  const atDailyLimit = !PZ_QUOTA.isUnlimited && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
+  const atWeeklyLimit = !PZ_QUOTA.isUnlimited && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit;
+  const headline = atWeeklyLimit
+    ? "You've reached this week's upload limit"
+    : (atDailyLimit ? "You've reached today's upload limit" : 'Get more with Pro');
+
   if (!modal) {
-    const atLimit = !PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
     modal = document.createElement('div');
     modal.id = 'paywallModal';
     modal.className = 'paywall-overlay';
@@ -438,10 +447,10 @@ function openPaywallModal() {
             <div class="paywall-card">
                 <button class="paywall-close" onclick="closePaywallModal()" aria-label="Close">✕</button>
                 <div class="paywall-icon">✦</div>
-                <h2 class="paywall-title">${atLimit ? "You've reached today's upload limit" : 'Get more with Pro'}</h2>
-                <p class="paywall-sub">Free accounts get 5 uploads a day at 10 MB quality. Go Pro for unlimited daily uploads at 30 MB quality — plus more.</p>
+                <h2 class="paywall-title">${headline}</h2>
+                <p class="paywall-sub">Free accounts get 10 uploads a day (26 a week) at 10 MB quality. Go Pro or get Verified for unlimited daily and weekly uploads at 30 MB quality — plus more.</p>
                 <div class="paywall-benefits">
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Unlimited daily uploads</div>
+                    <div class="paywall-benefit"><span class="pb-check">✓</span> Unlimited daily &amp; weekly uploads</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Higher quality — 50 MB per photo, (vs 10 MB on free version)</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Verified photographer badge</div>
                     <div class="paywall-benefit"><span class="pb-check">✓</span> Custom profile themes</div>
@@ -454,18 +463,16 @@ function openPaywallModal() {
         `;
     document.body.appendChild(modal);
   } else {
-    const atLimit = !PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
     const titleEl = modal.querySelector('.paywall-title');
-    if (titleEl) titleEl.textContent = atLimit ? "You've reached today's upload limit" : 'Get more with Pro';
+    if (titleEl) titleEl.textContent = headline;
   }
   modal.classList.add('show');
-  document.body.style.overflow = 'hidden';
+  lockScroll();
 }
 
 function closePaywallModal() {
   const modal = document.getElementById('paywallModal');
-  if (modal) modal.classList.remove('show');
-  document.body.style.overflow = '';
+  if (modal) { modal.classList.remove('show'); unlockScroll(); }
 }
 
 function toast(type, title, body) {
@@ -503,11 +510,8 @@ dropZone.addEventListener('drop', e => {
 });
 document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) processFile(e.target.files[0]); };
 
-const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // 30 MB in the frontend
+const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 
-// processFile no longer compresses. It reads EXIF, then simply sets
-// workingFile = originalFile and shows the preview + crop/remove
-// controls. Compression happens once, at submit-time.
 async function processFile(f) {
   if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) {
     toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return;
@@ -515,10 +519,7 @@ async function processFile(f) {
   if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is 30 MB'); return; }
 
   originalFile = f;
-  workingFile = f;
-  webpBlob = null;
-  duplicateCheckResult = null;
-  clearDuplicateWarning();
+  setWorkingFile(f);
 
   const objUrl = URL.createObjectURL(f);
   document.getElementById('preview').src = objUrl;
@@ -530,21 +531,31 @@ async function processFile(f) {
   const textEl = document.getElementById('compressText');
   statusEl.className = 'compress-status show done';
   textEl.textContent = 'Photo ready';
-
   document.getElementById('fileMeta').textContent = f.name;
 
-  // Read EXIF on the untouched original — this never re-runs on crop,
-  // since cropping doesn't change what camera/lens took the photo.
   await readExifData(f);
 
   URL.revokeObjectURL(objUrl);
   updateSteps();
+  maybeTriggerEarlyUpload();
+}
+
+// Call this any time workingFile changes (new file, or crop applied).
+// Bumps the generation so the early-upload trigger knows any existing
+// R2 upload is now stale.
+function setWorkingFile(file) {
+  workingFile = file;
+  workingFileGeneration++;
 }
 
 function removeFile() {
-  originalFile = null; workingFile = null; webpBlob = null;
+  originalFile = null; workingFile = null;
   duplicateCheckResult = null;
   clearDuplicateWarning();
+  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
+  r2UploadedForGeneration = -1;
+  workingFileGeneration++;
+
   document.getElementById('preview').src = '';
   document.getElementById('previewWrapper').classList.remove('show');
   document.getElementById('fileInput').value = '';
@@ -558,20 +569,14 @@ function removeFile() {
   document.getElementById('exifScanStatus').style.display = 'none';
   document.getElementById('manualCamera').value = '';
   document.getElementById('manualLens').value = '';
-  // Toggle now DEFAULTS to unchecked (keep EXIF) — only reset to that
-  // default, never force-check it.
   const toggle = document.getElementById('stripExifToggle');
   if (toggle) toggle.checked = false;
 
-  updateSummary(); updateSteps();
+  updateSummary(); updateSteps(); updateUploadStatusIndicator();
 }
 
 // ============================================================
-// Cropping (Cropper.js) — non-mandatory. A "Crop" button sits next
-// to "Remove" in the preview overlay; clicking it opens a modal.
-// Cropper always operates on ORIGINAL_FILE (full quality, uncompressed),
-// never on a previously-cropped result, so repeated crops never
-// compound quality loss — each crop starts fresh from the original.
+// Cropping (Cropper.js)
 // ============================================================
 let cropperInstance = null;
 
@@ -582,7 +587,7 @@ function openCropModal() {
   const objUrl = URL.createObjectURL(originalFile);
   img.src = objUrl;
   modal.classList.add('show');
-  document.body.style.overflow = 'hidden';
+  lockScroll();
 
   img.onload = () => {
     if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
@@ -592,35 +597,29 @@ function openCropModal() {
       autoCropArea: 1,
       background: false,
       responsive: true,
+      checkOrientation: true,
       zoomOnWheel: true,
       zoomOnTouch: true,
-      wheelZoomRatio: 0.08,      // fine-grained zoom steps for precise framing
+      wheelZoomRatio: 0.08,
       minCropBoxWidth: 40,
       minCropBoxHeight: 40,
       guides: true,
       center: true,
       highlight: true,
+      toggleDragModeOnDblclick: false,
     });
   };
 }
 
 function closeCropModal() {
   document.getElementById('cropModal').classList.remove('show');
-  document.body.style.overflow = '';
+  unlockScroll();
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
 }
 
-function cropRotate(deg) {
-  if (cropperInstance) cropperInstance.rotate(deg);
-}
-
-function cropZoom(delta) {
-  if (cropperInstance) cropperInstance.zoom(delta);
-}
-
-function cropReset() {
-  if (cropperInstance) cropperInstance.reset();
-}
+function cropRotate(deg) { if (cropperInstance) cropperInstance.rotate(deg); }
+function cropZoom(delta) { if (cropperInstance) cropperInstance.zoom(delta); }
+function cropReset() { if (cropperInstance) cropperInstance.reset(); }
 
 async function applyCrop() {
   if (!cropperInstance) return;
@@ -633,14 +632,9 @@ async function applyCrop() {
 
   canvas.toBlob(async (blob) => {
     if (!blob) { toast('error', 'Crop failed', 'Please try again'); return; }
-    // Preserve the original filename so downstream naming/EXIF-toggle
-    // messaging still reads naturally; the blob itself has no EXIF
-    // (canvas output never carries it) — that's fine, since the
-    // camera/lens values already captured in exifCameraModel/
-    // exifLensModel from the ORIGINAL file are unaffected and still
-    // get sent to save_image regardless of what workingFile becomes.
-    workingFile = new File([blob], originalFile.name, { type: 'image/webp' });
-    webpBlob = null; // force recompression at submit-time from the new crop
+
+    const croppedFile = new File([blob], originalFile.name, { type: 'image/webp' });
+    setWorkingFile(croppedFile); // bumps generation — any existing R2 upload is now stale
     duplicateCheckResult = null;
     clearDuplicateWarning();
 
@@ -651,13 +645,18 @@ async function applyCrop() {
 
     closeCropModal();
     toast('success', 'Crop applied', 'Your framing will be used on submit');
+    updateUploadStatusIndicator();
+
+    // If title+category were already filled (meaning an R2 upload
+    // already happened for a previous generation), this crop just
+    // invalidated it — immediately re-trigger so the new framing gets
+    // uploaded and the stale R2 object gets cleaned up.
+    maybeTriggerEarlyUpload();
   }, 'image/webp', 0.97);
 }
 
 // ============================================================
-// Duplicate detection — advisory only, never blocks submission.
-// Runs against the FINAL bytes right before upload (after crop +
-// compression), scoped to the user's own past images only.
+// Duplicate detection — advisory only.
 // ============================================================
 function clearDuplicateWarning() {
   const box = document.getElementById('duplicateWarning');
@@ -693,12 +692,137 @@ function showDuplicateWarning(result) {
   box.style.display = 'flex';
 }
 
+// ============================================================
+// Early upload trigger — fires as soon as title + >=1 category are
+// both filled. Compresses, checks quota pre-flight, duplicate-checks,
+// uploads to R2, and (if replacing a stale upload from before a crop)
+// best-effort deletes the previous R2 object.
+// ============================================================
+const WORKER_URL = 'https://img.photozonegraphy.com';
+
+function isTitleAndCategoryReady() {
+  return document.getElementById('title').value.trim().length > 0 && selectedCategories.size > 0;
+}
+
+function updateUploadStatusIndicator() {
+  const el = document.getElementById('uploadStatusIndicator');
+  if (!el) return;
+  if (isUploadingToR2) {
+    el.style.display = 'flex';
+    el.className = 'upload-status-indicator show';
+    el.innerHTML = `<div class="compress-dot"></div><span>Uploading photo in the background…</span>`;
+  } else if (r2ImageUrl && r2UploadedForGeneration === workingFileGeneration) {
+    el.style.display = 'flex';
+    el.className = 'upload-status-indicator show done';
+    el.innerHTML = `<span>✓</span><span>Photo uploaded — finish the details below</span>`;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+async function maybeTriggerEarlyUpload() {
+  if (!workingFile) return;
+  if (!isTitleAndCategoryReady()) return;
+  if (isUploadingToR2) return; // already in flight, will reconcile generation after
+  if (r2ImageUrl && r2UploadedForGeneration === workingFileGeneration) return; // already current
+
+  isUploadingToR2 = true;
+  updateUploadStatusIndicator();
+  const thisGeneration = workingFileGeneration;
+  const fileAtTriggerTime = workingFile;
+
+  pendingR2UploadPromise = (async () => {
+    try {
+      // Pre-flight quota check — avoids wasting an R2 write for a user
+      // who's already at their limit. Final authoritative check still
+      // happens in save_image.php at Submit.
+      const preflight = await fetch('check_can_upload').then(r => r.json()).catch(() => null);
+      if (preflight && preflight.success && preflight.can_upload === false) {
+        isUploadingToR2 = false;
+        updateUploadStatusIndicator();
+        openPaywallModal(preflight.reason);
+        return;
+      }
+
+      const stripExifToggle = document.getElementById('stripExifToggle');
+      const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
+
+      let sourceForCompression = fileAtTriggerTime;
+      if (shouldStripExif) {
+        try { sourceForCompression = await stripExifViaCanvas(fileAtTriggerTime); }
+        catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
+      }
+
+      const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes);
+
+      // Duplicate check against the bytes about to be uploaded.
+      const dupResult = await checkForDuplicate(blob);
+      let exactHash = null, phash = null;
+      if (dupResult) {
+        exactHash = dupResult.exact_hash || null;
+        phash = dupResult.phash || null;
+        if (dupResult.is_exact_duplicate || dupResult.is_similar) {
+          duplicateCheckResult = dupResult;
+          showDuplicateWarning(dupResult);
+        }
+      }
+
+      const title = document.getElementById('title').value.trim();
+      const firstCategory = [...selectedCategories][0];
+      const fileKey = buildFileKey(title, firstCategory);
+
+      const fd = new FormData();
+      fd.append('file', blob, fileKey.split('/').pop());
+      fd.append('type', 'gallery');
+      fd.append('key', fileKey);
+
+      const uploadRes = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
+      if (!uploadRes.ok) {
+        let detail = '';
+        try { detail = await uploadRes.text(); } catch (_) {}
+        throw new Error(`Worker ${uploadRes.status}: ${detail || uploadRes.statusText}`);
+      }
+      const uploadData = await uploadRes.json();
+      if (!uploadData.url) throw new Error('Worker returned no URL');
+
+      // Best-effort cleanup of the PREVIOUS R2 object, if this upload
+      // is replacing one from an earlier generation (i.e. the user
+      // cropped again after already triggering an upload).
+      const staleKey = r2FileKey;
+      const isReplacing = staleKey && r2UploadedForGeneration !== thisGeneration;
+
+      r2ImageUrl = uploadData.url;
+      r2FileKey = uploadData.key || fileKey;
+      r2ExactHash = exactHash;
+      r2Phash = phash;
+      r2UploadedForGeneration = thisGeneration;
+
+      if (isReplacing) {
+        fetch('delete_r2_object', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file_key: staleKey, csrf_token: document.getElementById('csrf_token').value }),
+        }).catch(e => console.warn('Stale R2 cleanup failed (non-fatal):', e));
+      }
+    } catch (err) {
+      console.warn('[PZ] Early upload failed:', err);
+      toast('error', 'Upload failed', 'Could not upload your photo — please check your connection and try again');
+    } finally {
+      isUploadingToR2 = false;
+      updateUploadStatusIndicator();
+    }
+  })();
+
+  await pendingR2UploadPromise;
+}
+
 document.getElementById('title').addEventListener('input', function () {
   const cc = document.getElementById('charCount');
   cc.textContent = this.value.length + ' / 100';
   cc.classList.toggle('warning', this.value.length > 100);
   updateSteps(); updateSummary(); updateAltPreview();
   scheduleDraftSave();
+  maybeTriggerEarlyUpload();
 });
 
 document.getElementById('altText').addEventListener('input', function () {
@@ -763,6 +887,7 @@ function toggleCat(cat) {
   renderCats(document.getElementById('catSearch').value);
   renderChips('catChips', selectedCategories, toggleCat);
   updateSteps(); updateSummary(); scheduleDraftSave();
+  maybeTriggerEarlyUpload();
 }
 function toggleTag(tag) {
   selectedTags.has(tag) ? selectedTags.delete(tag) : selectedTags.add(tag);
@@ -799,7 +924,6 @@ document.getElementById('tagSearch').addEventListener('input', function () {
   document.getElementById('tagClear').classList.toggle('show', this.value.length > 0); dTag(this.value);
 });
 
-
 function updateSummary() {
   document.getElementById('summaryFile').textContent = originalFile ? originalFile.name : '—';
   document.getElementById('summaryCats').textContent = selectedCategories.size ? selectedCategories.size + ' selected' : '—';
@@ -816,9 +940,7 @@ function hideProgress() { document.getElementById('progressWrap').classList.remo
 
 // ============================================================
 // Drafts — client-side only (localStorage). Max 3. Image data is
-// NOT persisted (can't safely serialize large blobs into localStorage
-// at scale) — only title/tags/categories/alt text are saved, and the
-// user is warned that closing the tab loses the selected photo.
+// NOT persisted — only title/tags/categories/alt text.
 // ============================================================
 const DRAFT_KEY = 'pzg_upload_drafts';
 const MAX_DRAFTS = 3;
@@ -829,7 +951,6 @@ function getDrafts() {
     return raw ? JSON.parse(raw) : [];
   } catch (e) { return []; }
 }
-
 function setDrafts(drafts) {
   try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); }
   catch (e) { console.warn('Could not save draft:', e); }
@@ -846,7 +967,6 @@ function scheduleDraftSave() {
 function saveCurrentDraft() {
   const title = document.getElementById('title').value.trim();
   const altText = document.getElementById('altText').value.trim();
-  // Don't create a draft out of a totally empty form.
   if (!title && !altText && selectedCategories.size === 0 && selectedTags.size === 0) return;
 
   let drafts = getDrafts();
@@ -889,7 +1009,7 @@ function loadDraft(id) {
   updateSteps(); updateSummary();
 
   if (d.hasImage) {
-    toast('error', 'Photo not restored', 'Drafts only save text — please re-select your photo: ' + (d.imageName || ''));
+    toast('error', 'Photo not restored', 'Drafts only save text — please re-select: ' + (d.imageName || 'your photo'));
   }
   closeDraftsModal();
 }
@@ -914,9 +1034,11 @@ function renderDraftBanner() {
 function openDraftsModal() {
   renderDraftsList();
   document.getElementById('draftsModal').classList.add('show');
+  lockScroll();
 }
 function closeDraftsModal() {
   document.getElementById('draftsModal').classList.remove('show');
+  unlockScroll();
 }
 function renderDraftsList() {
   const box = document.getElementById('draftsList');
@@ -939,9 +1061,6 @@ function renderDraftsList() {
   `).join('');
 }
 
-// Warn on tab close if there's unsaved work in progress (image selected
-// or any field filled) — matches the "closing this tab will remove the
-// draft" messaging since the image itself is never persisted.
 window.addEventListener('beforeunload', function (e) {
   const hasWork = !!originalFile || document.getElementById('title').value.trim().length > 0;
   if (hasWork) {
@@ -950,7 +1069,6 @@ window.addEventListener('beforeunload', function (e) {
   }
 });
 
-const WORKER_URL = 'https://img.photozonegraphy.com';
 const BTN_RESET_HTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Submit to PhotoZone Graphy`;
 
 function resetBtn() {
@@ -960,15 +1078,8 @@ function resetBtn() {
   hideProgress();
 }
 
-// ============ Photo of the Month Awards — state + helpers ============
-let PZ_MONTHLY = {
-    themes: [],
-    monthLabel: '',
-    monthKey: '',
-    usedThisMonth: 0,
-    limit: 3,
-    loaded: false,
-};
+// ============ Photo of the Month Awards ============
+let PZ_MONTHLY = { themes: [], monthLabel: '', monthKey: '', usedThisMonth: 0, limit: 3, loaded: false };
 
 function escapeHtml(s) {
     const d = document.createElement('div');
@@ -1048,12 +1159,9 @@ if (monthlyToggleEl) {
 
 fetchMonthlyThemes();
 
-// ============ upload() — compress at submit-time, then base upload + monthly awards ============
+// ============ upload() — Submit no longer uploads to R2; it was
+// already uploaded early. This just finalizes the database record. ============
 async function upload() {
-  if (!PZ_QUOTA.isPro && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit) {
-    openPaywallModal();
-    return;
-  }
   if (!workingFile) {
     toast('error', 'No image selected', 'Please choose a photo to upload'); return;
   }
@@ -1062,6 +1170,31 @@ async function upload() {
   if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
   if (!selectedTags.size) { toast('error', 'No tags selected', 'Select at least one tag'); return; }
 
+  const btn = document.getElementById('submitBtn');
+  const btnInner = document.getElementById('btnInner');
+  btn.disabled = true;
+  btnInner.innerHTML = '<div class="spinner"></div> Finalizing…';
+  setProgress(20, 'Finalizing your submission…');
+
+  // If title/category just became valid this instant and the early
+  // upload is still in flight (or hasn't started), wait for it rather
+  // than fail — this is the only place Submit still depends on an
+  // async image operation.
+  if (isUploadingToR2 && pendingR2UploadPromise) {
+    setProgress(35, 'Finishing photo upload…');
+    await pendingR2UploadPromise;
+  }
+  if (!r2ImageUrl || r2UploadedForGeneration !== workingFileGeneration) {
+    // Shouldn't normally happen (title+category being valid should have
+    // already triggered the upload) but guard anyway — trigger now and wait.
+    await maybeTriggerEarlyUpload();
+  }
+  if (!r2ImageUrl) {
+    toast('error', 'Upload incomplete', 'Your photo could not be uploaded — please try again');
+    resetBtn();
+    return;
+  }
+
   const monthlyToggle = document.getElementById('monthlyEnterToggle');
   const enteringMonthly = !!(monthlyToggle && monthlyToggle.checked);
   let monthlyThemeId = null;
@@ -1069,17 +1202,14 @@ async function upload() {
     const themeVal = document.getElementById('monthlyThemeSelect').value;
     if (!themeVal) {
       toast('error', 'Theme required', 'Choose a theme for the monthly awards, or turn off the toggle');
-      return;
+      resetBtn(); return;
     }
     if (PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit) {
       toast('error', 'Monthly limit reached', `You've already submitted ${PZ_MONTHLY.limit} photos this month`);
-      return;
+      resetBtn(); return;
     }
     monthlyThemeId = parseInt(themeVal, 10);
   }
-
-  const firstCategory = [...selectedCategories][0];
-  const fileKey = buildFileKey(title, firstCategory);
 
   const altInput = document.getElementById('altText').value.trim();
   const altText = (altInput || buildAltText(title)).substring(0, 1000);
@@ -1092,99 +1222,17 @@ async function upload() {
   const cameraLensWasAuto = exifDetectedAny && !!exifCameraModel && cameraModel === exifCameraModel;
   const metadataSource = (!altWasTyped && cameraLensWasAuto) ? 'auto' : 'manual';
 
-  // EXIF stripping: only when the user explicitly opted in. Default is
-  // OFF (keep metadata) — this reads the toggle's actual current state.
   const stripExifToggle = document.getElementById('stripExifToggle');
   const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
 
-  const btn = document.getElementById('submitBtn');
-  const btnInner = document.getElementById('btnInner');
-  btn.disabled = true;
-  btnInner.innerHTML = '<div class="spinner"></div> Preparing…';
-  setProgress(5, 'Finalizing your photo…');
-
-  // ---- Compression happens HERE, at submit-time, not on file select ----
-  let finalBlob;
-  try {
-    let sourceForCompression = workingFile;
-
-    // Only strip EXIF if the user opted in. Stripping happens on the
-    // working (possibly cropped) file, before the compression pass —
-    // canvas re-encoding at the compression step would already drop
-    // EXIF as a side effect, but we do this explicitly so the
-    // metadata_stripped flag we send is accurate even if compression's
-    // internal behavior ever changes.
-    if (shouldStripExif) {
-      try {
-        sourceForCompression = await stripExifViaCanvas(workingFile);
-      } catch (e) {
-        console.warn('EXIF strip failed, continuing with original bytes:', e);
-      }
-    }
-
-    finalBlob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes);
-    webpBlob = finalBlob;
-  } catch (err) {
-    console.warn('Compression failed:', err);
-    toast('error', 'Processing failed', 'Could not prepare your photo — please try again');
-    resetBtn();
-    return;
-  }
-
-  // ---- Duplicate check (advisory, non-blocking) ----
-  setProgress(15, 'Checking your gallery…');
-  const dupResult = await checkForDuplicate(finalBlob);
-  let exactHash = null, phash = null;
-  if (dupResult) {
-    exactHash = dupResult.exact_hash || null;
-    phash = dupResult.phash || null;
-    if (dupResult.is_exact_duplicate || dupResult.is_similar) {
-      duplicateCheckResult = dupResult;
-      showDuplicateWarning(dupResult);
-      // Non-blocking: continue the upload. The warning stays visible
-      // in the UI so the user sees it, but does not stop submission.
-    }
-  }
-
-  setProgress(30, 'Uploading to cloud storage…');
-  let uploadData;
-  try {
-    const fd = new FormData();
-    fd.append('file', finalBlob, fileKey.split('/').pop());
-    fd.append('type', 'gallery');
-    fd.append('key', fileKey);
-
-    const uploadRes = await fetch(WORKER_URL, {
-      method: 'POST',
-      body: fd,
-      mode: 'cors',
-    });
-
-    if (!uploadRes.ok) {
-      let detail = '';
-      try { detail = await uploadRes.text(); } catch (_) { }
-      throw new Error(`Worker ${uploadRes.status}: ${detail || uploadRes.statusText}`);
-    }
-
-    uploadData = await uploadRes.json();
-    if (!uploadData.url) throw new Error('Worker returned no URL');
-
-  } catch (err) {
-    const msg = err.message.includes('fetch')
-      ? 'Cannot reach upload server. Check your connection or try again.'
-      : err.message;
-    toast('error', 'Upload failed', msg);
-    console.error('[PZ upload] Worker fetch error:', err);
-    resetBtn(); return;
-  }
   setProgress(70, 'Saving to database…');
   try {
     const saveRes = await fetch('save_image', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        image_url: uploadData.url,
-        file_key: uploadData.key || fileKey,
+        image_url: r2ImageUrl,
+        file_key: r2FileKey,
         alt_text: altText,
         title,
         categories: [...selectedCategories],
@@ -1193,8 +1241,8 @@ async function upload() {
         lens_model: lensModel,
         metadata_source: metadataSource,
         strip_exif: shouldStripExif,
-        exact_hash: exactHash,
-        phash: phash,
+        exact_hash: r2ExactHash,
+        phash: r2Phash,
         monthly_theme_id: monthlyThemeId,
         csrf_token: document.getElementById('csrf_token').value,
       }),
@@ -1226,15 +1274,15 @@ async function upload() {
       }
 
       PZ_QUOTA.usedToday++;
+      PZ_QUOTA.usedThisWeek++;
       renderQuotaBar();
 
-      // Clear the draft this upload came from, if any.
       if (currentDraftId) { deleteDraft(currentDraftId); currentDraftId = null; }
 
       setTimeout(() => location.reload(), 1800);
-    } else if (result === 'DAILY_LIMIT_REACHED') {
+    } else if (result === 'DAILY_LIMIT_REACHED' || result === 'WEEKLY_LIMIT_REACHED') {
       resetBtn();
-      openPaywallModal();
+      openPaywallModal(result);
       return;
     } else {
       throw new Error(result || 'Unknown server error');
