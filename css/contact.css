@@ -1259,3 +1259,361 @@
   color: var(--ink-2);
   line-height: 1.55;
 }
+
+/* ==========================================================================
+   ADDITIONS for the rebuilt contact form — FULL REWRITE (v3).
+   Append this to the END of the existing contact.css on the CDN, replacing
+   any earlier version of this additions block if one is already appended.
+   Written against your real design tokens (--accent, --ink-3, --paper-2,
+   --paper-3, --rule, --rule-hi, --card-r, --fm, --sh, --warm, --ease).
+   ========================================================================== */
+
+/* ── Identity block (logged-in "submitting as" / switch identity) ── */
+.identity-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--card-r);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  transition: opacity .2s;
+}
+.identity-block.dim { opacity: .5; }
+.identity-as-label {
+  font-family: var(--fm);
+  font-size: .54rem;
+  font-weight: 300;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 3px;
+}
+.identity-as-name {
+  font-family: 'Mulish', sans-serif;
+  font-size: .94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.identity-as-email {
+  font-family: 'Mulish', sans-serif;
+  font-size: .8rem;
+  font-weight: 300;
+  color: var(--ink-3);
+}
+.identity-switch-btn {
+  background: none;
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-family: var(--fm);
+  font-size: .62rem;
+  font-weight: 400;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 9px 15px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .2s;
+}
+.identity-switch-btn:hover {
+  background: var(--accent-pale);
+  border-color: var(--accent-border-hi);
+}
+.identity-alt-fields { margin-bottom: 16px; }
+
+/* ── Shared select styling (topic, subtopic, phone code) ──
+   contact.css styles text inputs/textareas but not <select>, so every
+   dropdown in the form gets one consistent treatment here: same height,
+   same font size as inputs, no clipped text, custom arrow, generous
+   right-padding so the arrow never overlaps long option text. */
+.f-group select,
+.phone-row select {
+  width: 100%;
+  background-color: #faf7f2;
+  border: 1px solid var(--rule-hi);
+  border-radius: 2px;
+  padding: 11px 34px 11px 14px;
+  font-family: 'Mulish', sans-serif;
+  font-size: .9rem;
+  font-weight: 300;
+  color: var(--ink);
+  line-height: 1.4;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 10px 6px;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+  text-overflow: ellipsis;
+  min-height: 42px;
+}
+.f-group select:focus,
+.phone-row select:focus {
+  outline: none;
+  border-color: var(--accent-border-hi);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+.f-group select::-ms-expand { display: none; }
+
+/* ── Phone row: country-code select + number input ──
+   Code select gets a comfortable fixed width sized for the longest label
+   in the list ("US/CA +1", "NP +977"); number input takes the rest. */
+.phone-row {
+  display: flex;
+  gap: 10px;
+}
+.phone-row select {
+  flex: 0 0 168px;
+  width: 168px;
+}
+.phone-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@keyframes pzgFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+#subtopicWrap { animation: pzgFadeIn .18s var(--ease, ease); }
+
+/* ==========================================================================
+   Compact page header — replaces the old full-height decorative .hero.
+   The form is the first thing visible on load; this is a slim intro strip.
+   ========================================================================== */
+.page-head {
+  position: relative;
+  z-index: 1;
+  padding-top: var(--nav-h);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.page-head-inner {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 36px 56px 32px;
+}
+.page-head-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fm);
+  font-size: .56rem;
+  font-weight: 300;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: var(--warm);
+  margin-bottom: 10px;
+}
+.page-head-eyebrow-dash {
+  width: 18px;
+  height: 1px;
+  background: var(--warm);
+  flex-shrink: 0;
+}
+.page-head-h1 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.05;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.page-head-h1 em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--accent);
+}
+.page-head-sub {
+  font-family: 'Mulish', sans-serif;
+  font-size: .92rem;
+  font-weight: 300;
+  font-style: italic;
+  color: var(--ink-3);
+  max-width: 540px;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Main section background — the hero's background image now lives here as
+   the primary background for the form+FAQ area (was previously a very
+   faint .sec-bg treatment; this makes it the actual visible background,
+   same opacity approach the site already uses elsewhere for readability).
+   ========================================================================== */
+.main-sec {
+  position: relative;
+  z-index: 1;
+  border-top: 1px solid var(--rule);
+  overflow: hidden;
+}
+.main-sec .sec-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  opacity: .16;
+  filter: sepia(.15) brightness(1.03) contrast(1.04);
+}
+.main-sec .sec-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom,
+      var(--paper) 0%,
+      rgba(244, 239, 230, .35) 10%,
+      rgba(244, 239, 230, .35) 90%,
+      var(--paper) 100%);
+}
+
+/* ==========================================================================
+   Bigger, better-fitted cards — form panel and FAQ panel get more
+   breathing room and align to a common min-height on wide screens so
+   the two-column layout feels intentional rather than mismatched.
+   ========================================================================== */
+@media (min-width: 841px) {
+  .content-grid { align-items: stretch; }
+  .form-panel, .faq-panel { display: flex; flex-direction: column; }
+  .form-body, .faq-body { flex: 1; }
+}
+.form-body { padding: 26px 32px 30px; }
+.faq-body { padding: 6px 32px 24px; }
+.panel-head { padding: 30px 32px 22px; }
+
+/* ==========================================================================
+   Quick-help inline hint — shown once a topic is picked. Bigger, more
+   readable, with a Read More toggle that expands the same box (grows
+   taller) instead of truncating with no way to see the rest.
+   ========================================================================== */
+.quick-help {
+  background: var(--accent-pale);
+  border: 1px solid var(--accent-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 3px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+.quick-help-label {
+  display: block;
+  font-family: var(--fm);
+  font-size: .56rem;
+  font-weight: 300;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 7px;
+}
+.quick-help-text {
+  font-family: 'Mulish', sans-serif;
+  font-size: .88rem;
+  font-weight: 300;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.quick-help-more {
+  display: inline-block;
+  margin-top: 9px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--fm);
+  font-size: .68rem;
+  font-weight: 400;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  cursor: pointer;
+  border-bottom: 1px solid var(--accent-border);
+  transition: border-color .2s, color .2s;
+}
+.quick-help-more:hover {
+  color: #16304a;
+  border-color: var(--accent-border-hi);
+}
+
+/* ==========================================================================
+   FAQ search bar — client-side fuzzy search across the full FAQ dataset.
+   ========================================================================== */
+.faq-search-wrap {
+  position: relative;
+  margin: 0 32px 14px;
+}
+.faq-search-ic {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.faq-search-input {
+  width: 100%;
+  background: #faf7f2;
+  border: 1px solid var(--rule-hi);
+  border-radius: 3px;
+  padding: 11px 14px 11px 38px;
+  font-family: 'Mulish', sans-serif;
+  font-size: .88rem;
+  font-weight: 300;
+  color: var(--ink);
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.faq-search-input::placeholder {
+  color: rgba(110, 100, 84, .45);
+  font-style: italic;
+}
+.faq-search-input:focus {
+  outline: none;
+  border-color: var(--accent-border-hi);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+.faq-search-results {
+  padding: 4px 32px 18px;
+}
+.faq-search-results .faq-item:first-child { border-top: none; }
+.faq-search-results .faq-empty {
+  font-family: 'Mulish', sans-serif;
+  font-size: .84rem;
+  font-style: italic;
+  color: var(--ink-3);
+  padding: 10px 0 4px;
+}
+
+/* ==========================================================================
+   Mobile pass
+   ========================================================================== */
+@media (max-width: 860px) {
+  .page-head-inner { padding: 28px 24px 24px; }
+  .form-body { padding: 20px 22px 24px; }
+  .faq-body { padding: 4px 22px 20px; }
+  .panel-head { padding: 22px 22px 16px; }
+  .faq-search-wrap { margin: 0 22px 12px; }
+  .faq-search-results { padding: 4px 22px 16px; }
+}
+
+@media (max-width: 480px) {
+  .page-head-inner { padding: 22px 20px 20px; }
+  .page-head-h1 { font-size: clamp(1.5rem, 7vw, 1.9rem); }
+  .form-body { padding: 16px 18px 20px; }
+  .faq-body { padding: 4px 18px 16px; }
+  .panel-head { padding: 18px 18px 14px; }
+  .faq-search-wrap { margin: 0 18px 10px; }
+  .faq-search-results { padding: 4px 18px 14px; }
+}
+
+@media (max-width: 440px) {
+  .identity-block { flex-direction: column; align-items: flex-start; }
+  .identity-switch-btn { width: 100%; text-align: center; }
+  .phone-row { flex-direction: column; gap: 8px; }
+  .phone-row select { flex-basis: auto; width: 100%; }
+  .quick-help { padding: 13px 14px; }
+}
