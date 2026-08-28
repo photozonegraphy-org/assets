@@ -345,6 +345,44 @@
       return;
     }
 
+    const saveRelBtn = e.target.closest('.related-answer-save-btn');
+    if (saveRelBtn) {
+      const topicId = saveRelBtn.dataset.topicId;
+      const ta = document.querySelector(`.related-answer-ta[data-topic-id="${topicId}"]`);
+      saveRelBtn.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'set_topic_related_answer');
+        fd.append('id', topicId);
+        fd.append('related_answer_override', ta ? ta.value : '');
+        const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
+        const j = await r.json();
+        if (j.ok) {
+          showToast('Related answer saved.', 'ok');
+          setTimeout(() => location.reload(), 700);
+        } else {
+          showToast(j.msg || 'Failed to save.', 'err');
+        }
+      } catch (_) { showToast('Network error.', 'err'); }
+      finally { saveRelBtn.disabled = false; }
+      return;
+    }
+
+    const clearRelBtn = e.target.closest('.related-answer-clear-btn');
+    if (clearRelBtn) {
+      if (!confirm('Clear the custom override and go back to the auto-matched answer for this topic?')) return;
+      const topicId = clearRelBtn.dataset.topicId;
+      const fd = new FormData();
+      fd.append('action', 'set_topic_related_answer');
+      fd.append('id', topicId);
+      fd.append('related_answer_override', '');
+      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
+      const j = await r.json();
+      if (j.ok) { showToast('Override cleared.', 'ok'); setTimeout(() => location.reload(), 700); }
+      else showToast('Failed to clear override.', 'err');
+      return;
+    }
+
     const addSubBtn = e.target.closest('.add-subtopic-btn');
     if (addSubBtn) {
       openSubtopicModal({ topic_id: addSubBtn.dataset.topicId, topic_name: addSubBtn.dataset.topicName });
