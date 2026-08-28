@@ -119,23 +119,23 @@ let exifDetectedAny = false;
 // Duplicate-check result for whatever is CURRENTLY uploaded to R2.
 let duplicateCheckResult = null;
 
-// ---- Early-upload state machine ----
-// The image is uploaded to R2 as soon as title + at least one category
-// are both filled in — not at final Submit. This is tracked against a
-// "generation" counter: every time workingFile changes (new file, or a
-// crop applied), the generation increments. An R2 upload is only valid
-// for the generation it was made for; if the user crops again after an
-// upload already fired, the generation mismatch triggers a fresh
-// compress+upload that REPLACES the stored R2 key (and best-effort
-// deletes the old one so orphans don't pile up).
-let workingFileGeneration = 0;
-let r2UploadedForGeneration = -1; // generation the CURRENT r2ImageUrl/r2FileKey belong to
+// ---- Early-upload state ----
+// The image uploads to R2 once, as soon as the title has any text.
+// CROPPING IS ONLY AVAILABLE WHILE THE TITLE IS EMPTY — the moment the
+// user types anything into the title, the crop button disappears and
+// the image (as it currently is) becomes final. This means crop and
+// the R2 upload can never race: by the time an upload is possible,
+// cropping has already been locked out. There is deliberately no
+// "re-upload after a later crop" path — that scenario cannot occur
+// under this rule, so no generation-tracking or stale-object cleanup
+// is needed.
 let r2ImageUrl = null;
 let r2FileKey = null;
 let r2ExactHash = null;
 let r2Phash = null;
 let isUploadingToR2 = false;
-let pendingR2UploadPromise = null; // Submit awaits this if a trigger just fired
+let hasUploadedToR2 = false; // true once the one-time upload has happened for this image
+let pendingR2UploadPromise = null;
 
 function slugify(str) {
   return str
@@ -186,7 +186,7 @@ function updateAltPreview() {
 const MAX_DIMENSION = 4000;
 
 // ============================================================
-// Quota — now daily AND weekly, unlimited tier = Verified OR Pro
+// Quota — daily AND weekly, unlimited tier = Verified OR Pro
 // ============================================================
 let PZ_QUOTA = { isUnlimited: false, dailyLimit: 10, weeklyLimit: 26, usedToday: 0, usedThisWeek: 0, compressTargetBytes: 1 * 1024 * 1024 };
 
@@ -417,9 +417,7 @@ async function readExifData(file) {
 }
 
 // ============================================================
-// Modals — single shared open/close helpers so z-index & body-scroll
-// locking behave consistently across paywall / crop / drafts modals
-// instead of each modal managing overflow/z-index ad hoc.
+// Modals — shared open/close helpers for consistent scroll locking.
 // ============================================================
 let openModalCount = 0;
 function lockScroll() {
@@ -512,6 +510,28 @@ document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) pr
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 
+// Sets the preview <img> safely: waits for the image to actually load
+// before revoking its object URL, and never revokes a URL that's
+// still the live .src. This is the fix for the preview-card collapse
+// bug — the old code revoked the URL synchronously right after
+// assignment, racing the browser's async image decode and sometimes
+// leaving <img> with no renderable image, which collapsed the
+// wrapper's height to near-zero since #preview has no fixed height
+// of its own (only max-height + object-fit).
+function setPreviewImage(file) {
+  const imgEl = document.getElementById('preview');
+  const objUrl = URL.createObjectURL(file);
+  imgEl.onload = () => {
+    URL.revokeObjectURL(objUrl);
+    imgEl.onload = null;
+  };
+  imgEl.onerror = () => {
+    URL.revokeObjectURL(objUrl);
+    imgEl.onerror = null;
+  };
+  imgEl.src = objUrl;
+}
+
 async function processFile(f) {
   if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) {
     toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return;
@@ -519,13 +539,14 @@ async function processFile(f) {
   if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is 30 MB'); return; }
 
   originalFile = f;
-  setWorkingFile(f);
+  workingFile = f;
+  hasUploadedToR2 = false;
+  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
 
-  const objUrl = URL.createObjectURL(f);
-  document.getElementById('preview').src = objUrl;
+  setPreviewImage(f);
   document.getElementById('previewWrapper').classList.add('show');
   dropZone.style.display = 'none';
-  updateSummary(); updateSteps();
+  updateSummary(); updateSteps(); updateCropButtonVisibility();
 
   const statusEl = document.getElementById('compressStatus');
   const textEl = document.getElementById('compressText');
@@ -534,18 +555,7 @@ async function processFile(f) {
   document.getElementById('fileMeta').textContent = f.name;
 
   await readExifData(f);
-
-  URL.revokeObjectURL(objUrl);
   updateSteps();
-  maybeTriggerEarlyUpload();
-}
-
-// Call this any time workingFile changes (new file, or crop applied).
-// Bumps the generation so the early-upload trigger knows any existing
-// R2 upload is now stale.
-function setWorkingFile(file) {
-  workingFile = file;
-  workingFileGeneration++;
 }
 
 function removeFile() {
@@ -553,8 +563,7 @@ function removeFile() {
   duplicateCheckResult = null;
   clearDuplicateWarning();
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
-  r2UploadedForGeneration = -1;
-  workingFileGeneration++;
+  hasUploadedToR2 = false;
 
   document.getElementById('preview').src = '';
   document.getElementById('previewWrapper').classList.remove('show');
@@ -572,16 +581,32 @@ function removeFile() {
   const toggle = document.getElementById('stripExifToggle');
   if (toggle) toggle.checked = false;
 
-  updateSummary(); updateSteps(); updateUploadStatusIndicator();
+  updateSummary(); updateSteps(); updateCropButtonVisibility(); updateUploadStatusIndicator();
 }
 
 // ============================================================
-// Cropping (Cropper.js)
+// Crop button visibility — ONLY shown while title is empty. This is
+// the whole guard: once the user types a title, cropping locks; if
+// they clear the title back to empty, it unlocks again. Called from
+// the title input handler and whenever the image itself changes.
+// ============================================================
+function updateCropButtonVisibility() {
+  const btn = document.getElementById('cropTriggerBtn');
+  if (!btn) return;
+  const titleEmpty = document.getElementById('title').value.trim().length === 0;
+  btn.style.display = (workingFile && titleEmpty) ? 'inline-flex' : 'none';
+}
+
+// ============================================================
+// Cropping (Cropper.js) — only reachable while title is empty (button
+// is hidden otherwise, and this function itself guards too in case
+// it's ever invoked programmatically).
 // ============================================================
 let cropperInstance = null;
 
 function openCropModal() {
   if (!originalFile) return;
+  if (document.getElementById('title').value.trim().length > 0) return; // locked
   const modal = document.getElementById('cropModal');
   const img = document.getElementById('cropperImage');
   const objUrl = URL.createObjectURL(originalFile);
@@ -633,25 +658,19 @@ async function applyCrop() {
   canvas.toBlob(async (blob) => {
     if (!blob) { toast('error', 'Crop failed', 'Please try again'); return; }
 
-    const croppedFile = new File([blob], originalFile.name, { type: 'image/webp' });
-    setWorkingFile(croppedFile); // bumps generation — any existing R2 upload is now stale
+    workingFile = new File([blob], originalFile.name, { type: 'image/webp' });
     duplicateCheckResult = null;
     clearDuplicateWarning();
 
-    const objUrl = URL.createObjectURL(workingFile);
-    document.getElementById('preview').src = objUrl;
+    // Uses the same load-then-revoke helper as the initial preview —
+    // this is what fixes the "card gets tiny after Apply Crop" bug,
+    // since the previous version revoked the object URL before the
+    // browser had necessarily finished decoding/painting it.
+    setPreviewImage(workingFile);
     document.getElementById('fileMeta').textContent = originalFile.name + ' (cropped)';
-    URL.revokeObjectURL(objUrl);
 
     closeCropModal();
     toast('success', 'Crop applied', 'Your framing will be used on submit');
-    updateUploadStatusIndicator();
-
-    // If title+category were already filled (meaning an R2 upload
-    // already happened for a previous generation), this crop just
-    // invalidated it — immediately re-trigger so the new framing gets
-    // uploaded and the stale R2 object gets cleaned up.
-    maybeTriggerEarlyUpload();
   }, 'image/webp', 0.97);
 }
 
@@ -693,16 +712,13 @@ function showDuplicateWarning(result) {
 }
 
 // ============================================================
-// Early upload trigger — fires as soon as title + >=1 category are
-// both filled. Compresses, checks quota pre-flight, duplicate-checks,
-// uploads to R2, and (if replacing a stale upload from before a crop)
-// best-effort deletes the previous R2 object.
+// One-time early upload trigger — fires the FIRST time the title
+// becomes non-empty (cropping is locked from this point on, so the
+// image is now final). Never fires again for this image, and never
+// needs to replace/re-upload, since nothing can change the image
+// after this point.
 // ============================================================
 const WORKER_URL = 'https://img.photozonegraphy.com';
-
-function isTitleAndCategoryReady() {
-  return document.getElementById('title').value.trim().length > 0 && selectedCategories.size > 0;
-}
 
 function updateUploadStatusIndicator() {
   const el = document.getElementById('uploadStatusIndicator');
@@ -711,7 +727,7 @@ function updateUploadStatusIndicator() {
     el.style.display = 'flex';
     el.className = 'upload-status-indicator show';
     el.innerHTML = `<div class="compress-dot"></div><span>Uploading photo in the background…</span>`;
-  } else if (r2ImageUrl && r2UploadedForGeneration === workingFileGeneration) {
+  } else if (hasUploadedToR2 && r2ImageUrl) {
     el.style.display = 'flex';
     el.className = 'upload-status-indicator show done';
     el.innerHTML = `<span>✓</span><span>Photo uploaded — finish the details below</span>`;
@@ -722,20 +738,15 @@ function updateUploadStatusIndicator() {
 
 async function maybeTriggerEarlyUpload() {
   if (!workingFile) return;
-  if (!isTitleAndCategoryReady()) return;
-  if (isUploadingToR2) return; // already in flight, will reconcile generation after
-  if (r2ImageUrl && r2UploadedForGeneration === workingFileGeneration) return; // already current
+  if (document.getElementById('title').value.trim().length === 0) return;
+  if (hasUploadedToR2 || isUploadingToR2) return; // one-time only
 
   isUploadingToR2 = true;
   updateUploadStatusIndicator();
-  const thisGeneration = workingFileGeneration;
-  const fileAtTriggerTime = workingFile;
+  const fileToUpload = workingFile; // final at this point — title being non-empty means crop is already locked
 
   pendingR2UploadPromise = (async () => {
     try {
-      // Pre-flight quota check — avoids wasting an R2 write for a user
-      // who's already at their limit. Final authoritative check still
-      // happens in save_image.php at Submit.
       const preflight = await fetch('check_can_upload').then(r => r.json()).catch(() => null);
       if (preflight && preflight.success && preflight.can_upload === false) {
         isUploadingToR2 = false;
@@ -747,15 +758,14 @@ async function maybeTriggerEarlyUpload() {
       const stripExifToggle = document.getElementById('stripExifToggle');
       const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
 
-      let sourceForCompression = fileAtTriggerTime;
+      let sourceForCompression = fileToUpload;
       if (shouldStripExif) {
-        try { sourceForCompression = await stripExifViaCanvas(fileAtTriggerTime); }
+        try { sourceForCompression = await stripExifViaCanvas(fileToUpload); }
         catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
       }
 
       const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes);
 
-      // Duplicate check against the bytes about to be uploaded.
       const dupResult = await checkForDuplicate(blob);
       let exactHash = null, phash = null;
       if (dupResult) {
@@ -768,7 +778,7 @@ async function maybeTriggerEarlyUpload() {
       }
 
       const title = document.getElementById('title').value.trim();
-      const firstCategory = [...selectedCategories][0];
+      const firstCategory = [...selectedCategories][0] || '';
       const fileKey = buildFileKey(title, firstCategory);
 
       const fd = new FormData();
@@ -785,25 +795,11 @@ async function maybeTriggerEarlyUpload() {
       const uploadData = await uploadRes.json();
       if (!uploadData.url) throw new Error('Worker returned no URL');
 
-      // Best-effort cleanup of the PREVIOUS R2 object, if this upload
-      // is replacing one from an earlier generation (i.e. the user
-      // cropped again after already triggering an upload).
-      const staleKey = r2FileKey;
-      const isReplacing = staleKey && r2UploadedForGeneration !== thisGeneration;
-
       r2ImageUrl = uploadData.url;
       r2FileKey = uploadData.key || fileKey;
       r2ExactHash = exactHash;
       r2Phash = phash;
-      r2UploadedForGeneration = thisGeneration;
-
-      if (isReplacing) {
-        fetch('delete_r2_object', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ file_key: staleKey, csrf_token: document.getElementById('csrf_token').value }),
-        }).catch(e => console.warn('Stale R2 cleanup failed (non-fatal):', e));
-      }
+      hasUploadedToR2 = true;
     } catch (err) {
       console.warn('[PZ] Early upload failed:', err);
       toast('error', 'Upload failed', 'Could not upload your photo — please check your connection and try again');
@@ -822,6 +818,7 @@ document.getElementById('title').addEventListener('input', function () {
   cc.classList.toggle('warning', this.value.length > 100);
   updateSteps(); updateSummary(); updateAltPreview();
   scheduleDraftSave();
+  updateCropButtonVisibility();
   maybeTriggerEarlyUpload();
 });
 
@@ -887,7 +884,6 @@ function toggleCat(cat) {
   renderCats(document.getElementById('catSearch').value);
   renderChips('catChips', selectedCategories, toggleCat);
   updateSteps(); updateSummary(); scheduleDraftSave();
-  maybeTriggerEarlyUpload();
 }
 function toggleTag(tag) {
   selectedTags.has(tag) ? selectedTags.delete(tag) : selectedTags.add(tag);
@@ -939,8 +935,7 @@ function setProgress(pct, label) {
 function hideProgress() { document.getElementById('progressWrap').classList.remove('show'); }
 
 // ============================================================
-// Drafts — client-side only (localStorage). Max 3. Image data is
-// NOT persisted — only title/tags/categories/alt text.
+// Drafts — client-side only (localStorage). Max 3.
 // ============================================================
 const DRAFT_KEY = 'pzg_upload_drafts';
 const MAX_DRAFTS = 3;
@@ -1160,7 +1155,7 @@ if (monthlyToggleEl) {
 fetchMonthlyThemes();
 
 // ============ upload() — Submit no longer uploads to R2; it was
-// already uploaded early. This just finalizes the database record. ============
+// already uploaded once the title was first typed. ============
 async function upload() {
   if (!workingFile) {
     toast('error', 'No image selected', 'Please choose a photo to upload'); return;
@@ -1176,17 +1171,13 @@ async function upload() {
   btnInner.innerHTML = '<div class="spinner"></div> Finalizing…';
   setProgress(20, 'Finalizing your submission…');
 
-  // If title/category just became valid this instant and the early
-  // upload is still in flight (or hasn't started), wait for it rather
-  // than fail — this is the only place Submit still depends on an
-  // async image operation.
   if (isUploadingToR2 && pendingR2UploadPromise) {
     setProgress(35, 'Finishing photo upload…');
     await pendingR2UploadPromise;
   }
-  if (!r2ImageUrl || r2UploadedForGeneration !== workingFileGeneration) {
-    // Shouldn't normally happen (title+category being valid should have
-    // already triggered the upload) but guard anyway — trigger now and wait.
+  if (!r2ImageUrl) {
+    // Shouldn't normally happen (typing the title already triggers the
+    // upload) but guard anyway — trigger now and wait.
     await maybeTriggerEarlyUpload();
   }
   if (!r2ImageUrl) {
