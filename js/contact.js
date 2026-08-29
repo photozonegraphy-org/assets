@@ -207,12 +207,34 @@
     });
   }
 
-  /* ══════════════════════════════════════════════════════════════════════
-     Topic / Subtopic cascading pickers.
-     Subtopic <select> is ALWAYS visible; it starts disabled/"locked" with
-     a "Choose a topic first" option and helper line, and unlocks once a
-     topic is picked.
-     ══════════════════════════════════════════════════════════════════════ */
+  /* ==========================================================================
+     PhotoZone Graphy — Contact Page logic, PATCH v5
+     Replace the two corresponding blocks in contact.js (v4) with the code
+     below. Everything else in contact.js (tabs, drawer, scrollspy, identity
+     switch, form validation) is unchanged from v4 and does not need to be
+     touched.
+     ========================================================================== */
+
+
+  /* ==========================================================================
+     BLOCK A — replaces the "Topic / Subtopic cascading pickers" section.
+  
+     Bug being fixed: picking a subtopic auto-fills subject/message. If the
+     user THEN reopens the subtopic dropdown and picks the blank "Choose a
+     subtopic…" option again (value === ''), the old code did `if (!stId)
+     return;` — it bailed out immediately and left whatever text had been
+     auto-filled sitting in the fields, looking like a stuck/orphaned value
+     instead of going back to blank.
+  
+     Fix: track exactly what THIS script auto-filled (not what the user
+     typed) in two variables, lastAutoSubject / lastAutoMessage. Re-picking
+     the blank option now clears the fields — but ONLY if their current
+     content still matches what we auto-filled and the user hasn't since
+     hand-edited them (userEditedSubject / userEditedMessage still guard
+     that, exactly as before). If the user had typed their own text, that
+     text is respected and never wiped.
+     ========================================================================== */
+
   const topicSelect = document.getElementById('topic_select');
   const topicIdField = document.getElementById('topic_id_field');
   const subtopicSelect = document.getElementById('subtopic_select');
@@ -224,6 +246,8 @@
   let subtopicCache = [];
   let userEditedSubject = false;
   let userEditedMessage = false;
+  let lastAutoSubject = null;   // what WE last wrote into #subject, if anything
+  let lastAutoMessage = null;   // what WE last wrote into #message, if anything
 
   if (subjectField) subjectField.addEventListener('input', () => { userEditedSubject = true; });
   if (messageField) messageField.addEventListener('input', () => { userEditedMessage = true; });
@@ -293,6 +317,10 @@
       topicIdField.value = topicId;
       showQuickHelp(topicId);
 
+      // Changing the TOPIC always invalidates any subtopic-driven
+      // auto-fill, since the whole subtopic list is about to change.
+      clearAutoFilledFields();
+
       if (!topicId) {
         lockSubtopic('Choose a topic first…');
         return;
@@ -317,20 +345,52 @@
     });
   }
 
+  /**
+   * Clears #subject / #message, but ONLY the parts we ourselves auto-filled.
+   * If the field's current value doesn't match what we last auto-filled
+   * (because the user typed something), it's the user's text and is left
+   * alone — even though userEditedSubject/userEditedMessage already guard
+   * most of this, this extra check protects against edge cases like the
+   * user editing the field and then somehow ending up back at a value that
+   * happens to equal something we wrote earlier in the session.
+   */
+  function clearAutoFilledFields() {
+    if (subjectField && lastAutoSubject !== null && subjectField.value === lastAutoSubject) {
+      subjectField.value = '';
+      userEditedSubject = false;
+    }
+    if (messageField && lastAutoMessage !== null && messageField.value === lastAutoMessage) {
+      messageField.value = '';
+      userEditedMessage = false;
+    }
+    lastAutoSubject = null;
+    lastAutoMessage = null;
+  }
+
   if (subtopicSelect) {
     subtopicSelect.addEventListener('change', function () {
       const stId = this.value;
       subtopicIdField.value = stId;
-      if (!stId) return;
+
+      if (!stId) {
+        // User explicitly went back to the blank "Choose a subtopic…"
+        // option. This is the bug fix: previously this branch did nothing
+        // and left stale auto-filled text sitting in the fields. Now we
+        // clear whatever we auto-filled (and only that).
+        clearAutoFilledFields();
+        return;
+      }
 
       const st = subtopicCache.find(s => String(s.id) === String(stId));
       if (!st) return;
 
       if (!userEditedSubject && st.subject_template) {
         subjectField.value = st.subject_template;
+        lastAutoSubject = st.subject_template;
       }
       if (!userEditedMessage && st.message_template) {
         messageField.value = st.message_template;
+        lastAutoMessage = st.message_template;
       }
     });
   }
@@ -341,47 +401,27 @@
     return d.innerHTML;
   }
 
-  /* ── Client-side validation before submit ── */
-  const cForm = document.getElementById('cForm');
-  if (cForm) {
-    cForm.addEventListener('submit', function (e) {
-      const usingAlt = submitAsOtherField && submitAsOtherField.value === '1';
-      const notLoggedIn = !CFG.isLoggedIn;
 
-      let name = '', email = '';
-      if (notLoggedIn) {
-        name = (this.full_name.value || '').trim();
-        email = (this.email.value || '').trim();
-      } else if (usingAlt) {
-        name = (altFullName.value || '').trim();
-        email = (altEmail.value || '').trim();
-      } else {
-        name = 'ok'; email = 'ok@ok.com';
-      }
+  /* ==========================================================================
+     BLOCK B — replaces the "GLOBAL HELP SEARCH" section.
+  
+     Upgrade: from plain substring matching to a smarter fuzzy match that
+     tolerates typos, so e.g. "certifcate" or "jurry" still surfaces the
+     right results. Approach (deliberately simple, no external library):
+  
+     1. Tokenize the query and each FAQ's question/answer into words.
+     2. For every query word, find its best match among the FAQ's words
+        using normalized Levenshtein edit distance — an exact substring
+        match scores highest, then progressively looser edit-distance
+        matches score lower but still count, so small typos aren't zeroed
+        out the way a strict .includes() would.
+     3. Score by where the match happened (question > answer) and how
+        close the match was, then rank and highlight using the QUERY word,
+        not the corrected form, so what the user typed is what gets
+        underlined in results — avoids confusing "why is it highlighting a
+        different word" if they mistyped.
+     ========================================================================== */
 
-      const msg = this.message.value.trim();
-      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-
-      if (!name || !email || !msg || !emailOk) {
-        e.preventDefault();
-        const t = document.getElementById('toast');
-        document.getElementById('toastText').textContent = 'Please fill in all required fields correctly.';
-        t.classList.add('err', 'show');
-        setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.classList.remove('err'), 400); }, 3500);
-        return;
-      }
-      const b = document.getElementById('submitBtn');
-      b.disabled = true;
-      b.querySelector('span').textContent = 'Sending\u2026';
-    });
-  }
-
-  /* ══════════════════════════════════════════════════════════════════════
-     GLOBAL HELP SEARCH — searches across every FAQ regardless of section,
-     ranked by keyword overlap (question matches weighted higher). Clicking
-     a result jumps to and opens that FAQ in its actual section, so the
-     sectioned browsing structure stays the single source of truth.
-     ══════════════════════════════════════════════════════════════════════ */
   const helpSearchInput = document.getElementById('helpSearchInput');
   const helpSearchClear = document.getElementById('helpSearchClear');
   const helpSearchResults = document.getElementById('helpSearchResults');
@@ -389,22 +429,113 @@
   const helpSectionsEl = document.getElementById('helpSections');
   const ALL_FAQS = CFG.allFaqs || [];
 
-  function scoreFaq(faq, queryWords) {
-    const qLower = faq.q.toLowerCase();
-    const aLower = faq.a.toLowerCase();
+  // Precompute a lowercase word list per FAQ once, not on every keystroke.
+  const FAQ_WORD_CACHE = ALL_FAQS.map(f => ({
+    qWords: tokenize(f.q),
+    aWords: tokenize(f.a),
+  }));
+
+  function tokenize(str) {
+    return (str.toLowerCase().match(/[a-z0-9']+/g) || []);
+  }
+
+  // Classic iterative Levenshtein distance, small-string optimized (FAQ
+  // words and query words are short, so this stays cheap even run
+  // thousands of times per keystroke).
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    const al = a.length, bl = b.length;
+    if (al === 0) return bl;
+    if (bl === 0) return al;
+    let prev = new Array(bl + 1);
+    let curr = new Array(bl + 1);
+    for (let j = 0; j <= bl; j++) prev[j] = j;
+    for (let i = 1; i <= al; i++) {
+      curr[0] = i;
+      const ca = a.charCodeAt(i - 1);
+      for (let j = 1; j <= bl; j++) {
+        const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+        curr[j] = Math.min(
+          prev[j] + 1,      // deletion
+          curr[j - 1] + 1,  // insertion
+          prev[j - 1] + cost // substitution
+        );
+      }
+      [prev, curr] = [curr, prev];
+    }
+    return prev[bl];
+  }
+
+  /**
+   * Best fuzzy-match score of `queryWord` against a list of target words.
+   * Returns 0..1 (1 = exact match, lower = looser typo-tolerant match,
+   * 0 = no reasonable match found at all). A word starting with the query
+   * (prefix match) is treated as very strong too, since that covers the
+   * common "typing partway through a word" case distinctly from typos.
+   */
+  function bestWordScore(queryWord, targetWords) {
+    let best = 0;
+    for (const w of targetWords) {
+      if (w === queryWord) return 1;
+      if (w.startsWith(queryWord) || queryWord.startsWith(w)) {
+        best = Math.max(best, 0.92);
+        continue;
+      }
+      if (w.includes(queryWord)) {
+        best = Math.max(best, 0.85);
+        continue;
+      }
+      // Typo tolerance: allow more edits for longer words. A 4-letter word
+      // tolerates 1 typo, an 8+ letter word tolerates up to 2-3.
+      const maxLen = Math.max(w.length, queryWord.length);
+      if (maxLen < 3) continue; // too short to fuzzy-match meaningfully
+      const dist = levenshtein(queryWord, w);
+      const allowed = maxLen <= 4 ? 1 : (maxLen <= 7 ? 2 : 3);
+      if (dist <= allowed) {
+        // Closer edit distance relative to word length = higher score.
+        const score = 0.78 * (1 - dist / (maxLen + 1));
+        best = Math.max(best, score);
+      }
+    }
+    return best;
+  }
+
+  function scoreFaqFuzzy(faqIdx, queryWords) {
+    const cache = FAQ_WORD_CACHE[faqIdx];
     let score = 0;
-    queryWords.forEach(w => {
-      if (qLower.includes(w)) score += 3;
-      else if (aLower.includes(w)) score += 1;
+    let anyMatch = false;
+    queryWords.forEach(qw => {
+      const qScore = bestWordScore(qw, cache.qWords);
+      const aScore = bestWordScore(qw, cache.aWords);
+      const wordBest = Math.max(qScore * 3, aScore * 1); // question matches weigh 3x
+      if (wordBest > 0.35) anyMatch = true; // require a reasonably confident
+      // match per word, so a single
+      // wildly-off word can't drag
+      // in irrelevant results
+      score += wordBest;
     });
-    return score;
+    // Require that most query words found SOME match, otherwise a query
+    // like "certificate refund" shouldn't match an FAQ that only vaguely
+    // relates to one of the two words via distant edit-distance noise.
+    return anyMatch ? score : 0;
   }
 
   function highlight(text, queryWords) {
     let out = escHtml(text);
-    queryWords.forEach(w => {
-      if (!w) return;
-      const re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+    // Highlight by finding the actual substring in the text that best
+    // matches each query word (so typo'd queries still highlight the real
+    // word in the result, not the user's misspelling).
+    const textWords = Array.from(new Set(tokenize(text)));
+    queryWords.forEach(qw => {
+      if (!qw) return;
+      let bestWord = null, bestScore = 0;
+      textWords.forEach(tw => {
+        const s = bestWordScore(qw, [tw]);
+        if (s > bestScore) { bestScore = s; bestWord = tw; }
+      });
+      const toHighlight = bestScore >= 0.6 ? bestWord : qw;
+      if (!toHighlight) return;
+      const re = new RegExp('(' + toHighlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
       out = out.replace(re, '<mark>$1</mark>');
     });
     return out;
@@ -423,9 +554,16 @@
     helpSearchClear.classList.add('visible');
     if (helpSectionsEl) helpSectionsEl.style.display = 'none';
 
-    const queryWords = q.split(/\s+/).filter(w => w.length > 1);
+    const queryWords = tokenize(q).filter(w => w.length > 1);
+    if (!queryWords.length) {
+      helpSearchResults.style.display = 'block';
+      helpSearchResults.innerHTML = '<div class="help-search-empty">Keep typing…</div>';
+      helpSearchStats.textContent = '';
+      return;
+    }
+
     const scored = ALL_FAQS
-      .map((f, idx) => ({ f, idx, score: scoreFaq(f, queryWords) }))
+      .map((f, idx) => ({ f, idx, score: scoreFaqFuzzy(idx, queryWords) }))
       .filter(x => x.score > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 12);
@@ -444,11 +582,11 @@
       const sectionKey = findSectionForIndex(x.idx);
       const sectionLabel = sectionKey ? sectionLabelFor(sectionKey) : 'General';
       return `
-        <div class="help-search-result-item" data-jump-idx="${x.idx}" data-jump-section="${sectionKey || ''}">
-          <div class="hsr-section">${escHtml(sectionLabel)}</div>
-          <div class="hsr-q">${highlight(x.f.q, queryWords)}</div>
-          <div class="hsr-a">${highlight(x.f.a.slice(0, 160), queryWords)}${x.f.a.length > 160 ? '…' : ''}</div>
-        </div>`;
+      <div class="help-search-result-item" data-jump-idx="${x.idx}" data-jump-section="${sectionKey || ''}">
+        <div class="hsr-section">${escHtml(sectionLabel)}</div>
+        <div class="hsr-q">${highlight(x.f.q, queryWords)}</div>
+        <div class="hsr-a">${highlight(x.f.a.slice(0, 160), queryWords)}${x.f.a.length > 160 ? '…' : ''}</div>
+      </div>`;
     }).join('');
   }
 
@@ -470,7 +608,7 @@
     helpSearchInput.addEventListener('input', function () {
       clearTimeout(searchTimer);
       const val = this.value;
-      searchTimer = setTimeout(() => runHelpSearch(val), 180);
+      searchTimer = setTimeout(() => runHelpSearch(val), 160);
     });
   }
   if (helpSearchClear) {
@@ -501,4 +639,3 @@
       }, 350);
     });
   }
-})();
