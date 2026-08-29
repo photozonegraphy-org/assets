@@ -1,13 +1,14 @@
 /* ==========================================================================
-   PhotoZone Graphy — Contact Page logic
-   Depends on window.PZG_CONTACT_CONFIG (inlined by contact.php): topicsUrl, isLoggedIn, formSuccess
+   PhotoZone Graphy — Contact Page logic (v4: tabs + sectioned help system)
+   Depends on window.PZG_CONTACT_CONFIG (inlined by contact.php): topicsUrl,
+   isLoggedIn, formSuccess, topicFaqHints, allFaqs, helpSections
    ========================================================================== */
 (function () {
   'use strict';
   const CFG = window.PZG_CONTACT_CONFIG || {};
   const TOPICS_URL = CFG.topicsUrl || 'contact-topics-lookup';
 
-  /* ── Rain canvas background ── */
+  /* ── Rain canvas background (unchanged) ── */
   (function () {
     const cv = document.getElementById('rainCanvas');
     if (!cv) return;
@@ -42,35 +43,16 @@
     frame();
   })();
 
-  /* ── FAQ toggles (top panel + bottom full FAQ section) ── */
-  window.toggleFaq = function (i) {
-    const item = document.getElementById('fi-' + i);
-    const btn = item.querySelector('.faq-btn');
-    const open = item.classList.contains('open');
-    document.querySelectorAll('.faq-item.open').forEach(el => {
-      el.classList.remove('open');
-      el.querySelector('.faq-btn').setAttribute('aria-expanded', 'false');
-    });
-    if (!open) { item.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
-  };
-
-  window.toggleCFaq = function (i) {
-    const item = document.getElementById('cfaq-' + i);
-    const btn = item.querySelector('.faq-btn');
-    const open = item.classList.contains('open');
-    document.querySelectorAll('#contact-faq .faq-item.open').forEach(el => {
-      el.classList.remove('open');
-      el.querySelector('.faq-btn').setAttribute('aria-expanded', 'false');
-    });
-    if (!open) { item.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
-  };
-
+  /* ── Reveal-on-scroll ── */
   const obs = new IntersectionObserver(entries => {
     entries.forEach(e => {
       if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
     });
   }, { threshold: 0.08 });
-  document.querySelectorAll('.reveal').forEach(r => obs.observe(r));
+  function observeReveals(root) {
+    (root || document).querySelectorAll('.reveal:not(.visible)').forEach(r => obs.observe(r));
+  }
+  observeReveals(document);
 
   if (CFG.formSuccess) {
     (function () {
@@ -81,6 +63,121 @@
       history.replaceState(null, '', 'contact');
     })();
   }
+
+  /* ══════════════════════════════════════════════════════════════════════
+     TAB SWITCHER — "Send a Message" / "Browse Help Topics"
+     Deep-linkable via #form / #help, kept in sync with hashchange.
+     ══════════════════════════════════════════════════════════════════════ */
+  const tabBtnForm = document.getElementById('tabBtnForm');
+  const tabBtnHelp = document.getElementById('tabBtnHelp');
+  const viewForm = document.getElementById('viewForm');
+  const viewHelp = document.getElementById('viewHelp');
+
+  function switchTab(view, opts) {
+    opts = opts || {};
+    const toHelp = view === 'help';
+    if (tabBtnForm) { tabBtnForm.classList.toggle('active', !toHelp); tabBtnForm.setAttribute('aria-selected', String(!toHelp)); }
+    if (tabBtnHelp) { tabBtnHelp.classList.toggle('active', toHelp); tabBtnHelp.setAttribute('aria-selected', String(toHelp)); }
+    if (viewForm) viewForm.classList.toggle('active', !toHelp);
+    if (viewHelp) viewHelp.classList.toggle('active', toHelp);
+
+    if (!opts.skipHash) {
+      const hash = '#' + view;
+      if (location.hash !== hash) history.replaceState(null, '', hash);
+    }
+    observeReveals(toHelp ? viewHelp : viewForm);
+    if (!opts.skipScroll) {
+      const anchor = document.getElementById('contact-anchor');
+      if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  if (tabBtnForm) tabBtnForm.addEventListener('click', () => switchTab('form'));
+  if (tabBtnHelp) tabBtnHelp.addEventListener('click', () => switchTab('help'));
+
+  document.querySelectorAll('[data-switch-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.getAttribute('data-switch-tab')));
+  });
+
+  function applyHash(skipScroll) {
+    const h = (location.hash || '').replace('#', '');
+    if (h === 'help' || h === 'form') {
+      switchTab(h, { skipHash: true, skipScroll: !!skipScroll });
+    }
+  }
+  applyHash(true); // initial load: don't auto-scroll away from wherever the page naturally opens
+  window.addEventListener('hashchange', () => applyHash(false));
+
+  /* ── FAQ toggles inside sectioned help view ── */
+  window.toggleHelpFaq = function (i) {
+    const item = document.getElementById('hfi-' + i);
+    if (!item) return;
+    const btn = item.querySelector('.faq-btn');
+    const open = item.classList.contains('open');
+    if (!open) { item.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+    else { item.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+  };
+
+  /* ══════════════════════════════════════════════════════════════════════
+     HELP TOC — desktop sidebar scrollspy + mobile slide-out drawer
+     ══════════════════════════════════════════════════════════════════════ */
+  function scrollToSection(targetId) {
+    const sec = document.getElementById(targetId);
+    if (!sec) return;
+    const navH = 78;
+    const top = sec.getBoundingClientRect().top + window.scrollY - navH;
+    window.scrollTo({ top, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('.help-toc-link[data-target]').forEach(link => {
+    link.addEventListener('click', () => {
+      scrollToSection(link.getAttribute('data-target'));
+      closeDrawer();
+    });
+  });
+
+  (function scrollSpy() {
+    const links = Array.from(document.querySelectorAll('.help-toc .help-toc-link[data-target]'));
+    if (!links.length) return;
+    const sections = links.map(l => ({ link: l, el: document.getElementById(l.getAttribute('data-target')) })).filter(x => x.el);
+    let ticking = false;
+    function update() {
+      const navH = 96;
+      let current = sections[0];
+      for (const s of sections) {
+        if (s.el.getBoundingClientRect().top <= navH) current = s;
+      }
+      links.forEach(l => l.classList.remove('active'));
+      if (current) current.link.classList.add('active');
+      ticking = false;
+    }
+    window.addEventListener('scroll', () => {
+      if (viewHelp && !viewHelp.classList.contains('active')) return;
+      if (!ticking) { requestAnimationFrame(update); ticking = true; }
+    }, { passive: true });
+    update();
+  })();
+
+  const helpTocTrigger = document.getElementById('helpTocTrigger');
+  const helpDrawer = document.getElementById('helpDrawer');
+  const helpDrawerOverlay = document.getElementById('helpDrawerOverlay');
+  const helpDrawerClose = document.getElementById('helpDrawerClose');
+
+  function openDrawer() {
+    if (!helpDrawer) return;
+    helpDrawer.classList.add('open');
+    helpDrawerOverlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeDrawer() {
+    if (!helpDrawer) return;
+    helpDrawer.classList.remove('open');
+    helpDrawerOverlay.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  if (helpTocTrigger) helpTocTrigger.addEventListener('click', openDrawer);
+  if (helpDrawerClose) helpDrawerClose.addEventListener('click', closeDrawer);
+  if (helpDrawerOverlay) helpDrawerOverlay.addEventListener('click', closeDrawer);
 
   /* ── Identity switch (logged-in user submitting from another email) ── */
   const identitySwitchBtn = document.getElementById('identitySwitchBtn');
@@ -110,12 +207,17 @@
     });
   }
 
-  /* ── Topic / Subtopic cascading pickers ── */
+  /* ══════════════════════════════════════════════════════════════════════
+     Topic / Subtopic cascading pickers.
+     Subtopic <select> is ALWAYS visible; it starts disabled/"locked" with
+     a "Choose a topic first" option and helper line, and unlocks once a
+     topic is picked.
+     ══════════════════════════════════════════════════════════════════════ */
   const topicSelect = document.getElementById('topic_select');
   const topicIdField = document.getElementById('topic_id_field');
-  const subtopicWrap = document.getElementById('subtopicWrap');
   const subtopicSelect = document.getElementById('subtopic_select');
   const subtopicIdField = document.getElementById('subtopic_id_field');
+  const subtopicLockMsg = document.getElementById('subtopicLockMsg');
   const subjectField = document.getElementById('subject');
   const messageField = document.getElementById('message');
 
@@ -125,6 +227,21 @@
 
   if (subjectField) subjectField.addEventListener('input', () => { userEditedSubject = true; });
   if (messageField) messageField.addEventListener('input', () => { userEditedMessage = true; });
+
+  function lockSubtopic(message) {
+    if (!subtopicSelect) return;
+    subtopicSelect.disabled = true;
+    subtopicSelect.classList.add('locked');
+    subtopicSelect.innerHTML = '<option value="">' + (message || 'Choose a topic first…') + '</option>';
+    subtopicIdField.value = '';
+    if (subtopicLockMsg) subtopicLockMsg.classList.add('show');
+  }
+  function unlockSubtopic() {
+    if (!subtopicSelect) return;
+    subtopicSelect.disabled = false;
+    subtopicSelect.classList.remove('locked');
+    if (subtopicLockMsg) subtopicLockMsg.classList.remove('show');
+  }
 
   const quickHelp = document.getElementById('quickHelp');
   const quickHelpText = document.getElementById('quickHelpText');
@@ -174,25 +291,28 @@
     topicSelect.addEventListener('change', function () {
       const topicId = this.value;
       topicIdField.value = topicId;
-      subtopicIdField.value = '';
-      subtopicSelect.innerHTML = '<option value="">Loading…</option>';
       showQuickHelp(topicId);
 
       if (!topicId) {
-        subtopicWrap.style.display = 'none';
+        lockSubtopic('Choose a topic first…');
         return;
       }
 
+      lockSubtopic('Loading…');
       fetch(TOPICS_URL + '?list=subtopics&topic_id=' + encodeURIComponent(topicId))
         .then(r => r.json())
         .then(data => {
           subtopicCache = (data.ok && data.subtopics) ? data.subtopics : [];
+          if (!subtopicCache.length) {
+            lockSubtopic('No subtopics for this topic');
+            return;
+          }
           subtopicSelect.innerHTML = '<option value="">Choose a subtopic…</option>' +
             subtopicCache.map(st => `<option value="${st.id}">${escHtml(st.name)}</option>`).join('');
-          subtopicWrap.style.display = subtopicCache.length ? 'flex' : 'none';
+          unlockSubtopic();
         })
         .catch(() => {
-          subtopicSelect.innerHTML = '<option value="">Could not load subtopics</option>';
+          lockSubtopic('Could not load — try again');
         });
     });
   }
@@ -206,18 +326,11 @@
       const st = subtopicCache.find(s => String(s.id) === String(stId));
       if (!st) return;
 
-      // Only auto-fill fields the user hasn't already hand-edited, so
-      // switching subtopics after typing a custom message never clobbers it.
       if (!userEditedSubject && st.subject_template) {
         subjectField.value = st.subject_template;
       }
       if (!userEditedMessage && st.message_template) {
         messageField.value = st.message_template;
-        // Programmatic fill shouldn't itself count as a user edit —
-        // but a real subsequent edit still should, so reset the flags
-        // via a one-time listener swap isn't needed: the input event
-        // only fires on actual user interaction with the field, not
-        // on .value assignment, so userEditedMessage stays false here.
       }
     });
   }
@@ -243,7 +356,7 @@
         name = (altFullName.value || '').trim();
         email = (altEmail.value || '').trim();
       } else {
-        name = 'ok'; email = 'ok@ok.com'; // account-backed identity, always valid
+        name = 'ok'; email = 'ok@ok.com';
       }
 
       const msg = this.message.value.trim();
@@ -263,82 +376,129 @@
     });
   }
 
-  /* ── FAQ fuzzy search (client-side, no API) ──
-     Simple scored word-overlap search across the full FAQ dataset already
-     present in the page. Typing shows ranked matches with expandable
-     answers; clearing the box restores the default short FAQ list. */
-  const faqSearchInput = document.getElementById('faqSearchInput');
-  const faqSearchResults = document.getElementById('faqSearchResults');
-  const faqDefaultBody = document.getElementById('faqDefaultBody');
+  /* ══════════════════════════════════════════════════════════════════════
+     GLOBAL HELP SEARCH — searches across every FAQ regardless of section,
+     ranked by keyword overlap (question matches weighted higher). Clicking
+     a result jumps to and opens that FAQ in its actual section, so the
+     sectioned browsing structure stays the single source of truth.
+     ══════════════════════════════════════════════════════════════════════ */
+  const helpSearchInput = document.getElementById('helpSearchInput');
+  const helpSearchClear = document.getElementById('helpSearchClear');
+  const helpSearchResults = document.getElementById('helpSearchResults');
+  const helpSearchStats = document.getElementById('helpSearchStats');
+  const helpSectionsEl = document.getElementById('helpSections');
   const ALL_FAQS = CFG.allFaqs || [];
 
   function scoreFaq(faq, queryWords) {
-    const haystack = (faq.q + ' ' + faq.a).toLowerCase();
+    const qLower = faq.q.toLowerCase();
+    const aLower = faq.a.toLowerCase();
     let score = 0;
     queryWords.forEach(w => {
-      if (haystack.includes(w)) score += faq.q.toLowerCase().includes(w) ? 3 : 1;
+      if (qLower.includes(w)) score += 3;
+      else if (aLower.includes(w)) score += 1;
     });
     return score;
   }
 
-  function runFaqSearch(query) {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      faqSearchResults.style.display = 'none';
-      faqSearchResults.innerHTML = '';
-      if (faqDefaultBody) faqDefaultBody.style.display = '';
-      return;
-    }
-    const queryWords = q.split(/\s+/).filter(w => w.length > 1);
-    const scored = ALL_FAQS
-      .map(f => ({ f, score: scoreFaq(f, queryWords) }))
-      .filter(x => x.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 8);
-
-    if (faqDefaultBody) faqDefaultBody.style.display = 'none';
-    faqSearchResults.style.display = 'block';
-
-    if (!scored.length) {
-      faqSearchResults.innerHTML = '<p class="faq-empty">No matching questions found. Try different words, or use the contact form above.</p>';
-      return;
-    }
-
-    faqSearchResults.innerHTML = scored.map((x, i) => `
-      <div class="faq-item search-result">
-        <button class="faq-btn" data-search-toggle="${i}" aria-expanded="false">
-          <span class="faq-btn-text">${escHtml(x.f.q)}</span>
-          <span class="faq-toggle" aria-hidden="true"></span>
-        </button>
-        <div class="faq-answer-wrap" id="sr-${i}">
-          <div class="faq-answer-inner">
-            <div class="faq-answer">${escHtml(x.f.a)}</div>
-          </div>
-        </div>
-      </div>
-    `).join('');
+  function highlight(text, queryWords) {
+    let out = escHtml(text);
+    queryWords.forEach(w => {
+      if (!w) return;
+      const re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      out = out.replace(re, '<mark>$1</mark>');
+    });
+    return out;
   }
 
-  if (faqSearchInput) {
+  function runHelpSearch(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      helpSearchResults.style.display = 'none';
+      helpSearchResults.innerHTML = '';
+      helpSearchStats.textContent = '';
+      helpSearchClear.classList.remove('visible');
+      if (helpSectionsEl) helpSectionsEl.style.display = '';
+      return;
+    }
+    helpSearchClear.classList.add('visible');
+    if (helpSectionsEl) helpSectionsEl.style.display = 'none';
+
+    const queryWords = q.split(/\s+/).filter(w => w.length > 1);
+    const scored = ALL_FAQS
+      .map((f, idx) => ({ f, idx, score: scoreFaq(f, queryWords) }))
+      .filter(x => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
+
+    helpSearchResults.style.display = 'block';
+    helpSearchStats.textContent = scored.length
+      ? `${scored.length} result${scored.length !== 1 ? 's' : ''} for "${query.trim()}"`
+      : '';
+
+    if (!scored.length) {
+      helpSearchResults.innerHTML = '<div class="help-search-empty">No matching topics found. Try different words, or send us a message directly.</div>';
+      return;
+    }
+
+    helpSearchResults.innerHTML = scored.map(x => {
+      const sectionKey = findSectionForIndex(x.idx);
+      const sectionLabel = sectionKey ? sectionLabelFor(sectionKey) : 'General';
+      return `
+        <div class="help-search-result-item" data-jump-idx="${x.idx}" data-jump-section="${sectionKey || ''}">
+          <div class="hsr-section">${escHtml(sectionLabel)}</div>
+          <div class="hsr-q">${highlight(x.f.q, queryWords)}</div>
+          <div class="hsr-a">${highlight(x.f.a.slice(0, 160), queryWords)}${x.f.a.length > 160 ? '…' : ''}</div>
+        </div>`;
+    }).join('');
+  }
+
+  function findSectionForIndex(idx) {
+    const sections = CFG.helpSections || [];
+    for (const s of sections) {
+      if (s.items && s.items.includes(idx)) return s.key;
+    }
+    return null;
+  }
+  function sectionLabelFor(key) {
+    const sections = CFG.helpSections || [];
+    const s = sections.find(s => s.key === key);
+    return s ? s.label : 'General';
+  }
+
+  if (helpSearchInput) {
     let searchTimer = null;
-    faqSearchInput.addEventListener('input', function () {
+    helpSearchInput.addEventListener('input', function () {
       clearTimeout(searchTimer);
       const val = this.value;
-      searchTimer = setTimeout(() => runFaqSearch(val), 180);
+      searchTimer = setTimeout(() => runHelpSearch(val), 180);
+    });
+  }
+  if (helpSearchClear) {
+    helpSearchClear.addEventListener('click', () => {
+      helpSearchInput.value = '';
+      runHelpSearch('');
+      helpSearchInput.focus();
     });
   }
 
-  if (faqSearchResults) {
-    faqSearchResults.addEventListener('click', e => {
-      const btn = e.target.closest('[data-search-toggle]');
-      if (!btn) return;
-      const item = btn.closest('.faq-item');
-      const open = item.classList.contains('open');
-      faqSearchResults.querySelectorAll('.faq-item.open').forEach(el => {
-        el.classList.remove('open');
-        el.querySelector('.faq-btn').setAttribute('aria-expanded', 'false');
-      });
-      if (!open) { item.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+  if (helpSearchResults) {
+    helpSearchResults.addEventListener('click', e => {
+      const item = e.target.closest('[data-jump-idx]');
+      if (!item) return;
+      const idx = item.getAttribute('data-jump-idx');
+      const sectionKey = item.getAttribute('data-jump-section');
+
+      helpSearchInput.value = '';
+      runHelpSearch('');
+
+      if (sectionKey) scrollToSection('help-sec-' + sectionKey);
+      setTimeout(() => {
+        const faqItem = document.getElementById('hfi-' + idx);
+        if (faqItem && !faqItem.classList.contains('open')) {
+          window.toggleHelpFaq(idx);
+        }
+        if (faqItem) faqItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 350);
     });
   }
 })();
