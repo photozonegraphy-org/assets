@@ -238,13 +238,18 @@ async function generateJennieAltText() {
 
     const res = await fetch('generate_alt_text', { method: 'POST', body: fd });
     const data = await res.json();
-
     if (!data.success) {
       if (data.error === 'RATE_LIMITED') {
         const mins = Math.ceil((data.retry_after_seconds || 300) / 60);
         setJennieStatus(`You can generate again in about ${mins} minute${mins === 1 ? '' : 's'}. Verified/Pro members have no limit.`, 'error');
       } else {
-        setJennieStatus(data.error || 'Could not generate alt text right now.', 'error');
+        // TEMP DEBUG: show the debug field (if present) alongside the
+        // normal message so you can see the actual failure reason
+        // while getting this connected. Remove the data.debug part
+        // once things are working — it's not meant to stay user-facing.
+        const msg = data.error || 'Could not generate alt text right now.';
+        setJennieStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
+        if (data.debug) console.error('[Jennie alt text] debug:', data.debug);
       }
       return;
     }
@@ -1342,7 +1347,7 @@ async function upload() {
   // fallback still respects the original 1000-char budget.
   const altCap = jennieAltTextSource !== 'manual' ? 2000 : 1000;
   const altText = (altInput || buildAltText(title)).substring(0, altCap);
-  
+
   const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
   const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
   const cameraModel = (exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera;
