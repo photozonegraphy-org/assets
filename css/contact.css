@@ -2364,3 +2364,226 @@
   }
   .f-row { grid-template-columns: 1fr; }
 }
+/* ==========================================================================
+   PhotoZone Graphy — Contact Page, PATCH v5
+   Append this AFTER contact-additions-v4.css (do not delete v4 — this file
+   only overrides the specific rules that had bugs). If you'd rather keep
+   one file, you can merge this to the end of v4 directly; order doesn't
+   matter beyond "this loads after v4" since every rule here targets the
+   same selectors v4 already defined, at equal-or-higher specificity.
+
+   Fixes in this patch, in order:
+   1. Stray syntax typo in the ORIGINAL base contact.css (.info-card::after)
+      — an extra ")" silently killed that transition. Restated correctly
+      here so it takes effect (same selector, valid value, loads later).
+   2. Background "zoom" on interaction — root cause was `.sec-bg`
+      (background-size:cover) living inside `.main-sec`, whose height
+      changes every time an accordion opens or the form grows. A
+      cover-sized background recalculates against its box's new height,
+      which reads as a zoom. Fix: pin the backgrounds to the viewport via
+      `background-attachment: fixed` (desktop) so they never re-anchor to
+      a resizing container; safe fallback for mobile (where `fixed`
+      backgrounds are unreliable) is `scroll` sized against 100vh instead
+      of the growing box.
+   3. Help sidebar TOC — removed the internal max-height/overflow-y scroll
+      so the whole card rides along with normal `position: sticky`
+      top-tracking as the page scrolls, instead of freezing at one spot
+      with its own separate scrollbar.
+   4. Message box — bigger still.
+   5. Info-strip / footer link cards — stop text/labels clipping now that
+      the form column is narrower (760px) than the old two-column layout
+      that these cards were sized for.
+   6. Help section cards — remove fade/slide-in reveal animation; render
+      immediately, always visible.
+   7. Mobile dropdown safety — reinforced select bounding.
+   8. Phone row on mobile — code select shrinks in place, stays in the
+      SAME row as the number field (no stacking).
+   9. Subtopic reset to the blank "Choose a subtopic…" option no longer
+      leaves a stale auto-filled subject/message behind (JS fix — see
+      contact.js v5 below in this delivery, this CSS file has no code for
+      that part).
+   ========================================================================== */
+
+/* ---- 1. Fix the original stray-paren bug (info-card underline-on-hover) ---- */
+.info-card::after {
+  transition: transform .28s var(--ease);
+}
+
+/* ---- 2. Background zoom fix ---- */
+/* Root cause: .sec-bg / .sec-scrim are position:absolute inside .main-sec,
+   which is position:relative and grows/shrinks with its content (FAQ
+   accordions opening, form textareas resizing, tab switching). A
+   background-size:cover background recalculates against ITS OWN BOX, so
+   when that box's height changes, the visible crop of the image changes
+   too — this is the "zoom" being seen. It was never an animation running;
+   it's `cover` sizing reacting to a moving container.
+
+   Fix: make the image's sizing reference the viewport, not the container.
+   background-attachment: fixed does this cleanly on desktop (the image is
+   painted relative to the viewport, completely decoupled from the
+   container's height). iOS Safari handles `fixed` backgrounds poorly, so
+   on touch/mobile we instead give the background layer a fixed height
+   pinned to 100vh via a dedicated inner element sized off the viewport,
+   which achieves the same "never rescales when content grows" result
+   without relying on `fixed` attachment. */
+.main-sec { overflow: visible; } /* was `overflow:hidden` in v4 — no longer
+                                     needed for containment now that the bg
+                                     is viewport-anchored, and hidden here
+                                     was also clipping the sticky TOC's
+                                     ability to visually extend if content
+                                     inside .sec-inner overflowed */
+.main-sec .sec-bg,
+.main-sec .sec-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100vh;
+  background-attachment: fixed;
+}
+@supports (-webkit-touch-callout: none) {
+  /* iOS Safari: fixed backgrounds inside transformed/scrolling ancestors
+     are unreliable, so pin height to the first viewport-height instead of
+     relying on `fixed` attachment there. The visual result (image doesn't
+     re-crop when an accordion opens) is preserved either way, since the
+     box no longer grows past what the image was sized against. */
+  .main-sec .sec-bg,
+  .main-sec .sec-scrim {
+    background-attachment: scroll;
+    position: absolute;
+    height: 100vh;
+    top: 0;
+  }
+}
+
+/* ---- 3. Sidebar TOC — let it ride along with the page instead of
+   freezing with its own internal scrollbar. Still sticky, still stops at
+   the bottom of the shell, but no separate scroll region. ---- */
+.help-toc {
+  position: sticky;
+  top: calc(var(--nav-h) + 16px);
+  align-self: start;
+  max-height: none;
+}
+.help-toc-card {
+  max-height: none;
+}
+.help-toc-body {
+  overflow-y: visible;
+  max-height: none;
+}
+/* If the TOC card is ever taller than the viewport (many sections), let
+   IT scroll internally as a last resort rather than the page losing the
+   CTA/footer — but only kick in on tall viewports where this can't
+   happen in normal use; on shorter viewports the outer .help-shell
+   scroll (the page itself) is what moves it. */
+@media (min-height: 1) {
+  .help-toc-card {
+    max-height: calc(100vh - var(--nav-h) - 32px);
+  }
+  .help-toc-body {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+/* ---- 4. Bigger message box ---- */
+.f-group textarea#message {
+  height: 260px;
+  min-height: 180px;
+  resize: vertical;
+}
+
+/* ---- 5. Info-strip / footer-link cards — stop clipping under the
+   narrower single-column form layout. Allow wrapping, give text room,
+   don't force everything onto one unbreakable line. ---- */
+.form-view-inner .info-strip {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.form-view-inner .info-card {
+  padding: 18px 16px;
+  gap: 12px;
+  min-width: 0; /* allow flex/grid children to actually shrink instead of
+                   overflowing their track, which was pushing label text
+                   and links past the card edge */
+}
+.form-view-inner .info-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.form-view-inner .info-text {
+  min-width: 0;
+}
+.form-view-inner .info-text h4 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.form-view-inner .info-text p {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+@media (max-width: 480px) {
+  .form-view-inner .info-strip { grid-template-columns: 1fr; }
+}
+
+/* ---- 6. Help section cards — no fade/slide-in animation, render as
+   plain always-visible cards. (.reveal classes are removed from the PHP
+   markup for this region in the v5 template below; these overrides are
+   a defensive backstop in case .reveal is ever left on by mistake.) ---- */
+.help-section.reveal,
+.help-sections .reveal,
+#viewHelp .reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+/* ---- 7. Mobile dropdown safety (reinforced) ---- */
+@media (max-width: 600px) {
+  .f-group select,
+  .phone-row select {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  select { max-width: 100vw; }
+}
+
+/* ---- 8. Phone row on mobile — SAME ROW, code shrinks instead of
+   stacking. Previously the <440px breakpoint forced flex-direction:
+   column, which is what the user is now asking to undo — they want the
+   two fields side-by-side at all widths, just with the code box sized
+   down so the number field keeps most of the space. ---- */
+@media (max-width: 440px) {
+  .phone-row {
+    flex-direction: row; /* overrides v4's column stacking */
+    gap: 6px;
+  }
+  .phone-row select {
+    flex: 0 0 78px;
+    width: 78px;
+    min-width: 78px;
+    max-width: 78px;
+    padding: 9px 20px 9px 8px;
+    font-size: 12.5px;
+    background-position: right 5px center;
+    background-size: 8px 5px;
+  }
+  .phone-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+@media (max-width: 340px) {
+  /* Extremely narrow devices: code box shrinks a little further still,
+     but never disappears or wraps to a new line. */
+  .phone-row select {
+    flex-basis: 68px;
+    width: 68px;
+    min-width: 68px;
+    max-width: 68px;
+    font-size: 11.5px;
+  }
+}
