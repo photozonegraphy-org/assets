@@ -885,6 +885,21 @@ textarea.text-input {
     cursor: not-allowed;
 }
 
+.jennie-generate-btn.on-cooldown {
+    opacity: .65;
+    cursor: not-allowed;
+}
+
+.jennie-attempts-left {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: -6px;
+    margin-bottom: 12px;
+    letter-spacing: .04em;
+}
+
 .jennie-btn-icon {
     font-size: 13px;
 }
