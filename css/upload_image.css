@@ -2142,3 +2142,189 @@ textarea.text-input {
         align-items: flex-start;
     }
 }
+/* ============================================================
+   JennieAI alt text generation — premium styling.
+   Replaces any earlier .jennie-* CSS from prior patches — this is
+   the complete, final version. If your CSS file already has a
+   .jennie-generate-btn block (or anything else prefixed .jennie-),
+   delete that entire old block first, then paste this one in its
+   place (e.g. right after .field-help).
+   ============================================================ */
+
+.jennie-generate-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid transparent;
+    background:
+        linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+        linear-gradient(120deg, #6b8afd, #b06bfd, #fd6bd0, #6b8afd) border-box;
+    background-size: 100% 100%, 300% 300%;
+    color: #7b5cff;
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .25s ease;
+    margin-bottom: 4px;
+    overflow: hidden;
+    animation: jennieBorderFlow 6s linear infinite;
+}
+
+@keyframes jennieBorderFlow {
+    0% { background-position: 0% 0%, 0% 50%; }
+    100% { background-position: 0% 0%, 300% 50%; }
+}
+
+.jennie-generate-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px -4px rgba(123, 92, 255, .35), 0 0 0 1px rgba(123, 92, 255, .08);
+}
+
+.jennie-generate-btn:disabled,
+.jennie-generate-btn.on-cooldown {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+    animation-play-state: paused;
+}
+
+/* Subtle shimmer sweep while generating — replaces the old spinning-icon
+   treatment, which read as janky. The icon itself now gently pulses
+   instead of spinning; the shimmer is the primary "working" signal. */
+.jennie-generate-btn.loading {
+    animation: jennieBorderFlow 1.4s linear infinite;
+}
+
+.jennie-generate-btn.loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(123, 92, 255, .16) 50%, transparent 70%);
+    background-size: 200% 100%;
+    animation: jennieShimmer 1.3s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes jennieShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.jennie-btn-icon {
+    font-size: 13px;
+    display: inline-block;
+    filter: drop-shadow(0 0 4px rgba(123, 92, 255, .5));
+}
+
+.jennie-generate-btn.loading .jennie-btn-icon {
+    animation: jenniePulse 1.1s ease-in-out infinite;
+}
+
+@keyframes jenniePulse {
+    0%, 100% { opacity: .55; transform: scale(.92); }
+    50% { opacity: 1; transform: scale(1.08); }
+}
+
+.jennie-attempts-left {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 10px;
+    letter-spacing: .04em;
+}
+
+.jennie-terms-line {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: -2px;
+    margin-bottom: 12px;
+    line-height: 1.4;
+}
+
+.jennie-terms-line a {
+    color: #7b5cff;
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(123, 92, 255, .4);
+    transition: color .15s ease, border-color .15s ease;
+}
+
+.jennie-terms-line a:hover {
+    color: #5c3fe6;
+    border-color: #5c3fe6;
+}
+
+.jennie-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(135deg, rgba(123, 92, 255, .07), rgba(253, 107, 208, .05));
+    border: 1px solid rgba(123, 92, 255, .18);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+}
+
+.jennie-status.error {
+    background: var(--error-bg);
+    border-color: #f5c6c6;
+    color: var(--error);
+}
+
+.jennie-status.success {
+    background: var(--success-bg);
+    border-color: #b7e4c7;
+    color: var(--success);
+}
+
+.jennie-edit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.jennie-edit-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+}
+
+.jennie-edit-toggle input {
+    width: 15px;
+    height: 15px;
+    accent-color: #7b5cff;
+    cursor: pointer;
+}
+
+.jennie-word-count {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: .04em;
+}
+
+#altText[readonly] {
+    background: linear-gradient(135deg, rgba(123, 92, 255, .04), rgba(253, 107, 208, .03));
+    color: var(--text-muted);
+    cursor: not-allowed;
+    border-color: rgba(123, 92, 255, .15);
+}
