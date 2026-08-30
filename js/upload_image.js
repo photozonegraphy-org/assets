@@ -120,18 +120,17 @@ let exifDetectedAny = false;
 let duplicateCheckResult = null;
 
 // ---- JennieAI alt text state ----
-// ---- JennieAI alt text state ----
 let jennieAiOriginalText = null; // the untouched Gemini output, kept for the admin-queue diff even after edits
 let jennieAltTextSource = 'manual'; // 'manual' | 'ai_generated' | 'ai_edited'
 let jennieIsGenerating = false;
 
 // Per-photo attempt tracking (Pro/Verified: 2 attempts per photo, with
 // a short cooldown between click 1 and click 2 to stop accidental
-// double-clicks from burning both at once). This is intentionally
-// reset every time the working photo changes — see resetJennieAltTextState()
-// below, which is called from BOTH removeFile() and processFile() so
-// swapping to a new image always starts fresh, whether the user removed
-// the old one first or just dropped a new one directly.
+// double-clicks from burning both at once). Reset whenever the
+// working photo changes — see resetJennieAltTextState(), called from
+// BOTH removeFile() and processFile() so swapping to a new image
+// always starts fresh, whether the user removed the old one first or
+// just dropped a new one directly on top.
 const JENNIE_UNLIMITED_MAX_ATTEMPTS = 2;
 const JENNIE_UNLIMITED_COOLDOWN_MS = 12000; // 12s between click 1 and click 2
 let jennieAttemptsUsedThisPhoto = 0;
@@ -202,6 +201,9 @@ function updateAltPreview() {
   document.getElementById('altAutoPreview').textContent = preview;
 }
 
+// ============================================================
+// JennieAI alt text generation
+// ============================================================
 function setJennieStatus(msg, type) {
   const el = document.getElementById('jennieStatus');
   if (!msg) { el.style.display = 'none'; return; }
@@ -221,8 +223,7 @@ function updateJennieWordCount() {
 
 // Renders the "N of 2 generations used for this photo" hint for
 // Pro/Verified users. Free users don't get this line since their
-// limit is time-based, not count-based (the status banner already
-// covers their case when they hit the 5-minute wait).
+// limit is time-based, not count-based.
 function updateJennieAttemptsDisplay() {
   const el = document.getElementById('jennieAttemptsLeft');
   if (!el) return;
@@ -231,7 +232,7 @@ function updateJennieAttemptsDisplay() {
   el.style.display = 'block';
   el.textContent = remaining > 0
     ? `${remaining} generation${remaining === 1 ? '' : 's'} left for this photo`
-    : 'No more generations left for this photo — swap or crop a new photo to reset';
+    : 'No more generations left for this photo — swap to a new photo to reset';
 }
 
 function jennieButtonOnCooldown() {
@@ -271,17 +272,15 @@ async function generateJennieAltText() {
 
   // ---- Client-side gating for Pro/Verified: 2 attempts per photo,
   // with a cooldown between them. Free users are NOT gated here —
-  // their gate is the server's 5-minute check, which returns
-  // RATE_LIMITED and is handled after the fetch below. ----
+  // their gate is the server's 5-minute check (RATE_LIMITED, handled
+  // after the fetch below). ----
   if (PZ_QUOTA.isUnlimited) {
     if (jennieAttemptsUsedThisPhoto >= JENNIE_UNLIMITED_MAX_ATTEMPTS) {
-      setJennieStatus('You\u2019ve used both generations for this photo. Swap to a different photo (or re-crop) to get 2 more.', 'error');
+      setJennieStatus('You\u2019ve used both generations for this photo. Swap to a different photo to get 2 more.', 'error');
       return;
     }
     if (jennieButtonOnCooldown()) {
-      // Shouldn't normally be reachable since the button is disabled
-      // during cooldown, but guard anyway in case of a stray event.
-      return;
+      return; // button should already be disabled during cooldown
     }
   }
 
@@ -300,9 +299,21 @@ async function generateJennieAltText() {
     // this independent of that pipeline's timing.
     const blob = await compressToWebP(workingFile, 1 * 1024 * 1024);
 
+    // Pass along whatever camera/lens info is currently known — EXIF-
+    // detected takes priority, falling back to manually-entered values
+    // (same precedence the rest of the form already uses). Sent only
+    // when non-empty; the backend simply omits gear from the prompt
+    // when neither is present.
+    const manualCamEl = document.getElementById('manualCamera');
+    const manualLensEl = document.getElementById('manualLens');
+    const cameraForPrompt = (exifDetectedAny && exifCameraModel) ? exifCameraModel : (manualCamEl ? manualCamEl.value.trim() : '');
+    const lensForPrompt = (exifDetectedAny && exifLensModel) ? exifLensModel : (manualLensEl ? manualLensEl.value.trim() : '');
+
     const fd = new FormData();
     fd.append('file', blob, 'analyze.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
+    if (cameraForPrompt) fd.append('camera_model', cameraForPrompt);
+    if (lensForPrompt) fd.append('lens_model', lensForPrompt);
 
     const res = await fetch('generate_alt_text', { method: 'POST', body: fd });
     const data = await res.json();
@@ -311,9 +322,6 @@ async function generateJennieAltText() {
       if (data.error === 'RATE_LIMITED') {
         const mins = Math.ceil((data.retry_after_seconds || 300) / 60);
         if (PZ_QUOTA.isUnlimited) {
-          // Hit the backend's short spam floor rather than the real
-          // per-photo limit — shouldn't normally happen through the
-          // UI's own cooldown, but message it plainly if it does.
           setJennieStatus(`Please wait a few seconds before generating again.`, 'error');
         } else {
           setJennieStatus(`You can generate again in about ${mins} minute${mins === 1 ? '' : 's'}. Verified/Pro members get 2 generations per photo instead of this wait.`, 'error');
@@ -351,16 +359,10 @@ async function generateJennieAltText() {
     label.textContent = originalLabel;
 
     if (PZ_QUOTA.isUnlimited && jennieAttemptsUsedThisPhoto < JENNIE_UNLIMITED_MAX_ATTEMPTS) {
-      // Still has an attempt left — but must wait out the cooldown
-      // before using it, so keep the button disabled and count down.
       startJennieCooldownCountdown();
     } else if (PZ_QUOTA.isUnlimited) {
-      // No attempts left for this photo at all.
       btn.disabled = true;
     } else {
-      // Free users: button re-enables immediately; the SERVER is what
-      // blocks the next click if they're still within their 5-minute
-      // window (handled by the RATE_LIMITED branch above).
       btn.disabled = false;
     }
   }
@@ -373,132 +375,45 @@ function onJennieEditToggle() {
 
   if (checked) {
     altTextArea.focus();
-    // Provenance flips to "edited" the moment the box is ticked, per
-    // spec — even before any character is actually changed, since
-    // the checkbox itself is the signal, not the diff.
     if (jennieAiOriginalText !== null) {
       jennieAltTextSource = 'ai_edited';
     }
   } else {
-    // Unticking without having changed anything reverts the label —
-    // only meaningful if the text still matches the original exactly.
     if (jennieAiOriginalText !== null && altTextArea.value === jennieAiOriginalText) {
       jennieAltTextSource = 'ai_generated';
     }
   }
 }
 
-function setJennieStatus(msg, type) {
-  const el = document.getElementById('jennieStatus');
-  if (!msg) { el.style.display = 'none'; return; }
-  el.style.display = 'flex';
-  el.className = 'jennie-status' + (type ? ' ' + type : '');
-  el.textContent = msg;
-}
+function resetJennieAltTextState() {
+  jennieAiOriginalText = null;
+  jennieAltTextSource = 'manual';
+  jennieAttemptsUsedThisPhoto = 0;
+  jennieLastAttemptAt = 0;
+  clearInterval(jennieCooldownTimer);
 
-function updateJennieWordCount() {
-  const el = document.getElementById('jennieWordCount');
-  if (!el) return;
-  const text = document.getElementById('altText').value.trim();
-  if (!text) { el.textContent = ''; return; }
-  const words = text.split(/\s+/).filter(Boolean).length;
-  el.textContent = words + ' words';
-}
+  const altTextArea = document.getElementById('altText');
+  altTextArea.value = '';
+  altTextArea.readOnly = false;
+  altTextArea.dispatchEvent(new Event('input'));
 
-async function generateJennieAltText() {
-  if (jennieIsGenerating) return;
-
-  // Needs a compressed image to send. Reuse the same early-upload
-  // pipeline's compressed blob if it already ran; otherwise compress
-  // the current workingFile on the spot without touching the R2
-  // upload flow (this is a read-only analysis call, not a save).
-  if (!workingFile) {
-    toast('error', 'No photo yet', 'Select a photo before generating alt text');
-    return;
-  }
+  const editRow = document.getElementById('jennieEditRow');
+  if (editRow) editRow.style.display = 'none';
+  const editToggle = document.getElementById('jennieEditToggle');
+  if (editToggle) editToggle.checked = false;
+  setJennieStatus(null);
 
   const btn = document.getElementById('jennieGenerateBtn');
   const label = document.getElementById('jennieBtnLabel');
-  jennieIsGenerating = true;
-  btn.disabled = true;
-  btn.classList.add('loading');
-  const originalLabel = label.textContent;
-  label.textContent = 'Generating…';
-  setJennieStatus('JennieAI is looking at your photo…', null);
-
-  try {
-    // Compress fresh at a small size for the analysis call — no need
-    // to wait on or depend on the R2 early-upload promise, keeping
-    // this independent of that pipeline's timing.
-    const blob = await compressToWebP(workingFile, 1 * 1024 * 1024);
-
-    const fd = new FormData();
-    fd.append('file', blob, 'analyze.webp');
-    fd.append('csrf_token', document.getElementById('csrf_token').value);
-
-    const res = await fetch('generate_alt_text', { method: 'POST', body: fd });
-    const data = await res.json();
-    if (!data.success) {
-      if (data.error === 'RATE_LIMITED') {
-        const mins = Math.ceil((data.retry_after_seconds || 300) / 60);
-        setJennieStatus(`You can generate again in about ${mins} minute${mins === 1 ? '' : 's'}. Verified/Pro members have no limit.`, 'error');
-      } else {
-        // TEMP DEBUG: show the debug field (if present) alongside the
-        // normal message so you can see the actual failure reason
-        // while getting this connected. Remove the data.debug part
-        // once things are working — it's not meant to stay user-facing.
-        const msg = data.error || 'Could not generate alt text right now.';
-        setJennieStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
-        if (data.debug) console.error('[Jennie alt text] debug:', data.debug);
-      }
-      return;
-    }
-
-    jennieAiOriginalText = data.alt_text;
-    jennieAltTextSource = 'ai_generated';
-
-    const altTextArea = document.getElementById('altText');
-    altTextArea.value = data.alt_text;
-    altTextArea.readOnly = true;
-    altTextArea.dispatchEvent(new Event('input'));
-
-    document.getElementById('jennieEditRow').style.display = 'flex';
-    document.getElementById('jennieEditToggle').checked = false;
-    updateJennieWordCount();
-
-    setJennieStatus(`Generated (${data.word_count} words) — check "Edit Alt Text" if you'd like to change it.`, 'success');
-  } catch (err) {
-    console.error('[Jennie alt text] error:', err);
-    setJennieStatus('Could not reach JennieAI — please try again.', 'error');
-  } finally {
-    jennieIsGenerating = false;
+  if (btn) {
     btn.disabled = false;
-    btn.classList.remove('loading');
-    label.textContent = originalLabel;
+    btn.classList.remove('on-cooldown', 'loading');
   }
+  if (label) label.textContent = 'Generate Alt Text by JennieAI';
+
+  updateJennieAttemptsDisplay();
 }
 
-function onJennieEditToggle() {
-  const checked = document.getElementById('jennieEditToggle').checked;
-  const altTextArea = document.getElementById('altText');
-  altTextArea.readOnly = !checked;
-
-  if (checked) {
-    altTextArea.focus();
-    // Provenance flips to "edited" the moment the box is ticked, per
-    // spec — even before any character is actually changed, since
-    // the checkbox itself is the signal, not the diff.
-    if (jennieAiOriginalText !== null) {
-      jennieAltTextSource = 'ai_edited';
-    }
-  } else {
-    // Unticking without having changed anything reverts the label —
-    // only meaningful if the text still matches the original exactly.
-    if (jennieAiOriginalText !== null && altTextArea.value === jennieAiOriginalText) {
-      jennieAltTextSource = 'ai_generated';
-    }
-  }
-}
 const MAX_DIMENSION = 4000;
 
 // ============================================================
@@ -860,6 +775,7 @@ async function processFile(f) {
   hasUploadedToR2 = false;
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
   resetJennieAltTextState(); // NEW photo = fresh Jennie state (fixes stale-state bug on swap)
+
   setPreviewImage(f);
   document.getElementById('previewWrapper').classList.add('show');
   dropZone.style.display = 'none';
@@ -1107,7 +1023,7 @@ async function maybeTriggerEarlyUpload() {
       const uploadRes = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
       if (!uploadRes.ok) {
         let detail = '';
-        try { detail = await uploadRes.text(); } catch (_) { }
+        try { detail = await uploadRes.text(); } catch (_) {}
         throw new Error(`Worker ${uploadRes.status}: ${detail || uploadRes.statusText}`);
       }
       const uploadData = await uploadRes.json();
@@ -1142,11 +1058,8 @@ document.getElementById('title').addEventListener('input', function () {
 
 document.getElementById('altText').addEventListener('input', function () {
   const cc = document.getElementById('altCharCount');
-  // AI-sourced text gets the wider 4500 cap and its counter label
-  // reflects that; plain manual text keeps the original 1000 cap/label.
-  const cap = jennieAltTextSource !== 'manual' ? 4500 : 1000;
-  cc.textContent = this.value.length + ' / ' + cap;
-  cc.classList.toggle('warning', this.value.length > cap);
+  cc.textContent = this.value.length + ' / 1000';
+  cc.classList.toggle('warning', this.value.length > 1000);
   document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
   updateJennieWordCount();
 
@@ -1402,108 +1315,83 @@ function resetBtn() {
   hideProgress();
 }
 
-function resetJennieAltTextState() {
-  jennieAiOriginalText = null;
-  jennieAltTextSource = 'manual';
-  jennieAttemptsUsedThisPhoto = 0;
-  jennieLastAttemptAt = 0;
-  clearInterval(jennieCooldownTimer);
-
-  const altTextArea = document.getElementById('altText');
-  altTextArea.value = '';
-  altTextArea.readOnly = false;
-  altTextArea.dispatchEvent(new Event('input'));
-
-  document.getElementById('jennieEditRow').style.display = 'none';
-  document.getElementById('jennieEditToggle').checked = false;
-  setJennieStatus(null);
-
-  const btn = document.getElementById('jennieGenerateBtn');
-  const label = document.getElementById('jennieBtnLabel');
-  btn.disabled = false;
-  btn.classList.remove('on-cooldown', 'loading');
-  label.textContent = 'Generate Alt Text by JennieAI';
-
-  updateJennieAttemptsDisplay();
-}
-
 // ============ Photo of the Month Awards ============
 let PZ_MONTHLY = { themes: [], monthLabel: '', monthKey: '', usedThisMonth: 0, limit: 3, loaded: false };
 
 function escapeHtml(s) {
-  const d = document.createElement('div');
-  d.textContent = s ?? '';
-  return d.innerHTML;
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML;
 }
 
 async function fetchMonthlyThemes() {
-  const select = document.getElementById('monthlyThemeSelect');
-  try {
-    const res = await fetch('get_monthly_themes');
-    const data = await res.json();
-    if (!data.success) throw new Error('Could not load themes');
+    const select = document.getElementById('monthlyThemeSelect');
+    try {
+        const res = await fetch('get_monthly_themes');
+        const data = await res.json();
+        if (!data.success) throw new Error('Could not load themes');
 
-    PZ_MONTHLY.themes = data.themes || [];
-    PZ_MONTHLY.monthLabel = data.month_label || '';
-    PZ_MONTHLY.monthKey = data.month_key || '';
-    PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
-    PZ_MONTHLY.limit = data.monthly_limit || 3;
-    PZ_MONTHLY.loaded = true;
+        PZ_MONTHLY.themes = data.themes || [];
+        PZ_MONTHLY.monthLabel = data.month_label || '';
+        PZ_MONTHLY.monthKey = data.month_key || '';
+        PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
+        PZ_MONTHLY.limit = data.monthly_limit || 3;
+        PZ_MONTHLY.loaded = true;
 
-    const labelEl = document.getElementById('monthlyMonthLabel');
-    if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
-    renderMonthlyQuota();
-    renderMonthlyThemeOptions();
-  } catch (e) {
-    console.warn('Could not load monthly themes:', e);
-    if (select) {
-      select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
-      select.disabled = true;
+        const labelEl = document.getElementById('monthlyMonthLabel');
+        if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
+        renderMonthlyQuota();
+        renderMonthlyThemeOptions();
+    } catch (e) {
+        console.warn('Could not load monthly themes:', e);
+        if (select) {
+            select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
+            select.disabled = true;
+        }
     }
-  }
 }
 
 function renderMonthlyThemeOptions() {
-  const select = document.getElementById('monthlyThemeSelect');
-  if (!select) return;
-  if (!PZ_MONTHLY.themes.length) {
-    select.innerHTML = '<option value="">No themes open right now</option>';
-    select.disabled = true;
-    return;
-  }
-  const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
-  select.disabled = atLimit;
-  select.innerHTML = '<option value="">Select a theme…</option>' +
-    PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+    const select = document.getElementById('monthlyThemeSelect');
+    if (!select) return;
+    if (!PZ_MONTHLY.themes.length) {
+        select.innerHTML = '<option value="">No themes open right now</option>';
+        select.disabled = true;
+        return;
+    }
+    const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
+    select.disabled = atLimit;
+    select.innerHTML = '<option value="">Select a theme…</option>' +
+        PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
 }
 
 function renderMonthlyQuota() {
-  const el = document.getElementById('monthlyQuota');
-  if (!el) return;
-  const used = PZ_MONTHLY.usedThisMonth;
-  const limit = PZ_MONTHLY.limit;
-  const atLimit = used >= limit;
-  el.className = 'monthly-quota' + (atLimit ? ' full' : '');
-  el.innerHTML = atLimit
-    ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
-    : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
+    const el = document.getElementById('monthlyQuota');
+    if (!el) return;
+    const used = PZ_MONTHLY.usedThisMonth;
+    const limit = PZ_MONTHLY.limit;
+    const atLimit = used >= limit;
+    el.className = 'monthly-quota' + (atLimit ? ' full' : '');
+    el.innerHTML = atLimit
+        ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
+        : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
 }
 
 const monthlyToggleEl = document.getElementById('monthlyEnterToggle');
 if (monthlyToggleEl) {
-  monthlyToggleEl.addEventListener('change', function () {
-    const body = document.getElementById('monthlyBody');
-    const card = document.getElementById('cardMonthly');
-    if (this.checked) {
-      body.style.display = 'block';
-      card.classList.add('armed');
-      if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
-    } else {
-      body.style.display = 'none';
-      card.classList.remove('armed');
-      document.getElementById('monthlyThemeSelect').value = '';
-    }
-  });
+    monthlyToggleEl.addEventListener('change', function () {
+        const body = document.getElementById('monthlyBody');
+        const card = document.getElementById('cardMonthly');
+        if (this.checked) {
+            body.style.display = 'block';
+            card.classList.add('armed');
+            if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
+        } else {
+            body.style.display = 'none';
+            card.classList.remove('armed');
+            document.getElementById('monthlyThemeSelect').value = '';
+        }
+    });
 }
 
 fetchMonthlyThemes();
@@ -1557,11 +1445,7 @@ async function upload() {
   }
 
   const altInput = document.getElementById('altText').value.trim();
-  // AI-generated text is allowed up to 2000 chars (matches the raised
-  // textarea maxlength and the widened DB column); the plain default
-  // fallback still respects the original 1000-char budget.
-  const altCap = jennieAltTextSource !== 'manual' ? 4500 : 1000;
-  const altText = (altInput || buildAltText(title)).substring(0, altCap);
+  const altText = (altInput || buildAltText(title)).substring(0, 1000);
 
   const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
   const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
