@@ -47,7 +47,7 @@ a:hover { border-bottom-color: currentColor; }
 
 .mono { font-family: var(--font-mono); letter-spacing: 0.02em; }
 
-.page { max-width: 980px; margin: 0 auto; padding: 48px 24px 80px; }
+.page { max-width: 980px; margin: 0 auto; padding: 100px 24px 80px; }
 
 /* ══════════════════════════ MASTHEAD ══════════════════════════ */
 .masthead { margin-bottom: 28px; }
@@ -146,6 +146,15 @@ a:hover { border-bottom-color: currentColor; }
     display: inline-block; background: var(--paper); border: 1px solid var(--border);
     padding: 2px 9px; border-radius: var(--r-sm); font-size: 0.78rem; color: var(--oxblood); font-weight: 700;
 }
+.id-chip-row { display: flex; align-items: center; gap: 8px; }
+.copy-chip-btn {
+    width: 24px; height: 24px; flex-shrink: 0; border-radius: var(--r-sm);
+    border: 1px solid var(--border); background: var(--paper); color: var(--slate);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.72rem;
+    transition: background .12s, color .12s, border-color .12s;
+}
+.copy-chip-btn:hover { background: var(--oxblood-bg); color: var(--oxblood); border-color: var(--oxblood); }
+.copy-chip-btn.copied { background: var(--green-ok-bg); color: var(--green-ok); border-color: var(--green-ok); }
 
 .status-pill {
     display: inline-flex; align-items: center; gap: 6px;
@@ -167,6 +176,18 @@ a:hover { border-bottom-color: currentColor; }
 }
 .qr-caption { font-size: 0.78rem; color: var(--slate); line-height: 1.5; }
 .qr-caption .mono { color: var(--ink-soft); font-size: 0.76rem; }
+
+.copy-url-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; margin-top: 14px; padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--paper);
+    color: var(--ink-soft); font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    transition: background .12s, border-color .12s, color .12s;
+}
+.copy-url-btn:hover { background: #F1EFE9; border-color: var(--border-strong); }
+.copy-url-btn.copied { background: var(--green-ok-bg); border-color: var(--green-ok); color: var(--green-ok); }
+.copy-url-btn i { color: var(--slate-faint); }
+.copy-url-btn.copied i { color: var(--green-ok); }
 
 /* ── Actions ── */
 .actions-card { grid-column: span 1; }
