@@ -120,9 +120,23 @@ let exifDetectedAny = false;
 let duplicateCheckResult = null;
 
 // ---- JennieAI alt text state ----
+// ---- JennieAI alt text state ----
 let jennieAiOriginalText = null; // the untouched Gemini output, kept for the admin-queue diff even after edits
 let jennieAltTextSource = 'manual'; // 'manual' | 'ai_generated' | 'ai_edited'
 let jennieIsGenerating = false;
+
+// Per-photo attempt tracking (Pro/Verified: 2 attempts per photo, with
+// a short cooldown between click 1 and click 2 to stop accidental
+// double-clicks from burning both at once). This is intentionally
+// reset every time the working photo changes — see resetJennieAltTextState()
+// below, which is called from BOTH removeFile() and processFile() so
+// swapping to a new image always starts fresh, whether the user removed
+// the old one first or just dropped a new one directly.
+const JENNIE_UNLIMITED_MAX_ATTEMPTS = 2;
+const JENNIE_UNLIMITED_COOLDOWN_MS = 12000; // 12s between click 1 and click 2
+let jennieAttemptsUsedThisPhoto = 0;
+let jennieLastAttemptAt = 0;
+let jennieCooldownTimer = null;
 
 // ---- Early-upload state ----
 // The image uploads to R2 once, as soon as the title has any text.
@@ -186,6 +200,192 @@ function updateAltPreview() {
   const title = document.getElementById('title').value.trim();
   const preview = buildAltText(title || 'Your photo title');
   document.getElementById('altAutoPreview').textContent = preview;
+}
+
+function setJennieStatus(msg, type) {
+  const el = document.getElementById('jennieStatus');
+  if (!msg) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  el.className = 'jennie-status' + (type ? ' ' + type : '');
+  el.textContent = msg;
+}
+
+function updateJennieWordCount() {
+  const el = document.getElementById('jennieWordCount');
+  if (!el) return;
+  const text = document.getElementById('altText').value.trim();
+  if (!text) { el.textContent = ''; return; }
+  const words = text.split(/\s+/).filter(Boolean).length;
+  el.textContent = words + ' words';
+}
+
+// Renders the "N of 2 generations used for this photo" hint for
+// Pro/Verified users. Free users don't get this line since their
+// limit is time-based, not count-based (the status banner already
+// covers their case when they hit the 5-minute wait).
+function updateJennieAttemptsDisplay() {
+  const el = document.getElementById('jennieAttemptsLeft');
+  if (!el) return;
+  if (!PZ_QUOTA.isUnlimited) { el.style.display = 'none'; return; }
+  const remaining = Math.max(0, JENNIE_UNLIMITED_MAX_ATTEMPTS - jennieAttemptsUsedThisPhoto);
+  el.style.display = 'block';
+  el.textContent = remaining > 0
+    ? `${remaining} generation${remaining === 1 ? '' : 's'} left for this photo`
+    : 'No more generations left for this photo — swap or crop a new photo to reset';
+}
+
+function jennieButtonOnCooldown() {
+  if (!PZ_QUOTA.isUnlimited) return false;
+  const elapsed = Date.now() - jennieLastAttemptAt;
+  return jennieLastAttemptAt > 0 && elapsed < JENNIE_UNLIMITED_COOLDOWN_MS;
+}
+
+function startJennieCooldownCountdown() {
+  clearInterval(jennieCooldownTimer);
+  const btn = document.getElementById('jennieGenerateBtn');
+  const label = document.getElementById('jennieBtnLabel');
+  const baseLabel = 'Generate Alt Text by JennieAI';
+
+  jennieCooldownTimer = setInterval(() => {
+    const remainingMs = JENNIE_UNLIMITED_COOLDOWN_MS - (Date.now() - jennieLastAttemptAt);
+    if (remainingMs <= 0) {
+      clearInterval(jennieCooldownTimer);
+      btn.classList.remove('on-cooldown');
+      btn.disabled = jennieAttemptsUsedThisPhoto >= JENNIE_UNLIMITED_MAX_ATTEMPTS;
+      label.textContent = baseLabel;
+      return;
+    }
+    btn.classList.add('on-cooldown');
+    btn.disabled = true;
+    label.textContent = `Wait ${Math.ceil(remainingMs / 1000)}s…`;
+  }, 250);
+}
+
+async function generateJennieAltText() {
+  if (jennieIsGenerating) return;
+
+  if (!workingFile) {
+    toast('error', 'No photo yet', 'Select a photo before generating alt text');
+    return;
+  }
+
+  // ---- Client-side gating for Pro/Verified: 2 attempts per photo,
+  // with a cooldown between them. Free users are NOT gated here —
+  // their gate is the server's 5-minute check, which returns
+  // RATE_LIMITED and is handled after the fetch below. ----
+  if (PZ_QUOTA.isUnlimited) {
+    if (jennieAttemptsUsedThisPhoto >= JENNIE_UNLIMITED_MAX_ATTEMPTS) {
+      setJennieStatus('You\u2019ve used both generations for this photo. Swap to a different photo (or re-crop) to get 2 more.', 'error');
+      return;
+    }
+    if (jennieButtonOnCooldown()) {
+      // Shouldn't normally be reachable since the button is disabled
+      // during cooldown, but guard anyway in case of a stray event.
+      return;
+    }
+  }
+
+  const btn = document.getElementById('jennieGenerateBtn');
+  const label = document.getElementById('jennieBtnLabel');
+  jennieIsGenerating = true;
+  btn.disabled = true;
+  btn.classList.add('loading');
+  const originalLabel = label.textContent;
+  label.textContent = 'Generating…';
+  setJennieStatus('JennieAI is looking at your photo…', null);
+
+  try {
+    // Compress fresh at a small size for the analysis call — no need
+    // to wait on or depend on the R2 early-upload promise, keeping
+    // this independent of that pipeline's timing.
+    const blob = await compressToWebP(workingFile, 1 * 1024 * 1024);
+
+    const fd = new FormData();
+    fd.append('file', blob, 'analyze.webp');
+    fd.append('csrf_token', document.getElementById('csrf_token').value);
+
+    const res = await fetch('generate_alt_text', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    if (!data.success) {
+      if (data.error === 'RATE_LIMITED') {
+        const mins = Math.ceil((data.retry_after_seconds || 300) / 60);
+        if (PZ_QUOTA.isUnlimited) {
+          // Hit the backend's short spam floor rather than the real
+          // per-photo limit — shouldn't normally happen through the
+          // UI's own cooldown, but message it plainly if it does.
+          setJennieStatus(`Please wait a few seconds before generating again.`, 'error');
+        } else {
+          setJennieStatus(`You can generate again in about ${mins} minute${mins === 1 ? '' : 's'}. Verified/Pro members get 2 generations per photo instead of this wait.`, 'error');
+        }
+      } else {
+        const msg = data.error || 'Could not generate alt text right now.';
+        setJennieStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
+        if (data.debug) console.error('[Jennie alt text] debug:', data.debug);
+      }
+      return;
+    }
+
+    jennieAiOriginalText = data.alt_text;
+    jennieAltTextSource = 'ai_generated';
+    jennieAttemptsUsedThisPhoto++;
+    jennieLastAttemptAt = Date.now();
+
+    const altTextArea = document.getElementById('altText');
+    altTextArea.value = data.alt_text;
+    altTextArea.readOnly = true;
+    altTextArea.dispatchEvent(new Event('input'));
+
+    document.getElementById('jennieEditRow').style.display = 'flex';
+    document.getElementById('jennieEditToggle').checked = false;
+    updateJennieWordCount();
+    updateJennieAttemptsDisplay();
+
+    setJennieStatus(`Generated (${data.word_count} words) — check "Edit Alt Text" if you'd like to change it.`, 'success');
+  } catch (err) {
+    console.error('[Jennie alt text] error:', err);
+    setJennieStatus('Could not reach JennieAI — please try again.', 'error');
+  } finally {
+    jennieIsGenerating = false;
+    btn.classList.remove('loading');
+    label.textContent = originalLabel;
+
+    if (PZ_QUOTA.isUnlimited && jennieAttemptsUsedThisPhoto < JENNIE_UNLIMITED_MAX_ATTEMPTS) {
+      // Still has an attempt left — but must wait out the cooldown
+      // before using it, so keep the button disabled and count down.
+      startJennieCooldownCountdown();
+    } else if (PZ_QUOTA.isUnlimited) {
+      // No attempts left for this photo at all.
+      btn.disabled = true;
+    } else {
+      // Free users: button re-enables immediately; the SERVER is what
+      // blocks the next click if they're still within their 5-minute
+      // window (handled by the RATE_LIMITED branch above).
+      btn.disabled = false;
+    }
+  }
+}
+
+function onJennieEditToggle() {
+  const checked = document.getElementById('jennieEditToggle').checked;
+  const altTextArea = document.getElementById('altText');
+  altTextArea.readOnly = !checked;
+
+  if (checked) {
+    altTextArea.focus();
+    // Provenance flips to "edited" the moment the box is ticked, per
+    // spec — even before any character is actually changed, since
+    // the checkbox itself is the signal, not the diff.
+    if (jennieAiOriginalText !== null) {
+      jennieAltTextSource = 'ai_edited';
+    }
+  } else {
+    // Unticking without having changed anything reverts the label —
+    // only meaningful if the text still matches the original exactly.
+    if (jennieAiOriginalText !== null && altTextArea.value === jennieAiOriginalText) {
+      jennieAltTextSource = 'ai_generated';
+    }
+  }
 }
 
 function setJennieStatus(msg, type) {
@@ -324,6 +524,7 @@ async function fetchQuota() {
     console.warn('Could not load quota info:', e);
   }
   renderQuotaBar();
+  updateJennieAttemptsDisplay(); // now that we know the tier, show/hide the per-photo counter correctly
 }
 
 function renderQuotaBar() {
@@ -658,7 +859,7 @@ async function processFile(f) {
   workingFile = f;
   hasUploadedToR2 = false;
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
-
+  resetJennieAltTextState(); // NEW photo = fresh Jennie state (fixes stale-state bug on swap)
   setPreviewImage(f);
   document.getElementById('previewWrapper').classList.add('show');
   dropZone.style.display = 'none';
@@ -941,15 +1142,16 @@ document.getElementById('title').addEventListener('input', function () {
 
 document.getElementById('altText').addEventListener('input', function () {
   const cc = document.getElementById('altCharCount');
-  cc.textContent = this.value.length + ' / 1000';
-  cc.classList.toggle('warning', this.value.length > 1000);
+  // AI-sourced text gets the wider 4500 cap and its counter label
+  // reflects that; plain manual text keeps the original 1000 cap/label.
+  const cap = jennieAltTextSource !== 'manual' ? 4500 : 1000;
+  cc.textContent = this.value.length + ' / ' + cap;
+  cc.classList.toggle('warning', this.value.length > cap);
   document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
   updateJennieWordCount();
 
-  // If the user is typing directly (never generated, or generated but
-  // box isn't in edit mode — shouldn't normally be reachable while
-  // readonly, but this covers manual-only usage where no AI text
-  // exists at all) keep provenance as manual.
+  // If the user is typing directly with no AI text ever generated,
+  // keep provenance as manual.
   if (jennieAiOriginalText === null) {
     jennieAltTextSource = 'manual';
   }
@@ -1203,13 +1405,26 @@ function resetBtn() {
 function resetJennieAltTextState() {
   jennieAiOriginalText = null;
   jennieAltTextSource = 'manual';
+  jennieAttemptsUsedThisPhoto = 0;
+  jennieLastAttemptAt = 0;
+  clearInterval(jennieCooldownTimer);
+
   const altTextArea = document.getElementById('altText');
   altTextArea.value = '';
   altTextArea.readOnly = false;
   altTextArea.dispatchEvent(new Event('input'));
+
   document.getElementById('jennieEditRow').style.display = 'none';
   document.getElementById('jennieEditToggle').checked = false;
   setJennieStatus(null);
+
+  const btn = document.getElementById('jennieGenerateBtn');
+  const label = document.getElementById('jennieBtnLabel');
+  btn.disabled = false;
+  btn.classList.remove('on-cooldown', 'loading');
+  label.textContent = 'Generate Alt Text by JennieAI';
+
+  updateJennieAttemptsDisplay();
 }
 
 // ============ Photo of the Month Awards ============
@@ -1345,7 +1560,7 @@ async function upload() {
   // AI-generated text is allowed up to 2000 chars (matches the raised
   // textarea maxlength and the widened DB column); the plain default
   // fallback still respects the original 1000-char budget.
-  const altCap = jennieAltTextSource !== 'manual' ? 2000 : 1000;
+  const altCap = jennieAltTextSource !== 'manual' ? 4500 : 1000;
   const altText = (altInput || buildAltText(title)).substring(0, altCap);
 
   const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
