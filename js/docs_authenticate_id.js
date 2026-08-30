@@ -1,9 +1,43 @@
 (function () {
     'use strict';
 
-    document.getElementById('copyLink').addEventListener('click', function () {
-        copyText(PAGE_URL, function () { toast('Link copied!'); });
-    });
+    var copyLinkBtn = document.getElementById('copyLink');
+    if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', function () {
+            var btn = this;
+            copyText(PAGE_URL, function () {
+                toast('Verification link copied!');
+                flashCopied(btn);
+            });
+        });
+    }
+
+    var copyIdBtn = document.getElementById('copyDocIdBtn');
+    if (copyIdBtn) {
+        copyIdBtn.addEventListener('click', function () {
+            var btn = this;
+            var val = btn.getAttribute('data-copy') || '';
+            copyText(val, function () {
+                toast('Document ID copied!');
+                flashCopied(btn);
+            });
+        });
+    }
+
+    function flashCopied(btn) {
+        var icon = btn.querySelector('i');
+        var label = btn.querySelector('span');
+        var origIconClass = icon ? icon.className : null;
+        var origLabel = label ? label.textContent : null;
+        btn.classList.add('copied');
+        if (icon) icon.className = 'fa-solid fa-check';
+        if (label) label.textContent = 'Copied!';
+        setTimeout(function () {
+            btn.classList.remove('copied');
+            if (icon && origIconClass) icon.className = origIconClass;
+            if (label && origLabel) label.textContent = origLabel;
+        }, 1600);
+    }
 
     var _t = document.getElementById('toast'), _tt;
     function toast(m) {
