@@ -62,7 +62,7 @@ a:hover { border-bottom-color: currentColor; }
 }
 .masthead-mark { color: var(--oxblood); flex-shrink: 0; }
 
-.seal { width: 76px; height: 76px; color: var(--brass); flex-shrink: 0; }
+.seal { width: 92px; height: 92px; color: var(--brass); flex-shrink: 0; }
 .seal svg { width: 100%; height: 100%; }
 .seal-revoked { color: var(--oxblood); }
 
@@ -290,7 +290,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .record-grid { grid-template-columns: 1fr; }
     .image-card, .actions-card { grid-column: span 1; }
     .masthead-top { flex-direction: row; align-items: center; }
-    .seal { width: 58px; height: 58px; }
+    .seal { width: 68px; height: 68px; }
 }
 
 @media (max-width: 480px) {
