@@ -540,10 +540,23 @@ function openModalByIndex(index) {
       catHtml +
       tagHtml +
       cameraHtml +
+      '<div class="m-visuals-toggle" id="mVisualsToggle" style="display:none;">' +
+      '<button type="button" class="m-visuals-btn" onclick="toggleVisuals()">' +
+      '<i class="fas fa-chevron-down" id="mVisualsChevron"></i>&nbsp; Read more about this photo' +
+      '</button>' +
+      '<div class="m-visuals-body" id="mVisualsBody" style="display:none;"></div>' +
+      '</div>' +
       '<div class="m-counter">' +
       'Photo ' + (currentModalIndex + 1) + ' of ' + allImages.length +
       (isOwner ? '&nbsp;·&nbsp;<span style="color:var(--gold);font-weight:600;">Your photo</span>' : '') +
       '</div>';
+  }
+
+  // Fetch Visuals lazily, only now that this specific image's modal
+  // is actually open — never bundled into the listing fetch. Fails
+  // silently (toggle just stays hidden) if the image has no Visuals
+  // yet, e.g. still sitting in the admin Visuals queue.
+  fetchVisualsForModal(img.id);
 
     mbody.querySelectorAll('.m-cat-pill').forEach(function (pill) {
       pill.addEventListener('click', function () {
@@ -571,6 +584,49 @@ function openModalByIndex(index) {
   }
   if (mprev) mprev.style.opacity = currentModalIndex <= 0 ? '.3' : '1';
   if (mnext) mnext.style.opacity = currentModalIndex >= allImages.length - 1 ? '.3' : '1';
+}
+
+let _visualsCache = {}; // imageId -> text, avoids re-fetching if the same photo's modal is closed/reopened in one session
+
+async function fetchVisualsForModal(imageId) {
+  const toggleEl = document.getElementById('mVisualsToggle');
+  const bodyEl = document.getElementById('mVisualsBody');
+  if (!toggleEl || !bodyEl) return;
+
+  if (_visualsCache[imageId] !== undefined) {
+    if (_visualsCache[imageId]) {
+      bodyEl.textContent = _visualsCache[imageId];
+      toggleEl.style.display = 'block';
+    } else {
+      toggleEl.style.display = 'none';
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch(BASE_URL + '/general_gallery_api?action=get_visuals&id=' + imageId);
+    const data = await res.json();
+    if (data.success && data.has_visuals && data.visuals) {
+      _visualsCache[imageId] = data.visuals;
+      bodyEl.textContent = data.visuals;
+      toggleEl.style.display = 'block';
+    } else {
+      _visualsCache[imageId] = null;
+      toggleEl.style.display = 'none';
+    }
+  } catch (e) {
+    // Fail silent — Visuals is an enhancement, not core functionality;
+    // never show an error state for a missing "read more" section.
+    toggleEl.style.display = 'none';
+  }
+}
+
+function toggleVisuals() {
+  const bodyEl = document.getElementById('mVisualsBody');
+  const chevron = document.getElementById('mVisualsChevron');
+  const isOpen = bodyEl.style.display !== 'none';
+  bodyEl.style.display = isOpen ? 'none' : 'block';
+  chevron.className = isOpen ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
 }
 
 function openModalByImageId(imageId) {
