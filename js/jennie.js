@@ -1,8 +1,15 @@
 /* ============================================================
    JENNIEAI — GenSoki Model Hub
    Dot-face intelligence visualization + interactive chart suite.
-   All charts are Canvas 2D, dependency-free, capped DPR, and
-   pause/skip animation when off-screen or reduced-motion is set.
+
+   SIZING ARCHITECTURE (fixes the "charts breaking out of cards" bug):
+   Every chart canvas sits inside a fixed-height wrapper (.chart-box or
+   .face-canvas-box/.face-canvas-frame). That wrapper's rendered
+   getBoundingClientRect() is the ONLY source of truth for canvas pixel
+   dimensions — never the canvas element's own attributes, never CSS
+   percentage heights on the canvas itself. sizeCanvas() below is called
+   before every single draw, so a canvas can never drift out of sync
+   with its container.
 ============================================================ */
 
 (function () {
@@ -12,7 +19,54 @@
     const DPR = Math.min(window.devicePixelRatio || 1, 2);
 
     /* ============================================================
-       MODEL DATA — single source of truth for every chart on the page
+       SHARED: size a canvas to exactly fill its wrapper, in device
+       pixels, and return the CSS-pixel width/height + context.
+    ============================================================ */
+    function sizeCanvas(canvas, wrapper) {
+        const rect = (wrapper || canvas).getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width));
+        const h = Math.max(1, Math.round(rect.height));
+        canvas.width = Math.floor(w * DPR);
+        canvas.height = Math.floor(h * DPR);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        return { ctx, w, h };
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function hexToRgba(hex, alpha) {
+        hex = hex.replace('#', '');
+        if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    function debounce(fn, ms) {
+        let t;
+        return function (...args) {
+            clearTimeout(t);
+            t = setTimeout(() => fn.apply(this, args), ms);
+        };
+    }
+
+    function cssVar(name, fallback) {
+        const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return v || fallback;
+    }
+
+    /* ============================================================
+       MODEL DATA
     ============================================================ */
     const MODELS = [
         {
@@ -50,20 +104,19 @@
         reasoning: 'General reasoning',
         efficiency: 'Task efficiency'
     };
+    function shortLabel(k) {
+        return { vision: 'Vision', spatial: 'Spatial', creative: 'Creative', reasoning: 'Reasoning', efficiency: 'Efficiency' }[k] || k;
+    }
 
     function powerScore(model) {
         const v = model.values;
-        const avg = (v.vision + v.spatial + v.creative + v.reasoning + v.efficiency) / 5;
-        return Math.round(avg);
+        return Math.round((v.vision + v.spatial + v.creative + v.reasoning + v.efficiency) / 5);
     }
 
-    // The five GenSoki models all score within a fairly narrow band (roughly
-    // 70-85) on this 0-100 scale, so mapping raw score directly to visual
-    // clarity would make every face look nearly identical. Instead, each
-    // face's visual resolution is normalized against the actual spread across
-    // the model set — the weakest model anchors the loosest end of the visual
-    // range, the strongest anchors the sharpest end — while the displayed
-    // number under each face is always the honest, un-stretched raw score.
+    // The five models cluster within a narrow raw-score band, so visual
+    // clarity is normalized against the model set's own min/max rather than
+    // the absolute 0-100 scale — otherwise every face would look nearly
+    // identical. The displayed number is always the honest raw score.
     const ALL_POWERS = MODELS.map(powerScore);
     const POWER_MIN = Math.min(...ALL_POWERS);
     const POWER_MAX = Math.max(...ALL_POWERS);
@@ -71,15 +124,14 @@
         const raw = powerScore(model);
         if (POWER_MAX === POWER_MIN) return 1;
         const normalized = (raw - POWER_MIN) / (POWER_MAX - POWER_MIN);
-        return 0.22 + normalized * 0.78; // keep even the weakest model recognizably face-like
+        return 0.22 + normalized * 0.78;
     }
 
     /* ============================================================
        DOT-FACE ENGINE
        Procedurally generated, symmetric, abstract face — not based on
-       any real photo or person. Power score (0-100) controls dot count,
-       positional jitter, and how much feature detail (eyes/nose/mouth)
-       resolves versus generic scattered head-area dots.
+       any real photo or person. More detailed than before: adds ears,
+       cheek/temple contour, nose-wing shading, and iris highlights.
     ============================================================ */
 
     function mulberry32(seed) {
@@ -91,222 +143,416 @@
         };
     }
 
-    // Returns an array of face template points in normalized [0,1] space,
-    // each tagged with a region so we can decide which points survive at
-    // low power (head-outline always partially present; eyes/nose/mouth
-    // detail only resolves as power increases).
     function buildFaceTemplate(rng) {
         const pts = [];
+        const headCx = 0.5, headCy = 0.50, headRx = 0.29, headRy = 0.365;
 
-        // Head outline (ellipse ring, denser sampling = smoother edge)
-        const headRx = 0.30, headRy = 0.37, headCx = 0.5, headCy = 0.50;
-        for (let i = 0; i < 90; i++) {
-            const t = (i / 90) * Math.PI * 2;
-            // slight jaw taper: narrow the ellipse a bit in the lower half
-            const taper = t > Math.PI * 0.15 && t < Math.PI * 0.85 ? 0.90 : 1;
+        // Head outline
+        for (let i = 0; i < 100; i++) {
+            const t = (i / 100) * Math.PI * 2;
+            const taper = t > Math.PI * 0.12 && t < Math.PI * 0.88 ? 0.91 : 1;
             pts.push({
                 x: headCx + Math.cos(t) * headRx * taper,
                 y: headCy + Math.sin(t) * headRy,
-                region: 'head', importance: 0.35
+                region: 'head', importance: 0.32
             });
         }
 
-        // Head fill (sparse interior dots for volume)
-        for (let i = 0; i < 46; i++) {
+        // Head volume fill
+        for (let i = 0; i < 50; i++) {
             const a = rng() * Math.PI * 2;
-            const r = Math.sqrt(rng()) * 0.85;
+            const r = Math.sqrt(rng()) * 0.82;
             pts.push({
-                x: headCx + Math.cos(a) * headRx * r * 0.92,
-                y: headCy + Math.sin(a) * headRy * r * 0.92,
-                region: 'fill', importance: 0.15
+                x: headCx + Math.cos(a) * headRx * r * 0.9,
+                y: headCy + Math.sin(a) * headRy * r * 0.9,
+                region: 'fill', importance: 0.13
             });
         }
+
+        // Ears
+        [-1, 1].forEach(side => {
+            const ex = headCx + side * headRx * 0.97, ey = headCy - 0.01;
+            for (let i = 0; i < 10; i++) {
+                const t = (i / 9) * Math.PI * 2;
+                pts.push({
+                    x: ex + Math.cos(t) * 0.026 * side,
+                    y: ey + Math.sin(t) * 0.045,
+                    region: 'ear', importance: 0.4
+                });
+            }
+        });
+
+        // Cheek / temple contour shading (subtle, low importance so it only
+        // shows up clearly on higher-power faces)
+        [-1, 1].forEach(side => {
+            for (let i = 0; i < 9; i++) {
+                const t = i / 8;
+                pts.push({
+                    x: headCx + side * (0.19 + t * 0.03),
+                    y: 0.50 + t * 0.16,
+                    region: 'cheek', importance: 0.22
+                });
+            }
+        });
 
         // Eyebrows
         [-1, 1].forEach(side => {
-            for (let i = 0; i < 8; i++) {
-                const t = i / 7;
+            for (let i = 0; i < 9; i++) {
+                const t = i / 8;
                 pts.push({
-                    x: 0.5 + side * (0.10 + t * 0.09),
-                    y: 0.395 - Math.sin(t * Math.PI) * 0.012,
+                    x: 0.5 + side * (0.095 + t * 0.095),
+                    y: 0.392 - Math.sin(t * Math.PI) * 0.013,
                     region: 'brow', importance: 0.7
                 });
             }
         });
 
-        // Eyes (ring of dots per eye)
+        // Eyes — socket ring, iris, pupil, highlight
         [-1, 1].forEach(side => {
             const ex = 0.5 + side * 0.145, ey = 0.435;
-            for (let i = 0; i < 12; i++) {
-                const t = (i / 12) * Math.PI * 2;
-                pts.push({
-                    x: ex + Math.cos(t) * 0.048,
-                    y: ey + Math.sin(t) * 0.028,
-                    region: 'eye', importance: 0.95
-                });
+            for (let i = 0; i < 14; i++) {
+                const t = (i / 14) * Math.PI * 2;
+                pts.push({ x: ex + Math.cos(t) * 0.05, y: ey + Math.sin(t) * 0.029, region: 'eye', importance: 0.92 });
             }
-            // pupil
+            for (let i = 0; i < 6; i++) {
+                const t = (i / 6) * Math.PI * 2;
+                pts.push({ x: ex + Math.cos(t) * 0.021, y: ey + Math.sin(t) * 0.021, region: 'iris', importance: 0.97 });
+            }
             pts.push({ x: ex, y: ey, region: 'pupil', importance: 1 });
+            pts.push({ x: ex + 0.008, y: ey - 0.008, region: 'highlight', importance: 1 });
         });
 
-        // Nose (bridge + base)
-        for (let i = 0; i < 10; i++) {
-            const t = i / 9;
-            pts.push({
-                x: 0.5 + (rng() - 0.5) * 0.006,
-                y: 0.44 + t * 0.145,
-                region: 'nose', importance: 0.6
-            });
+        // Nose — bridge, wings, base shading
+        for (let i = 0; i < 11; i++) {
+            const t = i / 10;
+            pts.push({ x: 0.5 + (rng() - 0.5) * 0.005, y: 0.435 + t * 0.15, region: 'nose', importance: 0.58 });
         }
-        for (let i = 0; i < 10; i++) {
-            const t = (i / 9) * Math.PI;
-            pts.push({
-                x: 0.5 + Math.cos(t) * 0.045 * (i < 5 ? -1 : 1) * (i < 5 ? (i / 5) : (1 - (i - 5) / 5)),
-                y: 0.585 + Math.sin(t) * 0.012,
-                region: 'nose', importance: 0.55
-            });
-        }
+        [-1, 1].forEach(side => {
+            for (let i = 0; i < 6; i++) {
+                const t = i / 5;
+                pts.push({
+                    x: 0.5 + side * (0.018 + t * 0.028),
+                    y: 0.575 + t * 0.02,
+                    region: 'nose', importance: 0.5
+                });
+            }
+        });
 
         // Mouth
-        for (let i = 0; i < 16; i++) {
-            const t = i / 15;
-            const x = 0.5 + (t - 0.5) * 0.19;
-            const curve = Math.sin(t * Math.PI) * 0.022;
+        for (let i = 0; i < 18; i++) {
+            const t = i / 17;
+            const x = 0.5 + (t - 0.5) * 0.20;
+            const curve = Math.sin(t * Math.PI) * 0.024;
             pts.push({ x, y: 0.735 + curve, region: 'mouth', importance: 0.85 });
         }
+        // subtle lower-lip shadow
+        for (let i = 0; i < 10; i++) {
+            const t = i / 9;
+            const x = 0.5 + (t - 0.5) * 0.13;
+            pts.push({ x, y: 0.752 + Math.sin(t * Math.PI) * 0.012, region: 'mouth', importance: 0.35 });
+        }
 
-        // Jawline detail (adds definition at high power)
-        for (let i = 0; i < 20; i++) {
-            const t = (i / 19) * Math.PI;
+        // Jawline detail
+        for (let i = 0; i < 22; i++) {
+            const t = (i / 21) * Math.PI;
             pts.push({
-                x: headCx + Math.cos(Math.PI + t) * headRx * 0.88,
-                y: headCy + 0.10 + Math.sin(t) * headRy * 0.42,
-                region: 'jaw', importance: 0.45
+                x: headCx + Math.cos(Math.PI + t) * headRx * 0.87,
+                y: headCy + 0.105 + Math.sin(t) * headRy * 0.42,
+                region: 'jaw', importance: 0.42
             });
         }
 
         return pts;
     }
 
+    // Per-canvas render state, so hover animation can be looped independently
+    // for every face on the page without interfering with the others.
+    const faceStates = new WeakMap();
+
     function renderFace(canvas, model, opts) {
         opts = opts || {};
+        const wrapper = opts.wrapper || canvas.parentElement;
         const rawPower = powerScore(model);
-        const rng = mulberry32(model.key.split('').reduce((a, c) => a + c.charCodeAt(0), rawPower * 7919));
+        const seed = model.key.split('').reduce((a, c) => a + c.charCodeAt(0), rawPower * 7919);
+
+        const { ctx, w, h } = sizeCanvas(canvas, wrapper);
+        const size = Math.min(w, h);
+        const offsetX = (w - size) / 2, offsetY = (h - size) / 2;
+
+        const rng = mulberry32(seed);
         const template = buildFaceTemplate(rng);
 
-        const rect = canvas.getBoundingClientRect();
-        const size = Math.max(1, rect.width || opts.fallbackSize || 300);
-        canvas.width = Math.floor(size * DPR);
-        canvas.height = Math.floor(size * DPR);
-        const ctx = canvas.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-        // p drives the actual visual resolution (dot survival, jitter). It's
-        // normalized across the model set (see visualPower above), not the
-        // raw 0-100 score, so the five faces are actually distinguishable.
         const p = visualPower(model);
         const survivalFloor = 0.35 + p * 0.6;
-        const jitterAmount = (1 - p) * 0.045 + 0.003;
-        const baseDot = opts.baseDot || (size * 0.0075);
+        const restJitter = (1 - p) * 0.045 + 0.003;
+        const baseDot = opts.baseDot || (size * 0.0072);
+        const accent = opts.color || cssVar('--accent', '#4D5FE3');
 
-        const accent = opts.color || getComputedStyle(document.documentElement).getPropertyValue('--blue').trim() || '#6d8bff';
-
+        const rng2 = mulberry32(seed + 1);
         const visiblePoints = template.filter(pt => {
-            // Higher-importance (feature) points need higher power to reliably render
             const threshold = 1 - survivalFloor;
-            return rng() > threshold * (1.05 - pt.importance);
-        });
+            return rng2() > threshold * (1.05 - pt.importance);
+        }).map(pt => ({
+            ...pt,
+            jx: (rng2() - 0.5) * restJitter,
+            jy: (rng2() - 0.5) * restJitter,
+            r: baseDot * (0.7 + pt.importance * 0.6) * (0.85 + rng2() * 0.3),
+            alpha: Math.min(0.95, 0.34 + pt.importance * 0.45 + p * 0.14),
+            hoverSeed: rng2() * Math.PI * 2
+        }));
 
-        function draw(progress) {
-            ctx.clearRect(0, 0, size, size);
-            const n = Math.floor(visiblePoints.length * progress);
+        const state = { canvas, ctx, w, h, size, offsetX, offsetY, points: visiblePoints, hover: 0, animT: 0 };
+        faceStates.set(canvas, state);
+
+        function draw(revealProgress, hoverAmount, time) {
+            ctx.clearRect(0, 0, w, h);
+            const n = Math.floor(state.points.length * revealProgress);
             for (let i = 0; i < n; i++) {
-                const pt = visiblePoints[i];
-                const jx = (rng() - 0.5) * jitterAmount;
-                const jy = (rng() - 0.5) * jitterAmount;
-                const x = (pt.x + jx) * size;
-                const y = (pt.y + jy) * size;
-                const r = baseDot * (0.7 + pt.importance * 0.6) * (0.85 + rng() * 0.3);
-                const alpha = 0.35 + pt.importance * 0.45 + p * 0.15;
-
+                const pt = state.points[i];
+                let dx = pt.jx, dy = pt.jy;
+                if (hoverAmount > 0) {
+                    // gentle organic drift while hovered — each dot orbits a
+                    // little around its resting position, phase-shifted per dot
+                    const driftAmt = 0.014 * hoverAmount;
+                    dx += Math.sin(time * 1.6 + pt.hoverSeed) * driftAmt;
+                    dy += Math.cos(time * 1.3 + pt.hoverSeed * 1.7) * driftAmt;
+                }
+                const x = offsetX + (pt.x + dx) * size;
+                const y = offsetY + (pt.y + dy) * size;
                 ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
-                ctx.fillStyle = hexToRgba(accent, Math.min(alpha, 0.95));
+                ctx.arc(x, y, pt.r, 0, Math.PI * 2);
+                ctx.fillStyle = hexToRgba(accent, pt.alpha);
                 ctx.fill();
             }
         }
 
+        state.draw = draw;
+
         if (reducedMotion || opts.instant) {
-            draw(1);
+            draw(1, 0, 0);
         } else {
-            const duration = opts.duration || 1400;
+            const duration = opts.duration || 1300;
             const start = performance.now();
-            function frame(now) {
+            (function revealFrame(now) {
                 const t = Math.min(1, (now - start) / duration);
                 const eased = 1 - Math.pow(1 - t, 3);
-                draw(eased);
-                if (t < 1) requestAnimationFrame(frame);
-            }
-            requestAnimationFrame(frame);
+                draw(eased, 0, 0);
+                if (t < 1) requestAnimationFrame(revealFrame);
+                else startIdleLoop(state);
+            })(start);
         }
 
-        return rawPower;
+        return { power: rawPower, state };
     }
 
-    function hexToRgba(hex, alpha) {
-        hex = hex.replace('#', '');
-        if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-        const r = parseInt(hex.substring(0, 2), 16);
-        const g = parseInt(hex.substring(2, 4), 16);
-        const b = parseInt(hex.substring(4, 6), 16);
-        return `rgba(${r},${g},${b},${alpha})`;
+    // A single shared rAF loop drives hover-motion redraws for every face
+    // currently being hovered, rather than one loop per canvas.
+    const hoveredStates = new Set();
+    let idleLoopRunning = false;
+    function startIdleLoop() {
+        if (idleLoopRunning || reducedMotion) return;
+        idleLoopRunning = true;
+        const t0 = performance.now();
+        function loop(now) {
+            const time = (now - t0) / 1000;
+            hoveredStates.forEach(state => {
+                state.hover += (state.hoverTarget - state.hover) * 0.12;
+                if (state.hover > 0.002 || state.hoverTarget > 0) {
+                    state.draw(1, state.hover, time);
+                }
+            });
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
     }
 
-    /* ── Hero face: the highest-power model, larger, slower reveal ── */
-    const heroCanvas = document.getElementById('heroFace');
-    if (heroCanvas) {
-        const heroModel = MODELS.reduce((a, b) => (powerScore(b) > powerScore(a) ? b : a));
-        renderFace(heroCanvas, heroModel, { duration: 2200 });
-    }
-
-    /* ── Showcase grid: one face per model ── */
-    const faceGrid = document.getElementById('faceGrid');
-    if (faceGrid) {
-        MODELS.forEach(model => {
-            const card = document.createElement('div');
-            card.className = 'face-card';
-            const power = powerScore(model);
-            card.innerHTML = `
-                <canvas></canvas>
-                <div class="face-card-name">${model.short}</div>
-                <div class="face-card-power">Capability index · <b>${power}</b>/100</div>
-            `;
-            faceGrid.appendChild(card);
-            const canvas = card.querySelector('canvas');
-
-            const io = new IntersectionObserver(entries => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        renderFace(canvas, model, { duration: 1300 });
-                        io.disconnect();
-                    }
-                });
-            }, { threshold: 0.3 });
-            io.observe(canvas);
+    function attachFaceHover(canvas) {
+        canvas.addEventListener('mouseenter', () => {
+            const state = faceStates.get(canvas);
+            if (!state) return;
+            state.hoverTarget = 1;
+            hoveredStates.add(state);
+            startIdleLoop();
+        });
+        canvas.addEventListener('mouseleave', () => {
+            const state = faceStates.get(canvas);
+            if (!state) return;
+            state.hoverTarget = 0;
+            // keep animating briefly so it eases back to rest, then stop
+            setTimeout(() => {
+                if (state.hover < 0.01) hoveredStates.delete(state);
+            }, 900);
         });
     }
 
-    /* Re-render hero face once on resize (debounced) — keeps it crisp */
-    let resizeTimer;
-    window.addEventListener('resize', () => {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => {
-            if (heroCanvas) {
-                const heroModel = MODELS.reduce((a, b) => (powerScore(b) > powerScore(a) ? b : a));
-                renderFace(heroCanvas, heroModel, { instant: true });
+    /* ── Hero face: highest-power model ── */
+    const heroCanvas = document.getElementById('heroFace');
+    if (heroCanvas) {
+        const heroModel = MODELS.reduce((a, b) => (powerScore(b) > powerScore(a) ? b : a));
+        renderFace(heroCanvas, heroModel, { duration: 2000 });
+        attachFaceHover(heroCanvas);
+
+        window.addEventListener('resize', debounce(() => {
+            renderFace(heroCanvas, heroModel, { instant: true });
+        }, 200), { passive: true });
+    }
+
+    /* ============================================================
+       MODEL OUTPUT COMPARISON — placeholder data structure.
+       Replace `image` with a real URL and fill in each model's `output`
+       text per prompt variant. Add more entries to `prompts` freely —
+       the UI (tabs, grid, A/B pickers) is fully data-driven from this.
+    ============================================================ */
+    const COMPARISON = {
+        image: '', // e.g. 'https://cdn.photozonegraphy.com/img/compare-sample.jpg'
+        prompts: [
+            {
+                key: 'alt',
+                label: 'Alt text',
+                text: 'Describe this image in one concise sentence suitable for alt text.',
+                outputs: {
+                    alt: 'Replace with GenSoki Yleinen\u2019s real output for this prompt.',
+                    exp: 'Replace with GenSoki Expendro\u2019s real output for this prompt.',
+                    poe: 'Replace with GenSoki Poetro\u2019s real output for this prompt.',
+                    gen: 'Replace with GenSoki Yleinen General\u2019s real output for this prompt.',
+                    ele: 'Replace with GenSoki Elemz\u00e9s\u2019s real output for this prompt.'
+                }
+            },
+            {
+                key: 'detailed',
+                label: 'Detailed description',
+                text: 'Describe this image in detail, including composition, lighting and spatial layout.',
+                outputs: {
+                    alt: 'Replace with GenSoki Yleinen\u2019s real output for this prompt.',
+                    exp: 'Replace with GenSoki Expendro\u2019s real output for this prompt.',
+                    poe: 'Replace with GenSoki Poetro\u2019s real output for this prompt.',
+                    gen: 'Replace with GenSoki Yleinen General\u2019s real output for this prompt.',
+                    ele: 'Replace with GenSoki Elemz\u00e9s\u2019s real output for this prompt.'
+                }
+            },
+            {
+                key: 'creative',
+                label: 'Creative caption',
+                text: 'Write a short, evocative caption for this image, as if for a gallery exhibition.',
+                outputs: {
+                    alt: 'Replace with GenSoki Yleinen\u2019s real output for this prompt.',
+                    exp: 'Replace with GenSoki Expendro\u2019s real output for this prompt.',
+                    poe: 'Replace with GenSoki Poetro\u2019s real output for this prompt.',
+                    gen: 'Replace with GenSoki Yleinen General\u2019s real output for this prompt.',
+                    ele: 'Replace with GenSoki Elemz\u00e9s\u2019s real output for this prompt.'
+                }
             }
-        }, 200);
-    }, { passive: true });
+        ]
+    };
+
+    const compareImageFrame = document.getElementById('compareImageFrame');
+    const compareImage = document.getElementById('compareImage');
+    const promptTabs = document.getElementById('promptTabs');
+    const promptText = document.getElementById('promptText');
+    const compareGrid = document.getElementById('compareGrid');
+    const compareAB = document.getElementById('compareAB');
+    const compareModelA = document.getElementById('compareModelA');
+    const compareModelB = document.getElementById('compareModelB');
+    const compareOutputA = document.getElementById('compareOutputA');
+    const compareOutputB = document.getElementById('compareOutputB');
+
+    let activePromptKey = COMPARISON.prompts[0] ? COMPARISON.prompts[0].key : null;
+
+    // Weakest / strongest model, by raw power score — used as the default
+    // A/B pair on narrow screens.
+    const WEAKEST_MODEL = MODELS.reduce((a, b) => (powerScore(b) < powerScore(a) ? b : a));
+    const STRONGEST_MODEL = MODELS.reduce((a, b) => (powerScore(b) > powerScore(a) ? b : a));
+
+    function activePrompt() {
+        return COMPARISON.prompts.find(p => p.key === activePromptKey) || COMPARISON.prompts[0];
+    }
+
+    function renderComparisonImage() {
+        if (!compareImage) return;
+        if (COMPARISON.image) {
+            compareImage.src = COMPARISON.image;
+            compareImage.alt = 'Comparison source image';
+            if (compareImageFrame) compareImageFrame.querySelector('.compare-image-badge')?.remove();
+        }
+        // If no image is set yet, the frame shows its dashed placeholder
+        // styling with the "Placeholder image" badge (see CSS) and the
+        // <img> stays hidden via the CSS attribute selector.
+    }
+
+    function renderPromptTabs() {
+        if (!promptTabs) return;
+        promptTabs.innerHTML = COMPARISON.prompts.map(p => `
+            <button type="button" class="prompt-tab ${p.key === activePromptKey ? 'act' : ''}" data-prompt="${p.key}">${p.label}</button>
+        `).join('');
+        promptTabs.querySelectorAll('.prompt-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activePromptKey = btn.dataset.prompt;
+                renderPromptTabs();
+                renderPromptText();
+                renderCompareGrid();
+                renderCompareAB();
+            });
+        });
+    }
+
+    function renderPromptText() {
+        if (!promptText) return;
+        promptText.textContent = activePrompt() ? activePrompt().text : '';
+    }
+
+    function renderCompareGrid() {
+        if (!compareGrid) return;
+        const prompt = activePrompt();
+        if (!prompt) { compareGrid.innerHTML = ''; return; }
+        compareGrid.innerHTML = MODELS.map(model => {
+            const isBest = model.key === STRONGEST_MODEL.key;
+            return `
+                <div class="compare-output-card ${isBest ? 'is-best' : ''}">
+                    <div class="compare-output-head">
+                        <span class="compare-output-name">${model.short}</span>
+                        <span class="compare-output-score">${powerScore(model)}</span>
+                    </div>
+                    <div class="compare-output-text">${prompt.outputs[model.key] || 'No output set for this model yet.'}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderCompareAB() {
+        if (!compareModelA || !compareModelB) return;
+        const prompt = activePrompt();
+        const modelA = MODELS.find(m => m.key === compareModelA.value) || WEAKEST_MODEL;
+        const modelB = MODELS.find(m => m.key === compareModelB.value) || STRONGEST_MODEL;
+
+        [{ el: compareOutputA, model: modelA }, { el: compareOutputB, model: modelB }].forEach(({ el, model }) => {
+            if (!el || !prompt) return;
+            el.innerHTML = `
+                <div class="compare-output-head">
+                    <span class="compare-output-name">${model.short}</span>
+                    <span class="compare-output-score">${powerScore(model)}</span>
+                </div>
+                <div class="compare-output-text">${prompt.outputs[model.key] || 'No output set for this model yet.'}</div>
+            `;
+        });
+    }
+
+    if (compareModelA && compareModelB) {
+        const optionsHtml = MODELS.map(m => `<option value="${m.key}">${m.name}</option>`).join('');
+        compareModelA.innerHTML = optionsHtml;
+        compareModelB.innerHTML = optionsHtml;
+        compareModelA.value = WEAKEST_MODEL.key;
+        compareModelB.value = STRONGEST_MODEL.key;
+        compareModelA.addEventListener('change', renderCompareAB);
+        compareModelB.addEventListener('change', renderCompareAB);
+    }
+
+    if (compareGrid || compareAB) {
+        renderComparisonImage();
+        renderPromptTabs();
+        renderPromptText();
+        renderCompareGrid();
+        renderCompareAB();
+    }
 
     /* ============================================================
        SCROLL REVEAL
@@ -329,7 +575,7 @@
     /* ============================================================
        SHARED TOOLTIP HELPER
     ============================================================ */
-    function setupTooltip(tooltipEl, wrapEl) {
+    function setupTooltip(tooltipEl) {
         function show(x, y, title, value) {
             tooltipEl.innerHTML = `<div class="tt-title">${title}</div><div class="tt-value">${value}</div>`;
             tooltipEl.style.left = x + 'px';
@@ -341,7 +587,7 @@
     }
 
     /* ============================================================
-       CAPABILITY BARS (existing panel, richer + animated)
+       CAPABILITY BARS
     ============================================================ */
     const barMetricsEl = document.getElementById('barMetrics');
     const modelSelect = document.getElementById('modelSelect');
@@ -375,7 +621,7 @@
     }
 
     /* ============================================================
-       RADAR CHART — polished, with hover vertex tooltips
+       RADAR CHART
     ============================================================ */
     const radarCanvas = document.getElementById('radarCanvas');
     const radarTooltip = document.getElementById('radarTooltip');
@@ -383,22 +629,15 @@
 
     function drawRadar(model) {
         if (!radarCanvas) return;
-        const rect = radarCanvas.getBoundingClientRect();
-        const size = Math.max(1, rect.width);
-        radarCanvas.width = Math.floor(size * DPR);
-        radarCanvas.height = Math.floor(size * DPR);
-        const ctx = radarCanvas.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-        ctx.clearRect(0, 0, size, size);
+        const { ctx, w, h } = sizeCanvas(radarCanvas, radarCanvas.parentElement);
+        ctx.clearRect(0, 0, w, h);
 
-        const cx = size / 2, cy = size / 2;
-        const maxR = size * 0.36;
+        const cx = w / 2, cy = h / 2;
+        const maxR = Math.min(w, h) * 0.32;
         const n = CAPABILITY_KEYS.length;
         const angleFor = i => -Math.PI / 2 + (i / n) * Math.PI * 2;
 
-        // grid rings
-        const rings = [0.25, 0.5, 0.75, 1];
-        rings.forEach(f => {
+        [0.25, 0.5, 0.75, 1].forEach(f => {
             ctx.beginPath();
             for (let i = 0; i <= n; i++) {
                 const a = angleFor(i % n);
@@ -407,22 +646,20 @@
                 i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
             }
             ctx.closePath();
-            ctx.strokeStyle = f === 1 ? 'rgba(154,163,192,.22)' : 'rgba(154,163,192,.10)';
+            ctx.strokeStyle = f === 1 ? 'rgba(122,117,106,.28)' : 'rgba(122,117,106,.13)';
             ctx.lineWidth = 1;
             ctx.stroke();
         });
 
-        // spokes
         for (let i = 0; i < n; i++) {
             const a = angleFor(i);
             ctx.beginPath();
             ctx.moveTo(cx, cy);
             ctx.lineTo(cx + Math.cos(a) * maxR, cy + Math.sin(a) * maxR);
-            ctx.strokeStyle = 'rgba(154,163,192,.12)';
+            ctx.strokeStyle = 'rgba(122,117,106,.15)';
             ctx.stroke();
         }
 
-        // data polygon
         radarVertices = [];
         ctx.beginPath();
         CAPABILITY_KEYS.forEach((k, i) => {
@@ -434,50 +671,43 @@
             i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
         });
         ctx.closePath();
-        ctx.fillStyle = 'rgba(109,139,255,.16)';
+        ctx.fillStyle = 'rgba(77,95,227,.14)';
         ctx.fill();
-        ctx.strokeStyle = '#6d8bff';
+        ctx.strokeStyle = '#4D5FE3';
         ctx.lineWidth = 2;
-        ctx.shadowColor = 'rgba(109,139,255,.5)';
-        ctx.shadowBlur = 8;
         ctx.stroke();
-        ctx.shadowBlur = 0;
 
-        // vertex dots + labels
         radarVertices.forEach((v, i) => {
             ctx.beginPath();
             ctx.arc(v.x, v.y, 4, 0, Math.PI * 2);
-            ctx.fillStyle = '#eef1fb';
+            ctx.fillStyle = '#FFFFFF';
             ctx.fill();
             ctx.beginPath();
             ctx.arc(v.x, v.y, 4, 0, Math.PI * 2);
-            ctx.strokeStyle = '#6d8bff';
+            ctx.strokeStyle = '#4D5FE3';
             ctx.lineWidth = 2;
             ctx.stroke();
 
             const a = angleFor(i);
-            const lx = cx + Math.cos(a) * (maxR + 20);
-            const ly = cy + Math.sin(a) * (maxR + 20);
-            ctx.font = '9.5px DM Sans, sans-serif';
-            ctx.fillStyle = 'rgba(154,163,192,.9)';
+            const lx = cx + Math.cos(a) * (maxR + 22);
+            const ly = cy + Math.sin(a) * (maxR + 22);
+            ctx.font = '600 10px DM Sans, sans-serif';
+            ctx.fillStyle = 'rgba(122,117,106,.95)';
             ctx.textAlign = Math.cos(a) > 0.3 ? 'left' : (Math.cos(a) < -0.3 ? 'right' : 'center');
             ctx.textBaseline = Math.sin(a) > 0.3 ? 'top' : (Math.sin(a) < -0.3 ? 'bottom' : 'middle');
             ctx.fillText(shortLabel(v.key), lx, ly);
         });
     }
 
-    function shortLabel(k) {
-        return { vision: 'Vision', spatial: 'Spatial', creative: 'Creative', reasoning: 'Reasoning', efficiency: 'Efficiency' }[k] || k;
-    }
-
     if (radarCanvas && radarTooltip) {
         const tt = setupTooltip(radarTooltip);
+        radarCanvas.style.cursor = 'crosshair';
         radarCanvas.addEventListener('mousemove', e => {
             const rect = radarCanvas.getBoundingClientRect();
             const mx = e.clientX - rect.left, my = e.clientY - rect.top;
             let hit = null;
             for (const v of radarVertices) {
-                if (Math.hypot(mx - v.x, my - v.y) < 12) { hit = v; break; }
+                if (Math.hypot(mx - v.x, my - v.y) < 13) { hit = v; break; }
             }
             if (hit) {
                 tt.show(hit.x, hit.y, CAPABILITY_LABELS[hit.key], hit.value + ' / 100');
@@ -489,10 +719,11 @@
         });
         radarCanvas.addEventListener('mouseleave', () => tt.hide());
         drawRadar(MODELS[0]);
+        window.addEventListener('resize', debounce(() => drawRadar(modelSelect ? MODELS.find(m => m.key === modelSelect.value) || MODELS[0] : MODELS[0]), 200));
     }
 
     /* ============================================================
-       HEATMAP — models × capabilities grid
+       HEATMAP
     ============================================================ */
     const heatmapCanvas = document.getElementById('heatmapCanvas');
     const heatmapTooltip = document.getElementById('heatmapTooltip');
@@ -500,17 +731,13 @@
 
     function drawHeatmap() {
         if (!heatmapCanvas) return;
-        const rect = heatmapCanvas.getBoundingClientRect();
-        const w = Math.max(640, rect.width);
-        const h = 300;
-        heatmapCanvas.width = Math.floor(w * DPR);
-        heatmapCanvas.height = Math.floor(h * DPR);
-        heatmapCanvas.style.height = h + 'px';
-        const ctx = heatmapCanvas.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const wrapper = heatmapCanvas.parentElement;
+        const wrapRect = wrapper.getBoundingClientRect();
+        const w = Math.max(640, wrapRect.width);
+        const { ctx, h } = sizeCanvasFixedWidth(heatmapCanvas, wrapper, w);
         ctx.clearRect(0, 0, w, h);
 
-        const padLeft = 128, padTop = 34, padRight = 20, padBottom = 10;
+        const padLeft = 130, padTop = 32, padRight = 20, padBottom = 10;
         const gridW = w - padLeft - padRight;
         const gridH = h - padTop - padBottom;
         const cols = CAPABILITY_KEYS.length;
@@ -518,9 +745,8 @@
         const cellW = gridW / cols;
         const cellH = gridH / rows;
 
-        // column headers
         ctx.font = '600 10px DM Sans, sans-serif';
-        ctx.fillStyle = 'rgba(154,163,192,.85)';
+        ctx.fillStyle = 'rgba(122,117,106,.9)';
         ctx.textAlign = 'center';
         CAPABILITY_KEYS.forEach((k, c) => {
             ctx.fillText(shortLabel(k), padLeft + c * cellW + cellW / 2, padTop - 12);
@@ -528,9 +754,8 @@
 
         heatCells = [];
         MODELS.forEach((model, r) => {
-            // row label
             ctx.font = '600 10.5px Space Grotesk, sans-serif';
-            ctx.fillStyle = 'rgba(238,241,251,.9)';
+            ctx.fillStyle = 'rgba(28,27,24,.88)';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillText(model.short, padLeft - 14, padTop + r * cellH + cellH / 2);
@@ -540,13 +765,12 @@
                 const x = padLeft + c * cellW;
                 const y = padTop + r * cellH;
                 const t = val / 100;
-                const rad = 8;
-                roundRect(ctx, x + 3, y + 3, cellW - 6, cellH - 6, rad);
-                ctx.fillStyle = `rgba(109,139,255,${0.10 + t * 0.72})`;
+                roundRect(ctx, x + 3, y + 3, cellW - 6, cellH - 6, 8);
+                ctx.fillStyle = `rgba(77,95,227,${0.08 + t * 0.72})`;
                 ctx.fill();
 
                 ctx.font = '600 10px JetBrains Mono, monospace';
-                ctx.fillStyle = t > 0.55 ? 'rgba(255,255,255,.95)' : 'rgba(238,241,251,.55)';
+                ctx.fillStyle = t > 0.55 ? 'rgba(255,255,255,.95)' : 'rgba(28,27,24,.65)';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(val, x + cellW / 2, y + cellH / 2);
@@ -556,18 +780,23 @@
         });
     }
 
-    function roundRect(ctx, x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
+    // Heatmap needs a minimum pixel width (it scrolls horizontally on
+    // narrow screens) so it uses a slightly different sizing call that
+    // fixes the CSS width explicitly rather than reading it back.
+    function sizeCanvasFixedWidth(canvas, wrapper, cssWidth) {
+        const rect = wrapper.getBoundingClientRect();
+        const h = Math.max(1, Math.round(rect.height));
+        canvas.style.width = cssWidth + 'px';
+        canvas.width = Math.floor(cssWidth * DPR);
+        canvas.height = Math.floor(h * DPR);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        return { ctx, w: cssWidth, h };
     }
 
     if (heatmapCanvas && heatmapTooltip) {
         const tt = setupTooltip(heatmapTooltip);
+        heatmapCanvas.style.cursor = 'crosshair';
         heatmapCanvas.addEventListener('mousemove', e => {
             const rect = heatmapCanvas.getBoundingClientRect();
             const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -584,7 +813,7 @@
     }
 
     /* ============================================================
-       TOKEN COST COMPARISON — horizontal bar chart
+       TOKEN COST COMPARISON
     ============================================================ */
     const costCanvas = document.getElementById('costCanvas');
     const costTooltip = document.getElementById('costTooltip');
@@ -592,17 +821,10 @@
 
     function drawCostChart() {
         if (!costCanvas) return;
-        const rect = costCanvas.getBoundingClientRect();
-        const w = Math.max(1, rect.width);
-        const h = 260;
-        costCanvas.width = Math.floor(w * DPR);
-        costCanvas.height = Math.floor(h * DPR);
-        costCanvas.style.height = h + 'px';
-        const ctx = costCanvas.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const { ctx, w, h } = sizeCanvas(costCanvas, costCanvas.parentElement);
         ctx.clearRect(0, 0, w, h);
 
-        const padLeft = 130, padRight = 70, padTop = 10, padBottom = 10;
+        const padLeft = 128, padRight = 66, padTop = 10, padBottom = 10;
         const gridW = w - padLeft - padRight;
         const rowH = (h - padTop - padBottom) / MODELS.length;
         const maxCost = Math.max(...MODELS.map(m => m.cost)) * 1.15;
@@ -610,25 +832,25 @@
         costBars = [];
         MODELS.forEach((model, i) => {
             const y = padTop + i * rowH;
-            const barH = rowH * 0.52;
+            const barH = rowH * 0.5;
             const barY = y + (rowH - barH) / 2;
             const barW = (model.cost / maxCost) * gridW;
 
             ctx.font = '600 11px Space Grotesk, sans-serif';
-            ctx.fillStyle = 'rgba(238,241,251,.9)';
+            ctx.fillStyle = 'rgba(28,27,24,.88)';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillText(model.short, padLeft - 14, y + rowH / 2);
 
             const grad = ctx.createLinearGradient(padLeft, 0, padLeft + barW, 0);
-            grad.addColorStop(0, '#6d8bff');
-            grad.addColorStop(1, '#a487f0');
+            grad.addColorStop(0, '#4D5FE3');
+            grad.addColorStop(1, '#7B6FEB');
             roundRect(ctx, padLeft, barY, Math.max(barW, 4), barH, 7);
             ctx.fillStyle = grad;
             ctx.fill();
 
             ctx.font = '600 11px JetBrains Mono, monospace';
-            ctx.fillStyle = 'rgba(238,241,251,.85)';
+            ctx.fillStyle = 'rgba(28,27,24,.82)';
             ctx.textAlign = 'left';
             ctx.fillText('$' + model.cost.toFixed(2), padLeft + barW + 10, y + rowH / 2);
 
@@ -638,6 +860,7 @@
 
     if (costCanvas && costTooltip) {
         const tt = setupTooltip(costTooltip);
+        costCanvas.style.cursor = 'crosshair';
         costCanvas.addEventListener('mousemove', e => {
             const rect = costCanvas.getBoundingClientRect();
             const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -653,7 +876,7 @@
         window.addEventListener('resize', debounce(drawCostChart, 200));
     }
 
-    /* ── Pricing cards (compact list beside the cost chart) ── */
+    /* ── Pricing cards ── */
     const pricingCardsEl = document.getElementById('pricingCards');
     if (pricingCardsEl) {
         pricingCardsEl.innerHTML = MODELS.map(m => `
@@ -668,7 +891,7 @@
     }
 
     /* ============================================================
-       ROADMAP TIMELINE — phase progress bars
+       ROADMAP TIMELINE
     ============================================================ */
     const PHASES = [
         { label: 'Phase 01 · Accessibility', model: 'Yleinen', progress: 100, status: 'Live' },
@@ -684,49 +907,42 @@
 
     function drawTimeline() {
         if (!timelineCanvas) return;
-        const rect = timelineCanvas.getBoundingClientRect();
-        const w = Math.max(1, rect.width);
-        const h = 220;
-        timelineCanvas.width = Math.floor(w * DPR);
-        timelineCanvas.height = Math.floor(h * DPR);
-        timelineCanvas.style.height = h + 'px';
-        const ctx = timelineCanvas.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const { ctx, w, h } = sizeCanvas(timelineCanvas, timelineCanvas.parentElement);
         ctx.clearRect(0, 0, w, h);
 
-        const padLeft = 210, padRight = 60, padTop = 8, padBottom = 8;
+        const padLeft = 200, padRight = 56, padTop = 8, padBottom = 8;
         const gridW = w - padLeft - padRight;
         const rowH = (h - padTop - padBottom) / PHASES.length;
 
         timelineBars = [];
         PHASES.forEach((phase, i) => {
             const y = padTop + i * rowH;
-            const barH = rowH * 0.42;
+            const barH = rowH * 0.4;
             const barY = y + (rowH - barH) / 2;
 
             ctx.font = '600 10.5px Space Grotesk, sans-serif';
-            ctx.fillStyle = 'rgba(238,241,251,.9)';
+            ctx.fillStyle = 'rgba(28,27,24,.88)';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillText(phase.label, padLeft - 16, y + rowH / 2);
 
             roundRect(ctx, padLeft, barY, gridW, barH, 6);
-            ctx.fillStyle = 'rgba(35,41,63,.9)';
+            ctx.fillStyle = 'rgba(234,227,213,.7)';
             ctx.fill();
 
             const fillW = Math.max(4, (phase.progress / 100) * gridW);
             const grad = ctx.createLinearGradient(padLeft, 0, padLeft + fillW, 0);
             if (phase.progress >= 100) {
-                grad.addColorStop(0, '#34d399'); grad.addColorStop(1, '#4fd6e8');
+                grad.addColorStop(0, '#3F8F6B'); grad.addColorStop(1, '#5FB98D');
             } else {
-                grad.addColorStop(0, '#6d8bff'); grad.addColorStop(1, '#a487f0');
+                grad.addColorStop(0, '#4D5FE3'); grad.addColorStop(1, '#7B6FEB');
             }
             roundRect(ctx, padLeft, barY, fillW, barH, 6);
             ctx.fillStyle = grad;
             ctx.fill();
 
             ctx.font = '600 10px JetBrains Mono, monospace';
-            ctx.fillStyle = 'rgba(238,241,251,.85)';
+            ctx.fillStyle = 'rgba(28,27,24,.82)';
             ctx.textAlign = 'left';
             ctx.fillText(phase.progress + '%', padLeft + gridW + 12, y + rowH / 2);
 
@@ -736,6 +952,7 @@
 
     if (timelineCanvas && timelineTooltip) {
         const tt = setupTooltip(timelineTooltip);
+        timelineCanvas.style.cursor = 'crosshair';
         timelineCanvas.addEventListener('mousemove', e => {
             const rect = timelineCanvas.getBoundingClientRect();
             const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -752,14 +969,12 @@
     }
 
     /* ============================================================
-       PROJECTED CAPABILITY GROWTH — area/line chart across phases
+       PROJECTED CAPABILITY GROWTH
     ============================================================ */
     const growthCanvas = document.getElementById('growthCanvas');
     const growthTooltip = document.getElementById('growthTooltip');
     let growthPoints = [];
 
-    // Illustrative: cumulative average capability of the ecosystem as each
-    // phase's model becomes available, weighted by that model's power score.
     function computeGrowthSeries() {
         const order = ['alt', 'exp', 'poe', 'gen', 'ele'];
         let acc = [];
@@ -773,32 +988,24 @@
 
     function drawGrowth() {
         if (!growthCanvas) return;
-        const rect = growthCanvas.getBoundingClientRect();
-        const w = Math.max(1, rect.width);
-        const h = 220;
-        growthCanvas.width = Math.floor(w * DPR);
-        growthCanvas.height = Math.floor(h * DPR);
-        growthCanvas.style.height = h + 'px';
-        const ctx = growthCanvas.getContext('2d');
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const { ctx, w, h } = sizeCanvas(growthCanvas, growthCanvas.parentElement);
         ctx.clearRect(0, 0, w, h);
 
         const series = computeGrowthSeries();
-        const padLeft = 44, padRight = 24, padTop = 24, padBottom = 34;
+        const padLeft = 40, padRight = 20, padTop = 22, padBottom = 30;
         const gridW = w - padLeft - padRight;
         const gridH = h - padTop - padBottom;
         const maxVal = 100;
 
-        // horizontal gridlines
         [0, 25, 50, 75, 100].forEach(v => {
             const y = padTop + gridH - (v / maxVal) * gridH;
             ctx.beginPath();
             ctx.moveTo(padLeft, y);
             ctx.lineTo(w - padRight, y);
-            ctx.strokeStyle = 'rgba(154,163,192,.10)';
+            ctx.strokeStyle = 'rgba(122,117,106,.12)';
             ctx.stroke();
             ctx.font = '9px JetBrains Mono, monospace';
-            ctx.fillStyle = 'rgba(154,163,192,.6)';
+            ctx.fillStyle = 'rgba(122,117,106,.7)';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillText(v, padLeft - 8, y);
@@ -810,42 +1017,36 @@
             ...s
         }));
 
-        // area fill
         ctx.beginPath();
         ctx.moveTo(growthPoints[0].x, padTop + gridH);
         growthPoints.forEach(p => ctx.lineTo(p.x, p.y));
         ctx.lineTo(growthPoints[growthPoints.length - 1].x, padTop + gridH);
         ctx.closePath();
         const areaGrad = ctx.createLinearGradient(0, padTop, 0, padTop + gridH);
-        areaGrad.addColorStop(0, 'rgba(109,139,255,.32)');
-        areaGrad.addColorStop(1, 'rgba(109,139,255,0)');
+        areaGrad.addColorStop(0, 'rgba(77,95,227,.26)');
+        areaGrad.addColorStop(1, 'rgba(77,95,227,0)');
         ctx.fillStyle = areaGrad;
         ctx.fill();
 
-        // line
         ctx.beginPath();
         growthPoints.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.strokeStyle = '#6d8bff';
+        ctx.strokeStyle = '#4D5FE3';
         ctx.lineWidth = 2.4;
-        ctx.shadowColor = 'rgba(109,139,255,.5)';
-        ctx.shadowBlur = 10;
         ctx.stroke();
-        ctx.shadowBlur = 0;
 
-        // points + x labels
         growthPoints.forEach(p => {
             ctx.beginPath();
             ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-            ctx.fillStyle = '#0a0d16';
+            ctx.fillStyle = '#FFFFFF';
             ctx.fill();
             ctx.beginPath();
             ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-            ctx.strokeStyle = '#6d8bff';
+            ctx.strokeStyle = '#4D5FE3';
             ctx.lineWidth = 2;
             ctx.stroke();
 
             ctx.font = '600 9.5px DM Sans, sans-serif';
-            ctx.fillStyle = 'rgba(154,163,192,.85)';
+            ctx.fillStyle = 'rgba(122,117,106,.85)';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'top';
             ctx.fillText(p.phase, p.x, h - padBottom + 10);
@@ -854,6 +1055,7 @@
 
     if (growthCanvas && growthTooltip) {
         const tt = setupTooltip(growthTooltip);
+        growthCanvas.style.cursor = 'crosshair';
         growthCanvas.addEventListener('mousemove', e => {
             const rect = growthCanvas.getBoundingClientRect();
             const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -870,17 +1072,6 @@
         growthCanvas.addEventListener('mouseleave', () => tt.hide());
         drawGrowth();
         window.addEventListener('resize', debounce(drawGrowth, 200));
-    }
-
-    /* ============================================================
-       UTIL
-    ============================================================ */
-    function debounce(fn, ms) {
-        let t;
-        return function (...args) {
-            clearTimeout(t);
-            t = setTimeout(() => fn.apply(this, args), ms);
-        };
     }
 
 })();
