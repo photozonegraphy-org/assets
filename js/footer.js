@@ -531,6 +531,8 @@
           <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
           <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
           <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
+          <a href="/legal/refun-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy &amp; Conditions</a>
+          
         </div>
       </div>
 
