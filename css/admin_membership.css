@@ -407,3 +407,10 @@ html, body{
   .fbar{ flex-direction: column; align-items: stretch; }
   .rtable, .ptable, .ltable{ display: block; overflow-x: auto; white-space: nowrap; }
 }
+.tok-input {
+    padding: 5px 8px;
+    border: 1.5px solid var(--cr3, #ddd);
+    border-radius: 6px;
+    font-size: .78rem;
+    font-family: 'Inter', sans-serif;
+}
