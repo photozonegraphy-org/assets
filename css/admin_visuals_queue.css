@@ -1,0 +1,103 @@
+/* ============================================================
+   Admin Visuals Queue — extends admin_queue.css's design tokens
+   (--panel, --border, --radius, --muted, --accent etc. are assumed
+   already defined there, same as the rest of the moderation UI).
+   ============================================================ */
+
+.visuals-generate-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: var(--radius);
+    border: 1.5px solid transparent;
+    background:
+        linear-gradient(var(--panel), var(--panel)) padding-box,
+        linear-gradient(120deg, #6b8afd, #b06bfd, #fd6bd0, #6b8afd) border-box;
+    background-size: 100% 100%, 300% 300%;
+    color: #9b8cff;
+    font-family: var(--font-ui, inherit);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .25s ease;
+    margin-bottom: 12px;
+    overflow: hidden;
+    animation: visualsBorderFlow 6s linear infinite;
+}
+
+@keyframes visualsBorderFlow {
+    0% { background-position: 0% 0%, 0% 50%; }
+    100% { background-position: 0% 0%, 300% 50%; }
+}
+
+.visuals-generate-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px -4px rgba(155, 140, 255, .35);
+}
+
+.visuals-generate-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.visuals-generate-btn.loading {
+    animation: visualsBorderFlow 1.4s linear infinite;
+}
+
+.visuals-btn-icon {
+    font-size: 13px;
+    filter: drop-shadow(0 0 4px rgba(155, 140, 255, .5));
+}
+
+.visuals-generate-btn.loading .visuals-btn-icon {
+    animation: visualsPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes visualsPulse {
+    0%, 100% { opacity: .55; transform: scale(.92); }
+    50% { opacity: 1; transform: scale(1.08); }
+}
+
+.visuals-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border-radius: var(--radius);
+    background: rgba(155, 140, 255, .07);
+    border: 1px solid rgba(155, 140, 255, .18);
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+}
+
+.visuals-status.error {
+    background: rgba(192, 57, 43, .12);
+    border-color: rgba(192, 57, 43, .3);
+    color: #e57373;
+}
+
+.visuals-status.success {
+    background: rgba(45, 138, 78, .12);
+    border-color: rgba(45, 138, 78, .3);
+    color: #6fcf97;
+}
+
+.visuals-textarea {
+    min-height: 280px;
+    line-height: 1.65;
+    font-size: 14px;
+}
+
+.visuals-word-count {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 6px;
+    letter-spacing: .04em;
+}
