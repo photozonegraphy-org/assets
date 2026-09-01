@@ -119,23 +119,41 @@ let exifDetectedAny = false;
 // Duplicate-check result for whatever is CURRENTLY uploaded to R2.
 let duplicateCheckResult = null;
 
-// ---- JennieAI alt text state ----
-let jennieAiOriginalText = null; // the untouched Gemini output, kept for the admin-queue diff even after edits
-let jennieAltTextSource = 'manual'; // 'manual' | 'ai_generated' | 'ai_edited'
-let jennieIsGenerating = false;
+// ---- GenSoki AI state ----
+// Replaces the earlier JennieAI system entirely. No more per-feature
+// rate limiting (no 5-minute wait, no 2-per-photo cap) — every
+// generation is gated purely by the sitewide token wallet
+// (see get_token_status / generate_ai_content.php).
+let gensokiAiOriginalAltText = null; // untouched AI alt text, kept for the admin-queue diff even after edits
+let altTextSource = 'manual';         // 'manual' | 'ai_generated' | 'ai_edited'
+let gensokiIsGenerating = false;
+let gensokiCaptionOptions = [];        // the 5 generated caption strings, for the picker UI
+let gensokiLastResult = null;          // full parsed result from the last generation, for reference
+let captionWasAiSelected = false;      // true once the user has clicked one of the 5 caption cards
 
-// Per-photo attempt tracking (Pro/Verified: 2 attempts per photo, with
-// a short cooldown between click 1 and click 2 to stop accidental
-// double-clicks from burning both at once). Reset whenever the
-// working photo changes — see resetJennieAltTextState(), called from
-// BOTH removeFile() and processFile() so swapping to a new image
-// always starts fresh, whether the user removed the old one first or
-// just dropped a new one directly on top.
-const JENNIE_UNLIMITED_MAX_ATTEMPTS = 2;
-const JENNIE_UNLIMITED_COOLDOWN_MS = 12000; // 12s between click 1 and click 2
-let jennieAttemptsUsedThisPhoto = 0;
-let jennieLastAttemptAt = 0;
-let jennieCooldownTimer = null;
+// AI Settings — which of {alt text, captions, tags, categories} the main
+// button generates — persisted in localStorage per-device (per product
+// decision: not tied to the account, just this browser).
+const GENSOKI_SETTINGS_KEY = 'pzg_gensoki_settings';
+function loadGensokiSettings() {
+  try {
+    const raw = localStorage.getItem(GENSOKI_SETTINGS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* fall through to defaults */ }
+  return { altText: true, captions: true, tags: true, categories: true };
+}
+function saveGensokiSettings(settings) {
+  try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(settings)); }
+  catch (e) { console.warn('Could not save GenSoki settings:', e); }
+}
+let gensokiSettings = loadGensokiSettings();
+
+// Selected location (from the location picker card)
+let selectedLocationId = null;
+let selectedLocationName = null;
+
+// Live token balance (from get_token_status.php)
+let PZ_TOKENS = { balance: 0, cycleLimit: 0, used: 0, loaded: false };
 
 // ---- Early-upload state ----
 // The image uploads to R2 once, as soon as the title has any text.
@@ -202,18 +220,21 @@ function updateAltPreview() {
 }
 
 // ============================================================
-// JennieAI alt text generation
+// GenSoki AI generation — combined alt text + captions + tags +
+// categories, one call, one token charge. Gated purely by token
+// balance (no per-feature rate limiting anymore).
 // ============================================================
-function setJennieStatus(msg, type) {
-  const el = document.getElementById('jennieStatus');
+function setGensokiStatus(msg, type) {
+  const el = document.getElementById('gensokiStatus');
+  if (!el) return;
   if (!msg) { el.style.display = 'none'; return; }
   el.style.display = 'flex';
-  el.className = 'jennie-status' + (type ? ' ' + type : '');
+  el.className = 'gensoki-status' + (type ? ' ' + type : '');
   el.textContent = msg;
 }
 
-function updateJennieWordCount() {
-  const el = document.getElementById('jennieWordCount');
+function updateAltTextWordCount() {
+  const el = document.getElementById('jennieWordCount'); // kept id for markup compatibility, see HTML patch notes
   if (!el) return;
   const text = document.getElementById('altText').value.trim();
   if (!text) { el.textContent = ''; return; }
@@ -221,89 +242,62 @@ function updateJennieWordCount() {
   el.textContent = words + ' words';
 }
 
-// Renders the "N of 2 generations used for this photo" hint for
-// Pro/Verified users. Free users don't get this line since their
-// limit is time-based, not count-based.
-function updateJennieAttemptsDisplay() {
-  const el = document.getElementById('jennieAttemptsLeft');
-  if (!el) return;
-  if (!PZ_QUOTA.isUnlimited) { el.style.display = 'none'; return; }
-  const remaining = Math.max(0, JENNIE_UNLIMITED_MAX_ATTEMPTS - jennieAttemptsUsedThisPhoto);
-  el.style.display = 'block';
-  el.textContent = remaining > 0
-    ? `${remaining} generation${remaining === 1 ? '' : 's'} left for this photo`
-    : 'No more generations left for this photo — swap to a new photo to reset';
+function getSelectedGensokiModel() {
+  const checked = document.querySelector('input[name="gensokiModel"]:checked');
+  return checked ? checked.value : 'gensoki_yleinen';
 }
 
-function jennieButtonOnCooldown() {
-  if (!PZ_QUOTA.isUnlimited) return false;
-  const elapsed = Date.now() - jennieLastAttemptAt;
-  return jennieLastAttemptAt > 0 && elapsed < JENNIE_UNLIMITED_COOLDOWN_MS;
+function toggleGensokiSettings() {
+  const panel = document.getElementById('gensokiSettingsPanel');
+  if (!panel) return;
+  panel.style.display = panel.style.display !== 'none' ? 'none' : 'block';
 }
 
-function startJennieCooldownCountdown() {
-  clearInterval(jennieCooldownTimer);
-  const btn = document.getElementById('jennieGenerateBtn');
-  const label = document.getElementById('jennieBtnLabel');
-  const baseLabel = 'Generate Alt Text by JennieAI';
-
-  jennieCooldownTimer = setInterval(() => {
-    const remainingMs = JENNIE_UNLIMITED_COOLDOWN_MS - (Date.now() - jennieLastAttemptAt);
-    if (remainingMs <= 0) {
-      clearInterval(jennieCooldownTimer);
-      btn.classList.remove('on-cooldown');
-      btn.disabled = jennieAttemptsUsedThisPhoto >= JENNIE_UNLIMITED_MAX_ATTEMPTS;
-      label.textContent = baseLabel;
-      return;
-    }
-    btn.classList.add('on-cooldown');
-    btn.disabled = true;
-    label.textContent = `Wait ${Math.ceil(remainingMs / 1000)}s…`;
-  }, 250);
+function initGensokiSettingsUI() {
+  const map = { AltText: 'altText', Captions: 'captions', Tags: 'tags', Categories: 'categories' };
+  Object.keys(map).forEach(domKey => {
+    const el = document.getElementById('gsToggle' + domKey);
+    if (!el) return;
+    el.checked = gensokiSettings[map[domKey]];
+    el.addEventListener('change', function () {
+      gensokiSettings[map[domKey]] = this.checked;
+      saveGensokiSettings(gensokiSettings);
+    });
+  });
 }
 
-async function generateJennieAltText() {
-  if (jennieIsGenerating) return;
-
+async function generateGensokiContent() {
+  if (gensokiIsGenerating) return;
   if (!workingFile) {
-    toast('error', 'No photo yet', 'Select a photo before generating alt text');
+    toast('error', 'No photo yet', 'Select a photo before generating with GenSoki');
     return;
   }
 
-  // ---- Client-side gating for Pro/Verified: 2 attempts per photo,
-  // with a cooldown between them. Free users are NOT gated here —
-  // their gate is the server's 5-minute check (RATE_LIMITED, handled
-  // after the fetch below). ----
-  if (PZ_QUOTA.isUnlimited) {
-    if (jennieAttemptsUsedThisPhoto >= JENNIE_UNLIMITED_MAX_ATTEMPTS) {
-      setJennieStatus('You\u2019ve used both generations for this photo. Swap to a different photo to get 2 more.', 'error');
-      return;
-    }
-    if (jennieButtonOnCooldown()) {
-      return; // button should already be disabled during cooldown
-    }
+  const requestedComponents = [];
+  if (gensokiSettings.altText) requestedComponents.push('alt_text');
+  if (gensokiSettings.captions) requestedComponents.push('captions');
+  if (gensokiSettings.tags) requestedComponents.push('tags');
+  if (gensokiSettings.categories) requestedComponents.push('categories');
+
+  if (requestedComponents.length === 0) {
+    setGensokiStatus('Nothing is toggled on in AI Settings — enable at least one option.', 'error');
+    return;
   }
 
-  const btn = document.getElementById('jennieGenerateBtn');
-  const label = document.getElementById('jennieBtnLabel');
-  jennieIsGenerating = true;
+  const btn = document.getElementById('gensokiGenerateBtn');
+  const label = document.getElementById('gensokiBtnLabel');
+  gensokiIsGenerating = true;
   btn.disabled = true;
   btn.classList.add('loading');
   const originalLabel = label.textContent;
   label.textContent = 'Generating…';
-  setJennieStatus('JennieAI is looking at your photo…', null);
+  setGensokiStatus('GenSoki is analyzing your photo…', null);
 
   try {
-    // Compress fresh at a small size for the analysis call — no need
-    // to wait on or depend on the R2 early-upload promise, keeping
-    // this independent of that pipeline's timing.
+    // Compress fresh at a small size for the analysis call — independent
+    // of the R2 early-upload promise/timing.
     const blob = await compressToWebP(workingFile, 1 * 1024 * 1024);
 
-    // Pass along whatever camera/lens info is currently known — EXIF-
-    // detected takes priority, falling back to manually-entered values
-    // (same precedence the rest of the form already uses). Sent only
-    // when non-empty; the backend simply omits gear from the prompt
-    // when neither is present.
     const manualCamEl = document.getElementById('manualCamera');
     const manualLensEl = document.getElementById('manualLens');
     const cameraForPrompt = (exifDetectedAny && exifCameraModel) ? exifCameraModel : (manualCamEl ? manualCamEl.value.trim() : '');
@@ -312,106 +306,275 @@ async function generateJennieAltText() {
     const fd = new FormData();
     fd.append('file', blob, 'analyze.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
+    fd.append('components', requestedComponents.join(','));
+    fd.append('model_key', getSelectedGensokiModel());
     if (cameraForPrompt) fd.append('camera_model', cameraForPrompt);
     if (lensForPrompt) fd.append('lens_model', lensForPrompt);
+    if (selectedLocationName) fd.append('location_name', selectedLocationName);
+    fd.append('available_categories', JSON.stringify(categories));
+    fd.append('available_tags', JSON.stringify(tags));
 
-    const res = await fetch('generate_alt_text', { method: 'POST', body: fd });
+    const res = await fetch('generate_ai_content', { method: 'POST', body: fd });
     const data = await res.json();
 
     if (!data.success) {
-      if (data.error === 'RATE_LIMITED') {
-        const mins = Math.ceil((data.retry_after_seconds || 300) / 60);
-        if (PZ_QUOTA.isUnlimited) {
-          setJennieStatus(`Please wait a few seconds before generating again.`, 'error');
-        } else {
-          setJennieStatus(`You can generate again in about ${mins} minute${mins === 1 ? '' : 's'}. Verified/Pro members get 2 generations per photo instead of this wait.`, 'error');
-        }
+      if (data.error === 'INSUFFICIENT_TOKENS') {
+        setGensokiStatus(`Not enough tokens left (need ~${data.needed}, you have ${data.balance}). Tokens refill on your monthly cycle.`, 'error');
       } else {
-        const msg = data.error || 'Could not generate alt text right now.';
-        setJennieStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
-        if (data.debug) console.error('[Jennie alt text] debug:', data.debug);
+        const msg = data.error || 'Could not generate right now.';
+        setGensokiStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
+        if (data.debug) console.error('[GenSoki] debug:', data.debug);
       }
       return;
     }
 
-    jennieAiOriginalText = data.alt_text;
-    jennieAltTextSource = 'ai_generated';
-    jennieAttemptsUsedThisPhoto++;
-    jennieLastAttemptAt = Date.now();
+    gensokiLastResult = data.result;
+    applyGensokiResult(data.result);
+    refreshTokenBalance();
 
-    const altTextArea = document.getElementById('altText');
-    altTextArea.value = data.alt_text;
-    altTextArea.readOnly = true;
-    altTextArea.dispatchEvent(new Event('input'));
-
-    document.getElementById('jennieEditRow').style.display = 'flex';
-    document.getElementById('jennieEditToggle').checked = false;
-    updateJennieWordCount();
-    updateJennieAttemptsDisplay();
-
-    setJennieStatus(`Generated (${data.word_count} words) — check "Edit Alt Text" if you'd like to change it.`, 'success');
+    setGensokiStatus(`Generated! ${data.tokens_charged} tokens used.`, 'success');
   } catch (err) {
-    console.error('[Jennie alt text] error:', err);
-    setJennieStatus('Could not reach JennieAI — please try again.', 'error');
+    console.error('[GenSoki] error:', err);
+    setGensokiStatus('Could not reach GenSoki — please try again.', 'error');
   } finally {
-    jennieIsGenerating = false;
+    gensokiIsGenerating = false;
+    btn.disabled = false;
     btn.classList.remove('loading');
     label.textContent = originalLabel;
-
-    if (PZ_QUOTA.isUnlimited && jennieAttemptsUsedThisPhoto < JENNIE_UNLIMITED_MAX_ATTEMPTS) {
-      startJennieCooldownCountdown();
-    } else if (PZ_QUOTA.isUnlimited) {
-      btn.disabled = true;
-    } else {
-      btn.disabled = false;
-    }
   }
 }
 
-function onJennieEditToggle() {
+/**
+ * Applies whatever came back from the combined generation call:
+ * - alt text: written into the existing textarea, locked read-only
+ *   until "Edit Alt Text" is checked (same UX as before)
+ * - captions: rendered as instant-select cards (see renderCaptionPicker)
+ * - tags/categories: added into the EXISTING selectedTags/selectedCategories
+ *   sets, which the existing renderChips()/renderTags()/renderCats()
+ *   already know how to display — no new rendering code needed there.
+ */
+function applyGensokiResult(result) {
+  if (result.alt_text) {
+    gensokiAiOriginalAltText = result.alt_text;
+    altTextSource = 'ai_generated';
+    const altTextArea = document.getElementById('altText');
+    altTextArea.value = result.alt_text;
+    altTextArea.readOnly = true;
+    altTextArea.dispatchEvent(new Event('input'));
+    const editRow = document.getElementById('jennieEditRow'); // markup id kept for compatibility
+    if (editRow) editRow.style.display = 'flex';
+  }
+
+  if (result.captions && result.captions.length) {
+    gensokiCaptionOptions = result.captions;
+    renderCaptionPicker(result.captions);
+  }
+
+  if (result.tags && result.tags.length) {
+    result.tags.forEach(t => { if (!selectedTags.has(t)) selectedTags.add(t); });
+    renderTags(document.getElementById('tagSearch').value);
+    renderChips('tagChips', selectedTags, toggleTag);
+  }
+
+  if (result.categories && result.categories.length) {
+    result.categories.forEach(c => { if (!selectedCategories.has(c)) selectedCategories.add(c); });
+    renderCats(document.getElementById('catSearch').value);
+    renderChips('catChips', selectedCategories, toggleCat);
+  }
+
+  updateSteps(); updateSummary(); scheduleDraftSave();
+}
+
+function renderCaptionPicker(captions) {
+  const wrap = document.getElementById('gensokiCaptionPicker');
+  const optionsEl = document.getElementById('gensokiCaptionOptions');
+  if (!wrap || !optionsEl) return;
+  wrap.style.display = 'block';
+  optionsEl.innerHTML = captions.map((c, i) =>
+    `<div class="gensoki-caption-card" data-idx="${i}" onclick="selectCaption(${i})">${escapeHtml(c)}</div>`
+  ).join('');
+}
+
+function selectCaption(idx) {
+  const caption = gensokiCaptionOptions[idx];
+  if (caption === undefined) return;
+
+  const titleEl = document.getElementById('title');
+  titleEl.value = caption;
+  titleEl.dispatchEvent(new Event('input'));
+  captionWasAiSelected = true;
+
+  document.querySelectorAll('.gensoki-caption-card').forEach((el, i) => {
+    el.classList.toggle('selected', i === idx);
+  });
+
+  toast('success', 'Caption applied', 'You can still edit the title manually if you\u2019d like.');
+}
+
+function onAltTextEditToggle() {
+  // Kept the original checkbox id (jennieEditToggle) for markup
+  // compatibility with the earlier round's HTML patch — this is the
+  // GenSoki-era logic behind it.
   const checked = document.getElementById('jennieEditToggle').checked;
   const altTextArea = document.getElementById('altText');
   altTextArea.readOnly = !checked;
 
   if (checked) {
     altTextArea.focus();
-    if (jennieAiOriginalText !== null) {
-      jennieAltTextSource = 'ai_edited';
+    if (gensokiAiOriginalAltText !== null) {
+      altTextSource = 'ai_edited';
     }
   } else {
-    if (jennieAiOriginalText !== null && altTextArea.value === jennieAiOriginalText) {
-      jennieAltTextSource = 'ai_generated';
+    if (gensokiAiOriginalAltText !== null && altTextArea.value === gensokiAiOriginalAltText) {
+      altTextSource = 'ai_generated';
     }
   }
 }
 
-function resetJennieAltTextState() {
-  jennieAiOriginalText = null;
-  jennieAltTextSource = 'manual';
-  jennieAttemptsUsedThisPhoto = 0;
-  jennieLastAttemptAt = 0;
-  clearInterval(jennieCooldownTimer);
+function resetGensokiState() {
+  gensokiAiOriginalAltText = null;
+  altTextSource = 'manual';
+  gensokiCaptionOptions = [];
+  gensokiLastResult = null;
+  captionWasAiSelected = false;
 
   const altTextArea = document.getElementById('altText');
-  altTextArea.value = '';
-  altTextArea.readOnly = false;
-  altTextArea.dispatchEvent(new Event('input'));
+  if (altTextArea) {
+    altTextArea.value = '';
+    altTextArea.readOnly = false;
+    altTextArea.dispatchEvent(new Event('input'));
+  }
 
   const editRow = document.getElementById('jennieEditRow');
   if (editRow) editRow.style.display = 'none';
   const editToggle = document.getElementById('jennieEditToggle');
   if (editToggle) editToggle.checked = false;
-  setJennieStatus(null);
 
-  const btn = document.getElementById('jennieGenerateBtn');
-  const label = document.getElementById('jennieBtnLabel');
-  if (btn) {
-    btn.disabled = false;
-    btn.classList.remove('on-cooldown', 'loading');
+  const captionPicker = document.getElementById('gensokiCaptionPicker');
+  if (captionPicker) captionPicker.style.display = 'none';
+  const captionOptionsEl = document.getElementById('gensokiCaptionOptions');
+  if (captionOptionsEl) captionOptionsEl.innerHTML = '';
+
+  setGensokiStatus(null);
+
+  const btn = document.getElementById('gensokiGenerateBtn');
+  const label = document.getElementById('gensokiBtnLabel');
+  if (btn) { btn.disabled = false; btn.classList.remove('loading'); }
+  if (label) label.textContent = 'Generate with GenSoki';
+}
+
+// ============================================================
+// Location picker — own DB checked first (fast, free), Geoapify only
+// on a genuine miss. Recent-locations list avoids re-searching
+// entirely for repeat locations.
+// ============================================================
+let locationSearchDebounce = null;
+
+function initLocationPicker() {
+  const input = document.getElementById('locationSearch');
+  if (!input) return;
+
+  input.addEventListener('input', function () {
+    clearTimeout(locationSearchDebounce);
+    const q = this.value.trim();
+    if (q.length < 3) {
+      document.getElementById('locationResults').innerHTML = '';
+      return;
+    }
+    locationSearchDebounce = setTimeout(() => searchLocations(q), 300);
+  });
+
+  loadRecentLocations();
+}
+
+async function searchLocations(query) {
+  const resultsEl = document.getElementById('locationResults');
+  if (!resultsEl) return;
+  resultsEl.innerHTML = '<div class="location-loading">Searching…</div>';
+
+  try {
+    const res = await fetch('search_location?q=' + encodeURIComponent(query));
+    const data = await res.json();
+    if (!data.success || !data.results.length) {
+      resultsEl.innerHTML = '<div class="no-results">No matches found</div>';
+      return;
+    }
+    resultsEl.innerHTML = data.results.map(r =>
+      `<div class="location-result" onclick='selectLocation(${JSON.stringify(r).replace(/'/g, "&apos;")})'>` +
+      `<span class="location-pin">📍</span> ${escapeHtml(r.display_name)}</div>`
+    ).join('');
+  } catch (e) {
+    resultsEl.innerHTML = '<div class="no-results">Search failed — please try again</div>';
   }
-  if (label) label.textContent = 'Generate Alt Text by JennieAI';
+}
 
-  updateJennieAttemptsDisplay();
+async function loadRecentLocations() {
+  const wrap = document.getElementById('locationRecentWrap');
+  const list = document.getElementById('locationRecentList');
+  if (!wrap || !list) return;
+
+  try {
+    const res = await fetch('recent_locations?action=list');
+    const data = await res.json();
+    if (!data.success || !data.results.length) return;
+
+    wrap.style.display = 'block';
+    list.innerHTML = data.results.map(r =>
+      `<div class="location-recent-chip" onclick='selectLocation(${JSON.stringify(r).replace(/'/g, "&apos;")})'>${escapeHtml(r.display_name)}</div>`
+    ).join('');
+  } catch (e) { /* non-critical, fail silent */ }
+}
+
+function selectLocation(loc) {
+  selectedLocationId = loc.id;
+  selectedLocationName = loc.display_name;
+
+  document.getElementById('selectedLocationId').value = loc.id;
+  document.getElementById('locationSelectedText').textContent = loc.display_name;
+  document.getElementById('locationSelected').style.display = 'flex';
+  document.getElementById('locationPickerBody').style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('action', 'record');
+  fd.append('location_id', loc.id);
+  fd.append('csrf_token', document.getElementById('csrf_token').value);
+  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => {});
+}
+
+function clearSelectedLocation() {
+  selectedLocationId = null;
+  selectedLocationName = null;
+  document.getElementById('selectedLocationId').value = '';
+  document.getElementById('locationSelected').style.display = 'none';
+  document.getElementById('locationPickerBody').style.display = 'block';
+  document.getElementById('locationSearch').value = '';
+  document.getElementById('locationResults').innerHTML = '';
+}
+
+// ============================================================
+// Token balance bar
+// ============================================================
+async function refreshTokenBalance() {
+  try {
+    const res = await fetch('get_token_status');
+    const data = await res.json();
+    if (data.success) {
+      PZ_TOKENS = { balance: data.balance, cycleLimit: data.cycle_limit, used: data.used, loaded: true };
+      renderTokenBalanceBar();
+    }
+  } catch (e) {
+    console.warn('Could not load token status:', e);
+  }
+}
+
+function renderTokenBalanceBar() {
+  const el = document.getElementById('tokenBalanceBar');
+  if (!el || !PZ_TOKENS.loaded) return;
+  const pct = PZ_TOKENS.cycleLimit > 0 ? Math.min(100, Math.round((PZ_TOKENS.used / PZ_TOKENS.cycleLimit) * 100)) : 0;
+  el.innerHTML =
+    '<div class="quota-label"><span>' + PZ_TOKENS.used.toLocaleString() + ' / ' + PZ_TOKENS.cycleLimit.toLocaleString() + ' AI tokens used this cycle</span>' +
+    '<span>' + PZ_TOKENS.balance.toLocaleString() + ' left</span></div>' +
+    '<div class="quota-track"><div class="quota-fill' + (pct >= 100 ? ' full' : '') + '" style="width:' + pct + '%"></div></div>';
 }
 
 const MAX_DIMENSION = 4000;
@@ -439,7 +602,7 @@ async function fetchQuota() {
     console.warn('Could not load quota info:', e);
   }
   renderQuotaBar();
-  updateJennieAttemptsDisplay(); // now that we know the tier, show/hide the per-photo counter correctly
+  refreshTokenBalance(); // now that quota/tier info is loaded, also refresh the token balance bar
 }
 
 function renderQuotaBar() {
@@ -774,7 +937,7 @@ async function processFile(f) {
   workingFile = f;
   hasUploadedToR2 = false;
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
-  resetJennieAltTextState(); // NEW photo = fresh Jennie state (fixes stale-state bug on swap)
+  resetGensokiState(); // NEW photo = fresh GenSoki state (fixes the earlier stale-state bug on swap)
 
   setPreviewImage(f);
   document.getElementById('previewWrapper').classList.add('show');
@@ -795,7 +958,7 @@ function removeFile() {
   originalFile = null; workingFile = null;
   duplicateCheckResult = null;
   clearDuplicateWarning();
-  resetJennieAltTextState();
+  resetGensokiState();
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
   hasUploadedToR2 = false;
 
@@ -1061,12 +1224,18 @@ document.getElementById('altText').addEventListener('input', function () {
   cc.textContent = this.value.length + ' / 1000';
   cc.classList.toggle('warning', this.value.length > 1000);
   document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
-  updateJennieWordCount();
+  updateAltTextWordCount();
 
   // If the user is typing directly with no AI text ever generated,
-  // keep provenance as manual.
-  if (jennieAiOriginalText === null) {
-    jennieAltTextSource = 'manual';
+  // keep provenance as manual. If AI text WAS generated and this now
+  // differs from it, that's an edit — handled by onAltTextEditToggle()
+  // when the edit checkbox itself is what unlocked the field, but this
+  // also covers the (rarer) case of the field somehow being editable
+  // and changed without that toggle.
+  if (gensokiAiOriginalAltText === null) {
+    altTextSource = 'manual';
+  } else if (this.value !== gensokiAiOriginalAltText) {
+    altTextSource = 'ai_edited';
   }
 
   scheduleDraftSave();
@@ -1458,6 +1627,23 @@ async function upload() {
   const stripExifToggle = document.getElementById('stripExifToggle');
   const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
 
+  // Caption provenance: 'ai_generated' if the user ever clicked one of
+  // the 5 GenSoki caption cards, UNLESS the title has since been
+  // changed away from every option that was offered (in which case
+  // it's effectively hand-written again — treat as manual rather than
+  // a stale/incorrect 'edited' label, since we can't tell "edited the
+  // AI pick" apart from "typed something unrelated" once it no longer
+  // matches any option). If it still matches the option they picked,
+  // it's a clean ai_generated; if it matches a DIFFERENT offered
+  // option they simply reconsidered, still ai_generated; only a title
+  // matching none of the 5 falls back to manual.
+  const captionSource = (captionWasAiSelected && gensokiCaptionOptions.includes(title))
+    ? 'ai_generated'
+    : 'manual';
+  const captionAiOptions = (captionSource === 'ai_generated' && gensokiCaptionOptions.length)
+    ? JSON.stringify(gensokiCaptionOptions)
+    : null;
+
   setProgress(70, 'Saving to database…');
   try {
     const saveRes = await fetch('save_image', {
@@ -1467,8 +1653,11 @@ async function upload() {
         image_url: r2ImageUrl,
         file_key: r2FileKey,
         alt_text: altText,
-        alt_text_source: jennieAltTextSource,
-        alt_text_ai_original: jennieAiOriginalText,
+        alt_text_source: altTextSource,
+        alt_text_ai_original: gensokiAiOriginalAltText,
+        caption_source: captionSource,
+        caption_ai_options: captionAiOptions,
+        location_id: selectedLocationId,
         title,
         categories: [...selectedCategories],
         tags: [...selectedTags],
@@ -1536,3 +1725,7 @@ renderChips('tagChips', selectedTags, toggleTag);
 updateSummary(); updateSteps();
 fetchQuota();
 renderDraftBanner();
+
+initGensokiSettingsUI();
+initLocationPicker();
+refreshTokenBalance();
