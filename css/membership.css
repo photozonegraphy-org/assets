@@ -1236,3 +1236,21 @@ img {
         padding: 10px 12px;
     }
 }
+.pt-trial-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: .68rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+    background: var(--accent-tint);
+    border: 1px solid #5851ec26;
+    border-radius: 100px;
+    padding: 3px 9px;
+    margin-bottom: 10px;
+    white-space: nowrap;
+}
+
+.pt-trial-badge i {
+    font-size: .62rem;
+}
