@@ -374,6 +374,23 @@ img {
     white-space: nowrap;
 }
 
+.price-tax-note {
+    display: block;
+    font-size: .68rem;
+    color: var(--ink-4);
+    margin-top: 6px;
+    line-height: 1.5;
+}
+
+.price-tax-note a {
+    color: var(--ink-4);
+    text-decoration: underline;
+}
+
+.price-tax-note a:hover {
+    color: var(--ink-3);
+}
+
 .pt-cta {
     display: inline-flex;
     align-items: center;
