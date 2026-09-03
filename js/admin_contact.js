@@ -1,17 +1,17 @@
 /* ==========================================================================
-   PhotoZone Graphy — Contact Admin panel logic
-   Depends on window.PZG_CONTACT_ADMIN_CONFIG: detailUrl, actionsUrl,
-   currentAdminId, adminList, statusLabels
+   PhotoZone Graphy — Contact Admin panel logic (v2)
+   Depends on window.PZG_CONTACT_ADMIN_CONFIG: ajaxUrl, currentAdminId,
+   adminList, statusLabels, helpSections
    ========================================================================== */
 (function () {
   'use strict';
   const CFG = window.PZG_CONTACT_ADMIN_CONFIG || {};
-  const DETAIL_URL = CFG.detailUrl || 'admin-contact-detail';
-  const ACTIONS_URL = CFG.actionsUrl || 'admin-contact-actions';
+  const AJAX_URL = CFG.ajaxUrl || 'admin_contact_ajax';
   const STATUS_LABELS = CFG.statusLabels || {};
   const ADMIN_LIST = CFG.adminList || [];
 
   function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+  function debounce(fn, ms) { let t; return function (...a) { clearTimeout(t); t = setTimeout(() => fn.apply(this, a), ms); }; }
 
   function showToast(msg, type) {
     const t = document.getElementById('toast');
@@ -22,8 +22,16 @@
     showToast._tm = setTimeout(() => t.classList.remove('show'), 3200);
   }
 
+  async function postAction(action, fields) {
+    const fd = new FormData();
+    fd.append('action', action);
+    Object.entries(fields || {}).forEach(([k, v]) => fd.append(k, v));
+    const r = await fetch(AJAX_URL, { method: 'POST', body: fd });
+    return r.json();
+  }
+
   /* ── Panel switching (sidebar) ── */
-  const PANELS = ['dashboard', 'messages', 'topics', 'faqs', 'footer_links', 'settings'];
+  const PANELS = ['dashboard', 'messages', 'search', 'topics', 'faqs', 'sections', 'settings', 'cache'];
   window.go = function (name) {
     PANELS.forEach(p => {
       const el = document.getElementById('panel-' + p);
@@ -36,6 +44,7 @@
     history.replaceState(null, '', '?_panel=' + name);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (name === 'dashboard') loadAnalytics();
+    if (name === 'cache') loadCacheStatus();
   };
 
   /* ── Row selection + bulk bar (Tickets panel) ── */
@@ -72,10 +81,7 @@
     if (!ids.length || !status) return;
     bulkStatusBtn.disabled = true;
     try {
-      const fd = new FormData();
-      fd.append('action', 'bulk_status'); fd.append('ids', ids.join(',')); fd.append('status', status);
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('bulk_status', { ids: ids.join(','), status });
       if (j.ok) { showToast(j.count + ' ticket(s) updated.', 'ok'); setTimeout(() => location.reload(), 800); }
       else showToast('Bulk update failed.', 'err');
     } catch (_) { showToast('Network error.', 'err'); }
@@ -89,10 +95,7 @@
     if (!ids.length || adminSel === '') return;
     bulkAssignBtn.disabled = true;
     try {
-      const fd = new FormData();
-      fd.append('action', 'bulk_assign'); fd.append('ids', ids.join(',')); fd.append('admin_id', adminSel);
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('bulk_assign', { ids: ids.join(','), admin_id: adminSel });
       if (j.ok) { showToast(j.count + ' ticket(s) reassigned.', 'ok'); setTimeout(() => location.reload(), 800); }
       else showToast('Bulk assign failed.', 'err');
     } catch (_) { showToast('Network error.', 'err'); }
@@ -105,13 +108,9 @@
     document.body.style.overflow = 'hidden';
     document.getElementById('mname').textContent = 'Loading…';
     document.getElementById('mbody').innerHTML = '<div class="loading-block">Loading…</div>';
-
-    const fd = new FormData();
-    fd.append('action', 'get'); fd.append('id', id);
-    fetch(DETAIL_URL, { method: 'POST', body: fd })
-      .then(r => r.json())
-      .then(renderTicket)
-      .catch(() => { document.getElementById('mbody').innerHTML = '<div class="loading-block err">Failed to load ticket.</div>'; });
+    postAction('get', { id }).then(renderTicket).catch(() => {
+      document.getElementById('mbody').innerHTML = '<div class="loading-block err">Failed to load ticket.</div>';
+    });
   };
   window.closeModal = function () {
     document.getElementById('mbg').classList.remove('open');
@@ -123,7 +122,7 @@
   });
   const mbgEl = document.getElementById('mbg');
   if (mbgEl) mbgEl.addEventListener('click', e => { if (e.target === mbgEl) closeModal(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeSubtopicModal(); closeFaqModal(); closeSectionModal(); closePdfModal(); } });
 
   function renderTicket(t) {
     if (t.error) { document.getElementById('mbody').innerHTML = '<div class="loading-block err">' + esc(t.error) + '</div>'; return; }
@@ -216,6 +215,7 @@
             </div>
             <div class="save-row">
               <button class="btn bp sm" id="saveTicketBtn">Save Changes</button>
+              <a class="btn bs sm" href="${AJAX_URL}?export=pdf_ticket_single&id=${t.id}" target="_blank"><i class="fa-solid fa-file-pdf"></i> Export PDF</a>
               <span class="save-ok" id="saveOk">&#10003; Saved</span>
             </div>
           </div>
@@ -230,10 +230,7 @@
 
     const assignSel = document.getElementById('assignSel');
     assignSel.addEventListener('change', async () => {
-      const fd = new FormData();
-      fd.append('action', 'assign'); fd.append('id', t.id); fd.append('admin_id', assignSel.value || '0');
-      const r = await fetch(DETAIL_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('assign', { id: t.id, admin_id: assignSel.value || '0' });
       showToast(j.ok ? 'Assignment updated.' : 'Failed to update assignment.', j.ok ? 'ok' : 'err');
     });
 
@@ -250,18 +247,14 @@
       const btn = document.getElementById('saveTicketBtn');
       btn.disabled = true;
       try {
-        const fd = new FormData();
-        fd.append('action', 'status');
-        fd.append('id', t.id);
-        fd.append('status', document.getElementById('statusSel').value);
-        fd.append('resolution_note', document.getElementById('resolutionNote').value);
-        fd.append('admin_rating', ratingPicker.dataset.value || '');
-        const r = await fetch(DETAIL_URL, { method: 'POST', body: fd });
-        const j = await r.json();
+        const j = await postAction('status', {
+          id: t.id,
+          status: document.getElementById('statusSel').value,
+          resolution_note: document.getElementById('resolutionNote').value,
+          admin_rating: ratingPicker.dataset.value || '',
+        });
         if (j.ok) {
-          const catFd = new FormData();
-          catFd.append('action', 'category'); catFd.append('id', t.id); catFd.append('category', document.getElementById('categoryInput').value);
-          await fetch(DETAIL_URL, { method: 'POST', body: catFd });
+          await postAction('category', { id: t.id, category: document.getElementById('categoryInput').value });
           const ok = document.getElementById('saveOk');
           ok.style.display = 'inline'; setTimeout(() => ok.style.display = 'none', 2200);
           showToast('Ticket updated.', 'ok');
@@ -276,10 +269,7 @@
       const ta = document.getElementById('newNoteTa');
       const note = ta.value.trim();
       if (!note) return;
-      const fd = new FormData();
-      fd.append('action', 'add_note'); fd.append('id', t.id); fd.append('note', note);
-      const r = await fetch(DETAIL_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('add_note', { id: t.id, note });
       if (j.ok) {
         const list = document.getElementById('notesList');
         const div = document.createElement('div');
@@ -296,10 +286,7 @@
       const delBtn = e.target.closest('.note-del-btn');
       if (!delBtn) return;
       if (!confirm('Delete this note?')) return;
-      const fd = new FormData();
-      fd.append('action', 'delete_note'); fd.append('note_id', delBtn.dataset.noteId);
-      const r = await fetch(DETAIL_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('delete_note', { note_id: delBtn.dataset.noteId });
       if (j.ok) delBtn.closest('.note-item').remove();
     });
   }
@@ -309,12 +296,10 @@
   if (addTopicForm) {
     addTopicForm.addEventListener('submit', async e => {
       e.preventDefault();
-      const fd = new FormData();
-      fd.append('action', 'add_topic');
-      fd.append('name', document.getElementById('newTopicName').value.trim());
-      fd.append('display_order', document.getElementById('newTopicOrder').value || '0');
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('add_topic', {
+        name: document.getElementById('newTopicName').value.trim(),
+        display_order: document.getElementById('newTopicOrder').value || '0',
+      });
       if (j.ok) location.reload(); else showToast(j.msg || 'Failed to add topic.', 'err');
     });
   }
@@ -324,12 +309,10 @@
     if (editTopicBtn) {
       const name = prompt('Topic name:', editTopicBtn.dataset.name);
       if (name === null) return;
-      const fd = new FormData();
-      fd.append('action', 'edit_topic'); fd.append('id', editTopicBtn.dataset.id);
-      fd.append('name', name); fd.append('display_order', editTopicBtn.dataset.order);
-      fd.append('is_active', editTopicBtn.dataset.active === '1' ? '1' : '');
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('edit_topic', {
+        id: editTopicBtn.dataset.id, name, display_order: editTopicBtn.dataset.order,
+        is_active: editTopicBtn.dataset.active === '1' ? '1' : '',
+      });
       if (j.ok) location.reload(); else showToast('Failed to update topic.', 'err');
       return;
     }
@@ -337,10 +320,7 @@
     const delTopicBtn = e.target.closest('.topic-delete-btn');
     if (delTopicBtn) {
       if (!confirm(`Delete topic "${delTopicBtn.dataset.name}" and all its subtopics? This cannot be undone.`)) return;
-      const fd = new FormData();
-      fd.append('action', 'delete_topic'); fd.append('id', delTopicBtn.dataset.id);
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('delete_topic', { id: delTopicBtn.dataset.id });
       if (j.ok) location.reload(); else showToast('Failed to delete topic.', 'err');
       return;
     }
@@ -351,18 +331,9 @@
       const ta = document.querySelector(`.related-answer-ta[data-topic-id="${topicId}"]`);
       saveRelBtn.disabled = true;
       try {
-        const fd = new FormData();
-        fd.append('action', 'set_topic_related_answer');
-        fd.append('id', topicId);
-        fd.append('related_answer_override', ta ? ta.value : '');
-        const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-        const j = await r.json();
-        if (j.ok) {
-          showToast('Related answer saved.', 'ok');
-          setTimeout(() => location.reload(), 700);
-        } else {
-          showToast(j.msg || 'Failed to save.', 'err');
-        }
+        const j = await postAction('set_topic_related_answer', { id: topicId, related_answer_override: ta ? ta.value : '' });
+        if (j.ok) { showToast('Related answer saved.', 'ok'); setTimeout(() => location.reload(), 700); }
+        else showToast(j.msg || 'Failed to save.', 'err');
       } catch (_) { showToast('Network error.', 'err'); }
       finally { saveRelBtn.disabled = false; }
       return;
@@ -371,23 +342,14 @@
     const clearRelBtn = e.target.closest('.related-answer-clear-btn');
     if (clearRelBtn) {
       if (!confirm('Clear the custom override and go back to the auto-matched answer for this topic?')) return;
-      const topicId = clearRelBtn.dataset.topicId;
-      const fd = new FormData();
-      fd.append('action', 'set_topic_related_answer');
-      fd.append('id', topicId);
-      fd.append('related_answer_override', '');
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('set_topic_related_answer', { id: clearRelBtn.dataset.topicId, related_answer_override: '' });
       if (j.ok) { showToast('Override cleared.', 'ok'); setTimeout(() => location.reload(), 700); }
       else showToast('Failed to clear override.', 'err');
       return;
     }
 
     const addSubBtn = e.target.closest('.add-subtopic-btn');
-    if (addSubBtn) {
-      openSubtopicModal({ topic_id: addSubBtn.dataset.topicId, topic_name: addSubBtn.dataset.topicName });
-      return;
-    }
+    if (addSubBtn) { openSubtopicModal({ topic_id: addSubBtn.dataset.topicId, topic_name: addSubBtn.dataset.topicName }); return; }
 
     const editSubBtn = e.target.closest('.subtopic-edit-btn');
     if (editSubBtn) {
@@ -401,11 +363,42 @@
     const delSubBtn = e.target.closest('.subtopic-delete-btn');
     if (delSubBtn) {
       if (!confirm(`Delete subtopic "${delSubBtn.dataset.name}"?`)) return;
-      const fd = new FormData();
-      fd.append('action', 'delete_subtopic'); fd.append('id', delSubBtn.dataset.id);
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const j = await postAction('delete_subtopic', { id: delSubBtn.dataset.id });
       if (j.ok) location.reload(); else showToast('Failed to delete subtopic.', 'err');
+      return;
+    }
+
+    /* FAQ actions */
+    const faqEditBtn = e.target.closest('.faq-edit-btn');
+    if (faqEditBtn) {
+      openFaqModal({
+        id: faqEditBtn.dataset.id, question: faqEditBtn.dataset.question, answer: faqEditBtn.dataset.answer,
+        section: faqEditBtn.dataset.section, order: faqEditBtn.dataset.order, active: faqEditBtn.dataset.active,
+      });
+      return;
+    }
+    const faqDelBtn = e.target.closest('.faq-delete-btn');
+    if (faqDelBtn) {
+      if (!confirm('Delete this FAQ?')) return;
+      const j = await postAction('delete_faq', { id: faqDelBtn.dataset.id });
+      if (j.ok) location.reload(); else showToast('Failed to delete FAQ.', 'err');
+      return;
+    }
+
+    /* Section actions */
+    const secEditBtn = e.target.closest('.section-edit-btn');
+    if (secEditBtn) {
+      openSectionModal({
+        id: secEditBtn.dataset.id, key: secEditBtn.dataset.key, label: secEditBtn.dataset.label,
+        sub: secEditBtn.dataset.sub, icon: secEditBtn.dataset.icon, order: secEditBtn.dataset.order, active: secEditBtn.dataset.active,
+      });
+      return;
+    }
+    const secDelBtn = e.target.closest('.section-delete-btn');
+    if (secDelBtn) {
+      if (!confirm(`Delete section "${secDelBtn.dataset.label}"?`)) return;
+      const j = await postAction('delete_section', { id: secDelBtn.dataset.id });
+      if (j.ok) location.reload(); else showToast(j.msg || 'Failed to delete section.', 'err');
       return;
     }
   });
@@ -421,38 +414,242 @@
     document.getElementById('stActive').checked = data.active === undefined || data.active === '1';
     document.getElementById('subtopicMbg').classList.add('open');
   }
-  window.closeSubtopicModal = function () { document.getElementById('subtopicMbg').classList.remove('open'); };
+  window.closeSubtopicModal = function () { const m = document.getElementById('subtopicMbg'); if (m) m.classList.remove('open'); };
 
   const subtopicForm = document.getElementById('subtopicForm');
   if (subtopicForm) {
     subtopicForm.addEventListener('submit', async e => {
       e.preventDefault();
       const id = document.getElementById('stId').value;
-      const fd = new FormData();
-      fd.append('action', id ? 'edit_subtopic' : 'add_subtopic');
-      if (id) fd.append('id', id); else fd.append('topic_id', document.getElementById('stTopicId').value);
-      fd.append('name', document.getElementById('stName').value.trim());
-      fd.append('subject_template', document.getElementById('stSubject').value);
-      fd.append('message_template', document.getElementById('stMessage').value);
-      fd.append('display_order', document.getElementById('stOrder').value || '0');
-      if (document.getElementById('stActive').checked) fd.append('is_active', '1');
-      const r = await fetch(ACTIONS_URL, { method: 'POST', body: fd });
-      const j = await r.json();
+      const fields = {
+        name: document.getElementById('stName').value.trim(),
+        subject_template: document.getElementById('stSubject').value,
+        message_template: document.getElementById('stMessage').value,
+        display_order: document.getElementById('stOrder').value || '0',
+      };
+      if (id) fields.id = id; else fields.topic_id = document.getElementById('stTopicId').value;
+      if (document.getElementById('stActive').checked) fields.is_active = '1';
+      const j = await postAction(id ? 'edit_subtopic' : 'add_subtopic', fields);
       if (j.ok) location.reload(); else showToast(j.msg || 'Failed to save subtopic.', 'err');
     });
   }
-
   const subtopicMbgEl = document.getElementById('subtopicMbg');
   if (subtopicMbgEl) subtopicMbgEl.addEventListener('click', e => { if (e.target === subtopicMbgEl) closeSubtopicModal(); });
 
-  /* ── Analytics (inline SVG charts, no external library) ── */
+  /* ── FAQ add/edit modal ── */
+  function openFaqModal(data) {
+    document.getElementById('faqModalTitle').textContent = data.id ? 'Edit FAQ' : 'Add FAQ';
+    document.getElementById('faqId').value = data.id || '';
+    document.getElementById('faqQuestion').value = data.question || '';
+    document.getElementById('faqAnswer').value = data.answer || '';
+    document.getElementById('faqSection').value = data.section || 'general';
+    document.getElementById('faqOrder').value = data.order || '0';
+    document.getElementById('faqActive').checked = data.active === undefined || data.active === '1';
+    document.getElementById('faqMbg').classList.add('open');
+  }
+  window.closeFaqModal = function () { const m = document.getElementById('faqMbg'); if (m) m.classList.remove('open'); };
+
+  const addFaqForm = document.getElementById('addFaqForm');
+  if (addFaqForm) {
+    addFaqForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const j = await postAction('add_faq', {
+        question: document.getElementById('newFaqQuestion').value.trim(),
+        answer: document.getElementById('newFaqAnswer').value.trim(),
+        section_key: document.getElementById('newFaqSection').value,
+        display_order: document.getElementById('newFaqOrder').value || '0',
+      });
+      if (j.ok) location.reload(); else showToast(j.msg || 'Failed to add FAQ.', 'err');
+    });
+  }
+  const faqEditForm = document.getElementById('faqEditForm');
+  if (faqEditForm) {
+    faqEditForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const fields = {
+        id: document.getElementById('faqId').value,
+        question: document.getElementById('faqQuestion').value.trim(),
+        answer: document.getElementById('faqAnswer').value.trim(),
+        section_key: document.getElementById('faqSection').value,
+        display_order: document.getElementById('faqOrder').value || '0',
+      };
+      if (document.getElementById('faqActive').checked) fields.is_active = '1';
+      const j = await postAction('edit_faq', fields);
+      if (j.ok) location.reload(); else showToast(j.msg || 'Failed to save FAQ.', 'err');
+    });
+  }
+  const faqMbgEl = document.getElementById('faqMbg');
+  if (faqMbgEl) faqMbgEl.addEventListener('click', e => { if (e.target === faqMbgEl) closeFaqModal(); });
+
+  /* ── Help Section add/edit modal ── */
+  function openSectionModal(data) {
+    document.getElementById('sectionModalTitle').textContent = data.id ? 'Edit Section' : 'Add Section';
+    document.getElementById('secId').value = data.id || '';
+    document.getElementById('secKey').value = data.key || '';
+    document.getElementById('secKey').readOnly = !!data.id;
+    document.getElementById('secLabel').value = data.label || '';
+    document.getElementById('secSub').value = data.sub || '';
+    document.getElementById('secIcon').value = data.icon || 'info';
+    document.getElementById('secOrder').value = data.order || '0';
+    document.getElementById('secActive').checked = data.active === undefined || data.active === '1';
+    document.getElementById('sectionMbg').classList.add('open');
+  }
+  window.closeSectionModal = function () { const m = document.getElementById('sectionMbg'); if (m) m.classList.remove('open'); };
+
+  const addSectionForm = document.getElementById('addSectionForm');
+  if (addSectionForm) {
+    addSectionForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const j = await postAction('add_section', {
+        section_key: document.getElementById('newSectionKey').value.trim(),
+        label: document.getElementById('newSectionLabel').value.trim(),
+        sub: document.getElementById('newSectionSub').value.trim(),
+        icon_key: document.getElementById('newSectionIcon').value,
+        display_order: document.getElementById('newSectionOrder').value || '0',
+      });
+      if (j.ok) location.reload(); else showToast(j.msg || 'Failed to add section.', 'err');
+    });
+  }
+  const sectionEditForm = document.getElementById('sectionEditForm');
+  if (sectionEditForm) {
+    sectionEditForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const fields = {
+        id: document.getElementById('secId').value,
+        label: document.getElementById('secLabel').value.trim(),
+        sub: document.getElementById('secSub').value.trim(),
+        icon_key: document.getElementById('secIcon').value,
+        display_order: document.getElementById('secOrder').value || '0',
+      };
+      if (document.getElementById('secActive').checked) fields.is_active = '1';
+      const j = await postAction('edit_section', fields);
+      if (j.ok) location.reload(); else showToast(j.msg || 'Failed to save section.', 'err');
+    });
+  }
+  const sectionMbgEl = document.getElementById('sectionMbg');
+  if (sectionMbgEl) sectionMbgEl.addEventListener('click', e => { if (e.target === sectionMbgEl) closeSectionModal(); });
+
+  /* ── Settings form ── */
+  const settingsForm = document.getElementById('settingsForm');
+  if (settingsForm) {
+    settingsForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData(settingsForm);
+      const fields = {};
+      fd.forEach((v, k) => fields[k] = v);
+      const j = await postAction('save_settings', fields);
+      showToast(j.ok ? 'Settings saved.' : 'Failed to save settings.', j.ok ? 'ok' : 'err');
+    });
+  }
+
+  /* ── PDF export modal ── */
+  window.openPdfModal = function () {
+    const range = document.getElementById('analyticsRange') ? document.getElementById('analyticsRange').value : 30;
+    document.getElementById('pdfChoiceSummary').href = `${AJAX_URL}?export=pdf_summary&range=${encodeURIComponent(range)}`;
+    document.getElementById('pdfMbg').classList.add('open');
+  };
+  window.closePdfModal = function () { const m = document.getElementById('pdfMbg'); if (m) m.classList.remove('open'); };
+  const exportPdfBtn = document.getElementById('exportPdfBtn');
+  if (exportPdfBtn) exportPdfBtn.addEventListener('click', openPdfModal);
+  const pdfMbgEl = document.getElementById('pdfMbg');
+  if (pdfMbgEl) pdfMbgEl.addEventListener('click', e => { if (e.target === pdfMbgEl) closePdfModal(); });
+
+  /* ── Cache panel ── */
+  async function loadCacheStatus() {
+    const box = document.getElementById('cacheStatusBox');
+    if (!box) return;
+    box.textContent = 'Loading…';
+    try {
+      const r = await fetch(AJAX_URL + '?cache_status=1');
+      const j = await r.json();
+      if (!j.ok) { box.textContent = 'Could not load cache status.'; return; }
+      if (!j.exists) { box.innerHTML = '<span class="badge binact">Not cached</span> The next visitor will trigger a fresh build.'; return; }
+      const hrsLeft = Math.round((j.expires_in_seconds || 0) / 3600);
+      box.innerHTML = `<span class="badge bact">Cached</span> Built ${esc(j.built_at)} &middot; expires in ~${hrsLeft}h`;
+    } catch (_) { box.textContent = 'Network error loading cache status.'; }
+  }
+  const clearCacheBtn = document.getElementById('clearCacheBtn');
+  if (clearCacheBtn) clearCacheBtn.addEventListener('click', async () => {
+    clearCacheBtn.disabled = true;
+    try {
+      const j = await postAction('clear_cache', {});
+      showToast(j.ok ? 'Cache cleared.' : 'Failed to clear cache.', j.ok ? 'ok' : 'err');
+      loadCacheStatus();
+    } finally { clearCacheBtn.disabled = false; }
+  });
+
+  /* ── Search panel ── */
+  const peopleSearchInput = document.getElementById('peopleSearchInput');
+  const peopleSearchCountry = document.getElementById('peopleSearchCountry');
+  const peopleSearchResults = document.getElementById('peopleSearchResults');
+  const peopleSearchTbody = document.getElementById('peopleSearchTbody');
+  const peopleSearchEmpty = document.getElementById('peopleSearchEmpty');
+
+  const runPeopleSearch = debounce(async () => {
+    const q = peopleSearchInput ? peopleSearchInput.value.trim() : '';
+    const country = peopleSearchCountry ? peopleSearchCountry.value : '';
+    if (q.length < 2 && !country) { peopleSearchResults.style.display = 'none'; peopleSearchEmpty.style.display = 'none'; return; }
+    const r = await fetch(`${AJAX_URL}?search_people=1&q=${encodeURIComponent(q)}&country=${encodeURIComponent(country)}`);
+    const j = await r.json();
+    const rows = (j.ok && j.rows) ? j.rows : [];
+    if (!rows.length) { peopleSearchResults.style.display = 'none'; peopleSearchEmpty.style.display = 'block'; return; }
+    peopleSearchEmpty.style.display = 'none';
+    peopleSearchResults.style.display = 'block';
+    peopleSearchTbody.innerHTML = rows.map(r => {
+      const loc = [r.detected_city, r.detected_country].filter(Boolean).join(', ') || '—';
+      return `<tr>
+        <td class="mono-cell">${r.id}</td>
+        <td><div class="tk-name">${esc(r.full_name)}</div><div class="tk-sub">${esc(r.email)}</div></td>
+        <td>${esc(loc)}</td>
+        <td>${esc(r.topic_name || '—')}</td>
+        <td><span class="badge status-${esc(r.status)}">${esc(STATUS_LABELS[r.status] || r.status)}</span></td>
+        <td class="mono-cell">${esc((r.submitted_at || '').slice(0, 10))}</td>
+        <td><button class="btn bs xs" data-view-id="${r.id}">View &rarr;</button></td>
+      </tr>`;
+    }).join('');
+  }, 300);
+
+  if (peopleSearchInput) peopleSearchInput.addEventListener('input', runPeopleSearch);
+  if (peopleSearchCountry) peopleSearchCountry.addEventListener('change', runPeopleSearch);
+
+  const topicSearchInput = document.getElementById('topicSearchInput');
+  const topicSearchResults = document.getElementById('topicSearchResults');
+  const runTopicSearch = debounce(async () => {
+    const q = topicSearchInput.value.trim();
+    if (!q) { topicSearchResults.innerHTML = ''; return; }
+    const r = await fetch(`${AJAX_URL}?search_topics=1&q=${encodeURIComponent(q)}`);
+    const j = await r.json();
+    if (!j.ok) return;
+    const items = [
+      ...j.topics.map(t => `<div class="search-result-item"><b>${esc(t.name)}</b><div class="sri-meta">Topic</div></div>`),
+      ...j.subtopics.map(s => `<div class="search-result-item"><b>${esc(s.name)}</b><div class="sri-meta">Subtopic of ${esc(s.topic_name || '—')}</div></div>`),
+    ];
+    topicSearchResults.innerHTML = items.length ? items.join('') : '<div class="empty">No matches.</div>';
+  }, 250);
+  if (topicSearchInput) topicSearchInput.addEventListener('input', runTopicSearch);
+
+  const faqSearchInput = document.getElementById('faqSearchInput');
+  const faqSearchResults = document.getElementById('faqSearchResults');
+  const runFaqSearch = debounce(async () => {
+    const q = faqSearchInput.value.trim();
+    if (!q) { faqSearchResults.innerHTML = ''; return; }
+    const r = await fetch(`${AJAX_URL}?search_faqs=1&q=${encodeURIComponent(q)}`);
+    const j = await r.json();
+    if (!j.ok) return;
+    faqSearchResults.innerHTML = j.rows.length ? j.rows.map(f =>
+      `<div class="search-result-item"><b>${esc(f.question)}</b><div class="sri-meta">${esc((f.answer || '').slice(0, 120))}…</div></div>`
+    ).join('') : '<div class="empty">No matches.</div>';
+  }, 250);
+  if (faqSearchInput) faqSearchInput.addEventListener('input', runFaqSearch);
+
+  /* ══ Analytics (canvas line chart + bar lists) ══ */
   const analyticsRangeSel = document.getElementById('analyticsRange');
   if (analyticsRangeSel) analyticsRangeSel.addEventListener('change', loadAnalytics);
 
   function loadAnalytics() {
     const rangeSel = document.getElementById('analyticsRange');
     const days = rangeSel ? rangeSel.value : 30;
-    fetch(ACTIONS_URL + '?analytics=1&range=' + encodeURIComponent(days))
+    fetch(AJAX_URL + '?analytics=1&range=' + encodeURIComponent(days))
       .then(r => r.json())
       .then(renderAnalytics)
       .catch(() => {});
@@ -464,11 +661,13 @@
     setText('astatResRate', d.resolution_rate + '%');
     setText('astatRating', d.avg_rating !== null ? d.avg_rating + ' / 5' : '—');
     setText('astatResponse', d.avg_response_minutes !== null ? fmtMinutes(d.avg_response_minutes) : '—');
+    setText('volumeChartSub', `${d.volume.length} days`);
 
     drawVolumeChart(d.volume || []);
-    drawBarList('statusBreakdownBars', (d.status_breakdown || []).map(r => ({ label: r.status, value: parseInt(r.c, 10) })), STATUS_LABELS);
-    drawBarList('topCategoriesBars', (d.top_categories || []).map(r => ({ label: r.category, value: parseInt(r.c, 10) })));
-    drawBarList('topCountriesBars', (d.top_countries || []).map(r => ({ label: r.country, value: parseInt(r.c, 10) })));
+    drawBarList('statusBreakdownBars', (d.status_breakdown || []).map(r => ({ label: r.status, value: r.c })), STATUS_LABELS);
+    drawBarList('topCategoriesBars', (d.top_categories || []).map(r => ({ label: r.category, value: r.c })));
+    drawBarList('topTopicsBars', (d.top_topics || []).map(r => ({ label: r.topic, value: r.c })));
+    drawBarList('topCountriesBars', (d.top_countries || []).map(r => ({ label: r.country, value: r.c })));
   }
 
   function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
@@ -479,46 +678,95 @@
     return (h / 24).toFixed(1) + 'd';
   }
 
+  /* Canvas-based line chart (replaces the old inline-SVG version) with a
+     hover tooltip, device-pixel-ratio-aware rendering so it stays crisp
+     on retina displays without the chart getting heavier. */
   function drawVolumeChart(rows) {
-    const svg = document.getElementById('volumeChart');
-    if (!svg) return;
-    if (!rows.length) { svg.innerHTML = '<text x="300" y="100" text-anchor="middle" fill="#9ca3af" font-size="13">No data in this range.</text>'; return; }
+    const wrap = document.getElementById('volumeChart') && document.getElementById('volumeChart').parentElement;
+    const canvas = document.getElementById('volumeChart');
+    const tip = document.getElementById('volumeTip');
+    if (!canvas || !wrap) return;
 
-    const W = 600, H = 200, padL = 30, padB = 24, padT = 10, padR = 10;
-    const max = Math.max(1, ...rows.map(r => parseInt(r.c, 10)));
+    const dpr = window.devicePixelRatio || 1;
+    const rect = wrap.getBoundingClientRect();
+    const W = Math.max(200, rect.width);
+    const H = Math.max(120, rect.height);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    if (!rows.length) {
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('No data in this range.', W / 2, H / 2);
+      return;
+    }
+
+    const padL = 34, padB = 22, padT = 8, padR = 8;
+    const max = Math.max(1, ...rows.map(r => r.c));
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const stepX = rows.length > 1 ? innerW / (rows.length - 1) : 0;
+    const points = rows.map((r, i) => ({ x: padL + i * stepX, y: padT + innerH - (r.c / max) * innerH, d: r.d, c: r.c }));
 
-    const points = rows.map((r, i) => {
-      const x = padL + i * stepX;
-      const y = padT + innerH - (parseInt(r.c, 10) / max) * innerH;
-      return [x, y];
+    // Grid
+    ctx.strokeStyle = '#e5dfd2';
+    ctx.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1].forEach(f => {
+      const y = padT + innerH * f;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
     });
 
-    const pathD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    const areaD = pathD + ` L${points[points.length - 1][0].toFixed(1)},${(padT + innerH).toFixed(1)} L${points[0][0].toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+    // Area
+    ctx.beginPath();
+    points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.lineTo(points[points.length - 1].x, padT + innerH);
+    ctx.lineTo(points[0].x, padT + innerH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(196,154,42,.12)';
+    ctx.fill();
 
-    const gridLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
-      const y = padT + innerH * f;
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e5dfd2" stroke-width="1"/>`;
-    }).join('');
+    // Line
+    ctx.beginPath();
+    points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.strokeStyle = '#c49a2a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
+    // Points
+    ctx.fillStyle = '#c49a2a';
+    points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2); ctx.fill(); });
+
+    // X labels
+    ctx.fillStyle = '#8a7a63';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'center';
     const labelEvery = Math.max(1, Math.ceil(rows.length / 6));
-    const xLabels = rows.map((r, i) => {
-      if (i % labelEvery !== 0 && i !== rows.length - 1) return '';
-      const x = padL + i * stepX;
-      const d = new Date(r.d);
-      const lbl = isNaN(d) ? r.d : (d.getMonth() + 1) + '/' + d.getDate();
-      return `<text x="${x}" y="${H - 6}" font-size="9" fill="#8a7a63" text-anchor="middle">${lbl}</text>`;
-    }).join('');
+    points.forEach((p, i) => {
+      if (i % labelEvery !== 0 && i !== points.length - 1) return;
+      const dt = new Date(p.d);
+      const lbl = isNaN(dt) ? p.d : (dt.getMonth() + 1) + '/' + dt.getDate();
+      ctx.fillText(lbl, p.x, H - 6);
+    });
 
-    svg.innerHTML = `
-      ${gridLines}
-      <path d="${areaD}" fill="rgba(196,154,42,.12)" stroke="none"/>
-      <path d="${pathD}" fill="none" stroke="#c49a2a" stroke-width="2"/>
-      ${points.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" fill="#c49a2a"/>`).join('')}
-      ${xLabels}
-    `;
+    // Hover tooltip
+    canvas.onmousemove = function (e) {
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      let nearest = points[0], minD = Infinity;
+      points.forEach(p => { const dd = Math.abs(p.x - mx); if (dd < minD) { minD = dd; nearest = p; } });
+      if (tip) {
+        tip.textContent = `${nearest.d}: ${nearest.c}`;
+        tip.style.left = nearest.x + 'px';
+        tip.style.top = nearest.y + 'px';
+        tip.classList.add('show');
+      }
+    };
+    canvas.onmouseleave = function () { if (tip) tip.classList.remove('show'); };
   }
 
   function drawBarList(containerId, items, labelMap) {
@@ -542,4 +790,11 @@
   if (document.getElementById('panel-dashboard') && document.getElementById('panel-dashboard').classList.contains('on')) {
     loadAnalytics();
   }
+  if (document.getElementById('panel-cache') && document.getElementById('panel-cache').classList.contains('on')) {
+    loadCacheStatus();
+  }
+
+  window.addEventListener('resize', debounce(() => {
+    if (document.getElementById('panel-dashboard') && document.getElementById('panel-dashboard').classList.contains('on')) loadAnalytics();
+  }, 200));
 })();
