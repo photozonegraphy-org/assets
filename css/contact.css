@@ -1,1659 +1,64 @@
- *,
- *::before,
- *::after {
-     box-sizing: border-box;
-     margin: 0;
-     padding: 0
- }
-
- html {
-     scroll-behavior: smooth;
-     -webkit-tap-highlight-color: transparent
- }
-
- body {
-     background: #f4efe6;
-     color: #1a1712;
-     font-family: 'Mulish', system-ui, sans-serif;
-     font-weight: 300;
-     line-height: 1.65;
-     overflow-x: hidden;
-     min-height: 100vh;
- }
-
- a {
-     color: inherit;
-     text-decoration: none
- }
-
- img {
-     display: block;
-     max-width: 100%
- }
-
- button {
-     cursor: pointer;
-     font: inherit;
-     border: none;
-     background: none;
-     color: inherit
- }
-
- :root {
-     --ink: #1a1712;
-     --ink-2: #38342a;
-     --ink-3: #6e6454;
-     --paper: #f4efe6;
-     --paper-2: #ede7da;
-     --paper-3: #e5ddd0;
-     --accent: #1d3d5c;
-     --accent-lt: #3a6a96;
-     --accent-pale: rgba(29, 61, 92, .07);
-     --accent-border: rgba(29, 61, 92, .18);
-     --accent-border-hi: rgba(29, 61, 92, .48);
-     --warm: #b87848;
-     --warm-soft: rgba(184, 120, 72, .12);
-     --rule: rgba(26, 23, 18, .1);
-     --rule-hi: rgba(26, 23, 18, .18);
-     --nav-h: 62px;
-     --fs: 700;
-     --fb: 'Mulish', system-ui, sans-serif;
-     --fm: 'Fira Code', monospace;
-     --ease: cubic-bezier(.22, 1, .36, 1);
-     --spring: cubic-bezier(.34, 1.56, .64, 1);
-     --card-r: 4px;
-     --sh: 0 2px 8px rgba(26, 23, 18, .06), 0 8px 28px rgba(26, 23, 18, .04);
-     --sh-2: 0 4px 18px rgba(26, 23, 18, .09), 0 16px 44px rgba(26, 23, 18, .07);
- }
-
- body::before {
-     content: '';
-     position: fixed;
-     inset: 0;
-     pointer-events: none;
-     z-index: 9001;
-     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='.04'/%3E%3C/svg%3E");
-     opacity: .5;
- }
-
- #rainCanvas {
-     position: fixed;
-     inset: 0;
-     width: 100%;
-     height: 100%;
-     pointer-events: none;
-     z-index: 0;
-     opacity: .14;
- }
-
- .hero {
-     position: relative;
-     min-height: 78vh;
-     display: flex;
-     align-items: center;
-     padding-top: var(--nav-h);
-     overflow: hidden;
- }
-
- .hero-bg {
-     position: absolute;
-     inset: 0;
-     background-size: cover;
-     background-position: center center;
-     background-repeat: no-repeat;
-     opacity: .22;
-     filter: sepia(.15) brightness(1.05) contrast(1.05);
-     animation: bgDrift 26s ease-in-out infinite alternate;
-     transform-origin: center center;
- }
-
- @keyframes bgDrift {
-     from {
-         transform: scale(1.04) translate(0, 0)
-     }
-
-     to {
-         transform: scale(1.08) translate(-1%, -.5%)
-     }
- }
-
- .hero-scrim {
-     position: absolute;
-     inset: 0;
-     background:
-         linear-gradient(to bottom,
-             rgba(244, 239, 230, .55) 0%,
-             rgba(244, 239, 230, .08) 35%,
-             rgba(244, 239, 230, .08) 55%,
-             rgba(244, 239, 230, .95) 100%),
-         linear-gradient(to right,
-             rgba(244, 239, 230, .4) 0%,
-             transparent 50%);
- }
-
- .hero-inner {
-     position: relative;
-     z-index: 2;
-     width: 100%;
-     max-width: 1340px;
-     margin: 0 auto;
-     padding: 56px 56px 72px;
- }
-
- @media(max-width:860px) {
-     .hero-inner {
-         padding: 40px 24px 56px
-     }
- }
-
- @media(max-width:480px) {
-     .hero-inner {
-         padding: 32px 20px 48px
-     }
- }
-
- .hero-eyebrow {
-     display: inline-flex;
-     align-items: center;
-     gap: 10px;
-     font-family: var(--fm);
-     font-size: .58rem;
-     font-weight: 300;
-     letter-spacing: .3em;
-     text-transform: uppercase;
-     color: var(--warm);
-     margin-bottom: 20px;
-     animation: fadeUp .8s var(--ease) both;
- }
-
- .hero-eyebrow-dash {
-     width: 20px;
-     height: 1px;
-     background: var(--warm);
-     flex-shrink: 0
- }
-
- .hero-h1 {
-     font-family: 'Cormorant Garamond', Georgia, serif;
-     font-size: clamp(3.4rem, 8vw, 6.8rem);
-     font-weight: 700;
-     letter-spacing: -.025em;
-     line-height: .98;
-     color: var(--ink);
-     animation: fadeUp .8s var(--ease) .08s both;
- }
-
- .hero-h1 em {
-     font-style: italic;
-     font-weight: 400;
-     color: var(--accent);
-     background: linear-gradient(to bottom, transparent 85%, rgba(29, 61, 92, .25) 85%);
- }
-
- .hero-divider {
-     width: 48px;
-     height: 2px;
-     margin: 26px 0;
-     background: linear-gradient(to right, var(--warm), transparent);
-     animation: fadeUp .8s var(--ease) .16s both;
- }
-
- .hero-sub {
-     font-family: 'Mulish', sans-serif;
-     font-size: clamp(.9rem, 1.5vw, 1.05rem);
-     font-weight: 300;
-     font-style: italic;
-     color: var(--ink-3);
-     line-height: 1.8;
-     max-width: 440px;
-     animation: fadeUp .8s var(--ease) .22s both;
- }
-
- .hero-stats {
-     display: flex;
-     gap: 36px;
-     margin-top: 44px;
-     flex-wrap: wrap;
-     animation: fadeUp .8s var(--ease) .3s both;
- }
-
- .hero-stat {
-     display: flex;
-     flex-direction: column;
-     gap: 2px;
-     padding-left: 14px;
-     border-left: 2px solid var(--rule-hi);
- }
-
- .hero-stat-n {
-     font-family: 'Mulish', sans-serif;
-     font-size: 1.8rem;
-     font-weight: 600;
-     color: var(--accent);
-     line-height: 1;
- }
-
- .hero-stat-l {
-     font-family: var(--fm);
-     font-size: .54rem;
-     font-weight: 300;
-     letter-spacing: .14em;
-     text-transform: uppercase;
-     color: var(--ink-3);
- }
-
- @media(max-width:480px) {
-     .hero-stats {
-         gap: 20px;
-         margin-top: 30px
-     }
-
-     .hero-stat-n {
-         font-size: 1.4rem
-     }
- }
-
- @keyframes fadeUp {
-     from {
-         opacity: 0;
-         transform: translateY(22px)
-     }
-
-     to {
-         opacity: 1;
-         transform: translateY(0)
-     }
- }
-
- .main-sec {
-     position: relative;
-     z-index: 1;
-     background: var(--paper);
-     border-top: 1px solid var(--rule);
- }
-
- .sec-bg {
-     position: absolute;
-     inset: 0;
-     background-size: cover;
-     background-position: center center;
-     background-repeat: no-repeat;
-     background-attachment: scroll;
-     opacity: .06;
-     filter: sepia(.2) grayscale(.3);
-     pointer-events: none;
- }
-
- .sec-scrim {
-     position: absolute;
-     inset: 0;
-     pointer-events: none;
-     background:
-         linear-gradient(to bottom,
-             var(--paper) 0%,
-             rgba(244, 239, 230, .3) 8%,
-             rgba(244, 239, 230, .3) 92%,
-             var(--paper) 100%);
- }
-
- .sec-inner {
-     position: relative;
-     z-index: 2;
-     max-width: 1340px;
-     margin: 0 auto;
-     padding: clamp(64px, 9vw, 108px) 56px;
- }
-
- @media(max-width:860px) {
-     .sec-inner {
-         padding: 56px 24px
-     }
- }
-
- @media(max-width:480px) {
-     .sec-inner {
-         padding: 44px 20px
-     }
- }
-
- .sec-head {
-     margin-bottom: 48px
- }
-
- .sec-eyebrow {
-     display: inline-flex;
-     align-items: center;
-     gap: 10px;
-     font-family: var(--fm);
-     font-size: .56rem;
-     font-weight: 300;
-     letter-spacing: .3em;
-     text-transform: uppercase;
-     color: var(--warm);
-     margin-bottom: 10px;
- }
-
- .sec-eyebrow-dash {
-     width: 18px;
-     height: 1px;
-     background: var(--warm);
-     flex-shrink: 0
- }
-
- .sec-h2 {
-     font-family: 'Cormorant Garamond', serif;
-     font-size: clamp(2rem, 4.5vw, 3.2rem);
-     font-weight: 700;
-     letter-spacing: -.02em;
-     line-height: 1.08;
-     color: var(--ink);
-     margin-bottom: 12px;
- }
-
- .sec-h2 em {
-     font-style: italic;
-     font-weight: 400;
-     color: var(--accent)
- }
-
- .sec-desc {
-     font-family: 'Mulish', sans-serif;
-     font-size: clamp(.86rem, 1.3vw, .96rem);
-     font-weight: 300;
-     font-style: italic;
-     color: var(--ink-3);
-     max-width: 480px;
-     line-height: 1.85;
- }
-
- .content-grid {
-     display: grid;
-     grid-template-columns: 1fr 1fr;
-     gap: 24px;
-     align-items: start;
- }
-
- @media(max-width:840px) {
-     .content-grid {
-         grid-template-columns: 1fr;
-         gap: 20px
-     }
- }
-
- .panel-head {
-     padding: 26px 28px 20px;
-     border-bottom: 1px solid var(--rule);
- }
-
- @media(max-width:480px) {
-     .panel-head {
-         padding: 20px 18px 16px
-     }
- }
-
- .panel-overline {
-     font-family: var(--fm);
-     font-size: .54rem;
-     font-weight: 300;
-     letter-spacing: .28em;
-     text-transform: uppercase;
-     color: var(--accent);
-     margin-bottom: 6px;
-     display: flex;
-     align-items: center;
-     gap: 7px;
- }
-
- .panel-overline-bar {
-     width: 14px;
-     height: 1px;
-     background: var(--accent);
-     flex-shrink: 0
- }
-
- .panel-title {
-     font-family: 'Cormorant Garamond', serif;
-     font-size: 1.5rem;
-     font-weight: 700;
-     letter-spacing: -.015em;
-     color: var(--ink);
- }
-
- .form-panel {
-     background: #fff;
-     border: 1px solid var(--rule);
-     border-radius: var(--card-r);
-     box-shadow: var(--sh);
- }
-
- .form-body {
-     padding: 22px 28px 26px
- }
-
- @media(max-width:480px) {
-     .form-body {
-         padding: 16px 18px 20px
-     }
- }
-
- .alert {
-     display: flex;
-     align-items: flex-start;
-     gap: 9px;
-     padding: 11px 14px;
-     border-radius: 3px;
-     font-family: 'Mulish', sans-serif;
-     font-size: .84rem;
-     font-weight: 400;
-     margin-bottom: 16px;
- }
-
- .alert svg {
-     flex-shrink: 0;
-     margin-top: 1px
- }
-
- .alert-ok {
-     background: rgba(30, 100, 60, .06);
-     border: 1px solid rgba(30, 100, 60, .18);
-     color: #1a5c30
- }
-
- .alert-err {
-     background: rgba(140, 30, 30, .05);
-     border: 1px solid rgba(140, 30, 30, .16);
-     color: #7a1010
- }
-
- .f-row {
-     display: grid;
-     grid-template-columns: 1fr 1fr;
-     gap: 12px
- }
-
- @media(max-width:440px) {
-     .f-row {
-         grid-template-columns: 1fr
-     }
- }
-
- .f-group {
-     margin-bottom: 14px
- }
-
- .f-group label {
-     display: block;
-     font-family: var(--fm);
-     font-size: .54rem;
-     font-weight: 300;
-     letter-spacing: .16em;
-     text-transform: uppercase;
-     color: var(--ink-3);
-     margin-bottom: 5px;
- }
-
- .f-group input,
- .f-group textarea {
-     width: 100%;
-     background: #faf7f2;
-     border: 1px solid var(--rule-hi);
-     border-radius: 2px;
-     padding: 9px 13px;
-     font-family: 'Mulish', sans-serif;
-     font-size: .9rem;
-     font-weight: 300;
-     color: var(--ink);
-     line-height: 1.5;
-     transition: border-color .2s, background .2s, box-shadow .2s;
-     -webkit-appearance: none;
- }
-
- .f-group input:focus,
- .f-group textarea:focus {
-     outline: none;
-     border-color: var(--accent-border-hi);
-     background: #fff;
-     box-shadow: 0 0 0 3px var(--accent-pale);
- }
-
- .f-group input::placeholder,
- .f-group textarea::placeholder {
-     color: rgba(110, 100, 84, .38);
-     font-style: italic;
-     font-weight: 300;
- }
-
- .f-group textarea {
-     height: 108px;
-     resize: none;
-     overflow-y: auto;
- }
-
- .hp {
-     display: none !important;
-     visibility: hidden;
-     position: absolute;
-     left: -9999px
- }
-
- .btn-send {
-     display: inline-flex;
-     align-items: center;
-     gap: 9px;
-     margin-top: 16px;
-     background: var(--accent);
-     border: none;
-     border-radius: 3px;
-     padding: 11px 24px;
-     font-family: var(--fm);
-     font-size: .66rem;
-     font-weight: 400;
-     letter-spacing: .16em;
-     text-transform: uppercase;
-     color: #fff;
-     transition: background .22s, box-shadow .22s, transform .18s;
-     position: relative;
-     overflow: hidden;
- }
-
- .btn-send::after {
-     content: '';
-     position: absolute;
-     inset: 0;
-     background: rgba(255, 255, 255, .08);
-     opacity: 0;
-     transition: opacity .2s;
- }
-
- .btn-send:hover {
-     background: #16304a;
-     box-shadow: 0 6px 20px rgba(29, 61, 92, .3);
-     transform: translateY(-1px)
- }
-
- .btn-send:hover::after {
-     opacity: 1
- }
-
- .btn-send:active {
-     transform: none;
-     box-shadow: none
- }
-
- .btn-send:disabled {
-     opacity: .48;
-     cursor: not-allowed;
-     transform: none
- }
-
- .btn-send svg {
-     transition: transform .22s;
-     flex-shrink: 0
- }
-
- .btn-send:hover svg {
-     transform: translateX(4px)
- }
-
- .faq-panel {
-     background: #fff;
-     border: 1px solid var(--rule);
-     border-radius: var(--card-r);
-     box-shadow: var(--sh);
- }
-
- .faq-body {
-     padding: 4px 28px 20px
- }
-
- @media(max-width:480px) {
-     .faq-body {
-         padding: 4px 18px 16px
-     }
- }
-
- .faq-empty {
-     padding: 24px 0;
-     font-family: 'Mulish', sans-serif;
-     font-size: .86rem;
-     font-style: italic;
-     color: var(--ink-3);
- }
-
- .faq-item {
-     border-bottom: 1px solid var(--rule)
- }
-
- .faq-item:last-child {
-     border-bottom: none
- }
-
- .faq-btn {
-     width: 100%;
-     display: flex;
-     align-items: center;
-     justify-content: space-between;
-     gap: 14px;
-     padding: 17px 0;
-     text-align: left;
-     border: none;
-     background: none;
-     font-family: 'Cormorant Garamond', serif;
-     font-size: 1.02rem;
-     font-weight: 500;
-     letter-spacing: -.005em;
-     color: var(--ink-2);
-     cursor: pointer;
-     line-height: 1.35;
-     transition: color .2s;
- }
-
- .faq-btn:hover {
-     color: var(--accent)
- }
-
- .faq-btn-text {
-     flex: 1
- }
-
- .faq-toggle {
-     flex-shrink: 0;
-     width: 26px;
-     height: 26px;
-     border-radius: 50%;
-     border: 1px solid var(--rule-hi);
-     display: flex;
-     align-items: center;
-     justify-content: center;
-     color: var(--ink-3);
-     transition: transform .32s var(--spring), background .22s, border-color .22s, color .22s;
-     position: relative;
- }
-
- .faq-toggle::before,
- .faq-toggle::after {
-     content: '';
-     position: absolute;
-     background: currentColor;
-     border-radius: 1px;
-     transition: transform .28s var(--ease), opacity .22s;
- }
-
- .faq-toggle::before {
-     width: 9px;
-     height: 1.2px
- }
-
- .faq-toggle::after {
-     width: 1.2px;
-     height: 9px
- }
-
- .faq-item.open .faq-toggle {
-     background: var(--accent);
-     border-color: var(--accent);
-     color: #fff;
-     transform: rotate(45deg);
- }
-
- .faq-answer-wrap {
-     display: grid;
-     grid-template-rows: 0fr;
-     transition: grid-template-rows .36s var(--ease);
- }
-
- .faq-item.open .faq-answer-wrap {
-     grid-template-rows: 1fr
- }
-
- .faq-answer-inner {
-     overflow: hidden
- }
-
- .faq-answer {
-     font-family: 'Mulish', sans-serif;
-     font-size: .88rem;
-     font-weight: 300;
-     color: var(--ink-3);
-     line-height: 1.82;
-     padding-bottom: 16px;
- }
-
- .faq-answer a {
-     color: var(--accent);
-     border-bottom: 1px solid var(--accent-border);
-     transition: border-color .2s;
- }
-
- .faq-answer a:hover {
-     border-color: var(--accent)
- }
-
- .info-strip {
-     display: grid;
-     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-     gap: 0;
-     margin-top: 44px;
-     border: 1px solid var(--rule);
-     border-radius: var(--card-r);
-     overflow: hidden;
-     background: var(--rule);
-     box-shadow: var(--sh);
- }
-
- .info-card {
-     background: var(--paper-2);
-     padding: 24px 22px;
-     display: flex;
-     align-items: center;
-     gap: 16px;
-     color: var(--ink);
-     transition: background .22s, transform .22s;
-     border: none;
-     position: relative;
- }
-
- .info-card::after {
-     content: '';
-     position: absolute;
-     bottom: 0;
-     left: 0;
-     right: 0;
-     height: 2px;
-     background: var(--accent);
-     transform: scaleX(0);
-     transform-origin: left;
-     transition: transform .28s var(--ease));
- }
-
- .info-card:hover {
-     background: #fff
- }
-
- .info-card:hover::after {
-     transform: scaleX(1)
- }
-
- .info-icon {
-     width: 42px;
-     height: 42px;
-     border-radius: 50%;
-     flex-shrink: 0;
-     background: #fff;
-     border: 1px solid var(--rule-hi);
-     display: flex;
-     align-items: center;
-     justify-content: center;
-     color: var(--accent);
-     box-shadow: var(--sh);
-     transition: background .22s, border-color .22s, color .22s;
- }
-
- .info-card:hover .info-icon {
-     background: var(--accent);
-     border-color: var(--accent);
-     color: #fff
- }
-
- .info-text h4 {
-     font-family: 'Mulish', sans-serif;
-     font-size: .9rem;
-     font-weight: 600;
-     color: var(--ink);
-     margin-bottom: 2px;
- }
-
- .info-text p {
-     font-family: var(--fm);
-     font-size: .6rem;
-     font-weight: 300;
-     color: var(--ink-3);
-     letter-spacing: .04em;
- }
-
- @media(max-width:480px) {
-     .info-strip {
-         grid-template-columns: 1fr
-     }
-
-     .info-card {
-         padding: 18px 16px
-     }
- }
-
- .toast {
-     position: fixed;
-     bottom: 22px;
-     right: 22px;
-     z-index: 9999;
-     display: flex;
-     align-items: center;
-     gap: 10px;
-     background: #fff;
-     border: 1px solid var(--rule-hi);
-     border-left: 3px solid var(--accent);
-     padding: 11px 20px;
-     border-radius: 3px;
-     font-family: var(--fm);
-     font-size: .66rem;
-     font-weight: 300;
-     letter-spacing: .04em;
-     color: var(--ink-2);
-     box-shadow: var(--sh-2);
-     transform: translateY(68px);
-     opacity: 0;
-     pointer-events: none;
-     transition: .3s var(--ease);
- }
-
- .toast.show {
-     transform: translateY(0);
-     opacity: 1;
-     pointer-events: all
- }
-
- .toast.err {
-     border-left-color: var(--warm)
- }
-
- .reveal {
-     opacity: 0;
-     transform: translateY(18px);
-     transition: opacity .68s var(--ease), transform .68s var(--ease);
- }
-
- .reveal.visible {
-     opacity: 1;
-     transform: translateY(0)
- }
-
- .rd1 {
-     transition-delay: .07s
- }
-
- .rd2 {
-     transition-delay: .14s
- }
-
- .rd3 {
-     transition-delay: .21s
- }
 /* ==========================================================================
-   ADDITIONS for the rebuilt contact form (topic/subtopic picker, phone
-   field, identity switch). Append this to the END of the existing
-   contact.css on the CDN. Written against your ACTUAL design tokens
-   (--accent, --ink-3, --paper-2, --rule, --rule-hi, --card-r, --fm, --sh)
-   as confirmed from the real file — not guessed names.
+   PhotoZone Graphy — Contact Page stylesheet (v6, full rewrite)
+   Light theme only. No background images / hero decoration / rain canvas.
+   Single source of truth — replaces every prior "ADDITIONS" patch layer.
    ========================================================================== */
 
-.identity-block {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  transition: opacity .2s;
-}
-.identity-block.dim { opacity: .5; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-.identity-as-label {
-  font-family: var(--fm);
-  font-size: .54rem;
+html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: #f7f4ee;
+  color: #1a1712;
+  font-family: 'Mulish', system-ui, sans-serif;
   font-weight: 300;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin-bottom: 3px;
-}
-.identity-as-name {
-  font-family: 'Mulish', sans-serif;
-  font-size: .92rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.identity-as-email {
-  font-family: 'Mulish', sans-serif;
-  font-size: .78rem;
-  font-weight: 300;
-  color: var(--ink-3);
+  line-height: 1.65;
+  min-height: 100vh;
 }
 
-.identity-switch-btn {
-  background: none;
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-family: var(--fm);
-  font-size: .62rem;
-  font-weight: 400;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  padding: 8px 14px;
-  border-radius: 3px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .2s;
-}
-.identity-switch-btn:hover {
-  background: var(--accent-pale);
-  border-color: var(--accent-border-hi);
-}
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+button { cursor: pointer; font: inherit; border: none; background: none; color: inherit; }
 
-.identity-alt-fields { margin-bottom: 14px; }
-
-.phone-row {
-  display: flex;
-  gap: 8px;
+:root {
+  --ink: #1a1712;
+  --ink-2: #38342a;
+  --ink-3: #6e6454;
+  --paper: #f7f4ee;
+  --paper-2: #efe9dc;
+  --paper-3: #e5ddd0;
+  --accent: #1d3d5c;
+  --accent-lt: #3a6a96;
+  --accent-pale: rgba(29, 61, 92, .07);
+  --accent-border: rgba(29, 61, 92, .18);
+  --accent-border-hi: rgba(29, 61, 92, .48);
+  --warm: #b87848;
+  --warm-soft: rgba(184, 120, 72, .12);
+  --rule: rgba(26, 23, 18, .1);
+  --rule-hi: rgba(26, 23, 18, .18);
+  --nav-h: 62px;
+  --fb: 'Mulish', system-ui, sans-serif;
+  --fm: 'Fira Code', monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --card-r: 6px;
+  --sh: 0 2px 8px rgba(26, 23, 18, .06), 0 8px 28px rgba(26, 23, 18, .04);
+  --sh-2: 0 4px 18px rgba(26, 23, 18, .09), 0 16px 44px rgba(26, 23, 18, .07);
 }
-.phone-row select {
-  flex: 0 0 auto;
-  width: 112px;
-  min-width: 112px;
-  background: #faf7f2;
-  border: 1px solid var(--rule-hi);
-  border-radius: 2px;
-  padding: 9px 8px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .84rem;
-  font-weight: 300;
-  color: var(--ink);
-  transition: border-color .2s, background .2s, box-shadow .2s;
-}
-.phone-row select:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
-.phone-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Topic/Subtopic <select> elements reuse the same visual treatment as the
-   existing text inputs, since contact.css styles inputs/textareas but not
-   selects specifically. */
-.f-group select {
-  width: 100%;
-  background: #faf7f2;
-  border: 1px solid var(--rule-hi);
-  border-radius: 2px;
-  padding: 9px 13px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .9rem;
-  font-weight: 300;
-  color: var(--ink);
-  line-height: 1.5;
-  transition: border-color .2s, background .2s, box-shadow .2s;
-  -webkit-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 13px center;
-  padding-right: 30px;
-}
-.f-group select:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
-
-#subtopicWrap {
-  animation: pzgFadeIn .18s var(--ease, ease);
-}
-@keyframes pzgFadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-@media (max-width: 440px) {
-  .identity-block { flex-direction: column; align-items: flex-start; }
-  .identity-switch-btn { width: 100%; text-align: center; }
-  .phone-row { flex-direction: column; }
-  .phone-row select { width: 100%; }
-}
-
-/* ==========================================================================
-   ADDITIONS for the rebuilt contact form (topic/subtopic picker, phone
-   field, identity switch). Append this to the END of the existing
-   contact.css on the CDN. Written against your ACTUAL design tokens
-   (--accent, --ink-3, --paper-2, --rule, --rule-hi, --card-r, --fm, --sh)
-   as confirmed from the real file — not guessed names.
-   ========================================================================== */
-
-.identity-block {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  transition: opacity .2s;
-}
-.identity-block.dim { opacity: .5; }
-
-.identity-as-label {
-  font-family: var(--fm);
-  font-size: .54rem;
-  font-weight: 300;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin-bottom: 3px;
-}
-.identity-as-name {
-  font-family: 'Mulish', sans-serif;
-  font-size: .92rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.identity-as-email {
-  font-family: 'Mulish', sans-serif;
-  font-size: .78rem;
-  font-weight: 300;
-  color: var(--ink-3);
-}
-
-.identity-switch-btn {
-  background: none;
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-family: var(--fm);
-  font-size: .62rem;
-  font-weight: 400;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  padding: 8px 14px;
-  border-radius: 3px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .2s;
-}
-.identity-switch-btn:hover {
-  background: var(--accent-pale);
-  border-color: var(--accent-border-hi);
-}
-
-.identity-alt-fields { margin-bottom: 14px; }
-
-.phone-row {
-  display: flex;
-  gap: 8px;
-}
-.phone-row select {
-  flex: 0 0 auto;
-  width: 148px;
-  min-width: 148px;
-  background: #faf7f2;
-  border: 1px solid var(--rule-hi);
-  border-radius: 2px;
-  padding: 9px 30px 9px 10px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .84rem;
-  font-weight: 300;
-  color: var(--ink);
-  line-height: 1.5;
-  -webkit-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  transition: border-color .2s, background-color .2s, box-shadow .2s;
-}
-.phone-row select:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
-.phone-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Topic/Subtopic <select> elements reuse the same visual treatment as the
-   existing text inputs, since contact.css styles inputs/textareas but not
-   selects specifically. */
-.f-group select {
-  width: 100%;
-  background: #faf7f2;
-  border: 1px solid var(--rule-hi);
-  border-radius: 2px;
-  padding: 9px 13px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .9rem;
-  font-weight: 300;
-  color: var(--ink);
-  line-height: 1.5;
-  transition: border-color .2s, background .2s, box-shadow .2s;
-  -webkit-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 13px center;
-  padding-right: 30px;
-}
-.f-group select:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
-
-#subtopicWrap {
-  animation: pzgFadeIn .18s var(--ease, ease);
-}
-@keyframes pzgFadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-@media (max-width: 440px) {
-  .identity-block { flex-direction: column; align-items: flex-start; }
-  .identity-switch-btn { width: 100%; text-align: center; }
-  .phone-row { flex-direction: column; }
-  .phone-row select { width: 100%; }
-}
-
-/* ==========================================================================
-   Compact page header — replaces the old full-height decorative .hero.
-   The form is now the first thing visible on load; this is a slim intro
-   strip, not a hero section.
-   ========================================================================== */
-.page-head {
-  position: relative;
-  z-index: 1;
-  padding-top: var(--nav-h);
-  background: var(--paper);
-  border-bottom: 1px solid var(--rule);
-}
-.page-head-inner {
-  max-width: 1340px;
-  margin: 0 auto;
-  padding: 34px 56px 30px;
-}
-@media (max-width: 860px) {
-  .page-head-inner { padding: 26px 24px 22px; }
-}
-@media (max-width: 480px) {
-  .page-head-inner { padding: 20px 20px 18px; }
-}
-.page-head-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--fm);
-  font-size: .56rem;
-  font-weight: 300;
-  letter-spacing: .3em;
-  text-transform: uppercase;
-  color: var(--warm);
-  margin-bottom: 10px;
-}
-.page-head-eyebrow-dash {
-  width: 18px;
-  height: 1px;
-  background: var(--warm);
-  flex-shrink: 0;
-}
-.page-head-h1 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
-  font-weight: 700;
-  letter-spacing: -.02em;
-  line-height: 1.05;
-  color: var(--ink);
-  margin-bottom: 8px;
-}
-.page-head-h1 em {
-  font-style: italic;
-  font-weight: 400;
-  color: var(--accent);
-}
-.page-head-sub {
-  font-family: 'Mulish', sans-serif;
-  font-size: .9rem;
-  font-weight: 300;
-  font-style: italic;
-  color: var(--ink-3);
-  max-width: 520px;
-  line-height: 1.6;
-}
-
-/* ==========================================================================
-   Quick-help inline hint — shown in the form panel once a topic is picked,
-   previewing the most relevant FAQ answer without replacing either the
-   side FAQ panel or the full "Common Questions" section below.
-   ========================================================================== */
-.quick-help {
-  background: var(--accent-pale);
-  border: 1px solid var(--accent-border);
-  border-left: 3px solid var(--accent);
-  border-radius: 2px;
-  padding: 11px 14px;
-  margin-bottom: 16px;
-}
-.quick-help-label {
-  display: block;
-  font-family: var(--fm);
-  font-size: .52rem;
-  font-weight: 300;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 4px;
-}
-.quick-help-text {
-  font-family: 'Mulish', sans-serif;
-  font-size: .82rem;
-  font-weight: 300;
-  color: var(--ink-2);
-  line-height: 1.55;
-}
-
-/* ==========================================================================
-   ADDITIONS for the rebuilt contact form — FULL REWRITE (v3).
-   Append this to the END of the existing contact.css on the CDN, replacing
-   any earlier version of this additions block if one is already appended.
-   Written against your real design tokens (--accent, --ink-3, --paper-2,
-   --paper-3, --rule, --rule-hi, --card-r, --fm, --sh, --warm, --ease).
-   ========================================================================== */
-
-/* ── Identity block (logged-in "submitting as" / switch identity) ── */
-.identity-block {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--paper-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  padding: 14px 18px;
-  margin-bottom: 18px;
-  transition: opacity .2s;
-}
-.identity-block.dim { opacity: .5; }
-.identity-as-label {
-  font-family: var(--fm);
-  font-size: .54rem;
-  font-weight: 300;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin-bottom: 3px;
-}
-.identity-as-name {
-  font-family: 'Mulish', sans-serif;
-  font-size: .94rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.identity-as-email {
-  font-family: 'Mulish', sans-serif;
-  font-size: .8rem;
-  font-weight: 300;
-  color: var(--ink-3);
-}
-.identity-switch-btn {
-  background: none;
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-family: var(--fm);
-  font-size: .62rem;
-  font-weight: 400;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  padding: 9px 15px;
-  border-radius: 3px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .2s;
-}
-.identity-switch-btn:hover {
-  background: var(--accent-pale);
-  border-color: var(--accent-border-hi);
-}
-.identity-alt-fields { margin-bottom: 16px; }
-
-/* ── Shared select styling (topic, subtopic, phone code) ──
-   contact.css styles text inputs/textareas but not <select>, so every
-   dropdown in the form gets one consistent treatment here: same height,
-   same font size as inputs, no clipped text, custom arrow, generous
-   right-padding so the arrow never overlaps long option text. */
-.f-group select,
-.phone-row select {
-  width: 100%;
-  background-color: #faf7f2;
-  border: 1px solid var(--rule-hi);
-  border-radius: 2px;
-  padding: 11px 34px 11px 14px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .9rem;
-  font-weight: 300;
-  color: var(--ink);
-  line-height: 1.4;
-  -webkit-appearance: none;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 10px 6px;
-  transition: border-color .2s, background-color .2s, box-shadow .2s;
-  text-overflow: ellipsis;
-  min-height: 42px;
-}
-.f-group select:focus,
-.phone-row select:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
-.f-group select::-ms-expand { display: none; }
-
-/* ── Phone row: country-code select + number input ──
-   Code select gets a comfortable fixed width sized for the longest label
-   in the list ("US/CA +1", "NP +977"); number input takes the rest. */
-.phone-row {
-  display: flex;
-  gap: 10px;
-}
-.phone-row select {
-  flex: 0 0 168px;
-  width: 168px;
-}
-.phone-row input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-@keyframes pzgFadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-#subtopicWrap { animation: pzgFadeIn .18s var(--ease, ease); }
-
-/* ==========================================================================
-   Compact page header — replaces the old full-height decorative .hero.
-   The form is the first thing visible on load; this is a slim intro strip.
-   ========================================================================== */
-.page-head {
-  position: relative;
-  z-index: 1;
-  padding-top: var(--nav-h);
-  background: var(--paper);
-  border-bottom: 1px solid var(--rule);
-}
-.page-head-inner {
-  max-width: 1340px;
-  margin: 0 auto;
-  padding: 36px 56px 32px;
-}
-.page-head-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--fm);
-  font-size: .56rem;
-  font-weight: 300;
-  letter-spacing: .3em;
-  text-transform: uppercase;
-  color: var(--warm);
-  margin-bottom: 10px;
-}
-.page-head-eyebrow-dash {
-  width: 18px;
-  height: 1px;
-  background: var(--warm);
-  flex-shrink: 0;
-}
-.page-head-h1 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
-  font-weight: 700;
-  letter-spacing: -.02em;
-  line-height: 1.05;
-  color: var(--ink);
-  margin-bottom: 8px;
-}
-.page-head-h1 em {
-  font-style: italic;
-  font-weight: 400;
-  color: var(--accent);
-}
-.page-head-sub {
-  font-family: 'Mulish', sans-serif;
-  font-size: .92rem;
-  font-weight: 300;
-  font-style: italic;
-  color: var(--ink-3);
-  max-width: 540px;
-  line-height: 1.6;
-}
-
-/* ==========================================================================
-   Main section background — the hero's background image now lives here as
-   the primary background for the form+FAQ area (was previously a very
-   faint .sec-bg treatment; this makes it the actual visible background,
-   same opacity approach the site already uses elsewhere for readability).
-   ========================================================================== */
-.main-sec {
-  position: relative;
-  z-index: 1;
-  border-top: 1px solid var(--rule);
-  overflow: hidden;
-}
-.main-sec .sec-bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center center;
-  background-repeat: no-repeat;
-  opacity: .16;
-  filter: sepia(.15) brightness(1.03) contrast(1.04);
-}
-.main-sec .sec-scrim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(to bottom,
-      var(--paper) 0%,
-      rgba(244, 239, 230, .35) 10%,
-      rgba(244, 239, 230, .35) 90%,
-      var(--paper) 100%);
-}
-
-/* ==========================================================================
-   Bigger, better-fitted cards — form panel and FAQ panel get more
-   breathing room and align to a common min-height on wide screens so
-   the two-column layout feels intentional rather than mismatched.
-   ========================================================================== */
-@media (min-width: 841px) {
-  .content-grid { align-items: stretch; }
-  .form-panel, .faq-panel { display: flex; flex-direction: column; }
-  .form-body, .faq-body { flex: 1; }
-}
-.form-body { padding: 26px 32px 30px; }
-.faq-body { padding: 6px 32px 24px; }
-.panel-head { padding: 30px 32px 22px; }
-
-/* ==========================================================================
-   Quick-help inline hint — shown once a topic is picked. Bigger, more
-   readable, with a Read More toggle that expands the same box (grows
-   taller) instead of truncating with no way to see the rest.
-   ========================================================================== */
-.quick-help {
-  background: var(--accent-pale);
-  border: 1px solid var(--accent-border);
-  border-left: 3px solid var(--accent);
-  border-radius: 3px;
-  padding: 16px 18px;
-  margin-bottom: 20px;
-}
-.quick-help-label {
-  display: block;
-  font-family: var(--fm);
-  font-size: .56rem;
-  font-weight: 300;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 7px;
-}
-.quick-help-text {
-  font-family: 'Mulish', sans-serif;
-  font-size: .88rem;
-  font-weight: 300;
-  color: var(--ink-2);
-  line-height: 1.7;
-}
-.quick-help-more {
-  display: inline-block;
-  margin-top: 9px;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--fm);
-  font-size: .68rem;
-  font-weight: 400;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--accent);
-  cursor: pointer;
-  border-bottom: 1px solid var(--accent-border);
-  transition: border-color .2s, color .2s;
-}
-.quick-help-more:hover {
-  color: #16304a;
-  border-color: var(--accent-border-hi);
-}
-
-/* ==========================================================================
-   FAQ search bar — client-side fuzzy search across the full FAQ dataset.
-   ========================================================================== */
-.faq-search-wrap {
-  position: relative;
-  margin: 0 32px 14px;
-}
-.faq-search-ic {
-  position: absolute;
-  left: 13px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-3);
-  pointer-events: none;
-}
-.faq-search-input {
-  width: 100%;
-  background: #faf7f2;
-  border: 1px solid var(--rule-hi);
-  border-radius: 3px;
-  padding: 11px 14px 11px 38px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .88rem;
-  font-weight: 300;
-  color: var(--ink);
-  transition: border-color .2s, background-color .2s, box-shadow .2s;
-}
-.faq-search-input::placeholder {
-  color: rgba(110, 100, 84, .45);
-  font-style: italic;
-}
-.faq-search-input:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
-.faq-search-results {
-  padding: 4px 32px 18px;
-}
-.faq-search-results .faq-item:first-child { border-top: none; }
-.faq-search-results .faq-empty {
-  font-family: 'Mulish', sans-serif;
-  font-size: .84rem;
-  font-style: italic;
-  color: var(--ink-3);
-  padding: 10px 0 4px;
-}
-
-/* ==========================================================================
-   Mobile pass
-   ========================================================================== */
-@media (max-width: 860px) {
-  .page-head-inner { padding: 28px 24px 24px; }
-  .form-body { padding: 20px 22px 24px; }
-  .faq-body { padding: 4px 22px 20px; }
-  .panel-head { padding: 22px 22px 16px; }
-  .faq-search-wrap { margin: 0 22px 12px; }
-  .faq-search-results { padding: 4px 22px 16px; }
-}
-
-@media (max-width: 480px) {
-  .page-head-inner { padding: 22px 20px 20px; }
-  .page-head-h1 { font-size: clamp(1.5rem, 7vw, 1.9rem); }
-  .form-body { padding: 16px 18px 20px; }
-  .faq-body { padding: 4px 18px 16px; }
-  .panel-head { padding: 18px 18px 14px; }
-  .faq-search-wrap { margin: 0 18px 10px; }
-  .faq-search-results { padding: 4px 18px 14px; }
-}
-
-@media (max-width: 440px) {
-  .identity-block { flex-direction: column; align-items: flex-start; }
-  .identity-switch-btn { width: 100%; text-align: center; }
-  .phone-row { flex-direction: column; gap: 8px; }
-  .phone-row select { flex-basis: auto; width: 100%; }
-  .quick-help { padding: 13px 14px; }
-}
-
-/* ==========================================================================
-   PhotoZone Graphy — Contact Page, ADDITIONS v4 (FULL REPLACEMENT of all
-   prior "ADDITIONS" blocks below the original contact.css).
-
-   This file REPLACES every previously appended "ADDITIONS" block in
-   contact.css. Delete everything in contact.css starting from the first
-   "ADDITIONS for the rebuilt contact form" comment onward, and append this
-   file in its place. The original contact.css above that point (the hero,
-   .form-panel, .faq-panel, etc. rules already in the site) is untouched —
-   this build still relies on tokens defined there (--accent, --ink-3,
-   --paper-2, --paper-3, --rule, --rule-hi, --card-r, --fm, --sh, --warm,
-   --ease, --spring, --sh-2).
-
-   Structure of this file:
-   1. Bug fixes carried over (select styling, phone row, message box)
-   2. Tab switcher (Send a Message / Browse Help Topics)
-   3. Rebuilt form panel (topic always-visible subtopic, locked state)
-   4. Sectioned help system (Terms-style): sidebar TOC (desktop),
-      slide-out drawer (mobile), section cards, global search
-   5. Mobile pass
-   ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   0. Page head (kept from prior revision — compact intro strip)
+   Page head — slim intro strip (no hero image, no scrim, no decoration)
    -------------------------------------------------------------------------- */
 .page-head {
-  position: relative;
-  z-index: 1;
   padding-top: var(--nav-h);
   background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
 .page-head-inner {
-  max-width: 1340px;
+  max-width: 1100px;
   margin: 0 auto;
-  padding: 36px 56px 0;
+  padding: 36px 40px 28px;
 }
 .page-head-eyebrow {
   display: inline-flex;
@@ -1661,32 +66,23 @@
   gap: 10px;
   font-family: var(--fm);
   font-size: .56rem;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: .3em;
   text-transform: uppercase;
   color: var(--warm);
   margin-bottom: 10px;
 }
-.page-head-eyebrow-dash {
-  width: 18px;
-  height: 1px;
-  background: var(--warm);
-  flex-shrink: 0;
-}
+.page-head-eyebrow-dash { width: 18px; height: 1px; background: var(--warm); flex-shrink: 0; }
 .page-head-h1 {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-size: clamp(1.9rem, 4vw, 2.7rem);
   font-weight: 700;
   letter-spacing: -.02em;
   line-height: 1.05;
   color: var(--ink);
   margin-bottom: 8px;
 }
-.page-head-h1 em {
-  font-style: italic;
-  font-weight: 400;
-  color: var(--accent);
-}
+.page-head-h1 em { font-style: italic; font-weight: 400; color: var(--accent); }
 .page-head-sub {
   font-family: 'Mulish', sans-serif;
   font-size: .92rem;
@@ -1695,11 +91,11 @@
   color: var(--ink-3);
   max-width: 540px;
   line-height: 1.6;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 
 /* --------------------------------------------------------------------------
-   1. TAB SWITCHER — "Send a Message" / "Browse Help Topics"
+   Tab switcher
    -------------------------------------------------------------------------- */
 .pzg-tabs {
   display: inline-flex;
@@ -1708,7 +104,6 @@
   background: var(--paper-2);
   border: 1px solid var(--rule);
   border-radius: 999px;
-  box-shadow: inset 0 1px 2px rgba(26, 23, 18, .04);
 }
 .pzg-tab-btn {
   display: inline-flex;
@@ -1723,16 +118,12 @@
   text-transform: uppercase;
   color: var(--ink-3);
   background: transparent;
-  transition: background .22s var(--ease), color .22s var(--ease), box-shadow .22s var(--ease);
+  transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease);
   white-space: nowrap;
 }
 .pzg-tab-btn svg { flex-shrink: 0; opacity: .75; }
 .pzg-tab-btn:hover { color: var(--ink-2); }
-.pzg-tab-btn.active {
-  background: #fff;
-  color: var(--accent);
-  box-shadow: var(--sh);
-}
+.pzg-tab-btn.active { background: #fff; color: var(--accent); box-shadow: var(--sh); }
 .pzg-tab-btn.active svg { opacity: 1; }
 .pzg-tab-count {
   font-family: var(--fm);
@@ -1742,179 +133,120 @@
   background: var(--accent-pale);
   color: var(--accent);
 }
-.pzg-tab-btn.active .pzg-tab-count {
-  background: var(--accent);
-  color: #fff;
-}
-
+.pzg-tab-btn.active .pzg-tab-count { background: var(--accent); color: #fff; }
 .pzg-view { display: none; }
 .pzg-view.active { display: block; }
 
-@media (max-width: 480px) {
-  .pzg-tabs { width: 100%; }
-  .pzg-tab-btn { flex: 1; justify-content: center; padding: 10px 12px; }
+/* --------------------------------------------------------------------------
+   Main section (plain paper background, no image layers)
+   -------------------------------------------------------------------------- */
+.main-sec { background: var(--paper); }
+.sec-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: clamp(36px, 6vw, 56px) 40px 80px;
 }
 
 /* --------------------------------------------------------------------------
-   2. FORM VIEW — single-column now (no competing FAQ side panel here;
-      quick-help hint stays local to the form)
+   Form view
    -------------------------------------------------------------------------- */
-.form-view-inner {
-  max-width: 760px;
-  margin: 0 auto;
-}
+.form-view-inner { max-width: 720px; margin: 0 auto; }
 
-.quick-help {
-  background: var(--accent-pale);
-  border: 1px solid var(--accent-border);
-  border-left: 3px solid var(--accent);
-  border-radius: 3px;
-  padding: 16px 18px;
-  margin-bottom: 20px;
-}
-.quick-help-label {
-  display: block;
-  font-family: var(--fm);
-  font-size: .56rem;
-  font-weight: 300;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 7px;
-}
-.quick-help-text {
-  font-family: 'Mulish', sans-serif;
-  font-size: .88rem;
-  font-weight: 300;
-  color: var(--ink-2);
-  line-height: 1.7;
-}
-.quick-help-more {
-  display: inline-block;
-  margin-top: 9px;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--fm);
-  font-size: .68rem;
-  font-weight: 400;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--accent);
-  cursor: pointer;
-  border-bottom: 1px solid var(--accent-border);
-  transition: border-color .2s, color .2s;
-}
-.quick-help-more:hover {
-  color: #16304a;
-  border-color: var(--accent-border-hi);
-}
-
-/* ── Identity block ── */
-.identity-block {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--paper-2);
+.form-panel {
+  background: #fff;
   border: 1px solid var(--rule);
   border-radius: var(--card-r);
-  padding: 14px 18px;
-  margin-bottom: 18px;
-  transition: opacity .2s;
+  box-shadow: var(--sh);
 }
-.identity-block.dim { opacity: .5; }
-.identity-as-label {
+.panel-head { padding: 26px 30px 20px; border-bottom: 1px solid var(--rule); }
+.panel-overline {
   font-family: var(--fm);
   font-size: .54rem;
-  font-weight: 300;
+  font-weight: 400;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.panel-overline-bar { width: 14px; height: 1px; background: var(--accent); flex-shrink: 0; }
+.panel-title { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 700; color: var(--ink); }
+.form-body { padding: 24px 30px 28px; }
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 4px;
+  font-family: 'Mulish', sans-serif;
+  font-size: .84rem;
+  font-weight: 400;
+  margin-bottom: 16px;
+}
+.alert svg { flex-shrink: 0; margin-top: 1px; }
+.alert-ok { background: rgba(30, 100, 60, .06); border: 1px solid rgba(30, 100, 60, .18); color: #1a5c30; }
+.alert-err { background: rgba(140, 30, 30, .05); border: 1px solid rgba(140, 30, 30, .16); color: #7a1010; }
+
+.f-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.f-group { margin-bottom: 14px; }
+.f-group label {
+  display: block;
+  font-family: var(--fm);
+  font-size: .54rem;
+  font-weight: 400;
   letter-spacing: .16em;
   text-transform: uppercase;
   color: var(--ink-3);
-  margin-bottom: 3px;
+  margin-bottom: 5px;
 }
-.identity-as-name {
-  font-family: 'Mulish', sans-serif;
-  font-size: .94rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.identity-as-email {
-  font-family: 'Mulish', sans-serif;
-  font-size: .8rem;
-  font-weight: 300;
-  color: var(--ink-3);
-}
-.identity-switch-btn {
-  background: none;
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-family: var(--fm);
-  font-size: .62rem;
-  font-weight: 400;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  padding: 9px 15px;
-  border-radius: 3px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .2s;
-}
-.identity-switch-btn:hover {
-  background: var(--accent-pale);
-  border-color: var(--accent-border-hi);
-}
-.identity-alt-fields { margin-bottom: 16px; }
 
-/* ── FIX: shared select styling (topic, subtopic, phone code) ──
-   Consistent height/typography with text inputs, custom arrow with
-   correct clearance so long labels never collide with it, no clipping. */
+/* Text inputs + textareas + selects share one consistent look */
+.f-group input,
+.f-group textarea,
 .f-group select {
   width: 100%;
-  background-color: #faf7f2;
+  background: #faf7f2;
   border: 1px solid var(--rule-hi);
-  border-radius: 2px;
-  padding: 11px 36px 11px 14px;
+  border-radius: 4px;
+  padding: 11px 14px;
   font-family: 'Mulish', sans-serif;
   font-size: .9rem;
   font-weight: 300;
   color: var(--ink);
   line-height: 1.4;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
   -webkit-appearance: none;
+  min-height: 44px;
+}
+.f-group input:focus,
+.f-group textarea:focus,
+.f-group select:focus {
+  outline: none;
+  border-color: var(--accent-border-hi);
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+.f-group input::placeholder,
+.f-group textarea::placeholder { color: rgba(110, 100, 84, .42); font-style: italic; font-weight: 300; }
+
+.f-group select {
   appearance: none;
+  cursor: pointer;
+  padding-right: 36px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236e6454'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
   background-size: 10px 6px;
-  transition: border-color .2s, background-color .2s, box-shadow .2s;
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-  min-height: 42px;
-  cursor: pointer;
-}
-.f-group select:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  background-color: #fff;
-  box-shadow: 0 0 0 3px var(--accent-pale);
 }
 .f-group select::-ms-expand { display: none; }
-/* Option text itself — some browsers ignore select font-size on <option>
-   without this, causing the "doesn't suit" mismatch reported. */
-.f-group select option {
-  font-family: 'Mulish', sans-serif;
-  font-size: .92rem;
-  color: var(--ink);
-  background: #fff;
-}
+.f-group select option { font-family: 'Mulish', sans-serif; font-size: .92rem; color: var(--ink); background: #fff; }
 
-/* ── FIX: Subtopic — ALWAYS visible from the start (no display:none
-   toggle), shown disabled/locked until a topic is chosen. ── */
-#subtopicWrap {
-  display: block !important; /* overrides any older inline style="display:none" */
-}
 .f-group select#subtopic_select:disabled,
 .f-group select.locked {
   background-color: var(--paper-2);
@@ -1922,11 +254,8 @@
   cursor: not-allowed;
   border-color: var(--rule);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='13'%3E%3Cpath d='M2.5 6V4a3 3 0 0 1 6 0v2M2 6h7v6H2z' fill='none' stroke='%23a19a8c' stroke-width='1'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
   background-size: 11px 13px;
 }
-.f-group select.locked:hover { border-color: var(--rule); }
 .subtopic-lock-msg {
   display: none;
   align-items: center;
@@ -1940,650 +269,299 @@
 .subtopic-lock-msg.show { display: flex; }
 .subtopic-lock-msg svg { flex-shrink: 0; opacity: .7; }
 
-/* ── FIX: Phone row — number field is the flexible/dominant one, the
-   country-code select gets a fixed, sane width sized to fit labels
-   like "US/CA +1" without needing to steal space from the number
-   field. Previously the select was set to flex/grow, making the code
-   box balloon and the number box shrink; that's reversed here. ── */
-.phone-row {
+.f-group textarea { height: 210px; min-height: 140px; resize: vertical; overflow-y: auto; }
+
+.hp { display: none !important; visibility: hidden; position: absolute; left: -9999px; }
+
+/* Phone row — number field dominant, code select fixed width, ALWAYS one
+   row regardless of viewport width (fixes the v3/v4/v5 stacking churn). */
+.phone-row { display: flex; gap: 10px; align-items: stretch; }
+.phone-row select { flex: 0 0 128px; width: 128px; min-width: 128px; padding-left: 10px; padding-right: 28px; background-position: right 9px center; }
+.phone-row input { flex: 1 1 auto; min-width: 0; }
+
+.btn-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  background: var(--accent);
+  border: none;
+  border-radius: 4px;
+  padding: 12px 26px;
+  font-family: var(--fm);
+  font-size: .66rem;
+  font-weight: 400;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #fff;
+  transition: background .22s, box-shadow .22s, transform .18s;
+}
+.btn-send:hover { background: #16304a; box-shadow: 0 6px 20px rgba(29, 61, 92, .3); transform: translateY(-1px); }
+.btn-send:active { transform: none; box-shadow: none; }
+.btn-send:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+.btn-send svg { transition: transform .22s; flex-shrink: 0; }
+.btn-send:hover svg { transform: translateX(4px); }
+
+/* Identity block (logged-in "submitting as") */
+.identity-block {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--card-r);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  transition: opacity .2s;
+}
+.identity-block.dim { opacity: .5; }
+.identity-as-label { font-family: var(--fm); font-size: .54rem; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 3px; }
+.identity-as-name { font-family: 'Mulish', sans-serif; font-size: .94rem; font-weight: 600; color: var(--ink); }
+.identity-as-email { font-family: 'Mulish', sans-serif; font-size: .8rem; font-weight: 300; color: var(--ink-3); }
+.identity-switch-btn {
+  background: none; border: 1px solid var(--accent-border); color: var(--accent);
+  font-family: var(--fm); font-size: .62rem; font-weight: 400; letter-spacing: .06em; text-transform: uppercase;
+  padding: 9px 15px; border-radius: 4px; cursor: pointer; white-space: nowrap; transition: all .2s;
+}
+.identity-switch-btn:hover { background: var(--accent-pale); border-color: var(--accent-border-hi); }
+.identity-alt-fields { margin-bottom: 16px; }
+
+/* Quick-help inline hint */
+.quick-help {
+  background: var(--accent-pale);
+  border: 1px solid var(--accent-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+.quick-help-label { display: block; font-family: var(--fm); font-size: .56rem; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin-bottom: 7px; }
+.quick-help-text { font-family: 'Mulish', sans-serif; font-size: .88rem; font-weight: 300; color: var(--ink-2); line-height: 1.7; }
+.quick-help-more {
+  display: inline-block; margin-top: 9px; background: none; border: none; padding: 0;
+  font-family: var(--fm); font-size: .68rem; font-weight: 400; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--accent); cursor: pointer; border-bottom: 1px solid var(--accent-border); transition: border-color .2s, color .2s;
+}
+.quick-help-more:hover { color: #16304a; border-color: var(--accent-border-hi); }
+
+/* --------------------------------------------------------------------------
+   Footer info strip (hardcoded 3 buttons: email, homepage, verify cert)
+   -------------------------------------------------------------------------- */
+.info-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  margin-top: 40px;
+  border: 1px solid var(--rule);
+  border-radius: var(--card-r);
+  overflow: hidden;
+  background: var(--rule);
+  box-shadow: var(--sh);
+}
+.info-card {
+  background: var(--paper-2);
+  padding: 22px 20px;
   display: flex;
-  gap: 10px;
-  align-items: stretch;
-}
-.phone-row select {
-  flex: 0 0 118px;
-  width: 118px;
-  min-width: 118px;
-  max-width: 118px;
-  padding-left: 10px;
-  padding-right: 26px;
-  background-position: right 8px center;
-  font-size: .82rem;
-}
-.phone-row input {
-  flex: 1 1 auto;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink);
+  transition: background .22s, transform .22s;
+  position: relative;
   min-width: 0;
 }
-
-/* ── FIX: Message box — noticeably bigger by default, still resizable
-   vertically if the browser allows, better line length. ── */
-.f-group textarea#message {
-  height: 190px;
-  resize: vertical;
-  min-height: 140px;
+.info-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .28s var(--ease);
 }
-
-@keyframes pzgFadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
+.info-card:hover { background: #fff; }
+.info-card:hover::after { transform: scaleX(1); }
+.info-icon {
+  width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+  background: #fff; border: 1px solid var(--rule-hi);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--accent); box-shadow: var(--sh);
+  transition: background .22s, border-color .22s, color .22s;
+}
+.info-card:hover .info-icon { background: var(--accent); border-color: var(--accent); color: #fff; }
+.info-text { min-width: 0; }
+.info-text h4 { font-family: 'Mulish', sans-serif; font-size: .9rem; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+.info-text p {
+  font-family: var(--fm); font-size: .6rem; font-weight: 400; color: var(--ink-3); letter-spacing: .03em;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
 }
 
 /* --------------------------------------------------------------------------
-   3. HELP VIEW — sectioned, searchable system (Terms-page pattern)
+   Help view — sectioned, searchable
    -------------------------------------------------------------------------- */
-.help-shell {
-  display: grid;
-  grid-template-columns: 272px 1fr;
-  gap: 32px;
-  align-items: start;
-}
+.help-shell { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: start; }
 
-/* ── Sidebar TOC (desktop) ── */
-.help-toc {
-  position: sticky;
-  top: calc(var(--nav-h) + 16px);
-  align-self: start;
-  max-height: calc(100vh - var(--nav-h) - 32px);
-}
-.help-toc-card {
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  box-shadow: var(--sh);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - var(--nav-h) - 32px);
-}
-.help-toc-head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--rule);
-  flex-shrink: 0;
-}
+.help-toc { position: sticky; top: calc(var(--nav-h) + 16px); align-self: start; }
+.help-toc-card { background: #fff; border: 1px solid var(--rule); border-radius: var(--card-r); box-shadow: var(--sh); overflow: hidden; }
+.help-toc-head { display: flex; align-items: center; gap: 9px; padding: 16px 18px; border-bottom: 1px solid var(--rule); }
 .help-toc-head svg { color: var(--accent); flex-shrink: 0; }
-.help-toc-head span {
-  font-family: var(--fm);
-  font-size: .58rem;
-  font-weight: 400;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.help-toc-body { padding: 8px; overflow-y: auto; }
+.help-toc-head span { font-family: var(--fm); font-size: .58rem; font-weight: 400; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-2); }
+.help-toc-body { padding: 8px; }
 .help-toc-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 4px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .84rem;
-  font-weight: 400;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background .15s, color .15s;
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 4px;
+  font-family: 'Mulish', sans-serif; font-size: .84rem; font-weight: 400; color: var(--ink-2);
+  cursor: pointer; transition: background .15s, color .15s;
 }
-.help-toc-link .htl-n {
-  font-family: var(--fm);
-  font-size: .62rem;
-  color: var(--ink-3);
-  flex-shrink: 0;
-  width: 16px;
-}
-.help-toc-link .htl-c {
-  margin-left: auto;
-  font-family: var(--fm);
-  font-size: .56rem;
-  color: var(--ink-3);
-  background: var(--paper-2);
-  padding: 1px 6px;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
+.help-toc-link .htl-n { font-family: var(--fm); font-size: .62rem; color: var(--ink-3); flex-shrink: 0; width: 16px; }
+.help-toc-link .htl-c { margin-left: auto; font-family: var(--fm); font-size: .56rem; color: var(--ink-3); background: var(--paper-2); padding: 1px 6px; border-radius: 999px; flex-shrink: 0; }
 .help-toc-link:hover { background: var(--accent-pale); color: var(--accent); }
 .help-toc-link.active { background: var(--accent-pale); color: var(--accent); font-weight: 600; }
 .help-toc-link.active .htl-n { color: var(--accent); }
-
-.help-toc-divider { height: 1px; background: var(--rule); margin: 8px 6px; flex-shrink: 0; }
-.help-toc-cta {
-  padding: 14px 18px 18px;
-  flex-shrink: 0;
-}
-.help-toc-cta-text {
-  font-family: 'Mulish', sans-serif;
-  font-size: .78rem;
-  color: var(--ink-3);
-  line-height: 1.5;
-  margin-bottom: 10px;
-}
-.help-toc-cta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--fm);
-  font-size: .62rem;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--accent);
-  border-bottom: 1px solid var(--accent-border);
-}
+.help-toc-divider { height: 1px; background: var(--rule); margin: 8px 6px; }
+.help-toc-cta { padding: 14px 18px 18px; }
+.help-toc-cta-text { font-family: 'Mulish', sans-serif; font-size: .78rem; color: var(--ink-3); line-height: 1.5; margin-bottom: 10px; }
+.help-toc-cta-btn { display: inline-flex; align-items: center; gap: 7px; font-family: var(--fm); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); border-bottom: 1px solid var(--accent-border); }
 .help-toc-cta-btn:hover { border-color: var(--accent-border-hi); }
 
-/* ── Mobile: TOC becomes a slide-out drawer ── */
 .help-toc-mobile-trigger {
-  display: none;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  box-shadow: var(--sh);
-  padding: 13px 16px;
-  margin-bottom: 18px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .86rem;
-  font-weight: 500;
-  color: var(--ink);
+  display: none; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
+  background: #fff; border: 1px solid var(--rule); border-radius: var(--card-r); box-shadow: var(--sh);
+  padding: 13px 16px; margin-bottom: 18px;
+  font-family: 'Mulish', sans-serif; font-size: .86rem; font-weight: 500; color: var(--ink);
 }
 .help-toc-mobile-trigger svg.htmt-chevron { transition: transform .2s; color: var(--ink-3); }
 .help-toc-drawer-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(26, 23, 18, .38);
-  z-index: 9100;
-  opacity: 0;
-  transition: opacity .25s var(--ease);
+  display: none; position: fixed; inset: 0; background: rgba(26, 23, 18, .4); z-index: 9100;
+  opacity: 0; transition: opacity .25s var(--ease);
 }
 .help-toc-drawer-overlay.open { display: block; opacity: 1; }
 .help-toc-drawer {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: min(84vw, 340px);
-  background: var(--paper);
-  z-index: 9101;
-  transform: translateX(-100%);
-  transition: transform .3s var(--ease);
-  box-shadow: var(--sh-2);
-  display: flex;
-  flex-direction: column;
+  position: fixed; top: 0; left: 0; bottom: 0; width: min(84vw, 340px);
+  background: var(--paper); z-index: 9101; transform: translateX(-100%);
+  transition: transform .3s var(--ease); box-shadow: var(--sh-2);
+  display: flex; flex-direction: column;
 }
 .help-toc-drawer.open { transform: translateX(0); }
-.help-toc-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 18px;
-  border-bottom: 1px solid var(--rule);
-  flex-shrink: 0;
-}
-.help-toc-drawer-head span {
-  font-family: var(--fm);
-  font-size: .6rem;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-}
-.help-toc-drawer-close {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid var(--rule-hi);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink-3);
-}
+.help-toc-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 18px; border-bottom: 1px solid var(--rule); }
+.help-toc-drawer-head span { font-family: var(--fm); font-size: .6rem; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); }
+.help-toc-drawer-close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--rule-hi); display: flex; align-items: center; justify-content: center; color: var(--ink-3); }
 .help-toc-drawer-body { padding: 10px; overflow-y: auto; flex: 1; }
 
-/* ── Global search bar (help view) ── */
-.help-search-wrap {
-  position: relative;
-  margin-bottom: 18px;
-}
-.help-search-ic {
-  position: absolute;
-  left: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-3);
-  pointer-events: none;
-}
+.help-search-wrap { position: relative; margin-bottom: 18px; }
+.help-search-ic { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
 .help-search-input {
-  width: 100%;
-  background: #fff;
-  border: 1px solid var(--rule-hi);
-  border-radius: var(--card-r);
-  box-shadow: var(--sh);
-  padding: 15px 44px 15px 44px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .94rem;
-  font-weight: 300;
-  color: var(--ink);
+  width: 100%; background: #fff; border: 1px solid var(--rule-hi); border-radius: var(--card-r); box-shadow: var(--sh);
+  padding: 15px 44px; font-family: 'Mulish', sans-serif; font-size: .94rem; font-weight: 300; color: var(--ink);
   transition: border-color .2s, box-shadow .2s;
 }
-.help-search-input::placeholder {
-  color: rgba(110, 100, 84, .45);
-  font-style: italic;
-}
-.help-search-input:focus {
-  outline: none;
-  border-color: var(--accent-border-hi);
-  box-shadow: 0 0 0 3px var(--accent-pale);
-}
+.help-search-input::placeholder { color: rgba(110, 100, 84, .45); font-style: italic; }
+.help-search-input:focus { outline: none; border-color: var(--accent-border-hi); box-shadow: 0 0 0 3px var(--accent-pale); }
 .help-search-clear {
-  display: none;
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--paper-2);
-  color: var(--ink-3);
-  align-items: center;
-  justify-content: center;
+  display: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  width: 26px; height: 26px; border-radius: 50%; background: var(--paper-2); color: var(--ink-3);
+  align-items: center; justify-content: center;
 }
 .help-search-clear.visible { display: flex; }
-.help-search-stats {
-  margin-top: 9px;
-  font-family: 'Mulish', sans-serif;
-  font-size: .8rem;
-  color: var(--ink-3);
-  padding-left: 2px;
-}
-
-.help-search-results {
-  display: none;
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  box-shadow: var(--sh);
-  overflow: hidden;
-}
-.help-search-result-item {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--rule);
-  cursor: pointer;
-  transition: background .15s;
-}
+.help-search-stats { margin-top: 9px; font-family: 'Mulish', sans-serif; font-size: .8rem; color: var(--ink-3); padding-left: 2px; }
+.help-search-results { display: none; background: #fff; border: 1px solid var(--rule); border-radius: var(--card-r); box-shadow: var(--sh); overflow: hidden; }
+.help-search-result-item { padding: 16px 20px; border-bottom: 1px solid var(--rule); cursor: pointer; transition: background .15s; }
 .help-search-result-item:last-child { border-bottom: none; }
 .help-search-result-item:hover { background: var(--accent-pale); }
-.hsr-section {
-  font-family: var(--fm);
-  font-size: .56rem;
-  font-weight: 400;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 5px;
-}
-.hsr-q {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--ink);
-  margin-bottom: 4px;
-}
-.hsr-a {
-  font-family: 'Mulish', sans-serif;
-  font-size: .84rem;
-  color: var(--ink-3);
-  line-height: 1.6;
-}
-.hsr-a mark, .help-search-input-mark {
-  background: var(--warm-soft);
-  color: var(--ink);
-  border-radius: 2px;
-  padding: 0 1px;
-}
-.help-search-empty {
-  padding: 28px 20px;
-  text-align: center;
-  font-family: 'Mulish', sans-serif;
-  font-size: .88rem;
-  font-style: italic;
-  color: var(--ink-3);
+.hsr-section { font-family: var(--fm); font-size: .56rem; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 5px; }
+.hsr-q { font-family: 'Cormorant Garamond', serif; font-size: 1.05rem; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+.hsr-a { font-family: 'Mulish', sans-serif; font-size: .84rem; color: var(--ink-3); line-height: 1.6; }
+.hsr-a mark, .help-search-input-mark { background: var(--warm-soft); color: var(--ink); border-radius: 2px; padding: 0 1px; }
+.help-search-empty { padding: 28px 20px; text-align: center; font-family: 'Mulish', sans-serif; font-size: .88rem; font-style: italic; color: var(--ink-3); }
+
+.help-empty-state {
+  background: #fff; border: 1px solid var(--rule); border-radius: var(--card-r); box-shadow: var(--sh);
+  padding: 40px 24px; text-align: center; font-family: 'Mulish', sans-serif; font-size: .9rem; font-style: italic; color: var(--ink-3);
 }
 
-/* ── Section cards (Terms-style, always expanded, numbered) ── */
-.help-sections { display: flex; flex-direction: column; gap: 20px; }
+.help-sections { display: flex; flex-direction: column; gap: 18px; }
 .help-section {
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: var(--card-r);
-  box-shadow: var(--sh);
-  overflow: hidden;
-  scroll-margin-top: calc(var(--nav-h) + 20px);
+  background: #fff; border: 1px solid var(--rule); border-radius: var(--card-r); box-shadow: var(--sh);
+  overflow: hidden; scroll-margin-top: calc(var(--nav-h) + 20px);
 }
-.help-section-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 22px 26px;
-  border-bottom: 1px solid var(--rule);
-}
-.hs-num {
-  font-family: 'Cormorant Garamond', serif;
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--ink-3);
-  flex-shrink: 0;
-  width: 30px;
-}
-.hs-icon {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--accent-pale);
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+.help-section-head { display: flex; align-items: center; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--rule); }
+.hs-num { font-family: 'Cormorant Garamond', serif; font-weight: 700; font-size: 1.1rem; color: var(--ink-3); flex-shrink: 0; width: 30px; }
+.hs-icon { flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; background: var(--accent-pale); color: var(--accent); display: flex; align-items: center; justify-content: center; }
 .hs-title-wrap { flex: 1; min-width: 0; }
-.hs-title {
-  font-family: 'Cormorant Garamond', serif;
-  font-weight: 700;
-  font-size: 1.32rem;
-  color: var(--ink);
-  letter-spacing: -.01em;
-}
-.hs-sub {
-  font-family: 'Mulish', sans-serif;
-  font-size: .78rem;
-  color: var(--ink-3);
-  margin-top: 2px;
-}
-.help-section-body { padding: 6px 26px 12px; }
+.hs-title { font-family: 'Cormorant Garamond', serif; font-weight: 700; font-size: 1.28rem; color: var(--ink); letter-spacing: -.01em; }
+.hs-sub { font-family: 'Mulish', sans-serif; font-size: .78rem; color: var(--ink-3); margin-top: 2px; }
+.help-section-body { padding: 4px 24px 10px; }
 
-/* FAQ items inside a section reuse the existing faq-item/.faq-btn look,
-   just without the outer .faq-panel/.faq-body chrome. */
-.help-section-body .faq-item:last-child { border-bottom: none; }
+.faq-item { border-bottom: 1px solid var(--rule); }
+.faq-item:last-child { border-bottom: none; }
+.faq-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 17px 0; text-align: left; font-family: 'Cormorant Garamond', serif; font-size: 1.02rem; font-weight: 500;
+  color: var(--ink-2); line-height: 1.35; transition: color .2s;
+}
+.faq-btn:hover { color: var(--accent); }
+.faq-btn-text { flex: 1; }
+.faq-toggle {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--rule-hi);
+  display: flex; align-items: center; justify-content: center; color: var(--ink-3);
+  transition: transform .32s var(--spring), background .22s, border-color .22s, color .22s; position: relative;
+}
+.faq-toggle::before, .faq-toggle::after { content: ''; position: absolute; background: currentColor; border-radius: 1px; transition: transform .28s var(--ease), opacity .22s; }
+.faq-toggle::before { width: 9px; height: 1.2px; }
+.faq-toggle::after { width: 1.2px; height: 9px; }
+.faq-item.open .faq-toggle { background: var(--accent); border-color: var(--accent); color: #fff; transform: rotate(45deg); }
+.faq-answer-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s var(--ease); }
+.faq-item.open .faq-answer-wrap { grid-template-rows: 1fr; }
+.faq-answer-inner { overflow: hidden; }
+.faq-answer { font-family: 'Mulish', sans-serif; font-size: .88rem; font-weight: 300; color: var(--ink-3); line-height: 1.82; padding-bottom: 16px; }
+.faq-answer a { color: var(--accent); border-bottom: 1px solid var(--accent-border); transition: border-color .2s; }
+.faq-answer a:hover { border-color: var(--accent); }
+
+.toast {
+  position: fixed; bottom: 22px; right: 22px; z-index: 9999;
+  display: flex; align-items: center; gap: 10px;
+  background: #fff; border: 1px solid var(--rule-hi); border-left: 3px solid var(--accent);
+  padding: 11px 20px; border-radius: 4px; font-family: var(--fm); font-size: .66rem; font-weight: 400;
+  color: var(--ink-2); box-shadow: var(--sh-2); transform: translateY(68px); opacity: 0; pointer-events: none;
+  transition: .3s var(--ease);
+}
+.toast.show { transform: translateY(0); opacity: 1; pointer-events: all; }
+.toast.err { border-left-color: var(--warm); }
 
 /* --------------------------------------------------------------------------
-   4. Mobile pass
+   Responsive — mobile pass
    -------------------------------------------------------------------------- */
 @media (max-width: 860px) {
-  .page-head-inner { padding: 28px 24px 0; }
+  .page-head-inner { padding: 28px 22px 22px; }
+  .sec-inner { padding: 30px 22px 60px; }
   .help-shell { grid-template-columns: 1fr; }
   .help-toc { display: none; }
   .help-toc-mobile-trigger { display: flex; }
+  .form-body { padding: 20px 22px 24px; }
+  .panel-head { padding: 22px 22px 16px; }
+}
+
+@media (max-width: 600px) {
+  .f-group select, .phone-row select { max-width: 100%; font-size: 16px; box-sizing: border-box; }
 }
 
 @media (max-width: 480px) {
-  .page-head-inner { padding: 22px 20px 0; }
+  .page-head-inner { padding: 22px 18px 18px; }
   .page-head-h1 { font-size: clamp(1.5rem, 7vw, 1.9rem); }
-  .help-section-head { padding: 18px 18px; gap: 12px; }
-  .help-section-body { padding: 4px 18px 10px; }
-  .hs-title { font-size: 1.12rem; }
+  .pzg-tabs { width: 100%; }
+  .pzg-tab-btn { flex: 1; justify-content: center; padding: 10px 10px; }
+  .sec-inner { padding: 24px 16px 48px; }
+  .form-body { padding: 16px 16px 20px; }
+  .panel-head { padding: 18px 16px 14px; }
+  .f-row { grid-template-columns: 1fr; }
+  .info-strip { grid-template-columns: 1fr; }
+  .info-card { padding: 18px 16px; }
+  .help-section-head { padding: 16px 16px; gap: 12px; }
+  .help-section-body { padding: 2px 16px 8px; }
+  .hs-title { font-size: 1.1rem; }
   .help-search-input { font-size: .88rem; padding: 14px 40px; }
 }
 
-@media (max-width: 440px) {
-  .identity-block { flex-direction: column; align-items: flex-start; }
-  .identity-switch-btn { width: 100%; text-align: center; }
-  .phone-row { flex-direction: column; gap: 8px; }
-  .phone-row select { flex-basis: auto; width: 100%; max-width: none; }
-}
-
-/* --------------------------------------------------------------------------
-   5. FIX: dropdown overflow on mobile / low-width devices.
-   Native <select> popups are rendered by the OS/browser and can't be
-   restyled directly, but we can stop THEM from overflowing the layout
-   by ensuring the select's own box never exceeds the viewport, and by
-   giving iOS/Android enough right-padding + a bounded width so the
-   popup list (which sizes itself off the select width on most mobile
-   browsers) stays inside the screen instead of spilling off-edge.
-   -------------------------------------------------------------------------- */
-@media (max-width: 480px) {
-  .f-group select,
-  .phone-row select {
-    max-width: 100%;
-    font-size: 16px; /* prevents iOS Safari auto-zoom on focus, which was
-                         part of what made the dropdown feel "too big" */
-  }
-  .f-row { grid-template-columns: 1fr; }
-}
-/* ==========================================================================
-   PhotoZone Graphy — Contact Page, PATCH v5
-   Append this AFTER contact-additions-v4.css (do not delete v4 — this file
-   only overrides the specific rules that had bugs). If you'd rather keep
-   one file, you can merge this to the end of v4 directly; order doesn't
-   matter beyond "this loads after v4" since every rule here targets the
-   same selectors v4 already defined, at equal-or-higher specificity.
-
-   Fixes in this patch, in order:
-   1. Stray syntax typo in the ORIGINAL base contact.css (.info-card::after)
-      — an extra ")" silently killed that transition. Restated correctly
-      here so it takes effect (same selector, valid value, loads later).
-   2. Background "zoom" on interaction — root cause was `.sec-bg`
-      (background-size:cover) living inside `.main-sec`, whose height
-      changes every time an accordion opens or the form grows. A
-      cover-sized background recalculates against its box's new height,
-      which reads as a zoom. Fix: pin the backgrounds to the viewport via
-      `background-attachment: fixed` (desktop) so they never re-anchor to
-      a resizing container; safe fallback for mobile (where `fixed`
-      backgrounds are unreliable) is `scroll` sized against 100vh instead
-      of the growing box.
-   3. Help sidebar TOC — removed the internal max-height/overflow-y scroll
-      so the whole card rides along with normal `position: sticky`
-      top-tracking as the page scrolls, instead of freezing at one spot
-      with its own separate scrollbar.
-   4. Message box — bigger still.
-   5. Info-strip / footer link cards — stop text/labels clipping now that
-      the form column is narrower (760px) than the old two-column layout
-      that these cards were sized for.
-   6. Help section cards — remove fade/slide-in reveal animation; render
-      immediately, always visible.
-   7. Mobile dropdown safety — reinforced select bounding.
-   8. Phone row on mobile — code select shrinks in place, stays in the
-      SAME row as the number field (no stacking).
-   9. Subtopic reset to the blank "Choose a subtopic…" option no longer
-      leaves a stale auto-filled subject/message behind (JS fix — see
-      contact.js v5 below in this delivery, this CSS file has no code for
-      that part).
-   ========================================================================== */
-
-/* ---- 1. Fix the original stray-paren bug (info-card underline-on-hover) ---- */
-.info-card::after {
-  transition: transform .28s var(--ease);
-}
-
-/* ---- 2. Background zoom fix ---- */
-/* Root cause: .sec-bg / .sec-scrim are position:absolute inside .main-sec,
-   which is position:relative and grows/shrinks with its content (FAQ
-   accordions opening, form textareas resizing, tab switching). A
-   background-size:cover background recalculates against ITS OWN BOX, so
-   when that box's height changes, the visible crop of the image changes
-   too — this is the "zoom" being seen. It was never an animation running;
-   it's `cover` sizing reacting to a moving container.
-
-   Fix: make the image's sizing reference the viewport, not the container.
-   background-attachment: fixed does this cleanly on desktop (the image is
-   painted relative to the viewport, completely decoupled from the
-   container's height). iOS Safari handles `fixed` backgrounds poorly, so
-   on touch/mobile we instead give the background layer a fixed height
-   pinned to 100vh via a dedicated inner element sized off the viewport,
-   which achieves the same "never rescales when content grows" result
-   without relying on `fixed` attachment. */
-.main-sec { overflow: visible; } /* was `overflow:hidden` in v4 — no longer
-                                     needed for containment now that the bg
-                                     is viewport-anchored, and hidden here
-                                     was also clipping the sticky TOC's
-                                     ability to visually extend if content
-                                     inside .sec-inner overflowed */
-.main-sec .sec-bg,
-.main-sec .sec-scrim {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 100vh;
-  background-attachment: fixed;
-}
-@supports (-webkit-touch-callout: none) {
-  /* iOS Safari: fixed backgrounds inside transformed/scrolling ancestors
-     are unreliable, so pin height to the first viewport-height instead of
-     relying on `fixed` attachment there. The visual result (image doesn't
-     re-crop when an accordion opens) is preserved either way, since the
-     box no longer grows past what the image was sized against. */
-  .main-sec .sec-bg,
-  .main-sec .sec-scrim {
-    background-attachment: scroll;
-    position: absolute;
-    height: 100vh;
-    top: 0;
-  }
-}
-
-/* ---- 3. Sidebar TOC — let it ride along with the page instead of
-   freezing with its own internal scrollbar. Still sticky, still stops at
-   the bottom of the shell, but no separate scroll region. ---- */
-.help-toc {
-  position: sticky;
-  top: calc(var(--nav-h) + 16px);
-  align-self: start;
-  max-height: none;
-}
-.help-toc-card {
-  max-height: none;
-}
-.help-toc-body {
-  overflow-y: visible;
-  max-height: none;
-}
-/* If the TOC card is ever taller than the viewport (many sections), let
-   IT scroll internally as a last resort rather than the page losing the
-   CTA/footer — but only kick in on tall viewports where this can't
-   happen in normal use; on shorter viewports the outer .help-shell
-   scroll (the page itself) is what moves it. */
-@media (min-height: 1) {
-  .help-toc-card {
-    max-height: calc(100vh - var(--nav-h) - 32px);
-  }
-  .help-toc-body {
-    max-height: none;
-    overflow-y: visible;
-  }
-}
-
-/* ---- 4. Bigger message box ---- */
-.f-group textarea#message {
-  height: 260px;
-  min-height: 180px;
-  resize: vertical;
-}
-
-/* ---- 5. Info-strip / footer-link cards — stop clipping under the
-   narrower single-column form layout. Allow wrapping, give text room,
-   don't force everything onto one unbreakable line. ---- */
-.form-view-inner .info-strip {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-}
-.form-view-inner .info-card {
-  padding: 18px 16px;
-  gap: 12px;
-  min-width: 0; /* allow flex/grid children to actually shrink instead of
-                   overflowing their track, which was pushing label text
-                   and links past the card edge */
-}
-.form-view-inner .info-icon {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-}
-.form-view-inner .info-text {
-  min-width: 0;
-}
-.form-view-inner .info-text h4 {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.3;
-}
-.form-view-inner .info-text p {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.4;
-}
-@media (max-width: 480px) {
-  .form-view-inner .info-strip { grid-template-columns: 1fr; }
-}
-
-/* ---- 6. Help section cards — no fade/slide-in animation, render as
-   plain always-visible cards. (.reveal classes are removed from the PHP
-   markup for this region in the v5 template below; these overrides are
-   a defensive backstop in case .reveal is ever left on by mistake.) ---- */
-.help-section.reveal,
-.help-sections .reveal,
-#viewHelp .reveal {
-  opacity: 1 !important;
-  transform: none !important;
-  transition: none !important;
-}
-
-/* ---- 7. Mobile dropdown safety (reinforced) ---- */
-@media (max-width: 600px) {
-  .f-group select,
-  .phone-row select {
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-  select { max-width: 100vw; }
-}
-
-/* ---- 8. Phone row on mobile — SAME ROW, code shrinks instead of
-   stacking. Previously the <440px breakpoint forced flex-direction:
-   column, which is what the user is now asking to undo — they want the
-   two fields side-by-side at all widths, just with the code box sized
-   down so the number field keeps most of the space. ---- */
-@media (max-width: 440px) {
-  .phone-row {
-    flex-direction: row; /* overrides v4's column stacking */
-    gap: 6px;
-  }
-  .phone-row select {
-    flex: 0 0 78px;
-    width: 78px;
-    min-width: 78px;
-    max-width: 78px;
-    padding: 9px 20px 9px 8px;
-    font-size: 12.5px;
-    background-position: right 5px center;
-    background-size: 8px 5px;
-  }
-  .phone-row input {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-}
-@media (max-width: 340px) {
-  /* Extremely narrow devices: code box shrinks a little further still,
-     but never disappears or wraps to a new line. */
-  .phone-row select {
-    flex-basis: 68px;
-    width: 68px;
-    min-width: 68px;
-    max-width: 68px;
-    font-size: 11.5px;
-  }
+@media (max-width: 420px) {
+  /* Phone row stays side-by-side even at very small widths — code select
+     shrinks, never wraps to a new line, never disappears. */
+  .phone-row select { flex-basis: 92px; width: 92px; min-width: 92px; font-size: 12.5px; padding: 9px 22px 9px 8px; background-position: right 6px center; }
 }
