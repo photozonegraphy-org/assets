@@ -1,8 +1,7 @@
 /* ==========================================================================
-   PhotoZone Graphy — Contact Admin Panel stylesheet
-   Migrated from the original admin_contact.php inline <style> block
-   (same design tokens/palette), extended with: tickets table, ticket
-   detail modal, subtopic modal, analytics charts, bar lists.
+   PhotoZone Graphy — Contact Admin Panel stylesheet (v2)
+   Extends the original palette with: search panels, sections manager,
+   PDF export modal, canvas charts, cache panel, better mobile behavior.
    ========================================================================== */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -96,16 +95,21 @@ textarea,input,select{font-family:var(--font-body)}
 .astat-l{font-family:var(--font-mono);font-size:.56rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 
 .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media(max-width:800px){.chart-grid{grid-template-columns:1fr}}
+.chart-box.span-2{grid-column:1/-1}
+@media(max-width:800px){.chart-grid{grid-template-columns:1fr}.chart-box.span-2{grid-column:1}}
 .chart-box{background:var(--surface-2);border:1px solid var(--border-lt);border-radius:var(--r);padding:14px}
-.chart-title{font-family:var(--font-mono);font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px}
-.chart-svg{width:100%;height:180px;display:block}
+.chart-title{font-family:var(--font-mono);font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between}
+.chart-sub{text-transform:none;letter-spacing:0;color:var(--muted-lt)}
+.chart-wrap{position:relative;width:100%}
+.chart-wrap canvas{width:100%;height:100%;display:block}
+.chart-tooltip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;padding:5px 9px;border-radius:4px;font-size:.68rem;font-family:var(--font-mono);opacity:0;transition:opacity .12s;transform:translate(-50%,-120%);white-space:nowrap;z-index:5}
+.chart-tooltip.show{opacity:1}
 
 .bar-list{display:flex;flex-direction:column;gap:8px}
 .bar-row{display:grid;grid-template-columns:100px 1fr 30px;gap:8px;align-items:center;font-size:.76rem}
 .bar-label{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-track{height:8px;background:var(--surface-3);border-radius:4px;overflow:hidden}
-.bar-fill{height:100%;background:var(--gold-lt);border-radius:4px}
+.bar-fill{height:100%;background:var(--gold-lt);border-radius:4px;transition:width .3s ease}
 .bar-value{text-align:right;font-family:var(--font-mono);color:var(--muted)}
 
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:13px}
@@ -181,6 +185,24 @@ tbody tr:hover td{background:#faf5e6}
 .related-answer-ta{width:100%;min-height:80px;padding:9px 11px;border:1px solid var(--border);border-radius:var(--r);font-size:.82rem;resize:vertical;background:#fff}
 .related-answer-ta:focus{outline:none;border-color:var(--gold-lt);box-shadow:0 0 0 3px rgba(176,136,32,.1)}
 
+/* ── Search panel ── */
+.search-bar-row{display:flex;gap:8px;flex-wrap:wrap}
+.search-bar-row input{flex:1;min-width:220px;padding:10px 13px;border:1px solid var(--border);border-radius:var(--r);font-size:.84rem}
+.search-bar-row select{padding:10px 13px;border:1px solid var(--border);border-radius:var(--r);font-size:.84rem;background:#fff}
+#topicSearchInput,#faqSearchInput{width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:var(--r);font-size:.84rem}
+.search-result-item{padding:10px 12px;border:1px solid var(--border-lt);border-radius:var(--r);margin-bottom:8px;background:var(--surface-2)}
+.search-result-item b{color:var(--ink)}
+.search-result-item .sri-meta{font-size:.7rem;color:var(--muted);margin-top:2px}
+
+/* ── PDF export modal ── */
+.pdf-choice-list{display:flex;flex-direction:column;gap:10px}
+.pdf-choice{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border-lt);border-radius:var(--r);background:var(--surface-2);transition:background .16s,border-color .16s}
+.pdf-choice:hover{background:#faf5e6;border-color:var(--gold-lt)}
+.pdf-choice i{font-size:1.2rem;color:var(--gold-dark);flex-shrink:0;width:24px;text-align:center}
+.pdf-choice b{display:block;color:var(--ink);font-size:.86rem}
+.pdf-choice span{display:block;font-size:.72rem;color:var(--muted);margin-top:2px}
+.pdf-choice.disabled{opacity:.5;pointer-events:none}
+
 /* ── Modals ── */
 .mbg{position:fixed;inset:0;background:rgba(10,8,4,.6);z-index:1000;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px}
 .mbg.open{display:flex}
@@ -207,7 +229,7 @@ tbody tr:hover td{background:#faf5e6}
 .ssel{width:100%;padding:6px 9px;border:1px solid var(--border);border-radius:var(--r);background:#fff;font-size:.82rem}
 .cat-input{width:100%;padding:6px 9px;border:1px solid var(--border);border-radius:var(--r);font-size:.82rem}
 .note-ta{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:var(--r);font-size:.82rem;resize:vertical;min-height:70px}
-.save-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.save-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .save-ok{font-size:.72rem;color:var(--green);display:none}
 
 .rating-picker{display:flex;gap:3px}
@@ -246,4 +268,6 @@ tbody tr:hover td{background:#faf5e6}
   .fg .full{grid-column:1}
   .sr{grid-template-columns:repeat(2,1fr)}
   table{min-width:520px}
+  .search-bar-row{flex-direction:column}
+  .search-bar-row input,.search-bar-row select{width:100%}
 }
