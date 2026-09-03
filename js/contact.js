@@ -3,52 +3,6 @@
   const CFG = window.PZG_CONTACT_CONFIG || {};
   const TOPICS_URL = CFG.topicsUrl || 'contact-topics-lookup';
 
-  /* ── Rain canvas background ── */
-  (function () {
-    const cv = document.getElementById('rainCanvas');
-    if (!cv) return;
-    const cx = cv.getContext('2d');
-    let W, H, drops = [];
-    function resize() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
-    resize();
-    window.addEventListener('resize', () => { resize(); init(); });
-    function init() {
-      drops = [];
-      const n = Math.floor(W / 14);
-      for (let i = 0; i < n; i++) drops.push({
-        x: Math.random() * W, y: Math.random() * H,
-        len: Math.random() * 13 + 5, spd: Math.random() * 1.8 + 1.2,
-        op: Math.random() * 0.18 + 0.04, w: Math.random() * 0.8 + 0.2,
-      });
-    }
-    init();
-    function frame() {
-      cx.clearRect(0, 0, W, H);
-      drops.forEach(d => {
-        const g = cx.createLinearGradient(d.x, d.y, d.x + 1.2, d.y + d.len);
-        g.addColorStop(0, 'rgba(29,61,92,0)');
-        g.addColorStop(1, `rgba(29,61,92,${d.op})`);
-        cx.beginPath(); cx.strokeStyle = g; cx.lineWidth = d.w;
-        cx.moveTo(d.x, d.y); cx.lineTo(d.x + 1.2, d.y + d.len); cx.stroke();
-        d.y += d.spd;
-        if (d.y > H + d.len) { d.y = -d.len; d.x = Math.random() * W; }
-      });
-      requestAnimationFrame(frame);
-    }
-    frame();
-  })();
-
-  /* ── Reveal-on-scroll ── */
-  const obs = new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
-    });
-  }, { threshold: 0.08 });
-  function observeReveals(root) {
-    (root || document).querySelectorAll('.reveal:not(.visible)').forEach(r => obs.observe(r));
-  }
-  observeReveals(document);
-
   if (CFG.formSuccess) {
     (function () {
       const t = document.getElementById('toast');
@@ -77,7 +31,6 @@
       const hash = '#' + view;
       if (location.hash !== hash) history.replaceState(null, '', hash);
     }
-    observeReveals(toHelp ? viewHelp : viewForm);
     if (!opts.skipScroll) {
       const anchor = document.getElementById('contact-anchor');
       if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -93,9 +46,7 @@
 
   function applyHash(skipScroll) {
     const h = (location.hash || '').replace('#', '');
-    if (h === 'help' || h === 'form') {
-      switchTab(h, { skipHash: true, skipScroll: !!skipScroll });
-    }
+    if (h === 'help' || h === 'form') switchTab(h, { skipHash: true, skipScroll: !!skipScroll });
   }
   applyHash(true);
   window.addEventListener('hashchange', () => applyHash(false));
@@ -120,10 +71,7 @@
   }
 
   document.querySelectorAll('.help-toc-link[data-target]').forEach(link => {
-    link.addEventListener('click', () => {
-      scrollToSection(link.getAttribute('data-target'));
-      closeDrawer();
-    });
+    link.addEventListener('click', () => { scrollToSection(link.getAttribute('data-target')); closeDrawer(); });
   });
 
   (function scrollSpy() {
@@ -134,9 +82,7 @@
     function update() {
       const navH = 96;
       let current = sections[0];
-      for (const s of sections) {
-        if (s.el.getBoundingClientRect().top <= navH) current = s;
-      }
+      for (const s of sections) if (s.el.getBoundingClientRect().top <= navH) current = s;
       links.forEach(l => l.classList.remove('active'));
       if (current) current.link.classList.add('active');
       ticking = false;
@@ -153,18 +99,8 @@
   const helpDrawerOverlay = document.getElementById('helpDrawerOverlay');
   const helpDrawerClose = document.getElementById('helpDrawerClose');
 
-  function openDrawer() {
-    if (!helpDrawer) return;
-    helpDrawer.classList.add('open');
-    helpDrawerOverlay.classList.add('open');
-    document.body.style.overflow = 'hidden';
-  }
-  function closeDrawer() {
-    if (!helpDrawer) return;
-    helpDrawer.classList.remove('open');
-    helpDrawerOverlay.classList.remove('open');
-    document.body.style.overflow = '';
-  }
+  function openDrawer() { if (!helpDrawer) return; helpDrawer.classList.add('open'); helpDrawerOverlay.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function closeDrawer() { if (!helpDrawer) return; helpDrawer.classList.remove('open'); helpDrawerOverlay.classList.remove('open'); document.body.style.overflow = ''; }
   if (helpTocTrigger) helpTocTrigger.addEventListener('click', openDrawer);
   if (helpDrawerClose) helpDrawerClose.addEventListener('click', closeDrawer);
   if (helpDrawerOverlay) helpDrawerOverlay.addEventListener('click', closeDrawer);
@@ -183,25 +119,14 @@
       usingAltIdentity = !usingAltIdentity;
       identityAltFields.style.display = usingAltIdentity ? 'flex' : 'none';
       submitAsOtherField.value = usingAltIdentity ? '1' : '0';
-      identitySwitchBtn.textContent = usingAltIdentity
-        ? 'Use my account details instead'
-        : 'Submit from a different email instead';
+      identitySwitchBtn.textContent = usingAltIdentity ? 'Use my account details instead' : 'Submit from a different email instead';
       if (identityBlock) identityBlock.classList.toggle('dim', usingAltIdentity);
-      if (usingAltIdentity) {
-        altFullName.setAttribute('required', 'required');
-        altEmail.setAttribute('required', 'required');
-      } else {
-        altFullName.removeAttribute('required');
-        altEmail.removeAttribute('required');
-      }
+      if (usingAltIdentity) { altFullName.setAttribute('required', 'required'); altEmail.setAttribute('required', 'required'); }
+      else { altFullName.removeAttribute('required'); altEmail.removeAttribute('required'); }
     });
   }
 
-  /* ══ Topic / Subtopic cascading pickers ══
-     Subtopic <select> is always visible, disabled/"locked" until a topic
-     is picked. Re-selecting the blank "Choose a subtopic…" option clears
-     only what THIS script auto-filled into subject/message (tracked via
-     lastAutoSubject/lastAutoMessage), never text the user typed. */
+  /* ══ Topic / Subtopic cascading pickers ══ */
   const topicSelect = document.getElementById('topic_select');
   const topicIdField = document.getElementById('topic_id_field');
   const subtopicSelect = document.getElementById('subtopic_select');
@@ -235,14 +160,8 @@
   }
 
   function clearAutoFilledFields() {
-    if (subjectField && lastAutoSubject !== null && subjectField.value === lastAutoSubject) {
-      subjectField.value = '';
-      userEditedSubject = false;
-    }
-    if (messageField && lastAutoMessage !== null && messageField.value === lastAutoMessage) {
-      messageField.value = '';
-      userEditedMessage = false;
-    }
+    if (subjectField && lastAutoSubject !== null && subjectField.value === lastAutoSubject) { subjectField.value = ''; userEditedSubject = false; }
+    if (messageField && lastAutoMessage !== null && messageField.value === lastAutoMessage) { messageField.value = ''; userEditedMessage = false; }
     lastAutoSubject = null;
     lastAutoMessage = null;
   }
@@ -270,12 +189,8 @@
   if (quickHelpMore) {
     quickHelpMore.addEventListener('click', () => {
       quickHelpExpanded = !quickHelpExpanded;
-      if (quickHelpExpanded) {
-        quickHelpText.textContent = quickHelpFullText;
-        quickHelpMore.textContent = 'Show less';
-      } else {
-        renderQuickHelp();
-      }
+      if (quickHelpExpanded) { quickHelpText.textContent = quickHelpFullText; quickHelpMore.textContent = 'Show less'; }
+      else renderQuickHelp();
     });
   }
 
@@ -298,27 +213,19 @@
       showQuickHelp(topicId);
       clearAutoFilledFields();
 
-      if (!topicId) {
-        lockSubtopic('Choose a topic first…');
-        return;
-      }
+      if (!topicId) { lockSubtopic('Choose a topic first…'); return; }
 
       lockSubtopic('Loading…');
       fetch(TOPICS_URL + '?list=subtopics&topic_id=' + encodeURIComponent(topicId))
         .then(r => r.json())
         .then(data => {
           subtopicCache = (data.ok && data.subtopics) ? data.subtopics : [];
-          if (!subtopicCache.length) {
-            lockSubtopic('No subtopics for this topic');
-            return;
-          }
+          if (!subtopicCache.length) { lockSubtopic('No subtopics for this topic'); return; }
           subtopicSelect.innerHTML = '<option value="">Choose a subtopic…</option>' +
             subtopicCache.map(st => `<option value="${st.id}">${escHtml(st.name)}</option>`).join('');
           unlockSubtopic();
         })
-        .catch(() => {
-          lockSubtopic('Could not load — try again');
-        });
+        .catch(() => { lockSubtopic('Could not load — try again'); });
     });
   }
 
@@ -326,23 +233,11 @@
     subtopicSelect.addEventListener('change', function () {
       const stId = this.value;
       subtopicIdField.value = stId;
-
-      if (!stId) {
-        clearAutoFilledFields();
-        return;
-      }
-
+      if (!stId) { clearAutoFilledFields(); return; }
       const st = subtopicCache.find(s => String(s.id) === String(stId));
       if (!st) return;
-
-      if (!userEditedSubject && st.subject_template) {
-        subjectField.value = st.subject_template;
-        lastAutoSubject = st.subject_template;
-      }
-      if (!userEditedMessage && st.message_template) {
-        messageField.value = st.message_template;
-        lastAutoMessage = st.message_template;
-      }
+      if (!userEditedSubject && st.subject_template) { subjectField.value = st.subject_template; lastAutoSubject = st.subject_template; }
+      if (!userEditedMessage && st.message_template) { messageField.value = st.message_template; lastAutoMessage = st.message_template; }
     });
   }
 
@@ -360,15 +255,9 @@
       const notLoggedIn = !CFG.isLoggedIn;
 
       let name = '', email = '';
-      if (notLoggedIn) {
-        name = (this.full_name.value || '').trim();
-        email = (this.email.value || '').trim();
-      } else if (usingAlt) {
-        name = (altFullName.value || '').trim();
-        email = (altEmail.value || '').trim();
-      } else {
-        name = 'ok'; email = 'ok@ok.com';
-      }
+      if (notLoggedIn) { name = (this.full_name.value || '').trim(); email = (this.email.value || '').trim(); }
+      else if (usingAlt) { name = (altFullName.value || '').trim(); email = (altEmail.value || '').trim(); }
+      else { name = 'ok'; email = 'ok@ok.com'; }
 
       const msg = this.message.value.trim();
       const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -395,14 +284,9 @@
   const helpSectionsEl = document.getElementById('helpSections');
   const ALL_FAQS = CFG.allFaqs || [];
 
-  function tokenize(str) {
-    return (str.toLowerCase().match(/[a-z0-9']+/g) || []);
-  }
+  function tokenize(str) { return (str.toLowerCase().match(/[a-z0-9']+/g) || []); }
 
-  const FAQ_WORD_CACHE = ALL_FAQS.map(f => ({
-    qWords: tokenize(f.q),
-    aWords: tokenize(f.a),
-  }));
+  const FAQ_WORD_CACHE = ALL_FAQS.map(f => ({ qWords: tokenize(f.q), aWords: tokenize(f.a) }));
 
   function levenshtein(a, b) {
     if (a === b) return 0;
@@ -434,18 +318,14 @@
       if (maxLen < 3) continue;
       const dist = levenshtein(queryWord, w);
       const allowed = maxLen <= 4 ? 1 : (maxLen <= 7 ? 2 : 3);
-      if (dist <= allowed) {
-        const score = 0.78 * (1 - dist / (maxLen + 1));
-        best = Math.max(best, score);
-      }
+      if (dist <= allowed) { const score = 0.78 * (1 - dist / (maxLen + 1)); best = Math.max(best, score); }
     }
     return best;
   }
 
   function scoreFaqFuzzy(faqIdx, queryWords) {
     const cache = FAQ_WORD_CACHE[faqIdx];
-    let score = 0;
-    let anyMatch = false;
+    let score = 0, anyMatch = false;
     queryWords.forEach(qw => {
       const qScore = bestWordScore(qw, cache.qWords);
       const aScore = bestWordScore(qw, cache.aWords);
@@ -462,10 +342,7 @@
     queryWords.forEach(qw => {
       if (!qw) return;
       let bestWord = null, bestScore = 0;
-      textWords.forEach(tw => {
-        const s = bestWordScore(qw, [tw]);
-        if (s > bestScore) { bestScore = s; bestWord = tw; }
-      });
+      textWords.forEach(tw => { const s = bestWordScore(qw, [tw]); if (s > bestScore) { bestScore = s; bestWord = tw; } });
       const toHighlight = bestScore >= 0.6 ? bestWord : qw;
       if (!toHighlight) return;
       const re = new RegExp('(' + toHighlight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
@@ -476,9 +353,7 @@
 
   function findSectionForIndex(idx) {
     const sections = CFG.helpSections || [];
-    for (const s of sections) {
-      if (s.items && s.items.includes(idx)) return s.key;
-    }
+    for (const s of sections) if (s.items && s.items.includes(idx)) return s.key;
     return null;
   }
   function sectionLabelFor(key) {
@@ -515,9 +390,7 @@
       .slice(0, 12);
 
     helpSearchResults.style.display = 'block';
-    helpSearchStats.textContent = scored.length
-      ? `${scored.length} result${scored.length !== 1 ? 's' : ''} for "${query.trim()}"`
-      : '';
+    helpSearchStats.textContent = scored.length ? `${scored.length} result${scored.length !== 1 ? 's' : ''} for "${query.trim()}"` : '';
 
     if (!scored.length) {
       helpSearchResults.innerHTML = '<div class="help-search-empty">No matching topics found. Try different words, or send us a message directly.</div>';
@@ -545,11 +418,7 @@
     });
   }
   if (helpSearchClear) {
-    helpSearchClear.addEventListener('click', () => {
-      helpSearchInput.value = '';
-      runHelpSearch('');
-      helpSearchInput.focus();
-    });
+    helpSearchClear.addEventListener('click', () => { helpSearchInput.value = ''; runHelpSearch(''); helpSearchInput.focus(); });
   }
 
   if (helpSearchResults) {
@@ -565,9 +434,7 @@
       if (sectionKey) scrollToSection('help-sec-' + sectionKey);
       setTimeout(() => {
         const faqItem = document.getElementById('hfi-' + idx);
-        if (faqItem && !faqItem.classList.contains('open')) {
-          window.toggleHelpFaq(idx);
-        }
+        if (faqItem && !faqItem.classList.contains('open')) window.toggleHelpFaq(idx);
         if (faqItem) faqItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 350);
     });
