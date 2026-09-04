@@ -3024,3 +3024,361 @@ textarea.text-input {
 .token-balance-bar {
     margin-top: 10px;
 }
+
+/* ============================================================
+   GenSoki card + caption picker + location picker + token bar
+   Add this whole block to upload_image.css (e.g. right after the
+   existing .field-help rules). This REPLACES all earlier .jennie-*
+   rules — delete those entirely if still present.
+   ============================================================ */
+
+/* ---- GenSoki card ---- */
+.gensoki-card .card-label {
+    position: relative;
+}
+
+.gensoki-settings-toggle {
+    margin-left: auto;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.gensoki-settings-toggle:hover {
+    border-color: #7b5cff;
+    color: #7b5cff;
+}
+
+.gensoki-model-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.gensoki-model-pill {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border);
+    background: var(--bg-input);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all var(--transition);
+    text-align: center;
+}
+
+.gensoki-model-pill input {
+    display: none;
+}
+
+.gensoki-model-pill:has(input:checked) {
+    border-color: #7b5cff;
+    background: rgba(123, 92, 255, .08);
+    color: #7b5cff;
+    font-weight: 600;
+}
+
+.gensoki-settings-panel {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+}
+
+.gensoki-settings-title {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+}
+
+.gensoki-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.gensoki-toggle-row input {
+    width: 15px;
+    height: 15px;
+    accent-color: #7b5cff;
+    cursor: pointer;
+}
+
+.gensoki-toggle-row.gensoki-toggle-disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.gensoki-toggle-row.gensoki-toggle-disabled input {
+    cursor: not-allowed;
+}
+
+.gensoki-settings-hint {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    line-height: 1.4;
+}
+
+.gensoki-generate-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid transparent;
+    background:
+        linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+        linear-gradient(120deg, #6b8afd, #b06bfd, #fd6bd0, #6b8afd) border-box;
+    background-size: 100% 100%, 300% 300%;
+    color: #7b5cff;
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .25s ease;
+    margin-bottom: 4px;
+    overflow: hidden;
+    animation: gensokiBorderFlow 6s linear infinite;
+}
+
+@keyframes gensokiBorderFlow {
+    0% { background-position: 0% 0%, 0% 50%; }
+    100% { background-position: 0% 0%, 300% 50%; }
+}
+
+.gensoki-generate-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px -4px rgba(123, 92, 255, .35);
+}
+
+.gensoki-generate-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+    animation-play-state: paused;
+}
+
+.gensoki-generate-btn.loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(123, 92, 255, .16) 50%, transparent 70%);
+    background-size: 200% 100%;
+    animation: gensokiShimmer 1.3s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes gensokiShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.gensoki-btn-icon {
+    font-size: 13px;
+    filter: drop-shadow(0 0 4px rgba(123, 92, 255, .5));
+}
+
+.gensoki-generate-btn.loading .gensoki-btn-icon {
+    animation: gensokiPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes gensokiPulse {
+    0%, 100% { opacity: .55; transform: scale(.92); }
+    50% { opacity: 1; transform: scale(1.08); }
+}
+
+.gensoki-terms-line {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 8px;
+    margin-bottom: 12px;
+    line-height: 1.4;
+}
+
+.gensoki-terms-line a {
+    color: #7b5cff;
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(123, 92, 255, .4);
+}
+
+.gensoki-terms-line a:hover {
+    color: #5c3fe6;
+}
+
+.gensoki-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(135deg, rgba(123, 92, 255, .07), rgba(253, 107, 208, .05));
+    border: 1px solid rgba(123, 92, 255, .18);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+}
+
+.gensoki-status.error {
+    background: var(--error-bg);
+    border-color: #f5c6c6;
+    color: var(--error);
+}
+
+.gensoki-status.success {
+    background: var(--success-bg);
+    border-color: #b7e4c7;
+    color: var(--success);
+}
+
+/* ---- Caption picker ---- */
+.gensoki-caption-picker {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--rule);
+}
+
+.gensoki-caption-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.gensoki-caption-card {
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border);
+    background: var(--bg-input);
+    font-size: 13.5px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all var(--transition);
+    line-height: 1.4;
+}
+
+.gensoki-caption-card:hover {
+    border-color: #7b5cff;
+    background: rgba(123, 92, 255, .05);
+}
+
+.gensoki-caption-card.selected {
+    border-color: #7b5cff;
+    background: rgba(123, 92, 255, .1);
+    font-weight: 500;
+}
+
+/* ---- Location picker ---- */
+.location-selected {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    background: var(--accent-light);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.location-selected-text {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 500;
+}
+
+.location-clear-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 2px 6px;
+}
+
+.location-clear-btn:hover {
+    color: var(--error);
+}
+
+.location-results {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.location-result {
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--rule);
+    font-size: 12.5px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.location-result:hover {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+}
+
+.location-loading {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    padding: 8px 0;
+}
+
+.location-recent-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.location-recent-chip {
+    padding: 5px 12px;
+    border-radius: 16px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.location-recent-chip:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+/* ---- Token balance bar ---- */
+.token-balance-bar {
+    margin-top: 10px;
+}
