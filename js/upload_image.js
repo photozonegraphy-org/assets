@@ -247,6 +247,32 @@ function getSelectedGensokiModel() {
   return checked ? checked.value : 'gensoki_yleinen';
 }
 
+/**
+ * GenSoki Poetro is intentionally narrower than Yleinen — alt text
+ * and captions only, never tags/categories (that list is the single
+ * biggest token cost per call, and Poetro is designed to be the
+ * cheap/fast option). The backend already enforces this regardless
+ * of what's sent, but disabling the toggles here means the user
+ * isn't left wondering why a checked "Suggested tags" toggle quietly
+ * produced no tags — the UI is honest about what Poetro can do
+ * before they even click Generate.
+ */
+function updateGensokiToggleAvailability() {
+  const isPoetro = getSelectedGensokiModel() === 'gensoki_poetro';
+  const tagsToggle = document.getElementById('gsToggleTags');
+  const categoriesToggle = document.getElementById('gsToggleCategories');
+  [tagsToggle, categoriesToggle].forEach(el => {
+    if (!el) return;
+    el.disabled = isPoetro;
+    const row = el.closest('.gensoki-toggle-row');
+    if (row) row.classList.toggle('gensoki-toggle-disabled', isPoetro);
+  });
+}
+
+document.querySelectorAll('input[name="gensokiModel"]').forEach(radio => {
+  radio.addEventListener('change', updateGensokiToggleAvailability);
+});
+
 function toggleGensokiSettings() {
   const panel = document.getElementById('gensokiSettingsPanel');
   if (!panel) return;
@@ -273,11 +299,18 @@ async function generateGensokiContent() {
     return;
   }
 
+  const selectedModelForRequest = getSelectedGensokiModel();
+  const isPoetroRequest = selectedModelForRequest === 'gensoki_poetro';
+
   const requestedComponents = [];
   if (gensokiSettings.altText) requestedComponents.push('alt_text');
   if (gensokiSettings.captions) requestedComponents.push('captions');
-  if (gensokiSettings.tags) requestedComponents.push('tags');
-  if (gensokiSettings.categories) requestedComponents.push('categories');
+  // Poetro never requests tags/categories, regardless of the saved
+  // AI Settings toggle state — matches the backend's own restriction
+  // (see generate_ai_content.php) and keeps what's requested here
+  // consistent with what's actually sent below.
+  if (gensokiSettings.tags && !isPoetroRequest) requestedComponents.push('tags');
+  if (gensokiSettings.categories && !isPoetroRequest) requestedComponents.push('categories');
 
   if (requestedComponents.length === 0) {
     setGensokiStatus('Nothing is toggled on in AI Settings — enable at least one option.', 'error');
@@ -307,12 +340,18 @@ async function generateGensokiContent() {
     fd.append('file', blob, 'analyze.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
     fd.append('components', requestedComponents.join(','));
-    fd.append('model_key', getSelectedGensokiModel());
+    fd.append('model_key', selectedModelForRequest);
     if (cameraForPrompt) fd.append('camera_model', cameraForPrompt);
     if (lensForPrompt) fd.append('lens_model', lensForPrompt);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
-    fd.append('available_categories', JSON.stringify(categories));
-    fd.append('available_tags', JSON.stringify(tags));
+    // GenSoki Poetro never uses tags/categories — skip sending this
+    // ~1200-token static list entirely for that model rather than
+    // transmitting it only to have the backend discard it. This is
+    // the main token-cost saving for Poetro, by design.
+    if (!isPoetroRequest) {
+      fd.append('available_categories', JSON.stringify(categories));
+      fd.append('available_tags', JSON.stringify(tags));
+    }
 
     const res = await fetch('generate_ai_content', { method: 'POST', body: fd });
     const data = await res.json();
@@ -1727,5 +1766,6 @@ fetchQuota();
 renderDraftBanner();
 
 initGensokiSettingsUI();
+updateGensokiToggleAvailability(); // reflect the default-selected model (Yleinen) on first load
 initLocationPicker();
 refreshTokenBalance();
