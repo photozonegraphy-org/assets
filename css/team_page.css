@@ -137,8 +137,18 @@ button { font-family: var(--sans); }
    ══════════════════════════════════════════════════════════════════════ */
 
 .search-dock {
+    /* ══ ADJUST THIS ONE VALUE to move the search bar up/down below your
+       external navbar ══
+       This is the only line you need to touch. Increase it if the search
+       bar still overlaps/fights with your site's navbar; decrease it (or
+       set to 0) if there's a visible gap you want to close. Values are in
+       pixels — try changing in steps of 8–16px and reload to see the
+       effect. Current value (56px) assumes a navbar roughly 48–60px tall;
+       adjust to match your actual navbar's real height. */
+    --search-dock-offset: 56px;
+
     position: sticky;
-    top: 0;
+    top: var(--search-dock-offset);
     z-index: 500;
     background: rgba(255, 255, 255, .92);
     backdrop-filter: none; /* deliberately omitted — no blur transitions, keeps scroll cheap */
@@ -481,6 +491,16 @@ button { font-family: var(--sans); }
 .card-link--static .person-card:hover {
     transform: none;
     box-shadow: var(--sh-card);
+}
+
+/* ── Search-match glow — applied via JS to the .card-link wrapping the
+   card the user clicked in search results. Persists until the user
+   clicks elsewhere or searches again (removed by JS, not a timed
+   animation), so this is a steady glow, not a pulse — cheaper to render
+   and matches the "stays until dismissed" behavior requested. ── */
+.card-link--matched .person-card {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-tint-strong), 0 0 24px 4px rgba(88, 81, 236, .35), var(--sh-card-h);
 }
 
 .card-img-wrap {
