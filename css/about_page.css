@@ -19,11 +19,10 @@
     --ink-2: #414144;
     --ink-3: #6b6b70;
     --ink-4: #94949c;
-    --accent: #5851ec;
-    --accent-ink: #423bc9;
-    --accent-tint: #5851ec0d;
-    --accent-tint-strong: #5851ec1a;
-    --good: #0a8a4a;
+    --accent: #1f6b45;
+    --accent-ink: #164f33;
+    --accent-tint: #1f6b450d;
+    --accent-tint-strong: #1f6b451a;
 
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
@@ -103,6 +102,11 @@ img { max-width: 100%; display: block; }
     line-height: 1.7;
     max-width: 620px;
 }
+/* Modifiers used by longer-form section paragraphs (Curation, Free
+   Tools) that read better at a wider measure than the default 620px,
+   and/or need spacing when stacked as a second paragraph. */
+.section-desc--wide { max-width: 760px; }
+.section-desc--stacked { margin-top: 16px; }
 
 /* ══════════════════════════════════════════════════════════════════════
    HERO — compact, same proportions as Team.php's hero-compact.
@@ -574,7 +578,7 @@ img { max-width: 100%; display: block; }
     letter-spacing: -0.02em;
     margin-bottom: 14px;
 }
-.cta-h2 em { color: #a29bff; font-style: normal; }
+.cta-h2 em { color: #7fd6a8; font-style: normal; }
 .cta-p { font-size: .92rem; color: rgba(255,255,255,.75); line-height: 1.7; margin-bottom: 28px; }
 .cta-btns { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .cta-band .btn-primary { background: #fff; color: var(--ink); border-color: #fff; }
