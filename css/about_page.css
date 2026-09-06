@@ -594,107 +594,43 @@ img { max-width: 100%; display: block; }
 .cta-band .btn-secondary:hover { background: rgba(255,255,255,.08); }
 
 /* ══════════════════════════════════════════════════════════════════════
-   COMMUNITY MAP — lightweight SVG dot-map (no external map library, no
-   large per-country path data) built from real per-country user counts.
-   Dots are sized by relative count; a JS-driven tooltip on hover/focus
-   shows the exact country name and number.
+   COMMUNITY MAP — real MapLibre GL JS map (OpenFreeMap "liberty" tiles,
+   free/no-key). This CSS only sizes the container and lightly themes
+   MapLibre's own controls/popup to match the page — MapLibre renders
+   everything else (basemap, pan/zoom, markers) itself via JS.
    ══════════════════════════════════════════════════════════════════════ */
 
 .map-wrap {
     position: relative;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
+    overflow: hidden; /* keeps the map's rounded corners clean */
     background: var(--bg-sunk);
-    padding: 12px;
-    margin-bottom: 32px;
 }
-.community-map-svg {
-    display: block;
+.community-map-container {
+    /* MapLibre requires an explicit height on its container — without
+       one the map canvas collapses to 0px and nothing renders at all,
+       which is the single most common cause of "map shows blank". */
     width: 100%;
-    height: auto;
+    height: clamp(320px, 46vw, 480px);
 }
-.map-bg { fill: var(--bg); }
-.map-dot {
-    fill: var(--accent);
-    fill-opacity: .82;
-    stroke: var(--bg);
-    stroke-width: 1.5;
-    cursor: pointer;
-    transition: fill-opacity .12s ease, stroke-width .12s ease;
-}
-.map-dot:hover, .map-dot:focus-visible {
-    fill-opacity: 1;
-    stroke-width: 2.5;
-    outline: none;
-}
-.map-tooltip {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    background: var(--ink);
-    color: #fff;
-    font-size: .76rem;
+
+/* Lightly theme MapLibre's built-in popup (used for the hover country-
+   name label) so it matches the page's type/palette instead of the
+   library's default styling. */
+.maplibregl-popup-content {
+    font-family: var(--font);
+    font-size: .8rem;
     font-weight: 600;
+    color: var(--ink);
     padding: 6px 12px;
     border-radius: var(--r);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity .1s ease;
-    white-space: nowrap;
-    z-index: 2;
+    box-shadow: var(--sh-card-h);
 }
-.map-tooltip.show { opacity: 1; }
+.maplibregl-popup-tip { display: none; }
 
-.country-rank-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-.country-rank-item {
-    display: grid;
-    grid-template-columns: 22px 1fr 1fr auto;
-    align-items: center;
-    gap: 12px;
-    font-size: .85rem;
-}
-.cri-rank {
-    font-family: var(--mono);
-    font-size: .74rem;
-    font-weight: 700;
-    color: var(--ink-4);
-}
-.cri-name { color: var(--ink-2); font-weight: 600; }
-.cri-bar-wrap {
-    height: 8px;
-    background: var(--line);
-    border-radius: 100px;
-    overflow: hidden;
-}
-.cri-bar {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    border-radius: 100px;
-}
-.cri-count {
-    font-family: var(--mono);
-    font-size: .8rem;
-    font-weight: 700;
-    color: var(--ink);
-    text-align: right;
-    min-width: 44px;
-}
-.country-rank-more {
-    font-size: .78rem;
-    color: var(--ink-4);
-    margin-top: 14px;
-    text-align: center;
-}
-
-@media (max-width: 560px) {
-    .country-rank-item { grid-template-columns: 18px 1fr auto; }
-    .cri-bar-wrap { display: none; }
+@media (max-width: 640px) {
+    .community-map-container { height: 320px; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════
