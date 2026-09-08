@@ -1,24 +1,13 @@
-/*
- * PhotoZone Graphy
- * Certificate Access
- * ------------------
- * Simple informational page
- */
-
 :root {
-    --certificate-bg: #f6f7f7;
-    --certificate-card: #ffffff;
-    --certificate-text: #1f2525;
-    --certificate-muted: #687171;
-    --certificate-border: #e1e5e5;
-    --certificate-accent: #087f7a;
-    --certificate-accent-hover: #066b67;
+    --bg: #f5f7f7;
+    --surface: #ffffff;
+    --text: #202727;
+    --muted: #687272;
+    --border: #dfe5e5;
+    --accent: #087f7a;
+    --accent-hover: #066b67;
+    --accent-soft: #e8f5f4;
 }
-
-
-/* ---------------------------------------------------------
-   Base
-   --------------------------------------------------------- */
 
 *,
 *::before,
@@ -32,8 +21,8 @@ html {
 
 body {
     margin: 0;
-    background: var(--certificate-bg);
-    color: var(--certificate-text);
+    background: var(--bg);
+    color: var(--text);
     font-family:
         -apple-system,
         BlinkMacSystemFont,
@@ -42,44 +31,53 @@ body {
         Helvetica,
         Arial,
         sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    color: inherit;
 }
 
 
-/* ---------------------------------------------------------
-   Page
-   --------------------------------------------------------- */
+/* Page */
 
 .certificate-page {
-    min-height: 70vh;
-    display: grid;
-    place-items: center;
-    padding: 64px 20px;
+    min-height: 72vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 72px 24px;
 }
 
 
-/* ---------------------------------------------------------
-   Card
-   --------------------------------------------------------- */
+/* Card */
 
 .certificate-card {
-    width: min(100%, 620px);
-    padding: 44px;
-    background: var(--certificate-card);
-    border: 1px solid var(--certificate-border);
-    border-radius: 16px;
+    width: 100%;
+    max-width: 640px;
+    padding: 52px 48px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
     text-align: center;
-    box-shadow: 0 10px 30px rgba(20, 30, 30, 0.05);
+    box-shadow:
+        0 2px 5px rgba(20, 30, 30, 0.02),
+        0 14px 40px rgba(20, 30, 30, 0.06);
 }
 
 
-/* ---------------------------------------------------------
-   Content
-   --------------------------------------------------------- */
+/* Header */
 
 .certificate-label {
-    margin-bottom: 14px;
-    color: var(--certificate-accent);
-    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 11px;
+    margin-bottom: 18px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -87,119 +85,121 @@ body {
 
 .certificate-card h1 {
     margin: 0;
-    font-size: clamp(28px, 4vw, 38px);
-    line-height: 1.2;
+    font-size: clamp(30px, 4vw, 40px);
+    line-height: 1.18;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
 }
 
 .certificate-message {
-    max-width: 500px;
-    margin: 18px auto 0;
-    color: var(--certificate-muted);
+    max-width: 520px;
+    margin: 20px auto 0;
+    color: var(--muted);
     font-size: 16px;
-    line-height: 1.65;
+    line-height: 1.7;
 }
 
 .certificate-message strong {
-    color: var(--certificate-text);
+    color: var(--text);
     font-weight: 650;
 }
 
 
-/* ---------------------------------------------------------
-   Actions
-   --------------------------------------------------------- */
+/* Actions */
 
 .certificate-actions {
     display: flex;
+    align-items: center;
     justify-content: center;
     gap: 10px;
-    flex-wrap: wrap;
-    margin-top: 28px;
+    margin-top: 30px;
 }
 
 .button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-
-    min-height: 44px;
-    padding: 0 18px;
-
-    border: 1px solid transparent;
-    border-radius: 8px;
-
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: 9px;
     font-size: 14px;
     font-weight: 650;
-    line-height: 1;
     text-decoration: none;
-
     transition:
-        background-color 0.15s ease,
-        border-color 0.15s ease,
-        color 0.15s ease;
+        transform 0.18s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
 }
 
 .button-primary {
-    background: var(--certificate-accent);
+    background: var(--accent);
     color: #ffffff;
+    box-shadow: 0 3px 8px rgba(8, 127, 122, 0.16);
 }
 
 .button-primary:hover {
-    background: var(--certificate-accent-hover);
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(8, 127, 122, 0.2);
 }
 
 .button-secondary {
     background: #ffffff;
-    border-color: var(--certificate-border);
-    color: var(--certificate-text);
+    border: 1px solid var(--border);
+    color: var(--text);
 }
 
 .button-secondary:hover {
-    border-color: #c8d0d0;
     background: #fafbfb;
+    border-color: #cbd3d3;
+    transform: translateY(-1px);
 }
 
 
-/* ---------------------------------------------------------
-   Note
-   --------------------------------------------------------- */
+/* Note */
 
 .certificate-note {
     margin: 22px 0 0;
-    color: #7a8383;
+    color: #7b8484;
     font-size: 13px;
     line-height: 1.5;
 }
 
 
-/* ---------------------------------------------------------
-   Responsive
-   --------------------------------------------------------- */
+/* Focus */
 
-@media (max-width: 600px) {
+.button:focus-visible {
+    outline: 3px solid rgba(8, 127, 122, 0.2);
+    outline-offset: 3px;
+}
 
+
+/* Responsive */
+
+@media (max-width: 640px) {
     .certificate-page {
-        min-height: 60vh;
-        padding: 40px 16px;
+        min-height: 65vh;
+        padding: 48px 16px;
     }
 
     .certificate-card {
-        padding: 32px 22px;
-        border-radius: 14px;
+        padding: 38px 24px;
+        border-radius: 16px;
     }
 
     .certificate-card h1 {
-        font-size: 28px;
+        font-size: 29px;
     }
 
     .certificate-message {
         font-size: 15px;
+        line-height: 1.65;
     }
 
     .certificate-actions {
         flex-direction: column;
+        margin-top: 26px;
     }
 
     .button {
