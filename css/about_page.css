@@ -1,15 +1,3 @@
-/* ==========================================================================
-   PhotoZone Graphy — About Page (v2)
-   Built on the exact token set confirmed from the membership page: flat
-   white canvas, --ink/--accent indigo, system sans + monospace labels.
-   No aurora backgrounds, no glass/blur effects — same restrained,
-   professional visual language as team_page.css, so both pages read as
-   one product.
-   Performance: only transform/color/border-color ever transition. No
-   blur, no filter, no per-card stagger delays. Count-up stats run once
-   via IntersectionObserver, same pattern as Team.php.
-   ========================================================================== */
-
 :root {
     --bg: #ffffff;
     --bg-sunk: #f7f7f8;
@@ -59,12 +47,6 @@ body {
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-/* Block-level "whole card is a link" wrappers must never show the
-   underline-on-hover behavior above — that rule is meant for inline
-   text links (like .contributor-link), not entire clickable cards.
-   a.staff-card-link:hover needs equal specificity to a:hover (one
-   element + one pseudo-class vs one element + one class) to reliably
-   win the cascade. */
 a.staff-card-link:hover { text-decoration: none; }
 img { max-width: 100%; display: block; }
 ::selection { background: var(--accent-tint-strong); color: var(--accent-ink); }
@@ -109,15 +91,10 @@ img { max-width: 100%; display: block; }
     line-height: 1.7;
     max-width: 620px;
 }
-/* Modifiers used by longer-form section paragraphs (Curation, Free
-   Tools) that read better at a wider measure than the default 620px,
-   and/or need spacing when stacked as a second paragraph. */
+
 .section-desc--wide { max-width: 760px; }
 .section-desc--stacked { margin-top: 16px; }
 
-/* ══════════════════════════════════════════════════════════════════════
-   HERO — compact, same proportions as Team.php's hero-compact.
-   ══════════════════════════════════════════════════════════════════════ */
 
 .hero-compact {
     padding: clamp(40px, 6vw, 64px) var(--edge) clamp(32px, 4vw, 44px);
@@ -218,12 +195,6 @@ img { max-width: 100%; display: block; }
     .btn-primary, .btn-secondary { justify-content: center; }
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   STORY SECTIONS — shared wrapper for founder/mission/timeline/staff/
-   contributors. `.alt` gets a faint sunk background to separate rhythm
-   without introducing photography or gradients.
-   ══════════════════════════════════════════════════════════════════════ */
-
 .story-section {
     padding: clamp(48px, 6vw, 76px) var(--edge);
     border-bottom: 1px solid var(--line);
@@ -261,10 +232,6 @@ img { max-width: 100%; display: block; }
     .section-head { flex-direction: column; align-items: flex-start; }
     .inline-stat { align-items: flex-start; text-align: left; }
 }
-
-/* ══════════════════════════════════════════════════════════════════════
-   FOUNDER STORY
-   ══════════════════════════════════════════════════════════════════════ */
 
 .founder-layout {
     display: grid;
@@ -319,11 +286,6 @@ img { max-width: 100%; display: block; }
     .founder-portrait-col { position: static; max-width: 260px; }
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   MISSION — 3-card info grid, same pattern as membership page's
-   .info-grid-3 (hairline dividers, no fills, no shadows).
-   ══════════════════════════════════════════════════════════════════════ */
-
 .mission-desc {
     font-size: .95rem;
     color: var(--ink-3);
@@ -358,10 +320,6 @@ img { max-width: 100%; display: block; }
     .info-card:first-child { border-top: none; }
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   TIMELINE
-   ══════════════════════════════════════════════════════════════════════ */
-
 .timeline {
     list-style: none;
     margin-top: 36px;
@@ -394,11 +352,6 @@ img { max-width: 100%; display: block; }
 .tl-body h3 { font-size: 1.02rem; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
 .tl-body p { font-size: .87rem; color: var(--ink-3); line-height: 1.7; max-width: 620px; }
 
-/* ══════════════════════════════════════════════════════════════════════
-   STAT BAND — a compact 3-up strip, distinct from closing-stats so
-   repeated numbers never look like the same block twice.
-   ══════════════════════════════════════════════════════════════════════ */
-
 .stat-band { padding: clamp(32px, 4vw, 44px) var(--edge); background: var(--accent); }
 .stat-band-inner {
     max-width: var(--content-w);
@@ -427,9 +380,6 @@ img { max-width: 100%; display: block; }
 }
 @media (max-width: 640px) { .stat-band-inner { grid-template-columns: 1fr; gap: 24px; } }
 
-/* ══════════════════════════════════════════════════════════════════════
-   STAFF GRID
-   ══════════════════════════════════════════════════════════════════════ */
 
 .staff-grid {
     display: grid;
@@ -466,13 +416,6 @@ img { max-width: 100%; display: block; }
 .staff-name { font-size: .95rem; font-weight: 700; color: var(--ink); margin-bottom: 2px; line-height: 1.25; }
 .staff-role { font-size: .74rem; font-weight: 600; color: var(--accent); margin-bottom: 6px; }
 .staff-tagline { font-size: .74rem; color: var(--ink-3); line-height: 1.5; }
-
-/* ══════════════════════════════════════════════════════════════════════
-   CONTRIBUTOR TRIBUTE CARDS — deliberately more editorial than the
-   staff/people cards elsewhere: photo + name/role/country + a written
-   paragraph + a quote block, since these are personal narrative
-   tributes, not role listings.
-   ══════════════════════════════════════════════════════════════════════ */
 
 .contributor-list { display: flex; flex-direction: column; gap: 28px; margin-top: 32px; }
 
@@ -539,10 +482,6 @@ img { max-width: 100%; display: block; }
     .contributor-photo-wrap { display: flex; justify-content: center; }
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   CLOSING STATS + CTA
-   ══════════════════════════════════════════════════════════════════════ */
-
 .closing-stats { padding: clamp(36px, 5vw, 52px) var(--edge); background: var(--bg-sunk); }
 .closing-stats-inner {
     max-width: var(--content-w);
@@ -593,12 +532,6 @@ img { max-width: 100%; display: block; }
 .cta-band .btn-secondary { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
 .cta-band .btn-secondary:hover { background: rgba(255,255,255,.08); }
 
-/* ══════════════════════════════════════════════════════════════════════
-   COMMUNITY MAP — real MapLibre GL JS map (OpenFreeMap "liberty" tiles,
-   free/no-key). This CSS only sizes the container and lightly themes
-   MapLibre's own controls/popup to match the page — MapLibre renders
-   everything else (basemap, pan/zoom, markers) itself via JS.
-   ══════════════════════════════════════════════════════════════════════ */
 
 .map-legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 4px 2px;font-size:.78rem;color:var(--ink-3)}
 .map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
@@ -606,20 +539,16 @@ img { max-width: 100%; display: block; }
     position: relative;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
-    overflow: hidden; /* keeps the map's rounded corners clean */
+    overflow: hidden; 
     background: var(--bg-sunk);
 }
 .community-map-container {
-    /* MapLibre requires an explicit height on its container — without
-       one the map canvas collapses to 0px and nothing renders at all,
-       which is the single most common cause of "map shows blank". */
+  
     width: 100%;
     height: clamp(320px, 46vw, 480px);
 }
 
-/* Lightly theme MapLibre's built-in popup (used for the hover country-
-   name label) so it matches the page's type/palette instead of the
-   library's default styling. */
+
 .maplibregl-popup-content {
     font-family: var(--font);
     font-size: .8rem;
@@ -635,43 +564,21 @@ img { max-width: 100%; display: block; }
     .community-map-container { height: 320px; }
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   NARROW-DEVICE PASS — everything below only kicked in above 420px
-   before; these close the gap for genuinely small phones (iPhone SE,
-   budget Android at 360/375px, and 320px devices still in use in some
-   markets). Nothing here changes layout above 420px.
-   ══════════════════════════════════════════════════════════════════════ */
+
 @media (max-width: 420px) {
-    /* Timeline: the rail + dot offset ate too much of the already-tight
-       20px edge padding, leaving very little room for the milestone
-       text itself. Pull the rail in and shrink the dot proportionally. */
+
     .timeline { padding-left: 20px; }
     .tl-item::before { left: -25px; width: 8px; height: 8px; }
     .tl-year { font-size: .7rem; }
     .tl-body h3 { font-size: .95rem; }
-
-    /* Contributor cards: 26px padding plus the page's own edge padding
-       compounds on very narrow screens — tighten both card padding and
-       the photo/initials size so the card doesn't feel oversized
-       relative to the text next to it. */
     .contributor-card { padding: 18px; gap: 16px; }
     .contributor-photo, .contributor-initials { width: 88px; height: 88px; }
     .contributor-initials { font-size: 1.7rem; }
     .contributor-name { font-size: 1rem; }
-
-    /* Stat numbers: font-size clamp() floors were still large enough to
-       risk two large numbers per row wrapping awkwardly once grids drop
-       to a single column at this width — this only affects the number
-       itself, the single-column layout from the 640px breakpoint is
-       unchanged. */
     .hsp-num { font-size: 1.1rem; }
     .is-num { font-size: 1.6rem; }
     .sb-num { font-size: 1.7rem; }
     .cs-num { font-size: 1.5rem; }
-
-    /* Founder quote and story paragraphs: reduce the left-border quote
-       block's padding so it doesn't eat a disproportionate share of the
-       available width on the smallest screens. */
     .founder-quote { padding: 14px 16px; }
 }
 
