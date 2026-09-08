@@ -600,6 +600,8 @@ img { max-width: 100%; display: block; }
    everything else (basemap, pan/zoom, markers) itself via JS.
    ══════════════════════════════════════════════════════════════════════ */
 
+.map-legend{display:flex;gap:16px;flex-wrap:wrap;padding:10px 4px 2px;font-size:.78rem;color:var(--ink-3)}
+.map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .map-wrap {
     position: relative;
     border: 1px solid var(--line);
