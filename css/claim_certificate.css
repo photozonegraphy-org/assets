@@ -1,391 +1,168 @@
-/* =========================================================
-   PhotoZone Graphy — Certificate Access
-   Simple / Clean / Responsive
-   ========================================================= */
-
-:root {
-    --bg: #f7f9f9;
-    --card: #ffffff;
-    --text: #172222;
-    --muted: #667373;
-    --border: #e1e7e7;
-    --teal: #087f7a;
-    --teal-dark: #05615e;
-    --teal-light: #e9f6f5;
-    --shadow: 0 12px 35px rgba(20, 50, 50, 0.08);
-}
-
 * {
     box-sizing: border-box;
 }
 
-html {
-    scroll-behavior: smooth;
+html,
+body {
+    margin: 0;
+    padding: 0;
 }
 
 body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Nunito", Arial, sans-serif;
-}
-
-a {
-    text-decoration: none;
-    color: inherit;
+    background: #f7f8f8;
+    color: #202626;
+    font-family: Arial, Helvetica, sans-serif;
 }
 
 
-/* =========================================================
-   PAGE
-   ========================================================= */
+/* Page */
 
-.page-wrap {
-    width: min(1120px, calc(100% - 40px));
-    margin: 0 auto;
-    padding: 80px 0;
-}
-
-
-/* =========================================================
-   HERO / MAIN LAYOUT
-   ========================================================= */
-
-.hero {
-    display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 30px;
-    align-items: stretch;
-}
-
-
-/* =========================================================
-   LEFT PANEL
-   ========================================================= */
-
-.panel-left {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 48px;
-    box-shadow: var(--shadow);
-}
-
-.eyebrow,
-.right-eyebrow {
-    display: inline-block;
-    margin-bottom: 14px;
-    color: var(--teal);
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.hero-title {
-    margin: 0;
-    max-width: 650px;
-    font-family: "Fraunces", Georgia, serif;
-    font-size: clamp(38px, 5vw, 62px);
-    line-height: 1.05;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-}
-
-.t-blue {
-    color: var(--teal);
-}
-
-.t-red {
-    color: #c94a4a;
-}
-
-.hero-desc {
-    max-width: 620px;
-    margin: 22px 0 0;
-    color: var(--muted);
-    font-size: 17px;
-    line-height: 1.7;
-}
-
-
-/* =========================================================
-   ACTION CARD
-   ========================================================= */
-
-.form-card {
-    margin-top: 32px;
-    padding: 24px;
-    background: #fbfcfc;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-}
-
-.form-card-head {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-
-.form-card-icon {
-    width: 42px;
-    height: 42px;
-    flex: 0 0 42px;
+.certificate-page {
+    min-height: 70vh;
 
     display: flex;
     align-items: center;
     justify-content: center;
 
-    border-radius: 12px;
-    background: var(--teal-light);
-    color: var(--teal);
-
-    font-size: 18px;
-    font-weight: 900;
+    padding: 60px 20px;
 }
 
-.form-card-label {
+
+/* Card */
+
+.certificate-card {
+    width: 100%;
+    max-width: 560px;
+
+    padding: 45px 40px;
+
+    background: #ffffff;
+    border: 1px solid #e4e8e8;
+    border-radius: 16px;
+
+    text-align: center;
+
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+}
+
+
+/* Icon */
+
+.certificate-icon {
+    width: 48px;
+    height: 48px;
+
+    margin: 0 auto 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #e9f6f5;
+    color: #087f7a;
+
+    border-radius: 50%;
+
+    font-size: 22px;
+    font-weight: bold;
+}
+
+
+/* Heading */
+
+.certificate-card h1 {
+    margin: 0;
+
+    font-size: 32px;
+    line-height: 1.2;
+    font-weight: 700;
+}
+
+
+/* Description */
+
+.intro {
+    margin: 18px auto 28px;
+
+    max-width: 460px;
+
+    color: #626c6c;
+
     font-size: 16px;
-    font-weight: 800;
-}
-
-.form-card-sub {
-    margin-top: 3px;
-    color: var(--muted);
-    font-size: 14px;
+    line-height: 1.6;
 }
 
 
-/* =========================================================
-   BUTTONS
-   ========================================================= */
+/* Main button */
 
-.btn-primary,
-.btn-ghost {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+.btn {
+    display: inline-block;
 
-    min-height: 46px;
-    padding: 0 20px;
+    padding: 13px 22px;
 
-    border-radius: 10px;
+    border-radius: 8px;
 
-    font-size: 14px;
-    font-weight: 800;
+    font-size: 15px;
+    font-weight: 600;
 
-    transition:
-        transform 0.2s ease,
-        background 0.2s ease,
-        border-color 0.2s ease;
+    text-decoration: none;
 }
 
 .btn-primary {
-    background: var(--teal);
+    background: #087f7a;
     color: #ffffff;
-    border: 1px solid var(--teal);
 }
 
 .btn-primary:hover {
-    background: var(--teal-dark);
-    border-color: var(--teal-dark);
-    transform: translateY(-1px);
-}
-
-.btn-ghost {
-    background: #ffffff;
-    color: var(--text);
-    border: 1px solid var(--border);
-}
-
-.btn-ghost:hover {
-    border-color: var(--teal);
-    color: var(--teal);
-    transform: translateY(-1px);
+    background: #066965;
 }
 
 
-/* =========================================================
-   RIGHT PANEL
-   ========================================================= */
+/* Verification */
 
-.panel-right {
-    padding: 42px;
-    background: #edf5f4;
-    border: 1px solid #dcebea;
-    border-radius: 20px;
+.verify-text {
+    margin: 32px 0 8px;
+
+    color: #7a8282;
+
+    font-size: 14px;
 }
 
-.right-title {
-    margin: 0;
-    font-family: "Fraunces", Georgia, serif;
-    font-size: 36px;
-    line-height: 1.1;
+.verify-link {
+    color: #087f7a;
+
+    font-size: 14px;
     font-weight: 600;
+
+    text-decoration: none;
 }
 
-.right-desc {
-    margin: 18px 0 0;
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 1.7;
-}
-
-
-/* =========================================================
-   STEPS
-   ========================================================= */
-
-.steps {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-
-    margin-top: 35px;
-}
-
-.step {
-    display: flex;
-    gap: 16px;
-
-    padding: 20px 0;
-
-    border-top: 1px solid rgba(8, 127, 122, 0.15);
-}
-
-.step:first-child {
-    border-top: 0;
-}
-
-.step-n {
-    flex: 0 0 38px;
-
-    color: var(--teal);
-    font-size: 13px;
-    font-weight: 900;
-}
-
-.step-body {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.step-body strong {
-    font-size: 15px;
-    font-weight: 800;
-}
-
-.step-body span {
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.55;
+.verify-link:hover {
+    text-decoration: underline;
 }
 
 
-/* =========================================================
-   OPTIONAL LEGACY CLASSES
-   Keeps compatibility if existing HTML/CSS references them.
-   ========================================================= */
+/* Mobile */
 
-.login-note {
-    margin-top: 18px;
-    padding: 14px 16px;
+@media (max-width: 600px) {
 
-    border-radius: 10px;
-    background: var(--teal-light);
-
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.stat-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 25px;
-}
-
-.pill {
-    padding: 10px 14px;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-}
-
-.pill-num {
-    font-weight: 900;
-    color: var(--teal);
-}
-
-.pill-label,
-.pill-desc {
-    color: var(--muted);
-}
-
-
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
-
-@media (max-width: 850px) {
-
-    .page-wrap {
-        width: min(100% - 28px, 680px);
-        padding: 45px 0;
+    .certificate-page {
+        padding: 40px 15px;
     }
 
-    .hero {
-        grid-template-columns: 1fr;
+    .certificate-card {
+        padding: 35px 24px;
     }
 
-    .panel-left,
-    .panel-right {
-        padding: 30px;
+    .certificate-card h1 {
+        font-size: 27px;
     }
 
-    .hero-title {
-        font-size: clamp(38px, 10vw, 52px);
-    }
-
-    .right-title {
-        font-size: 32px;
-    }
-}
-
-
-@media (max-width: 520px) {
-
-    .page-wrap {
-        width: calc(100% - 20px);
-        padding: 30px 0;
-    }
-
-    .panel-left,
-    .panel-right {
-        padding: 24px;
-        border-radius: 16px;
-    }
-
-    .hero-title {
-        font-size: 38px;
-    }
-
-    .hero-desc {
+    .intro {
         font-size: 15px;
     }
 
-    .form-card {
-        padding: 18px;
-    }
-
-    .form-card-head {
-        align-items: flex-start;
-    }
-
-    .btn-primary,
-    .btn-ghost {
+    .btn {
         width: 100%;
     }
 }
