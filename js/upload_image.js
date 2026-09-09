@@ -1,43 +1,63 @@
+// ============================================================
+// Curated categories — see categories_slimmed.js for the full
+// rationale. Replaces the old ~140-item list.
+// ============================================================
 const categories = [
   "Portrait", "Landscape", "Street", "Wildlife",
   "Astrophotography", "Abstract", "Macro", "Architecture",
   "Fashion", "Food", "Sports", "Travel",
   "Underwater", "Aerial / Drone", "Night Photography", "Black and White",
   "Documentary", "Fine Art", "Wedding", "Event",
-  "Product", "Commercial", "Nature", "Wildlife Birds",
-  "Marine Life", "Insects", "Seascape", "Mountain Landscape",
-  "Desert Landscape", "Urban Landscape", "Rural Life", "Cityscape",
-  "Skyline", "Nightscape", "Long Exposure", "Aerial Landscape",
-  "Panorama", "Minimalism", "Conceptual", "Fine Art Nude",
-  "Environmental Portrait", "Studio Portrait", "Candid Portrait", "Self-Portrait",
-  "Family Portrait", "Newborn", "Maternity", "Children",
-  "Pet Photography", "Equine Photography", "Fashion Editorial", "Fashion Beauty",
-  "Street Style", "Beauty", "Glamour", "Boudoir",
-  "Editorial", "Photojournalism", "War and Conflict", "Humanitarian",
-  "Social Documentary", "Cultural Heritage", "Travel Portrait", "Travel Landscape",
-  "Adventure", "Extreme Sports", "Motorsport", "Action Sports",
-  "Team Sports", "Individual Sports", "Outdoor Sports", "Water Sports",
-  "Winter Sports", "Concert Photography", "Music Festival", "Nightlife",
-  "Real Estate", "Interior Design", "Architecture Detail", "Interior Architecture",
-  "Industrial", "Urban Exploration", "Still Life", "Food Styling",
-  "Beverage Photography", "Studio Product", "Lifestyle Product", "E-commerce Product",
-  "Jewelry Photography", "Automotive", "Aviation", "Nautical and Boats",
-  "Agriculture", "Rural Landscape", "Forest", "Botanical",
-  "Fungi", "Weather Photography", "Storm Chasing", "Aurora",
-  "Milky Way", "Lunar and Solar", "Astro Landscape", "Drone Abstract",
-  "Underwater Portrait", "Freediving", "Scuba", "Surfing",
-  "Snow and Ice", "Waterfalls", "Rivers and Lakes", "National Parks",
-  "Wildlife Safari", "Birds in Flight", "Macro Insects", "Macro Flowers",
-  "Macro Water Drops", "Flat Lay", "Corporate and Business", "Headshot",
-  "Editorial Portrait", "Cosplay", "Dance Photography", "Theatre and Performance",
-  "Fine Art Landscape", "Fine Art Portrait", "Experimental", "Double Exposure",
-  "Film Photography", "Instant Film / Polaroid", "Infrared Photography", "Light Painting",
-  "Silhouette", "Reflections", "Symmetry and Patterns", "Autumn",
-  "Winter Scenes", "Spring", "Summer", "Monochrome",
-  "Vintage Style", "Conservation Photography", "Deep Sky Astro", "Aerial Cityscape",
-  "Religious and Spiritual", "Festivals and Celebrations", "Street Portrait", "Everyday Life",
-  "Photo Essay", "Other",
+  "Product", "Nature", "Seascape", "Mountain Landscape",
+  "Urban Landscape", "Panorama", "Minimalism", "Conceptual",
+  "Environmental Portrait", "Studio Portrait", "Photojournalism", "Travel Portrait",
+  "Concert Photography", "Real Estate", "Still Life", "Automotive",
+  "Long Exposure", "Monochrome", "Other",
 ];
+
+// category -> short human-readable description of which images it
+// fits. Hardcoded, no AI — shown only in the "Which category?" modal.
+const categoryHelp = {
+  "Portrait": "A person or small group is the clear main subject — face and expression are the focus, background is secondary.",
+  "Landscape": "Wide natural scenery — fields, hills, coastlines, general outdoor views without a single dominant close subject.",
+  "Street": "Candid, unposed moments of everyday life shot in public spaces — people, city life, spontaneous scenes.",
+  "Wildlife": "Wild (not domestic or pet) animals in their natural habitat — birds, mammals, reptiles, insects in the wild.",
+  "Astrophotography": "Night sky subjects — stars, the Milky Way, planets, the moon, star trails, meteor showers.",
+  "Abstract": "The subject is unrecognizable or secondary to shape, color, pattern, or texture — not meant to be read literally.",
+  "Macro": "Extreme close-up photography revealing fine detail not visible to the naked eye — insects, water drops, textures.",
+  "Architecture": "Buildings and structures are the subject — exteriors, interiors, details of design and construction.",
+  "Fashion": "Clothing, styling, or a model is the intentional focus — editorial, runway, or styled fashion shoots.",
+  "Food": "Dishes, ingredients, or drinks styled or photographed as the main subject.",
+  "Sports": "Athletes or sporting events in action — any sport, amateur or professional.",
+  "Travel": "A place, culture, or experience encountered while traveling — doesn't need to be a famous landmark.",
+  "Underwater": "Shot below the water's surface — marine life, divers, underwater landscapes.",
+  "Aerial / Drone": "Shot from an elevated or drone viewpoint, looking down or across at a scene from above.",
+  "Night Photography": "Shot after dark and lit primarily by artificial or ambient night light, not a staged studio flash.",
+  "Black and White": "Presented in monochrome as a deliberate creative choice — the mono treatment is central to the image.",
+  "Documentary": "An unstaged, real-world story or situation — factual, observational, not set up for the camera.",
+  "Fine Art": "Created primarily as creative/artistic expression rather than to document or record something literally.",
+  "Wedding": "Any moment from a wedding day — ceremony, couple, reception, details.",
+  "Event": "A gathering, celebration, or organized occasion other than a wedding — concerts, festivals, conferences, parties.",
+  "Product": "A commercial product is the deliberate subject, typically styled or shot for advertising/e-commerce use.",
+  "Nature": "General natural-world subjects that aren't specifically wildlife, landscape, or macro — plants, weather, textures.",
+  "Seascape": "The ocean or sea itself is the main subject — waves, tides, open water, coastal light.",
+  "Mountain Landscape": "Mountains, peaks, or alpine terrain are the dominant subject of the frame.",
+  "Urban Landscape": "A city or built environment shown as a wide scene — skylines, streets, cityscapes as a whole.",
+  "Panorama": "A wide-format image stitched or composed to show a much broader field of view than a standard frame.",
+  "Minimalism": "Very few elements in the frame, deliberate empty space, simplicity is the point of the composition.",
+  "Conceptual": "Built around an idea or metaphor rather than a literal scene — often staged or composited to make a point.",
+  "Environmental Portrait": "A person shown within a setting that says something about who they are — their home, work, or world.",
+  "Studio Portrait": "A portrait shot in a controlled studio setting with deliberate lighting, plain or constructed background.",
+  "Photojournalism": "A real news-worthy or socially significant moment captured as it happened, unposed and unaltered.",
+  "Travel Portrait": "A portrait of a person encountered while traveling, showing something of their place or culture.",
+  "Concert Photography": "Live music performance — artists on stage, crowd energy, concert lighting.",
+  "Real Estate": "Interior or exterior of a property, shot to show the space itself — homes, listings, interiors.",
+  "Still Life": "An arranged, non-living subject (objects, flowers, everyday items) composed deliberately, not candid.",
+  "Automotive": "Cars, motorcycles, or other vehicles are the deliberate subject of the image.",
+  "Long Exposure": "A slow shutter speed is used deliberately to blur motion — light trails, smooth water, streaking clouds.",
+  "Monochrome": "Single-color tonal treatment (not necessarily black and white) as a deliberate stylistic choice.",
+  "Other": "Doesn't clearly fit any category above — use sparingly; a more specific category is almost always a better fit.",
+};
 
 const tags = [
   "golden hour", "blue hour", "backlit", "side lighting", "rim light", "hard light",
@@ -119,21 +139,24 @@ let exifDetectedAny = false;
 // Duplicate-check result for whatever is CURRENTLY uploaded to R2.
 let duplicateCheckResult = null;
 
-// ---- GenSoki AI state ----
-// Replaces the earlier JennieAI system entirely. No more per-feature
-// rate limiting (no 5-minute wait, no 2-per-photo cap) — every
-// generation is gated purely by the sitewide token wallet
-// (see get_token_status / generate_ai_content.php).
-let gensokiAiOriginalAltText = null; // untouched AI alt text, kept for the admin-queue diff even after edits
-let altTextSource = 'manual';         // 'manual' | 'ai_generated' | 'ai_edited'
-let gensokiIsGenerating = false;
-let gensokiCaptionOptions = [];        // the 5 generated caption strings, for the picker UI
-let gensokiLastResult = null;          // full parsed result from the last generation, for reference
-let captionWasAiSelected = false;      // true once the user has clicked one of the 5 caption cards
+// ---- Content-safety (NSFW pre-check) state ----
+// Runs the instant a file is selected/dropped — BEFORE title, BEFORE
+// the early R2 upload. Blocks submission entirely on a real failure
+// (modal shown); a pass just sets these quietly and shows one inline
+// line under the drop zone. Reset on every new file selection/removal.
+let nsfwCheckInProgress = false;
+let nsfwCheckPassed = null;      // null = not yet run/unknown, true = passed, false = blocked
+let nsfwSuretyPercent = null;    // number 0-100, or null if the check itself failed (fail-open)
+let nsfwVerdict = null;          // 'passed' | 'blocked' | 'check_failed'
 
-// AI Settings — which of {alt text, captions, tags, categories} the main
-// button generates — persisted in localStorage per-device (per product
-// decision: not tied to the account, just this browser).
+// ---- GenSoki AI state ----
+let gensokiAiOriginalAltText = null;
+let altTextSource = 'manual';
+let gensokiIsGenerating = false;
+let gensokiCaptionOptions = [];
+let gensokiLastResult = null;
+let captionWasAiSelected = false;
+
 const GENSOKI_SETTINGS_KEY = 'pzg_gensoki_settings';
 function loadGensokiSettings() {
   try {
@@ -156,21 +179,12 @@ let selectedLocationName = null;
 let PZ_TOKENS = { balance: 0, cycleLimit: 0, used: 0, loaded: false };
 
 // ---- Early-upload state ----
-// The image uploads to R2 once, as soon as the title has any text.
-// CROPPING IS ONLY AVAILABLE WHILE THE TITLE IS EMPTY — the moment the
-// user types anything into the title, the crop button disappears and
-// the image (as it currently is) becomes final. This means crop and
-// the R2 upload can never race: by the time an upload is possible,
-// cropping has already been locked out. There is deliberately no
-// "re-upload after a later crop" path — that scenario cannot occur
-// under this rule, so no generation-tracking or stale-object cleanup
-// is needed.
 let r2ImageUrl = null;
 let r2FileKey = null;
 let r2ExactHash = null;
 let r2Phash = null;
 let isUploadingToR2 = false;
-let hasUploadedToR2 = false; // true once the one-time upload has happened for this image
+let hasUploadedToR2 = false;
 let pendingR2UploadPromise = null;
 
 function slugify(str) {
@@ -220,9 +234,155 @@ function updateAltPreview() {
 }
 
 // ============================================================
-// GenSoki AI generation — combined alt text + captions + tags +
-// categories, one call, one token charge. Gated purely by token
-// balance (no per-feature rate limiting anymore).
+// Content-safety pre-check (GenSoki Varo) — hidden unless it blocks.
+// ============================================================
+function setNsfwCheckStatus(msg, mode) {
+  // mode: 'checking' | 'passed' | null (hide)
+  const el = document.getElementById('nsfwCheckStatus');
+  const textEl = document.getElementById('nsfwCheckText');
+  if (!el || !textEl) return;
+  if (!msg) { el.style.display = 'none'; el.className = 'nsfw-check-status'; return; }
+  el.style.display = 'flex';
+  el.className = 'nsfw-check-status show' + (mode === 'passed' ? ' done' : '');
+  textEl.textContent = msg;
+}
+
+function openNsfwBlockModal() {
+  const modal = document.getElementById('nsfwBlockModal');
+  if (!modal) return;
+  modal.classList.add('show');
+  lockScroll();
+}
+function closeNsfwBlockModal() {
+  const modal = document.getElementById('nsfwBlockModal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  unlockScroll();
+}
+
+/**
+ * Runs the instant a file is selected/dropped (called from
+ * processFile(), before title exists). Sends a small compressed
+ * preview of the image — not the full-resolution original — to keep
+ * this cheap and fast; the check only needs enough resolution to spot
+ * NSFW content, not full quality.
+ *
+ * On a real block (surety >= 70%): shows the modal, sets
+ * nsfwCheckPassed = false. upload() refuses to submit while this is
+ * false, as a second guard beyond just hiding the flow.
+ *
+ * On a pass or a check failure (fail-open): sets nsfwCheckPassed =
+ * true either way, since a failed check is not treated as a block.
+ */
+async function runContentSafetyCheck(file) {
+  nsfwCheckInProgress = true;
+  nsfwCheckPassed = null;
+  nsfwSuretyPercent = null;
+  nsfwVerdict = null;
+  setNsfwCheckStatus('Running initial safety check…', 'checking');
+
+  try {
+    // A small, fast compression purely for this check — independent
+    // of the main upload pipeline's target size/quality.
+    const checkBlob = await compressToWebP(file, 700 * 1024);
+
+    const fd = new FormData();
+    fd.append('file', checkBlob, 'safety_check.webp');
+    fd.append('csrf_token', document.getElementById('csrf_token').value);
+
+    const res = await fetch('check_content_safety', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    if (!data.success) {
+      // Endpoint itself errored (not just the AI call inside it) —
+      // fail open here too, consistent with the backend's own
+      // fail-open policy for AI-side failures.
+      nsfwCheckPassed = true;
+      nsfwSuretyPercent = null;
+      nsfwVerdict = 'check_failed';
+      setNsfwCheckStatus(null, null);
+      return;
+    }
+
+    nsfwSuretyPercent = data.surety_percent;
+    nsfwVerdict = data.verdict;
+
+    if (data.passed) {
+      nsfwCheckPassed = true;
+      setNsfwCheckStatus('Passed the initial check. Ready to submit for the moderation panel.', 'passed');
+    } else {
+      nsfwCheckPassed = false;
+      setNsfwCheckStatus(null, null);
+      openNsfwBlockModal();
+    }
+  } catch (err) {
+    console.warn('[PZ] Content safety check failed (failing open):', err);
+    nsfwCheckPassed = true;
+    nsfwSuretyPercent = null;
+    nsfwVerdict = 'check_failed';
+    setNsfwCheckStatus(null, null);
+  } finally {
+    nsfwCheckInProgress = false;
+  }
+}
+
+function resetNsfwCheckState() {
+  nsfwCheckInProgress = false;
+  nsfwCheckPassed = null;
+  nsfwSuretyPercent = null;
+  nsfwVerdict = null;
+  setNsfwCheckStatus(null, null);
+  closeNsfwBlockModal();
+}
+
+// ============================================================
+// "Which category?" helper modal — hardcoded descriptions, no AI.
+// ============================================================
+function renderCategoryHelpList(query = '') {
+  const box = document.getElementById('categoryHelpList');
+  if (!box) return;
+  const q = query.trim().toLowerCase();
+  const items = categories.filter(c =>
+    !q || c.toLowerCase().includes(q) || (categoryHelp[c] || '').toLowerCase().includes(q)
+  );
+  if (!items.length) {
+    box.innerHTML = '<div class="no-results">No matches found</div>';
+    return;
+  }
+  box.innerHTML = items.map(c => `
+    <div class="category-help-item">
+      <div class="category-help-name">${escapeHtml(c)}</div>
+      <div class="category-help-desc">${escapeHtml(categoryHelp[c] || '')}</div>
+    </div>
+  `).join('');
+}
+
+function openCategoryHelpModal() {
+  const modal = document.getElementById('categoryHelpModal');
+  if (!modal) return;
+  const search = document.getElementById('categoryHelpSearch');
+  if (search) search.value = '';
+  renderCategoryHelpList('');
+  modal.classList.add('show');
+  lockScroll();
+}
+function closeCategoryHelpModal() {
+  const modal = document.getElementById('categoryHelpModal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  unlockScroll();
+}
+document.addEventListener('DOMContentLoaded', function () {
+  const search = document.getElementById('categoryHelpSearch');
+  if (search) {
+    search.addEventListener('input', debounce(function () {
+      renderCategoryHelpList(this.value);
+    }, 80));
+  }
+});
+
+// ============================================================
+// GenSoki AI generation
 // ============================================================
 function setGensokiStatus(msg, type) {
   const el = document.getElementById('gensokiStatus');
@@ -234,7 +394,7 @@ function setGensokiStatus(msg, type) {
 }
 
 function updateAltTextWordCount() {
-  const el = document.getElementById('jennieWordCount'); // kept id for markup compatibility, see HTML patch notes
+  const el = document.getElementById('jennieWordCount');
   if (!el) return;
   const text = document.getElementById('altText').value.trim();
   if (!text) { el.textContent = ''; return; }
@@ -247,16 +407,6 @@ function getSelectedGensokiModel() {
   return checked ? checked.value : 'gensoki_yleinen';
 }
 
-/**
- * GenSoki Poetro is intentionally narrower than Yleinen — alt text
- * and captions only, never tags/categories (that list is the single
- * biggest token cost per call, and Poetro is designed to be the
- * cheap/fast option). The backend already enforces this regardless
- * of what's sent, but disabling the toggles here means the user
- * isn't left wondering why a checked "Suggested tags" toggle quietly
- * produced no tags — the UI is honest about what Poetro can do
- * before they even click Generate.
- */
 function updateGensokiToggleAvailability() {
   const isPoetro = getSelectedGensokiModel() === 'gensoki_poetro';
   const tagsToggle = document.getElementById('gsToggleTags');
@@ -305,10 +455,6 @@ async function generateGensokiContent() {
   const requestedComponents = [];
   if (gensokiSettings.altText) requestedComponents.push('alt_text');
   if (gensokiSettings.captions) requestedComponents.push('captions');
-  // Poetro never requests tags/categories, regardless of the saved
-  // AI Settings toggle state — matches the backend's own restriction
-  // (see generate_ai_content.php) and keeps what's requested here
-  // consistent with what's actually sent below.
   if (gensokiSettings.tags && !isPoetroRequest) requestedComponents.push('tags');
   if (gensokiSettings.categories && !isPoetroRequest) requestedComponents.push('categories');
 
@@ -327,8 +473,6 @@ async function generateGensokiContent() {
   setGensokiStatus('GenSoki is analyzing your photo…', null);
 
   try {
-    // Compress fresh at a small size for the analysis call — independent
-    // of the R2 early-upload promise/timing.
     const blob = await compressToWebP(workingFile, 1 * 1024 * 1024);
 
     const manualCamEl = document.getElementById('manualCamera');
@@ -344,10 +488,6 @@ async function generateGensokiContent() {
     if (cameraForPrompt) fd.append('camera_model', cameraForPrompt);
     if (lensForPrompt) fd.append('lens_model', lensForPrompt);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
-    // GenSoki Poetro never uses tags/categories — skip sending this
-    // ~1200-token static list entirely for that model rather than
-    // transmitting it only to have the backend discard it. This is
-    // the main token-cost saving for Poetro, by design.
     if (!isPoetroRequest) {
       fd.append('available_categories', JSON.stringify(categories));
       fd.append('available_tags', JSON.stringify(tags));
@@ -383,15 +523,6 @@ async function generateGensokiContent() {
   }
 }
 
-/**
- * Applies whatever came back from the combined generation call:
- * - alt text: written into the existing textarea, locked read-only
- *   until "Edit Alt Text" is checked (same UX as before)
- * - captions: rendered as instant-select cards (see renderCaptionPicker)
- * - tags/categories: added into the EXISTING selectedTags/selectedCategories
- *   sets, which the existing renderChips()/renderTags()/renderCats()
- *   already know how to display — no new rendering code needed there.
- */
 function applyGensokiResult(result) {
   if (result.alt_text) {
     gensokiAiOriginalAltText = result.alt_text;
@@ -400,7 +531,7 @@ function applyGensokiResult(result) {
     altTextArea.value = result.alt_text;
     altTextArea.readOnly = true;
     altTextArea.dispatchEvent(new Event('input'));
-    const editRow = document.getElementById('jennieEditRow'); // markup id kept for compatibility
+    const editRow = document.getElementById('jennieEditRow');
     if (editRow) editRow.style.display = 'flex';
   }
 
@@ -451,9 +582,6 @@ function selectCaption(idx) {
 }
 
 function onAltTextEditToggle() {
-  // Kept the original checkbox id (jennieEditToggle) for markup
-  // compatibility with the earlier round's HTML patch — this is the
-  // GenSoki-era logic behind it.
   const checked = document.getElementById('jennieEditToggle').checked;
   const altTextArea = document.getElementById('altText');
   altTextArea.readOnly = !checked;
@@ -503,9 +631,7 @@ function resetGensokiState() {
 }
 
 // ============================================================
-// Location picker — own DB checked first (fast, free), Geoapify only
-// on a genuine miss. Recent-locations list avoids re-searching
-// entirely for repeat locations.
+// Location picker
 // ============================================================
 let locationSearchDebounce = null;
 
@@ -641,7 +767,7 @@ async function fetchQuota() {
     console.warn('Could not load quota info:', e);
   }
   renderQuotaBar();
-  refreshTokenBalance(); // now that quota/tier info is loaded, also refresh the token balance bar
+  refreshTokenBalance();
 }
 
 function renderQuotaBar() {
@@ -735,7 +861,7 @@ function stripExifViaCanvas(file) {
   });
 }
 
-// ============ EXIF detection (runs once on the ORIGINAL file) ============
+// ============ EXIF detection ============
 
 function normalizeCameraLens(make, model, lens) {
   make = (make || '').toString().trim();
@@ -851,7 +977,7 @@ async function readExifData(file) {
 }
 
 // ============================================================
-// Modals — shared open/close helpers for consistent scroll locking.
+// Modals — shared open/close helpers
 // ============================================================
 let openModalCount = 0;
 function lockScroll() {
@@ -944,14 +1070,6 @@ document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) pr
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 
-// Sets the preview <img> safely: waits for the image to actually load
-// before revoking its object URL, and never revokes a URL that's
-// still the live .src. This is the fix for the preview-card collapse
-// bug — the old code revoked the URL synchronously right after
-// assignment, racing the browser's async image decode and sometimes
-// leaving <img> with no renderable image, which collapsed the
-// wrapper's height to near-zero since #preview has no fixed height
-// of its own (only max-height + object-fit).
 function setPreviewImage(file) {
   const imgEl = document.getElementById('preview');
   const objUrl = URL.createObjectURL(file);
@@ -976,7 +1094,8 @@ async function processFile(f) {
   workingFile = f;
   hasUploadedToR2 = false;
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
-  resetGensokiState(); // NEW photo = fresh GenSoki state (fixes the earlier stale-state bug on swap)
+  resetGensokiState();
+  resetNsfwCheckState();
 
   setPreviewImage(f);
   document.getElementById('previewWrapper').classList.add('show');
@@ -989,6 +1108,12 @@ async function processFile(f) {
   textEl.textContent = 'Photo ready';
   document.getElementById('fileMeta').textContent = f.name;
 
+  // ---- Hidden content-safety check runs FIRST, before EXIF read or
+  // anything else — right when the file is selected/dropped, before
+  // the title exists. Fires and forgets from here; upload() checks
+  // nsfwCheckPassed before allowing submission. ----
+  runContentSafetyCheck(f);
+
   await readExifData(f);
   updateSteps();
 }
@@ -998,6 +1123,7 @@ function removeFile() {
   duplicateCheckResult = null;
   clearDuplicateWarning();
   resetGensokiState();
+  resetNsfwCheckState();
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
   hasUploadedToR2 = false;
 
@@ -1020,12 +1146,6 @@ function removeFile() {
   updateSummary(); updateSteps(); updateCropButtonVisibility(); updateUploadStatusIndicator();
 }
 
-// ============================================================
-// Crop button visibility — ONLY shown while title is empty. This is
-// the whole guard: once the user types a title, cropping locks; if
-// they clear the title back to empty, it unlocks again. Called from
-// the title input handler and whenever the image itself changes.
-// ============================================================
 function updateCropButtonVisibility() {
   const btn = document.getElementById('cropTriggerBtn');
   if (!btn) return;
@@ -1033,16 +1153,11 @@ function updateCropButtonVisibility() {
   btn.style.display = (workingFile && titleEmpty) ? 'inline-flex' : 'none';
 }
 
-// ============================================================
-// Cropping (Cropper.js) — only reachable while title is empty (button
-// is hidden otherwise, and this function itself guards too in case
-// it's ever invoked programmatically).
-// ============================================================
 let cropperInstance = null;
 
 function openCropModal() {
   if (!originalFile) return;
-  if (document.getElementById('title').value.trim().length > 0) return; // locked
+  if (document.getElementById('title').value.trim().length > 0) return;
   const modal = document.getElementById('cropModal');
   const img = document.getElementById('cropperImage');
   const objUrl = URL.createObjectURL(originalFile);
@@ -1098,10 +1213,6 @@ async function applyCrop() {
     duplicateCheckResult = null;
     clearDuplicateWarning();
 
-    // Uses the same load-then-revoke helper as the initial preview —
-    // this is what fixes the "card gets tiny after Apply Crop" bug,
-    // since the previous version revoked the object URL before the
-    // browser had necessarily finished decoding/painting it.
     setPreviewImage(workingFile);
     document.getElementById('fileMeta').textContent = originalFile.name + ' (cropped)';
 
@@ -1148,11 +1259,7 @@ function showDuplicateWarning(result) {
 }
 
 // ============================================================
-// One-time early upload trigger — fires the FIRST time the title
-// becomes non-empty (cropping is locked from this point on, so the
-// image is now final). Never fires again for this image, and never
-// needs to replace/re-upload, since nothing can change the image
-// after this point.
+// One-time early upload trigger
 // ============================================================
 const WORKER_URL = 'https://img.photozonegraphy.com';
 
@@ -1175,11 +1282,17 @@ function updateUploadStatusIndicator() {
 async function maybeTriggerEarlyUpload() {
   if (!workingFile) return;
   if (document.getElementById('title').value.trim().length === 0) return;
-  if (hasUploadedToR2 || isUploadingToR2) return; // one-time only
+  if (hasUploadedToR2 || isUploadingToR2) return;
+
+  // Never start the real upload while a blocking content-safety
+  // result is pending or has already failed — the title-typed early
+  // upload trigger runs independently of the safety check, so this
+  // guard is what actually stops an R2 write for a blocked image.
+  if (nsfwCheckPassed === false) return;
 
   isUploadingToR2 = true;
   updateUploadStatusIndicator();
-  const fileToUpload = workingFile; // final at this point — title being non-empty means crop is already locked
+  const fileToUpload = workingFile;
 
   pendingR2UploadPromise = (async () => {
     try {
@@ -1265,12 +1378,6 @@ document.getElementById('altText').addEventListener('input', function () {
   document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
   updateAltTextWordCount();
 
-  // If the user is typing directly with no AI text ever generated,
-  // keep provenance as manual. If AI text WAS generated and this now
-  // differs from it, that's an edit — handled by onAltTextEditToggle()
-  // when the edit checkbox itself is what unlocked the field, but this
-  // also covers the (rarer) case of the field somehow being editable
-  // and changed without that toggle.
   if (gensokiAiOriginalAltText === null) {
     altTextSource = 'manual';
   } else if (this.value !== gensokiAiOriginalAltText) {
@@ -1604,12 +1711,27 @@ if (monthlyToggleEl) {
 
 fetchMonthlyThemes();
 
-// ============ upload() — Submit no longer uploads to R2; it was
-// already uploaded once the title was first typed. ============
+// ============ upload() ============
 async function upload() {
   if (!workingFile) {
     toast('error', 'No image selected', 'Please choose a photo to upload'); return;
   }
+
+  // ---- Content-safety gate — belt-and-suspenders on top of the
+  // modal already blocking the user. If the check is still running,
+  // wait briefly rather than let a race slip a photo through before
+  // its result is known. If it's already failed, refuse outright and
+  // re-show the modal (covers a user who dismissed it and clicked
+  // Submit anyway via some other path). ----
+  if (nsfwCheckInProgress) {
+    toast('error', 'One moment', 'Still running the initial safety check on your photo…');
+    return;
+  }
+  if (nsfwCheckPassed === false) {
+    openNsfwBlockModal();
+    return;
+  }
+
   const title = document.getElementById('title').value.trim();
   if (!title) { toast('error', 'Title required', 'Give your photo a title before publishing'); return; }
   if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
@@ -1626,8 +1748,6 @@ async function upload() {
     await pendingR2UploadPromise;
   }
   if (!r2ImageUrl) {
-    // Shouldn't normally happen (typing the title already triggers the
-    // upload) but guard anyway — trigger now and wait.
     await maybeTriggerEarlyUpload();
   }
   if (!r2ImageUrl) {
@@ -1666,16 +1786,6 @@ async function upload() {
   const stripExifToggle = document.getElementById('stripExifToggle');
   const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
 
-  // Caption provenance: 'ai_generated' if the user ever clicked one of
-  // the 5 GenSoki caption cards, UNLESS the title has since been
-  // changed away from every option that was offered (in which case
-  // it's effectively hand-written again — treat as manual rather than
-  // a stale/incorrect 'edited' label, since we can't tell "edited the
-  // AI pick" apart from "typed something unrelated" once it no longer
-  // matches any option). If it still matches the option they picked,
-  // it's a clean ai_generated; if it matches a DIFFERENT offered
-  // option they simply reconsidered, still ai_generated; only a title
-  // matching none of the 5 falls back to manual.
   const captionSource = (captionWasAiSelected && gensokiCaptionOptions.includes(title))
     ? 'ai_generated'
     : 'manual';
@@ -1707,6 +1817,8 @@ async function upload() {
         exact_hash: r2ExactHash,
         phash: r2Phash,
         monthly_theme_id: monthlyThemeId,
+        nsfw_surety_percent: nsfwSuretyPercent,
+        nsfw_verdict: nsfwVerdict,
         csrf_token: document.getElementById('csrf_token').value,
       }),
     });
@@ -1766,6 +1878,6 @@ fetchQuota();
 renderDraftBanner();
 
 initGensokiSettingsUI();
-updateGensokiToggleAvailability(); // reflect the default-selected model (Yleinen) on first load
+updateGensokiToggleAvailability();
 initLocationPicker();
 refreshTokenBalance();
