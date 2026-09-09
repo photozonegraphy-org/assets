@@ -2131,3 +2131,212 @@ textarea.req-input {
         border-radius: 8px;
     }
 }
+/* =========================================================================
+   ADDITIONS to general_gallery.css for the rebuilt gallery.
+   Uses the page's existing --cr / --gold / --teal / --ink custom
+   properties — append this block to the existing stylesheet, or swap
+   the old .gal-cols column-count rules for these (see notes inline).
+   ========================================================================= */
+
+/* ---- Real JS-computed masonry: replaces .gal-cols { column-count } ----
+   REMOVE the old ".gal-cols { column-count: 3; column-gap: 14px; }" rule
+   and its responsive overrides — this replaces them entirely. Columns
+   are now real DOM elements populated by placeItem() in JS, not CSS
+   multicol, so items land in the visually shortest column instead of
+   just flowing top-to-bottom in source order. */
+.gal-cols {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 0;
+}
+.masonry-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+@media(max-width:900px) { .gal-cols { gap: 10px; } .masonry-col { gap: 10px; } }
+@media(max-width:480px) { .gal-cols { gap: 8px; } .masonry-col { gap: 8px; } }
+
+/* gal-item no longer needs break-inside/margin-bottom since it's a
+   flex child of a real column now, not a multicol item. */
+.gal-item {
+  break-inside: unset;
+  margin-bottom: 0;
+}
+
+/* Reserve the correct aspect ratio up front (set inline via JS from
+   width/height) so there's zero layout shift as images lazy-load. */
+.gal-img-w {
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ---- Feed tabs (For You / Following / Newest / Popular) ---- */
+.feed-tabs {
+  display: flex;
+  gap: .5rem;
+  padding: .7rem clamp(12px, 3vw, 48px) 0;
+  background: var(--cr);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.feed-tabs::-webkit-scrollbar { display: none; }
+.feed-tab {
+  flex-shrink: 0;
+  padding: .5rem 1.1rem;
+  border-radius: 22px 22px 0 0;
+  border: 1.5px solid var(--cr3);
+  border-bottom: none;
+  background: var(--cr2);
+  font-size: .76rem;
+  font-weight: 600;
+  color: var(--ink3);
+  cursor: pointer;
+  transition: all .2s var(--ease2);
+  font-family: 'Outfit', sans-serif;
+  white-space: nowrap;
+}
+.feed-tab:hover { color: var(--gold); background: var(--gold-lt); }
+.feed-tab.on {
+  background: var(--cr);
+  color: var(--ink);
+  border-color: var(--cr3);
+  box-shadow: 0 -2px 8px rgba(24,18,12,.04);
+}
+
+/* ---- Like button in grid card hover actions ---- */
+.gh-like-wrap { position: relative; display: inline-flex; }
+.gh-btn.liked { background: rgba(220,60,60,.85); border-color: rgba(220,60,60,.9); color: #fff; }
+.gh-btn.liked:hover { background: rgba(220,60,60,.95); }
+.gh-like-count {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: .56rem;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5);
+  pointer-events: none;
+}
+
+/* ---- Modal follow/like action column (mirrors curated_gallery) ---- */
+.m-actions-col { display: flex; flex-direction: column; gap: 6px; margin: -0.4rem 0 .9rem auto; align-items: flex-end; width: fit-content; }
+.m-followbtn {
+  padding: .4rem .9rem;
+  border-radius: 18px;
+  border: 1.5px solid var(--ink2);
+  background: var(--ink2);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s var(--ease2);
+  font-family: 'Outfit', sans-serif;
+  white-space: nowrap;
+}
+.m-followbtn:hover { background: var(--gold); border-color: var(--gold); transform: translateY(-1px); }
+.m-followbtn.following { background: var(--white); color: var(--ink2); }
+.m-followbtn.following:hover { background: rgba(220,60,60,.08); border-color: rgba(220,60,60,.6); color: #c0392b; }
+.m-likebtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: .4rem .8rem;
+  border-radius: 18px;
+  border: 1.5px solid var(--cr3);
+  background: var(--white);
+  color: var(--ink3);
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s var(--ease2);
+  font-family: 'Outfit', sans-serif;
+  white-space: nowrap;
+}
+.m-likebtn:hover { border-color: #e05a5a; color: #e05a5a; }
+.m-likebtn.liked { background: #fdecec; border-color: #f3b8b8; color: #c0392b; }
+.m-likebtn.liked i { color: #c0392b; }
+
+/* ---- Visuals block: label + 2-line preview + "Read more" + body + disclaimer ---- */
+.m-visuals-toggle { margin-bottom: .9rem; padding: .85rem 1rem; background: var(--white); border: 1px solid var(--cr3); border-radius: var(--r); }
+.m-visuals-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ink4); margin-bottom: .5rem; display: flex; align-items: center; }
+.m-visuals-preview {
+  font-size: .8rem;
+  line-height: 1.7;
+  color: var(--ink2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.m-visuals-btn {
+  margin-top: .5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--gold);
+  font-size: .74rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+}
+.m-visuals-btn:hover { text-decoration: underline; }
+.m-visuals-body {
+  margin-top: .6rem;
+  padding-top: .6rem;
+  border-top: 1px dashed var(--cr3);
+  font-size: .8rem;
+  line-height: 1.7;
+  color: var(--ink2);
+  white-space: pre-wrap;
+}
+.m-visuals-disclaimer {
+  margin-top: .7rem;
+  padding-top: .6rem;
+  border-top: 1px solid var(--cr3);
+  font-size: .66rem;
+  line-height: 1.5;
+  color: var(--ink4);
+  display: flex;
+  align-items: flex-start;
+}
+.m-visuals-disclaimer a { color: var(--gold); text-decoration: underline; }
+
+/* ---- "More like this" modal section (reuses pzg-modal-* from curated) ---- */
+.pzg-modal-section { padding: 18px 20px 4px; border-top: 1px solid var(--cr3); }
+.pzg-modal-section-title { font-family: 'Cormorant Garamond', serif; font-size: 1.05rem; font-weight: 600; color: var(--ink); margin-bottom: 12px; letter-spacing: -.01em; }
+.pzg-modal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pzg-modal-card { cursor: pointer; border-radius: var(--rs); overflow: hidden; background: var(--cr3); position: relative; transition: transform .18s var(--ease2), box-shadow .18s; display: block; }
+.pzg-modal-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(24,18,12,.16); }
+.pzg-modal-card-img-w { width: 100%; aspect-ratio: 1/1; overflow: hidden; background: var(--cr2); }
+.pzg-modal-card-img-w img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pzg-modal-card-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 7px 4px; font-size: .64rem; font-weight: 600; color: #fff; background: linear-gradient(to top, rgba(24,18,12,.82), transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pzg-modal-spinner { display: none; justify-content: center; padding: 14px 0; }
+.pzg-modal-spinner.show { display: flex; }
+.pzg-modal-spinner::after { content: ''; width: 20px; height: 20px; border: 2px solid var(--cr3); border-top-color: var(--gold); border-radius: 50%; animation: spin .7s linear infinite; }
+.pzg-modal-end { display: none; text-align: center; color: var(--ink4); font-size: .68rem; font-style: italic; padding: 10px 0 16px; }
+.pzg-modal-end.show { display: block; }
+.pzg-modal-sentinel { height: 1px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Load-more spinner/end for the main grid infinite scroll ---- */
+.load-wrap { height: 68px; display: flex; align-items: center; justify-content: center; }
+.spinner { width: 32px; height: 32px; border: 2.5px solid var(--cr3); border-top-color: var(--gold); border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+.spinner.show { display: block; }
+.load-end-msg { text-align: center; color: var(--ink4); font-size: .78rem; padding: 22px; display: none; font-style: italic; letter-spacing: .04em; }
+.load-end-msg.show { display: block; }
+
+@media(max-width:768px) {
+  .pzg-modal-section { padding: 14px 14px 2px; }
+  .pzg-modal-grid { gap: 6px; }
+  .feed-tabs { padding: .6rem 12px 0; }
+  .feed-tab { font-size: .7rem; padding: .42rem .9rem; }
+}
