@@ -3382,3 +3382,133 @@ textarea.text-input {
 .token-balance-bar {
     margin-top: 10px;
 }
+/* ============================================================
+   NSFW / content-safety pre-check + category-help modal
+   Append this whole block to upload_image.css.
+   ============================================================ */
+
+/* ---- Hidden content-safety check status line ----
+   Mirrors .compress-status styling exactly — same quiet inline
+   treatment, no modal unless it blocks. */
+.nsfw-check-status {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-light);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .06em;
+    color: var(--text-muted);
+    margin-top: 10px;
+}
+
+.nsfw-check-status.show {
+    display: flex;
+    animation: fadeIn .25s;
+}
+
+.nsfw-check-status.done {
+    background: var(--success-bg);
+    border-color: #b7e4c7;
+    color: var(--success);
+}
+
+/* ---- Category-help button (inline in the Categories card label) ---- */
+.cat-help-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 4px 9px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+}
+
+.cat-help-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--accent-light);
+}
+
+/* When both .hint and .cat-help-btn are present, hint should not also
+   claim margin-left:auto — the button takes that role instead. */
+.card-label:has(.cat-help-btn) .hint {
+    margin-left: 0;
+}
+
+/* ---- Category-help modal list ---- */
+.category-help-list {
+    margin-top: 14px;
+    max-height: 50vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+}
+
+.category-help-item {
+    padding: 11px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--rule);
+}
+
+.category-help-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.category-help-desc {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* ---- NSFW block modal — warning-themed, exact-wording content ---- */
+.nsfw-block-card {
+    max-width: 460px;
+    text-align: center;
+    padding: 36px 30px 28px;
+}
+
+.nsfw-block-icon {
+    font-size: 30px;
+    color: var(--error);
+    margin-bottom: 12px;
+}
+
+.nsfw-block-card .modal-title-serif {
+    padding-right: 0;
+    margin-bottom: 12px;
+}
+
+.nsfw-block-text {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.65;
+    margin-bottom: 22px;
+    text-align: left;
+}
+
+.nsfw-block-text a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: underline;
+}
