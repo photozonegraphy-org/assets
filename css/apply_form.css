@@ -3,19 +3,24 @@
    Design system: shared with Tools pages — cream canvas, deep-teal accent,
    Fraunces/Nunito/Lora type stack.
 
-   v2 notes:
-   - Page reframed as a "membership application" (see hero + card labels)
-     rather than a generic sign-up form.
-   - ID card rebuilt from a dark holographic badge to a white/ivory
-     cardstock membership card (see IDCARD MEMBERSHIP CARD section).
+   v3 notes:
+   - Pure white canvas (no cream/tinted background) throughout.
+   - Wider page shell + larger card padding at laptop/desktop widths so
+     the form doesn't read as empty on bigger screens.
+   - Application card rebuilt again as a formal letterhead-style document
+     card: independent top-left logo (not boxed like a profile photo),
+     plain white surface, printed rule lines — see IDCARD — FORMAL
+     APPLICATION CARD section.
    - All dropdowns (native <select>, custom role picker, genre search)
      reworked so they never clip or overflow on small viewports — see
      DROPDOWN FIXES section for the specific bugs this addresses.
+   - Mobile density pass: tighter edge padding, larger tap targets,
+     single-column layout confirmed at every breakpoint down to 340px.
    ========================================================================== */
 
 :root {
-  --canvas: #f4f1ea;
-  --canvas-2: #ece7dc;
+  --canvas: #ffffff;
+  --canvas-2: #f7f7f6;
   --ink: #14161a;
   --ink2: #4b505a;
   --ink3: #83878f;
@@ -38,18 +43,15 @@
   --violet-dim: #7c3aed14;
   --gold: #a1780c;
   --gold-tint: #b8860a14;
-  --card-paper: #fdfcf9;
-  --card-paper-2: #f6f3ec;
-  --card-line: #dcd6c6;
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
-  --glass-border: rgba(20, 22, 26, 0.08);
-  --glass-border-strong: rgba(20, 22, 26, 0.12);
-  --glass-shadow: 0 1px 2px rgba(20, 22, 26, 0.04), 0 10px 26px -14px rgba(20, 22, 26, 0.18);
-  --glass-shadow-lg: 0 2px 4px rgba(20, 22, 26, 0.05), 0 20px 46px -18px rgba(20, 22, 26, 0.22);
-  --blur: blur(20px) saturate(160%);
-  --blur-lg: blur(28px) saturate(180%);
-  --edge: clamp(16px, 4vw, 56px);
+  --card-paper: #ffffff;
+  --card-paper-2: #fafaf9;
+  --card-line: #dfe1e4;
+  --field-bg: #fafafa;
+  --glass-border: rgba(20, 22, 26, 0.09);
+  --glass-border-strong: rgba(20, 22, 26, 0.14);
+  --glass-shadow: 0 1px 2px rgba(20, 22, 26, 0.03), 0 10px 26px -16px rgba(20, 22, 26, 0.14);
+  --glass-shadow-lg: 0 2px 4px rgba(20, 22, 26, 0.05), 0 20px 46px -18px rgba(20, 22, 26, 0.2);
+  --edge: clamp(16px, 4vw, 64px);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
@@ -103,7 +105,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .hero-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
-  border-radius: 999px; background: #fff; border: 1px solid var(--glass-border-strong);
+  border-radius: 999px; background: var(--canvas-2); border: 1px solid var(--glass-border-strong);
   font-size: 11.5px; font-weight: 700; color: var(--ink2);
 }
 .chip i { font-size: 10px; color: var(--ink4); }
@@ -112,15 +114,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .hero-icon-box {
   width: 46px; height: 46px; border-radius: var(--radius-md); flex-shrink: 0;
-  background: #fff; border: 1px solid var(--glass-border-strong); box-shadow: var(--glass-shadow);
+  background: var(--canvas-2); border: 1px solid var(--glass-border-strong);
   display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 18px;
 }
 
 /* ==========================================================================
    PAGE SHELL
+   BUGFIX/FEEDBACK: on laptop/desktop widths the form previously topped out
+   at 1080px total with a narrow 280px side column, so on anything wider
+   than ~1300px there was a lot of unused white space and the form itself
+   read as narrow and cramped relative to the viewport. The shell now
+   scales with the viewport up to a much wider ceiling, and the side
+   column grows with it instead of staying fixed, so the page fills a
+   laptop screen properly instead of floating in the middle of it.
    ========================================================================== */
-.tool-section { padding: 26px 0 64px; }
-.page-shell { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 1fr 280px; gap: 14px; align-items: start; }
+.tool-section { padding: 28px 0 72px; }
+.page-shell {
+  max-width: 1440px; margin: 0 auto; display: grid;
+  grid-template-columns: 1fr minmax(300px, 340px); gap: 22px; align-items: start;
+}
 
 /* ==========================================================================
    ALERTS
@@ -137,9 +149,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 /* ==========================================================================
    FORM CARDS
+   FEEDBACK: cards read as too small/empty on laptop widths. Increased
+   padding, heading size, and gaps scale up at wider breakpoints so the
+   form feels proportionate to a bigger canvas instead of a mobile layout
+   that was just stretched wider.
    ========================================================================== */
-.form-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-#appForm { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.form-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+#appForm { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 .sec {
   background: #fff;
@@ -147,21 +163,31 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: var(--glass-shadow);
 }
 .sec-head {
-  padding: 12px 16px; border-bottom: 1px solid var(--glass-border);
-  display: flex; align-items: center; gap: 9px;
+  padding: 14px 18px; border-bottom: 1px solid var(--glass-border);
+  display: flex; align-items: center; gap: 10px;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 .sec-head-icon {
-  width: 27px; height: 27px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
-  font-size: .7rem; color: #fff; flex-shrink: 0; background: var(--accent);
+  width: 29px; height: 29px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: .74rem; color: #fff; flex-shrink: 0; background: var(--accent);
 }
-.sec-title { font-weight: 800; font-size: .8rem; color: var(--ink); flex: 1; }
-.sec-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.sec-title { font-weight: 800; font-size: .84rem; color: var(--ink); flex: 1; }
+.sec-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+
+@media (min-width: 1300px) {
+  .sec-head { padding: 17px 24px; }
+  .sec-head-icon { width: 32px; height: 32px; border-radius: 9px; font-size: .82rem; }
+  .sec-title { font-size: .92rem; }
+  .sec-body { padding: 24px; gap: 18px; }
+  .fld input, .fld textarea, .sel-wrap select, .role-select-btn { font-size: .92rem; padding-top: 11px; padding-bottom: 11px; }
+  .sel-wrap select, .role-select-btn { height: 46px; }
+}
 
 /* ==========================================================================
    GRID
    ========================================================================== */
 .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (min-width: 1300px) { .g2 { gap: 18px; } }
 @media (max-width: 560px) { .g2 { grid-template-columns: 1fr; } }
 
 /* ==========================================================================
@@ -173,7 +199,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .fld input, .fld textarea {
   width: 100%; padding: 10px 12px; border: 1.5px solid var(--glass-border-strong); border-radius: var(--radius-sm);
   font-family: var(--font-body); font-size: .86rem; color: var(--ink);
-  background: #fdfdfc; transition: border-color .18s var(--ease-out), box-shadow .18s var(--ease-out); outline: none;
+  background: var(--field-bg); transition: border-color .18s var(--ease-out), box-shadow .18s var(--ease-out); outline: none;
 }
 .fld input::placeholder, .fld textarea::placeholder { color: var(--ink4); }
 .fld input:focus, .fld textarea:focus {
@@ -198,7 +224,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .sel-wrap select {
   width: 100%; height: 42px; padding: 0 34px 0 12px; border: 1.5px solid var(--glass-border-strong);
   border-radius: var(--radius-sm); font-family: var(--font-body); font-size: .86rem; color: var(--ink);
-  background: #fdfdfc; appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: var(--field-bg); appearance: none; -webkit-appearance: none; cursor: pointer;
   transition: border-color .18s var(--ease-out), box-shadow .18s var(--ease-out); outline: none;
   text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
 }
@@ -234,7 +260,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .role-select-btn {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   height: 42px; padding: 0 12px; border: 1.5px solid var(--glass-border-strong); border-radius: var(--radius-sm);
-  background: #fdfdfc; cursor: pointer; font-size: .86rem; font-family: var(--font-body);
+  background: var(--field-bg); cursor: pointer; font-size: .86rem; font-family: var(--font-body);
   text-align: left; color: var(--ink); transition: all .18s var(--ease-out); min-width: 0;
 }
 .role-select-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -317,7 +343,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   max-height: 190px; overflow-y: auto;
 }
 .genre-results .gchip-btn {
-  border: 1.5px solid var(--glass-border-strong); background: #fdfdfc; border-radius: 999px;
+  border: 1.5px solid var(--glass-border-strong); background: var(--field-bg); border-radius: 999px;
   padding: 7px 13px; font-size: .7rem; font-weight: 700; font-family: var(--font-body); cursor: pointer;
   transition: all .18s var(--ease-out); color: var(--ink2);
 }
@@ -337,7 +363,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .dropzone {
   border: 2px dashed var(--glass-border-strong); border-radius: var(--radius-md);
   padding: 24px 16px; text-align: center; cursor: pointer; position: relative; overflow: hidden;
-  background: #fdfdfc; transition: all .22s var(--ease-out);
+  background: var(--field-bg); transition: all .22s var(--ease-out);
 }
 .dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-tint); }
 .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
@@ -353,7 +379,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .prog-bar { height: 100%; background: var(--accent); border-radius: 99px; width: 0%; transition: width .3s var(--ease-out); }
 .prog-txt { font-size: .66rem; color: var(--ink3); margin-top: 5px; text-align: center; font-weight: 700; }
 
-.quota { display: flex; align-items: center; gap: 10px; padding: 9px 11px; background: #fdfdfc; border-radius: var(--radius-sm); border: 1px solid var(--glass-border); }
+.quota { display: flex; align-items: center; gap: 10px; padding: 9px 11px; background: var(--field-bg); border-radius: var(--radius-sm); border: 1px solid var(--glass-border); }
 .quota-bar-wrap { flex: 1; height: 5px; background: var(--glass-border-strong); border-radius: 99px; overflow: hidden; }
 .quota-bar { height: 100%; background: var(--accent); border-radius: 99px; width: 0%; transition: width .4s var(--ease-out), background .3s; }
 .quota-bar.warn { background: var(--amber); }
@@ -372,7 +398,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
    ========================================================================== */
 .file-list { display: flex; flex-direction: column; gap: 6px; }
 .file-item {
-  display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: #fdfdfc;
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: var(--field-bg);
   border: 1.5px solid var(--glass-border-strong); border-radius: var(--radius-sm); cursor: pointer;
   transition: border-color .18s var(--ease-out), background .18s var(--ease-out);
 }
@@ -417,7 +443,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
    ========================================================================== */
 .terms-block {
   display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: var(--radius-md);
-  border: 1.5px solid var(--glass-border-strong); background: #fdfdfc; cursor: pointer;
+  border: 1.5px solid var(--glass-border-strong); background: var(--field-bg); cursor: pointer;
   transition: all .2s var(--ease-out);
 }
 .terms-block:hover { border-color: var(--accent); background: var(--accent-tint); }
@@ -473,96 +499,87 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .sc-body { padding: 14px; }
 
 /* ==========================================================================
-   IDCARD — MEMBERSHIP CARD (white cardstock)
-   Redesigned from a dark holographic badge to a printed membership-card
-   look: ivory cardstock surface, deep-teal ink for structure (matches the
-   site accent), a fine engraved rule under the name, and a small gold
-   foil seal used once, as an accent rather than the whole card's theme.
-   No gradients-as-decoration, no glow, no hover "shine sweep" — the paper
-   grain and hairline rules are the only texture.
+   IDCARD — FORMAL APPLICATION CARD
+   Redesigned as a formal document/letterhead card rather than a wallet-
+   style badge: plain white surface, a real letterhead (independent logo
+   mark top-left, not boxed like an avatar), a printed rule under it, and
+   a plain serif/sans hierarchy for name, role, and details. No gradients,
+   no foil/gold accents, no badge framing devices — the formality comes
+   from typography and rule lines, the way a certificate or letterhead
+   reads, not from card-game styling.
    ========================================================================== */
-.idcard-stage { width: 100%; max-width: 280px; margin: 0 auto; }
-.idcard-hint { text-align: center; font-size: .64rem; color: var(--ink4); font-family: var(--font-serif); font-style: italic; line-height: 1.6; margin-top: 10px; padding: 0 4px; }
+.idcard-stage { width: 100%; max-width: 320px; margin: 0 auto; }
+.idcard-hint { text-align: center; font-size: .66rem; color: var(--ink4); font-family: var(--font-serif); font-style: italic; line-height: 1.6; margin-top: 12px; padding: 0 4px; }
 .idcard-hint b { color: var(--ink3); font-weight: 700; font-style: normal; }
 
 .idcard {
-  position: relative; width: 100%; aspect-ratio: 54/86; border-radius: 14px;
+  position: relative; width: 100%; min-height: 400px; border-radius: 10px;
   background: var(--card-paper);
   border: 1px solid var(--card-line);
-  box-shadow: 0 1px 0 #fff inset, 0 14px 30px -16px rgba(20,22,26,.28), 0 3px 8px -3px rgba(20,22,26,.12);
+  box-shadow: 0 1px 3px rgba(20,22,26,.05), 0 16px 32px -20px rgba(20,22,26,.22);
   overflow: hidden; display: flex; flex-direction: column;
 }
-/* Subtle paper-grain texture: two faint radial washes, no gradients used
-   as a decorative "brand" surface — just enough to read as cardstock. */
-.idcard::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .6;
-  background:
-    radial-gradient(circle at 18% 12%, rgba(20,22,26,.03), transparent 40%),
-    radial-gradient(circle at 86% 92%, rgba(20,22,26,.035), transparent 42%);
-}
-.idcard-corner {
-  position: absolute; width: 20px; height: 20px; pointer-events: none; opacity: .5;
-}
-.idcard-corner-tl { top: 8px; left: 8px; border-top: 1.5px solid var(--gold); border-left: 1.5px solid var(--gold); border-radius: 4px 0 0 0; }
-.idcard-corner-br { bottom: 8px; right: 8px; border-bottom: 1.5px solid var(--gold); border-right: 1.5px solid var(--gold); border-radius: 0 0 4px 0; }
 
-.idcard-inner { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 16px 16px 14px; z-index: 1; }
+.idcard-inner { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 22px 22px 18px; z-index: 1; }
 
-.idcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--card-line); }
-.idcard-crest {
-  width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-  background: var(--card-paper-2); border: 1px solid var(--card-line);
-}
-.idcard-crest img { height: 15px; width: auto; object-fit: contain; filter: grayscale(1) brightness(0.35) sepia(1) hue-rotate(120deg) saturate(2); opacity: .82; }
-.idcard-org { text-align: right; line-height: 1.35; }
-.idcard-org b { display: block; font-family: var(--font-display); font-size: .82rem; font-weight: 700; color: var(--ink); }
-.idcard-org span { display: block; font-size: .56rem; letter-spacing: .06em; color: var(--ink4); font-weight: 700; }
+/* Letterhead: logo sits on its own, independent of any box/circle frame —
+   reads like a printed letterhead mark, not a profile photo. */
+.idcard-letterhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.idcard-logo { height: 30px; width: auto; object-fit: contain; flex-shrink: 0; }
+.idcard-orgname { text-align: right; line-height: 1.3; }
+.idcard-orgname b { display: block; font-family: var(--font-display); font-size: .78rem; font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+.idcard-orgname span { display: block; font-size: .58rem; letter-spacing: .05em; color: var(--ink4); font-weight: 700; margin-top: 2px; }
 
-.idcard-main { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+.idcard-rule { height: 1px; background: var(--card-line); margin: 16px 0 0; }
+
+.idcard-main { display: flex; align-items: center; gap: 16px; padding: 20px 0 18px; }
 .idcard-photo-wrap { position: relative; flex-shrink: 0; }
 .idcard-photo {
-  width: 62px; height: 62px; border-radius: 10px; object-fit: cover;
+  width: 74px; height: 74px; border-radius: 8px; object-fit: cover;
   border: 1px solid var(--card-line); background: var(--card-paper-2);
 }
 .idcard-photo-ph {
-  width: 62px; height: 62px; border-radius: 10px; border: 1.5px dashed var(--card-line); background: var(--card-paper-2);
+  width: 74px; height: 74px; border-radius: 8px; border: 1.5px dashed var(--card-line); background: var(--card-paper-2);
   display: flex; align-items: center; justify-content: center; color: var(--ink4);
 }
 .idcard-namerole { min-width: 0; flex: 1; }
 .idcard-name {
-  font-family: var(--font-display); font-size: 1.02rem; font-weight: 700; color: var(--ink); line-height: 1.2;
+  font-family: var(--font-display); font-size: 1.26rem; font-weight: 600; color: var(--ink); line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.idcard-name.long { font-size: .88rem; }
-.idcard-name.xlong { font-size: .76rem; }
+.idcard-name.long { font-size: 1.06rem; }
+.idcard-name.xlong { font-size: .92rem; }
 .idcard-role {
-  margin-top: 6px; display: inline-block; font-size: .6rem; font-weight: 800; letter-spacing: .02em; color: var(--accent-ink);
-  background: var(--accent-tint); border: 1px solid var(--accent-ring); border-radius: 999px; padding: 3px 10px;
+  margin-top: 7px; display: inline-block; font-size: .68rem; font-weight: 700; letter-spacing: .01em; color: var(--accent-ink);
   max-width: 100%; overflow-wrap: anywhere;
 }
 
-.idcard-meta { border-top: 1px solid var(--card-line); padding-top: 8px; }
-.idcard-meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: .62rem; padding: 4px 0; }
+.idcard-meta { border-top: 1px solid var(--card-line); padding-top: 12px; }
+.idcard-meta-row { display: flex; justify-content: space-between; gap: 8px; font-size: .72rem; padding: 6px 0; }
 .idcard-meta-row .k { color: var(--ink4); font-weight: 700; flex-shrink: 0; }
 .idcard-meta-row .v { text-align: right; word-break: break-word; font-weight: 700; color: var(--ink2); max-width: 64%; }
 .idcard-meta-row .v a { color: var(--accent-ink); }
 .idcard-meta-row .v a:hover { text-decoration: underline; }
 
 .idcard-bottom {
-  margin-top: auto; padding-top: 12px; border-top: 1px solid var(--card-line);
+  margin-top: auto; padding-top: 16px; border-top: 1px solid var(--card-line);
   display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
 }
-.idcard-id { display: flex; flex-direction: column; gap: 2px; }
-.idcard-id .lbl { font-size: .52rem; letter-spacing: .08em; color: var(--ink4); font-weight: 800; }
-.idcard-id .val { font-size: .66rem; color: var(--ink2); font-weight: 800; }
-.idcard-qr { width: 38px; height: 38px; border-radius: 6px; border: 1px solid var(--card-line); padding: 3px; background: #fff; flex-shrink: 0; }
+.idcard-id { display: flex; flex-direction: column; gap: 3px; }
+.idcard-id .lbl { font-size: .58rem; letter-spacing: .06em; color: var(--ink4); font-weight: 800; }
+.idcard-id .val { font-size: .72rem; color: var(--ink2); font-weight: 800; }
+.idcard-qr { width: 44px; height: 44px; border-radius: 6px; border: 1px solid var(--card-line); padding: 3px; background: #fff; flex-shrink: 0; }
 .idcard-qr img { width: 100%; height: 100%; display: block; }
 
 .idcard-notice {
   display: flex; gap: 8px; align-items: flex-start; background: var(--amber-tint); border: 1px solid #a8721f33;
-  border-radius: var(--radius-sm); padding: 10px 11px; font-size: .64rem; color: var(--amber); line-height: 1.6;
+  border-radius: var(--radius-sm); padding: 10px 11px; font-size: .66rem; color: var(--amber); line-height: 1.6;
 }
 .idcard-notice svg { flex-shrink: 0; margin-top: 1px; }
+
+@media (min-width: 1300px) {
+  .idcard-stage { max-width: 100%; }
+}
 
 /* ==========================================================================
    IMAGE MODAL
@@ -609,18 +626,33 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
    RESPONSIVE
    ========================================================================== */
 @media (max-width: 1000px) {
-  .page-shell { grid-template-columns: 1fr; }
+  .page-shell { grid-template-columns: 1fr; gap: 14px; }
   .side-panel { position: static; order: 3; }
-  .idcard-stage { max-width: 240px; }
+  .idcard-stage { max-width: 300px; }
 }
 @media (max-width: 700px) {
   .hero-inner { flex-direction: column; align-items: flex-start; gap: 12px; }
   .hero-icon-box { display: none; }
+  .page-hero { padding: 20px 0 16px; }
+  .tool-section { padding: 18px 0 48px; }
+  .form-col, #appForm { gap: 12px; }
 }
 @media (max-width: 520px) {
   :root { --edge: 14px; }
-  .sec-body { padding: 13px; }
-  .sec-head { padding: 11px 13px; }
+  .sec-body { padding: 14px; gap: 13px; }
+  .sec-head { padding: 12px 14px; }
+  .fld input, .fld textarea, .sel-wrap select, .role-select-btn { font-size: 16px; }
+  .btn-submit { padding: 14px 20px; font-size: .88rem; }
+  .idcard-stage { max-width: 260px; }
+  .idcard-inner { padding: 18px 16px 15px; }
+  .idcard-name { font-size: 1.1rem; }
+  .idcard-photo, .idcard-photo-ph { width: 62px; height: 62px; }
+  .dz-icon svg { width: 22px; height: 22px; }
+  .dropzone { padding: 20px 14px; }
+}
+@media (max-width: 380px) {
+  .idcard-stage { max-width: 100%; }
+  .idcard-main { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
