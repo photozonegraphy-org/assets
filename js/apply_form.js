@@ -1,7 +1,7 @@
 /* ==========================================================================
    PhotoZone Graphy — Apply page logic
    Depends on window.PZG_APPLY_CONFIG (inlined by apply.php) for:
-     WORKER, MAX_IMG, MAX_PDF, MAX_TOTAL, GENRES, ROLE_LABELS, GEO_COUNTRY
+     worker, maxImg, maxPdf, maxTotal, genres, roleLabels, geoCountry
    ========================================================================== */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
     showToast._tm = setTimeout(() => t.classList.remove('show'), dur);
   }
 
-  /* Reveal-on-scroll (shared with tools pages) */
+  /* Reveal-on-scroll */
   const rObs = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('in'); rObs.unobserve(e.target); }
   }), { threshold: .06, rootMargin: '0px 0px -28px 0px' });
@@ -36,30 +36,62 @@
 
   /* ────────────────────────────────────────────────────────────
      ROLE SELECTOR
+     BUGFIX: the panel previously always opened downward with no check
+     for available space, so a role field near the bottom of the
+     viewport on a short/laptop screen could open a panel that ran off
+     the bottom of the window. It now measures available space below the
+     trigger and flips to open upward (.drop-up) when there isn't enough
+     room, and always clamps its own max-height to the viewport so it's
+     never taller than what's visible. Below 720px this doesn't matter
+     because the panel becomes a fixed bottom sheet instead (see CSS).
      ──────────────────────────────────────────────────────────── */
   (function () {
     const btn = document.getElementById('roleSelectBtn');
     const panel = document.getElementById('rolePanel');
+    const backdrop = document.getElementById('rolePanelBackdrop');
     const label = document.getElementById('roleSelectLabel');
     const hidden = document.getElementById('roleHiddenInput');
     const wrap = document.querySelector('.role-select-wrap');
     if (!btn || !panel) return;
 
+    function isMobileSheet() { return window.matchMedia('(max-width: 720px)').matches; }
+
+    function positionPanel() {
+      if (isMobileSheet()) { panel.classList.remove('drop-up'); return; }
+      const rect = btn.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const needed = Math.min(320, panel.scrollHeight + 12);
+      if (spaceBelow < needed && spaceAbove > spaceBelow) {
+        panel.classList.add('drop-up');
+      } else {
+        panel.classList.remove('drop-up');
+      }
+    }
+
     function closePanel() {
       panel.classList.remove('open');
       wrap.classList.remove('panel-open');
+      if (backdrop) backdrop.classList.remove('open');
       btn.setAttribute('aria-expanded', 'false');
     }
     function openPanel() {
       panel.classList.add('open');
       wrap.classList.add('panel-open');
+      if (backdrop) backdrop.classList.add('open');
       btn.setAttribute('aria-expanded', 'true');
+      positionPanel();
+      const sel = panel.querySelector('.role-opt-row.sel');
+      if (sel) sel.scrollIntoView({ block: 'nearest' });
     }
     btn.addEventListener('click', () => {
       panel.classList.contains('open') ? closePanel() : openPanel();
     });
+    if (backdrop) backdrop.addEventListener('click', closePanel);
+    window.addEventListener('resize', () => { if (panel.classList.contains('open')) positionPanel(); });
+
     panel.querySelectorAll('.role-opt-row').forEach(row => {
-      row.addEventListener('click', () => {
+      function choose() {
         const val = row.dataset.value, lab = row.dataset.label;
         hidden.value = val;
         label.textContent = lab;
@@ -73,6 +105,10 @@
         btn.classList.remove('err');
         closePanel();
         updateIdCard();
+      }
+      row.addEventListener('click', choose);
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); }
       });
     });
     document.addEventListener('click', e => {
@@ -100,7 +136,6 @@
         hiddenHolder.appendChild(inp);
       });
     }
-    function escT(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
     function renderSelected() {
       selectedRow.innerHTML = '';
       selected.forEach(g => {
@@ -170,7 +205,6 @@
   let imgBytes = 0, pdfBytes = 0;
   const imgMeta = new Map();
   const pdfMeta = new Map();
-  // Track any locally-created object URLs so we can revoke them and avoid leaks
   const localBlobUrls = new Set();
   function trackBlobUrl(url) { localBlobUrls.add(url); return url; }
   function revokeBlobUrl(url) {
@@ -196,9 +230,6 @@
     syncTotals();
   }
 
-  // BUGFIX: the combined 30MB total cap (MAX_TOTAL) was received from PHP but
-  // never actually enforced client-side — only enforced too late, on server
-  // submit. Now checked live and surfaced in the UI.
   function syncTotals() {
     store.folder = applicantFolder;
     const total = imgBytes + pdfBytes;
@@ -229,17 +260,24 @@
     if (show) { wrap.style.display = 'block'; bar.style.width = pct + '%'; ptxt.textContent = txt; }
     else { wrap.style.display = 'none'; }
   }
-  function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
   function closeAllMenus() {
-    document.querySelectorAll('.actions-menu').forEach(m => m.classList.remove('open'));
+    document.querySelectorAll('.actions-menu').forEach(m => m.classList.remove('open', 'align-left'));
   }
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.actions-dropdown')) closeAllMenus();
   });
 
-  /* ─── Image file item (event delegation — no inline onclick/string interpolation,
-         which previously broke on filenames containing quotes / special chars) ─── */
+  /* Keep dropdown menus from overflowing the right edge of the viewport
+     on narrow screens (file list can sit close to the card's edge). */
+  function openMenuSmart(dropdown, menu) {
+    closeAllMenus();
+    menu.classList.add('open');
+    const rect = menu.getBoundingClientRect();
+    if (rect.left < 8) menu.classList.add('align-left');
+  }
+
+  /* ─── Image file item ─── */
   function addImageItem(url, name, bytes) {
     const list = document.getElementById('imgFileList');
     const div = document.createElement('div');
@@ -299,7 +337,7 @@
       const menu = dropdown.querySelector('.actions-menu');
       const isOpen = menu.classList.contains('open');
       closeAllMenus();
-      if (!isOpen) menu.classList.add('open');
+      if (!isOpen) openMenuSmart(dropdown, menu);
     });
     dropdown.querySelector('[data-act="view"]').addEventListener('click', (e) => {
       e.stopPropagation(); closeAllMenus(); openImageModal(url);
@@ -337,9 +375,6 @@
     imgBytes = Math.max(0, imgBytes - bytes);
     updateQuota('images');
     refreshImageList();
-    // BUGFIX: previously the local preview blob used for the ID card before
-    // upload completed was never revoked (memory leak) and could keep
-    // displaying a "ghost" photo even after removal / a failed upload.
     revokeBlobUrl(url);
     setIdCardPhoto(store.images[0] || null);
   }
@@ -389,7 +424,7 @@
       const menu = dropdown.querySelector('.actions-menu');
       const isOpen = menu.classList.contains('open');
       closeAllMenus();
-      if (!isOpen) menu.classList.add('open');
+      if (!isOpen) openMenuSmart(dropdown, menu);
     });
     dropdown.querySelector('[data-act="view"]').addEventListener('click', (e) => {
       e.stopPropagation(); closeAllMenus();
@@ -547,9 +582,6 @@
         (err, url, bytes) => {
           setProgress('img', false, 0, '');
           imgUploading = false;
-          // Clean up the temporary local preview blob now that the real
-          // upload has resolved (success or failure) — avoids the memory
-          // leak and the "ghost photo after failed upload" bug.
           if (localPreviewUrl) revokeBlobUrl(localPreviewUrl);
           if (err) {
             setStatus('imgStatus', 'err', err);
@@ -650,11 +682,17 @@
     fullNameInput.addEventListener('input', function () {
       this.classList.remove('err');
       if (this.value.trim()) document.getElementById('uploadGateNotice').style.display = 'none';
+      updateIdCard();
     });
   }
 
   /* ────────────────────────────────────────────────────────────
      ID CARD LIVE PREVIEW
+     BUGFIX: previously referenced a "member since / crest" markup that
+     assumed a dark badge; the DOM has been rebuilt (see apply.php) as a
+     printed membership card. Selectors below match the new structure —
+     the QR code, meta rows, and status footer are unchanged in spirit,
+     only restyled.
      ──────────────────────────────────────────────────────────── */
   function escCard(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
 
@@ -692,7 +730,7 @@
     else if (name.length > 16) nameCardEl.classList.add('long');
 
     const roleEl = document.getElementById('idcardRole');
-    roleEl.textContent = roleVal ? ('Applicant \u2014 ' + (ROLE_LABELS[roleVal] || roleVal)) : 'Applicant';
+    roleEl.textContent = roleVal ? (ROLE_LABELS[roleVal] || roleVal) : 'Applicant';
 
     const rows = [];
     if (country) rows.push(['Country', escCard(country)]);
@@ -719,43 +757,7 @@
   });
   const portfolioInput = document.querySelector('[name="portfolio_url"]');
   if (portfolioInput) portfolioInput.addEventListener('input', updateIdCard);
-  const rolePanelEl = document.getElementById('rolePanel');
-  if (rolePanelEl) rolePanelEl.querySelectorAll('.role-opt-row').forEach(row => row.addEventListener('click', updateIdCard));
   updateIdCard();
-
-  /* Gentle hover tilt — disabled on touch devices (no hover) and for users
-     who prefer reduced motion. Toned down from the original version: lower
-     max angle, and no continuous idle "floating" animation — a card that's
-     always subtly moving on its own reads as a tech demo rather than a
-     premium, static credential that responds to touch. */
-  (function () {
-    const stage = document.getElementById('idcardStage');
-    const card = document.getElementById('idcard');
-    if (!stage || !card) return;
-    if (window.matchMedia && window.matchMedia('(hover: none)').matches) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let raf = null;
-    function onMove(e) {
-      const rect = stage.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = (e.clientY - rect.top) / rect.height;
-      const rotY = (x - 0.5) * 8;
-      const rotX = (0.5 - y) * 8;
-      if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        card.style.transition = 'transform .1s ease-out';
-        card.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg) scale(1.008)';
-      });
-    }
-    function onLeave() {
-      if (raf) cancelAnimationFrame(raf);
-      card.style.transition = 'transform .45s cubic-bezier(.22,1,.36,1)';
-      card.style.transform = 'rotateX(0deg) rotateY(0deg) scale(1)';
-    }
-    stage.addEventListener('mousemove', onMove);
-    stage.addEventListener('mouseleave', onLeave);
-  })();
 
   /* ────────────────────────────────────────────────────────────
      IMAGE MODAL
@@ -829,7 +831,6 @@
         document.getElementById('termsBlock').scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
-      // BUGFIX: the combined 30MB total was never enforced client-side before.
       if ((imgBytes + pdfBytes) > MAX_TOTAL) {
         e.preventDefault();
         showToast('Total upload size exceeds 30 MB. Please remove a file.', 3600, 'err');
