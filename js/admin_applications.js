@@ -1,7 +1,7 @@
 /* ==========================================================================
    PhotoZone Graphy — Applications Admin logic
    Depends on window.PZG_ADMIN_CONFIG (inlined by admin_applications.php):
-     detailUrl, actionsUrl, roleLabels
+     detailUrl, actionsUrl, roleLabels, bulkZipMax, rowIds, currentQuery
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,6 +11,8 @@
   const ROLES = CFG.roleLabels || {};
   const STATUSES = ['pending', 'reviewing', 'approved', 'rejected', 'waitlisted'];
   const BULK_ZIP_MAX = CFG.bulkZipMax || 25;
+  const ROW_IDS = CFG.rowIds || [];
+  const SAVED_VIEWS_KEY = 'pzg_admin_saved_views_v1';
 
   function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
   function fmtB(b) {
@@ -28,7 +30,7 @@
   }
 
   /* ────────────────────────────────────────────────────────────
-     TOAST (replaces alert())
+     TOAST
      ──────────────────────────────────────────────────────────── */
   function showToast(msg, type, dur) {
     dur = dur || 3200;
@@ -49,6 +51,101 @@
   if (menuBtn && side && scrim) {
     menuBtn.addEventListener('click', () => { side.classList.add('open'); scrim.classList.add('show'); });
     scrim.addEventListener('click', () => { side.classList.remove('open'); scrim.classList.remove('show'); });
+  }
+
+  /* ────────────────────────────────────────────────────────────
+     SAVED VIEWS (localStorage, personal to this browser)
+     A "view" is a saved query string (status/role/q/sort/dir) with a
+     short admin-given label, so recurring filters (e.g. "pending
+     jurors this month") are one click instead of re-picking filters
+     every time.
+     ──────────────────────────────────────────────────────────── */
+  function loadSavedViews() {
+    try {
+      const raw = localStorage.getItem(SAVED_VIEWS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (_) { return []; }
+  }
+  function storeSavedViews(list) {
+    try { localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(list)); } catch (_) { /* storage unavailable */ }
+  }
+  function currentQueryString() {
+    const q = CFG.currentQuery || {};
+    const params = new URLSearchParams();
+    ['status', 'role', 'q', 'sort', 'dir'].forEach(k => { if (q[k]) params.set(k, q[k]); });
+    const s = params.toString();
+    return s ? ('?' + s) : (window.location.pathname.split('/').pop() || '');
+  }
+  function describeCurrentFilters() {
+    const q = CFG.currentQuery || {};
+    const bits = [];
+    if (q.status) bits.push(q.status);
+    if (q.role) bits.push(ROLES[q.role] || q.role);
+    if (q.q) bits.push('"' + q.q + '"');
+    return bits.length ? bits.join(' · ') : 'All applications';
+  }
+  function renderSavedViews() {
+    const list = loadSavedViews();
+    const box = document.getElementById('savedViewsList');
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div class="saved-views-empty">No saved views yet. Set your filters, then use "Save current view" below.</div>';
+      return;
+    }
+    box.innerHTML = '';
+    list.forEach((v, idx) => {
+      const row = document.createElement('div');
+      row.className = 'saved-view-row';
+      const a = document.createElement('a');
+      a.href = v.qs;
+      a.textContent = v.label;
+      a.title = v.label;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'svr-del';
+      del.setAttribute('aria-label', 'Delete saved view ' + v.label);
+      del.innerHTML = '&times;';
+      del.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const cur = loadSavedViews();
+        cur.splice(idx, 1);
+        storeSavedViews(cur);
+        renderSavedViews();
+      });
+      row.appendChild(a); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+  const saveViewBtn = document.getElementById('saveViewBtn');
+  if (saveViewBtn) {
+    saveViewBtn.addEventListener('click', () => {
+      const suggested = describeCurrentFilters();
+      const label = window.prompt('Name this view:', suggested);
+      if (label === null) return;
+      const trimmed = label.trim() || suggested;
+      const list = loadSavedViews();
+      list.push({ label: trimmed.slice(0, 60), qs: currentQueryString() });
+      storeSavedViews(list);
+      renderSavedViews();
+      showToast('View saved: ' + trimmed, 'ok', 2400);
+    });
+  }
+  renderSavedViews();
+
+  /* ────────────────────────────────────────────────────────────
+     DUPLICATE-APPLICANT PANEL toggle
+     ──────────────────────────────────────────────────────────── */
+  const dupePanel = document.getElementById('dupePanel');
+  const dupeBannerToggle = document.getElementById('dupeBannerToggle');
+  const dupePanelClose = document.getElementById('dupePanelClose');
+  if (dupeBannerToggle && dupePanel) {
+    dupeBannerToggle.addEventListener('click', () => {
+      dupePanel.style.display = dupePanel.style.display === 'none' ? 'block' : 'none';
+    });
+  }
+  if (dupePanelClose && dupePanel) {
+    dupePanelClose.addEventListener('click', () => { dupePanel.style.display = 'none'; });
   }
 
   /* ────────────────────────────────────────────────────────────
@@ -139,13 +236,46 @@
       }
       showOpOverlay('Preparing ZIP\u2026', 'Fetching files for ' + ids.length + ' application' + (ids.length === 1 ? '' : 's') + '\u2026');
       const url = ACTIONS_URL + '?bulkzip=1&ids=' + encodeURIComponent(ids.join(','));
-      // Navigate to trigger the download; the overlay is dismissed shortly
-      // after since we can't reliably detect completion of a cross-document
-      // navigation-triggered download from here.
       window.location.href = url;
       setTimeout(hideOpOverlay, 4000);
     });
   }
+
+  /* ────────────────────────────────────────────────────────────
+     QUICK APPROVE / REJECT (inline, no modal needed)
+     ──────────────────────────────────────────────────────────── */
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-quick-status]');
+    if (!btn) return;
+    const id = btn.dataset.quickStatus;
+    const status = btn.dataset.status;
+    const row = btn.closest('tr');
+    const group = btn.parentElement;
+    Array.from(group.querySelectorAll('[data-quick-status]')).forEach(b => b.disabled = true);
+    try {
+      const fd = new FormData();
+      fd.append('action', 'status'); fd.append('id', id); fd.append('status', status);
+      const r = await fetch(DETAIL_URL, { method: 'POST', body: fd });
+      const j = await r.json();
+      if (j.ok) {
+        showToast('Application #' + id + ' marked ' + status, 'ok', 2400);
+        if (row) {
+          const badge = row.querySelector('.sbadge');
+          if (badge) {
+            badge.className = 'sbadge b-' + status;
+            badge.innerHTML = '<span class="dot" style="background:currentColor"></span>' + status.charAt(0).toUpperCase() + status.slice(1);
+          }
+          Array.from(group.querySelectorAll('[data-quick-status]')).forEach(b => b.remove());
+        }
+      } else {
+        showToast('Could not update status.', 'err');
+        Array.from(group.querySelectorAll('[data-quick-status]')).forEach(b => b.disabled = false);
+      }
+    } catch (_) {
+      showToast('Network error updating status.', 'err');
+      Array.from(group.querySelectorAll('[data-quick-status]')).forEach(b => b.disabled = false);
+    }
+  });
 
   /* ────────────────────────────────────────────────────────────
      OPERATION OVERLAY (bulk zip / export in progress)
@@ -163,16 +293,32 @@
   }
 
   /* ────────────────────────────────────────────────────────────
-     MODAL — open / close / render
+     MODAL — open / close / render / prev-next navigation
      ──────────────────────────────────────────────────────────── */
   let noteDirty = false;
+  let currentAppId = null;
+
+  function currentRowIndex() { return ROW_IDS.indexOf(Number(currentAppId)); }
+  function updateNavButtons() {
+    const idx = currentRowIndex();
+    const prevBtn = document.getElementById('mPrevApp');
+    const nextBtn = document.getElementById('mNextApp');
+    if (!prevBtn || !nextBtn) return;
+    const known = idx !== -1;
+    prevBtn.style.display = ROW_IDS.length > 1 ? 'flex' : 'none';
+    nextBtn.style.display = ROW_IDS.length > 1 ? 'flex' : 'none';
+    prevBtn.disabled = !known || idx <= 0;
+    nextBtn.disabled = !known || idx === -1 || idx >= ROW_IDS.length - 1;
+  }
 
   window.openModal = function (id) {
+    currentAppId = id;
     document.getElementById('mbg').classList.add('open');
     document.body.style.overflow = 'hidden';
     document.getElementById('mname').textContent = 'Loading\u2026';
     document.getElementById('mbody').innerHTML = '<div style="padding:40px;text-align:center;color:var(--ink4)">Loading\u2026</div>';
     noteDirty = false;
+    updateNavButtons();
 
     const fd = new FormData();
     fd.append('action', 'get');
@@ -193,7 +339,28 @@
     document.getElementById('mbg').classList.remove('open');
     document.body.style.overflow = '';
     noteDirty = false;
+    currentAppId = null;
   };
+
+  function navigateModal(dir) {
+    const idx = currentRowIndex();
+    if (idx === -1) return;
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= ROW_IDS.length) return;
+    if (noteDirty && !window.confirm('You have an unsaved admin note. Continue without saving?')) return;
+    openModal(ROW_IDS[nextIdx]);
+  }
+  const mPrevApp = document.getElementById('mPrevApp');
+  const mNextApp = document.getElementById('mNextApp');
+  if (mPrevApp) mPrevApp.addEventListener('click', () => navigateModal(-1));
+  if (mNextApp) mNextApp.addEventListener('click', () => navigateModal(1));
+  document.addEventListener('keydown', (e) => {
+    if (!document.getElementById('mbg').classList.contains('open')) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+    if (e.key === 'ArrowLeft') navigateModal(-1);
+    if (e.key === 'ArrowRight') navigateModal(1);
+  });
 
   function renderModal(a) {
     if (a.error) {
@@ -202,6 +369,7 @@
     }
     document.getElementById('mname').textContent = a.full_name || '\u2014';
     document.getElementById('msub').textContent = (ROLES[a.role] || a.role) + ' \u00b7 ' + a.created_at;
+    updateNavButtons();
 
     if (a.file_profile_picture) {
       const img = document.getElementById('mav');
@@ -271,6 +439,18 @@
       }).join('');
     }
 
+    function otherSubs(list) {
+      if (!list || !list.length) return '';
+      const rows = list.map(o => {
+        const st = o.status || 'unknown';
+        return '<div class="other-subs-row">' +
+          '<span>#' + esc(String(o.id)) + ' \u2014 <span class="sbadge b-' + esc(st) + '">' + esc(st.charAt(0).toUpperCase() + st.slice(1)) + '</span> \u2014 ' + esc(o.created_at) + '</span>' +
+          '<button type="button" class="btn bs xs" data-view-id="' + esc(String(o.id)) + '">View</button>' +
+          '</div>';
+      }).join('');
+      return '<div class="msec"><div class="msec-t">Other Submissions From This Email (' + list.length + ')</div>' + rows + '</div>';
+    }
+
     document.getElementById('mbody').innerHTML = `
     <div class="mgrid">
       <div>
@@ -336,6 +516,7 @@
         ${a.motivation ? `<div class="msec"><div class="msec-t">Motivation</div><div class="txt-block">${esc(a.motivation)}</div></div>` : ''}
         ${a.additional_info ? `<div class="msec"><div class="msec-t">Additional Info</div><div class="txt-block">${esc(a.additional_info)}</div></div>` : ''}
         ${a.r2_folder ? `<div class="msec"><div class="msec-t">Storage Folder</div><div class="folder-block">${esc(a.r2_folder)}</div></div>` : ''}
+        ${otherSubs(a._other_submissions)}
         <div class="msec">
           <div class="msec-t">Recent Activity</div>
           ${historyList(a._history)}
@@ -346,9 +527,6 @@
     ${allPdfs.length ? `<div class="msec"><div class="msec-t">Uploaded PDFs (${allPdfs.length})</div>${pdfLinks(allPdfs)}</div>` : ''}
     `;
 
-    // Wire up dynamically-created controls (event delegation avoided here
-    // since these nodes are freshly created each render — direct binding
-    // is simplest and safest against stale-closure bugs).
     const saveStatusBtn = document.getElementById('saveStatusBtn-' + a.id);
     if (saveStatusBtn) saveStatusBtn.addEventListener('click', () => saveStatus(a.id));
 
@@ -490,8 +668,9 @@
   const lbxBackdrop = document.querySelector('.lbx-backdrop');
   if (lbxBackdrop) lbxBackdrop.addEventListener('click', closeLbx);
 
-  /* Row "View" buttons + zip links use plain event delegation so the
-     table can be re-rendered (e.g. on filter) without re-binding. */
+  /* Row "View" buttons (table + duplicate panel + "other submissions" in
+     modal) use event delegation so re-rendered content doesn't need
+     re-binding. */
   document.addEventListener('click', (e) => {
     const viewBtn = e.target.closest('[data-view-id]');
     if (viewBtn) { openModal(viewBtn.dataset.viewId); }
