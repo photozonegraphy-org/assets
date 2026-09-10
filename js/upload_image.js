@@ -141,13 +141,33 @@ let duplicateCheckResult = null;
 
 // ---- Content-safety (NSFW pre-check) state ----
 // Runs the instant a file is selected/dropped — BEFORE title, BEFORE
-// the early R2 upload. Blocks submission entirely on a real failure
-// (modal shown); a pass just sets these quietly and shows one inline
-// line under the drop zone. Reset on every new file selection/removal.
+// the early R2 upload. Reset on every new file selection/removal.
+//
+// TWO SEPARATE GATES, deliberately not one flag — collapsing them
+// into a single "passed" boolean was the actual bug that let a
+// failed check look identical to a real pass:
+//
+//   nsfwUploadAllowed — FAIL OPEN. If Sightengine is unreachable, its
+//     free-tier quota is exhausted, or the check errors for any
+//     reason, this stays true and the photo can still be uploaded to
+//     R2 and land in the human moderation queue — same safety net a
+//     photo gets today regardless of this feature. A platform that
+//     stops accepting uploads the moment a third-party quota runs out
+//     is a worse outcome than "moderators see it like normal."
+//     Only a CONFIRMED block (surety >= threshold) sets this false.
+//
+//   nsfwAiAllowed — FAIL CLOSED. Starts false and ONLY becomes true
+//     on an explicit, confirmed data.passed === true from the server.
+//     Every other outcome — still checking, network error, malformed
+//     response, an uncaught exception anywhere in the chain — leaves
+//     this false. GenSoki Yleinen/Poetro's generate button reads
+//     ONLY this flag and is physically disabled otherwise, so there
+//     is no code path where an unverified image can reach Gemini.
 let nsfwCheckInProgress = false;
-let nsfwCheckPassed = null;      // null = not yet run/unknown, true = passed, false = blocked
-let nsfwSuretyPercent = null;    // number 0-100, or null if the check itself failed (fail-open)
-let nsfwVerdict = null;          // 'passed' | 'blocked' | 'check_failed'
+let nsfwUploadAllowed = true;   // fail-open default — becomes false only on a confirmed block
+let nsfwAiAllowed = false;      // fail-closed default — becomes true only on a confirmed pass
+let nsfwSuretyPercent = null;   // number 0-100, or null if the check itself failed (fail-open)
+let nsfwVerdict = null;         // 'passed' | 'blocked' | 'check_failed'
 
 // ---- GenSoki AI state ----
 let gensokiAiOriginalAltText = null;
@@ -267,19 +287,20 @@ function closeNsfwBlockModal() {
  * this cheap and fast; the check only needs enough resolution to spot
  * NSFW content, not full quality.
  *
- * On a real block (surety >= 70%): shows the modal, sets
- * nsfwCheckPassed = false. upload() refuses to submit while this is
- * false, as a second guard beyond just hiding the flow.
- *
- * On a pass or a check failure (fail-open): sets nsfwCheckPassed =
- * true either way, since a failed check is not treated as a block.
+ * Sets the two gates independently on every possible outcome — see
+ * the top-of-file comment on nsfwUploadAllowed/nsfwAiAllowed for why
+ * they're separate. This function NEVER sets nsfwAiAllowed = true
+ * except in the one branch where the server explicitly confirmed
+ * data.passed === true.
  */
 async function runContentSafetyCheck(file) {
   nsfwCheckInProgress = true;
-  nsfwCheckPassed = null;
+  nsfwUploadAllowed = true;   // fail-open default while we don't yet know
+  nsfwAiAllowed = false;      // fail-closed default until explicitly confirmed
   nsfwSuretyPercent = null;
   nsfwVerdict = null;
   setNsfwCheckStatus('Running initial safety check…', 'checking');
+  updateGensokiAvailability();
 
   try {
     // A small, fast compression purely for this check — independent
@@ -291,13 +312,32 @@ async function runContentSafetyCheck(file) {
     fd.append('csrf_token', document.getElementById('csrf_token').value);
 
     const res = await fetch('check_content_safety', { method: 'POST', body: fd });
-    const data = await res.json();
+
+    // The endpoint can fail in a way that returns non-JSON (an HTML
+    // error page from an uncaught fatal, a proxy error page, etc.).
+    // res.json() throwing there must NOT be treated as a pass for
+    // GenSoki — only for the upload gate, per the fail-open/fail-closed
+    // split. Read as text first and parse explicitly so a parse
+    // failure is handled the same way as any other check failure.
+    const rawText = await res.text();
+    let data;
+    try {
+      data = JSON.parse(rawText);
+    } catch (parseErr) {
+      console.warn('[PZ] Content safety check returned non-JSON (failing open for upload, closed for AI):', rawText.slice(0, 200));
+      nsfwUploadAllowed = true;
+      nsfwAiAllowed = false;
+      nsfwVerdict = 'check_failed';
+      setNsfwCheckStatus(null, null);
+      return;
+    }
 
     if (!data.success) {
-      // Endpoint itself errored (not just the AI call inside it) —
-      // fail open here too, consistent with the backend's own
-      // fail-open policy for AI-side failures.
-      nsfwCheckPassed = true;
+      // Endpoint itself reported an error (not just the AI call
+      // inside it) — upload stays allowed (fail-open), AI stays
+      // blocked (fail-closed).
+      nsfwUploadAllowed = true;
+      nsfwAiAllowed = false;
       nsfwSuretyPercent = null;
       nsfwVerdict = 'check_failed';
       setNsfwCheckStatus(null, null);
@@ -307,32 +347,46 @@ async function runContentSafetyCheck(file) {
     nsfwSuretyPercent = data.surety_percent;
     nsfwVerdict = data.verdict;
 
-    if (data.passed) {
-      nsfwCheckPassed = true;
+    if (data.verdict === 'passed' && data.passed === true) {
+      // The ONLY branch that grants nsfwAiAllowed.
+      nsfwUploadAllowed = true;
+      nsfwAiAllowed = true;
       setNsfwCheckStatus('Passed the initial check. Ready to submit for the moderation panel.', 'passed');
-    } else {
-      nsfwCheckPassed = false;
+    } else if (data.verdict === 'blocked') {
+      nsfwUploadAllowed = false;
+      nsfwAiAllowed = false;
       setNsfwCheckStatus(null, null);
       openNsfwBlockModal();
+    } else {
+      // data.verdict === 'check_failed', or any other unrecognized
+      // shape — treat identically to a network failure: upload
+      // allowed, AI not allowed.
+      nsfwUploadAllowed = true;
+      nsfwAiAllowed = false;
+      setNsfwCheckStatus(null, null);
     }
   } catch (err) {
-    console.warn('[PZ] Content safety check failed (failing open):', err);
-    nsfwCheckPassed = true;
+    console.warn('[PZ] Content safety check failed (upload stays open, AI stays closed):', err);
+    nsfwUploadAllowed = true;
+    nsfwAiAllowed = false;
     nsfwSuretyPercent = null;
     nsfwVerdict = 'check_failed';
     setNsfwCheckStatus(null, null);
   } finally {
     nsfwCheckInProgress = false;
+    updateGensokiAvailability();
   }
 }
 
 function resetNsfwCheckState() {
   nsfwCheckInProgress = false;
-  nsfwCheckPassed = null;
+  nsfwUploadAllowed = true;
+  nsfwAiAllowed = false;
   nsfwSuretyPercent = null;
   nsfwVerdict = null;
   setNsfwCheckStatus(null, null);
   closeNsfwBlockModal();
+  updateGensokiAvailability();
 }
 
 // ============================================================
@@ -442,10 +496,62 @@ function initGensokiSettingsUI() {
   });
 }
 
+/**
+ * THE circuit breaker. Physically disables the GenSoki generate
+ * button unless nsfwAiAllowed is explicitly true — which itself is
+ * only ever set true by runContentSafetyCheck() on a server-confirmed
+ * pass (see the top-of-file comment on nsfwAiAllowed for the full
+ * reasoning). Every other state — no file yet, check in progress,
+ * check failed, check blocked — disables the button with a reason
+ * shown in its own status line, so there is no ambiguity about why
+ * it's greyed out and no code path where clicking it could fire.
+ *
+ * Called after every state transition that could affect this: file
+ * select, file remove, and every branch inside
+ * runContentSafetyCheck().
+ */
+function updateGensokiAvailability() {
+  const btn = document.getElementById('gensokiGenerateBtn');
+  if (!btn) return;
+
+  let reason = null;
+  if (!workingFile) {
+    reason = null; // no file yet — button exists but nothing to say; generateGensokiContent()'s own guard handles this
+  } else if (nsfwCheckInProgress) {
+    reason = 'Running the initial safety check first…';
+  } else if (!nsfwAiAllowed) {
+    reason = nsfwVerdict === 'blocked'
+      ? 'AI tools are unavailable for this photo.'
+      : 'AI tools are unavailable until the safety check completes.';
+  }
+
+  const shouldDisable = !!workingFile && !nsfwAiAllowed;
+  btn.disabled = shouldDisable || gensokiIsGenerating;
+  btn.classList.toggle('gensoki-locked', shouldDisable);
+
+  const label = document.getElementById('gensokiBtnLabel');
+  if (label && !gensokiIsGenerating) {
+    label.textContent = shouldDisable ? 'AI unavailable for this photo' : 'Generate with GenSoki';
+  }
+}
+
 async function generateGensokiContent() {
   if (gensokiIsGenerating) return;
   if (!workingFile) {
     toast('error', 'No photo yet', 'Select a photo before generating with GenSoki');
+    return;
+  }
+
+  // Hard guard, independent of the button's disabled state — a
+  // disabled button can still theoretically be triggered
+  // programmatically, and this function is the actual last line of
+  // defense before an image would be sent to Gemini/OpenAI/etc. Only
+  // an explicit, server-confirmed pass sets nsfwAiAllowed true; every
+  // other state (still checking, failed, blocked) refuses here.
+  if (!nsfwAiAllowed) {
+    toast('error', 'AI unavailable', nsfwCheckInProgress
+      ? 'Still running the initial safety check on your photo — try again in a moment.'
+      : 'AI tools are unavailable for this photo.');
     return;
   }
 
@@ -1110,8 +1216,10 @@ async function processFile(f) {
 
   // ---- Hidden content-safety check runs FIRST, before EXIF read or
   // anything else — right when the file is selected/dropped, before
-  // the title exists. Fires and forgets from here; upload() checks
-  // nsfwCheckPassed before allowing submission. ----
+  // the title exists. Fires and forgets from here; upload() and
+  // generateGensokiContent() each check their own gate
+  // (nsfwUploadAllowed / nsfwAiAllowed) before allowing anything. ----
+  updateGensokiAvailability();
   runContentSafetyCheck(f);
 
   await readExifData(f);
@@ -1284,11 +1392,13 @@ async function maybeTriggerEarlyUpload() {
   if (document.getElementById('title').value.trim().length === 0) return;
   if (hasUploadedToR2 || isUploadingToR2) return;
 
-  // Never start the real upload while a blocking content-safety
-  // result is pending or has already failed — the title-typed early
-  // upload trigger runs independently of the safety check, so this
-  // guard is what actually stops an R2 write for a blocked image.
-  if (nsfwCheckPassed === false) return;
+  // Never start the real R2 upload while a CONFIRMED block is in
+  // effect — this is the fail-open gate (see the top-of-file comment
+  // on nsfwUploadAllowed): only a real server-confirmed block sets
+  // this false, so a check that's still running, errored, or hit a
+  // quota does NOT stop the upload — the photo still lands in the
+  // human moderation queue as normal.
+  if (!nsfwUploadAllowed) return;
 
   isUploadingToR2 = true;
   updateUploadStatusIndicator();
@@ -1720,14 +1830,16 @@ async function upload() {
   // ---- Content-safety gate — belt-and-suspenders on top of the
   // modal already blocking the user. If the check is still running,
   // wait briefly rather than let a race slip a photo through before
-  // its result is known. If it's already failed, refuse outright and
-  // re-show the modal (covers a user who dismissed it and clicked
-  // Submit anyway via some other path). ----
+  // its result is known. If it's already a CONFIRMED block, refuse
+  // outright and re-show the modal (covers a user who dismissed it
+  // and clicked Submit anyway via some other path). A check that
+  // merely failed/errored does NOT block here — fail-open applies to
+  // the upload path, same as the R2 trigger above. ----
   if (nsfwCheckInProgress) {
     toast('error', 'One moment', 'Still running the initial safety check on your photo…');
     return;
   }
-  if (nsfwCheckPassed === false) {
+  if (!nsfwUploadAllowed) {
     openNsfwBlockModal();
     return;
   }
