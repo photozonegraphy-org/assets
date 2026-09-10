@@ -1,17 +1,20 @@
-const dotsEl = document.getElementById('ph-dots');
-if (dotsEl) { for (let i = 0; i < 54; i++) { const s = document.createElement('span'); dotsEl.appendChild(s); } }
 const rObs = new IntersectionObserver(entries => {
   entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rObs.unobserve(e.target); } });
 }, { threshold: .06, rootMargin: '0px 0px -28px 0px' });
 document.querySelectorAll('[data-r]').forEach(el => rObs.observe(el));
-function toggleSection(header) {
-  header.parentElement.classList.add('open');
-}
+
 const progressBar = document.getElementById('readProgress');
 window.addEventListener('scroll', () => {
   const docH = document.documentElement.scrollHeight - window.innerHeight;
   progressBar.style.width = (docH > 0 ? (window.scrollY / docH) * 100 : 0) + '%';
 }, { passive: true });
+
+/* NAV_OFFSET matches the external fixed navbar (64px, see navbar.js --pz-h)
+   plus a small buffer, so scrolled-to sections and the scroll-spy trigger
+   line aren't hidden underneath it. Keep in sync with --sticky-top in
+   legal-pages.css if the navbar height ever changes. */
+const NAV_OFFSET = 80;
+
 (function initTOCSpyAndClicks() {
   const tocLinks = document.querySelectorAll('.toc-link[data-target]');
   const sections = [];
@@ -24,17 +27,15 @@ window.addEventListener('scroll', () => {
       e.preventDefault();
       const sec = document.getElementById(link.dataset.target);
       if (!sec) return;
-      if (!sec.classList.contains('open')) sec.classList.add('open');
-      const top = sec.getBoundingClientRect().top + window.scrollY - 88;
+      const top = sec.getBoundingClientRect().top + window.scrollY - NAV_OFFSET;
       window.scrollTo({ top, behavior: 'smooth' });
     });
   });
   let ticking = false;
   function updateActive() {
-    const navH = 88;
     let current = sections[0];
     for (const item of sections) {
-      if (item.sec.getBoundingClientRect().top <= navH + 60) current = item;
+      if (item.sec.getBoundingClientRect().top <= NAV_OFFSET + 40) current = item;
     }
     tocLinks.forEach(l => l.classList.remove('active'));
     if (current) current.link.classList.add('active');
@@ -48,11 +49,15 @@ window.addEventListener('scroll', () => {
     const targetId = window.location.hash.slice(1);
     const sec = document.getElementById(targetId);
     if (sec && sec.classList.contains('term-section')) {
-      setTimeout(() => { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+      setTimeout(() => {
+        const top = sec.getBoundingClientRect().top + window.scrollY - NAV_OFFSET;
+        window.scrollTo({ top, behavior: 'smooth' });
+      }, 80);
     }
   }
   updateActive();
 })();
+
 (function initSearch() {
   const searchInput = document.getElementById('searchInput');
   const searchStats = document.getElementById('searchStats');
