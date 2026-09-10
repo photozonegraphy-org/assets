@@ -3512,3 +3512,229 @@ textarea.text-input {
     font-weight: 600;
     text-decoration: underline;
 }
+
+/* ============================================================
+   NSFW / content-safety pre-check + category-help modal
+   Append this whole block to upload_image.css.
+   ============================================================ */
+
+/* ---- GenSoki Varo content-safety check — scanning state ----
+   Small branded badge + status line, distinct from the plain
+   .compress-status treatment since this now names an AI feature. */
+.varo-check-status {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px 9px 10px;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(135deg, rgba(123, 92, 255, .06), rgba(253, 107, 208, .04));
+    border: 1px solid rgba(123, 92, 255, .16);
+    margin-top: 10px;
+}
+
+.varo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 12px;
+    background: rgba(123, 92, 255, .12);
+    border: 1px solid rgba(123, 92, 255, .3);
+    flex-shrink: 0;
+}
+
+.varo-badge-icon {
+    font-size: 11px;
+    color: #7b5cff;
+    animation: varoScan 1.4s ease-in-out infinite;
+}
+
+@keyframes varoScan {
+    0%, 100% { opacity: .5; transform: scale(.9); }
+    50% { opacity: 1; transform: scale(1.05); }
+}
+
+.varo-badge-label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #7b5cff;
+}
+
+.varo-badge-done .varo-badge-icon {
+    animation: none;
+    opacity: 1;
+    transform: none;
+}
+
+.varo-status-text {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+}
+
+/* ---- Varo passed state — richer block with disclaimer + policy link ---- */
+.varo-check-passed {
+    display: none;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--success-bg);
+    border: 1px solid #b7e4c7;
+    margin-top: 10px;
+    animation: fadeIn .25s ease;
+}
+
+.varo-check-passed .varo-badge {
+    margin-top: 1px;
+}
+
+.varo-passed-text {
+    min-width: 0;
+}
+
+.varo-passed-line {
+    font-size: 12.5px;
+    color: var(--success);
+    line-height: 1.45;
+    font-weight: 500;
+}
+
+.varo-passed-disclaimer {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    margin-top: 4px;
+}
+
+.varo-passed-disclaimer a {
+    color: var(--text-muted);
+    text-decoration: underline dotted;
+}
+
+.varo-passed-disclaimer a:hover {
+    color: var(--text);
+}
+
+/* ---- Category-help button (inline in the Categories card label) ---- */
+.cat-help-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 4px 9px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+}
+
+.cat-help-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--accent-light);
+}
+
+/* When both .hint and .cat-help-btn are present, hint should not also
+   claim margin-left:auto — the button takes that role instead. */
+.card-label:has(.cat-help-btn) .hint {
+    margin-left: 0;
+}
+
+/* ---- Category-help modal list ---- */
+.category-help-list {
+    margin-top: 14px;
+    max-height: 50vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+}
+
+.category-help-item {
+    padding: 11px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--rule);
+}
+
+.category-help-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.category-help-desc {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* ---- NSFW block modal — warning-themed, exact-wording content ---- */
+.nsfw-block-card {
+    max-width: 460px;
+    text-align: center;
+    padding: 36px 30px 28px;
+}
+
+.nsfw-block-icon {
+    font-size: 30px;
+    color: var(--error);
+    margin-bottom: 12px;
+}
+
+.nsfw-block-card .modal-title-serif {
+    padding-right: 0;
+    margin-bottom: 12px;
+}
+
+.nsfw-block-text {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.65;
+    margin-bottom: 22px;
+    text-align: left;
+}
+
+.nsfw-block-text a {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+/* ---- Circuit-breaker locked state for the GenSoki button — distinct
+   from ordinary :disabled (busy/loading) so it visually reads as
+   "blocked for safety reasons", not just "wait a moment". No purple
+   gradient/glow while locked. Append this after the base
+   .gensoki-generate-btn rules already on the CDN. ---- */
+.gensoki-generate-btn.gensoki-locked {
+    background: var(--bg-input);
+    border-color: var(--border);
+    color: var(--text-dim);
+    animation: none;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+.gensoki-generate-btn.gensoki-locked:hover {
+    transform: none;
+    box-shadow: none;
+}
+.gensoki-generate-btn.gensoki-locked .gensoki-btn-icon {
+    filter: none;
+    opacity: .5;
+}
