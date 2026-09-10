@@ -209,6 +209,7 @@
     const submitBtn = document.getElementById('submitReviewBtn');
     const commentInput = document.getElementById('commentInput');
     const charCounter = document.getElementById('charCounter');
+    const agreeTerms = document.getElementById('agreeTerms');
     const wcPanel1 = document.getElementById('wcPanel1');
     const wcPanel2 = document.getElementById('wcPanel2');
     const stepDot1 = document.getElementById('stepDot1');
@@ -248,9 +249,10 @@
       const len = commentInput.value.length;
       charCounter.textContent = `${len} / 2000`;
       charCounter.className = 'char-counter' + (len > 1800 ? ' over' : (len > 1500 ? ' warn' : ''));
-      submitBtn.disabled = !(len > 0 && parseInt(ratingInput.value, 10) > 0);
+      submitBtn.disabled = !(len > 0 && parseInt(ratingInput.value, 10) > 0 && agreeTerms.checked);
     }
     commentInput.addEventListener('input', refreshCounter);
+    agreeTerms.addEventListener('change', refreshCounter);
 
     document.getElementById('reviewForm').addEventListener('submit', async function (e) {
       e.preventDefault();
