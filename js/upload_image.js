@@ -257,14 +257,23 @@ function updateAltPreview() {
 // Content-safety pre-check (GenSoki Varo) — hidden unless it blocks.
 // ============================================================
 function setNsfwCheckStatus(msg, mode) {
-  // mode: 'checking' | 'passed' | null (hide)
-  const el = document.getElementById('nsfwCheckStatus');
+  // mode: 'checking' | 'passed' | null (hide both)
+  const checkingEl = document.getElementById('nsfwCheckStatus');
   const textEl = document.getElementById('nsfwCheckText');
-  if (!el || !textEl) return;
-  if (!msg) { el.style.display = 'none'; el.className = 'nsfw-check-status'; return; }
-  el.style.display = 'flex';
-  el.className = 'nsfw-check-status show' + (mode === 'passed' ? ' done' : '');
-  textEl.textContent = msg;
+  const passedEl = document.getElementById('nsfwCheckPassedBlock');
+  if (!checkingEl || !textEl || !passedEl) return;
+
+  if (mode === 'checking' && msg) {
+    checkingEl.style.display = 'flex';
+    passedEl.style.display = 'none';
+    textEl.textContent = msg;
+  } else if (mode === 'passed') {
+    checkingEl.style.display = 'none';
+    passedEl.style.display = 'flex';
+  } else {
+    checkingEl.style.display = 'none';
+    passedEl.style.display = 'none';
+  }
 }
 
 function openNsfwBlockModal() {
@@ -351,7 +360,7 @@ async function runContentSafetyCheck(file) {
       // The ONLY branch that grants nsfwAiAllowed.
       nsfwUploadAllowed = true;
       nsfwAiAllowed = true;
-      setNsfwCheckStatus('Passed the initial check. Ready to submit for the moderation panel.', 'passed');
+      setNsfwCheckStatus(null, 'passed');
     } else if (data.verdict === 'blocked') {
       nsfwUploadAllowed = false;
       nsfwAiAllowed = false;
