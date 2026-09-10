@@ -32,8 +32,8 @@
     '.pz-cb-text {',
     '  flex: 1;',
     '  min-width: 0;',
-    '  font-size: 14px;',
-    '  line-height: 1.55;',
+    '  font-size: 13.5px;',
+    '  line-height: 1.6;',
     '  color: #374151;',
     '}',
 
@@ -52,12 +52,11 @@
 
     '.pz-cb-btns {',
     '  display: flex;',
-    '  gap: 10px;',
     '  flex-shrink: 0;',
     '}',
 
     '.pz-cb-btn {',
-    '  padding: 10px 18px;',
+    '  padding: 10px 22px;',
     '  border-radius: 8px;',
     '  font-size: 14px;',
     '  font-weight: 600;',
@@ -65,47 +64,33 @@
     '  cursor: pointer;',
     '  border: 1px solid transparent;',
     '  white-space: nowrap;',
-    '  transition: background 0.15s ease, border-color 0.15s ease;',
+    '  transition: background 0.15s ease;',
+    '  background: #0b6e5c;',
+    '  color: #ffffff;',
     '}',
-
+    '.pz-cb-btn:hover { background: #085a4b; }',
     '.pz-cb-btn:focus-visible {',
     '  outline: 2px solid #0b6e5c;',
     '  outline-offset: 2px;',
     '}',
-
-    '.pz-cb-btn-ess {',
-    '  background: #ffffff;',
-    '  color: #374151;',
-    '  border-color: #d1d5db;',
-    '}',
-    '.pz-cb-btn-ess:hover { background: #f9fafb; border-color: #9ca3af; }',
-
-    '.pz-cb-btn-all {',
-    '  background: #0b6e5c;',
-    '  color: #ffffff;',
-    '}',
-    '.pz-cb-btn-all:hover { background: #085a4b; }',
 
     '@keyframes pzBarIn {',
     '  from { transform: translateY(100%); opacity: 0; }',
     '  to { transform: translateY(0); opacity: 1; }',
     '}',
 
-    /* Tablet and below: stack text above buttons, buttons go full width */
     '@media (max-width: 720px) {',
     '  .pz-cb-inner { flex-direction: column; align-items: stretch; gap: 14px; }',
     '  .pz-cb-btns { width: 100%; }',
-    '  .pz-cb-btn { flex: 1; padding: 12px 16px; }',
+    '  .pz-cb-btn { width: 100%; padding: 12px 16px; }',
     '}',
 
-    /* Small phones: tighten padding, slightly smaller text */
     '@media (max-width: 380px) {',
     '  .pz-cb-bar { padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }',
-    '  .pz-cb-text { font-size: 13px; }',
+    '  .pz-cb-text { font-size: 12.5px; }',
     '  .pz-cb-btn { font-size: 13px; padding: 11px 14px; }',
     '}',
 
-    /* Large desktop: cap line length so text does not stretch too wide */
     '@media (min-width: 1400px) {',
     '  .pz-cb-text { max-width: 900px; }',
     '}'
@@ -118,33 +103,32 @@
   var bar = document.createElement('div');
   bar.className = 'pz-cb-bar';
   bar.setAttribute('role', 'region');
-  bar.setAttribute('aria-label', 'Cookie notice');
+  bar.setAttribute('aria-label', 'Cookie and data notice');
 
   bar.innerHTML = [
     '<div class="pz-cb-inner">',
     '<p class="pz-cb-text">',
-    '<strong>We use cookies.</strong> ',
-    'PhotoZone Graphy uses essential cookies to keep your session secure and the platform running smoothly. ',
-    'Read our ',
-    '<a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>, ',
-    '<a href="/legal/terms" target="_blank" rel="noopener">Terms</a>, or ',
-    '<a href="/legal/privacy-policy#sec-cookies" target="_blank" rel="noopener">Cookie Preferences</a>.',
+    '<strong>Cookies &amp; Data Notice.</strong> ',
+    'PhotoZone Graphy uses cookies and similar technologies that may collect information such as your session data, ',
+    'approximate location (derived from IP address), browser type, and device information. ',
+    'This information may be used to operate the platform, maintain your login session, and for analytics or similar purposes. ',
+    'By clicking &ldquo;I Acknowledge,&rdquo; you confirm you are aware of what we may collect and why, as described in our ',
+    '<a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and ',
+    '<a href="/legal/terms" target="_blank" rel="noopener">Terms</a>.',
     '</p>',
     '<div class="pz-cb-btns">',
-    '<button class="pz-cb-btn pz-cb-btn-ess" id="pzAccEss" type="button">Essential Only</button>',
-    '<button class="pz-cb-btn pz-cb-btn-all" id="pzAccAll" type="button">Accept All</button>',
+    '<button class="pz-cb-btn" id="pzAck" type="button">I Acknowledge</button>',
     '</div>',
     '</div>'
   ].join('');
 
   document.body.appendChild(bar);
 
-  function dismiss(value) {
-    localStorage.setItem(STORAGE_KEY, value);
+  function dismiss() {
+    localStorage.setItem(STORAGE_KEY, 'acknowledged');
     bar.style.animation = 'pzBarIn 0.22s ease-in reverse both';
     setTimeout(function () { bar.remove(); }, 220);
   }
 
-  document.getElementById('pzAccAll').addEventListener('click', function () { dismiss('all'); });
-  document.getElementById('pzAccEss').addEventListener('click', function () { dismiss('essential'); });
+  document.getElementById('pzAck').addEventListener('click', dismiss);
 })();
