@@ -425,8 +425,46 @@ mark.search-highlight.current, .search-highlight-current { background: var(--acc
 .rights-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
 .right-card { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius-md); background: var(--canvas-2); border: 1px solid var(--border-soft); }
 .rc-icon { flex-shrink: 0; width: 30px; height: 30px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; background: var(--canvas); border: 1px solid var(--border-soft); color: var(--ink3); font-size: 13px; }
+.rc-icon.green-icon { color: var(--green); }
 .rc-title { font-weight: 600; font-size: 13.5px; color: var(--ink); margin-bottom: 3px; }
 .rc-desc { font-size: 12.5px; line-height: 1.5; color: var(--ink3); }
+
+/* -----------------------------
+   Merchant-of-record style callout banner (refund policy)
+----------------------------- */
+.mor-banner {
+  display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; margin-bottom: 20px;
+  border-radius: var(--radius-md);
+  background: var(--canvas-2);
+  border: 1px solid var(--border-soft);
+}
+.mor-icon {
+  flex-shrink: 0; width: 36px; height: 36px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  background: var(--canvas); border: 1px solid var(--border-soft); color: var(--ink3);
+}
+.mor-text-title { font-weight: 600; font-size: 14px; color: var(--ink); margin-bottom: 3px; }
+.mor-text-desc { font-size: 13px; line-height: 1.55; color: var(--ink3); }
+
+/* -----------------------------
+   Numbered process steps (refund policy "how to" section)
+----------------------------- */
+.process-steps { display: flex; flex-direction: column; gap: 0; margin-top: 8px; }
+.process-step {
+  display: flex; gap: 14px; align-items: flex-start; padding: 14px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.process-step:last-child { border-bottom: none; padding-bottom: 0; }
+.process-step:first-child { padding-top: 0; }
+.process-step-num {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--canvas-2); border: 1px solid var(--border-soft);
+  color: var(--ink2); font-size: 12.5px; font-weight: 700;
+}
+.process-step-title { font-weight: 600; font-size: 14px; color: var(--ink); margin-bottom: 3px; }
+.process-step-desc { font-size: 13.5px; line-height: 1.6; color: var(--ink3); }
+.process-step-desc a { color: var(--blue); }
 
 /* -----------------------------
    Contact card — plain bordered block
