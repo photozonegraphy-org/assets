@@ -364,6 +364,13 @@ async function runContentSafetyCheck(file) {
       nsfwUploadAllowed = true;
       nsfwAiAllowed = false;
       setNsfwCheckStatus(null, null);
+      // TEMP DIAGNOSTIC: the backend includes _debug_* fields only for
+      // admin/moderator sessions — surfaces the real Sightengine error
+      // here so it's visible without server log access. Remove once
+      // the underlying issue is confirmed fixed (see check_content_safety.php).
+      if (data._debug_error !== undefined) {
+        console.warn('[PZ NSFW debug] error:', data._debug_error, 'http_code:', data._debug_http_code, 'raw:', data._debug_raw);
+      }
     }
   } catch (err) {
     console.warn('[PZ] Content safety check failed (upload stays open, AI stays closed):', err);
