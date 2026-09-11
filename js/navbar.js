@@ -250,6 +250,39 @@
             cursor: pointer; padding: 0; flex-shrink: 0; color: #000;
             transition: background var(--pz-fast), border-color var(--pz-fast), box-shadow var(--pz-fast), transform 0.2s var(--pz-ease);
         }
+            .pz-search-wrap { position: relative; flex: 1; max-width: 340px; margin: 0 1.25rem; min-width: 0; }
+.pz-search-input {
+    width: 100%; height: 38px; border-radius: 10px; box-sizing: border-box;
+    padding: 0 14px; font-size: 0.85rem; font-family: inherit;
+    border: 1.5px solid rgba(0,0,0,0.14); background: rgba(0,0,0,0.04); color: #111;
+    outline: none; transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.pz-search-input::placeholder { color: rgba(0,0,0,0.4); }
+.pz-header.theme-dark .pz-search-input { border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; }
+.pz-header.theme-dark .pz-search-input::placeholder { color: rgba(255,255,255,0.4); }
+.pz-search-input:focus {
+    border-color: #0b6e5c;
+    box-shadow: 0 0 0 3px rgba(11,110,92,0.25), 0 0 14px rgba(11,110,92,0.55);
+}
+.pz-search-input:not(:placeholder-shown) {
+    border-color: #0b6e5c;
+    box-shadow: 0 0 0 3px rgba(11,110,92,0.18), 0 0 10px rgba(11,110,92,0.4);
+}
+.pz-search-results {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+    background: rgba(255,255,255,0.97); backdrop-filter: blur(20px);
+    border: 1px solid rgba(0,0,0,0.1); border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+    max-height: 320px; overflow-y: auto; display: none; z-index: 50;
+}
+.pz-search-results.pz-open { display: block; }
+.pz-search-result-item {
+    display: flex; align-items: center; gap: 10px; padding: 0.6rem 0.9rem;
+    text-decoration: none; color: #222; font-size: 0.85rem; transition: background .15s ease;
+}
+.pz-search-result-item:hover, .pz-search-result-item.pz-active { background: rgba(11,110,92,0.08); }
+.pz-search-no-results { padding: 0.8rem 0.9rem; font-size: 0.82rem; color: #999; }
+@media (max-width: 991px) { .pz-search-wrap { display: none; } }
         .pz-profile-btn:hover { transform: scale(1.1); box-shadow: 0 0 0 3px rgba(0,0,0,0.08); background: rgba(0,0,0,0.09); }
         .pz-header.theme-dark .pz-profile-btn { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: #fff; }
         .pz-header.theme-dark .pz-profile-btn:hover { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.5); box-shadow: 0 0 0 3px rgba(255,255,255,0.1); }
@@ -332,6 +365,7 @@
             .pz-mob-social:hover { background: rgba(255,255,255,0.14); color: #fff; }
             .pz-mob-social svg { display: block; }
         }
+
     `;
 
   const megaLink = (sub) =>
@@ -389,6 +423,10 @@
                     <img src="${logos.dark}"  alt="PhotoZone Graphy" class="pz-logo-img pz-logo-dark"  fetchpriority="high" loading="eager" decoding="async" />
                 </div>
             </a>
+            <div class="pz-search-wrap">
+    <input type="text" class="pz-search-input" id="pzSearchInput" placeholder="Search..." autocomplete="off" />
+    <div class="pz-search-results" id="pzSearchResults"></div>
+</div>
             <nav class="pz-nav-main" aria-label="Main navigation">${desktopNavHTML}</nav>
             <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
                 <span></span><span></span><span></span>
@@ -655,5 +693,34 @@
   } else {
     initNavbar();
   }
+  // Flatten all nav + profile links once for searching
+  const allLinks = [...navData.flatMap(s => s.subLinks), ...profileData];
+
+  const searchInput = header.querySelector('#pzSearchInput');
+  const searchResults = header.querySelector('#pzSearchResults');
+
+  const renderResults = (matches) => {
+    searchResults.innerHTML = matches.length
+      ? matches.map(m => `<a href="${m.href}" class="pz-search-result-item">${icon(m.iconKey, 14)}<span>${m.label}</span></a>`).join('')
+      : `<div class="pz-search-no-results">No matches found</div>`;
+    searchResults.classList.add('pz-open');
+  };
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    if (!q) { searchResults.classList.remove('pz-open'); return; }
+    const matches = allLinks.filter(l => l.label.toLowerCase().includes(q)).slice(0, 6);
+    renderResults(matches);
+  });
+
+  searchInput.addEventListener('focus', () => {
+    if (searchInput.value.trim()) searchResults.classList.add('pz-open');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+      searchResults.classList.remove('pz-open');
+    }
+  });
 
 })();
