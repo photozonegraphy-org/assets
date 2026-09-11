@@ -279,6 +279,15 @@
 }
 .pz-search-result-item:hover, .pz-search-result-item.pz-active { background: rgba(11,110,92,0.08); }
 .pz-search-no-results { padding: 0.8rem 0.9rem; font-size: 0.82rem; color: #999; }
+.pz-search-result-item .pz-search-result-type { margin-left: auto; font-size: 0.68rem; color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; flex-shrink: 0; }
+.pz-highlight-flash {
+    animation: pzFlash 1.6s ease;
+    border-radius: 4px;
+}
+@keyframes pzFlash {
+    0%, 100% { background: transparent; }
+    15% { background: rgba(11,110,92,0.28); }
+}
 @media (max-width: 991px) { .pz-search-wrap { display: none; } }
         .pz-profile-btn:hover { transform: scale(1.1); box-shadow: 0 0 0 3px rgba(0,0,0,0.08); background: rgba(0,0,0,0.09); }
         .pz-header.theme-dark .pz-profile-btn { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: #fff; }
@@ -534,33 +543,106 @@
     drawer.innerHTML = mobileDrawerHTML;
     document.body.appendChild(drawer);
 
-    window.pzNavHide = () => header.classList.add('pz-behind');
-    window.pzNavShow = () => header.classList.remove('pz-behind');
-
     // ---- Search ----
-    const allLinks = [...navData.flatMap(s => s.subLinks), ...profileData];
+    const navLinkItems = [...navData.flatMap(s => s.subLinks), ...profileData]
+      .map(l => ({ type: 'link', label: l.label, href: l.href, iconKey: l.iconKey }));
+
+    const buildPageIndex = () => {
+      const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME']);
+      const skipSelectors = '.pz-header, .pz-mobile-drawer, .pz-mobile-overlay';
+      const skipEls = [...document.querySelectorAll(skipSelectors)];
+      const items = [];
+      const selector = 'h1, h2, h3, h4, p, li, button, a, span, td, dt, dd';
+      document.querySelectorAll(selector).forEach(el => {
+        if (skipTags.has(el.tagName)) return;
+        if (skipEls.some(s => s.contains(el))) return;
+        if (el.closest(skipSelectors)) return;
+        const text = el.textContent.trim().replace(/\s+/g, ' ');
+        if (text.length < 3 || text.length > 160) return;
+        // Skip if this element's text is fully duplicated by a child we'll also index
+        const hasIndexableChild = [...el.children].some(c => c.matches(selector));
+        if (hasIndexableChild) return;
+        items.push({ type: 'page', label: text, el });
+      });
+      return items;
+    };
+
+    let pageIndex = null; // built lazily on first focus, so late-rendered content is more likely present
+    const getPageIndex = () => {
+      if (!pageIndex) pageIndex = buildPageIndex();
+      return pageIndex;
+    };
+
     const searchInput = header.querySelector('#pzSearchInput');
     const searchResults = header.querySelector('#pzSearchResults');
     let activeIndex = -1;
+    let currentMatches = [];
+
+    const scoreMatch = (label, q) => {
+      const idx = label.toLowerCase().indexOf(q);
+      if (idx === -1) return null;
+      return idx * 1000 + label.length; // earlier match wins, then shorter text wins
+    };
+
+    const runSearch = (q) => {
+      const lowerQ = q.toLowerCase();
+      const linkMatches = navLinkItems
+        .map(item => ({ item, score: scoreMatch(item.label, lowerQ) }))
+        .filter(m => m.score !== null);
+      const pageMatches = getPageIndex()
+        .map(item => ({ item, score: scoreMatch(item.label, lowerQ) }))
+        .filter(m => m.score !== null);
+
+      return [...linkMatches, ...pageMatches]
+        .sort((a, b) => a.score - b.score)
+        .slice(0, 8)
+        .map(m => m.item);
+    };
+
+    const flashElement = (el) => {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('pz-highlight-flash');
+      void el.offsetWidth; // restart animation if clicked twice
+      el.classList.add('pz-highlight-flash');
+    };
 
     const renderResults = (matches) => {
       activeIndex = -1;
+      currentMatches = matches;
       searchResults.innerHTML = matches.length
-        ? matches.map(m => `<a href="${m.href}" class="pz-search-result-item">${icon(m.iconKey, 14)}<span>${m.label}</span></a>`).join('')
+        ? matches.map((m, i) => m.type === 'link'
+          ? `<a href="${m.href}" class="pz-search-result-item" data-idx="${i}">${icon(m.iconKey, 14)}<span>${m.label}</span><span class="pz-search-result-type">Page</span></a>`
+          : `<a href="#" class="pz-search-result-item" data-idx="${i}">${icon('search', 14)}<span>${m.label}</span><span class="pz-search-result-type">On page</span></a>`
+        ).join('')
         : `<div class="pz-search-no-results">No matches found</div>`;
       searchResults.classList.add('pz-open');
     };
 
     const closeResults = () => searchResults.classList.remove('pz-open');
 
+    searchResults.addEventListener('click', (e) => {
+      const a = e.target.closest('.pz-search-result-item');
+      if (!a) return;
+      const idx = parseInt(a.dataset.idx, 10);
+      const match = currentMatches[idx];
+      if (match && match.type === 'page') {
+        e.preventDefault();
+        flashElement(match.el);
+        closeResults();
+        searchInput.blur();
+      }
+      // type 'link' items are real <a href> and navigate normally
+    });
+
     searchInput.addEventListener('input', () => {
-      const q = searchInput.value.trim().toLowerCase();
+      const q = searchInput.value.trim();
       searchInput.classList.toggle('pz-has-value', q.length > 0);
       if (!q) { closeResults(); return; }
-      renderResults(allLinks.filter(l => l.label.toLowerCase().includes(q)).slice(0, 6));
+      renderResults(runSearch(q));
     });
 
     searchInput.addEventListener('focus', () => {
+      getPageIndex(); // warm the index
       if (searchInput.value.trim()) searchResults.classList.add('pz-open');
     });
 
@@ -574,7 +656,7 @@
         e.preventDefault();
         activeIndex = (activeIndex - 1 + items.length) % items.length;
       } else if (e.key === 'Enter') {
-        if (activeIndex >= 0) { items[activeIndex].click(); return; }
+        if (activeIndex >= 0) { items[activeIndex].click(); }
         return;
       } else if (e.key === 'Escape') {
         closeResults();
@@ -588,7 +670,6 @@
     document.addEventListener('click', (e) => {
       if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) closeResults();
     });
-    
     const modalObserver = new MutationObserver(() => {
       const open = document.querySelector('.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active');
       header.classList.toggle('pz-behind', !!open);
