@@ -1023,11 +1023,186 @@ async function submitEditRequest(event) {
   } catch (err) { showToast('Error: ' + err.message, 'err'); }
 }
 
+var _reportCurrentImageId = null;
+var _reportCurrentOwnerId = null;
+var _reportIsGuestFlow = false;
+
 function openReportModal(imageId, ownerId) {
-  // Report system flagged as "has some problems, will fix later" — left
-  // as a stub pointing at the existing endpoint/UI elsewhere on the
-  // site rather than rebuilt here.
-  showToast('Reporting is temporarily unavailable');
+  _reportCurrentImageId = imageId;
+  _reportCurrentOwnerId = ownerId;
+  _reportIsGuestFlow = false;
+
+  ['reportStateLoggedOut', 'reportStateOwnImage', 'reportStateAlready', 'reportForm']
+    .forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+
+  var modalEl = document.getElementById('reportModal');
+  if (modalEl) modalEl.classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  // 1) Not logged in — offer login vs. guest continuation.
+  if (!currentUserId) {
+    var loginLink = document.getElementById('reportLoginLink');
+    if (loginLink) loginLink.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search);
+    var loggedOutEl = document.getElementById('reportStateLoggedOut');
+    if (loggedOutEl) loggedOutEl.style.display = 'block';
+    return;
+  }
+
+  // 2) Own image — button is hidden for owners already, but guard
+  // anyway in case of stale client-side data.
+  if (String(currentUserId) === String(ownerId)) {
+    var ownEl = document.getElementById('reportStateOwnImage');
+    if (ownEl) ownEl.style.display = 'block';
+    return;
+  }
+
+  // 3) Logged-in, ready to report — form shown directly, no guest
+  // fields, no captcha (session + CSRF already establishes identity).
+  showReportForm(false);
+}
+
+function startGuestReportFlow() {
+  _reportIsGuestFlow = true;
+  var loggedOutEl = document.getElementById('reportStateLoggedOut');
+  if (loggedOutEl) loggedOutEl.style.display = 'none';
+  showReportForm(true);
+}
+
+function showReportForm(isGuest) {
+  var idField = document.getElementById('report_image_id');
+  var form = document.getElementById('reportForm');
+  var countEl = document.getElementById('reportCharCount');
+  var guestFields = document.getElementById('reportGuestFields');
+  var csrfField = document.getElementById('reportCsrfToken');
+  var honeypot = document.getElementById('website_url');
+
+  if (idField) idField.value = _reportCurrentImageId;
+  if (form) form.reset();
+  if (countEl) countEl.textContent = '0';
+  if (honeypot) honeypot.value = ''; // reset() should already clear it, but be explicit
+  if (guestFields) guestFields.style.display = isGuest ? 'block' : 'none';
+
+  if (isGuest) {
+    if (csrfField) csrfField.value = ''; // not used on the guest path
+    fetchReportCaptcha();
+  } else {
+    if (csrfField) csrfField.value = csrfToken;
+  }
+
+  if (form) form.style.display = 'block';
+}
+
+function fetchReportCaptcha() {
+  var label = document.getElementById('reportCaptchaLabel');
+  var tokenField = document.getElementById('reportCaptchaToken');
+  if (label) label.innerHTML = 'Verification <span class="report-required">*</span> <span style="opacity:.6">(loading…)</span>';
+
+  fetch(BASE_URL + '/report_captcha.php')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (data.success) {
+        if (tokenField) tokenField.value = data.token;
+        if (label) label.innerHTML = eh(data.question) + ' <span class="report-required">*</span>';
+      } else if (label) {
+        label.innerHTML = 'Verification unavailable — please try again <span class="report-required">*</span>';
+      }
+    })
+    .catch(function () {
+      if (label) label.innerHTML = 'Verification unavailable — please try again <span class="report-required">*</span>';
+    });
+}
+
+function closeReportModal() {
+  var modalEl = document.getElementById('reportModal');
+  if (modalEl) modalEl.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function submitReport(event) {
+  event.preventDefault();
+
+  var checked = Array.from(document.querySelectorAll('#reportReasonsGrid input[type=checkbox]:checked'))
+    .map(function (c) { return c.value; });
+  if (checked.length === 0) {
+    showToast('Please select at least one reason', 'err');
+    return;
+  }
+
+  if (_reportIsGuestFlow) {
+    var name = (document.getElementById('reportGuestName') || {}).value || '';
+    var email = (document.getElementById('reportGuestEmail') || {}).value || '';
+    var captchaAnswer = (document.getElementById('reportCaptchaAnswer') || {}).value || '';
+    if (!name.trim()) { showToast('Please enter your full name', 'err'); return; }
+    if (!email.trim() || email.indexOf('@') === -1) { showToast('Please enter a valid email', 'err'); return; }
+    if (!captchaAnswer.trim()) { showToast('Please complete the verification', 'err'); return; }
+  }
+
+  var btn = document.getElementById('reportSubmitBtn');
+  if (!btn) return;
+  btn.disabled = true;
+  var originalHtml = btn.innerHTML;
+  btn.innerHTML = 'Submitting…';
+
+  var notesEl = document.getElementById('reportNotes');
+  var fd = new FormData();
+  fd.append('image_id', _reportCurrentImageId);
+  checked.forEach(function (r) { fd.append('reasons[]', r); });
+  fd.append('notes', notesEl ? notesEl.value : '');
+  fd.append('website_url', (document.getElementById('website_url') || {}).value || ''); // honeypot, should stay empty
+
+  if (_reportIsGuestFlow) {
+    fd.append('guest_name', (document.getElementById('reportGuestName') || {}).value || '');
+    fd.append('guest_email', (document.getElementById('reportGuestEmail') || {}).value || '');
+    fd.append('guest_social', (document.getElementById('reportGuestSocial') || {}).value || '');
+    fd.append('captcha_token', (document.getElementById('reportCaptchaToken') || {}).value || '');
+    fd.append('captcha_answer', (document.getElementById('reportCaptchaAnswer') || {}).value || '');
+  } else {
+    fd.append('csrf_token', csrfToken);
+  }
+
+  fetch(BASE_URL + '/report_action.php', { method: 'POST', body: fd })
+    .then(function (res) {
+      return res.json().then(function (data) { return { status: res.status, data: data }; });
+    })
+    .then(function (result) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+
+      if (result.data.success) {
+        showToast(result.data.message || 'Image reported. Thank you.', 'ok');
+        closeReportModal();
+        return;
+      }
+
+      if (result.data.error === 'already_reported') {
+        var formEl = document.getElementById('reportForm');
+        var alreadyEl = document.getElementById('reportStateAlready');
+        if (formEl) formEl.style.display = 'none';
+        if (alreadyEl) alreadyEl.style.display = 'block';
+        return;
+      }
+      if (result.data.error === 'captcha_failed' || result.data.error === 'captcha_required') {
+        showToast(result.data.message || 'Verification failed', 'err');
+        fetchReportCaptcha(); // issue a fresh one so they can retry
+        return;
+      }
+      if (result.data.error === 'login_required') {
+        var formEl2 = document.getElementById('reportForm');
+        var loggedOutEl2 = document.getElementById('reportStateLoggedOut');
+        if (formEl2) formEl2.style.display = 'none';
+        if (loggedOutEl2) loggedOutEl2.style.display = 'block';
+        return;
+      }
+      showToast(result.data.message || 'Failed to submit report', 'err');
+    })
+    .catch(function () {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+      showToast('Network error — please try again', 'err');
+    });
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -1043,8 +1218,23 @@ document.addEventListener('DOMContentLoaded', function () {
   if (mnextBtn) mnextBtn.addEventListener('click', function (e) { e.stopPropagation(); nextModal(); });
   if (requestModalEl) requestModalEl.addEventListener('click', function (e) { if (e.target === this) closeRequestModal(); });
 
+  var reportModalEl = document.getElementById('reportModal');
+  var reportCloseBtns = document.querySelectorAll('.report-modal-close');
+  var reportNotesEl = document.getElementById('reportNotes');
+  var reportCharCountEl = document.getElementById('reportCharCount');
+  if (reportModalEl) {
+    reportModalEl.addEventListener('click', function (e) { if (e.target === this) closeReportModal(); });
+  }
+  reportCloseBtns.forEach(function (btn) { btn.addEventListener('click', closeReportModal); });
+  if (reportNotesEl && reportCharCountEl) {
+    reportNotesEl.addEventListener('input', function () { reportCharCountEl.textContent = this.value.length; });
+  }
+
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (modal && modal.classList.contains('open')) { closeModal(); return; } }
+    if (e.key === 'Escape') {
+      if (reportModalEl && reportModalEl.classList.contains('open')) { closeReportModal(); return; }
+      if (modal && modal.classList.contains('open')) { closeModal(); return; }
+    }
     if (!modal || !modal.classList.contains('open')) return;
     if (e.key === 'ArrowLeft') prevModal();
     if (e.key === 'ArrowRight') nextModal();
