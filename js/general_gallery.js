@@ -1100,7 +1100,7 @@ function fetchReportCaptcha() {
   var tokenField = document.getElementById('reportCaptchaToken');
   if (label) label.innerHTML = 'Verification <span class="report-required">*</span> <span style="opacity:.6">(loading…)</span>';
 
-  fetch(BASE_URL + '/report_captcha.php')
+  fetch(BASE_URL + '/report_captcha')
     .then(function (r) { return r.json(); })
     .then(function (data) {
       if (data.success) {
@@ -1163,9 +1163,27 @@ function submitReport(event) {
     fd.append('csrf_token', csrfToken);
   }
 
-  fetch(BASE_URL + '/report_action.php', { method: 'POST', body: fd })
+  // NOTE: this site's .htaccess strips .php from routes — every other
+  // endpoint on the site is called without the extension (e.g.
+  // general_gallery_api, not general_gallery_api.php), so this must
+  // match that convention or the rewrite won't map it correctly.
+  fetch(BASE_URL + '/report_action', { method: 'POST', body: fd })
     .then(function (res) {
-      return res.json().then(function (data) { return { status: res.status, data: data }; });
+      return res.text().then(function (rawText) {
+        var parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (parseErr) {
+          // The response came back (this is NOT a network failure —
+          // the request succeeded at the HTTP level), but the body
+          // wasn't valid JSON. This happens when the PHP endpoint
+          // leaks a warning/notice/whitespace ahead of its JSON output.
+          // Surface the real problem instead of a generic error.
+          console.error('report_action did not return valid JSON. HTTP status:', res.status, 'Raw response:', rawText);
+          throw new Error('Server returned an invalid response (HTTP ' + res.status + '). Check the browser console for details.');
+        }
+        return { status: res.status, data: parsed };
+      });
     })
     .then(function (result) {
       btn.disabled = false;
