@@ -1,420 +1,409 @@
 /* ==========================================================================
    PhotoZone Graphy — Legal Hub Page
-   Brand design system: cream/cobalt, Fraunces display + Nunito body.
-   This is the index page linking to all legal documents (Terms, Privacy,
-   Refund & Cancellation, AI Policy). Distinct from the individual policy
-   pages' plain GitHub-style layout — this is the "front door" and is
-   allowed to look more crafted/branded.
+   Uses the exact same design tokens as legal-pages.css (terms, privacy,
+   refund, AI policy) so this index page is visually consistent with the
+   documents it links to: system fonts, white/gray canvas, thin borders,
+   green accent. No brand fonts, no cream/cobalt theme.
    ========================================================================== */
 
 * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 :root {
-    --cream: #fdf9f4;
-    --cream2: #f5ede0;
-    --cream3: #efe4d3;
-    --white: #ffffff;
-    --ink: #18130e;
-    --ink2: #2b241c;
-    --ink3: #4d4035;
-    --ink4: #7a6b5e;
-    --ink5: #a8998c;
+  --canvas: #ffffff;
+  --canvas-2: #f6f8fa;
+  --canvas-3: #eef0f2;
 
-    --cobalt: #2854a0;
-    --cobalt-ink: #1c3d78;
-    --cobalt-dim: rgba(40, 85, 160, .1);
-    --cobalt-glow: rgba(40, 85, 160, .22);
+  --ink: #1b1f24;
+  --ink2: #4a5058;
+  --ink3: #6e7681;
+  --ink4: #8b939d;
 
-    --green: #1f7a52;
-    --green-dim: rgba(31, 122, 82, .1);
-    --amber: #a8721f;
-    --amber-dim: rgba(168, 114, 31, .1);
-    --violet: #5b4b8a;
-    --violet-dim: rgba(91, 75, 138, .1);
+  --border: #d8dee4;
+  --border-soft: #e6e9ec;
 
-    --border: rgba(24, 19, 14, .09);
-    --border-strong: rgba(24, 19, 14, .14);
-    --sh-sm: 0 2px 14px rgba(24, 19, 14, .08);
-    --sh-md: 0 8px 32px rgba(24, 19, 14, .1);
-    --sh-lg: 0 24px 64px -16px rgba(24, 19, 14, .18);
+  --accent: #0b6e5c;
+  --accent-ink: #084d40;
+  --accent-tint: #0b6e5c0f;
+  --accent-tint-strong: #0b6e5c1f;
+  --accent-ring: #0b6e5c40;
 
-    --font-display: 'Fraunces', Georgia, serif;
-    --font-body: 'Nunito', system-ui, sans-serif;
-    --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
-    --ease: cubic-bezier(.22, 1, .36, 1);
+  --amber: #9a6a1f;
+  --amber-tint: #9a6a1f12;
+  --amber-border: #9a6a1f33;
+
+  --red: #b3392c;
+  --red-tint: #b3392c10;
+
+  --green: #1f7a52;
+  --green-tint: #1f7a5210;
+  --green-border: #1f7a5230;
+
+  --blue: #1a5fb4;
+  --blue-tint: #1a5fb410;
+
+  --violet: #5b4b8a;
+  --violet-tint: #5b4b8a10;
+  --violet-border: #5b4b8a30;
+
+  --shadow-sm: 0 1px 2px rgba(27, 31, 36, 0.06);
+  --shadow-md: 0 1px 3px rgba(27, 31, 36, 0.08), 0 1px 2px rgba(27, 31, 36, 0.05);
+
+  --edge: clamp(16px, 3vw, 48px);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+
+  /* External fixed navbar height (see navbar.js: --pz-h) plus breathing room */
+  --pz-navbar-h: 64px;
 }
 
 html {
-    scroll-behavior: smooth;
+  scroll-behavior: smooth;
 }
 
 body {
-    font-family: var(--font-body);
-    background: var(--cream);
-    color: var(--ink);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
+  font-family: var(--font);
+  background: var(--canvas);
+  color: var(--ink2);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
 }
 
-a { color: inherit; }
-::selection { background: var(--cobalt-glow); color: var(--ink); }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+::selection { background: var(--accent-tint-strong); color: var(--ink); }
+
+.wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 var(--edge); }
 
 /* ==========================================================================
-   Ambient background texture — subtle, not distracting
+   REVEAL-ON-SCROLL (progressive enhancement, see legal_page.js)
    ========================================================================== */
-.bg-ambient {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-        radial-gradient(900px 500px at 10% -5%, rgba(255, 255, 255, 0.9) 0%, transparent 60%),
-        radial-gradient(800px 600px at 100% 10%, rgba(40, 85, 160, 0.05) 0%, transparent 55%),
-        radial-gradient(700px 500px at -5% 90%, rgba(91, 75, 138, 0.04) 0%, transparent 55%);
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+[data-reveal].in {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* ==========================================================================
    HERO
    ========================================================================== */
 .legal-hero {
-    padding: 152px 24px 56px;
-    text-align: center;
+  padding: calc(var(--pz-navbar-h) + 40px) var(--edge) 32px;
+  text-align: center;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--canvas-2);
 }
 
 .legal-hero .wrap {
-    max-width: 780px;
-    margin: 0 auto;
+  max-width: 720px;
 }
 
 .hero-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 16px;
-    border-radius: 999px;
-    background: var(--white);
-    border: 1px solid var(--border-strong);
-    box-shadow: var(--sh-sm);
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--cobalt);
-    margin-bottom: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink2);
+  margin-bottom: 18px;
 }
 
-.hero-eyebrow i { font-size: 0.7rem; }
+.hero-eyebrow i { font-size: 11px; color: var(--accent); }
 
 .legal-hero h1 {
-    font-family: var(--font-display);
-    font-size: clamp(2.4rem, 5vw, 3.4rem);
-    font-weight: 900;
-    line-height: 1.08;
-    color: var(--ink);
-    margin-bottom: 18px;
-    letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.15;
+  color: var(--ink);
+  margin-bottom: 12px;
+  letter-spacing: -0.01em;
 }
 
 .legal-hero h1 em {
-    font-style: italic;
-    color: var(--cobalt);
+  font-style: normal;
+  color: var(--ink);
 }
 
 .hero-subtitle {
-    color: var(--ink4);
-    font-size: 1.08rem;
-    line-height: 1.65;
-    max-width: 580px;
-    margin: 0 auto;
+  color: var(--ink3);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 540px;
+  margin: 0 auto;
 }
 
 /* ==========================================================================
-   TRUST STRIP — small credibility row under hero
+   TRUST STRIP
    ========================================================================== */
 .trust-strip {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px 28px;
-    margin-top: 34px;
-    padding-top: 30px;
-    border-top: 1px solid var(--border);
-    max-width: 620px;
-    margin-left: auto;
-    margin-right: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 26px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-soft);
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .trust-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--ink3);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink3);
 }
 
 .trust-item i {
-    color: var(--cobalt);
-    font-size: 0.85rem;
+  color: var(--ink4);
+  font-size: 12px;
 }
 
 /* ==========================================================================
    DOCUMENT GRID
    ========================================================================== */
 .docs-section {
-    padding: 8px 24px 96px;
+  padding: 32px var(--edge) 96px;
 }
 
 .docs-wrap {
-    max-width: 1080px;
-    margin: 0 auto;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .docs-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
 }
 
 .doc-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding: 32px 30px;
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    box-shadow: var(--sh-sm);
-    text-decoration: none;
-    color: inherit;
-    overflow: hidden;
-    transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.3s ease;
-}
-
-.doc-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-    background: var(--card-accent, var(--cobalt));
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.5s var(--ease);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px;
+  background: var(--canvas);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .doc-card:hover {
-    transform: translateY(-6px);
-    box-shadow: var(--sh-lg);
-    border-color: var(--border-strong);
-}
-
-.doc-card:hover::before {
-    transform: scaleX(1);
+  border-color: var(--border);
+  background: var(--canvas-2);
+  text-decoration: none;
 }
 
 .doc-card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .doc-icon {
-    flex-shrink: 0;
-    width: 54px;
-    height: 54px;
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    background: var(--card-accent-dim, var(--cobalt-dim));
-    color: var(--card-accent, var(--cobalt));
-    transition: transform 0.4s var(--ease-spring);
-}
-
-.doc-card:hover .doc-icon {
-    transform: scale(1.08) rotate(-4deg);
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  background: var(--canvas-2);
+  border: 1px solid var(--border-soft);
+  color: var(--ink3);
 }
 
 .doc-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: var(--green-dim);
-    color: var(--green);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--green-tint);
+  color: var(--green);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid var(--green-border);
+  white-space: nowrap;
 }
 
 .doc-status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--green);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
 }
 
 .doc-status.draft {
-    background: var(--amber-dim);
-    color: var(--amber);
+  background: var(--amber-tint);
+  color: var(--amber);
+  border-color: var(--amber-border);
 }
 .doc-status.draft .doc-status-dot { background: var(--amber); }
 
 .doc-title {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--ink);
-    letter-spacing: -0.005em;
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--ink);
+  letter-spacing: -0.003em;
 }
 
 .doc-desc {
-    font-size: 0.94rem;
-    line-height: 1.6;
-    color: var(--ink4);
-    flex: 1;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink3);
+  flex: 1;
 }
 
 .doc-meta-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-    margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+  margin-top: auto;
 }
 
 .doc-updated {
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: var(--ink5);
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink4);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.doc-updated i { font-size: 0.7rem; }
+.doc-updated i { font-size: 11px; }
 
 .doc-read {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.84rem;
-    font-weight: 800;
-    color: var(--card-accent, var(--cobalt));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .doc-read i {
-    font-size: 0.72rem;
-    transition: transform 0.3s var(--ease);
+  font-size: 11px;
+  transition: transform 0.15s ease;
 }
 
 .doc-card:hover .doc-read i {
-    transform: translateX(4px);
+  transform: translateX(3px);
 }
 
-/* Per-card accent colors */
-.doc-card.accent-cobalt { --card-accent: var(--cobalt); --card-accent-dim: var(--cobalt-dim); }
-.doc-card.accent-green  { --card-accent: var(--green);  --card-accent-dim: var(--green-dim); }
-.doc-card.accent-amber  { --card-accent: var(--amber);  --card-accent-dim: var(--amber-dim); }
-.doc-card.accent-violet { --card-accent: var(--violet); --card-accent-dim: var(--violet-dim); }
+/* Icon accent variants — subtle tint, still neutral/plain like the other pages */
+.doc-card.accent-cobalt .doc-icon { color: var(--blue); }
+.doc-card.accent-green .doc-icon  { color: var(--green); }
+.doc-card.accent-amber .doc-icon  { color: var(--amber); }
+.doc-card.accent-violet .doc-icon { color: var(--violet); }
 
 /* ==========================================================================
    HELP / CONTACT BAND
    ========================================================================== */
 .help-band {
-    margin-top: 40px;
-    padding: 34px 36px;
-    background: var(--white);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    box-shadow: var(--sh-sm);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    flex-wrap: wrap;
+  margin-top: 24px;
+  padding: 22px 24px;
+  background: var(--canvas-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
 .help-band-text h3 {
-    font-family: var(--font-display);
-    font-size: 1.18rem;
-    font-weight: 700;
-    margin-bottom: 5px;
-    color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  margin-bottom: 4px;
+  color: var(--ink);
 }
 
 .help-band-text p {
-    font-size: 0.88rem;
-    color: var(--ink4);
-    line-height: 1.55;
-    max-width: 460px;
+  font-size: 13px;
+  color: var(--ink3);
+  line-height: 1.55;
+  max-width: 460px;
 }
 
 .help-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 13px 24px;
-    background: var(--ink);
-    color: var(--white);
-    border-radius: 14px;
-    text-decoration: none;
-    font-weight: 800;
-    font-size: 0.88rem;
-    white-space: nowrap;
-    transition: background 0.25s ease, transform 0.3s var(--ease-spring);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .help-btn:hover {
-    background: var(--cobalt);
-    transform: translateY(-2px);
-}
-
-/* ==========================================================================
-   REVEAL-ON-SCROLL (progressive enhancement, see legal_page.js)
-   ========================================================================== */
-[data-reveal] {
-    opacity: 0;
-    transform: translateY(14px);
-    transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
-}
-[data-reveal].in {
-    opacity: 1;
-    transform: translateY(0);
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+  color: #fff;
+  text-decoration: none;
 }
 
 /* ==========================================================================
    RESPONSIVE
    ========================================================================== */
 @media (max-width: 860px) {
-    .docs-grid { grid-template-columns: 1fr; }
+  .docs-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-    .legal-hero { padding: 128px 18px 44px; }
-    .hero-subtitle { font-size: 1rem; }
-    .trust-strip { gap: 8px 18px; }
-    .docs-section { padding: 0 16px 72px; }
-    .doc-card { padding: 26px 22px; border-radius: 18px; }
-    .doc-icon { width: 46px; height: 46px; font-size: 19px; border-radius: 13px; }
-    .doc-title { font-size: 1.3rem; }
-    .help-band { flex-direction: column; align-items: flex-start; padding: 26px 22px; }
-    .help-btn { width: 100%; justify-content: center; }
+  :root { --edge: 16px; }
+  .legal-hero { padding: calc(var(--pz-navbar-h) + 24px) 16px 26px; }
+  .hero-subtitle { font-size: 14px; }
+  .trust-strip { gap: 6px 16px; }
+  .docs-section { padding: 24px 16px 64px; }
+  .doc-card { padding: 18px 16px; }
+  .doc-icon { width: 34px; height: 34px; font-size: 14px; }
+  .doc-title { font-size: 16px; }
+  .help-band { flex-direction: column; align-items: flex-start; padding: 18px 16px; }
+  .help-btn { width: 100%; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  html { scroll-behavior: auto; }
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
