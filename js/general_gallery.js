@@ -263,10 +263,15 @@ function flushImpressions() {
   if (!_impressionBatch.length) return;
   const batch = _impressionBatch;
   _impressionBatch = [];
+  // feedMode travels with the batch so the server can attribute these
+  // impressions to the feed tab that was active when they were queued
+  // (For You / Following / Popular) — powers photographer-facing
+  // "reach by source" analytics. 'recent' (Newest tab) is intentionally
+  // not one of the four tracked buckets; the API maps it to null.
   fetch(BASE_URL + '/general_gallery_api?action=log_impressions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items: batch, event_type: 'impression' })
+    body: JSON.stringify({ items: batch, event_type: 'impression', feed_mode: feedMode })
   }).catch(function () {});
 }
 window.addEventListener('beforeunload', flushImpressions);
