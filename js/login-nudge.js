@@ -45,33 +45,53 @@
   function injectStyles() {
     if (document.getElementById('pzg-nudge-styles')) return;
     var css = ''
-      + '.pzg-nudge-overlay{position:fixed;inset:0;background:rgba(15,15,20,.55);'
+      + '.pzg-nudge-overlay{position:fixed;inset:0;background:rgba(22,20,16,.5);'
       + 'display:flex;align-items:center;justify-content:center;z-index:99999;'
-      + 'opacity:0;transition:opacity .18s ease;padding:16px;}'
+      + 'opacity:0;transition:opacity .2s ease;padding:16px;'
+      + 'font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}'
       + '.pzg-nudge-overlay.pzg-show{opacity:1;}'
-      + '.pzg-nudge-card{background:#fff;border-radius:14px;max-width:380px;width:100%;'
-      + 'padding:28px 26px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25);'
-      + 'font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;'
-      + 'transform:translateY(8px);transition:transform .18s ease;}'
-      + '.pzg-nudge-overlay.pzg-show .pzg-nudge-card{transform:translateY(0);}'
-      + '.pzg-nudge-card h3{margin:0 0 6px;font-size:1.15rem;font-weight:600;color:#161616;}'
-      + '.pzg-nudge-card p.pzg-sub{margin:0 0 18px;font-size:.85rem;color:#6b6b6b;}'
-      + '.pzg-nudge-card .pzg-field{margin-bottom:12px;}'
-      + '.pzg-nudge-card .pzg-field label{display:block;font-size:.78rem;color:#4a4a4a;margin-bottom:4px;}'
+      + '.pzg-nudge-card{position:relative;background:#fdfcfa;border-radius:10px;max-width:380px;width:100%;'
+      + 'padding:30px 28px 26px;border:1px solid #e4e1da;box-shadow:0 24px 48px -12px rgba(22,20,16,.22);'
+      + 'transform:translateY(10px) scale(.98);transition:transform .2s ease;overflow:hidden;}'
+      + '.pzg-nudge-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;'
+      + 'background:linear-gradient(90deg,#8a5c17,#c98a2e);}'
+      + '.pzg-nudge-overlay.pzg-show .pzg-nudge-card{transform:translateY(0) scale(1);}'
+      + '.pzg-nudge-close{position:absolute;top:14px;right:14px;width:26px;height:26px;border:none;'
+      + 'background:transparent;color:#a39c8e;cursor:pointer;border-radius:6px;display:flex;'
+      + 'align-items:center;justify-content:center;padding:0;}'
+      + '.pzg-nudge-close:hover{background:#f1efe9;color:#5c574c;}'
+      + '.pzg-nudge-card h3{margin:2px 0 6px;font-size:1.2rem;font-weight:600;color:#191714;'
+      + 'letter-spacing:-.01em;line-height:1.3;padding-right:20px;}'
+      + '.pzg-nudge-card p.pzg-sub{margin:0 0 22px;font-size:.86rem;color:#736c5f;line-height:1.5;}'
+      + '.pzg-nudge-card .pzg-field{margin-bottom:13px;}'
+      + '.pzg-nudge-card .pzg-field label{display:block;font-size:.76rem;color:#5c574c;margin-bottom:5px;font-weight:500;}'
       + '.pzg-nudge-card .pzg-field input[type="text"],.pzg-nudge-card .pzg-field input[type="password"]{'
-      + 'width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #dcdcdc;border-radius:8px;font-size:.9rem;}'
-      + '.pzg-nudge-card .pzg-remember{display:flex;align-items:center;gap:6px;margin:2px 0 14px;}'
-      + '.pzg-nudge-card .pzg-remember label{font-size:.8rem;color:#4a4a4a;}'
-      + '.pzg-nudge-card .pzg-error{background:#fdecec;color:#a12a2a;border:1px solid #f3c6c6;'
-      + 'border-radius:8px;padding:8px 10px;font-size:.8rem;margin-bottom:12px;display:none;}'
+      + 'width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd8cc;border-radius:7px;'
+      + 'font-size:.9rem;font-family:inherit;color:#191714;background:#fff;transition:border-color .15s ease;}'
+      + '.pzg-nudge-card .pzg-field input[type="text"]:focus,.pzg-nudge-card .pzg-field input[type="password"]:focus{'
+      + 'outline:none;border-color:#8a5c17;}'
+      + '.pzg-nudge-card .pzg-remember{display:flex;align-items:center;gap:7px;margin:4px 0 16px;}'
+      + '.pzg-nudge-card .pzg-remember input{margin:0;accent-color:#8a5c17;}'
+      + '.pzg-nudge-card .pzg-remember label{font-size:.8rem;color:#5c574c;}'
+      + '.pzg-nudge-card .pzg-error{background:#fbeeee;color:#9c3a3a;border:1px solid #f0d4d4;'
+      + 'border-radius:7px;padding:9px 11px;font-size:.8rem;margin-bottom:14px;display:none;line-height:1.4;}'
       + '.pzg-nudge-card .pzg-error.pzg-show{display:block;}'
-      + '.pzg-nudge-actions{display:flex;flex-direction:column;gap:8px;margin-top:14px;}'
-      + '.pzg-btn{border:none;border-radius:8px;padding:10px 14px;font-size:.88rem;font-weight:600;'
-      + 'cursor:pointer;width:100%;font-family:inherit;}'
-      + '.pzg-btn-primary{background:#161616;color:#fff;}'
-      + '.pzg-btn-primary:disabled{opacity:.6;cursor:default;}'
-      + '.pzg-btn-ghost{background:transparent;color:#6b6b6b;}'
-      + '.pzg-turnstile-wrap{margin:4px 0 14px;}';
+      + '.pzg-nudge-actions{display:flex;flex-direction:column;gap:9px;margin-top:16px;}'
+      + '.pzg-btn{border:none;border-radius:7px;padding:11px 14px;font-size:.88rem;font-weight:600;'
+      + 'cursor:pointer;width:100%;font-family:inherit;transition:background .15s ease,opacity .15s ease;}'
+      + '.pzg-btn-primary{background:#191714;color:#fdfcfa;}'
+      + '.pzg-btn-primary:hover:not(:disabled){background:#2c2822;}'
+      + '.pzg-btn-primary:disabled{opacity:.55;cursor:default;}'
+      + '.pzg-btn-ghost{background:transparent;color:#736c5f;padding:4px 14px;}'
+      + '.pzg-btn-ghost:hover{color:#191714;}'
+      + '.pzg-turnstile-wrap{margin:6px 0 15px;}'
+      + '.pzg-nudge-divider{display:flex;align-items:center;gap:10px;margin:20px 0 14px;}'
+      + '.pzg-nudge-divider::before,.pzg-nudge-divider::after{content:"";flex:1;height:1px;background:#e9e5db;}'
+      + '.pzg-nudge-divider span{font-size:.74rem;color:#a39c8e;white-space:nowrap;}'
+      + '.pzg-nudge-links{display:flex;align-items:center;justify-content:center;gap:10px;font-size:.82rem;}'
+      + '.pzg-nudge-links a{color:#5c574c;text-decoration:none;}'
+      + '.pzg-nudge-links a:hover{color:#8a5c17;text-decoration:underline;}'
+      + '.pzg-nudge-links .pzg-dot{width:3px;height:3px;border-radius:50%;background:#c9c3b4;flex-shrink:0;}';
     var style = document.createElement('style');
     style.id = 'pzg-nudge-styles';
     style.textContent = css;
@@ -98,8 +118,11 @@
     overlay.className = 'pzg-nudge-overlay';
     overlay.innerHTML = ''
       + '<div class="pzg-nudge-card" role="dialog" aria-modal="true" aria-labelledby="pzgNudgeTitle">'
-      + '  <h3 id="pzgNudgeTitle">Sign in for a better experience</h3>'
-      + '  <p class="pzg-sub">Log in to pick up right where you left off.</p>'
+      + '  <button type="button" class="pzg-nudge-close" id="pzgNudgeClose" aria-label="Close">'
+      + '    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+      + '  </button>'
+      + '  <h3 id="pzgNudgeTitle">Sign in to PhotoZone Graphy</h3>'
+      + '  <p class="pzg-sub">Keep your likes, entries, and profile in one place.</p>'
       + '  <div class="pzg-error" id="pzgNudgeError"></div>'
       + '  <form id="pzgNudgeForm" novalidate>'
       + '    <input type="hidden" name="csrf_token" value="' + (csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '') + '">'
@@ -122,6 +145,12 @@
       + '      <button type="button" class="pzg-btn pzg-btn-ghost" id="pzgNudgeSkip">Not now</button>'
       + '    </div>'
       + '  </form>'
+      + '  <div class="pzg-nudge-divider"><span>New here or forgot something?</span></div>'
+      + '  <div class="pzg-nudge-links">'
+      + '    <a href="/auth/signup">Create account</a>'
+      + '    <span class="pzg-dot"></span>'
+      + '    <a href="/auth/forgot-password">Forgot password?</a>'
+      + '  </div>'
       + '</div>';
     return overlay;
   }
@@ -136,6 +165,7 @@
     var errorBox = overlay.querySelector('#pzgNudgeError');
     var submitBtn = overlay.querySelector('#pzgNudgeSubmit');
     var skipBtn = overlay.querySelector('#pzgNudgeSkip');
+    var closeBtn = overlay.querySelector('#pzgNudgeClose');
     var widgetId = null;
 
     function close() {
@@ -144,6 +174,11 @@
     }
 
     skipBtn.addEventListener('click', function () {
+      markSkippedForToday();
+      close();
+    });
+
+    closeBtn.addEventListener('click', function () {
       markSkippedForToday();
       close();
     });
