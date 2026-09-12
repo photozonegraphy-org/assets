@@ -262,12 +262,12 @@
       try {
         const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
         const rawText = await res.text();
-        console.log('RAW RESPONSE:', rawText);
         let data;
         try {
           data = JSON.parse(rawText);
         } catch (parseErr) {
-          toast(`Server error (HTTP ${res.status}). See console for raw response.`, true);
+          console.error('Non-JSON response from reviews_ajax:', rawText);
+          toast(`Server error (HTTP ${res.status}). Please try again.`, true);
           submitBtn.disabled = false;
           return;
         }
