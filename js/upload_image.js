@@ -1,22 +1,21 @@
 // ============================================================
-// Curated categories — see categories_slimmed.js for the full
-// rationale. Replaces the old ~140-item list.
+// Categories and tags — fetched from the database (photo_categories /
+// photo_tags tables) via get_tags_categories.php, replacing the old
+// hardcoded arrays that were duplicated here AND in admin_queue.php.
+// Cached client-side in sessionStorage (a few hours TTL) so the
+// picker doesn't re-fetch on every page load, while still picking up
+// admin-added tags/categories within a reasonable window. Populated
+// by fetchTagsAndCategories() before the pickers first render — see
+// the bottom of this file for where that's kicked off.
 // ============================================================
-const categories = [
-  "Portrait", "Landscape", "Street", "Wildlife",
-  "Astrophotography", "Abstract", "Macro", "Architecture",
-  "Fashion", "Food", "Sports", "Travel",
-  "Underwater", "Aerial / Drone", "Night Photography", "Black and White",
-  "Documentary", "Fine Art", "Wedding", "Event",
-  "Product", "Nature", "Seascape", "Mountain Landscape",
-  "Urban Landscape", "Panorama", "Minimalism", "Conceptual",
-  "Environmental Portrait", "Studio Portrait", "Photojournalism", "Travel Portrait",
-  "Concert Photography", "Real Estate", "Still Life", "Automotive",
-  "Long Exposure", "Monochrome", "Other",
-];
+let categories = [];
 
 // category -> short human-readable description of which images it
 // fits. Hardcoded, no AI — shown only in the "Which category?" modal.
+// NOT moved to the database (per product decision, categories can
+// stay simpler than tags for now) — this help text only makes sense
+// paired with the specific fixed category set, so it stays here as a
+// static reference regardless of where the category LIST itself lives.
 const categoryHelp = {
   "Portrait": "A person or small group is the clear main subject — face and expression are the focus, background is secondary.",
   "Landscape": "Wide natural scenery — fields, hills, coastlines, general outdoor views without a single dominant close subject.",
@@ -59,68 +58,8 @@ const categoryHelp = {
   "Other": "Doesn't clearly fit any category above — use sparingly; a more specific category is almost always a better fit.",
 };
 
-const tags = [
-  "golden hour", "blue hour", "backlit", "side lighting", "rim light", "hard light",
-  "soft light", "natural light", "artificial light", "studio lighting", "flash photography", "off-camera flash",
-  "ambient light", "low light", "high key", "low key", "silhouette", "chiaroscuro",
-  "dappled light", "window light", "candlelight", "neon light", "string lights", "sun flare",
-  "lens flare", "overcast light", "diffused light", "spotlight", "moonlight", "starlight",
-  "twilight", "dusk", "dawn", "midday sun", "harsh shadows", "soft shadows",
-  "contre-jour", "long exposure", "short exposure", "double exposure", "light painting", "panning shot",
-  "motion blur", "freeze motion", "tilt-shift", "bokeh", "shallow depth of field", "deep depth of field",
-  "hdr", "panorama", "macro", "wide angle", "telephoto shot", "fisheye",
-  "infrared", "black and white", "sepia tone", "film grain", "cross processing", "multiple exposure",
-  "astrophotography", "star trails", "light trails", "zoom burst", "focus stacking", "drone shot",
-  "aerial view", "low angle", "high angle", "bird's eye view", "worm's eye view", "dutch angle",
-  "top down", "flat lay", "reflection shot", "mirror image", "through the lens", "fine art nude",
-  "split toning", "rule of thirds", "leading lines", "symmetry", "pattern", "texture",
-  "framing", "negative space", "minimalism", "depth", "layering", "foreground interest",
-  "repetition", "golden ratio", "centered composition", "asymmetry", "juxtaposition", "scale",
-  "contrast", "color contrast", "tonal contrast", "geometric shapes", "curves", "diagonal lines",
-  "vanishing point", "mountain", "forest", "waterfall", "river", "lake",
-  "ocean", "beach", "desert", "canyon", "valley", "cave",
-  "glacier", "volcano", "meadow", "wetland", "coastline", "cliff",
-  "sand dunes", "rock formation", "snow", "ice", "rain", "fog",
-  "mist", "clouds", "storm clouds", "lightning", "rainbow", "sunrise",
-  "sunset", "wildflowers", "autumn leaves", "cherry blossom", "tree", "forest path",
-  "countryside", "farmland", "vineyard", "tundra", "savanna", "jungle",
-  "rainforest", "lion", "tiger", "elephant", "bear", "wolf",
-  "fox", "deer", "eagle", "owl", "hawk", "hummingbird",
-  "butterfly", "dragonfly", "bee", "spider", "frog", "lizard",
-  "snake", "turtle", "shark", "dolphin", "whale", "seal",
-  "penguin", "flamingo", "peacock", "parrot", "horse", "cat",
-  "dog", "farm animal", "insect macro", "bird portrait", "bird in flight", "animal eye",
-  "safari animal", "skyline", "skyscraper", "bridge", "street scene", "alleyway",
-  "graffiti", "subway", "train station", "market", "crowd", "traffic",
-  "neon sign", "rooftop", "construction site", "abandoned building", "urban decay", "staircase",
-  "door", "window", "facade", "rooftop view", "city lights", "street market",
-  "urban texture", "industrial zone", "factory", "warehouse", "portrait", "candid portrait",
-  "environmental portrait", "couple", "family", "newborn", "child", "elderly",
-  "group photo", "crowd portrait", "street portrait", "fashion model", "dancer", "musician",
-  "athlete", "worker", "traditional dress", "cultural attire", "festival goer", "street performer",
-  "protest", "wedding couple", "bride", "groom", "first dance", "laughter",
-  "emotion", "expression", "eye contact", "hands", "silhouette portrait", "profile shot",
-  "food styling", "fine dining", "street food", "coffee", "dessert", "bakery",
-  "cocktail", "wine", "fresh produce", "spices", "food macro", "food flat lay",
-  "chef at work", "farmers market food", "bbq", "seafood", "vegan dish", "breakfast",
-  "picnic", "backpacking", "road trip", "hiking trail", "camping", "hotel room",
-  "airport", "train travel", "boat trip", "hot air balloon", "local market", "temple",
-  "mosque", "church", "castle", "ruins", "historic site", "village life",
-  "tuk tuk", "rickshaw", "festival travel", "souvenir", "street vendor", "travel portrait",
-  "moody", "dramatic", "serene", "peaceful", "vibrant", "muted tones",
-  "pastel", "warm tones", "cool tones", "earthy tones", "monochrome", "high contrast",
-  "dreamy", "ethereal", "nostalgic", "melancholic", "joyful", "cinematic",
-  "minimal", "maximalist", "bold color", "desaturated", "colorful", "grayscale",
-  "duotone", "teal and orange", "black and white contrast", "spring bloom", "summer heat", "autumn colors",
-  "winter snow", "rainy season", "foggy morning", "stormy sky", "clear sky", "heatwave",
-  "frost", "hailstorm", "monsoon", "film simulation", "vintage filter", "matte finish",
-  "split toning edit", "color grading", "dodge and burn", "composite image", "panorama stitch", "astro stack",
-  "black and white conversion", "selective color", "grain added", "clarity enhanced", "vignette", "breaking news",
-  "press photography", "conflict zone", "humanitarian aid", "protest march", "election coverage", "natural disaster",
-  "refugee crisis", "daily life documentary", "photo essay series", "street documentary", "corporate headshot", "team photo",
-  "office life", "startup culture", "product launch", "branding shoot", "behind the scenes", "event coverage",
-  "conference photography", "trade show",
-];
+let tags = [];
+
 
 // ============================================================
 // Core state
@@ -424,11 +363,15 @@ function renderCategoryHelpList(query = '') {
   `).join('');
 }
 
-function openCategoryHelpModal() {
+async function openCategoryHelpModal() {
   const modal = document.getElementById('categoryHelpModal');
   if (!modal) return;
   const search = document.getElementById('categoryHelpSearch');
   if (search) search.value = '';
+  // Guard against opening before the DB-backed category list has
+  // loaded — awaiting the shared promise here means this is correct
+  // whether the fetch finished a while ago or is still in flight.
+  await tagsAndCategoriesLoaded;
   renderCategoryHelpList('');
   modal.classList.add('show');
   lockScroll();
@@ -2011,6 +1954,53 @@ async function upload() {
   }
 }
 
+// ============================================================
+// Fetch + cache tags/categories from the database. Cached in
+// sessionStorage with a few-hours TTL — long enough to avoid
+// re-fetching on every page load within a session, short enough that
+// an admin-added tag shows up for users within a reasonable window
+// without needing a hard cache-bust.
+// ============================================================
+const TAGS_CATEGORIES_CACHE_KEY = 'pzg_tags_categories_cache';
+const TAGS_CATEGORIES_CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+
+async function fetchTagsAndCategories() {
+  try {
+    const cachedRaw = sessionStorage.getItem(TAGS_CATEGORIES_CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached.expiresAt > Date.now() && Array.isArray(cached.tags) && Array.isArray(cached.categories)) {
+        tags = cached.tags;
+        categories = cached.categories;
+        return;
+      }
+    }
+  } catch (e) {
+    // Corrupt/unreadable cache entry — fall through to a fresh fetch.
+  }
+
+  try {
+    const res = await fetch('get_tags_categories');
+    const data = await res.json();
+    if (data.success) {
+      tags = data.tags || [];
+      categories = data.categories || [];
+      try {
+        sessionStorage.setItem(TAGS_CATEGORIES_CACHE_KEY, JSON.stringify({
+          tags, categories,
+          expiresAt: Date.now() + TAGS_CATEGORIES_CACHE_TTL_MS,
+        }));
+      } catch (e) {
+        // sessionStorage full/unavailable — non-fatal, just skip caching.
+      }
+    } else {
+      console.warn('[PZ] Could not load tags/categories:', data.error);
+    }
+  } catch (e) {
+    console.warn('[PZ] Failed to fetch tags/categories:', e);
+  }
+}
+
 renderCats(); renderTags();
 renderChips('catChips', selectedCategories, toggleCat);
 renderChips('tagChips', selectedTags, toggleTag);
@@ -2022,3 +2012,17 @@ initGensokiSettingsUI();
 updateGensokiToggleAvailability();
 initLocationPicker();
 refreshTokenBalance();
+
+// Tags/categories load asynchronously — the pickers above render
+// immediately (empty, showing "No matches found" briefly) and then
+// re-render once the real list arrives, so page load isn't blocked
+// waiting on this fetch. Stored as a module-level promise so other
+// call sites (e.g. the category help modal) can await the same
+// in-flight fetch rather than risk showing an empty list if opened
+// before it resolves.
+const tagsAndCategoriesLoaded = fetchTagsAndCategories().then(() => {
+  renderCats();
+  renderTags();
+  renderChips('catChips', selectedCategories, toggleCat);
+  renderChips('tagChips', selectedTags, toggleTag);
+});
