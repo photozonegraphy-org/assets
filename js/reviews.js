@@ -261,7 +261,15 @@
       fd.append('action', 'submit');
       try {
         const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
-        const data = await res.json();
+        let data;
+        try {
+          data = await res.json();
+        } catch (parseErr) {
+          const raw = await res.text().catch(() => '');
+          toast(`Server error (HTTP ${res.status}). ${raw.slice(0, 120)}`, true);
+          submitBtn.disabled = false;
+          return;
+        }
         if (data.ok) {
           toast(data.message);
           document.getElementById('formArea').innerHTML = `
@@ -278,7 +286,7 @@
           submitBtn.disabled = false;
         }
       } catch (err) {
-        toast('Network error — please try again.', true);
+        toast('Network error: ' + err.message, true);
         submitBtn.disabled = false;
       }
     });
