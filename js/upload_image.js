@@ -65,6 +65,11 @@ let tags = [];
 // Core state
 // ============================================================
 let originalFile = null;   // untouched file as dropped/selected — crop always re-derives from this
+// Set true right before the deliberate location.reload() after a
+// successful upload, so the beforeunload warning (meant to protect
+// against an ACCIDENTAL navigation losing unsaved work) doesn't fire
+// on a reload the code itself triggered as part of a successful flow.
+let uploadCompleted = false;
 let workingFile = null;    // originalFile, or the cropped/rotated result currently active
 let selectedCategories = new Set();
 let selectedTags = new Set();
@@ -1693,6 +1698,7 @@ function renderDraftsList() {
 }
 
 window.addEventListener('beforeunload', function (e) {
+  if (uploadCompleted) return; // deliberate reload after a successful upload — nothing unsaved to warn about
   const hasWork = !!originalFile || document.getElementById('title').value.trim().length > 0;
   if (hasWork) {
     e.preventDefault();
@@ -1938,6 +1944,7 @@ async function upload() {
 
       if (currentDraftId) { deleteDraft(currentDraftId); currentDraftId = null; }
 
+      uploadCompleted = true;
       setTimeout(() => location.reload(), 1800);
     } else if (result === 'DAILY_LIMIT_REACHED' || result === 'WEEKLY_LIMIT_REACHED') {
       resetBtn();
