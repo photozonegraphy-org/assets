@@ -17,65 +17,61 @@ let searchQuery = '';
 
 if (PZ_CONFIG.initialCategory) selectedCategories = [PZ_CONFIG.initialCategory];
 
-const prebuiltCategories = [
-  "Portrait", "Landscape", "Street", "Wildlife",
-  "Astrophotography", "Abstract", "Macro", "Architecture",
-  "Fashion", "Food", "Sports", "Travel",
-  "Underwater", "Aerial / Drone", "Night Photography", "Black and White",
-  "Documentary", "Fine Art", "Wedding", "Event",
-  "Product", "Commercial", "Nature", "Wildlife Birds",
-  "Marine Life", "Insects", "Seascape", "Mountain Landscape",
-  "Desert Landscape", "Urban Landscape", "Rural Life", "Cityscape",
-  "Skyline", "Nightscape", "Long Exposure", "Aerial Landscape",
-  "Panorama", "Minimalism", "Conceptual", "Fine Art Nude",
-  "Environmental Portrait", "Studio Portrait", "Candid Portrait", "Self-Portrait",
-  "Family Portrait", "Newborn", "Maternity", "Children",
-  "Pet Photography", "Equine Photography", "Fashion Editorial", "Fashion Beauty",
-  "Street Style", "Beauty", "Glamour", "Boudoir",
-  "Editorial", "Photojournalism", "War and Conflict", "Humanitarian",
-  "Social Documentary", "Cultural Heritage", "Travel Portrait", "Travel Landscape",
-  "Adventure", "Extreme Sports", "Motorsport", "Action Sports",
-  "Team Sports", "Individual Sports", "Outdoor Sports", "Water Sports",
-  "Winter Sports", "Concert Photography", "Music Festival", "Nightlife",
-  "Real Estate", "Interior Design", "Architecture Detail", "Interior Architecture",
-  "Industrial", "Urban Exploration", "Still Life", "Food Styling",
-  "Beverage Photography", "Studio Product", "Lifestyle Product", "E-commerce Product",
-  "Jewelry Photography", "Automotive", "Aviation", "Nautical and Boats",
-  "Agriculture", "Rural Landscape", "Forest", "Botanical",
-  "Fungi", "Weather Photography", "Storm Chasing", "Aurora",
-  "Milky Way", "Lunar and Solar", "Astro Landscape", "Drone Abstract",
-  "Underwater Portrait", "Freediving", "Scuba", "Surfing",
-  "Snow and Ice", "Waterfalls", "Rivers and Lakes", "National Parks",
-  "Wildlife Safari", "Birds in Flight", "Macro Insects", "Macro Flowers",
-  "Macro Water Drops", "Flat Lay", "Corporate and Business", "Headshot",
-  "Editorial Portrait", "Cosplay", "Dance Photography", "Theatre and Performance",
-  "Fine Art Landscape", "Fine Art Portrait", "Experimental", "Double Exposure",
-  "Film Photography", "Instant Film / Polaroid", "Infrared Photography", "Light Painting",
-  "Silhouette", "Reflections", "Symmetry and Patterns", "Autumn",
-  "Winter Scenes", "Spring", "Summer", "Monochrome",
-  "Vintage Style", "Conservation Photography", "Deep Sky Astro", "Aerial Cityscape",
-  "Religious and Spiritual", "Festivals and Celebrations", "Street Portrait", "Everyday Life",
-  "Photo Essay", "Other",
-];
+// ============================================================
+// Categories and tags — fetched from the database (photo_categories /
+// photo_tags tables) via get_tags_categories.php, replacing the old
+// hardcoded prebuiltCategories/prebuiltTags arrays that lived here
+// independently of upload_image.js's own (also-hardcoded, and
+// already out of sync — this file had the old ~140-item category
+// list while the upload page had moved to a slimmed ~39) copy.
+//
+// Shares the EXACT same sessionStorage cache key as upload_image.js
+// so a user browsing between the gallery and the upload page in one
+// session only pays the fetch cost once, and both pages are always
+// showing the identical list.
+// ============================================================
+let prebuiltCategories = [];
+let prebuiltTags = [];
 
-const prebuiltTags = [
-  "golden hour", "blue hour", "backlit", "side lighting", "rim light", "hard light",
-  "soft light", "natural light", "artificial light", "studio lighting", "flash photography", "off-camera flash",
-  "ambient light", "low light", "high key", "low key", "silhouette", "chiaroscuro",
-  "dappled light", "window light", "candlelight", "neon light", "string lights", "sun flare",
-  "lens flare", "overcast light", "diffused light", "spotlight", "moonlight", "starlight",
-  "twilight", "dusk", "dawn", "midday sun", "harsh shadows", "soft shadows",
-  "contre-jour", "long exposure", "short exposure", "double exposure", "light painting", "panning shot",
-  "motion blur", "freeze motion", "tilt-shift", "bokeh", "shallow depth of field", "deep depth of field",
-  "hdr", "panorama", "macro", "wide angle", "telephoto shot", "fisheye",
-  "infrared", "black and white", "sepia tone", "film grain", "cross processing", "multiple exposure",
-  "astrophotography", "star trails", "light trails", "zoom burst", "focus stacking", "drone shot",
-  "aerial view", "low angle", "high angle", "bird's eye view", "worm's eye view", "dutch angle",
-  "top down", "flat lay", "reflection shot", "mirror image", "through the lens", "fine art nude",
-  "split toning", "rule of thirds", "leading lines", "symmetry", "pattern", "texture",
-  "framing", "negative space", "minimalism", "depth", "layering", "foreground interest",
-  "repetition", "golden ratio", "centered composition", "asymmetry", "juxtaposition", "scale",
-];
+const TAGS_CATEGORIES_CACHE_KEY = 'pzg_tags_categories_cache';
+const TAGS_CATEGORIES_CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+
+async function fetchTagsAndCategories() {
+  try {
+    const cachedRaw = sessionStorage.getItem(TAGS_CATEGORIES_CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached.expiresAt > Date.now() && Array.isArray(cached.tags) && Array.isArray(cached.categories)) {
+        prebuiltTags = cached.tags;
+        prebuiltCategories = cached.categories;
+        return;
+      }
+    }
+  } catch (e) {
+    // Corrupt/unreadable cache entry — fall through to a fresh fetch.
+  }
+
+  try {
+    const res = await fetch(BASE_URL + '/get_tags_categories');
+    const data = await res.json();
+    if (data.success) {
+      prebuiltTags = data.tags || [];
+      prebuiltCategories = data.categories || [];
+      try {
+        sessionStorage.setItem(TAGS_CATEGORIES_CACHE_KEY, JSON.stringify({
+          tags: prebuiltTags, categories: prebuiltCategories,
+          expiresAt: Date.now() + TAGS_CATEGORIES_CACHE_TTL_MS,
+        }));
+      } catch (e) {
+        // sessionStorage full/unavailable — non-fatal, just skip caching.
+      }
+    } else {
+      console.warn('[PZ] Could not load tags/categories:', data.error);
+    }
+  } catch (e) {
+    console.warn('[PZ] Failed to fetch tags/categories:', e);
+  }
+}
 
 function eh(s) {
   if (s == null) return '';
@@ -163,20 +159,9 @@ function showToast(msg, type) {
 }
 
 /* =========================================================================
- * MASONRY LAYOUT — real Pinterest-style column packing computed in JS,
- * using width/height returned by the API (nullable for old images —
- * those fall back to a 4:3 default ratio so layout still works, just
- * without perfect balance for that particular card).
- *
- * Why not CSS column-count: the browser lays items out top-to-bottom
- * within each CSS column in DOM order, which means item N doesn't
- * necessarily land in the visually-shortest column, causing uneven
- * column heights and reflow jank as images load in. Computing this in
- * JS lets us always place the next item into the currently-shortest
- * column, and we know the aspect ratio up front so there's no layout
- * shift when the image finishes loading.
+ * MASONRY LAYOUT
  * ========================================================================= */
-const DEFAULT_ASPECT = 4 / 3; // width / height fallback for images missing dimensions
+const DEFAULT_ASPECT = 4 / 3;
 let masonryColCount = 3;
 let masonryColHeights = [];
 let masonryColEls = [];
@@ -214,8 +199,6 @@ function shortestColumnIndex() {
   return idx;
 }
 
-// Rebuild from scratch (filter change, sort change, resize across a
-// column-count breakpoint) — re-lays out everything already in allImages.
 function rebuildMasonry() {
   initMasonryColumnsForced();
   for (let i = 0; i < allImages.length; i++) placeItem(allImages[i], i);
@@ -247,10 +230,7 @@ window.addEventListener('resize', function () {
 });
 
 /* =========================================================================
- * IMPRESSION TRACKING — batches "scrolled into view" events and flushes
- * them together, mirrors curated_gallery's approach exactly, wired to
- * the general_gallery_api's log_impressions endpoint (which also feeds
- * affinity scoring for logged-in users).
+ * IMPRESSION TRACKING
  * ========================================================================= */
 let _impressionBatch = [];
 let _impressionTimer = null;
@@ -263,11 +243,6 @@ function flushImpressions() {
   if (!_impressionBatch.length) return;
   const batch = _impressionBatch;
   _impressionBatch = [];
-  // feedMode travels with the batch so the server can attribute these
-  // impressions to the feed tab that was active when they were queued
-  // (For You / Following / Popular) — powers photographer-facing
-  // "reach by source" analytics. 'recent' (Newest tab) is intentionally
-  // not one of the four tracked buckets; the API maps it to null.
   fetch(BASE_URL + '/general_gallery_api?action=log_impressions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -370,18 +345,12 @@ function renderEmpty() {
   wrap.innerHTML = '<div class="empty"><div class="empty-ic"><i class="fas fa-images"></i></div><h3>No photos found</h3><p>Try a different filter or search.</p></div>';
 }
 
-// Places one item into the currently-shortest column, using its true
-// aspect ratio (or the default) to size the placeholder so there's no
-// layout shift once the image itself loads.
 function placeItem(img, idx) {
   const colIdx = shortestColumnIndex();
   const col = masonryColEls[colIdx];
   if (!col) return;
 
   const ratio = (img.width && img.height) ? (img.width / img.height) : DEFAULT_ASPECT;
-  // Assume a column render width to estimate height contribution for
-  // column-balancing purposes; exact px doesn't matter, only relative
-  // height across columns, so a nominal 300 unit width is fine.
   const estHeight = 300 / ratio;
   masonryColHeights[colIdx] += estHeight;
 
@@ -789,7 +758,7 @@ function toggleFollow(btn, userId) {
     .catch(function () { btn.disabled = false; showToast('Network error'); });
 }
 
-/* ---- Visuals: truncated preview + GenSoki disclaimer ---- */
+/* ---- Visuals ---- */
 let _visualsCache = {};
 
 async function fetchVisualsForModal(imageId) {
@@ -801,17 +770,12 @@ async function fetchVisualsForModal(imageId) {
   if (!toggleEl || !previewEl || !bodyEl || !disclaimerEl) return;
 
   function renderVisuals(text) {
-    // Show first 2 lines (by sentence-ish split, falling back to a
-    // char cap) as the always-visible preview; everything else lives
-    // behind "Read more".
     const lines = text.split(/\n+/).filter(Boolean);
     let previewText, restText;
     if (lines.length > 2) {
       previewText = lines.slice(0, 2).join(' ');
       restText = lines.slice(2).join('\n');
     } else {
-      // Single block of prose with no line breaks — cap by characters
-      // instead so "first 2 lines" still means something visually.
       const cap = 220;
       if (text.length > cap) {
         let cut = text.lastIndexOf(' ', cap);
@@ -861,7 +825,7 @@ function toggleVisuals() {
   if (btn) btn.lastChild.textContent = isOpen ? ' Read more' : ' Show less';
 }
 
-/* ---- "More like this" — paginated similar images in the modal ---- */
+/* ---- "More like this" ---- */
 let similarState = { imageId: null, offset: 0, hasMore: true, loading: false };
 let similarObserver = null;
 
@@ -946,9 +910,6 @@ function setupSimilarSentinel() {
   similarObserver.observe(sentinel);
 }
 
-// If a "similar" card points to an image not currently in allImages
-// (it came from a different feed context), fetch it fresh and prepend
-// so modal nav (prev/next, counter) still works sensibly.
 function openModalByImageId(imageId, fromSimilar) {
   const index = allImages.findIndex(function (i) { return i.id == imageId; });
   if (index >= 0) { openModalByIndex(index); return; }
@@ -1200,10 +1161,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Initialize
   initMasonryColumnsForced();
+  // Categories/tags load asynchronously — render the (initially empty)
+  // filter bars immediately so page structure isn't blocked, then
+  // re-render once the real DB-backed list arrives.
   renderCategories();
   renderTags();
   fetchImages(true);
   fetchStats();
+  fetchTagsAndCategories().then(function () {
+    renderCategories();
+    renderTags();
+  });
 
   (function checkDeepLink() {
     const imgId = PZ_CONFIG.initialImgId;
