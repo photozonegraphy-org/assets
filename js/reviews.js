@@ -261,12 +261,13 @@
       fd.append('action', 'submit');
       try {
         const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
+        const rawText = await res.text();
+        console.log('RAW RESPONSE:', rawText);
         let data;
         try {
-          data = await res.json();
+          data = JSON.parse(rawText);
         } catch (parseErr) {
-          const raw = await res.text().catch(() => '');
-          toast(`Server error (HTTP ${res.status}). ${raw.slice(0, 120)}`, true);
+          toast(`Server error (HTTP ${res.status}). See console for raw response.`, true);
           submitBtn.disabled = false;
           return;
         }
