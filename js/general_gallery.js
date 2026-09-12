@@ -1024,95 +1024,27 @@ async function submitEditRequest(event) {
 }
 
 var _reportCurrentImageId = null;
-var _reportCurrentOwnerId = null;
-var _reportIsGuestFlow = false;
 
 function openReportModal(imageId, ownerId) {
+  if (!currentUserId) {
+    showToast('Please log in to report images');
+    setTimeout(function () { window.location.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search); }, 900);
+    return;
+  }
+  if (String(currentUserId) === String(ownerId)) {
+    showToast("You can't report your own image");
+    return;
+  }
   _reportCurrentImageId = imageId;
-  _reportCurrentOwnerId = ownerId;
-  _reportIsGuestFlow = false;
-
-  ['reportStateLoggedOut', 'reportStateOwnImage', 'reportStateAlready', 'reportForm']
-    .forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    });
-
+  var idField = document.getElementById('report_image_id');
+  var form = document.getElementById('reportForm');
+  var notesEl = document.getElementById('reportNotes');
+  if (idField) idField.value = imageId;
+  if (form) form.reset();
+  if (notesEl) notesEl.value = '';
   var modalEl = document.getElementById('reportModal');
   if (modalEl) modalEl.classList.add('open');
   document.body.style.overflow = 'hidden';
-
-  // 1) Not logged in — offer login vs. guest continuation.
-  if (!currentUserId) {
-    var loginLink = document.getElementById('reportLoginLink');
-    if (loginLink) loginLink.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search);
-    var loggedOutEl = document.getElementById('reportStateLoggedOut');
-    if (loggedOutEl) loggedOutEl.style.display = 'block';
-    return;
-  }
-
-  // 2) Own image — button is hidden for owners already, but guard
-  // anyway in case of stale client-side data.
-  if (String(currentUserId) === String(ownerId)) {
-    var ownEl = document.getElementById('reportStateOwnImage');
-    if (ownEl) ownEl.style.display = 'block';
-    return;
-  }
-
-  // 3) Logged-in, ready to report — form shown directly, no guest
-  // fields, no captcha (session + CSRF already establishes identity).
-  showReportForm(false);
-}
-
-function startGuestReportFlow() {
-  _reportIsGuestFlow = true;
-  var loggedOutEl = document.getElementById('reportStateLoggedOut');
-  if (loggedOutEl) loggedOutEl.style.display = 'none';
-  showReportForm(true);
-}
-
-function showReportForm(isGuest) {
-  var idField = document.getElementById('report_image_id');
-  var form = document.getElementById('reportForm');
-  var countEl = document.getElementById('reportCharCount');
-  var guestFields = document.getElementById('reportGuestFields');
-  var csrfField = document.getElementById('reportCsrfToken');
-  var honeypot = document.getElementById('website_url');
-
-  if (idField) idField.value = _reportCurrentImageId;
-  if (form) form.reset();
-  if (countEl) countEl.textContent = '0';
-  if (honeypot) honeypot.value = ''; // reset() should already clear it, but be explicit
-  if (guestFields) guestFields.style.display = isGuest ? 'block' : 'none';
-
-  if (isGuest) {
-    if (csrfField) csrfField.value = ''; // not used on the guest path
-    fetchReportCaptcha();
-  } else {
-    if (csrfField) csrfField.value = csrfToken;
-  }
-
-  if (form) form.style.display = 'block';
-}
-
-function fetchReportCaptcha() {
-  var label = document.getElementById('reportCaptchaLabel');
-  var tokenField = document.getElementById('reportCaptchaToken');
-  if (label) label.innerHTML = 'Verification <span class="report-required">*</span> <span style="opacity:.6">(loading…)</span>';
-
-  fetch(BASE_URL + '/report_captcha')
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      if (data.success) {
-        if (tokenField) tokenField.value = data.token;
-        if (label) label.innerHTML = eh(data.question) + ' <span class="report-required">*</span>';
-      } else if (label) {
-        label.innerHTML = 'Verification unavailable — please try again <span class="report-required">*</span>';
-      }
-    })
-    .catch(function () {
-      if (label) label.innerHTML = 'Verification unavailable — please try again <span class="report-required">*</span>';
-    });
 }
 
 function closeReportModal() {
@@ -1124,104 +1056,44 @@ function closeReportModal() {
 function submitReport(event) {
   event.preventDefault();
 
-  var checked = Array.from(document.querySelectorAll('#reportReasonsGrid input[type=checkbox]:checked'))
-    .map(function (c) { return c.value; });
-  if (checked.length === 0) {
-    showToast('Please select at least one reason', 'err');
+  var reasonEl = document.querySelector('#reportReasonsGrid input[name="reason"]:checked');
+  if (!reasonEl) {
+    showToast('Please select a reason', 'err');
     return;
-  }
-
-  if (_reportIsGuestFlow) {
-    var name = (document.getElementById('reportGuestName') || {}).value || '';
-    var email = (document.getElementById('reportGuestEmail') || {}).value || '';
-    var captchaAnswer = (document.getElementById('reportCaptchaAnswer') || {}).value || '';
-    if (!name.trim()) { showToast('Please enter your full name', 'err'); return; }
-    if (!email.trim() || email.indexOf('@') === -1) { showToast('Please enter a valid email', 'err'); return; }
-    if (!captchaAnswer.trim()) { showToast('Please complete the verification', 'err'); return; }
   }
 
   var btn = document.getElementById('reportSubmitBtn');
   if (!btn) return;
   btn.disabled = true;
   var originalHtml = btn.innerHTML;
-  btn.innerHTML = 'Submitting…';
+  btn.innerHTML = 'Submitting...';
 
   var notesEl = document.getElementById('reportNotes');
   var fd = new FormData();
   fd.append('image_id', _reportCurrentImageId);
-  checked.forEach(function (r) { fd.append('reasons[]', r); });
+  fd.append('reason', reasonEl.value);
   fd.append('notes', notesEl ? notesEl.value : '');
-  fd.append('website_url', (document.getElementById('website_url') || {}).value || ''); // honeypot, should stay empty
+  fd.append('csrf_token', csrfToken);
 
-  if (_reportIsGuestFlow) {
-    fd.append('guest_name', (document.getElementById('reportGuestName') || {}).value || '');
-    fd.append('guest_email', (document.getElementById('reportGuestEmail') || {}).value || '');
-    fd.append('guest_social', (document.getElementById('reportGuestSocial') || {}).value || '');
-    fd.append('captcha_token', (document.getElementById('reportCaptchaToken') || {}).value || '');
-    fd.append('captcha_answer', (document.getElementById('reportCaptchaAnswer') || {}).value || '');
-  } else {
-    fd.append('csrf_token', csrfToken);
-  }
-
-  // NOTE: this site's .htaccess strips .php from routes — every other
-  // endpoint on the site is called without the extension (e.g.
-  // general_gallery_api, not general_gallery_api.php), so this must
-  // match that convention or the rewrite won't map it correctly.
-  fetch(BASE_URL + '/report_action', { method: 'POST', body: fd })
-    .then(function (res) {
-      return res.text().then(function (rawText) {
-        var parsed;
-        try {
-          parsed = JSON.parse(rawText);
-        } catch (parseErr) {
-          // The response came back (this is NOT a network failure —
-          // the request succeeded at the HTTP level), but the body
-          // wasn't valid JSON. This happens when the PHP endpoint
-          // leaks a warning/notice/whitespace ahead of its JSON output.
-          // Surface the real problem instead of a generic error.
-          console.error('report_action did not return valid JSON. HTTP status:', res.status, 'Raw response:', rawText);
-          throw new Error('Server returned an invalid response (HTTP ' + res.status + '). Check the browser console for details.');
-        }
-        return { status: res.status, data: parsed };
-      });
-    })
-    .then(function (result) {
+  fetch(BASE_URL + '/report_image.php', { method: 'POST', body: fd })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
       btn.disabled = false;
       btn.innerHTML = originalHtml;
-
-      if (result.data.success) {
-        showToast(result.data.message || 'Image reported. Thank you.', 'ok');
+      if (data.success) {
+        showToast('Image reported. Thank you.', 'ok');
         closeReportModal();
-        return;
+      } else {
+        showToast('Could not submit report (' + (data.error || 'unknown') + ')', 'err');
       }
-
-      if (result.data.error === 'already_reported') {
-        var formEl = document.getElementById('reportForm');
-        var alreadyEl = document.getElementById('reportStateAlready');
-        if (formEl) formEl.style.display = 'none';
-        if (alreadyEl) alreadyEl.style.display = 'block';
-        return;
-      }
-      if (result.data.error === 'captcha_failed' || result.data.error === 'captcha_required') {
-        showToast(result.data.message || 'Verification failed', 'err');
-        fetchReportCaptcha(); // issue a fresh one so they can retry
-        return;
-      }
-      if (result.data.error === 'login_required') {
-        var formEl2 = document.getElementById('reportForm');
-        var loggedOutEl2 = document.getElementById('reportStateLoggedOut');
-        if (formEl2) formEl2.style.display = 'none';
-        if (loggedOutEl2) loggedOutEl2.style.display = 'block';
-        return;
-      }
-      showToast(result.data.message || 'Failed to submit report', 'err');
     })
     .catch(function () {
       btn.disabled = false;
       btn.innerHTML = originalHtml;
-      showToast('Network error — please try again', 'err');
+      showToast('Network error - please try again', 'err');
     });
 }
+
 
 document.addEventListener('DOMContentLoaded', function () {
   var mclose = document.getElementById('mclose');
