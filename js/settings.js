@@ -2,13 +2,15 @@
    PhotoZone Graphy — Settings Page Script
    All logic here was moved from profile.js's edit-profile modal, plus the
    theme picker and password form. IMPORTANT: this page lives at
-   /profile/{username}/settings, one path segment deeper than profile.php
-   (/profile/{username}) — every fetch() call below uses a root-relative
-   absolute path ("/update_profile") rather than a relative one
-   ("update_profile"), because the 5 backend endpoints
-   (update_profile.php, update_social_privacy.php, update_email_privacy.php,
-   update_theme.php, change_password.php) live at the webroot, and a
-   relative fetch from this deeper path would resolve to the wrong URL.
+   /user/settings, a fixed path with no username segment (it always shows
+   the logged-in owner's own settings, read from session). It's one path
+   segment deep from webroot — same depth as profile.php — but every
+   fetch() call below still uses a root-relative absolute path
+   ("/update_profile") rather than a relative one ("update_profile"), to
+   stay correct regardless of exact routing/rewrite behavior, since the 5
+   backend endpoints (update_profile.php, update_social_privacy.php,
+   update_email_privacy.php, update_theme.php, change_password.php) live
+   at the webroot.
    ========================================================================= */
 
 /* CFG is defined inline in settings.php:
@@ -372,7 +374,10 @@ async function saveProfile() {
     if (r.success) {
       toast(r.message || 'Profile updated', 'success');
       if (newUser !== CFG.username) {
-        window.location.href = `/profile/${encodeURIComponent(newUser)}/settings`;
+        // The settings URL is fixed (/user/settings, no username in it), so
+        // a username change doesn't need a redirect — just reload so the
+        // "back to profile" link and CFG.username pick up the new value.
+        setTimeout(() => location.reload(), 900);
       } else {
         btns.forEach((b, i) => { b.innerHTML = origHtml[i]; b.disabled = false; });
       }
