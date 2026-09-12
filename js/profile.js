@@ -1,18 +1,22 @@
 /* =========================================================================
    PhotoZone Graphy — Profile Page Script
-   v2 — fixed banner crop ratio, silent image processing, misc bug fixes
+   v3 — edit-profile / social-privacy / theme / password logic moved to
+        settings.js on the new /profile/{user}/settings page. This file now
+        only handles: gallery, likes, follows, notifications, search,
+        profile views, appeals, lightbox/detail modal, and avatar/banner
+        editing (which stay on profile.php).
    ========================================================================= */
 
 /* CFG is defined inline in the PHP page before this file loads:
    window.CFG = { username, profileUid, currentUid, isOwner, perPage,
                    avatarFolder, avatarSuffix, bannerFolder, bannerSuffix,
                    selectedBanner, bannerImage, manifest, bannerRatio,
-                   hasAnySocialLink, viewerIsVerified } */
+                   hasAnySocialLink, viewerIsVerified, emailJustVerified,
+                   settingsUrl } */
 
 let nextOffset = CFG.perPage;
 let isLoading = false;
 let allLoaded = false;
-let selectedSpecs = Array.isArray(CFG.specializationTags) ? CFG.specializationTags.slice() : [];
 let isUploading = false;
 let notifOpen = false;
 
@@ -76,7 +80,7 @@ function esc(s) {
   d.textContent = String(s); return d.innerHTML;
 }
 
-const CACHE_VER = 4; // bumped: v2 UI ships with a fresh cache namespace
+const CACHE_VER = 4;
 const CACHE_TTL = 5 * 60 * 1000;
 function cKey(k) { return `pz_${CFG.username}_${k}_v${CACHE_VER}`; }
 function cGet(k) {
@@ -623,16 +627,6 @@ document.addEventListener('click', function (e) {
   }
 });
 
-function openEditModal() {
-  document.getElementById('editModal').style.display = 'flex';
-  document.getElementById('editModal').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  updateBioCounter();
-  filterSpecTags('');
-  validateMinimumPublicLink();
-}
-function closeEditModal(e) { const m = document.getElementById('editModal'); if (!e || e.target === m) { m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = ''; } }
-
 function openSocialGateModal() {
   const m = document.getElementById('socialGateModal');
   if (!m) return;
@@ -663,13 +657,12 @@ function closeEmailVerifiedModal() {
   document.body.style.overflow = '';
 }
 async function emailVerifiedChoice(makePublic) {
-  const csrf = document.querySelector('#editForm input[name=csrf_token]')?.value
-    || document.querySelector('input[name=csrf_token]')?.value || '';
+  const csrf = document.querySelector('input[name=csrf_token]')?.value || '';
   const fd = new FormData();
   fd.set('csrf_token', csrf);
   fd.set('is_public', makePublic ? '1' : '0');
   try {
-    const res = await fetch('update_email_privacy', { method: 'POST', body: fd });
+    const res = await fetch('/update_email_privacy', { method: 'POST', body: fd });
     const r = await res.json();
     if (r.success) {
       toast(makePublic ? 'Email set to public' : 'Email kept private', 'success');
@@ -680,207 +673,6 @@ async function emailVerifiedChoice(makePublic) {
     }
   } catch (err) {
     toast('Could not save your choice: ' + err.message, 'error');
-  }
-}
-
-// Instant-save toggle for an already-verified email's public/private state
-// (shown inside the edit modal, separate from the just-verified modal above).
-async function onEmailPrivacyToggle(el) {
-  const csrf = document.querySelector('#editForm input[name=csrf_token]')?.value || '';
-  const fd = new FormData();
-  fd.set('csrf_token', csrf);
-  fd.set('is_public', el.checked ? '1' : '0');
-  try {
-    const res = await fetch('update_email_privacy', { method: 'POST', body: fd });
-    const r = await res.json();
-    if (!r.success) {
-      toast(r.error || 'Could not save.', 'error');
-      el.checked = !el.checked; // revert UI to match the server's actual state
-    }
-  } catch (err) {
-    toast('Could not save: ' + err.message, 'error');
-    el.checked = !el.checked;
-  }
-}
-// Opens the edit modal directly to the "Social links & websites" accordion
-// section, so "Add a social link now" drops them right where they need to be.
-function openSocialSection() {
-  const section = document.getElementById('section-social');
-  if (!section) return;
-  document.querySelectorAll('.accordion-section.open').forEach(s => { if (s !== section) s.classList.remove('open'); });
-  section.classList.add('open');
-  setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
-}
-
-function toggleAccordion(sectionId) {
-  const el = document.getElementById(sectionId);
-  if (!el) return;
-  el.classList.toggle('open');
-}
-
-function updateBioCounter() {
-  const input = document.getElementById('bioInput');
-  const counter = document.getElementById('bioCounter');
-  if (!input || !counter) return;
-  const len = input.value.length;
-  counter.textContent = `${len} / 700`;
-  counter.classList.remove('warn', 'over');
-  if (len >= 700) counter.classList.add('over');
-  else if (len >= 620) counter.classList.add('warn');
-}
-
-function filterSpecTags(query) {
-  const q = query.trim().toLowerCase();
-  const buttons = document.querySelectorAll('#specGrid .spec-tag-btn');
-  let anyVisible = false;
-  buttons.forEach(btn => {
-    const name = btn.getAttribute('data-tag-name') || '';
-    const match = q === '' || name.includes(q);
-    btn.classList.toggle('hidden-by-search', !match);
-    if (match) anyVisible = true;
-  });
-  const emptyMsg = document.getElementById('specEmptyMsg');
-  if (emptyMsg) emptyMsg.style.display = anyVisible ? 'none' : 'block';
-}
-
-function toggleSpec(el, tag) {
-  const i = selectedSpecs.indexOf(tag);
-  if (i > -1) { selectedSpecs.splice(i, 1); el.classList.remove('active'); }
-  else { selectedSpecs.push(tag); el.classList.add('active'); }
-  document.getElementById('specsInput').value = JSON.stringify(selectedSpecs);
-}
-
-// Per-platform toggle between "@username" and "full link" input modes.
-function toggleSocialMode(platformKey) {
-  const row = document.getElementById(`socialRow-${platformKey}`);
-  const wrap = document.getElementById(`socialInputWrap-${platformKey}`);
-  const input = document.getElementById(`socialInput-${platformKey}`);
-  const modeField = document.getElementById(`socialMode-${platformKey}`);
-  const toggleBtn = document.getElementById(`socialToggleBtn-${platformKey}`);
-  if (!row || !wrap || !input || !modeField || !toggleBtn) return;
-
-  const goingToLink = row.dataset.mode !== 'link';
-  row.dataset.mode = goingToLink ? 'link' : 'username';
-  modeField.value = goingToLink ? 'link' : 'username';
-
-  input.value = '';
-
-  if (goingToLink) {
-    wrap.classList.add('phone-mode');
-    input.type = 'url';
-    input.placeholder = 'https://…';
-    toggleBtn.innerHTML = '<i class="fa-solid fa-at"></i> Use username';
-  } else {
-    wrap.classList.remove('phone-mode');
-    input.type = 'text';
-    input.placeholder = 'username';
-    toggleBtn.innerHTML = '<i class="fa-solid fa-link"></i> Use full link';
-  }
-  input.focus();
-}
-
-// ---- Social link / email privacy toggles ----------------------------
-// The master switch is a VIEW toggle only — it shows/hides the per-link
-// controls, it never mutates their checked state. Whatever each per-link
-// toggle was last set to (loaded from the DB, or changed by the user) is
-// preserved no matter how many times master is flipped off and back on.
-// This fixes the earlier bug where turning master back on force-checked
-// every link, silently discarding a deliberate private selection.
-function onMasterPrivacyToggle(el) {
-  const panel = document.getElementById('perLinkPrivacyPanel');
-  const perLinkToggles = document.querySelectorAll('.per-link-privacy-toggle');
-  if (el.checked) {
-    perLinkToggles.forEach(t => { t.style.display = 'none'; });
-    if (panel) panel.style.display = 'none';
-  } else {
-    perLinkToggles.forEach(t => { t.style.display = 'inline-flex'; });
-    if (panel) panel.style.display = 'block';
-  }
-  validateMinimumPublicLink();
-}
-
-// Per-link toggle: saves immediately via AJAX (no waiting for the main
-// Save button), then re-validates the minimum-one-public rule. Portfolio
-// counts toward that minimum too, so it's included in the check even
-// though it has no toggle of its own.
-let privacySaveTimer = null;
-function onPerLinkPrivacyToggle() {
-  const ok = validateMinimumPublicLink();
-  clearTimeout(privacySaveTimer);
-  privacySaveTimer = setTimeout(saveSocialPrivacyNow, 250);
-  return ok;
-}
-
-async function saveSocialPrivacyNow() {
-  const fd = new FormData();
-  fd.set('csrf_token', document.querySelector('#editForm input[name=csrf_token]')?.value || '');
-  document.querySelectorAll('.per-link-privacy-toggle').forEach(t => {
-    const platform = t.getAttribute('data-platform');
-    const cb = t.querySelector('input[type=checkbox]');
-    if (platform && cb && cb.checked) fd.append('public[' + platform + ']', '1');
-  });
-  try {
-    const res = await fetch('update_social_privacy', { method: 'POST', body: fd });
-    const r = await res.json();
-    if (!r.success) {
-      toast(r.error || 'Could not save privacy setting.', 'error');
-      // Server is the source of truth — if it rejected the change (e.g. the
-      // minimum-one rule), don't leave the UI showing a state that wasn't
-      // actually saved. Re-validate so the Save button / message reflect reality.
-      validateMinimumPublicLink();
-    }
-  } catch (err) {
-    toast('Could not save privacy setting: ' + err.message, 'error');
-  }
-}
-
-// Portfolio link counts toward "at least one public social link" too — a
-// user with only a public portfolio and every platform toggled private is
-// still valid. hasPortfolioValue checks the live form field, not a stale
-// page-load snapshot, since the user could clear it while this modal is open.
-function hasPortfolioValue() {
-  const input = document.querySelector('input[name="portfolio_link"]');
-  return !!(input && input.value.trim() !== '');
-}
-
-function validateMinimumPublicLink() {
-  const rows = Array.from(document.querySelectorAll('.social-input-card'));
-  let anyPublicWithValue = hasPortfolioValue();
-  rows.forEach(row => {
-    const input = row.querySelector('.social-input-wrap input');
-    const toggle = row.querySelector('.per-link-privacy-toggle input[type=checkbox]');
-    const hasValue = input && input.value.trim() !== '';
-    const isPublic = !toggle || toggle.checked; // toggle hidden (master=on) counts as public
-    if (hasValue && isPublic) anyPublicWithValue = true;
-  });
-  const submitBtn = document.querySelector('#editForm .btn-primary');
-  if (submitBtn) submitBtn.disabled = !anyPublicWithValue;
-  const errEl = document.getElementById('privacyMinError');
-  if (errEl) errEl.style.display = anyPublicWithValue ? 'none' : 'block';
-  return anyPublicWithValue;
-}
-
-let pendingThemeKey = null;
-
-async function selectTheme(themeKey, el) {
-  document.querySelectorAll('#themeGrid .banner-option').forEach(opt => opt.classList.remove('selected'));
-  el.classList.add('selected');
-  try {
-    const res = await fetch('update_theme', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ theme: themeKey })
-    });
-    const r = await res.json();
-    if (r.success) {
-      pendingThemeKey = themeKey;
-      toast('Theme applied — reloading…', 'success');
-      setTimeout(() => location.reload(), 800);
-    } else {
-      toast('Error: ' + r.error, 'error');
-    }
-  } catch (err) {
-    toast('Error: ' + err.message, 'error');
   }
 }
 
@@ -969,7 +761,6 @@ async function handleBannerUpload(input) {
   });
 }
 
-const AVATAR_MAX_INPUT_BYTES = 30 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/heic', 'image/heif'];
 const ALLOWED_IMAGE_EXT = ['png', 'jpg', 'jpeg', 'heic', 'heif'];
 
@@ -977,20 +768,6 @@ function isAllowedImageFile(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   if (file.type && ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) return true;
   return ALLOWED_IMAGE_EXT.includes(ext);
-}
-
-async function loadDecodedImage(file) {
-  if ('createImageBitmap' in window) {
-    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-    catch (e) { }
-  }
-  return await new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('could not read this image — try a JPG or PNG')); };
-    img.src = url;
-  });
 }
 
 function drawToCanvas(source, width, height) {
@@ -1001,12 +778,6 @@ function drawToCanvas(source, width, height) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, 0, 0, width, height);
   return canvas;
-}
-
-function canvasToWebP(canvas, quality) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('could not process this image')), 'image/webp', quality);
-  });
 }
 
 let cropperInstance = null;
@@ -1105,94 +876,7 @@ async function markAllNotifsRead() {
   } catch (err) { toast('Error: ' + err.message, 'error'); }
 }
 
-async function handleAvatarUpload(input) {
-  const file = input.files[0];
-  if (!file) return;
-  if (!isAllowedImageFile(file)) { toast('Please choose a JPG, PNG, or HEIC/HEIF image', 'error'); input.value = ''; return; }
-  if (file.size > AVATAR_MAX_INPUT_BYTES) { toast('File too large — max 30 MB', 'error'); input.value = ''; return; }
-  const url = URL.createObjectURL(file);
-  input.value = '';
-  openCropModal(url, 1, 'avatar', async (canvas) => {
-    URL.revokeObjectURL(url);
-    if (isUploading) return;
-    isUploading = true;
-    const statusEl = document.getElementById('uploadStatus');
-    statusEl.style.display = 'block';
-    statusEl.innerHTML = '<i class="fa-solid fa-arrow-up-from-bracket fa-fade"></i> Uploading…';
-    const ap = document.getElementById('avatarPreview');
-    let prevImg = ap.querySelector('img');
-    if (!prevImg) { prevImg = document.createElement('img'); ap.innerHTML = ''; ap.appendChild(prevImg); }
-    prevImg.src = canvas.toDataURL('image/webp', 0.85); prevImg.id = 'avatarImg';
-    try {
-      const blob = await canvasToWebPSized(canvas, 1024 * 1024);
-      const key = `${CFG.avatarFolder}/${CFG.username}_picture_${CFG.avatarSuffix}.webp`;
-      const fd = new FormData(); fd.append('file', blob, 'avatar.webp'); fd.append('type', 'profile'); fd.append('key', key);
-      const res = await fetch('https://img.photozonegraphy.com/', { method: 'POST', body: fd });
-      if (!res.ok) throw new Error(`upload failed (${res.status})`);
-      const result = await res.json();
-      if (!result.url) throw new Error('no URL returned');
-      const versioned = result.url + '?v=' + Date.now();
-
-      statusEl.innerHTML = '<i class="fa-solid fa-cloud-arrow-up fa-fade"></i> Saving…';
-      const saveRes = await fetch('update_avatar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ avatar_url: versioned })
-      });
-      const saveResult = await saveRes.json();
-      if (!saveResult.success) throw new Error(saveResult.error || 'Could not save photo');
-
-      document.getElementById('avatarUrl').value = versioned;
-      const img2 = document.getElementById('avatarImg');
-      if (img2) img2.src = versioned;
-      const heroImg = document.getElementById('heroAvatarImg');
-      if (heroImg && heroImg.tagName === 'IMG') heroImg.src = versioned;
-      toast('Profile photo updated', 'success');
-    } catch (err) { toast('Upload failed: ' + err.message, 'error'); }
-    finally { statusEl.style.display = 'none'; isUploading = false; }
-  });
-}
-
-async function saveProfile(e) {
-  e.preventDefault();
-  if (!validateMinimumPublicLink()) {
-    toast('At least one social link must stay public before saving.', 'error');
-    return;
-  }
-  const fd = new FormData(e.target);
-  fd.set('specialization_tags', JSON.stringify(selectedSpecs));
-  const newUser = fd.get('username');
-  const btn = e.target.querySelector('.btn-primary');
-  const orig = btn.innerHTML; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…'; btn.disabled = true;
-  try {
-    const res = await fetch('update_profile', { method: 'POST', body: fd });
-    const r = await res.json();
-    if (r.success) {
-      toast(r.message || 'Profile updated', 'success');
-      cDel('meta');
-      if (newUser !== CFG.username) window.location.href = `/profile/${encodeURIComponent(newUser)}`;
-      else setTimeout(() => location.reload(), 900);
-    } else { toast('Error: ' + r.error, 'error'); btn.innerHTML = orig; btn.disabled = false; }
-  } catch (err) { toast('Error: ' + err.message, 'error'); btn.innerHTML = orig; btn.disabled = false; }
-}
-
 (function fixNotifDropdown() { const dropdown = document.getElementById('notifDropdown'); if (dropdown && dropdown.parentElement !== document.body) { document.body.appendChild(dropdown); } })();
-
-function openPasswordModal() { document.getElementById('passwordModal').style.display = 'flex'; document.getElementById('passwordModal').classList.add('open'); document.body.style.overflow = 'hidden'; }
-function closePasswordModal(e) { const m = document.getElementById('passwordModal'); if (!e || e.target === m) { m.style.display = 'none'; m.classList.remove('open'); document.getElementById('passwordForm').reset(); document.body.style.overflow = ''; } }
-async function changePassword(e) {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const np = fd.get('new_password'), cp = fd.get('confirm_password');
-  if (np !== cp) { toast('Passwords do not match', 'error'); return; }
-  if (np.length < 6) { toast('Minimum 6 characters required', 'error'); return; }
-  try {
-    const res = await fetch('change_password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current_password: fd.get('current_password'), new_password: np }) });
-    const r = await res.json();
-    if (r.success) { toast('Password changed', 'success'); closePasswordModal(); }
-    else toast('Error: ' + r.error, 'error');
-  } catch (err) { toast('Error: ' + err.message, 'error'); }
-}
 
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(syncMeta, 1000);
@@ -1211,7 +895,7 @@ setInterval(() => { if (notifOpen && !document.hidden) loadNotifications(); }, 6
 window.addEventListener('click', e => { const dd = document.getElementById('notifDropdown'); const nb = e.target.closest('.icon-btn'); if (dd && notifOpen && !dd.contains(e.target) && (!nb || nb.getAttribute('title') !== 'Notifications')) { dd.style.display = 'none'; notifOpen = false; } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    closeLightbox(); closeDetailModal(); closeListModal(); closeEditModal(); closePasswordModal(); closeNotifNamesModal(); closeBannerModal(); closeProfileViewsModal(); closeSearchModal();
+    closeLightbox(); closeDetailModal(); closeListModal(); closeNotifNamesModal(); closeBannerModal(); closeProfileViewsModal(); closeSearchModal();
     if (notifOpen) { document.getElementById('notifDropdown').style.display = 'none'; notifOpen = false; }
   }
 });
