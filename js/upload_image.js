@@ -203,6 +203,9 @@ let r2ImageUrl = null;
 let r2FileKey = null;
 let r2ExactHash = null;
 let r2Phash = null;
+let r2ImageWidth = null;
+let r2ImageHeight = null;
+let r2ImageFileSizeBytes = null;
 let isUploadingToR2 = false;
 let hasUploadedToR2 = false;
 let pendingR2UploadPromise = null;
@@ -916,7 +919,12 @@ function renderQuotaBar() {
 // ============================================================
 // Compression
 // ============================================================
-function compressToWebP(file, targetBytes) {
+// dimensionsOut (optional): if the caller passes a plain object here,
+// compressToWebP populates it with { width, height } of the FINAL
+// compressed image (post-resize, matching exactly what gets uploaded)
+// before resolving. Existing call sites that don't pass this are
+// completely unaffected — the resolved value is still just the blob.
+function compressToWebP(file, targetBytes, dimensionsOut) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
@@ -927,6 +935,10 @@ function compressToWebP(file, targetBytes) {
         const ratio = Math.min(MAX_DIMENSION / w, MAX_DIMENSION / h);
         w = Math.round(w * ratio);
         h = Math.round(h * ratio);
+      }
+      if (dimensionsOut && typeof dimensionsOut === 'object') {
+        dimensionsOut.width = w;
+        dimensionsOut.height = h;
       }
       const canvas = document.createElement('canvas');
       canvas.width = w;
@@ -1209,7 +1221,7 @@ async function processFile(f) {
   originalFile = f;
   workingFile = f;
   hasUploadedToR2 = false;
-  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
+  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
   resetGensokiState();
   resetNsfwCheckState();
 
@@ -1242,7 +1254,7 @@ function removeFile() {
   clearDuplicateWarning();
   resetGensokiState();
   resetNsfwCheckState();
-  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null;
+  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
   hasUploadedToR2 = false;
 
   document.getElementById('preview').src = '';
@@ -1433,7 +1445,11 @@ async function maybeTriggerEarlyUpload() {
         catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
       }
 
-      const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes);
+      const imageDimensions = {};
+      const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes, imageDimensions);
+      r2ImageWidth = imageDimensions.width || null;
+      r2ImageHeight = imageDimensions.height || null;
+      r2ImageFileSizeBytes = blob.size || null;
 
       const dupResult = await checkForDuplicate(blob);
       let exactHash = null, phash = null;
@@ -1938,6 +1954,9 @@ async function upload() {
         strip_exif: shouldStripExif,
         exact_hash: r2ExactHash,
         phash: r2Phash,
+        image_width: r2ImageWidth,
+        image_height: r2ImageHeight,
+        image_file_size_bytes: r2ImageFileSizeBytes,
         monthly_theme_id: monthlyThemeId,
         nsfw_surety_percent: nsfwSuretyPercent,
         nsfw_verdict: nsfwVerdict,
