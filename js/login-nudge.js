@@ -42,14 +42,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  function getCsrfToken() {
-    // Reuse the CSRF token already embedded in the page's own login/signup
-    // form if present (keeps one token per session, matches security.php's
-    // model). Otherwise the modal fetches its own via status.php's session.
-    var existing = document.querySelector('input[name="csrf_token"]');
-    return existing ? existing.value : null;
-  }
-
   function injectStyles() {
     if (document.getElementById('pzg-nudge-styles')) return;
     var css = ''
@@ -134,9 +126,8 @@
     return overlay;
   }
 
-  function showModal() {
+  function showModal(csrfToken) {
     injectStyles();
-    var csrfToken = getCsrfToken();
     var overlay = buildModal(csrfToken);
     document.body.appendChild(overlay);
     requestAnimationFrame(function () { overlay.classList.add('pzg-show'); });
@@ -235,7 +226,7 @@
         .then(function (r) { return r.json(); })
         .then(function (data) {
           if (!data || data.loggedIn) return;
-          showModal();
+          showModal(data.csrfToken || null);
         })
         .catch(function () { /* fail silently — never break the page over this */ });
     }, CONFIG.delayMs);
