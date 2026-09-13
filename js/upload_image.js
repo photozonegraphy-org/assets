@@ -142,7 +142,7 @@ let selectedLocationName = null;
 // Live token balance (from get_token_status.php)
 let PZ_TOKENS = { balance: 0, cycleLimit: 0, used: 0, loaded: false };
 
-// ---- Early-upload state ----
+// ---- Upload state (built and uploaded only at Submit time now) ----
 let r2ImageUrl = null;
 let r2FileKey = null;
 let r2ExactHash = null;
@@ -150,9 +150,13 @@ let r2Phash = null;
 let r2ImageWidth = null;
 let r2ImageHeight = null;
 let r2ImageFileSizeBytes = null;
+let r2ThumbUrl = null;
+let r2ThumbFileKey = null;
+let r2ThumbWidth = null;
+let r2ThumbHeight = null;
+let r2ThumbFileSizeBytes = null;
 let isUploadingToR2 = false;
 let hasUploadedToR2 = false;
-let pendingR2UploadPromise = null;
 
 function slugify(str) {
   return str
@@ -1170,6 +1174,7 @@ async function processFile(f) {
   workingFile = f;
   hasUploadedToR2 = false;
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
+  r2ThumbUrl = null; r2ThumbFileKey = null; r2ThumbWidth = null; r2ThumbHeight = null; r2ThumbFileSizeBytes = null;
   resetGensokiState();
   resetNsfwCheckState();
 
@@ -1203,6 +1208,7 @@ function removeFile() {
   resetGensokiState();
   resetNsfwCheckState();
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
+  r2ThumbUrl = null; r2ThumbFileKey = null; r2ThumbWidth = null; r2ThumbHeight = null; r2ThumbFileSizeBytes = null;
   hasUploadedToR2 = false;
 
   document.getElementById('preview').src = '';
@@ -1340,6 +1346,36 @@ function showDuplicateWarning(result) {
 // One-time early upload trigger
 // ============================================================
 const WORKER_URL = 'https://img.photozonegraphy.com';
+const WATERMARK_LOGO_URL = 'https://img.photozonegraphy.com/assets/light_logo.png';
+
+// Thumb sizing: soft target with a hard ceiling. We PREFER 50KB (best
+// browsing performance), but a highly-detailed photo forced down to
+// 50KB can look visibly over-compressed — so quality is allowed to
+// float upward past 50KB, up to 300KB, if that's what keeps it looking
+// clean. 300KB is the only hard rule; everything else is best-effort.
+const THUMB_SOFT_TARGET_BYTES = 50 * 1024;
+const THUMB_HARD_CEILING_BYTES = 300 * 1024;
+const THUMB_QUALITY_FLOOR = 0.4; // don't drop below this quality just to hit the soft target...
+const THUMB_QUALITY_HARD_MIN = 0.25; // ...but WILL go this low if that's what the 300KB ceiling requires
+
+let watermarkLogoImg = null;
+let watermarkLogoLoadPromise = null;
+function loadWatermarkLogo() {
+  if (watermarkLogoLoadPromise) return watermarkLogoLoadPromise;
+  watermarkLogoLoadPromise = new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous'; // needed so canvas.toBlob() doesn't taint on a cross-origin logo
+    img.onload = () => { watermarkLogoImg = img; resolve(img); };
+    img.onerror = () => reject(new Error('Could not load watermark logo'));
+    img.src = WATERMARK_LOGO_URL;
+  });
+  return watermarkLogoLoadPromise;
+}
+// Kick off the logo load as soon as the page is ready, not at Submit
+// time — it's a small static asset the browser will have cached well
+// before the user finishes filling out the form, so this costs nothing
+// and removes a network round-trip from the critical Submit path.
+loadWatermarkLogo().catch(err => console.warn('[PZ] Watermark logo preload failed:', err));
 
 function updateUploadStatusIndicator() {
   const el = document.getElementById('uploadStatusIndicator');
@@ -1347,102 +1383,349 @@ function updateUploadStatusIndicator() {
   if (isUploadingToR2) {
     el.style.display = 'flex';
     el.className = 'upload-status-indicator show';
-    el.innerHTML = `<div class="compress-dot"></div><span>Uploading photo in the background…</span>`;
+    el.innerHTML = `<div class="compress-dot"></div><span id="uploadStatusText">Uploading photo…</span>`;
   } else if (hasUploadedToR2 && r2ImageUrl) {
     el.style.display = 'flex';
     el.className = 'upload-status-indicator show done';
-    el.innerHTML = `<span>✓</span><span>Photo uploaded — finish the details below</span>`;
+    el.innerHTML = `<span>✓</span><span>Photo uploaded</span>`;
   } else {
     el.style.display = 'none';
   }
 }
+function setUploadStatusText(msg) {
+  const el = document.getElementById('uploadStatusText');
+  if (el) el.textContent = msg;
+}
 
-async function maybeTriggerEarlyUpload() {
-  if (!workingFile) return;
-  if (document.getElementById('title').value.trim().length === 0) return;
-  if (hasUploadedToR2 || isUploadingToR2) return;
+/**
+ * Draws the PhotoZone Graphy logo watermark into the bottom-right
+ * corner of a canvas that already has the source image drawn on it.
+ * Sized relative to the canvas so it scales sensibly across very
+ * different photo resolutions instead of being a fixed pixel size.
+ */
+function drawWatermark(ctx, canvasWidth, canvasHeight, logoImg) {
+  if (!logoImg) return; // fail-open on the watermark itself — better to ship an unwatermarked
+  // full version than to block the whole upload over a logo load hiccup
+  const margin = Math.round(canvasWidth * 0.02);
+  const logoWidth = Math.round(canvasWidth * 0.14);
+  const logoHeight = Math.round(logoWidth * (logoImg.naturalHeight / logoImg.naturalWidth));
+  const x = canvasWidth - logoWidth - margin;
+  const y = canvasHeight - logoHeight - margin;
 
-  // Never start the real R2 upload while a CONFIRMED block is in
-  // effect — this is the fail-open gate (see the top-of-file comment
-  // on nsfwUploadAllowed): only a real server-confirmed block sets
-  // this false, so a check that's still running, errored, or hit a
-  // quota does NOT stop the upload — the photo still lands in the
-  // human moderation queue as normal.
-  if (!nsfwUploadAllowed) return;
+  ctx.save();
+  ctx.globalAlpha = 0.85;
+  ctx.drawImage(logoImg, x, y, logoWidth, logoHeight);
+  ctx.restore();
+}
 
+/**
+ * ============================================================
+ * WebP XMP metadata muxing — no external library.
+ *
+ * canvas.toBlob('image/webp') produces a WebP with zero metadata;
+ * there is no browser API to inject EXIF/XMP into canvas output
+ * directly. WebP stores metadata as RIFF chunks (an 'XMP ' chunk
+ * containing an XMP/RDF XML packet), which is a small, well-documented
+ * binary format — simple enough to splice in by hand rather than pull
+ * in a dependency for it.
+ *
+ * WebP (simple lossy) file layout:
+ *   'RIFF' <4-byte little-endian file size> 'WEBP' <chunks...>
+ * Each chunk: <4-byte FourCC> <4-byte little-endian chunk size> <data> [pad byte if size is odd]
+ *
+ * To add an 'XMP ' chunk to a plain VP8/VP8L WebP (no existing EXIF/XMP,
+ * which is what canvas output always is), we just insert a new chunk
+ * right after the existing single image chunk and rewrite the RIFF
+ * file-size header. This function assumes a single-chunk canvas-
+ * produced WebP, which is exactly what compressToWebP's canvas.toBlob
+ * always emits — it does NOT handle files that already contain
+ * chunks like ANIM/ALPH/ICCP, since a fresh canvas export never does.
+ */
+async function addXmpMetadataToWebP(blob, xmpXmlString) {
+  const buf = await blob.arrayBuffer();
+  const view = new DataView(buf);
+
+  // Sanity-check we're looking at a RIFF/WEBP container before touching bytes.
+  const riff = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
+  const webp = String.fromCharCode(view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11));
+  if (riff !== 'RIFF' || webp !== 'WEBP') {
+    console.warn('[PZ] Not a RIFF/WEBP file — skipping metadata embed');
+    return blob;
+  }
+
+  const xmpBytes = new TextEncoder().encode(xmpXmlString);
+  const xmpChunkSize = xmpBytes.length;
+  const xmpChunkPadded = xmpChunkSize % 2 === 0 ? xmpChunkSize : xmpChunkSize + 1;
+  const xmpChunkTotal = 8 + xmpChunkPadded; // 4 (FourCC) + 4 (size) + data(+pad)
+
+  // Original body is everything after the 12-byte RIFF/size/WEBP header.
+  const originalBody = buf.slice(12);
+  const newBuf = new ArrayBuffer(12 + originalBody.byteLength + xmpChunkTotal);
+  const newView = new DataView(newBuf);
+  const newBytes = new Uint8Array(newBuf);
+
+  // RIFF header
+  newBytes.set(new Uint8Array(buf.slice(0, 4)), 0); // 'RIFF'
+  const newFileSize = 4 /* 'WEBP' */ + originalBody.byteLength + xmpChunkTotal;
+  newView.setUint32(4, newFileSize, true); // little-endian, per RIFF spec
+  newBytes.set(new Uint8Array(buf.slice(8, 12)), 8); // 'WEBP'
+
+  // Original image chunk(s) unchanged, placed right after the header
+  newBytes.set(new Uint8Array(originalBody), 12);
+
+  // New XMP chunk appended after the existing chunk(s)
+  let offset = 12 + originalBody.byteLength;
+  newBytes.set(new TextEncoder().encode('XMP '), offset);
+  newView.setUint32(offset + 4, xmpChunkSize, true);
+  newBytes.set(xmpBytes, offset + 8);
+  // RIFF chunks must be even-length; pad with a single zero byte if odd.
+  if (xmpChunkPadded !== xmpChunkSize) newBytes[offset + 8 + xmpChunkSize] = 0;
+
+  return new Blob([newBuf], { type: 'image/webp' });
+}
+
+function buildPhotographerXmp(fullName, username) {
+  const year = new Date().getFullYear();
+  const copyright = `© PhotoZone Graphy ${year} — ${fullName}`;
+  const creator = `${fullName} (@${username})`;
+  // Minimal valid XMP/RDF packet — dc:creator and dc:rights are the
+  // standard Dublin Core fields most tools (Lightroom, exiftool,
+  // browsers' "inspect image" panels) read for attribution.
+  return `<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:dc="http://purl.org/dc/elements/1.1/">
+   <dc:creator><rdf:Seq><rdf:li>${escapeXml(creator)}</rdf:li></rdf:Seq></dc:creator>
+   <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(copyright)}</rdf:li></rdf:Alt></dc:rights>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+}
+function escapeXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Builds the FULL (watermarked + metadata) variant: draws the source
+ * image onto a canvas at up to MAX_DIMENSION, composites the logo into
+ * the bottom-right corner, compresses to WebP at PZ_QUOTA's target
+ * size (existing quota-tier logic, unchanged), then muxes in the XMP
+ * attribution block.
+ */
+async function buildFullVariant(sourceFile, targetBytes, fullName, username) {
+  await loadWatermarkLogo().catch(() => { }); // best-effort — buildWatermarkedCanvas handles a missing logo gracefully
+
+  const dimensionsOut = {};
+  const blob = await compressToWebPWithWatermark(sourceFile, targetBytes, dimensionsOut, watermarkLogoImg);
+  const withXmp = await addXmpMetadataToWebP(blob, buildPhotographerXmp(fullName, username));
+  return { blob: withXmp, width: dimensionsOut.width, height: dimensionsOut.height };
+}
+
+/**
+ * Builds the THUMB (gallery-browsing) variant: no watermark, no
+ * metadata. Soft 50KB target with a hard 300KB ceiling — see the
+ * constants above for the full reasoning. Tries a high starting
+ * quality and only steps down as far as actually needed.
+ */
+async function buildThumbVariant(sourceFile) {
+  const dimensionsOut = {};
+  const img = await loadImageFromFile(sourceFile);
+  const { canvas, ctx } = drawToCanvas(img, dimensionsOut);
+
+  let quality = 0.75;
+  let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+  if (!blob) throw new Error('Thumbnail encoding failed');
+
+  // Already at/under the soft target on the first try — ship it as-is,
+  // no need to degrade further just because we could.
+  if (blob.size <= THUMB_SOFT_TARGET_BYTES) {
+    return { blob, width: dimensionsOut.width, height: dimensionsOut.height };
+  }
+
+  // Step down toward the soft target, but don't cross the quality
+  // floor purely to chase 50KB — a busy/detailed photo forced that
+  // small would look visibly over-compressed.
+  let guard = 0;
+  while (blob.size > THUMB_SOFT_TARGET_BYTES && quality > THUMB_QUALITY_FLOOR && guard++ < 12) {
+    quality = Math.max(THUMB_QUALITY_FLOOR, quality - 0.06);
+    blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+  }
+
+  // Hit the quality floor but still over the HARD ceiling — the 300KB
+  // rule always wins, so keep lowering quality past the floor,
+  // down to a hard minimum, specifically to respect it.
+  guard = 0;
+  while (blob.size > THUMB_HARD_CEILING_BYTES && quality > THUMB_QUALITY_HARD_MIN && guard++ < 12) {
+    quality = Math.max(THUMB_QUALITY_HARD_MIN, quality - 0.05);
+    blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+  }
+
+  return { blob, width: dimensionsOut.width, height: dimensionsOut.height };
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(objectUrl); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
+    img.src = objectUrl;
+  });
+}
+
+function drawToCanvas(img, dimensionsOut) {
+  let { naturalWidth: w, naturalHeight: h } = img;
+  if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
+    const ratio = Math.min(MAX_DIMENSION / w, MAX_DIMENSION / h);
+    w = Math.round(w * ratio);
+    h = Math.round(h * ratio);
+  }
+  if (dimensionsOut) { dimensionsOut.width = w; dimensionsOut.height = h; }
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  return { canvas, ctx };
+}
+
+/**
+ * Same shape as the existing compressToWebP, but composites the
+ * watermark logo onto the canvas before the quality-reduction loop —
+ * kept as a distinct function (rather than an extra param on the
+ * original) so the plain compressToWebP used elsewhere is untouched.
+ */
+function compressToWebPWithWatermark(file, targetBytes, dimensionsOut, logoImg) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = async () => {
+      URL.revokeObjectURL(objectUrl);
+      const { canvas, ctx } = drawToCanvas(img, dimensionsOut);
+      drawWatermark(ctx, canvas.width, canvas.height, logoImg);
+
+      try {
+        let quality = 0.92;
+        const minQ = 0.5;
+        let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+        let guard = 0;
+        while (blob && blob.size > targetBytes && guard++ < 14 && quality > minQ) {
+          quality = Math.max(minQ, quality - 0.08);
+          blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
+        }
+        if (!blob) { reject(new Error('Image processing failed')); return; }
+        resolve(blob);
+      } catch (err) {
+        reject(err);
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
+    img.src = objectUrl;
+  });
+}
+
+/**
+ * Uploads a single blob to the Worker under the given key. Thrown
+ * errors propagate to the caller (upload()) — there is no retry here;
+ * a failed upload of EITHER variant means nothing gets saved.
+ */
+async function uploadBlobToWorker(blob, fileKey) {
+  const fd = new FormData();
+  fd.append('file', blob, fileKey.split('/').pop());
+  fd.append('type', 'gallery');
+  fd.append('key', fileKey);
+
+  const res = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = await res.text(); } catch (_) { }
+    throw new Error(`Worker ${res.status}: ${detail || res.statusText}`);
+  }
+  const data = await res.json();
+  if (!data.url) throw new Error('Worker returned no URL');
+  return data;
+}
+
+/**
+ * The full Submit-time pipeline: dup-check → build both variants →
+ * upload both. Runs ONCE per submission, called from upload() only —
+ * there is no early/background trigger anymore. Throws on any failure;
+ * upload() is responsible for catching and resetting the button.
+ */
+async function buildAndUploadBothVariants(sourceFile, title, firstCategory) {
   isUploadingToR2 = true;
   updateUploadStatusIndicator();
-  const fileToUpload = workingFile;
 
-  pendingR2UploadPromise = (async () => {
-    try {
-      const preflight = await fetch('check_can_upload').then(r => r.json()).catch(() => null);
-      if (preflight && preflight.success && preflight.can_upload === false) {
-        isUploadingToR2 = false;
-        updateUploadStatusIndicator();
-        openPaywallModal(preflight.reason);
-        return;
-      }
-
-      const stripExifToggle = document.getElementById('stripExifToggle');
-      const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
-
-      let sourceForCompression = fileToUpload;
-      if (shouldStripExif) {
-        try { sourceForCompression = await stripExifViaCanvas(fileToUpload); }
-        catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
-      }
-
-      const imageDimensions = {};
-      const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes, imageDimensions);
-      r2ImageWidth = imageDimensions.width || null;
-      r2ImageHeight = imageDimensions.height || null;
-      r2ImageFileSizeBytes = blob.size || null;
-
-      const dupResult = await checkForDuplicate(blob);
-      let exactHash = null, phash = null;
-      if (dupResult) {
-        exactHash = dupResult.exact_hash || null;
-        phash = dupResult.phash || null;
-        if (dupResult.is_exact_duplicate || dupResult.is_similar) {
-          duplicateCheckResult = dupResult;
-          showDuplicateWarning(dupResult);
-        }
-      }
-
-      const title = document.getElementById('title').value.trim();
-      const firstCategory = [...selectedCategories][0] || '';
-      const fileKey = buildFileKey(title, firstCategory);
-
-      const fd = new FormData();
-      fd.append('file', blob, fileKey.split('/').pop());
-      fd.append('type', 'gallery');
-      fd.append('key', fileKey);
-
-      const uploadRes = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
-      if (!uploadRes.ok) {
-        let detail = '';
-        try { detail = await uploadRes.text(); } catch (_) { }
-        throw new Error(`Worker ${uploadRes.status}: ${detail || uploadRes.statusText}`);
-      }
-      const uploadData = await uploadRes.json();
-      if (!uploadData.url) throw new Error('Worker returned no URL');
-
-      r2ImageUrl = uploadData.url;
-      r2FileKey = uploadData.key || fileKey;
-      r2ExactHash = exactHash;
-      r2Phash = phash;
-      hasUploadedToR2 = true;
-    } catch (err) {
-      console.warn('[PZ] Early upload failed:', err);
-      toast('error', 'Upload failed', 'Could not upload your photo — please check your connection and try again');
-    } finally {
-      isUploadingToR2 = false;
-      updateUploadStatusIndicator();
+  try {
+    const preflight = await fetch('check_can_upload').then(r => r.json()).catch(() => null);
+    if (preflight && preflight.success && preflight.can_upload === false) {
+      openPaywallModal(preflight.reason);
+      throw new Error('QUOTA_BLOCKED');
     }
-  })();
 
-  await pendingR2UploadPromise;
+    const stripExifToggle = document.getElementById('stripExifToggle');
+    const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
+    let sourceForCompression = sourceFile;
+    if (shouldStripExif) {
+      try { sourceForCompression = await stripExifViaCanvas(sourceFile); }
+      catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
+    }
+
+    // ---- Duplicate check — moved here from the old early-upload path.
+    // Non-blocking (warns, lets the user continue), same as before —
+    // just runs once, right before the real uploads, instead of during
+    // an early background upload.
+    setUploadStatusText('Checking for duplicates…');
+    const dupCheckBlob = await compressToWebP(sourceForCompression, 700 * 1024);
+    const dupResult = await checkForDuplicate(dupCheckBlob);
+    let exactHash = null, phash = null;
+    if (dupResult) {
+      exactHash = dupResult.exact_hash || null;
+      phash = dupResult.phash || null;
+      if (dupResult.is_exact_duplicate || dupResult.is_similar) {
+        duplicateCheckResult = dupResult;
+        showDuplicateWarning(dupResult);
+      }
+    }
+
+    // ---- Build both variants
+    setUploadStatusText('Preparing your photo…');
+    const fullResult = await buildFullVariant(sourceForCompression, PZ_QUOTA.compressTargetBytes, PZ_USER.fullName, PZ_USER.username);
+    const thumbResult = await buildThumbVariant(sourceForCompression);
+
+    // ---- Upload both. Full first, then thumb — if either fails,
+    // nothing gets saved (upload() checks r2ImageUrl/r2ThumbUrl below).
+    const fileKey = buildFileKey(title, firstCategory);
+    const thumbKey = fileKey.replace(/\.webp$/, '_thumb.webp');
+
+    setUploadStatusText('Uploading photo…');
+    const fullUpload = await uploadBlobToWorker(fullResult.blob, fileKey);
+
+    setUploadStatusText('Uploading gallery version…');
+    const thumbUpload = await uploadBlobToWorker(thumbResult.blob, thumbKey);
+
+    r2ImageUrl = fullUpload.url;
+    r2FileKey = fullUpload.key || fileKey;
+    r2ImageWidth = fullResult.width || null;
+    r2ImageHeight = fullResult.height || null;
+    r2ImageFileSizeBytes = fullResult.blob.size || null;
+
+    r2ThumbUrl = thumbUpload.url;
+    r2ThumbFileKey = thumbUpload.key || thumbKey;
+    r2ThumbWidth = thumbResult.width || null;
+    r2ThumbHeight = thumbResult.height || null;
+    r2ThumbFileSizeBytes = thumbResult.blob.size || null;
+
+    r2ExactHash = exactHash;
+    r2Phash = phash;
+    hasUploadedToR2 = true;
+  } finally {
+    isUploadingToR2 = false;
+    updateUploadStatusIndicator();
+  }
 }
 
 document.getElementById('title').addEventListener('input', function () {
@@ -1826,21 +2109,26 @@ async function upload() {
   const btn = document.getElementById('submitBtn');
   const btnInner = document.getElementById('btnInner');
   btn.disabled = true;
-  btnInner.innerHTML = '<div class="spinner"></div> Finalizing…';
-  setProgress(20, 'Finalizing your submission…');
+  btnInner.innerHTML = '<div class="spinner"></div> Uploading…';
+  setProgress(15, 'Preparing your photo…');
 
-  if (isUploadingToR2 && pendingR2UploadPromise) {
-    setProgress(35, 'Finishing photo upload…');
-    await pendingR2UploadPromise;
+  const firstCategory = [...selectedCategories][0] || '';
+  try {
+    await buildAndUploadBothVariants(workingFile, title, firstCategory);
+  } catch (err) {
+    if (err.message !== 'QUOTA_BLOCKED') {
+      console.error('[PZ upload] variant build/upload failed:', err);
+      toast('error', 'Upload failed', 'Could not upload your photo — please check your connection and try again');
+    }
+    resetBtn();
+    return;
   }
-  if (!r2ImageUrl) {
-    await maybeTriggerEarlyUpload();
-  }
-  if (!r2ImageUrl) {
+  if (!r2ImageUrl || !r2ThumbUrl) {
     toast('error', 'Upload incomplete', 'Your photo could not be uploaded — please try again');
     resetBtn();
     return;
   }
+  setProgress(60, 'Saving details…');
 
   const monthlyToggle = document.getElementById('monthlyEnterToggle');
   const enteringMonthly = !!(monthlyToggle && monthlyToggle.checked);
