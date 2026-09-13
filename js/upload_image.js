@@ -770,7 +770,7 @@ function selectLocation(loc) {
   fd.append('action', 'record');
   fd.append('location_id', loc.id);
   fd.append('csrf_token', document.getElementById('csrf_token').value);
-  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => {});
+  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => { });
 }
 
 function clearSelectedLocation() {
@@ -1422,7 +1422,7 @@ async function maybeTriggerEarlyUpload() {
       const uploadRes = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
       if (!uploadRes.ok) {
         let detail = '';
-        try { detail = await uploadRes.text(); } catch (_) {}
+        try { detail = await uploadRes.text(); } catch (_) { }
         throw new Error(`Worker ${uploadRes.status}: ${detail || uploadRes.statusText}`);
       }
       const uploadData = await uploadRes.json();
@@ -1452,7 +1452,6 @@ document.getElementById('title').addEventListener('input', function () {
   updateSteps(); updateSummary(); updateAltPreview();
   scheduleDraftSave();
   updateCropButtonVisibility();
-  maybeTriggerEarlyUpload();
 });
 
 document.getElementById('altText').addEventListener('input', function () {
@@ -1719,79 +1718,79 @@ function resetBtn() {
 let PZ_MONTHLY = { themes: [], monthLabel: '', monthKey: '', usedThisMonth: 0, limit: 3, loaded: false };
 
 function escapeHtml(s) {
-    const d = document.createElement('div');
-    d.textContent = s ?? '';
-    return d.innerHTML;
+  const d = document.createElement('div');
+  d.textContent = s ?? '';
+  return d.innerHTML;
 }
 
 async function fetchMonthlyThemes() {
-    const select = document.getElementById('monthlyThemeSelect');
-    try {
-        const res = await fetch('get_monthly_themes');
-        const data = await res.json();
-        if (!data.success) throw new Error('Could not load themes');
+  const select = document.getElementById('monthlyThemeSelect');
+  try {
+    const res = await fetch('get_monthly_themes');
+    const data = await res.json();
+    if (!data.success) throw new Error('Could not load themes');
 
-        PZ_MONTHLY.themes = data.themes || [];
-        PZ_MONTHLY.monthLabel = data.month_label || '';
-        PZ_MONTHLY.monthKey = data.month_key || '';
-        PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
-        PZ_MONTHLY.limit = data.monthly_limit || 3;
-        PZ_MONTHLY.loaded = true;
+    PZ_MONTHLY.themes = data.themes || [];
+    PZ_MONTHLY.monthLabel = data.month_label || '';
+    PZ_MONTHLY.monthKey = data.month_key || '';
+    PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
+    PZ_MONTHLY.limit = data.monthly_limit || 3;
+    PZ_MONTHLY.loaded = true;
 
-        const labelEl = document.getElementById('monthlyMonthLabel');
-        if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
-        renderMonthlyQuota();
-        renderMonthlyThemeOptions();
-    } catch (e) {
-        console.warn('Could not load monthly themes:', e);
-        if (select) {
-            select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
-            select.disabled = true;
-        }
+    const labelEl = document.getElementById('monthlyMonthLabel');
+    if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
+    renderMonthlyQuota();
+    renderMonthlyThemeOptions();
+  } catch (e) {
+    console.warn('Could not load monthly themes:', e);
+    if (select) {
+      select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
+      select.disabled = true;
     }
+  }
 }
 
 function renderMonthlyThemeOptions() {
-    const select = document.getElementById('monthlyThemeSelect');
-    if (!select) return;
-    if (!PZ_MONTHLY.themes.length) {
-        select.innerHTML = '<option value="">No themes open right now</option>';
-        select.disabled = true;
-        return;
-    }
-    const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
-    select.disabled = atLimit;
-    select.innerHTML = '<option value="">Select a theme…</option>' +
-        PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+  const select = document.getElementById('monthlyThemeSelect');
+  if (!select) return;
+  if (!PZ_MONTHLY.themes.length) {
+    select.innerHTML = '<option value="">No themes open right now</option>';
+    select.disabled = true;
+    return;
+  }
+  const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
+  select.disabled = atLimit;
+  select.innerHTML = '<option value="">Select a theme…</option>' +
+    PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
 }
 
 function renderMonthlyQuota() {
-    const el = document.getElementById('monthlyQuota');
-    if (!el) return;
-    const used = PZ_MONTHLY.usedThisMonth;
-    const limit = PZ_MONTHLY.limit;
-    const atLimit = used >= limit;
-    el.className = 'monthly-quota' + (atLimit ? ' full' : '');
-    el.innerHTML = atLimit
-        ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
-        : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
+  const el = document.getElementById('monthlyQuota');
+  if (!el) return;
+  const used = PZ_MONTHLY.usedThisMonth;
+  const limit = PZ_MONTHLY.limit;
+  const atLimit = used >= limit;
+  el.className = 'monthly-quota' + (atLimit ? ' full' : '');
+  el.innerHTML = atLimit
+    ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
+    : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
 }
 
 const monthlyToggleEl = document.getElementById('monthlyEnterToggle');
 if (monthlyToggleEl) {
-    monthlyToggleEl.addEventListener('change', function () {
-        const body = document.getElementById('monthlyBody');
-        const card = document.getElementById('cardMonthly');
-        if (this.checked) {
-            body.style.display = 'block';
-            card.classList.add('armed');
-            if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
-        } else {
-            body.style.display = 'none';
-            card.classList.remove('armed');
-            document.getElementById('monthlyThemeSelect').value = '';
-        }
-    });
+  monthlyToggleEl.addEventListener('change', function () {
+    const body = document.getElementById('monthlyBody');
+    const card = document.getElementById('cardMonthly');
+    if (this.checked) {
+      body.style.display = 'block';
+      card.classList.add('armed');
+      if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
+    } else {
+      body.style.display = 'none';
+      card.classList.remove('armed');
+      document.getElementById('monthlyThemeSelect').value = '';
+    }
+  });
 }
 
 fetchMonthlyThemes();
