@@ -91,7 +91,11 @@
       + '.pzg-nudge-links{display:flex;align-items:center;justify-content:center;gap:10px;font-size:.82rem;}'
       + '.pzg-nudge-links a{color:#5c574c;text-decoration:none;}'
       + '.pzg-nudge-links a:hover{color:#8a5c17;text-decoration:underline;}'
-      + '.pzg-nudge-links .pzg-dot{width:3px;height:3px;border-radius:50%;background:#c9c3b4;flex-shrink:0;}';
+      + '.pzg-nudge-links .pzg-dot{width:3px;height:3px;border-radius:50%;background:#c9c3b4;flex-shrink:0;}'
+      + '.pzg-oauth-row{display:flex;flex-direction:column;gap:9px;margin-top:2px;}'
+      + '.pzg-btn-oauth{display:flex;align-items:center;justify-content:center;gap:9px;'
+      + 'background:#fff;color:#3c3830;border:1px solid #ddd8cc;text-decoration:none;box-sizing:border-box;}'
+      + '.pzg-btn-oauth:hover{background:#f8f6f1;border-color:#c9c3b4;}';
     var style = document.createElement('style');
     style.id = 'pzg-nudge-styles';
     style.textContent = css;
@@ -116,6 +120,7 @@
   function buildModal(csrfToken) {
     var overlay = document.createElement('div');
     overlay.className = 'pzg-nudge-overlay';
+    var currentPath = encodeURIComponent(window.location.pathname + window.location.search);
     overlay.innerHTML = ''
       + '<div class="pzg-nudge-card" role="dialog" aria-modal="true" aria-labelledby="pzgNudgeTitle">'
       + '  <button type="button" class="pzg-nudge-close" id="pzgNudgeClose" aria-label="Close">'
@@ -124,6 +129,17 @@
       + '  <h3 id="pzgNudgeTitle">Sign in to PhotoZone Graphy</h3>'
       + '  <p class="pzg-sub">Keep your likes, entries, and profile in one place.</p>'
       + '  <div class="pzg-error" id="pzgNudgeError"></div>'
+      + '  <div class="pzg-oauth-row">'
+      + '    <a class="pzg-btn pzg-btn-oauth" href="/auth/oauth-google.php?redirect=' + currentPath + '">'
+      + '      <svg width="17" height="17" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.5 29.6 4.5 24 4.5 12.7 4.5 3.5 13.7 3.5 25S12.7 45.5 24 45.5 44.5 36.3 44.5 25c0-1.5-.2-3-.9-4.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.6 19 12.5 24 12.5c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.5 29.6 4.5 24 4.5c-7.7 0-14.4 4.3-17.7 10.2z"/><path fill="#4CAF50" d="M24 45.5c5.5 0 10.4-1.9 14.2-5.1l-6.6-5.4c-2 1.5-4.6 2.5-7.6 2.5-5.3 0-9.7-3.1-11.3-7.8l-6.6 5.1C9.5 41.1 16.2 45.5 24 45.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.8l6.6 5.4C41.6 36.2 44.5 31 44.5 25c0-1.5-.2-3-.9-4.5z"/></svg>'
+      + '      Continue with Google'
+      + '    </a>'
+      + '    <a class="pzg-btn pzg-btn-oauth" href="/auth/oauth-facebook.php?redirect=' + currentPath + '">'
+      + '      <svg width="17" height="17" viewBox="0 0 24 24"><path fill="#1877F2" d="M24 12.07C24 5.4 18.6 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.95.93-1.95 1.89v2.26h3.32l-.53 3.49h-2.79V24C19.61 23.1 24 18.1 24 12.07"/></svg>'
+      + '      Continue with Facebook'
+      + '    </a>'
+      + '  </div>'
+      + '  <div class="pzg-nudge-divider"><span>Or use your email</span></div>'
       + '  <form id="pzgNudgeForm" novalidate>'
       + '    <input type="hidden" name="csrf_token" value="' + (csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '') + '">'
       + '    <input type="text" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">'
