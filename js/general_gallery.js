@@ -1024,27 +1024,49 @@ async function submitEditRequest(event) {
 }
 
 var _reportCurrentImageId = null;
+var _reportIsGuest = false;
 
 function openReportModal(imageId, ownerId) {
-  if (!currentUserId) {
-    showToast('Please log in to report images');
-    setTimeout(function () { window.location.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search); }, 900);
-    return;
-  }
-  if (String(currentUserId) === String(ownerId)) {
+  if (currentUserId && String(currentUserId) === String(ownerId)) {
     showToast("You can't report your own image");
     return;
   }
   _reportCurrentImageId = imageId;
+  _reportIsGuest = !currentUserId;
+
   var idField = document.getElementById('report_image_id');
   var form = document.getElementById('reportForm');
-  var notesEl = document.getElementById('reportNotes');
+  var gate = document.getElementById('reportGate');
+  var guestFields = document.getElementById('reportGuestFields');
+  var tokenField = document.getElementById('reportTurnstileToken');
   if (idField) idField.value = imageId;
-  if (form) form.reset();
-  if (notesEl) notesEl.value = '';
+  if (form) { form.reset(); form.style.display = 'none'; }
+  if (tokenField) tokenField.value = '';
+  if (guestFields) guestFields.style.display = _reportIsGuest ? 'block' : 'none';
+
+  if (_reportIsGuest) {
+    if (gate) gate.style.display = 'block';
+    if (typeof turnstile !== 'undefined') {
+      var widget = document.getElementById('reportTurnstile');
+      if (widget) { widget.innerHTML = ''; turnstile.render(widget, { sitekey: '0x4AAAAAADg1dCf83RkzHevX', theme: 'light', callback: pzgReportTurnstileDone }); }
+    }
+  } else {
+    if (gate) gate.style.display = 'none';
+    if (form) form.style.display = 'block';
+  }
+
   var modalEl = document.getElementById('reportModal');
   if (modalEl) modalEl.classList.add('open');
   document.body.style.overflow = 'hidden';
+}
+
+function pzgReportTurnstileDone(token) {
+  var tokenField = document.getElementById('reportTurnstileToken');
+  var gate = document.getElementById('reportGate');
+  var form = document.getElementById('reportForm');
+  if (tokenField) tokenField.value = token;
+  if (gate) gate.style.display = 'none';
+  if (form) form.style.display = 'block';
 }
 
 function closeReportModal() {
@@ -1061,6 +1083,12 @@ function submitReport(event) {
     showToast('Please select a reason', 'err');
     return;
   }
+  if (_reportIsGuest) {
+    var nameEl = document.getElementById('reportGuestName');
+    var emailEl = document.getElementById('reportGuestEmail');
+    if (!nameEl || !nameEl.value.trim()) { showToast('Please enter your full name', 'err'); return; }
+    if (!emailEl || !emailEl.value.trim() || emailEl.value.indexOf('@') === -1) { showToast('Please enter a valid email', 'err'); return; }
+  }
 
   var btn = document.getElementById('reportSubmitBtn');
   if (!btn) return;
@@ -1073,7 +1101,14 @@ function submitReport(event) {
   fd.append('image_id', _reportCurrentImageId);
   fd.append('reason', reasonEl.value);
   fd.append('notes', notesEl ? notesEl.value : '');
-  fd.append('csrf_token', csrfToken);
+
+  if (_reportIsGuest) {
+    fd.append('guest_name', document.getElementById('reportGuestName').value);
+    fd.append('guest_email', document.getElementById('reportGuestEmail').value);
+    fd.append('cf-turnstile-response', document.getElementById('reportTurnstileToken').value);
+  } else {
+    fd.append('csrf_token', csrfToken);
+  }
 
   fetch(BASE_URL + '/report_image', { method: 'POST', body: fd })
     .then(function (res) { return res.json(); })
@@ -1081,8 +1116,10 @@ function submitReport(event) {
       btn.disabled = false;
       btn.innerHTML = originalHtml;
       if (data.success) {
-        showToast('Image reported. Thank you.', 'ok');
+        showToast('Report submitted. Thank you.', 'ok');
         closeReportModal();
+      } else if (data.error === 'turnstile_failed') {
+        showToast('Verification failed, please try again', 'err');
       } else {
         showToast('Could not submit report (' + (data.error || 'unknown') + ')', 'err');
       }
