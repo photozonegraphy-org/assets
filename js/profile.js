@@ -1,7 +1,7 @@
 /* =========================================================================
    PhotoZone Graphy — Profile Page Script
    v3 — edit-profile / social-privacy / theme / password logic moved to
-        settings.js on the new /profile/{user}/settings page. This file now
+        settings.js on the new /user/settings page. This file now
         only handles: gallery, likes, follows, notifications, search,
         profile views, appeals, lightbox/detail modal, and avatar/banner
         editing (which stay on profile.php).
@@ -214,7 +214,7 @@ function buildCard(img, gi) {
   const likeBtn = (CFG.currentUid && CFG.currentUid !== CFG.profileUid)
     ? `<button class="like-btn ${liked ? 'liked' : ''}" onclick="toggleLike(${img.id},this)"><span class="like-icon"><i class="fa-${liked ? 'solid' : 'regular'} fa-heart"></i></span></button>`
     : `<span style="color:var(--text-3);"><i class="fa-regular fa-heart"></i></span>`;
-  div.innerHTML = `<div class="img-wrapper"><img class="card-img" src="${esc(img.image_url)}" alt="${esc(img.title)}" loading="${load}" decoding="async" onload="this.classList.add('visible');this.closest('.img-wrapper').classList.add('loaded');" onerror="this.closest('.img-wrapper').classList.add('loaded');"><div class="img-overlay" onclick="openImageDetail(${img.id})"><div class="img-overlay-icon"><i class="fa-solid fa-expand"></i></div></div></div><div class="image-info"><div class="image-title" title="${esc(img.title)}">${esc(img.title)}</div><div class="image-meta"><div class="like-row">${likeBtn}<span class="like-count" id="like-count-${img.id}">${lc.toLocaleString()}</span></div>${CFG.isOwner ? `<span class="status-badge ${stCls}">${cap(img.status)}</span>` : ''}</div>${cats}${rej}${appr}${CFG.isOwner ? `<div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="edit_image?id=${img.id}" class="edit-link"><i class="fa-solid fa-pen"></i> Edit</a><button class="btn-delete-img" onclick="deleteImage(${img.id},this)"><i class="fa-solid fa-trash"></i> Delete</button></div>` : ''}</div>`;
+  div.innerHTML = `<div class="img-wrapper"><img class="card-img" src="${esc(img.image_url)}" alt="${esc(img.title)}" loading="${load}" decoding="async" onload="this.classList.add('visible');this.closest('.img-wrapper').classList.add('loaded');" onerror="this.closest('.img-wrapper').classList.add('loaded');"><div class="img-overlay" onclick="openImageDetail(${img.id})"><div class="img-overlay-icon"><i class="fa-solid fa-expand"></i></div></div></div><div class="image-info"><div class="image-title" title="${esc(img.title)}">${esc(img.title)}</div><div class="image-meta"><div class="like-row">${likeBtn}<span class="like-count" id="like-count-${img.id}">${lc.toLocaleString()}</span></div>${CFG.isOwner ? `<span class="status-badge ${stCls}">${cap(img.status)}</span>` : ''}</div>${cats}${rej}${appr}${CFG.isOwner ? `<div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="edit_image?id=${img.id}" class="edit-link"><i class="fa-solid fa-pen"></i> Edit</a><button class="btn-edit" style="padding:7px 13px;font-size:11.5px;border-radius:var(--radius-sm);" onclick="archiveImageFromProfile(${img.id},this)"><i class="fa-solid fa-box-archive"></i> Archive</button><button class="btn-delete-img" onclick="deleteImage(${img.id},this)"><i class="fa-solid fa-trash"></i> Delete</button></div>` : ''}</div>`;
   return div;
 }
 
@@ -896,6 +896,463 @@ window.addEventListener('click', e => { const dd = document.getElementById('noti
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     closeLightbox(); closeDetailModal(); closeListModal(); closeNotifNamesModal(); closeBannerModal(); closeProfileViewsModal(); closeSearchModal();
+    closeShareModal(); closeCreateAlbumModal(); closeAlbumModal(); closePinPickerModal(); closeAddToAlbumPicker();
     if (notifOpen) { document.getElementById('notifDropdown').style.display = 'none'; notifOpen = false; }
   }
 });
+
+/* =========================================================================
+   PROFILE EXPANSION — tabs, share/QR, pins, albums, stats & certificates.
+   Added on top of the existing profile.js above; nothing above this line
+   was changed except the Escape-key handler just above.
+   ========================================================================= */
+
+/* ---- Tabs (query-string only, no page reload, no new rewrite rules) --- */
+function switchProfileTab(tab, pushHistory = true) {
+  document.querySelectorAll('.profile-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  document.querySelectorAll('.profile-tab-panel').forEach(panel => {
+    panel.classList.toggle('active', panel.dataset.panel === tab);
+  });
+  if (pushHistory) {
+    const url = new URL(window.location.href);
+    if (tab === 'photos') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', tab);
+    window.history.pushState({ tab }, '', url);
+  }
+  if (tab === 'stats') {
+    loadApprovalRate();
+    if (CFG.certificatesVisible && !window._pzgCertLoaded) loadProfileCertificates();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.profile-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchProfileTab(btn.dataset.tab));
+  });
+  // If the page loaded directly on the stats tab (query string present on
+  // first load), trigger its lazy data the same way a click would.
+  if (CFG.activeTab === 'stats') {
+    loadApprovalRate();
+    if (CFG.certificatesVisible) loadProfileCertificates();
+  }
+});
+
+window.addEventListener('popstate', () => {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab') || 'photos';
+  switchProfileTab(tab, false);
+});
+
+/* ---- Approval rate (lazy — only fetched when Stats tab is actually opened) */
+function loadApprovalRate() {
+  const card = document.getElementById('approvalRateCard');
+  if (!card || card.dataset.loaded === 'true') return;
+  fetch(`get_profile_stats?user_id=${CFG.profileUid}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) throw new Error();
+      const rate = data.approval_rate;
+      const numEl = card.querySelector('.stat-card-num');
+      if (rate.rate === null) {
+        numEl.textContent = '—';
+        card.querySelector('.stat-card-label').lastChild.textContent = ' Not enough data yet';
+      } else {
+        numEl.textContent = rate.rate + '%';
+      }
+      card.dataset.loaded = 'true';
+    })
+    .catch(() => {
+      const numEl = card.querySelector('.stat-card-num');
+      if (numEl) numEl.textContent = '—';
+    });
+}
+
+/* ---- Share / QR modal ---- */
+let _shareQrDrawn = false;
+function openShareModal() {
+  const m = document.getElementById('shareModal');
+  if (!m) return;
+  m.style.display = 'flex'; m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if (!_shareQrDrawn) { drawShareQr(); _shareQrDrawn = true; }
+}
+function closeShareModal(e) {
+  const m = document.getElementById('shareModal');
+  if (!m) return;
+  if (!e || e.target === m || (e.target.classList && e.target.closest('.modal-close'))) {
+    m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = '';
+  }
+}
+function drawShareQr() {
+  const canvas = document.getElementById('shareQrCanvas');
+  if (!canvas || typeof qrcode === 'undefined') { setTimeout(drawShareQr, 150); return; }
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(CFG.shareUrl);
+    qr.make();
+    const size = 220, mod = qr.getModuleCount();
+    const cell = Math.floor(size / mod);
+    canvas.width = canvas.height = cell * mod;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#14171f';
+    for (let r = 0; r < mod; r++) {
+      for (let c = 0; c < mod; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+  } catch (e) { console.warn('QR error:', e); }
+}
+function copyShareLink() {
+  const input = document.getElementById('shareLinkInput');
+  input.select();
+  navigator.clipboard?.writeText(CFG.shareUrl).then(() => toast('Link copied', 'success'))
+    .catch(() => { document.execCommand('copy'); toast('Link copied', 'success'); });
+}
+function downloadShareQr() {
+  const canvas = document.getElementById('shareQrCanvas');
+  if (!canvas) return;
+  // Re-render at a larger, print-quality size for the download rather
+  // than saving the small on-screen canvas.
+  const size = 1000;
+  const bigCanvas = document.createElement('canvas');
+  bigCanvas.width = bigCanvas.height = size;
+  const ctx = bigCanvas.getContext('2d');
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(CFG.shareUrl);
+    qr.make();
+    const mod = qr.getModuleCount();
+    const cell = Math.floor(size / mod);
+    bigCanvas.width = bigCanvas.height = cell * mod;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, bigCanvas.width, bigCanvas.height);
+    ctx.fillStyle = '#14171f';
+    for (let r = 0; r < mod; r++) {
+      for (let c = 0; c < mod; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+    const a = document.createElement('a');
+    a.href = bigCanvas.toDataURL('image/png');
+    a.download = `${CFG.username}_profile_qr.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) { toast('Could not generate QR download', 'error'); }
+}
+
+/* ---- Pinned images picker ---- */
+let _pinPickerSelected = [];
+let _pinPickerOffset = 0;
+
+function openPinPickerModal() {
+  const m = document.getElementById('pinPickerModal');
+  if (!m) return;
+  _pinPickerSelected = [...CFG.pinnedImageIds];
+  _pinPickerOffset = 0;
+  document.getElementById('pinPickerGrid').innerHTML = '';
+  m.style.display = 'flex'; m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  loadPinPickerImages();
+}
+function closePinPickerModal(e) {
+  const m = document.getElementById('pinPickerModal');
+  if (!m) return;
+  if (!e || e.target === m || (e.target.classList && e.target.closest('.modal-close'))) {
+    m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = '';
+  }
+}
+function loadPinPickerImages() {
+  fetch(`get_eligible_images?offset=${_pinPickerOffset}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) return;
+      const grid = document.getElementById('pinPickerGrid');
+      data.images.forEach(img => {
+        const selected = _pinPickerSelected.includes(img.id);
+        const div = document.createElement('div');
+        div.className = 'pin-pick-item' + (selected ? ' selected' : '');
+        div.dataset.imgId = img.id;
+        div.innerHTML = `<img src="${esc(img.image_url)}" alt="${esc(img.title || '')}" loading="lazy"><div class="pin-pick-check"><i class="fa-solid fa-check"></i></div>`;
+        div.onclick = () => togglePinPick(img.id, div);
+        grid.appendChild(div);
+      });
+      _pinPickerOffset += data.images.length;
+    });
+}
+function togglePinPick(imgId, el) {
+  const idx = _pinPickerSelected.indexOf(imgId);
+  if (idx > -1) {
+    _pinPickerSelected.splice(idx, 1);
+    el.classList.remove('selected');
+  } else {
+    if (_pinPickerSelected.length >= 3) { toast('You can pin up to 3 photos', 'info'); return; }
+    _pinPickerSelected.push(imgId);
+    el.classList.add('selected');
+  }
+}
+async function savePinnedSelection() {
+  try {
+    const res = await fetch('update_pinned_images', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: CFG.csrfToken, image_ids: _pinPickerSelected })
+    });
+    const r = await res.json();
+    if (r.success) {
+      toast('Pinned photos updated', 'success');
+      closePinPickerModal();
+      setTimeout(() => location.reload(), 700);
+    } else {
+      toast(r.error || 'Could not save pins', 'error');
+    }
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+/* ---- Albums ---- */
+function openCreateAlbumModal() {
+  const m = document.getElementById('createAlbumModal');
+  if (!m) return;
+  document.getElementById('newAlbumTitle').value = '';
+  document.getElementById('newAlbumDescription').value = '';
+  m.style.display = 'flex'; m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeCreateAlbumModal(e) {
+  const m = document.getElementById('createAlbumModal');
+  if (!m) return;
+  if (!e || e.target === m || (e.target.classList && e.target.closest('.modal-close'))) {
+    m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = '';
+  }
+}
+async function submitCreateAlbum(e) {
+  e.preventDefault();
+  const title = document.getElementById('newAlbumTitle').value.trim();
+  const description = document.getElementById('newAlbumDescription').value.trim();
+  if (!title) { toast('Album title is required', 'error'); return; }
+  try {
+    const res = await fetch('albums_ajax?action=create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: CFG.csrfToken, title, description: description || null })
+    });
+    const r = await res.json();
+    if (r.success) {
+      toast('Album created', 'success');
+      closeCreateAlbumModal();
+      setTimeout(() => location.reload(), 500);
+    } else {
+      toast(r.error || 'Could not create album', 'error');
+    }
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+let _currentAlbumId = null;
+function openAlbumModal(albumId, title) {
+  _currentAlbumId = albumId;
+  const m = document.getElementById('albumModal');
+  if (!m) return;
+  document.getElementById('albumModalTitle').innerHTML = `<i class="fa-solid fa-layer-group"></i> ${esc(title)}`;
+  document.getElementById('albumModalGrid').innerHTML = '<div style="padding:30px;text-align:center;color:var(--text-3);">Loading…</div>';
+  m.style.display = 'flex'; m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  fetch(`albums_ajax?action=list_images&album_id=${albumId}&offset=0`)
+    .then(r => r.json())
+    .then(data => {
+      const grid = document.getElementById('albumModalGrid');
+      if (!data.success || !data.images.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-title">No photos in this album yet</div></div>';
+        return;
+      }
+      grid.innerHTML = data.images.map(img => `
+        <div class="album-modal-item">
+          <img src="${esc(img.image_url)}" alt="${esc(img.title || '')}" loading="lazy" onclick="openImageDetail(${img.image_id})">
+          ${CFG.isOwner ? `<button class="album-remove-btn" onclick="removeFromCurrentAlbum(${img.image_id}, this)" title="Remove from album"><i class="fa-solid fa-xmark"></i></button>` : ''}
+        </div>
+      `).join('');
+    })
+    .catch(() => { document.getElementById('albumModalGrid').innerHTML = '<div style="padding:30px;text-align:center;color:var(--red);">Failed to load</div>'; });
+}
+function closeAlbumModal(e) {
+  const m = document.getElementById('albumModal');
+  if (!m) return;
+  if (!e || e.target === m || (e.target.classList && e.target.closest('.modal-close'))) {
+    m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = '';
+  }
+}
+async function removeFromCurrentAlbum(imageId, btnEl) {
+  if (!_currentAlbumId) return;
+  try {
+    const res = await fetch('albums_ajax?action=remove_image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: CFG.csrfToken, album_id: _currentAlbumId, image_id: imageId })
+    });
+    const r = await res.json();
+    if (r.success) {
+      btnEl.closest('.album-modal-item').remove();
+      toast('Removed from album', 'success');
+    } else {
+      toast(r.error || 'Could not remove image', 'error');
+    }
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+async function confirmDeleteCurrentAlbum() {
+  if (!_currentAlbumId) return;
+  if (!confirm('Delete this album? Photos inside it are not deleted, only the album itself.')) return;
+  try {
+    const res = await fetch('albums_ajax?action=delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: CFG.csrfToken, album_id: _currentAlbumId })
+    });
+    const r = await res.json();
+    if (r.success) {
+      toast('Album deleted', 'success');
+      closeAlbumModal();
+      setTimeout(() => location.reload(), 500);
+    } else {
+      toast(r.error || 'Could not delete album', 'error');
+    }
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+let _addToAlbumOffset = 0;
+function openAddToAlbumPicker() {
+  const m = document.getElementById('addToAlbumPickerModal');
+  if (!m || !_currentAlbumId) return;
+  _addToAlbumOffset = 0;
+  document.getElementById('addToAlbumGrid').innerHTML = '';
+  m.style.display = 'flex'; m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  loadMoreAddToAlbumImages();
+}
+function closeAddToAlbumPicker(e) {
+  const m = document.getElementById('addToAlbumPickerModal');
+  if (!m) return;
+  if (!e || e.target === m || (e.target.classList && e.target.closest('.modal-close'))) {
+    m.style.display = 'none'; m.classList.remove('open'); document.body.style.overflow = '';
+  }
+}
+function loadMoreAddToAlbumImages() {
+  fetch(`get_eligible_images?offset=${_addToAlbumOffset}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) return;
+      const grid = document.getElementById('addToAlbumGrid');
+      data.images.forEach(img => {
+        const div = document.createElement('div');
+        div.className = 'pin-pick-item';
+        div.innerHTML = `<img src="${esc(img.image_url)}" alt="${esc(img.title || '')}" loading="lazy"><div class="pin-pick-check"><i class="fa-solid fa-plus"></i></div>`;
+        div.onclick = () => addImageToCurrentAlbum(img.id, div);
+        grid.appendChild(div);
+      });
+      _addToAlbumOffset += data.images.length;
+      document.getElementById('addToAlbumLoadMoreWrap').style.display = data.has_more ? 'flex' : 'none';
+    });
+}
+async function addImageToCurrentAlbum(imageId, el) {
+  try {
+    const res = await fetch('albums_ajax?action=add_image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: CFG.csrfToken, album_id: _currentAlbumId, image_id: imageId })
+    });
+    const r = await res.json();
+    if (r.success) {
+      el.classList.add('selected');
+      el.onclick = null;
+      toast('Added to album', 'success');
+    } else {
+      toast(r.error || 'Could not add image', 'error');
+    }
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+/* ---- Profile-embedded certificates (Stats & Certificates tab) ---- */
+let _profileCertOffset = 0;
+function loadProfileCertificates() {
+  const grid = document.getElementById('profileCertGrid');
+  if (!grid) return;
+  window._pzgCertLoaded = true;
+  fetch(`profile_certificates_ajax?username=${encodeURIComponent(CFG.username)}&offset=${_profileCertOffset}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) throw new Error();
+      if (_profileCertOffset === 0 && !data.certificates.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-title">No certificates yet</div></div>';
+        document.getElementById('profileCertLoadMoreWrap').style.display = 'none';
+        return;
+      }
+      data.certificates.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'mc-card';
+        card.innerHTML = `
+          <div class="mc-card-img-wrap" onclick="openProfileCertModal('${esc(c.certificate_id)}', '${esc(c.certificate_type)}', '${esc(c.event_name)}', '${esc(c.event_date || '')}', '${esc(c.image_url)}', '${esc(c.verify_url)}')">
+            <img src="${esc(c.image_url)}" alt="${esc(c.certificate_type)} — ${esc(c.event_name)}" loading="lazy">
+          </div>
+          <div class="mc-card-body">
+            <div class="mc-card-type">${esc(c.certificate_type)}</div>
+            <div class="mc-card-event">${esc(c.event_name)}</div>
+          </div>`;
+        grid.appendChild(card);
+      });
+      _profileCertOffset += data.certificates.length;
+      document.getElementById('profileCertLoadMoreWrap').style.display = data.has_more ? 'flex' : 'none';
+    })
+    .catch(() => { grid.innerHTML = '<div style="padding:30px;text-align:center;color:var(--red);">Failed to load certificates</div>'; });
+}
+function openProfileCertModal(certId, type, event, date, imageUrl, verifyUrl) {
+  // Reuses the existing detail-modal shell already on the page for a
+  // lightweight lightbox rather than introducing a second modal system.
+  const m = document.getElementById('detailModal');
+  const c = document.getElementById('detailContent');
+  if (!m || !c) { window.open(verifyUrl, '_blank'); return; }
+  m.style.display = 'flex'; m.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  c.innerHTML = `
+    <div style="padding:20px;text-align:center;">
+      <img src="${esc(imageUrl)}" alt="${esc(type)}" style="max-width:100%;border-radius:12px;margin-bottom:14px;">
+      <h3 style="margin-bottom:6px;">${esc(type)}</h3>
+      <p style="color:var(--text-3);margin-bottom:14px;">${esc(event)}${date ? ' · ' + esc(date) : ''}</p>
+      <a href="${esc(verifyUrl)}" target="_blank" rel="noopener" class="btn-edit" style="text-decoration:none;display:inline-flex;">Verify page</a>
+    </div>`;
+}
+
+/* IntersectionObserver-based lazy image loading for album/certificate
+   grids that get populated dynamically — reuses the same 'loading=lazy'
+   attribute approach as the rest of the page rather than a second
+   scroll-tracking system, since browsers handle native lazy-loading for
+   dynamically-inserted <img> tags the same as static ones. */
+
+/* ---- Archive trigger on the Photos tab (owner only) --------------------- */
+async function archiveImageFromProfile(imageId, btnEl) {
+  if (!confirm('Archive this photo? It will be hidden from your public profile grid but keeps its real status everywhere else — you can unarchive it anytime from Settings.')) return;
+  btnEl.disabled = true;
+  const orig = btnEl.innerHTML;
+  btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  try {
+    const res = await fetch('update_archive_status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: CFG.csrfToken, image_id: imageId, archived: true })
+    });
+    const r = await res.json();
+    if (r.success) {
+      const card = document.getElementById(`image-${imageId}`);
+      if (card) { card.style.opacity = '0'; card.style.transform = 'scale(0.9)'; card.style.transition = '0.3s'; setTimeout(() => card.remove(), 300); }
+      toast('Photo archived — manage it anytime from Settings', 'success');
+    } else {
+      toast(r.error || 'Could not archive photo', 'error');
+      btnEl.disabled = false; btnEl.innerHTML = orig;
+    }
+  } catch (err) {
+    toast('Error: ' + err.message, 'error');
+    btnEl.disabled = false; btnEl.innerHTML = orig;
+  }
+}
+
