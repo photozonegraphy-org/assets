@@ -66,10 +66,21 @@
                     activate(buttons[next].dataset.targetPlan);
                 });
             });
+            function activateLinkedPlan() {
+                const linkedPlan = window.location.hash === '#plan-pro-local' ? 'local'
+                    : window.location.hash === '#plan-pro-foreign' ? 'foreign' : null;
+                if (!linkedPlan) return false;
+                activate(linkedPlan);
+                const heading = document.getElementById(`plan-pro-${linkedPlan}`);
+                if (heading) heading.scrollIntoView({ block: 'start' });
+                return true;
+            }
             activate(wrap.dataset.activePlan || 'foreign');
             tabs.dataset.tabsReady = 'true';
             wrap.dataset.tabsReady = 'true';
             updateSpans();
+            activateLinkedPlan();
+            window.addEventListener('hashchange', activateLinkedPlan);
             mobile.addEventListener('change', updateSpans);
             window.addEventListener('beforeprint', () => wrap.querySelectorAll('.pt-group-row td').forEach(cell => cell.colSpan = 4));
             window.addEventListener('afterprint', updateSpans);
