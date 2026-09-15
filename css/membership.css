@@ -6,7 +6,7 @@
     --ink: #0a0a0a;
     --ink-2: #414144;
     --ink-3: #6b6b70;
-    --ink-4: #9494999;
+    --ink-4: #64646b;
     --accent: #5851ec;
     --accent-ink: #423bc9;
     --accent-tint: #5851ec0d;
@@ -934,7 +934,7 @@ img {
 }
 
 .reveal {
-    opacity: 0;
+    opacity: 1;
 }
 
 .reveal.vis {
@@ -1254,3 +1254,113 @@ img {
 .pt-trial-badge i {
     font-size: .62rem;
 }
+
+/* Membership refinements: retain the original visual system and class hooks. */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+.hero { padding-bottom: 24px; }
+.toggle-note { font-family: var(--font); max-width: 760px; align-items: flex-start; }
+.toggle-note i { margin-top: 4px; }
+.price-table { table-layout: fixed; }
+.price-table th, .price-table td { overflow-wrap: anywhere; }
+.price-table thead th { font-weight: 400; }
+.price-table .pt-compare-label { vertical-align: bottom; font-size: .88rem; font-weight: 600; }
+.price-table .pt-head-cell { padding: 24px 14px; }
+.price-table thead th:nth-child(3),
+.price-table tbody tr:not(.pt-group-row) td:nth-child(3) { background: #fafaff; }
+.price-table .pt-group-row td { background: var(--bg-sunk); color: var(--ink-2); }
+.price-table tbody tr:not(.pt-group-row):hover td { background: #f5f5fa; }
+.pt-group-row td { padding-block: 10px; }
+.pt-tagline { min-height: 3em; }
+.pt-cta, .ppt-btn, .pt-tab { min-height: 44px; }
+.pt-cta, .price-sub, .price-equiv, .price-save, .pt-trial-badge { white-space: normal; }
+.pt-cta { line-height: 1.35; }
+.pt-trial-badge { justify-content: center; }
+.price-num { font-variant-numeric: tabular-nums; font-size: clamp(1.8rem, 2.5vw, 2.1rem); }
+.price-tax-note { font-size: .72rem; }
+.pt-no { color: var(--ink-3); }
+.pt-price-toggle { max-width: 100%; }
+.plan-usage-notes { margin-top: 16px; color: var(--ink-3); font-size: .79rem; line-height: 1.65; }
+.plan-usage-notes p + p { margin-top: 7px; }
+.plan-usage-notes strong { color: var(--ink-2); font-weight: 600; }
+.plan-usage-notes a, .notice-box a { text-decoration: underline; }
+.faq-q { width: 100%; text-align: left; font-family: inherit; background: transparent; border: 0; line-height: 1.5; }
+.faq-a { max-height: none; transition: none; }
+.faq-item.open .faq-a { max-height: none; }
+.faq-a[hidden] { display: none; }
+.faq-list:not([data-faq-ready]) .faq-a[hidden] { display: block; padding-bottom: 16px; }
+.reveal.vis { animation: none; }
+.test-author > div:not(.test-av) { min-width: 0; }
+.test-author { flex-wrap: wrap; }
+.test-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.intl-card, .disclaimer, .modal-inner { overflow-wrap: anywhere; }
+
+@media (min-width: 861px) and (max-width: 1080px) {
+    .price-table th, .price-table td { padding-inline: 12px; }
+    .price-table .pt-head-cell { padding-inline: 10px; }
+    .ppt-btn { padding-inline: 7px; }
+}
+@media (max-width: 860px) {
+    .pt-tabs { position: sticky; top: 12px; z-index: 5; background: var(--bg); box-shadow: 0 3px 12px #00000008; }
+    .price-table-wrap { overflow: hidden; }
+    .price-table { table-layout: auto; }
+    .price-table thead, .price-table thead tr { display: block; width: 100%; }
+    .price-table thead th:first-child { display: none; }
+    .price-table-wrap[data-active-plan="free"] thead th:nth-child(2),
+    .price-table-wrap[data-active-plan="local"] thead th:nth-child(3),
+    .price-table-wrap[data-active-plan="foreign"] thead th:nth-child(4) {
+        display: block;
+        width: 100%;
+        padding: 24px 20px;
+    }
+    .price-table tbody { display: table; width: 100%; table-layout: fixed; }
+    .price-table tbody td:first-child { width: 46%; }
+    .price-table tbody td:not(:first-child) { width: 54%; }
+    .price-table tbody .pt-group-row td:first-child { width: 100%; }
+    .price-table .pt-tagline { min-height: 0; margin-bottom: 10px; }
+    .price-num { font-size: 2.3rem; }
+    .pt-price-toggle { display: flex; width: min(280px, 100%); margin-inline: auto; }
+    .ppt-btn { flex: 1; }
+    .pt-cta { max-width: 320px; }
+    .price-table tbody td { vertical-align: middle; }
+    /* If JavaScript is unavailable, every plan remains readable by scrolling. */
+    .pt-tabs:not([data-tabs-ready]) { display: none; }
+    .price-table-wrap:not([data-tabs-ready]) { overflow-x: auto; }
+    .price-table-wrap:not([data-tabs-ready]) .price-table { min-width: 800px; table-layout: fixed; }
+    .price-table-wrap:not([data-tabs-ready]) thead { display: table-header-group; }
+    .price-table-wrap:not([data-tabs-ready]) thead tr { display: table-row; }
+    .price-table-wrap:not([data-tabs-ready]) tbody { display: table-row-group; }
+    .price-table-wrap:not([data-tabs-ready]) .price-table th,
+    .price-table-wrap:not([data-tabs-ready]) .price-table td { display: table-cell; width: 25%; }
+}
+@media (max-width: 400px) {
+    .page { width: calc(100% - 24px); }
+    .pt-tab { font-size: .74rem; padding-inline: 3px; }
+    .price-table td { padding: 11px 10px; }
+    .pt-feat-name, .pt-val { font-size: .8rem; }
+    .intl-card, .disclaimer { padding: 18px; }
+}
+@media print {
+    .pt-tabs, .pt-price-toggle, .pt-cta { display: none; }
+    .price-table-wrap { overflow: visible; }
+    .price-table { min-width: 0; table-layout: fixed; }
+    .price-table thead { display: table-header-group; }
+    .price-table thead tr { display: table-row; }
+    .price-table tbody { display: table-row-group; }
+    .price-table-wrap .price-table th, .price-table-wrap .price-table td { display: table-cell !important; width: 25% !important; }
+    .price-table th, .price-table td { position: static !important; padding: 8px; }
+    .price-yearly, .price-yearly-foreign, .price-monthly, .price-monthly-foreign { display: block !important; }
+    .faq-a[hidden] { display: block; }
+}
+
+.pt-trial-badge { display: flex; width: fit-content; max-width: 100%; margin-inline: auto; }
+.price-tax-note { min-height: 3em; }
