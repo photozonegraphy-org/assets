@@ -1131,3 +1131,149 @@ h1, h2, h3 {
 .toast.info {
     background: rgba(47, 111, 237, .95);
 }
+
+/* =========================================================================
+   PROFILE EXPANSION additions — badges picker, certificate drag-order,
+   archive management.
+   ========================================================================= */
+
+.badge-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+}
+
+.badge-picker-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 14px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-2);
+    transition: all var(--transition);
+    text-align: left;
+}
+
+.badge-picker-item i {
+    color: var(--text-3);
+    font-size: 13px;
+}
+
+.badge-picker-item:hover {
+    border-color: var(--border-2);
+}
+
+.badge-picker-item.active {
+    border-color: var(--gold);
+    background: var(--gold-soft);
+    color: var(--text);
+}
+
+.badge-picker-item.active i {
+    color: var(--gold);
+}
+
+/* ---- Certificate drag-order list ---------------------------------------- */
+.cert-order-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cert-order-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: grab;
+    transition: box-shadow var(--transition), opacity var(--transition);
+}
+
+.cert-order-item.dragging {
+    opacity: 0.4;
+}
+
+.cert-order-item:hover {
+    box-shadow: var(--shadow-sm);
+}
+
+.cert-order-handle {
+    color: var(--text-3);
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.cert-order-item img {
+    width: 48px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: 6px;
+    flex-shrink: 0;
+    background: var(--surface-2);
+}
+
+.cert-order-info {
+    min-width: 0;
+}
+
+.cert-order-type {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-3);
+    font-weight: 700;
+}
+
+.cert-order-event {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- Archive grid --------------------------------------------------------- */
+.archive-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+}
+
+.archive-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.archive-item img {
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    display: block;
+}
+
+.archive-item-info {
+    padding: 10px 12px;
+}
+
+.archive-item-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
