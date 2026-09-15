@@ -84,8 +84,10 @@ let exifDetectedAny = false;
 let duplicateCheckResult = null;
 
 // ---- Content-safety (NSFW pre-check) state ----
-// Runs the instant a file is selected/dropped — BEFORE title, BEFORE
-// the early R2 upload. Reset on every new file selection/removal.
+// Runs at SUBMIT time now (moved from file-select time) — see
+// buildAndUploadImage() below, called from upload(). Reset on every
+// new file selection/removal so a leftover result from a previously
+// selected photo can never be mistaken for a check on the current one.
 //
 // TWO SEPARATE GATES, deliberately not one flag — collapsing them
 // into a single "passed" boolean was the actual bug that let a
@@ -142,7 +144,7 @@ let selectedLocationName = null;
 // Live token balance (from get_token_status.php)
 let PZ_TOKENS = { balance: 0, cycleLimit: 0, used: 0, loaded: false };
 
-// ---- Upload state (built and uploaded only at Submit time now) ----
+// ---- Upload state (built and uploaded only at Submit time) ----
 let r2ImageUrl = null;
 let r2FileKey = null;
 let r2ExactHash = null;
@@ -150,11 +152,6 @@ let r2Phash = null;
 let r2ImageWidth = null;
 let r2ImageHeight = null;
 let r2ImageFileSizeBytes = null;
-let r2ThumbUrl = null;
-let r2ThumbFileKey = null;
-let r2ThumbWidth = null;
-let r2ThumbHeight = null;
-let r2ThumbFileSizeBytes = null;
 let isUploadingToR2 = false;
 let hasUploadedToR2 = false;
 
@@ -206,6 +203,11 @@ function updateAltPreview() {
 
 // ============================================================
 // Content-safety pre-check (GenSoki Varo) — hidden unless it blocks.
+// Now runs at SUBMIT time (called from buildAndUploadImage(), which
+// is called from upload()) rather than at file-select time — this
+// avoids spending a safety check on every photo a user merely tries
+// on before deciding to actually submit, and keeps the number of
+// network calls fired per file-select down to just EXIF reading.
 // ============================================================
 function setNsfwCheckStatus(msg, mode) {
   // mode: 'checking' | 'passed' | null (hide both)
@@ -241,11 +243,10 @@ function closeNsfwBlockModal() {
 }
 
 /**
- * Runs the instant a file is selected/dropped (called from
- * processFile(), before title exists). Sends a small compressed
- * preview of the image — not the full-resolution original — to keep
- * this cheap and fast; the check only needs enough resolution to spot
- * NSFW content, not full quality.
+ * Runs at Submit time (called from buildAndUploadImage()). Sends a
+ * small compressed preview of the image — not the full-resolution
+ * original — to keep this cheap and fast; the check only needs enough
+ * resolution to spot NSFW content, not full quality.
  *
  * Sets the two gates independently on every possible outcome — see
  * the top-of-file comment on nsfwUploadAllowed/nsfwAiAllowed for why
@@ -259,7 +260,7 @@ async function runContentSafetyCheck(file) {
   nsfwAiAllowed = false;      // fail-closed default until explicitly confirmed
   nsfwSuretyPercent = null;
   nsfwVerdict = null;
-  setNsfwCheckStatus('Running initial safety check…', 'checking');
+  setNsfwCheckStatus('Running safety check…', 'checking');
   updateGensokiAvailability();
 
   try {
@@ -466,14 +467,23 @@ function initGensokiSettingsUI() {
  * button unless nsfwAiAllowed is explicitly true — which itself is
  * only ever set true by runContentSafetyCheck() on a server-confirmed
  * pass (see the top-of-file comment on nsfwAiAllowed for the full
- * reasoning). Every other state — no file yet, check in progress,
- * check failed, check blocked — disables the button with a reason
- * shown in its own status line, so there is no ambiguity about why
- * it's greyed out and no code path where clicking it could fire.
+ * reasoning). Every other state — no file yet, check not yet run,
+ * check in progress, check failed, check blocked — disables the
+ * button with a reason shown in its own status line, so there is no
+ * ambiguity about why it's greyed out and no code path where clicking
+ * it could fire.
  *
- * Called after every state transition that could affect this: file
- * select, file remove, and every branch inside
- * runContentSafetyCheck().
+ * Since the safety check now runs at Submit time rather than at
+ * file-select time, GenSoki's generate button is disabled for the
+ * ENTIRE time between selecting a photo and clicking Submit — there
+ * is no window where nsfwAiAllowed is true before a real upload is in
+ * flight. This is intentional: GenSoki analyzes workingFile directly
+ * (not the uploaded copy), so gating it on the same safety check that
+ * gates the upload keeps both consistent, at the cost of GenSoki only
+ * being usable after Submit has already kicked off the pipeline once
+ * (i.e., practically speaking, GenSoki is generated for use in a
+ * SUBSEQUENT submission/edit, not this one) — see updateGensokiAvailability
+ * call sites in buildAndUploadImage() for exactly when this flips open.
  */
 function updateGensokiAvailability() {
   const btn = document.getElementById('gensokiGenerateBtn');
@@ -483,11 +493,11 @@ function updateGensokiAvailability() {
   if (!workingFile) {
     reason = null; // no file yet — button exists but nothing to say; generateGensokiContent()'s own guard handles this
   } else if (nsfwCheckInProgress) {
-    reason = 'Running the initial safety check first…';
+    reason = 'Running the safety check first…';
   } else if (!nsfwAiAllowed) {
     reason = nsfwVerdict === 'blocked'
       ? 'AI tools are unavailable for this photo.'
-      : 'AI tools are unavailable until the safety check completes.';
+      : 'AI tools become available once the safety check runs at Submit.';
   }
 
   const shouldDisable = !!workingFile && !nsfwAiAllowed;
@@ -512,11 +522,12 @@ async function generateGensokiContent() {
   // programmatically, and this function is the actual last line of
   // defense before an image would be sent to Gemini/OpenAI/etc. Only
   // an explicit, server-confirmed pass sets nsfwAiAllowed true; every
-  // other state (still checking, failed, blocked) refuses here.
+  // other state (not yet checked, still checking, failed, blocked)
+  // refuses here.
   if (!nsfwAiAllowed) {
     toast('error', 'AI unavailable', nsfwCheckInProgress
-      ? 'Still running the initial safety check on your photo — try again in a moment.'
-      : 'AI tools are unavailable for this photo.');
+      ? 'Still running the safety check on your photo — try again in a moment.'
+      : 'AI tools are unavailable for this photo until the safety check has run.');
     return;
   }
 
@@ -774,7 +785,7 @@ function selectLocation(loc) {
   fd.append('action', 'record');
   fd.append('location_id', loc.id);
   fd.append('csrf_token', document.getElementById('csrf_token').value);
-  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => { });
+  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => {});
 }
 
 function clearSelectedLocation() {
@@ -1174,7 +1185,6 @@ async function processFile(f) {
   workingFile = f;
   hasUploadedToR2 = false;
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
-  r2ThumbUrl = null; r2ThumbFileKey = null; r2ThumbWidth = null; r2ThumbHeight = null; r2ThumbFileSizeBytes = null;
   resetGensokiState();
   resetNsfwCheckState();
 
@@ -1189,13 +1199,10 @@ async function processFile(f) {
   textEl.textContent = 'Photo ready';
   document.getElementById('fileMeta').textContent = f.name;
 
-  // ---- Hidden content-safety check runs FIRST, before EXIF read or
-  // anything else — right when the file is selected/dropped, before
-  // the title exists. Fires and forgets from here; upload() and
-  // generateGensokiContent() each check their own gate
-  // (nsfwUploadAllowed / nsfwAiAllowed) before allowing anything. ----
+  // Content-safety check no longer runs here — it now runs at Submit
+  // time (see buildAndUploadImage()), so selecting/trying a photo
+  // never spends a Sightengine call by itself.
   updateGensokiAvailability();
-  runContentSafetyCheck(f);
 
   await readExifData(f);
   updateSteps();
@@ -1208,7 +1215,6 @@ function removeFile() {
   resetGensokiState();
   resetNsfwCheckState();
   r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
-  r2ThumbUrl = null; r2ThumbFileKey = null; r2ThumbWidth = null; r2ThumbHeight = null; r2ThumbFileSizeBytes = null;
   hasUploadedToR2 = false;
 
   document.getElementById('preview').src = '';
@@ -1343,39 +1349,9 @@ function showDuplicateWarning(result) {
 }
 
 // ============================================================
-// One-time early upload trigger
+// Submit-time upload pipeline
 // ============================================================
 const WORKER_URL = 'https://img.photozonegraphy.com';
-const WATERMARK_LOGO_URL = 'https://img.photozonegraphy.com/assets/light_logo.png';
-
-// Thumb sizing: soft target with a hard ceiling. We PREFER 50KB (best
-// browsing performance), but a highly-detailed photo forced down to
-// 50KB can look visibly over-compressed — so quality is allowed to
-// float upward past 50KB, up to 300KB, if that's what keeps it looking
-// clean. 300KB is the only hard rule; everything else is best-effort.
-const THUMB_SOFT_TARGET_BYTES = 50 * 1024;
-const THUMB_HARD_CEILING_BYTES = 300 * 1024;
-const THUMB_QUALITY_FLOOR = 0.4; // don't drop below this quality just to hit the soft target...
-const THUMB_QUALITY_HARD_MIN = 0.25; // ...but WILL go this low if that's what the 300KB ceiling requires
-
-let watermarkLogoImg = null;
-let watermarkLogoLoadPromise = null;
-function loadWatermarkLogo() {
-  if (watermarkLogoLoadPromise) return watermarkLogoLoadPromise;
-  watermarkLogoLoadPromise = new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous'; // needed so canvas.toBlob() doesn't taint on a cross-origin logo
-    img.onload = () => { watermarkLogoImg = img; resolve(img); };
-    img.onerror = () => reject(new Error('Could not load watermark logo'));
-    img.src = WATERMARK_LOGO_URL;
-  });
-  return watermarkLogoLoadPromise;
-}
-// Kick off the logo load as soon as the page is ready, not at Submit
-// time — it's a small static asset the browser will have cached well
-// before the user finishes filling out the form, so this costs nothing
-// and removes a network round-trip from the critical Submit path.
-loadWatermarkLogo().catch(err => console.warn('[PZ] Watermark logo preload failed:', err));
 
 function updateUploadStatusIndicator() {
   const el = document.getElementById('uploadStatusIndicator');
@@ -1397,241 +1373,6 @@ function setUploadStatusText(msg) {
   if (el) el.textContent = msg;
 }
 
-/**
- * Draws the PhotoZone Graphy logo watermark into the bottom-right
- * corner of a canvas that already has the source image drawn on it.
- * Sized relative to the canvas so it scales sensibly across very
- * different photo resolutions instead of being a fixed pixel size.
- */
-function drawWatermark(ctx, canvasWidth, canvasHeight, logoImg) {
-  if (!logoImg) return; // fail-open on the watermark itself — better to ship an unwatermarked
-  // full version than to block the whole upload over a logo load hiccup
-  const margin = Math.round(canvasWidth * 0.02);
-  const logoWidth = Math.round(canvasWidth * 0.14);
-  const logoHeight = Math.round(logoWidth * (logoImg.naturalHeight / logoImg.naturalWidth));
-  const x = canvasWidth - logoWidth - margin;
-  const y = canvasHeight - logoHeight - margin;
-
-  ctx.save();
-  ctx.globalAlpha = 0.85;
-  ctx.drawImage(logoImg, x, y, logoWidth, logoHeight);
-  ctx.restore();
-}
-
-/**
- * ============================================================
- * WebP XMP metadata muxing — no external library.
- *
- * canvas.toBlob('image/webp') produces a WebP with zero metadata;
- * there is no browser API to inject EXIF/XMP into canvas output
- * directly. WebP stores metadata as RIFF chunks (an 'XMP ' chunk
- * containing an XMP/RDF XML packet), which is a small, well-documented
- * binary format — simple enough to splice in by hand rather than pull
- * in a dependency for it.
- *
- * WebP (simple lossy) file layout:
- *   'RIFF' <4-byte little-endian file size> 'WEBP' <chunks...>
- * Each chunk: <4-byte FourCC> <4-byte little-endian chunk size> <data> [pad byte if size is odd]
- *
- * To add an 'XMP ' chunk to a plain VP8/VP8L WebP (no existing EXIF/XMP,
- * which is what canvas output always is), we just insert a new chunk
- * right after the existing single image chunk and rewrite the RIFF
- * file-size header. This function assumes a single-chunk canvas-
- * produced WebP, which is exactly what compressToWebP's canvas.toBlob
- * always emits — it does NOT handle files that already contain
- * chunks like ANIM/ALPH/ICCP, since a fresh canvas export never does.
- */
-async function addXmpMetadataToWebP(blob, xmpXmlString) {
-  const buf = await blob.arrayBuffer();
-  const view = new DataView(buf);
-
-  // Sanity-check we're looking at a RIFF/WEBP container before touching bytes.
-  const riff = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3));
-  const webp = String.fromCharCode(view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11));
-  if (riff !== 'RIFF' || webp !== 'WEBP') {
-    console.warn('[PZ] Not a RIFF/WEBP file — skipping metadata embed');
-    return blob;
-  }
-
-  const xmpBytes = new TextEncoder().encode(xmpXmlString);
-  const xmpChunkSize = xmpBytes.length;
-  const xmpChunkPadded = xmpChunkSize % 2 === 0 ? xmpChunkSize : xmpChunkSize + 1;
-  const xmpChunkTotal = 8 + xmpChunkPadded; // 4 (FourCC) + 4 (size) + data(+pad)
-
-  // Original body is everything after the 12-byte RIFF/size/WEBP header.
-  const originalBody = buf.slice(12);
-  const newBuf = new ArrayBuffer(12 + originalBody.byteLength + xmpChunkTotal);
-  const newView = new DataView(newBuf);
-  const newBytes = new Uint8Array(newBuf);
-
-  // RIFF header
-  newBytes.set(new Uint8Array(buf.slice(0, 4)), 0); // 'RIFF'
-  const newFileSize = 4 /* 'WEBP' */ + originalBody.byteLength + xmpChunkTotal;
-  newView.setUint32(4, newFileSize, true); // little-endian, per RIFF spec
-  newBytes.set(new Uint8Array(buf.slice(8, 12)), 8); // 'WEBP'
-
-  // Original image chunk(s) unchanged, placed right after the header
-  newBytes.set(new Uint8Array(originalBody), 12);
-
-  // New XMP chunk appended after the existing chunk(s)
-  let offset = 12 + originalBody.byteLength;
-  newBytes.set(new TextEncoder().encode('XMP '), offset);
-  newView.setUint32(offset + 4, xmpChunkSize, true);
-  newBytes.set(xmpBytes, offset + 8);
-  // RIFF chunks must be even-length; pad with a single zero byte if odd.
-  if (xmpChunkPadded !== xmpChunkSize) newBytes[offset + 8 + xmpChunkSize] = 0;
-
-  return new Blob([newBuf], { type: 'image/webp' });
-}
-
-function buildPhotographerXmp(fullName, username) {
-  const year = new Date().getFullYear();
-  const copyright = `© PhotoZone Graphy ${year} — ${fullName}`;
-  const creator = `${fullName} (@${username})`;
-  // Minimal valid XMP/RDF packet — dc:creator and dc:rights are the
-  // standard Dublin Core fields most tools (Lightroom, exiftool,
-  // browsers' "inspect image" panels) read for attribution.
-  return `<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/">
- <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-  <rdf:Description rdf:about=""
-    xmlns:dc="http://purl.org/dc/elements/1.1/">
-   <dc:creator><rdf:Seq><rdf:li>${escapeXml(creator)}</rdf:li></rdf:Seq></dc:creator>
-   <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(copyright)}</rdf:li></rdf:Alt></dc:rights>
-  </rdf:Description>
- </rdf:RDF>
-</x:xmpmeta>
-<?xpacket end="w"?>`;
-}
-function escapeXml(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-/**
- * Builds the FULL (watermarked + metadata) variant: draws the source
- * image onto a canvas at up to MAX_DIMENSION, composites the logo into
- * the bottom-right corner, compresses to WebP at PZ_QUOTA's target
- * size (existing quota-tier logic, unchanged), then muxes in the XMP
- * attribution block.
- */
-async function buildFullVariant(sourceFile, targetBytes, fullName, username) {
-  await loadWatermarkLogo().catch(() => { }); // best-effort — buildWatermarkedCanvas handles a missing logo gracefully
-
-  const dimensionsOut = {};
-  const blob = await compressToWebPWithWatermark(sourceFile, targetBytes, dimensionsOut, watermarkLogoImg);
-  const withXmp = await addXmpMetadataToWebP(blob, buildPhotographerXmp(fullName, username));
-  return { blob: withXmp, width: dimensionsOut.width, height: dimensionsOut.height };
-}
-
-/**
- * Builds the THUMB (gallery-browsing) variant: no watermark, no
- * metadata. Soft 50KB target with a hard 300KB ceiling — see the
- * constants above for the full reasoning. Tries a high starting
- * quality and only steps down as far as actually needed.
- */
-async function buildThumbVariant(sourceFile) {
-  const dimensionsOut = {};
-  const img = await loadImageFromFile(sourceFile);
-  const { canvas, ctx } = drawToCanvas(img, dimensionsOut);
-
-  let quality = 0.75;
-  let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-  if (!blob) throw new Error('Thumbnail encoding failed');
-
-  // Already at/under the soft target on the first try — ship it as-is,
-  // no need to degrade further just because we could.
-  if (blob.size <= THUMB_SOFT_TARGET_BYTES) {
-    return { blob, width: dimensionsOut.width, height: dimensionsOut.height };
-  }
-
-  // Step down toward the soft target, but don't cross the quality
-  // floor purely to chase 50KB — a busy/detailed photo forced that
-  // small would look visibly over-compressed.
-  let guard = 0;
-  while (blob.size > THUMB_SOFT_TARGET_BYTES && quality > THUMB_QUALITY_FLOOR && guard++ < 12) {
-    quality = Math.max(THUMB_QUALITY_FLOOR, quality - 0.06);
-    blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-  }
-
-  // Hit the quality floor but still over the HARD ceiling — the 300KB
-  // rule always wins, so keep lowering quality past the floor,
-  // down to a hard minimum, specifically to respect it.
-  guard = 0;
-  while (blob.size > THUMB_HARD_CEILING_BYTES && quality > THUMB_QUALITY_HARD_MIN && guard++ < 12) {
-    quality = Math.max(THUMB_QUALITY_HARD_MIN, quality - 0.05);
-    blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-  }
-
-  return { blob, width: dimensionsOut.width, height: dimensionsOut.height };
-}
-
-function loadImageFromFile(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => { URL.revokeObjectURL(objectUrl); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
-    img.src = objectUrl;
-  });
-}
-
-function drawToCanvas(img, dimensionsOut) {
-  let { naturalWidth: w, naturalHeight: h } = img;
-  if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
-    const ratio = Math.min(MAX_DIMENSION / w, MAX_DIMENSION / h);
-    w = Math.round(w * ratio);
-    h = Math.round(h * ratio);
-  }
-  if (dimensionsOut) { dimensionsOut.width = w; dimensionsOut.height = h; }
-  const canvas = document.createElement('canvas');
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
-  return { canvas, ctx };
-}
-
-/**
- * Same shape as the existing compressToWebP, but composites the
- * watermark logo onto the canvas before the quality-reduction loop —
- * kept as a distinct function (rather than an extra param on the
- * original) so the plain compressToWebP used elsewhere is untouched.
- */
-function compressToWebPWithWatermark(file, targetBytes, dimensionsOut, logoImg) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = async () => {
-      URL.revokeObjectURL(objectUrl);
-      const { canvas, ctx } = drawToCanvas(img, dimensionsOut);
-      drawWatermark(ctx, canvas.width, canvas.height, logoImg);
-
-      try {
-        let quality = 0.92;
-        const minQ = 0.5;
-        let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-        let guard = 0;
-        while (blob && blob.size > targetBytes && guard++ < 14 && quality > minQ) {
-          quality = Math.max(minQ, quality - 0.08);
-          blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-        }
-        if (!blob) { reject(new Error('Image processing failed')); return; }
-        resolve(blob);
-      } catch (err) {
-        reject(err);
-      }
-    };
-    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
-    img.src = objectUrl;
-  });
-}
-
-/**
- * Uploads a single blob to the Worker under the given key. Thrown
- * errors propagate to the caller (upload()) — there is no retry here;
- * a failed upload of EITHER variant means nothing gets saved.
- */
 async function uploadBlobToWorker(blob, fileKey) {
   const fd = new FormData();
   fd.append('file', blob, fileKey.split('/').pop());
@@ -1641,7 +1382,7 @@ async function uploadBlobToWorker(blob, fileKey) {
   const res = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
   if (!res.ok) {
     let detail = '';
-    try { detail = await res.text(); } catch (_) { }
+    try { detail = await res.text(); } catch (_) {}
     throw new Error(`Worker ${res.status}: ${detail || res.statusText}`);
   }
   const data = await res.json();
@@ -1650,12 +1391,25 @@ async function uploadBlobToWorker(blob, fileKey) {
 }
 
 /**
- * The full Submit-time pipeline: dup-check → build both variants →
- * upload both. Runs ONCE per submission, called from upload() only —
- * there is no early/background trigger anymore. Throws on any failure;
- * upload() is responsible for catching and resetting the button.
+ * The full Submit-time pipeline: safety check -> duplicate check ->
+ * ONE plain compressed upload. No watermark, no XMP metadata, no
+ * thumbnail generation happen here — those all happen later,
+ * server-side, when an admin processes this specific image in the
+ * Visuals queue (admin_generate_visuals.php), which is the point
+ * where the image is already known to be approved and worth spending
+ * that processing cost on. Keeping this path to a single upload also
+ * minimizes the number of back-to-back fetch() calls fired per
+ * submission.
+ *
+ * Runs ONCE per submission, called from upload() only — there is no
+ * early/background trigger. Throws on any failure; upload() is
+ * responsible for catching and resetting the button. The thrown
+ * Error's message is used as a control-flow signal for a couple of
+ * known cases (QUOTA_BLOCKED, NSFW_BLOCKED) where a modal has already
+ * been shown and upload() should stay quiet rather than also toast a
+ * generic failure message.
  */
-async function buildAndUploadBothVariants(sourceFile, title, firstCategory) {
+async function buildAndUploadImage(sourceFile, title, firstCategory) {
   isUploadingToR2 = true;
   updateUploadStatusIndicator();
 
@@ -1674,10 +1428,18 @@ async function buildAndUploadBothVariants(sourceFile, title, firstCategory) {
       catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
     }
 
-    // ---- Duplicate check — moved here from the old early-upload path.
-    // Non-blocking (warns, lets the user continue), same as before —
-    // just runs once, right before the real uploads, instead of during
-    // an early background upload.
+    // ---- Content-safety (Varo) check — runs here now, once, right
+    // before the real upload. A confirmed block re-shows the modal
+    // (via runContentSafetyCheck's own openNsfwBlockModal call) and
+    // stops the whole submission. ----
+    setUploadStatusText('Running safety check…');
+    await runContentSafetyCheck(sourceForCompression);
+    if (!nsfwUploadAllowed) {
+      throw new Error('NSFW_BLOCKED');
+    }
+
+    // ---- Duplicate check — non-blocking (warns, lets the user
+    // continue). ----
     setUploadStatusText('Checking for duplicates…');
     const dupCheckBlob = await compressToWebP(sourceForCompression, 700 * 1024);
     const dupResult = await checkForDuplicate(dupCheckBlob);
@@ -1691,34 +1453,19 @@ async function buildAndUploadBothVariants(sourceFile, title, firstCategory) {
       }
     }
 
-    // ---- Build both variants
-    setUploadStatusText('Preparing your photo…');
-    const fullResult = await buildFullVariant(sourceForCompression, PZ_QUOTA.compressTargetBytes, PZ_USER.fullName, PZ_USER.username);
-    const thumbResult = await buildThumbVariant(sourceForCompression);
-
-    // ---- Upload both. Full first, then thumb — if either fails,
-    // nothing gets saved (upload() checks r2ImageUrl/r2ThumbUrl below).
-    const fileKey = buildFileKey(title, firstCategory);
-    const thumbKey = fileKey.replace(/\.webp$/, '_thumb.webp');
-
+    // ---- Single plain compressed upload ----
     setUploadStatusText('Uploading photo…');
-    const fullUpload = await uploadBlobToWorker(fullResult.blob, fileKey);
+    const imageDimensions = {};
+    const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes, imageDimensions);
 
-    setUploadStatusText('Uploading gallery version…');
-    const thumbUpload = await uploadBlobToWorker(thumbResult.blob, thumbKey);
+    const fileKey = buildFileKey(title, firstCategory);
+    const uploadData = await uploadBlobToWorker(blob, fileKey);
 
-    r2ImageUrl = fullUpload.url;
-    r2FileKey = fullUpload.key || fileKey;
-    r2ImageWidth = fullResult.width || null;
-    r2ImageHeight = fullResult.height || null;
-    r2ImageFileSizeBytes = fullResult.blob.size || null;
-
-    r2ThumbUrl = thumbUpload.url;
-    r2ThumbFileKey = thumbUpload.key || thumbKey;
-    r2ThumbWidth = thumbResult.width || null;
-    r2ThumbHeight = thumbResult.height || null;
-    r2ThumbFileSizeBytes = thumbResult.blob.size || null;
-
+    r2ImageUrl = uploadData.url;
+    r2FileKey = uploadData.key || fileKey;
+    r2ImageWidth = imageDimensions.width || null;
+    r2ImageHeight = imageDimensions.height || null;
+    r2ImageFileSizeBytes = blob.size || null;
     r2ExactHash = exactHash;
     r2Phash = phash;
     hasUploadedToR2 = true;
@@ -2001,79 +1748,79 @@ function resetBtn() {
 let PZ_MONTHLY = { themes: [], monthLabel: '', monthKey: '', usedThisMonth: 0, limit: 3, loaded: false };
 
 function escapeHtml(s) {
-  const d = document.createElement('div');
-  d.textContent = s ?? '';
-  return d.innerHTML;
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML;
 }
 
 async function fetchMonthlyThemes() {
-  const select = document.getElementById('monthlyThemeSelect');
-  try {
-    const res = await fetch('get_monthly_themes');
-    const data = await res.json();
-    if (!data.success) throw new Error('Could not load themes');
+    const select = document.getElementById('monthlyThemeSelect');
+    try {
+        const res = await fetch('get_monthly_themes');
+        const data = await res.json();
+        if (!data.success) throw new Error('Could not load themes');
 
-    PZ_MONTHLY.themes = data.themes || [];
-    PZ_MONTHLY.monthLabel = data.month_label || '';
-    PZ_MONTHLY.monthKey = data.month_key || '';
-    PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
-    PZ_MONTHLY.limit = data.monthly_limit || 3;
-    PZ_MONTHLY.loaded = true;
+        PZ_MONTHLY.themes = data.themes || [];
+        PZ_MONTHLY.monthLabel = data.month_label || '';
+        PZ_MONTHLY.monthKey = data.month_key || '';
+        PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
+        PZ_MONTHLY.limit = data.monthly_limit || 3;
+        PZ_MONTHLY.loaded = true;
 
-    const labelEl = document.getElementById('monthlyMonthLabel');
-    if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
-    renderMonthlyQuota();
-    renderMonthlyThemeOptions();
-  } catch (e) {
-    console.warn('Could not load monthly themes:', e);
-    if (select) {
-      select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
-      select.disabled = true;
+        const labelEl = document.getElementById('monthlyMonthLabel');
+        if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
+        renderMonthlyQuota();
+        renderMonthlyThemeOptions();
+    } catch (e) {
+        console.warn('Could not load monthly themes:', e);
+        if (select) {
+            select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
+            select.disabled = true;
+        }
     }
-  }
 }
 
 function renderMonthlyThemeOptions() {
-  const select = document.getElementById('monthlyThemeSelect');
-  if (!select) return;
-  if (!PZ_MONTHLY.themes.length) {
-    select.innerHTML = '<option value="">No themes open right now</option>';
-    select.disabled = true;
-    return;
-  }
-  const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
-  select.disabled = atLimit;
-  select.innerHTML = '<option value="">Select a theme…</option>' +
-    PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+    const select = document.getElementById('monthlyThemeSelect');
+    if (!select) return;
+    if (!PZ_MONTHLY.themes.length) {
+        select.innerHTML = '<option value="">No themes open right now</option>';
+        select.disabled = true;
+        return;
+    }
+    const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
+    select.disabled = atLimit;
+    select.innerHTML = '<option value="">Select a theme…</option>' +
+        PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
 }
 
 function renderMonthlyQuota() {
-  const el = document.getElementById('monthlyQuota');
-  if (!el) return;
-  const used = PZ_MONTHLY.usedThisMonth;
-  const limit = PZ_MONTHLY.limit;
-  const atLimit = used >= limit;
-  el.className = 'monthly-quota' + (atLimit ? ' full' : '');
-  el.innerHTML = atLimit
-    ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
-    : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
+    const el = document.getElementById('monthlyQuota');
+    if (!el) return;
+    const used = PZ_MONTHLY.usedThisMonth;
+    const limit = PZ_MONTHLY.limit;
+    const atLimit = used >= limit;
+    el.className = 'monthly-quota' + (atLimit ? ' full' : '');
+    el.innerHTML = atLimit
+        ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
+        : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
 }
 
 const monthlyToggleEl = document.getElementById('monthlyEnterToggle');
 if (monthlyToggleEl) {
-  monthlyToggleEl.addEventListener('change', function () {
-    const body = document.getElementById('monthlyBody');
-    const card = document.getElementById('cardMonthly');
-    if (this.checked) {
-      body.style.display = 'block';
-      card.classList.add('armed');
-      if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
-    } else {
-      body.style.display = 'none';
-      card.classList.remove('armed');
-      document.getElementById('monthlyThemeSelect').value = '';
-    }
-  });
+    monthlyToggleEl.addEventListener('change', function () {
+        const body = document.getElementById('monthlyBody');
+        const card = document.getElementById('cardMonthly');
+        if (this.checked) {
+            body.style.display = 'block';
+            card.classList.add('armed');
+            if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
+        } else {
+            body.style.display = 'none';
+            card.classList.remove('armed');
+            document.getElementById('monthlyThemeSelect').value = '';
+        }
+    });
 }
 
 fetchMonthlyThemes();
@@ -2082,23 +1829,6 @@ fetchMonthlyThemes();
 async function upload() {
   if (!workingFile) {
     toast('error', 'No image selected', 'Please choose a photo to upload'); return;
-  }
-
-  // ---- Content-safety gate — belt-and-suspenders on top of the
-  // modal already blocking the user. If the check is still running,
-  // wait briefly rather than let a race slip a photo through before
-  // its result is known. If it's already a CONFIRMED block, refuse
-  // outright and re-show the modal (covers a user who dismissed it
-  // and clicked Submit anyway via some other path). A check that
-  // merely failed/errored does NOT block here — fail-open applies to
-  // the upload path, same as the R2 trigger above. ----
-  if (nsfwCheckInProgress) {
-    toast('error', 'One moment', 'Still running the initial safety check on your photo…');
-    return;
-  }
-  if (!nsfwUploadAllowed) {
-    openNsfwBlockModal();
-    return;
   }
 
   const title = document.getElementById('title').value.trim();
@@ -2114,16 +1844,18 @@ async function upload() {
 
   const firstCategory = [...selectedCategories][0] || '';
   try {
-    await buildAndUploadBothVariants(workingFile, title, firstCategory);
+    await buildAndUploadImage(workingFile, title, firstCategory);
   } catch (err) {
-    if (err.message !== 'QUOTA_BLOCKED') {
-      console.error('[PZ upload] variant build/upload failed:', err);
+    if (err.message === 'NSFW_BLOCKED') {
+      // Modal already shown by runContentSafetyCheck(); just reset the button.
+    } else if (err.message !== 'QUOTA_BLOCKED') {
+      console.error('[PZ upload] upload failed:', err);
       toast('error', 'Upload failed', 'Could not upload your photo — please check your connection and try again');
     }
     resetBtn();
     return;
   }
-  if (!r2ImageUrl || !r2ThumbUrl) {
+  if (!r2ImageUrl) {
     toast('error', 'Upload incomplete', 'Your photo could not be uploaded — please try again');
     resetBtn();
     return;
