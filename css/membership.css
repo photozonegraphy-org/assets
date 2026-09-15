@@ -1364,3 +1364,8 @@ img {
 
 .pt-trial-badge { display: flex; width: fit-content; max-width: 100%; margin-inline: auto; }
 .price-tax-note { min-height: 3em; }
+
+.pt-product-link { display:flex; justify-content:space-between; align-items:center; gap:12px; color:var(--ink); text-transform:none; letter-spacing:0; font-size:.88rem; }
+.pt-product-link span { color:var(--accent-ink); font-size:.75rem; font-weight:500; text-align:right; }
+.pt-product-link:hover { text-decoration:underline; }
+.pt-head-cell { scroll-margin-top: 88px; }
