@@ -48,12 +48,16 @@ function switchSection(section, updateUrl = true) {
   }
   if (section === 'tags') filterSpecTags('');
   if (section === 'basic') updateBioCounter();
+  if (section === 'archive' && !window._pzgArchiveLoaded) loadMoreArchivedImages();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.settings-nav-item').forEach(btn => {
     btn.addEventListener('click', () => switchSection(btn.dataset.section));
   });
+  if (CFG.activeSection === 'archive') loadMoreArchivedImages();
+  updateBadgeSelectionCount();
+  initCertOrderDragDrop();
 
   selectedSpecs = JSON.parse(document.getElementById('specsInput')?.value || '[]');
   updateBioCounter();
@@ -414,3 +418,185 @@ async function changePassword(e) {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeCropModal();
 });
+
+/* =========================================================================
+   PROFILE EXPANSION — badge selection, privacy toggles, certificate
+   drag-order, archive management.
+   ========================================================================= */
+
+/* ---- Badge display picker (max 5, pooled across tracks) --------------- */
+const MAX_DISPLAY_BADGES = 5;
+
+function toggleBadgeDisplay(el) {
+  const active = document.querySelectorAll('.badge-picker-item.active');
+  if (!el.classList.contains('active') && active.length >= MAX_DISPLAY_BADGES) {
+    toast(`You can display up to ${MAX_DISPLAY_BADGES} badges`, 'info');
+    return;
+  }
+  el.classList.toggle('active');
+  updateBadgeSelectionCount();
+}
+
+function updateBadgeSelectionCount() {
+  const el = document.getElementById('badgeSelectionCount');
+  if (!el) return;
+  const count = document.querySelectorAll('.badge-picker-item.active').length;
+  el.textContent = `${count} / ${MAX_DISPLAY_BADGES} selected`;
+}
+
+async function saveBadgeDisplay() {
+  const tracks = Array.from(document.querySelectorAll('.badge-picker-item.active')).map(el => el.dataset.track);
+  try {
+    const res = await fetch('/update_badge_display', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', tracks })
+    });
+    const r = await res.json();
+    if (r.success) toast('Badge selection saved', 'success');
+    else toast(r.error || 'Could not save', 'error');
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+/* ---- Privacy & display toggles (each saves immediately) --------------- */
+async function saveSettingToggle(key, value) {
+  try {
+    const res = await fetch('/update_profile_settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', [key]: value ? 1 : 0 })
+    });
+    const r = await res.json();
+    if (!r.success) toast('Could not save that setting', 'error');
+  } catch (err) {
+    toast('Error: ' + err.message, 'error');
+  }
+}
+
+async function saveCityName() {
+  const city = document.getElementById('settingsCityInput')?.value.trim() || '';
+  try {
+    const res = await fetch('/update_profile_settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', city })
+    });
+    const r = await res.json();
+    if (r.success) toast('City saved', 'success');
+    else toast(r.error || 'Could not save city', 'error');
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+/* ---- Certificate drag-to-reorder --------------------------------------- */
+let _certDragEl = null;
+
+function initCertOrderDragDrop() {
+  const list = document.getElementById('certOrderList');
+  if (!list) return;
+
+  list.querySelectorAll('.cert-order-item').forEach(item => {
+    item.addEventListener('dragstart', () => {
+      _certDragEl = item;
+      item.classList.add('dragging');
+    });
+    item.addEventListener('dragend', () => {
+      item.classList.remove('dragging');
+      _certDragEl = null;
+    });
+  });
+
+  list.addEventListener('dragover', e => {
+    e.preventDefault();
+    const afterEl = getCertDragAfterElement(list, e.clientY);
+    if (!_certDragEl) return;
+    if (afterEl == null) {
+      list.appendChild(_certDragEl);
+    } else {
+      list.insertBefore(_certDragEl, afterEl);
+    }
+  });
+}
+
+function getCertDragAfterElement(container, y) {
+  const items = [...container.querySelectorAll('.cert-order-item:not(.dragging)')];
+  return items.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset, element: child };
+    }
+    return closest;
+  }, { offset: Number.NEGATIVE_INFINITY }).element;
+}
+
+async function saveCertificateOrder() {
+  const list = document.getElementById('certOrderList');
+  if (!list) return;
+  const certificate_ids = Array.from(list.querySelectorAll('.cert-order-item')).map(el => el.dataset.certId);
+  try {
+    const res = await fetch('/update_certificate_order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', certificate_ids })
+    });
+    const r = await res.json();
+    if (r.success) toast('Certificate order saved', 'success');
+    else toast(r.error || 'Could not save order', 'error');
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+/* ---- Archive management ------------------------------------------------- */
+let _archiveOffset = 0;
+
+function loadMoreArchivedImages() {
+  window._pzgArchiveLoaded = true;
+  fetch(`/get_archived_images?offset=${_archiveOffset}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) throw new Error();
+      const grid = document.getElementById('archiveGrid');
+      if (_archiveOffset === 0 && !data.images.length) {
+        document.getElementById('archiveEmptyState').style.display = 'block';
+        return;
+      }
+      data.images.forEach(img => {
+        const div = document.createElement('div');
+        div.className = 'archive-item';
+        div.innerHTML = `
+          <img src="${escSettings(img.image_url)}" alt="${escSettings(img.title || '')}" loading="lazy">
+          <div class="archive-item-info">
+            <div class="archive-item-title">${escSettings(img.title || 'Untitled')}</div>
+            <button type="button" class="btn-upload" onclick="unarchiveImage(${img.id}, this)"><i class="fa-solid fa-box-open"></i> Unarchive</button>
+          </div>`;
+        grid.appendChild(div);
+      });
+      _archiveOffset += data.images.length;
+      document.getElementById('archiveLoadMoreWrap').style.display = data.has_more ? 'flex' : 'none';
+    })
+    .catch(() => toast('Could not load archived photos', 'error'));
+}
+
+async function unarchiveImage(imageId, btnEl) {
+  try {
+    const res = await fetch('/update_archive_status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', image_id: imageId, archived: false })
+    });
+    const r = await res.json();
+    if (r.success) {
+      btnEl.closest('.archive-item').remove();
+      toast('Photo restored to your profile', 'success');
+    } else {
+      toast(r.error || 'Could not unarchive', 'error');
+    }
+  } catch (err) { toast('Error: ' + err.message, 'error'); }
+}
+
+function escSettings(s) {
+  if (s == null) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
