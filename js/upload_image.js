@@ -84,10 +84,26 @@ let exifDetectedAny = false;
 let duplicateCheckResult = null;
 
 // ---- Content-safety (NSFW pre-check) state ----
-// Runs at SUBMIT time now (moved from file-select time) — see
-// buildAndUploadImage() below, called from upload(). Reset on every
-// new file selection/removal so a leftover result from a previously
-// selected photo can never be mistaken for a check on the current one.
+// Runs TWICE, for two different reasons, but only ever really SPENDS
+// an API call once per distinct set of image bytes:
+//
+//   1. At file-select time (processFile) — fired immediately, in the
+//      background, purely to gate the GenSoki button. GenSoki needs
+//      to be usable while the user is still filling out the form
+//      (it helps fill out title/tags/categories), so it can't wait
+//      for Submit.
+//   2. At Submit time (buildAndUploadImage) — gates the actual R2
+//      upload. If a result from #1 already exists (nsfwVerdict !==
+//      null), Submit-time reuses it WITHOUT calling the check again
+//      — no redundant spend. This is also why applyCrop() deliberately
+//      does NOT reset this state: a crop reframes the same photo, it
+//      doesn't change what's being checked for safety purposes, so
+//      the pre-crop result is trusted for the cropped version too.
+//
+// Reset ONLY on a genuinely new file selection (processFile) or
+// explicit removal (removeFile) — never on crop — so a leftover
+// result from a previously selected (different) photo can never be
+// mistaken for a check on the current one.
 //
 // TWO SEPARATE GATES, deliberately not one flag — collapsing them
 // into a single "passed" boolean was the actual bug that let a
@@ -102,16 +118,22 @@ let duplicateCheckResult = null;
 //     is a worse outcome than "moderators see it like normal."
 //     Only a CONFIRMED block (surety >= threshold) sets this false.
 //
-//   nsfwAiAllowed — FAIL CLOSED. Starts false and ONLY becomes true
-//     on an explicit, confirmed data.passed === true from the server.
-//     Every other outcome — still checking, network error, malformed
-//     response, an uncaught exception anywhere in the chain — leaves
-//     this false. GenSoki Yleinen/Poetro's generate button reads
-//     ONLY this flag and is physically disabled otherwise, so there
-//     is no code path where an unverified image can reach Gemini.
+//   nsfwAiAllowed — FAIL OPEN, same philosophy as nsfwUploadAllowed
+//     (per product decision — GenSoki must stay usable on Sightengine's
+//     free tier, including whenever it errors out or hits its quota).
+//     Starts true and is ONLY set false on an explicit, confirmed
+//     verdict === 'blocked' from the server (a real detected NSFW
+//     result). Every other outcome — still checking, network error,
+//     malformed response, check_failed, quota exhausted, an uncaught
+//     exception anywhere in the chain — leaves this true. GenSoki
+//     Yleinen/Poetro's generate button reads ONLY this flag, so the
+//     only image that can never reach Gemini/OpenAI via GenSoki is one
+//     Sightengine has ACTUALLY confirmed as NSFW — an unreachable or
+//     rate-limited safety check no longer blocks GenSoki the way it
+//     still (correctly) never blocks the actual upload path either.
 let nsfwCheckInProgress = false;
 let nsfwUploadAllowed = true;   // fail-open default — becomes false only on a confirmed block
-let nsfwAiAllowed = false;      // fail-closed default — becomes true only on a confirmed pass
+let nsfwAiAllowed = true;       // fail-open default — becomes false ONLY on a confirmed 'blocked' verdict
 let nsfwSuretyPercent = null;   // number 0-100, or null if the check itself failed (fail-open)
 let nsfwVerdict = null;         // 'passed' | 'blocked' | 'check_failed'
 
@@ -250,14 +272,15 @@ function closeNsfwBlockModal() {
  *
  * Sets the two gates independently on every possible outcome — see
  * the top-of-file comment on nsfwUploadAllowed/nsfwAiAllowed for why
- * they're separate. This function NEVER sets nsfwAiAllowed = true
- * except in the one branch where the server explicitly confirmed
- * data.passed === true.
+ * they're separate. This function only ever sets nsfwAiAllowed = false
+ * in the one branch where the server explicitly confirmed
+ * verdict === 'blocked' — every other outcome (pass, check_failed,
+ * quota exhausted, network/parse error) leaves it true.
  */
 async function runContentSafetyCheck(file) {
   nsfwCheckInProgress = true;
   nsfwUploadAllowed = true;   // fail-open default while we don't yet know
-  nsfwAiAllowed = false;      // fail-closed default until explicitly confirmed
+  nsfwAiAllowed = true;       // fail-open default while we don't yet know
   nsfwSuretyPercent = null;
   nsfwVerdict = null;
   setNsfwCheckStatus('Running safety check…', 'checking');
@@ -276,18 +299,19 @@ async function runContentSafetyCheck(file) {
 
     // The endpoint can fail in a way that returns non-JSON (an HTML
     // error page from an uncaught fatal, a proxy error page, etc.).
-    // res.json() throwing there must NOT be treated as a pass for
-    // GenSoki — only for the upload gate, per the fail-open/fail-closed
-    // split. Read as text first and parse explicitly so a parse
-    // failure is handled the same way as any other check failure.
+    // Treated the same as any other check-couldn't-complete outcome —
+    // fail OPEN for both gates, since only a real confirmed block
+    // should ever restrict anything. Read as text first and parse
+    // explicitly so a parse failure is handled the same way as any
+    // other check failure.
     const rawText = await res.text();
     let data;
     try {
       data = JSON.parse(rawText);
     } catch (parseErr) {
-      console.warn('[PZ] Content safety check returned non-JSON (failing open for upload, closed for AI):', rawText.slice(0, 200));
+      console.warn('[PZ] Content safety check returned non-JSON (failing open):', rawText.slice(0, 200));
       nsfwUploadAllowed = true;
-      nsfwAiAllowed = false;
+      nsfwAiAllowed = true;
       nsfwVerdict = 'check_failed';
       setNsfwCheckStatus(null, null);
       return;
@@ -295,10 +319,9 @@ async function runContentSafetyCheck(file) {
 
     if (!data.success) {
       // Endpoint itself reported an error (not just the AI call
-      // inside it) — upload stays allowed (fail-open), AI stays
-      // blocked (fail-closed).
+      // inside it) — fail open for both gates.
       nsfwUploadAllowed = true;
-      nsfwAiAllowed = false;
+      nsfwAiAllowed = true;
       nsfwSuretyPercent = null;
       nsfwVerdict = 'check_failed';
       setNsfwCheckStatus(null, null);
@@ -309,11 +332,12 @@ async function runContentSafetyCheck(file) {
     nsfwVerdict = data.verdict;
 
     if (data.verdict === 'passed' && data.passed === true) {
-      // The ONLY branch that grants nsfwAiAllowed.
       nsfwUploadAllowed = true;
       nsfwAiAllowed = true;
       setNsfwCheckStatus(null, 'passed');
     } else if (data.verdict === 'blocked') {
+      // The ONLY branch that restricts anything — a real, confirmed
+      // NSFW detection. Both gates close here.
       nsfwUploadAllowed = false;
       nsfwAiAllowed = false;
       setNsfwCheckStatus(null, null);
@@ -321,16 +345,16 @@ async function runContentSafetyCheck(file) {
     } else {
       // data.verdict === 'check_failed', or any other unrecognized
       // shape (including daily_limit_reached / quota_exhausted,
-      // which the backend reports the same way) — treat identically
-      // to a network failure: upload allowed, AI not allowed.
+      // which the backend reports the same way) — fail open for both
+      // gates, same as a network failure.
       nsfwUploadAllowed = true;
-      nsfwAiAllowed = false;
+      nsfwAiAllowed = true;
       setNsfwCheckStatus(null, null);
     }
   } catch (err) {
-    console.warn('[PZ] Content safety check failed (upload stays open, AI stays closed):', err);
+    console.warn('[PZ] Content safety check failed (failing open):', err);
     nsfwUploadAllowed = true;
-    nsfwAiAllowed = false;
+    nsfwAiAllowed = true;
     nsfwSuretyPercent = null;
     nsfwVerdict = 'check_failed';
     setNsfwCheckStatus(null, null);
@@ -343,7 +367,7 @@ async function runContentSafetyCheck(file) {
 function resetNsfwCheckState() {
   nsfwCheckInProgress = false;
   nsfwUploadAllowed = true;
-  nsfwAiAllowed = false;
+  nsfwAiAllowed = true;
   nsfwSuretyPercent = null;
   nsfwVerdict = null;
   setNsfwCheckStatus(null, null);
@@ -463,44 +487,24 @@ function initGensokiSettingsUI() {
 }
 
 /**
- * THE circuit breaker. Physically disables the GenSoki generate
- * button unless nsfwAiAllowed is explicitly true — which itself is
- * only ever set true by runContentSafetyCheck() on a server-confirmed
- * pass (see the top-of-file comment on nsfwAiAllowed for the full
- * reasoning). Every other state — no file yet, check not yet run,
- * check in progress, check failed, check blocked — disables the
- * button with a reason shown in its own status line, so there is no
- * ambiguity about why it's greyed out and no code path where clicking
- * it could fire.
- *
- * Since the safety check now runs at Submit time rather than at
- * file-select time, GenSoki's generate button is disabled for the
- * ENTIRE time between selecting a photo and clicking Submit — there
- * is no window where nsfwAiAllowed is true before a real upload is in
- * flight. This is intentional: GenSoki analyzes workingFile directly
- * (not the uploaded copy), so gating it on the same safety check that
- * gates the upload keeps both consistent, at the cost of GenSoki only
- * being usable after Submit has already kicked off the pipeline once
- * (i.e., practically speaking, GenSoki is generated for use in a
- * SUBSEQUENT submission/edit, not this one) — see updateGensokiAvailability
- * call sites in buildAndUploadImage() for exactly when this flips open.
+ * Disables the GenSoki generate button ONLY when nsfwAiAllowed is
+ * explicitly false — which, per the fail-open policy above, only
+ * happens after a real, confirmed verdict === 'blocked' comes back
+ * from Sightengine. Every other state (no check has run yet, a check
+ * is still in progress, a check failed/errored/hit quota) leaves
+ * nsfwAiAllowed true, so the button stays usable — GenSoki is meant
+ * to help fill out the form while the user is still working, and
+ * gating it on an in-flight or unreliable third-party check would
+ * defeat that. The one real security property this preserves: an
+ * image Sightengine has ACTIVELY confirmed as NSFW can still never
+ * reach Gemini/OpenAI via this button, even though nothing else
+ * blocks it anymore.
  */
 function updateGensokiAvailability() {
   const btn = document.getElementById('gensokiGenerateBtn');
   if (!btn) return;
 
-  let reason = null;
-  if (!workingFile) {
-    reason = null; // no file yet — button exists but nothing to say; generateGensokiContent()'s own guard handles this
-  } else if (nsfwCheckInProgress) {
-    reason = 'Running the safety check first…';
-  } else if (!nsfwAiAllowed) {
-    reason = nsfwVerdict === 'blocked'
-      ? 'AI tools are unavailable for this photo.'
-      : 'AI tools become available once the safety check runs at Submit.';
-  }
-
-  const shouldDisable = !!workingFile && !nsfwAiAllowed;
+  const shouldDisable = !!workingFile && nsfwVerdict === 'blocked';
   btn.disabled = shouldDisable || gensokiIsGenerating;
   btn.classList.toggle('gensoki-locked', shouldDisable);
 
@@ -520,14 +524,13 @@ async function generateGensokiContent() {
   // Hard guard, independent of the button's disabled state — a
   // disabled button can still theoretically be triggered
   // programmatically, and this function is the actual last line of
-  // defense before an image would be sent to Gemini/OpenAI/etc. Only
-  // an explicit, server-confirmed pass sets nsfwAiAllowed true; every
-  // other state (not yet checked, still checking, failed, blocked)
-  // refuses here.
-  if (!nsfwAiAllowed) {
-    toast('error', 'AI unavailable', nsfwCheckInProgress
-      ? 'Still running the safety check on your photo — try again in a moment.'
-      : 'AI tools are unavailable for this photo until the safety check has run.');
+  // defense before an image would be sent to Gemini/OpenAI/etc. This
+  // is the ONLY condition that refuses: a real, confirmed
+  // verdict === 'blocked' from Sightengine. Every other state (not
+  // yet checked, still checking, check failed/errored/hit quota) is
+  // allowed through, per the fail-open policy.
+  if (nsfwVerdict === 'blocked') {
+    toast('error', 'AI unavailable', 'This photo was flagged by our safety check and AI tools are unavailable for it.');
     return;
   }
 
@@ -1199,10 +1202,16 @@ async function processFile(f) {
   textEl.textContent = 'Photo ready';
   document.getElementById('fileMeta').textContent = f.name;
 
-  // Content-safety check no longer runs here — it now runs at Submit
-  // time (see buildAndUploadImage()), so selecting/trying a photo
-  // never spends a Sightengine call by itself.
+  // Content-safety check fires here, immediately, purely to gate the
+  // GenSoki button — NOT to gate the upload (that's Submit-time's
+  // job, in buildAndUploadImage()). Fire-and-forget: does not block
+  // the rest of file processing below. If the Submit-time flow later
+  // finds this result still applies (e.g. no crop happened, or a crop
+  // happened but content didn't meaningfully change — see the
+  // top-of-file comment on nsfwVerdict), it's reused there instead of
+  // spending a second real check.
   updateGensokiAvailability();
+  runContentSafetyCheck(f);
 
   await readExifData(f);
   updateSteps();
@@ -1320,6 +1329,16 @@ function clearDuplicateWarning() {
   duplicateCheckResult = null;
 }
 
+/**
+ * Calls check_duplicate.php. Fail-open on any transport/parse error —
+ * per product decision, a duplicate check that genuinely can't
+ * complete (network issue, malformed response) is treated exactly
+ * like "no duplicate found": the caller proceeds straight to Varo +
+ * upload rather than blocking the user over an unrelated failure.
+ * Returns null in that case (same shape as "checked, nothing found"
+ * from the caller's point of view — see awaitDuplicateGate below,
+ * which only blocks on an explicit is_exact_duplicate/is_similar).
+ */
 async function checkForDuplicate(blob) {
   try {
     const fd = new FormData();
@@ -1330,22 +1349,39 @@ async function checkForDuplicate(blob) {
     if (!data.success) return null;
     return data;
   } catch (e) {
-    console.warn('Duplicate check failed (non-blocking):', e);
+    console.warn('Duplicate check failed (non-blocking, proceeding as if no duplicate found):', e);
     return null;
   }
 }
 
-function showDuplicateWarning(result) {
-  const box = document.getElementById('duplicateWarning');
-  if (!box) return;
-  const label = result.is_exact_duplicate
-    ? "This looks identical to a photo you've already uploaded."
-    : "This looks very similar to a photo you've already uploaded.";
-  box.innerHTML = `
-    <div class="dup-warning-text">⚠ ${label} You can still continue if this is intentional.</div>
-    <button type="button" class="dup-dismiss" onclick="document.getElementById('duplicateWarning').style.display='none'">Continue anyway</button>
-  `;
-  box.style.display = 'flex';
+/**
+ * Shows the duplicate warning as a REAL gate at Submit time — the
+ * returned Promise does not resolve until the user clicks "Continue
+ * anyway", so callers can `await` it to pause the whole Submit
+ * pipeline (no Varo call, no R2 upload) until the user has explicitly
+ * acknowledged the duplicate. This is a different job from the old
+ * dismissible-warning version: previously this ran during the early
+ * background upload and was purely advisory (upload had already
+ * happened by the time the warning appeared); now it runs BEFORE
+ * Varo/upload even start, so it has to actually block.
+ */
+function showDuplicateWarningGate(result) {
+  return new Promise((resolve) => {
+    const box = document.getElementById('duplicateWarning');
+    if (!box) { resolve(); return; } // no warning UI available — fail open rather than hang forever
+    const label = result.is_exact_duplicate
+      ? "This looks identical to a photo you've already uploaded."
+      : "This looks very similar to a photo you've already uploaded.";
+    box.innerHTML = `
+      <div class="dup-warning-text">⚠ ${label} Uploading is paused — continue only if this is intentional.</div>
+      <button type="button" class="dup-dismiss" id="dupContinueBtn">Continue anyway</button>
+    `;
+    box.style.display = 'flex';
+    document.getElementById('dupContinueBtn').addEventListener('click', () => {
+      box.style.display = 'none';
+      resolve();
+    }, { once: true });
+  });
 }
 
 // ============================================================
@@ -1391,23 +1427,38 @@ async function uploadBlobToWorker(blob, fileKey) {
 }
 
 /**
- * The full Submit-time pipeline: safety check -> duplicate check ->
- * ONE plain compressed upload. No watermark, no XMP metadata, no
- * thumbnail generation happen here — those all happen later,
- * server-side, when an admin processes this specific image in the
- * Visuals queue (admin_generate_visuals.php), which is the point
- * where the image is already known to be approved and worth spending
- * that processing cost on. Keeping this path to a single upload also
- * minimizes the number of back-to-back fetch() calls fired per
- * submission.
+ * The full Submit-time pipeline, in this specific order:
  *
- * Runs ONCE per submission, called from upload() only — there is no
- * early/background trigger. Throws on any failure; upload() is
- * responsible for catching and resetting the button. The thrown
- * Error's message is used as a control-flow signal for a couple of
- * known cases (QUOTA_BLOCKED, NSFW_BLOCKED) where a modal has already
- * been shown and upload() should stay quiet rather than also toast a
- * generic failure message.
+ *   1. Quota preflight
+ *   2. Duplicate check — runs FIRST. If a duplicate/near-duplicate is
+ *      found, execution PAUSES (awaiting showDuplicateWarningGate)
+ *      until the user clicks "Continue anyway" — Varo has NOT run
+ *      yet and R2 upload has NOT happened yet at this point, so a
+ *      user who abandons the upload after seeing the duplicate
+ *      warning never spent a Varo call or an R2 write for it. If the
+ *      check itself fails/errors (not a duplicate — genuinely
+ *      couldn't complete), that's treated as "no duplicate found" and
+ *      we proceed immediately, fail-open, same as Varo's own
+ *      philosophy elsewhere in this file.
+ *   3. Content-safety (Varo) check — but ONLY if one hasn't already
+ *      run for the current photo. processFile() fires an early,
+ *      non-blocking check on file-select purely to gate the GenSoki
+ *      button; if that already completed (nsfwVerdict !== null) and
+ *      no crop has happened since removeFile/processFile last reset
+ *      it, that result is reused here with NO second real API call.
+ *      If no result exists yet (early check still in flight, or
+ *      somehow never fired), it runs now for the first time.
+ *   4. ONE plain compressed upload to R2. No watermark, no XMP
+ *      metadata, no thumbnail generation happen here — those all
+ *      happen later, server-side, when an admin processes this
+ *      specific image in the Visuals queue.
+ *
+ * Runs ONCE per submission, called from upload() only. Throws on any
+ * failure; upload() is responsible for catching and resetting the
+ * button. The thrown Error's message is used as a control-flow signal
+ * for a couple of known cases (QUOTA_BLOCKED, NSFW_BLOCKED) where a
+ * modal has already been shown and upload() should stay quiet rather
+ * than also toast a generic failure message.
  */
 async function buildAndUploadImage(sourceFile, title, firstCategory) {
   isUploadingToR2 = true;
@@ -1428,32 +1479,48 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
       catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
     }
 
-    // ---- Content-safety (Varo) check — runs here now, once, right
-    // before the real upload. A confirmed block re-shows the modal
-    // (via runContentSafetyCheck's own openNsfwBlockModal call) and
-    // stops the whole submission. ----
-    setUploadStatusText('Running safety check…');
-    await runContentSafetyCheck(sourceForCompression);
-    if (!nsfwUploadAllowed) {
-      throw new Error('NSFW_BLOCKED');
-    }
-
-    // ---- Duplicate check — non-blocking (warns, lets the user
-    // continue). ----
+    // ---- 1. Duplicate check — runs FIRST, before Varo and before
+    // upload. A confirmed duplicate/near-duplicate PAUSES here until
+    // the user explicitly continues, so nothing downstream (a real
+    // Varo spend, an R2 write) happens for an upload the user might
+    // abandon after seeing the warning. ----
     setUploadStatusText('Checking for duplicates…');
-    const dupCheckBlob = await compressToWebP(sourceForCompression, 700 * 1024);
-    const dupResult = await checkForDuplicate(dupCheckBlob);
+    // Send the ORIGINAL raw file (sourceForCompression — post-EXIF-
+    // strip-toggle if that applied, but NOT re-compressed through
+    // compressToWebP) for hashing, never a canvas re-encoded preview.
+    // check_duplicate.php computes an exact SHA-256 over whatever
+    // bytes it receives — canvas WebP re-encoding at a target byte
+    // size is not deterministic (a quality-reduction loop can land on
+    // a different quality step run to run), so hashing a re-compressed
+    // preview would make even the identical source photo hash
+    // differently on repeat uploads, silently breaking exact-duplicate
+    // detection. Hashing the original bytes directly guarantees the
+    // same source photo always produces the same exact_hash.
+    const dupResult = await checkForDuplicate(sourceForCompression);
     let exactHash = null, phash = null;
     if (dupResult) {
       exactHash = dupResult.exact_hash || null;
       phash = dupResult.phash || null;
       if (dupResult.is_exact_duplicate || dupResult.is_similar) {
         duplicateCheckResult = dupResult;
-        showDuplicateWarning(dupResult);
+        await showDuplicateWarningGate(dupResult); // blocks until "Continue anyway"
       }
     }
 
-    // ---- Single plain compressed upload ----
+    // ---- 2. Content-safety (Varo) check — reuse the file-select-time
+    // result if one already exists for the current photo (see the
+    // top-of-file comment on nsfwVerdict/applyCrop for why a crop
+    // doesn't invalidate it). Only calls the check for the first time
+    // here if no result exists yet at all. ----
+    if (nsfwVerdict === null) {
+      setUploadStatusText('Running safety check…');
+      await runContentSafetyCheck(sourceForCompression);
+    }
+    if (!nsfwUploadAllowed) {
+      throw new Error('NSFW_BLOCKED');
+    }
+
+    // ---- 3. Single plain compressed upload ----
     setUploadStatusText('Uploading photo…');
     const imageDimensions = {};
     const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes, imageDimensions);
