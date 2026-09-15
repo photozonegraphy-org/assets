@@ -3277,3 +3277,588 @@ h3,
     margin: 8px 2px 4px;
     display: none;
 }
+/* =========================================================================
+   PhotoZone Graphy — Profile Expansion Stylesheet
+   ADDITIVE ONLY. Load this AFTER the existing profile.css on profile.php
+   (add a second <link> tag) — it does not redefine or override any
+   existing profile.css class, it only adds new ones for: tabs, pinned
+   strip, achievement badges, Pro ring, albums grid, curated-tier cards,
+   stats cards, and the share/QR modal.
+
+   Reuses the existing design tokens (--accent, --gold, --surface, --text,
+   --radius, --shadow-sm, etc.) already defined in profile.css's :root —
+   this file assumes those variables exist and doesn't redeclare them.
+   ========================================================================= */
+
+/* ---- Pro badge ring (separate from the existing .verified-ring) -------- */
+.pro-ring {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    width: 28px;
+    height: 28px;
+    background: #2f6fed;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    cursor: pointer;
+    color: #fff;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 5;
+}
+
+.pro-ring:hover {
+    transform: scale(1.12);
+}
+
+/* When both verified and Pro rings are present, Pro sits slightly offset
+   so neither is fully hidden behind the other. */
+.pro-ring.pro-ring-secondary {
+    right: 26px;
+}
+
+.pro-ring .vr-tooltip {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 22, 28, .92);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.16s, visibility 0.16s;
+    z-index: 100;
+}
+
+.pro-ring:hover .vr-tooltip,
+.pro-ring:focus .vr-tooltip {
+    opacity: 1;
+    visibility: visible;
+}
+
+.pro-ring .vr-tooltip a {
+    color: #cfe0ff;
+    text-decoration: none;
+    font-weight: 600;
+    display: block;
+    margin-top: 4px;
+}
+
+.pro-badge-check {
+    color: #2f6fed !important;
+}
+
+/* ---- Achievement badge chips ------------------------------------------- */
+.achievement-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.achievement-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--gold-soft, #faf3e3);
+    color: var(--gold, #b8872c);
+    border: 1px solid rgba(184, 135, 44, 0.25);
+}
+
+.achievement-badge i {
+    font-size: 10px;
+}
+
+/* ---- Tabs --------------------------------------------------------------- */
+.profile-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 5px;
+    margin-bottom: 22px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.profile-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.profile-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 10px 18px;
+    border: none;
+    background: none;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+.profile-tab:hover {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+.profile-tab.active {
+    background: var(--accent, #2f6fed);
+    color: #fff;
+}
+
+.profile-tab-panel {
+    display: none;
+}
+
+.profile-tab-panel.active {
+    display: block;
+    animation: pzgPanelIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes pzgPanelIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Pinned photos strip ------------------------------------------------ */
+.pinned-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 22px;
+}
+
+.pinned-header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 14px;
+}
+
+.pinned-header i {
+    color: var(--gold, #b8872c);
+}
+
+.pinned-manage-btn {
+    margin-left: auto;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    padding: 6px 13px;
+    border-radius: 20px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s;
+}
+
+.pinned-manage-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+}
+
+.pinned-empty-hint {
+    font-size: 12.5px;
+    color: var(--text-3);
+    padding: 8px 2px;
+}
+
+.pinned-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.pinned-item {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+}
+
+.pinned-item::before {
+    content: '\f08d'; /* thumbtack */
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    background: rgba(20, 22, 28, 0.55);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    z-index: 2;
+}
+
+.pinned-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pinned-item:hover img {
+    transform: scale(1.05);
+}
+
+@media (max-width: 560px) {
+    .pinned-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+    }
+}
+
+/* ---- Albums grid --------------------------------------------------------- */
+.albums-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+.album-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.album-card:hover {
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(16,24,40,.06));
+    transform: translateY(-2px);
+}
+
+.album-cover {
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: var(--surface-2);
+    overflow: hidden;
+}
+
+.album-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.album-cover-empty {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-3);
+    font-size: 28px;
+}
+
+.album-info {
+    padding: 12px 14px;
+}
+
+.album-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-count {
+    font-size: 11.5px;
+    color: var(--text-3);
+}
+
+.album-modal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+}
+
+.album-modal-item {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface-2);
+}
+
+.album-modal-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    cursor: pointer;
+}
+
+.album-remove-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(20, 22, 28, 0.65);
+    color: #fff;
+    border: none;
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.album-remove-btn:hover {
+    background: rgba(226, 58, 58, 0.9);
+}
+
+/* ---- Pin picker / add-to-album picker grids ----------------------------- */
+.pin-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.pin-pick-item {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: border-color 0.15s;
+}
+
+.pin-pick-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pin-pick-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--accent, #2f6fed);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.pin-pick-item.selected {
+    border-color: var(--accent, #2f6fed);
+}
+
+.pin-pick-item.selected .pin-pick-check {
+    opacity: 1;
+    background: var(--accent, #2f6fed);
+    color: #fff;
+}
+
+/* ---- Curated achievement tiers ------------------------------------------- */
+.achievement-tiers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+}
+
+.tier-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 16px;
+    text-align: center;
+    transition: all 0.18s;
+}
+
+.tier-card.reached {
+    border-color: var(--gold, #b8872c);
+    background: var(--gold-soft, #faf3e3);
+}
+
+.tier-card.locked {
+    opacity: 0.55;
+}
+
+.tier-icon {
+    font-size: 26px;
+    margin-bottom: 10px;
+    color: var(--text-3);
+}
+
+.tier-card.reached .tier-icon {
+    color: var(--gold, #b8872c);
+}
+
+.tier-label {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 4px;
+}
+
+.tier-req {
+    font-size: 11px;
+    color: var(--text-3);
+}
+
+/* ---- Stats cards ---------------------------------------------------------- */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 10px;
+}
+
+.stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+}
+
+.stat-card-num {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 6px;
+}
+
+.stat-card-label {
+    font-size: 11.5px;
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+/* ---- Share / QR modal ----------------------------------------------------- */
+.share-link-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.share-link-row input {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-family: ui-monospace, monospace;
+}
+
+.share-qr-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 18px;
+    background: var(--surface-2);
+    border-radius: 14px;
+    margin-bottom: 16px;
+}
+
+.share-qr-wrap canvas {
+    border-radius: 8px;
+    background: #fff;
+}
+
+/* ---- Certificate cards reused from my_certificates.php's .mc-card, in
+   case that stylesheet isn't also loaded on profile.php — minimal
+   fallback styling so the profile-embedded cert grid still looks
+   reasonable even without my_certificates.css present. If
+   my_certificates.css IS also linked on profile.php, its rules take
+   precedence for anything more specific than this. */
+.mc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 14px;
+}
+
+.mc-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.mc-card-img-wrap img {
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    display: block;
+}
+
+.mc-card-body {
+    padding: 10px 12px;
+}
+
+.mc-card-type {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-3);
+    font-weight: 700;
+}
+
+.mc-card-event {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 2px;
+}
+
+@media (max-width: 640px) {
+    .albums-grid,
+    .stats-grid,
+    .achievement-tiers {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
