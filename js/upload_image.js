@@ -84,26 +84,26 @@ let exifDetectedAny = false;
 let duplicateCheckResult = null;
 
 // ---- Content-safety (NSFW pre-check) state ----
-// Runs TWICE, for two different reasons, but only ever really SPENDS
-// an API call once per distinct set of image bytes:
+// Runs EXACTLY ONCE per submission, at Submit time (buildAndUploadImage),
+// AFTER the duplicate-check gate has cleared — never at file-select
+// time. This keeps Sightengine spend to a strict minimum: a photo the
+// user merely selects/tries, or one abandoned after a duplicate
+// warning, never costs a real API call.
 //
-//   1. At file-select time (processFile) — fired immediately, in the
-//      background, purely to gate the GenSoki button. GenSoki needs
-//      to be usable while the user is still filling out the form
-//      (it helps fill out title/tags/categories), so it can't wait
-//      for Submit.
-//   2. At Submit time (buildAndUploadImage) — gates the actual R2
-//      upload. If a result from #1 already exists (nsfwVerdict !==
-//      null), Submit-time reuses it WITHOUT calling the check again
-//      — no redundant spend. This is also why applyCrop() deliberately
-//      does NOT reset this state: a crop reframes the same photo, it
-//      doesn't change what's being checked for safety purposes, so
-//      the pre-crop result is trusted for the cropped version too.
+// GenSoki is intentionally NOT gated on this check anymore (per
+// product decision) — it's usable immediately on file-select,
+// independent of nsfwVerdict, since there's no early result to gate
+// it on. The only thing that can still disable GenSoki is a real,
+// confirmed verdict === 'blocked' — which can only exist AFTER a
+// Submit attempt has actually run the check once.
 //
-// Reset ONLY on a genuinely new file selection (processFile) or
-// explicit removal (removeFile) — never on crop — so a leftover
-// result from a previously selected (different) photo can never be
-// mistaken for a check on the current one.
+// Reset on a new file selection (processFile) or explicit removal
+// (removeFile) — NOT on crop (applyCrop): a crop reframes the same
+// photo without changing what's being checked for safety purposes.
+// In practice this rarely matters now, since the check only ever
+// runs once anyway (at Submit, on whatever workingFile is at that
+// moment), but the state is still cleared consistently for the same
+// "never let a stale result outlive the file it came from" reason.
 //
 // TWO SEPARATE GATES, deliberately not one flag — collapsing them
 // into a single "passed" boolean was the actual bug that let a
@@ -1202,16 +1202,14 @@ async function processFile(f) {
   textEl.textContent = 'Photo ready';
   document.getElementById('fileMeta').textContent = f.name;
 
-  // Content-safety check fires here, immediately, purely to gate the
-  // GenSoki button — NOT to gate the upload (that's Submit-time's
-  // job, in buildAndUploadImage()). Fire-and-forget: does not block
-  // the rest of file processing below. If the Submit-time flow later
-  // finds this result still applies (e.g. no crop happened, or a crop
-  // happened but content didn't meaningfully change — see the
-  // top-of-file comment on nsfwVerdict), it's reused there instead of
-  // spending a second real check.
+  // Content-safety (Varo) check does NOT fire here anymore — it now
+  // runs exactly once, at Submit time, AFTER the duplicate check
+  // clears (see buildAndUploadImage()). Selecting/trying a photo
+  // never spends a Sightengine call by itself. GenSoki is correctly
+  // unrestricted at this point too (nsfwVerdict is still null — only
+  // an actual confirmed 'blocked' verdict disables it, and that can't
+  // exist yet).
   updateGensokiAvailability();
-  runContentSafetyCheck(f);
 
   await readExifData(f);
   updateSteps();
@@ -1440,14 +1438,14 @@ async function uploadBlobToWorker(blob, fileKey) {
  *      couldn't complete), that's treated as "no duplicate found" and
  *      we proceed immediately, fail-open, same as Varo's own
  *      philosophy elsewhere in this file.
- *   3. Content-safety (Varo) check — but ONLY if one hasn't already
- *      run for the current photo. processFile() fires an early,
- *      non-blocking check on file-select purely to gate the GenSoki
- *      button; if that already completed (nsfwVerdict !== null) and
- *      no crop has happened since removeFile/processFile last reset
- *      it, that result is reused here with NO second real API call.
- *      If no result exists yet (early check still in flight, or
- *      somehow never fired), it runs now for the first time.
+ *   3. Content-safety (Varo) check — runs here, exactly once, only
+ *      AFTER the duplicate gate above has cleared (either no
+ *      duplicate was found, or the user clicked "Continue anyway").
+ *      This is the ONLY place Varo ever runs — selecting/trying a
+ *      photo never spends a Sightengine call, and a duplicate the
+ *      user abandons after seeing the warning never reaches Varo
+ *      either. Fail-open: any outcome other than a confirmed
+ *      verdict === 'blocked' allows the upload to proceed.
  *   4. ONE plain compressed upload to R2. No watermark, no XMP
  *      metadata, no thumbnail generation happen here — those all
  *      happen later, server-side, when an admin processes this
@@ -1507,15 +1505,11 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
       }
     }
 
-    // ---- 2. Content-safety (Varo) check — reuse the file-select-time
-    // result if one already exists for the current photo (see the
-    // top-of-file comment on nsfwVerdict/applyCrop for why a crop
-    // doesn't invalidate it). Only calls the check for the first time
-    // here if no result exists yet at all. ----
-    if (nsfwVerdict === null) {
-      setUploadStatusText('Running safety check…');
-      await runContentSafetyCheck(sourceForCompression);
-    }
+    // ---- 2. Content-safety (Varo) check — the ONLY place this runs.
+    // Always fires here, exactly once, now that the duplicate gate
+    // above has cleared. ----
+    setUploadStatusText('Running safety check…');
+    await runContentSafetyCheck(sourceForCompression);
     if (!nsfwUploadAllowed) {
       throw new Error('NSFW_BLOCKED');
     }
