@@ -1,0 +1,73 @@
+/* Product page additions; load after the shared CDN membership stylesheet. */
+.transfer-features { font-size: 16px; }
+.transfer-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding-top:40px; font-size:.875rem; color:var(--ink-3); }
+.transfer-breadcrumb a { color:var(--ink-2); text-decoration:underline; text-underline-offset:3px; }
+.transfer-features .hero { padding-top:30px; max-width:780px; }
+.transfer-features .hero-title { font-size:clamp(2rem, 4vw, 3rem); }
+.transfer-features .eyebrow { font-size:.75rem; }
+.transfer-included { display:flex; flex-direction:column; gap:5px; padding:18px 20px; margin:0 0 24px; border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:var(--r); background:#fafaff; font-size:.9rem; }
+.transfer-included strong { color:var(--ink); }
+.transfer-included a { width:fit-content; margin-top:4px; text-decoration:underline; text-underline-offset:3px; }
+.transfer-plan-limit { margin-top:20px; color:var(--ink); font-size:2rem; font-weight:600; letter-spacing:-.02em; line-height:1.2; }
+.transfer-plan-limit span { display:block; font-size:.8rem; font-weight:400; letter-spacing:0; color:var(--ink-3); margin-top:5px; }
+.transfer-plan-inclusion { font-size:.8rem; margin-top:18px; color:var(--ink-3); }
+.transfer-features .pt-feat-name, .transfer-features .pt-val { font-size:.875rem; }
+.transfer-features .pt-cta { font-size:.875rem; }
+.transfer-features .pt-tagline { font-size:.875rem; }
+.transfer-section-title { color:var(--ink); font-size:clamp(1.3rem,2.5vw,1.65rem); font-weight:600; line-height:1.3; margin-bottom:12px; letter-spacing:-.015em; }
+.transfer-section-intro { max-width:760px; color:var(--ink-3); margin-bottom:24px; }
+.transfer-features .info-card p { font-size:.9rem; }
+.transfer-features .info-tag { font-size:.75rem; }
+.transfer-detail-note { color:var(--ink-3); font-size:.875rem; margin-top:12px; }
+.transfer-features .plan-usage-notes { font-size:.875rem; }
+.transfer-features .faq-a { font-size:.9rem; }
+.transfer-bottom-cta { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:24px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg-sunk); }
+.transfer-bottom-cta h2 { color:var(--ink); font-size:1.1rem; font-weight:600; margin-bottom:6px; }
+.transfer-bottom-cta p { color:var(--ink-3); font-size:.9rem; }
+.transfer-bottom-cta .pt-cta { flex-shrink:0; margin-top:0; }
+@media (max-width:860px) {
+    .transfer-breadcrumb { padding-top:28px; }
+    .transfer-features .hero { padding-top:24px; }
+    .transfer-features .pt-tab { font-size:.875rem; }
+    .transfer-features .pt-feat-name, .transfer-features .pt-val { font-size:.875rem; }
+}
+@media (max-width:600px) {
+    .transfer-bottom-cta { flex-direction:column; align-items:stretch; padding:20px; }
+    .transfer-bottom-cta .pt-cta { max-width:none; }
+    .transfer-included { padding:16px; }
+    .transfer-features .pt-tab { font-size:.8rem; }
+}
+
+/* Transfer compares two tiers; the shared membership page still has three. */
+.transfer-features #transfer-pro { border-top: 3px solid var(--accent); background: #f5f4ff; }
+.transfer-features #transfer-pro .transfer-plan-limit { color: var(--accent-ink); }
+.transfer-features #transfer-pro .pt-recommended { margin-top: 5px; }
+.transfer-features .transfer-highlight-row td:last-child { color: var(--accent-ink); font-weight: 600; }
+.transfer-features .transfer-plan-inclusion strong { color: var(--ink); font-weight: 600; }
+.transfer-features .price-table { min-width: 640px; }
+.transfer-features .price-table thead th:first-child,
+.transfer-features .price-table tbody td:first-child { width: 38%; }
+.transfer-features .price-table th:not(:first-child),
+.transfer-features .price-table td:not(:first-child) { width: 31%; }
+@media (max-width:860px) {
+    .transfer-features .price-table { min-width: 0; }
+    .transfer-features .price-table tbody td:first-child { width: 46%; }
+    .transfer-features .price-table tbody td:not(:first-child) { width: 54%; }
+    .transfer-features .price-table tbody .pt-group-row td:first-child { width: 100%; }
+    .transfer-features .price-table-wrap[data-active-plan="pro"] th:nth-child(3),
+    .transfer-features .price-table-wrap[data-active-plan="pro"] td:nth-child(3) { display: table-cell; }
+    .transfer-features .price-table-wrap[data-active-plan="pro"] thead th:nth-child(3),
+    .transfer-features .price-table-wrap[data-active-plan="free"] thead th:nth-child(2) { display: block; width: 100%; padding: 24px 20px; }
+    .transfer-features .price-table-wrap:not([data-tabs-ready]) .price-table { min-width: 640px; }
+    .transfer-features .price-table-wrap:not([data-tabs-ready]) .price-table th,
+    .transfer-features .price-table-wrap:not([data-tabs-ready]) .price-table td { display: table-cell; width: 31%; }
+    .transfer-features .price-table-wrap:not([data-tabs-ready]) .price-table th:first-child,
+    .transfer-features .price-table-wrap:not([data-tabs-ready]) .price-table td:first-child { width: 38%; }
+}
+@media print {
+    .transfer-features .price-table-wrap .price-table th,
+    .transfer-features .price-table-wrap .price-table td { width: 31% !important; }
+    .transfer-features .price-table-wrap .price-table th:first-child,
+    .transfer-features .price-table-wrap .price-table td:first-child { width: 38% !important; }
+}
+
