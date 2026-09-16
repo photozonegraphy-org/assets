@@ -595,6 +595,10 @@
           <img src="https://img.photozonegraphy.com/partners/Facebook_reviews_logo.webp" alt="Facebook"
                width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
         </a>
+        <a class="ft-rate-logo" href="/go/simple-reviews-photozone-graphy" target="_blank" rel="noopener noreferrer" title="Rate us on PhotoZone Graphy">
+          <img src="https://img.photozonegraphy.com/partners/simple-review-logo-photozone.webp" alt="PhotoZone Graphy Reviews"
+               width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
+        </a>
       </div>
     </div>
 
@@ -680,9 +684,9 @@
   }
 
   function init() {
-    injectCSS();    
-    mountFooter();  
-    injectFonts();  
+    injectCSS();
+    mountFooter();
+    injectFonts();
     injectFontAwesome();
   }
 
