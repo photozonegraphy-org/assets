@@ -334,6 +334,74 @@
     object-fit: contain;
   }
 
+  /* ── Payment methods ── */
+#pzg-footer .ft-payments {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--ft-border);
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 3.5vw, 44px);
+  flex-wrap: wrap;
+}
+
+#pzg-footer .ft-payments-label {
+  font-size: .6rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ft-ink3);
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#pzg-footer .ft-payments-label::after {
+  content: '';
+  width: 1px;
+  height: 24px;
+  background: var(--ft-border);
+}
+
+#pzg-footer .ft-payment-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+}
+
+#pzg-footer .ft-payment-logo {
+  height: 38px;
+  min-width: 62px;
+  padding: 6px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ft-white);
+  border: 1px solid var(--ft-border);
+  border-radius: 8px;
+  text-decoration: none;
+  transition:
+    transform .22s var(--ft-spring),
+    border-color .2s,
+    box-shadow .2s;
+}
+
+#pzg-footer .ft-payment-logo:hover {
+  transform: translateY(-2px);
+  border-color: rgba(192, 73, 31, .35);
+  box-shadow: 0 4px 14px var(--ft-terra-glow);
+}
+
+#pzg-footer .ft-payment-logo img {
+  display: block;
+  height: 22px;
+  width: auto;
+  max-width: 70px;
+  object-fit: contain;
+}
   #pzg-footer .ft-bottom {
     display: flex;
     align-items: center;
@@ -386,6 +454,32 @@
 
   @media (max-width: 640px) {
     #pzg-footer { padding-top: 30px; }
+
+    #pzg-footer .ft-payments {
+  padding: 18px 0;
+  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+#pzg-footer .ft-payments-label::after {
+  display: none;
+}
+
+#pzg-footer .ft-payment-logos {
+  gap: 7px;
+}
+
+#pzg-footer .ft-payment-logo {
+  height: 32px;
+  min-width: 52px;
+  padding: 4px 8px;
+}
+
+#pzg-footer .ft-payment-logo img {
+  height: 18px;
+  max-width: 62px;
+}
 
     #pzg-footer .ft-grid {
       grid-template-columns: 1fr;
@@ -599,6 +693,48 @@
           <img src="https://img.photozonegraphy.com/partners/simple-review-logo-photozone.webp" alt="PhotoZone Graphy Reviews"
                width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
         </a>
+      </div>
+       </div>
+
+    <div class="ft-payments">
+      <div class="ft-payments-label">
+        <i class="fa-solid fa-credit-card"
+           style="color:var(--ft-terra);font-size:.68rem"></i>
+        We Accept
+      </div>
+
+      <div class="ft-payment-logos">
+
+        <a class="ft-payment-logo" href="/checkout" title="Visa">
+          <img src="https://img.photozonegraphy.com/payments/visa.svg"
+               alt="Visa" loading="lazy" decoding="async">
+        </a>
+
+        <a class="ft-payment-logo" href="/checkout" title="Mastercard">
+          <img src="https://img.photozonegraphy.com/payments/mastercard.svg"
+               alt="Mastercard" loading="lazy" decoding="async">
+        </a>
+
+        <a class="ft-payment-logo" href="/checkout" title="Apple Pay">
+          <img src="https://img.photozonegraphy.com/payments/apple-pay.svg"
+               alt="Apple Pay" loading="lazy" decoding="async">
+        </a>
+
+        <a class="ft-payment-logo" href="/checkout" title="Google Pay">
+          <img src="https://img.photozonegraphy.com/payments/gpay.svg"
+               alt="Google Pay" loading="lazy" decoding="async">
+        </a>
+
+        <a class="ft-payment-logo" href="/checkout" title="bKash">
+          <img src="https://img.photozonegraphy.com/payments/bkash.svg"
+               alt="bKash" loading="lazy" decoding="async">
+        </a>
+
+        <a class="ft-payment-logo" href="/checkout" title="Nagad">
+          <img src="https://img.photozonegraphy.com/payments/nagad.svg"
+               alt="Nagad" loading="lazy" decoding="async">
+        </a>
+
       </div>
     </div>
 
