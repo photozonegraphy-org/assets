@@ -591,7 +591,7 @@
                alt="PhotoZone Graphy" width="150" height="28"
                loading="eager" fetchpriority="high" decoding="async" />
         </div>
-        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform <<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools & Digital Services</p>
+        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools & Digital Services</p>
         <div class="ft-socials">
           <a href="https://www.facebook.com/photozonegraphy" class="ft-social" title="Facebook" rel="noopener noreferrer" target="_blank"><i class="fab fa-facebook-f"></i></a>
           <a href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram" rel="noopener noreferrer" target="_blank"><i class="fab fa-instagram"></i></a>
@@ -742,12 +742,13 @@
     <div class="ft-bottom">
       <div class="ft-copy">
         <i class="fa-regular fa-copyright" style="font-size:.65rem"></i>
-        <span id="pzg-year"></span>&nbsp;<strong>PhotoZone Graphy</strong> — Empowering Creativity Through Global Photography
+        <span id="pzg-year"></span>&nbsp;<strong>PhotoZone Graphy</strong> — Connecting the World Through Photography
       </div>
-      <div class="ft-badge"><i class="fa-solid fa-globe" style="font-size:.6rem"></i> Multicultural Photography Platform</div>
+      
       <div class="ft-legal">
         <a href="/legal/privacy-policy">Privacy</a>
         <a href="/legal/terms">Terms</a>
+        <a href="/legal/refund-policy">Refund Policy</a>
         <a href="/legal/privacy-policy#sec-cookies">Cookies</a>
       </div>
     </div>
