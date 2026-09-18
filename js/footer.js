@@ -368,38 +368,36 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 16px;
   flex: 1;
 }
 
 #pzg-footer .ft-payment-logo {
-  height: 38px;
-  min-width: 62px;
-  padding: 6px 11px;
+  height: 52px;
+  padding: 4px 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--ft-white);
-  border: 1px solid var(--ft-border);
-  border-radius: 8px;
+  background: transparent;
+  border: none;
   text-decoration: none;
+  flex-shrink: 0;
+  opacity: .9;
   transition:
     transform .22s var(--ft-spring),
-    border-color .2s,
-    box-shadow .2s;
+    opacity .2s;
 }
 
 #pzg-footer .ft-payment-logo:hover {
-  transform: translateY(-2px);
-  border-color: rgba(192, 73, 31, .35);
-  box-shadow: 0 4px 14px var(--ft-terra-glow);
+  transform: translateY(-3px) scale(1.07);
+  opacity: 1;
 }
 
 #pzg-footer .ft-payment-logo img {
   display: block;
-  height: 22px;
+  height: 32px;
   width: auto;
-  max-width: 70px;
+  max-width: 105px;
   object-fit: contain;
 }
   #pzg-footer .ft-bottom {
@@ -471,14 +469,13 @@
 }
 
 #pzg-footer .ft-payment-logo {
-  height: 32px;
-  min-width: 52px;
-  padding: 4px 8px;
+  height: 42px;
+  padding: 3px 5px;
 }
 
 #pzg-footer .ft-payment-logo img {
-  height: 18px;
-  max-width: 62px;
+  height: 27px;
+  max-width: 90px;
 }
 
     #pzg-footer .ft-grid {
