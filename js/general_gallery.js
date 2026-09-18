@@ -125,30 +125,15 @@ function galleryUrl(category) {
     : `${BASE_URL}/gallery`;
 }
 
-function slugify(str) {
-  if (!str) return '';
-  return str.toString().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-}
-
-function buildImageSlug(img) {
-  const parts = [];
-  const t = slugify(img.title);
-  if (t) parts.push(t.substring(0, 60));
-  const n = slugify(img.full_name);
-  if (n) parts.push(n);
-  const c = slugify(img.country);
-  if (c) parts.push(c);
-  const ts = img.created_timestamp || img.created_at;
-  const ms = tsToMs(ts);
-  const d = ms ? new Date(ms) : new Date();
-  const datestamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-  parts.push(datestamp);
-  parts.push(img.id);
-  return parts.join('_');
-}
-
 function imageUrl(img) {
-  return `${BASE_URL}/gallery/${buildImageSlug(img)}`;
+  // Permanent short_code, generated once at approval time and never
+  // recomputed — this is why deep links no longer 404 on refresh or
+  // go stale if a title/name/country changes after the link was shared.
+  if (img.short_code) return `${BASE_URL}/gallery/${img.short_code}`;
+  // Fallback for the rare case a payload arrives without a short_code
+  // (e.g. an old cached API response mid-deploy) — degrade to the
+  // id-based query form rather than building a broken link.
+  return `${BASE_URL}/gallery?code=&id=${img.id}`;
 }
 
 let _toastTimer;
@@ -1244,17 +1229,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
   (function checkDeepLink() {
     const imgId = PZ_CONFIG.initialImgId;
-    if (!imgId) return;
-    var idx = allImages.findIndex(function (i) { return i.id == imgId; });
+    const imgCode = PZ_CONFIG.initialShortCode;
+    if (!imgId && !imgCode) return;
+    var idx = allImages.findIndex(function (i) { return (imgId && i.id == imgId) || (imgCode && i.short_code === imgCode); });
     if (idx >= 0) { openModalByIndex(idx); return; }
     var attempts = 0, maxAttempts = 50;
     var timer = setInterval(function () {
-      idx = allImages.findIndex(function (i) { return i.id == imgId; });
+      idx = allImages.findIndex(function (i) { return (imgId && i.id == imgId) || (imgCode && i.short_code === imgCode); });
       if (idx >= 0) { clearInterval(timer); openModalByIndex(idx); return; }
       attempts++;
       if (attempts >= maxAttempts) {
         clearInterval(timer);
-        fetch(PZ_CONFIG.baseUrl + '/general_gallery_api?single_id=' + imgId)
+        var lookupUrl = imgCode
+          ? PZ_CONFIG.baseUrl + '/general_gallery_api?code=' + encodeURIComponent(imgCode)
+          : PZ_CONFIG.baseUrl + '/general_gallery_api?single_id=' + imgId;
+        fetch(lookupUrl)
           .then(function (res) { return res.json(); })
           .then(function (data) {
             if (data.success && data.images && data.images.length) {
