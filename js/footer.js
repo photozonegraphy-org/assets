@@ -658,7 +658,7 @@
                  width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
           </a>
           <a class="ft-partner-logo" href="/go/george-wade-photography" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/georgewadephotography_logo.webp" alt="George Wade Photography Canada"
+            <img src="https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg" alt="George Wade Photography Canada"
                  width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
           </a>
         </div>
@@ -667,11 +667,11 @@
         <div class="ft-partners-title">Media Partners</div>
         <div class="ft-partner-logos">
           <a class="ft-partner-logo" href="/go/terjhazavandor" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/terjhazavandor_logo.webp" alt="Terjhazavandor Romania"
+            <img src="https://img.photozonegraphy.com/partners/terjhazavandor_logo.svg" alt="Terjhazavandor Romania"
                  width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
           </a>
           <a class="ft-partner-logo" href="/go/nexteca" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/nextECA_logo.webp" alt="nextECA Bangladesh"
+            <img src="https://img.photozonegraphy.com/partners/nextECA_logo.svg" alt="nextECA Bangladesh"
                  width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
           </a>
         </div>
@@ -682,15 +682,15 @@
       <div class="ft-rate-label"><i class="fa-solid fa-star" style="color:var(--ft-terra);font-size:.68rem"></i> Rate Us On</div>
       <div class="ft-rate-logos">
         <a class="ft-rate-logo" href="/go/trustpilot" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
-          <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.webp" alt="Trustpilot"
+          <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.svg" alt="Trustpilot"
                width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
         </a>
         <a class="ft-rate-logo" href="/go/facebook-reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Facebook">
-          <img src="https://img.photozonegraphy.com/partners/Facebook_reviews_logo.webp" alt="Facebook"
+          <img src="https://img.photozonegraphy.com/partners/Facebook_reviews_logo.svg" alt="Facebook"
                width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
         </a>
         <a class="ft-rate-logo" href="/go/simple-reviews-photozone-graphy" target="_blank" rel="noopener noreferrer" title="Rate us on PhotoZone Graphy">
-          <img src="https://img.photozonegraphy.com/partners/simple-review-logo-photozone.webp" alt="PhotoZone Graphy Reviews"
+          <img src="https://img.photozonegraphy.com/partners/simple-review-logo-photozone.svg" alt="PhotoZone Graphy Reviews"
                width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
         </a>
       </div>
