@@ -705,32 +705,36 @@
 
       <div class="ft-payment-logos">
 
-        <a class="ft-payment-logo" href="/checkout" title="Visa">
+        <a class="ft-payment-logo" href="/membership" title="Visa">
           <img src="https://img.photozonegraphy.com/payments/visa.svg"
                alt="Visa" loading="lazy" decoding="async">
         </a>
 
-        <a class="ft-payment-logo" href="/checkout" title="Mastercard">
+        <a class="ft-payment-logo" href="/membership" title="Mastercard">
           <img src="https://img.photozonegraphy.com/payments/mastercard.svg"
                alt="Mastercard" loading="lazy" decoding="async">
         </a>
 
-        <a class="ft-payment-logo" href="/checkout" title="Apple Pay">
+        <a class="ft-payment-logo" href="/membership" title="Apple Pay">
           <img src="https://img.photozonegraphy.com/payments/apple-pay.svg"
                alt="Apple Pay" loading="lazy" decoding="async">
         </a>
 
-        <a class="ft-payment-logo" href="/checkout" title="Google Pay">
+        <a class="ft-payment-logo" href="/membership" title="Google Pay">
           <img src="https://img.photozonegraphy.com/payments/gpay.svg"
                alt="Google Pay" loading="lazy" decoding="async">
         </a>
+         <a class="ft-payment-logo" href="/membership" title="PayPal">
+          <img src="https://img.photozonegraphy.com/payments/paypal.svg"
+               alt="PayPal" loading="lazy" decoding="async">
+        </a>
 
-        <a class="ft-payment-logo" href="/checkout" title="bKash">
+        <a class="ft-payment-logo" href="/membership" title="bKash">
           <img src="https://img.photozonegraphy.com/payments/bkash.svg"
                alt="bKash" loading="lazy" decoding="async">
         </a>
 
-        <a class="ft-payment-logo" href="/checkout" title="Nagad">
+        <a class="ft-payment-logo" href="/membership" title="Nagad">
           <img src="https://img.photozonegraphy.com/payments/nagad.svg"
                alt="Nagad" loading="lazy" decoding="async">
         </a>
