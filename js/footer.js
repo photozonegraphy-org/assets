@@ -591,7 +591,7 @@
                alt="PhotoZone Graphy" width="150" height="28"
                loading="eager" fetchpriority="high" decoding="async" />
         </div>
-        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform Connecting Photographers Across 16+ Countries Through Contests, Global Juries, Creative Tools & Digital Services</p>
+        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform <<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools & Digital Services</p>
         <div class="ft-socials">
           <a href="https://www.facebook.com/photozonegraphy" class="ft-social" title="Facebook" rel="noopener noreferrer" target="_blank"><i class="fab fa-facebook-f"></i></a>
           <a href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram" rel="noopener noreferrer" target="_blank"><i class="fab fa-instagram"></i></a>
