@@ -1,118 +1,62 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&display=swap');
+/*
+  verify_certificates_failed.css
+  Rebuilt on the same design system as membership.css / checkout.php.
+  Replaces the earlier aurora/glassmorphism look entirely.
+*/
 
-*,
-*::before,
-*::after {
+:root {
+    --bg: #ffffff;
+    --bg-sunk: #f7f7f8;
+    --line: #e3e3e6;
+    --line-strong: #cfcfd4;
+    --ink: #0a0a0a;
+    --ink-2: #414144;
+    --ink-3: #6b6b70;
+    --ink-4: #64646b;
+    --accent: #5851ec;
+    --accent-ink: #423bc9;
+    --warn: #b3401f;
+    --warn-tint: #b3401f0d;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --r: 8px;
+    --r-lg: 12px;
+}
+
+* {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
 
-:root {
-    --bg: #f5f5f7;
-    --mesh-a: #ff8a80;
-    --mesh-b: #a78bfa;
-    --glass-strong: rgba(255, 255, 255, 0.76);
-    --glass-border: rgba(255, 255, 255, 0.85);
-    --ink: #1d1d1f;
-    --ink-soft: #48484d;
-    --ink-faint: #86868b;
-    --blue: #0071e3;
-    --blue-deep: #0058b0;
-    --blue-glow: rgba(0, 113, 227, 0.3);
-    --red: #ff3b30;
-    --red-deep: #d70015;
-    --red-light: rgba(255, 59, 48, 0.08);
-    --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
-}
+html { scroll-behavior: smooth; }
 
-html {
-    scroll-behavior: smooth;
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
 
 body {
     font-family: var(--font);
     background: var(--bg);
-    color: var(--ink);
+    color: var(--ink-2);
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
-    overflow-x: hidden;
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px;
+    font-size: 15px;
+    line-height: 1.5;
 }
 
-body::before,
-body::after {
-    content: '';
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.42;
-    z-index: 0;
-    pointer-events: none;
-    will-change: transform;
-}
-
-body::before {
-    width: 60vw;
-    height: 60vw;
-    top: -22vw;
-    left: -14vw;
-    background: radial-gradient(circle at 30% 30%, var(--mesh-a), transparent 70%);
-    animation: drift1 26s ease-in-out infinite alternate;
-}
-
-body::after {
-    width: 55vw;
-    height: 55vw;
-    bottom: -24vw;
-    right: -14vw;
-    background: radial-gradient(circle at 70% 70%, var(--mesh-b), transparent 70%);
-    animation: drift2 30s ease-in-out infinite alternate;
-}
-
-@keyframes drift1 {
-    from {
-        transform: translate(0, 0) scale(1);
-    }
-
-    to {
-        transform: translate(5vw, 6vw) scale(1.1);
-    }
-}
-
-@keyframes drift2 {
-    from {
-        transform: translate(0, 0) scale(1);
-    }
-
-    to {
-        transform: translate(-5vw, -5vw) scale(1.06);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-    body::before,
-    body::after {
-        animation: none;
-    }
-}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
 
 .box {
-    position: relative;
-    z-index: 1;
-    background: var(--glass-strong);
-    border: 1px solid var(--glass-border);
-    border-radius: 28px;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 24px 60px -20px rgba(31, 38, 68, 0.22);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
     max-width: 420px;
     width: 100%;
     padding: 44px 36px 38px;
@@ -120,43 +64,43 @@ body::after {
 }
 
 .ic {
-    width: 64px;
-    height: 64px;
-    border-radius: 18px;
-    background: var(--red-light);
-    border: 1px solid rgba(255, 59, 48, 0.2);
+    width: 56px;
+    height: 56px;
+    border-radius: var(--r-lg);
+    background: var(--warn-tint);
+    border: 1px solid #b3401f33;
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0 auto 20px;
-    font-size: 1.8rem;
+    font-size: 1.6rem;
 }
 
 h2 {
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-size: 1.35rem;
+    font-weight: 600;
     color: var(--ink);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
     margin-bottom: 10px;
 }
 
 .box p {
-    font-size: 0.9rem;
-    color: var(--ink-soft);
+    font-size: .88rem;
+    color: var(--ink-3);
     line-height: 1.6;
 }
 
 .box code {
     display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--red-deep);
-    background: var(--red-light);
-    border: 1px solid rgba(255, 59, 48, 0.18);
-    padding: 7px 16px;
-    border-radius: 10px;
-    letter-spacing: 0.06em;
+    font-family: var(--mono);
+    font-size: .92rem;
+    font-weight: 600;
+    color: var(--warn);
+    background: var(--warn-tint);
+    border: 1px solid #b3401f33;
+    padding: 6px 14px;
+    border-radius: var(--r);
+    letter-spacing: .04em;
 }
 
 .btns {
@@ -168,57 +112,45 @@ h2 {
 .a-s,
 .a-p {
     flex: 1;
-    padding: 12px 18px;
-    border-radius: 14px;
-    font-size: 0.86rem;
-    font-weight: 700;
+    padding: 11px 18px;
+    border-radius: var(--r);
+    font-size: .85rem;
+    font-weight: 600;
     letter-spacing: -0.01em;
     text-align: center;
     cursor: pointer;
     text-decoration: none;
-    transition: transform .18s cubic-bezier(.2, .8, .3, 1), box-shadow .25s, background .2s;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .12s ease, border-color .12s ease;
 }
 
 .a-s {
-    background: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(0, 0, 0, 0.08);
-    color: var(--ink-soft);
-    backdrop-filter: blur(10px);
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    color: var(--ink-2);
 }
 
-.a-s:hover {
-    background: rgba(255, 255, 255, 0.85);
-    transform: translateY(-2px);
-}
+.a-s:hover { background: var(--bg-sunk); text-decoration: none; }
 
 .a-p {
-    background: linear-gradient(155deg, #2b9dff, var(--blue) 55%, var(--blue-deep));
+    background: var(--accent);
+    border: 1px solid var(--accent);
     color: #fff;
-    box-shadow: 0 8px 20px var(--blue-glow), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
 }
 
-.a-p:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px var(--blue-glow), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
-}
+.a-p:hover { background: var(--accent-ink); border-color: var(--accent-ink); text-decoration: none; }
 
 a:focus-visible,
 button:focus-visible {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 
 @media (max-width: 460px) {
-    .box {
-        padding: 34px 24px 30px;
-        border-radius: 22px;
-    }
-
-    h2 {
-        font-size: 1.3rem;
-    }
-
-    .btns {
-        flex-direction: column;
-    }
+    .box { padding: 32px 24px 28px; border-radius: var(--r-lg); }
+    h2 { font-size: 1.2rem; }
+    .btns { flex-direction: column; }
 }
