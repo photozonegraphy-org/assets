@@ -271,14 +271,6 @@
     will-change: transform;
   }
 
-  #pzg-footer .ft-marquee-track.ft-paused {
-    animation-play-state: paused;
-  }
-
-  #pzg-footer .ft-marquee:hover .ft-marquee-track {
-    animation-play-state: paused;
-  }
-
   #pzg-footer .ft-partner-logo {
     display: inline-flex;
     align-items: center;
@@ -614,9 +606,6 @@
     #pzg-footer .ft-links a i {
       transition: none !important;
     }
-    #pzg-footer .ft-marquee-track {
-      animation: none !important;
-    }
   }
   `;
 
@@ -631,7 +620,7 @@
 
   function partnerLogoHTML(p) {
     return '<a class="ft-partner-logo" href="' + p.href + '" target="_blank" rel="noopener noreferrer">' +
-      '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="lazy" decoding="async" fetchpriority="low" /></a>';
+      '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="eager" decoding="async" fetchpriority="low" /></a>';
   }
 
   function buildMarqueeHTML() {
@@ -662,6 +651,10 @@
      Measuring the actual rendered width of one run and animating by
      that many pixels removes the guesswork entirely. */
   function startMarquee(marqueeEl, track) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return; // respect the user's OS-level motion preference — stay static
+    }
+
     var runWidth = 0;
     var frame = null;
     var lastTime = null;
@@ -693,27 +686,19 @@
       track.style.transform = 'translateX(' + offset + 'px)';
     }
 
-    // Re-measure once every image has finished loading, since natural
-    // image sizes can shift layout after first paint.
-    var imgs = track.querySelectorAll('img');
-    var pending = imgs.length;
-    function onImgSettled() {
-      pending -= 1;
-      if (pending <= 0) measure();
-    }
-    if (pending === 0) {
-      measure();
-    } else {
-      imgs.forEach(function (img) {
-        if (img.complete) { onImgSettled(); }
-        else {
-          img.addEventListener('load', onImgSettled, { once: true });
-          img.addEventListener('error', onImgSettled, { once: true });
-        }
-      });
-    }
+    // Measure immediately using the layout that's already present —
+    // width/height attributes on the <img> tags mean the browser can
+    // reserve their box size before the image bytes even arrive, so
+    // track.scrollWidth is meaningful right away. No need to wait on
+    // image load events at all (that was the actual bug: lazy-loaded,
+    // below-the-fold images could delay or never fire 'load', leaving
+    // runWidth stuck at 0 and the marquee frozen forever).
+    measure();
 
-    // Re-measure on resize, since gap/logo sizes change across breakpoints.
+    // Re-measure once more shortly after mount and on resize, in case
+    // fonts/images shift real rendered widths slightly from their
+    // reserved attribute sizes.
+    setTimeout(measure, 500);
     var resizeTimer = null;
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
@@ -722,6 +707,9 @@
 
     frame = requestAnimationFrame(tick);
 
+    // Pause on hover (desktop) and whenever the tab is hidden.
+    marqueeEl.addEventListener('mouseenter', function () { track.classList.add('ft-paused'); });
+    marqueeEl.addEventListener('mouseleave', function () { track.classList.remove('ft-paused'); });
     document.addEventListener('visibilitychange', function () {
       track.classList.toggle('ft-paused', document.hidden);
     });
