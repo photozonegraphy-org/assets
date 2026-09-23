@@ -382,8 +382,8 @@
   }
 
   #pzg-footer .ft-payment-logo {
-    height: 116px;
-    width: 138px;
+    height: 60px;
+    width: 76px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -468,7 +468,7 @@
 
     #pzg-footer .ft-payments-label::after { display: none; }
     #pzg-footer .ft-payment-logos { justify-content: flex-start; gap: 16px; }
-    #pzg-footer .ft-payment-logo { height: 68px; width: 84px; }
+    #pzg-footer .ft-payment-logo { height: 52px; width: 66px; }
 
     #pzg-footer .ft-grid {
       grid-template-columns: 1fr;
@@ -556,7 +556,7 @@
     #pzg-footer .ft-partner-logo img { max-width: 76px; }
     #pzg-footer .ft-rate-logo { height: 32px; padding: 4px 9px; }
     #pzg-footer .ft-rate-logo img { height: 16px; max-width: 76px; }
-    #pzg-footer .ft-payment-logo { height: 58px; width: 72px; }
+    #pzg-footer .ft-payment-logo { height: 46px; width: 58px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
