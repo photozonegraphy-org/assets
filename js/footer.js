@@ -38,16 +38,6 @@
     overflow: hidden;
   }
 
-  #pzg-footer::before {
-    content: '';
-    position: absolute;
-    top: -1px; left: 0; right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, transparent 5%, var(--ft-terra) 50%, transparent 95%);
-    opacity: .5;
-    pointer-events: none;
-  }
-
   #pzg-footer .ft-wrap {
     width: 100%;
     max-width: 1160px;
@@ -245,7 +235,7 @@
     display: flex;
     align-items: center;
     width: max-content;
-    gap: 48px;
+    gap: 96px;
     animation: pzg-scroll var(--ft-marquee-duration) linear infinite;
   }
 
@@ -328,21 +318,19 @@
     align-items: center;
     justify-content: center;
     height: 40px;
-    padding: 6px 14px;
-    border-radius: 10px;
-    background: var(--ft-panel);
-    border: 1px solid var(--ft-border-strong);
+    padding: 4px 6px;
     text-decoration: none;
     flex-shrink: 0;
     will-change: transform;
-    transition: border-color .2s, box-shadow .2s, transform .22s var(--ft-spring), background .2s;
+    transition: transform .22s var(--ft-spring), opacity .2s, filter .2s;
+    opacity: .85;
+    filter: grayscale(.1);
   }
 
   #pzg-footer .ft-rate-logo:hover {
-    border-color: rgba(168, 58, 21, .4);
-    box-shadow: 0 6px 16px var(--ft-terra-glow);
-    transform: translateY(-2px);
-    background: #fff;
+    transform: translateY(-2px) scale(1.05);
+    opacity: 1;
+    filter: none;
   }
 
   #pzg-footer .ft-rate-logo img {
@@ -355,10 +343,11 @@
 
   /* ── Payment methods — bigger, more prominent ── */
   #pzg-footer .ft-payments {
-    padding: 26px 0;
+    padding: 30px 0;
     border-bottom: 1px solid var(--ft-border);
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: clamp(16px, 3.5vw, 44px);
     flex-wrap: wrap;
   }
@@ -387,31 +376,27 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
+    justify-content: flex-end;
+    gap: clamp(18px, 3vw, 34px);
     flex: 1;
   }
 
   #pzg-footer .ft-payment-logo {
-    height: 68px;
-    width: 92px;
-    padding: 10px 14px;
+    height: 116px;
+    width: 138px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--ft-panel);
-    border: 1px solid var(--ft-border-strong);
-    border-radius: 12px;
     text-decoration: none;
     flex-shrink: 0;
+    opacity: .92;
     will-change: transform;
-    transition: transform .22s var(--ft-spring), opacity .2s, border-color .2s, box-shadow .2s, background .2s;
+    transition: transform .22s var(--ft-spring), opacity .2s;
   }
 
   #pzg-footer .ft-payment-logo:hover {
     transform: translateY(-3px) scale(1.06);
-    border-color: rgba(168, 58, 21, .35);
-    box-shadow: 0 8px 18px var(--ft-terra-glow);
-    background: #fff;
+    opacity: 1;
   }
 
   #pzg-footer .ft-payment-logo img {
@@ -482,8 +467,8 @@
     }
 
     #pzg-footer .ft-payments-label::after { display: none; }
-    #pzg-footer .ft-payment-logos { gap: 10px; }
-    #pzg-footer .ft-payment-logo { height: 56px; width: 76px; padding: 8px 10px; border-radius: 10px; }
+    #pzg-footer .ft-payment-logos { justify-content: flex-start; gap: 16px; }
+    #pzg-footer .ft-payment-logo { height: 68px; width: 84px; }
 
     #pzg-footer .ft-grid {
       grid-template-columns: 1fr;
@@ -571,7 +556,7 @@
     #pzg-footer .ft-partner-logo img { max-width: 76px; }
     #pzg-footer .ft-rate-logo { height: 32px; padding: 4px 9px; }
     #pzg-footer .ft-rate-logo img { height: 16px; max-width: 76px; }
-    #pzg-footer .ft-payment-logo { height: 50px; width: 68px; }
+    #pzg-footer .ft-payment-logo { height: 58px; width: 72px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -602,11 +587,34 @@
       '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="lazy" decoding="async" fetchpriority="low" /></a>';
   }
 
+  /* The track animates translateX(0) -> translateX(-50%) then jumps back
+     to 0. For that jump to be invisible, the FIRST HALF of the track
+     (everything before the 50% mark) must already be at least as wide
+     as the widest possible viewport — otherwise, once that first half
+     has scrolled fully into view, there's nothing left to show until
+     the loop resets, which is exactly the "goes empty, then reloads"
+     gap that was reported.
+     With only a handful of partner logos + generous gaps, one copy of
+     the list can be narrower than a large monitor. So instead of a
+     fixed 2x duplication, repeat the list enough times that ONE HALF
+     alone comfortably exceeds ~2600px (a safe upper bound for real
+     desktop viewports), then duplicate that whole block once for the
+     second half. This keeps working automatically as more partners
+     are added later — it never needs to be hand-tuned again. */
   function buildMarqueeHTML() {
-    // Duplicate the list once so the -50% translateX loop is seamless,
-    // regardless of how many partners are added later.
-    var once = PARTNERS.map(partnerLogoHTML).join('');
-    return once + once;
+    var MIN_HALF_WIDTH_PX = 2600;
+    var approxLogoWidth = 150;   // matches .ft-partner-logo img max-width
+    var gapWidth = 96;           // matches .ft-marquee-track gap
+    var perLogoSpace = approxLogoWidth + gapWidth;
+    var perListWidth = PARTNERS.length * perLogoSpace;
+
+    var repeats = Math.max(1, Math.ceil(MIN_HALF_WIDTH_PX / perListWidth));
+    var half = [];
+    for (var r = 0; r < repeats; r++) {
+      half.push(PARTNERS.map(partnerLogoHTML).join(''));
+    }
+    var halfHTML = half.join('');
+    return halfHTML + halfHTML;
   }
 
   var HTML = `
