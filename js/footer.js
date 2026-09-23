@@ -519,6 +519,8 @@
 
     #pzg-footer .ft-col:last-child { border-bottom: none; }
 
+    #pzg-footer .ft-col-stack { gap: 16px; }
+
     #pzg-footer .ft-logo-img { height: 25px; }
 
     #pzg-footer .ft-brand-desc {
@@ -536,6 +538,8 @@
       grid-template-columns: 1fr 1fr;
       gap: 7px 12px;
     }
+
+    #pzg-footer .ft-col-stack .ft-links { grid-template-columns: 1fr; }
 
     #pzg-footer .ft-links a {
       font-size: .76rem;
@@ -586,7 +590,8 @@
     #pzg-footer-totop { font-size: .74rem; padding: 12px 0; }
   }
 
-  @media (max-width: 380px) {
+  @media (max-width: 400px) {
+    #pzg-footer .ft-wrap { padding: 0 16px; }
     #pzg-footer .ft-links { grid-template-columns: 1fr; }
     #pzg-footer .ft-marquee-track { gap: 24px; }
     #pzg-footer .ft-partner-logo { height: 32px; }
@@ -594,6 +599,12 @@
     #pzg-footer .ft-rate-logo { height: 38px; padding: 4px 9px; }
     #pzg-footer .ft-rate-logo img { height: 20px; max-width: 96px; }
     #pzg-footer .ft-payment-logo { height: 46px; width: 58px; }
+    #pzg-footer .ft-brand-desc { font-size: .72rem; }
+    #pzg-footer .ft-social { width: 30px; height: 30px; font-size: .72rem; }
+    #pzg-footer .ft-col-title { font-size: .58rem; }
+    #pzg-footer .ft-copy { font-size: .66rem; }
+    #pzg-footer .ft-legal a { font-size: .66rem; }
+    #pzg-footer .ft-origin { font-size: .66rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -703,6 +714,16 @@
       </div>
 
       <div class="ft-col">
+        <div class="ft-col-title">Legal</div>
+        <div class="ft-links">
+          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
+          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
+          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
+          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
+        </div>
+      </div>
+
+      <div class="ft-col">
         <div class="ft-col-title">Contact</div>
         <div class="ft-contacts">
           <div class="ft-contact">
@@ -717,16 +738,6 @@
             <div class="ft-c-icon"><i class="fa-solid fa-location-dot"></i></div>
             <div class="ft-c-text"><strong>Location</strong>Sylhet, Bangladesh</div>
           </div>
-        </div>
-      </div>
-
-      <div class="ft-col">
-        <div class="ft-col-title">Legal</div>
-        <div class="ft-links">
-          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
-          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
-          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
-          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
         </div>
       </div>
     </div>
