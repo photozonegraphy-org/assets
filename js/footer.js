@@ -9,9 +9,7 @@
   }
 
   #pzg-footer {
-    /* ── Speed control: raise to slow down, lower to speed up (seconds per loop) ── */
     --ft-marquee-duration: 38s;
-
     --ft-bg: #ffffff;
     --ft-panel: #fbfaf9;
     --ft-ink: #17120d;
@@ -27,7 +25,6 @@
     --ft-spring: cubic-bezier(.34, 1.56, .64, 1);
     --ft-font-sans: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     --ft-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
-
     background: var(--ft-bg);
     border-top: 1px solid var(--ft-border);
     padding: 52px 0 0;
@@ -198,7 +195,6 @@
     margin-bottom: 2px;
   }
 
-  /* ── Partners: unified infinite marquee ── */
   #pzg-footer .ft-partners {
     padding: 32px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -341,7 +337,6 @@
     object-fit: contain;
   }
 
-  /* ── Payment methods — bigger, more prominent ── */
   #pzg-footer .ft-payments {
     padding: 30px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -571,8 +566,6 @@
   }
   `;
 
-  /* Partner data — single source list; add new partners here and the
-     marquee keeps working with no layout changes. */
   var PARTNERS = [
     { href: '/go/faaphotography', src: 'https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp', alt: 'FAAPhotography Romania' },
     { href: '/go/george-wade-photography', src: 'https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg', alt: 'George Wade Photography Canada' },
@@ -585,24 +578,10 @@
       '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="lazy" decoding="async" fetchpriority="low" /></a>';
   }
 
-  /* The track animates translateX(0) -> translateX(-50%) then jumps back
-     to 0. For that jump to be invisible, the FIRST HALF of the track
-     (everything before the 50% mark) must already be at least as wide
-     as the widest possible viewport — otherwise, once that first half
-     has scrolled fully into view, there's nothing left to show until
-     the loop resets, which is exactly the "goes empty, then reloads"
-     gap that was reported.
-     With only a handful of partner logos + generous gaps, one copy of
-     the list can be narrower than a large monitor. So instead of a
-     fixed 2x duplication, repeat the list enough times that ONE HALF
-     alone comfortably exceeds ~2600px (a safe upper bound for real
-     desktop viewports), then duplicate that whole block once for the
-     second half. This keeps working automatically as more partners
-     are added later — it never needs to be hand-tuned again. */
   function buildMarqueeHTML() {
     var MIN_HALF_WIDTH_PX = 2600;
-    var approxLogoWidth = 150;   // matches .ft-partner-logo img max-width
-    var gapWidth = 96;           // matches .ft-marquee-track gap
+    var approxLogoWidth = 150;  
+    var gapWidth = 96;  
     var perLogoSpace = approxLogoWidth + gapWidth;
     var perListWidth = PARTNERS.length * perLogoSpace;
 
@@ -640,7 +619,7 @@
           <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a>
           <a href="/contests"><i class="fa-solid fa-chevron-right"></i> Contests</a>
           <a href="/gallery"><i class="fa-solid fa-chevron-right"></i> General Gallery</a>
-          <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
+          <a href="/membership"><i class="fa-solid fa-chevron-right"></i> Pricing</a>
           <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a>
           <a href="/contact"><i class="fa-solid fa-chevron-right"></i> Contact</a>
         </div>
@@ -813,8 +792,6 @@
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
     document.body.appendChild(footer);
 
-    // Pause marquee whenever the tab is hidden, so it never runs (and
-    // never costs a compositor thread) while nobody can see it.
     var track = footer.querySelector('#pzg-partner-track');
     if (track) {
       document.addEventListener('visibilitychange', function () {
@@ -823,9 +800,6 @@
     }
   }
 
-  /* Public control: window.pzgFooter.setMarqueeSpeed(seconds)
-     lets you tune the loop duration live from devtools or a future
-     admin setting, without touching this file. Lower = faster. */
   window.pzgFooter = window.pzgFooter || {};
   window.pzgFooter.setMarqueeSpeed = function (seconds) {
     var footer = document.getElementById('pzg-footer');
