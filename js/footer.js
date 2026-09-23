@@ -267,17 +267,16 @@
     align-items: center;
     width: max-content;
     gap: 96px;
-    animation: pzg-scroll var(--ft-marquee-duration) linear infinite;
+    animation: none;
+    will-change: transform;
   }
 
-  #pzg-footer .ft-marquee:hover .ft-marquee-track,
   #pzg-footer .ft-marquee-track.ft-paused {
     animation-play-state: paused;
   }
 
-  @keyframes pzg-scroll {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-50%); }
+  #pzg-footer .ft-marquee:hover .ft-marquee-track {
+    animation-play-state: paused;
   }
 
   #pzg-footer .ft-partner-logo {
@@ -635,20 +634,6 @@
       '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="lazy" decoding="async" fetchpriority="low" /></a>';
   }
 
-  /* The track animates translateX(0) -> translateX(-50%) then jumps back
-     to 0. For that jump to be invisible, the FIRST HALF of the track
-     (everything before the 50% mark) must already be at least as wide
-     as the widest possible viewport — otherwise, once that first half
-     has scrolled fully into view, there's nothing left to show until
-     the loop resets, which is exactly the "goes empty, then reloads"
-     gap that was reported.
-     With only a handful of partner logos + generous gaps, one copy of
-     the list can be narrower than a large monitor. So instead of a
-     fixed 2x duplication, repeat the list enough times that ONE HALF
-     alone comfortably exceeds ~2600px (a safe upper bound for real
-     desktop viewports), then duplicate that whole block once for the
-     second half. This keeps working automatically as more partners
-     are added later — it never needs to be hand-tuned again. */
   function buildMarqueeHTML() {
     var MIN_HALF_WIDTH_PX = 2600;
     var approxLogoWidth = 150;   // matches .ft-partner-logo img max-width
@@ -656,13 +641,90 @@
     var perLogoSpace = approxLogoWidth + gapWidth;
     var perListWidth = PARTNERS.length * perLogoSpace;
 
-    var repeats = Math.max(1, Math.ceil(MIN_HALF_WIDTH_PX / perListWidth));
-    var half = [];
-    for (var r = 0; r < repeats; r++) {
-      half.push(PARTNERS.map(partnerLogoHTML).join(''));
+    var repeats = Math.max(2, Math.ceil(MIN_HALF_WIDTH_PX / perListWidth));
+    var block = PARTNERS.map(partnerLogoHTML).join('');
+    var blocks = [];
+    for (var r = 0; r < repeats; r++) blocks.push(block);
+    // Duplicate the whole repeated run once more so there's always a
+    // second copy ready to slide in behind the first — the JS loop
+    // below measures the exact pixel width of ONE run and translates
+    // by that exact amount, so the seam is pixel-perfect regardless
+    // of each logo's real rendered width or image-load timing.
+    var run = blocks.join('');
+    return run + run;
+  }
+
+  /* Drives the marquee with real measured pixels instead of a CSS
+     -50% guess. -50% assumes both halves render to IDENTICAL widths,
+     but logo images can load at slightly different natural sizes or
+     finish loading after the animation already started — any mismatch
+     there is exactly what caused the visible "stop and restart" jump.
+     Measuring the actual rendered width of one run and animating by
+     that many pixels removes the guesswork entirely. */
+  function startMarquee(marqueeEl, track) {
+    var runWidth = 0;
+    var frame = null;
+    var lastTime = null;
+    var offset = 0;
+    var pxPerSecond = 0;
+
+    function measure() {
+      // One "run" is half of the track's full (duplicated) content.
+      runWidth = track.scrollWidth / 2;
+      pxPerSecond = runWidth / getDurationSeconds();
     }
-    var halfHTML = half.join('');
-    return halfHTML + halfHTML;
+
+    function getDurationSeconds() {
+      var raw = getComputedStyle(marqueeEl.closest('#pzg-footer') || document.documentElement)
+        .getPropertyValue('--ft-marquee-duration').trim();
+      var seconds = parseFloat(raw);
+      return (seconds > 0) ? seconds : 38;
+    }
+
+    function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (track.classList.contains('ft-paused')) { lastTime = now; return; }
+      if (lastTime === null) { lastTime = now; return; }
+      var dt = (now - lastTime) / 1000;
+      lastTime = now;
+      if (!runWidth) return;
+      offset -= pxPerSecond * dt;
+      if (offset <= -runWidth) offset += runWidth; // seamless: shift by exactly one run
+      track.style.transform = 'translateX(' + offset + 'px)';
+    }
+
+    // Re-measure once every image has finished loading, since natural
+    // image sizes can shift layout after first paint.
+    var imgs = track.querySelectorAll('img');
+    var pending = imgs.length;
+    function onImgSettled() {
+      pending -= 1;
+      if (pending <= 0) measure();
+    }
+    if (pending === 0) {
+      measure();
+    } else {
+      imgs.forEach(function (img) {
+        if (img.complete) { onImgSettled(); }
+        else {
+          img.addEventListener('load', onImgSettled, { once: true });
+          img.addEventListener('error', onImgSettled, { once: true });
+        }
+      });
+    }
+
+    // Re-measure on resize, since gap/logo sizes change across breakpoints.
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(measure, 200);
+    });
+
+    frame = requestAnimationFrame(tick);
+
+    document.addEventListener('visibilitychange', function () {
+      track.classList.toggle('ft-paused', document.hidden);
+    });
   }
 
   var HTML = `
@@ -890,13 +952,12 @@
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
     document.body.appendChild(footer);
 
-    // Pause marquee whenever the tab is hidden, so it never runs (and
-    // never costs a compositor thread) while nobody can see it.
+    // JS-driven marquee: measures real rendered widths and animates by
+    // exact pixels, so the loop never shows a seam/jump (see startMarquee).
     var track = footer.querySelector('#pzg-partner-track');
-    if (track) {
-      document.addEventListener('visibilitychange', function () {
-        track.classList.toggle('ft-paused', document.hidden);
-      });
+    var marqueeEl = footer.querySelector('#pzg-partner-marquee');
+    if (track && marqueeEl) {
+      startMarquee(marqueeEl, track);
     }
   }
 
