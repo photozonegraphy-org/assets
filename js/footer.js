@@ -9,9 +9,7 @@
   }
 
   #pzg-footer {
-    /* ── Speed control: raise to slow down, lower to speed up (seconds per loop) ── */
     --ft-marquee-duration: 38s;
-
     --ft-bg: #ffffff;
     --ft-panel: #fbfaf9;
     --ft-ink: #17120d;
@@ -27,7 +25,6 @@
     --ft-spring: cubic-bezier(.34, 1.56, .64, 1);
     --ft-font-sans: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     --ft-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
-
     background: var(--ft-bg);
     border-top: 1px solid var(--ft-border);
     padding: 52px 0 0;
@@ -229,7 +226,6 @@
     margin-bottom: 2px;
   }
 
-  /* ── Partners: unified infinite marquee ── */
   #pzg-footer .ft-partners {
     padding: 32px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -363,7 +359,6 @@
     object-fit: contain;
   }
 
-  /* ── Payment methods — bigger, more prominent ── */
   #pzg-footer .ft-payments {
     padding: 30px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -609,8 +604,6 @@
   }
   `;
 
-  /* Partner data — single source list; add new partners here and the
-     marquee keeps working with no layout changes. */
   var PARTNERS = [
     { href: '/go/faaphotography', src: 'https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp', alt: 'FAAPhotography Romania' },
     { href: '/go/george-wade-photography', src: 'https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg', alt: 'George Wade Photography Canada' },
@@ -625,34 +618,21 @@
 
   function buildMarqueeHTML() {
     var MIN_HALF_WIDTH_PX = 2600;
-    var approxLogoWidth = 150;   // matches .ft-partner-logo img max-width
-    var gapWidth = 96;           // matches .ft-marquee-track gap
+    var approxLogoWidth = 150;   
+    var gapWidth = 96;   
     var perLogoSpace = approxLogoWidth + gapWidth;
     var perListWidth = PARTNERS.length * perLogoSpace;
-
     var repeats = Math.max(2, Math.ceil(MIN_HALF_WIDTH_PX / perListWidth));
     var block = PARTNERS.map(partnerLogoHTML).join('');
     var blocks = [];
     for (var r = 0; r < repeats; r++) blocks.push(block);
-    // Duplicate the whole repeated run once more so there's always a
-    // second copy ready to slide in behind the first — the JS loop
-    // below measures the exact pixel width of ONE run and translates
-    // by that exact amount, so the seam is pixel-perfect regardless
-    // of each logo's real rendered width or image-load timing.
     var run = blocks.join('');
     return run + run;
   }
 
-  /* Drives the marquee with real measured pixels instead of a CSS
-     -50% guess. -50% assumes both halves render to IDENTICAL widths,
-     but logo images can load at slightly different natural sizes or
-     finish loading after the animation already started — any mismatch
-     there is exactly what caused the visible "stop and restart" jump.
-     Measuring the actual rendered width of one run and animating by
-     that many pixels removes the guesswork entirely. */
   function startMarquee(marqueeEl, track) {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return; // respect the user's OS-level motion preference — stay static
+      return;
     }
 
     var runWidth = 0;
@@ -662,7 +642,6 @@
     var pxPerSecond = 0;
 
     function measure() {
-      // One "run" is half of the track's full (duplicated) content.
       runWidth = track.scrollWidth / 2;
       pxPerSecond = runWidth / getDurationSeconds();
     }
@@ -682,22 +661,11 @@
       lastTime = now;
       if (!runWidth) return;
       offset -= pxPerSecond * dt;
-      if (offset <= -runWidth) offset += runWidth; // seamless: shift by exactly one run
+      if (offset <= -runWidth) offset += runWidth; 
       track.style.transform = 'translateX(' + offset + 'px)';
     }
 
-    // Measure immediately using the layout that's already present —
-    // width/height attributes on the <img> tags mean the browser can
-    // reserve their box size before the image bytes even arrive, so
-    // track.scrollWidth is meaningful right away. No need to wait on
-    // image load events at all (that was the actual bug: lazy-loaded,
-    // below-the-fold images could delay or never fire 'load', leaving
-    // runWidth stuck at 0 and the marquee frozen forever).
     measure();
-
-    // Re-measure once more shortly after mount and on resize, in case
-    // fonts/images shift real rendered widths slightly from their
-    // reserved attribute sizes.
     setTimeout(measure, 500);
     var resizeTimer = null;
     window.addEventListener('resize', function () {
@@ -706,8 +674,6 @@
     });
 
     frame = requestAnimationFrame(tick);
-
-    // Pause on hover (desktop) and whenever the tab is hidden.
     marqueeEl.addEventListener('mouseenter', function () { track.classList.add('ft-paused'); });
     marqueeEl.addEventListener('mouseleave', function () { track.classList.remove('ft-paused'); });
     document.addEventListener('visibilitychange', function () {
@@ -939,9 +905,6 @@
     var yearEl = footer.querySelector('#pzg-year');
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
     document.body.appendChild(footer);
-
-    // JS-driven marquee: measures real rendered widths and animates by
-    // exact pixels, so the loop never shows a seam/jump (see startMarquee).
     var track = footer.querySelector('#pzg-partner-track');
     var marqueeEl = footer.querySelector('#pzg-partner-marquee');
     if (track && marqueeEl) {
@@ -949,9 +912,6 @@
     }
   }
 
-  /* Public control: window.pzgFooter.setMarqueeSpeed(seconds)
-     lets you tune the loop duration live from devtools or a future
-     admin setting, without touching this file. Lower = faster. */
   window.pzgFooter = window.pzgFooter || {};
   window.pzgFooter.setMarqueeSpeed = function (seconds) {
     var footer = document.getElementById('pzg-footer');
