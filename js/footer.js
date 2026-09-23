@@ -9,36 +9,42 @@
   }
 
   #pzg-footer {
-    --ft-bg: #f5ede0;
-    --ft-white: #ffffff;
-    --ft-ink: #18130e;
-    --ft-ink3: #4d4035;
-    --ft-ink4: #7a6b5e;
-    --ft-ink5: #a8998c;
-    --ft-terra: #c0491f;
-    --ft-terra-dim: rgba(192, 73, 31, .1);
-    --ft-terra-glow: rgba(192, 73, 31, .22);
-    --ft-border: rgba(24, 19, 14, .09);
+    /* ── Speed control: raise to slow down, lower to speed up (seconds per loop) ── */
+    --ft-marquee-duration: 38s;
+
+    --ft-bg: #ffffff;
+    --ft-panel: #fbfaf9;
+    --ft-ink: #17120d;
+    --ft-ink3: #47392e;
+    --ft-ink4: #756253;
+    --ft-ink5: #a3927f;
+    --ft-terra: #a83a15;
+    --ft-terra-dark: #8c2f10;
+    --ft-terra-dim: rgba(168, 58, 21, .08);
+    --ft-terra-glow: rgba(168, 58, 21, .25);
+    --ft-border: rgba(23, 18, 13, .08);
+    --ft-border-strong: rgba(23, 18, 13, .13);
     --ft-spring: cubic-bezier(.34, 1.56, .64, 1);
     --ft-font-sans: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     --ft-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
 
     background: var(--ft-bg);
     border-top: 1px solid var(--ft-border);
-    padding: 48px 0 0;
+    padding: 52px 0 0;
     font-family: var(--ft-font-sans);
     color: var(--ft-ink);
     position: relative;
     contain: layout style;
+    overflow: hidden;
   }
 
   #pzg-footer::before {
     content: '';
     position: absolute;
     top: -1px; left: 0; right: 0;
-    height: 2px;
+    height: 3px;
     background: linear-gradient(90deg, transparent 5%, var(--ft-terra) 50%, transparent 95%);
-    opacity: .45;
+    opacity: .5;
     pointer-events: none;
   }
 
@@ -61,41 +67,41 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   #pzg-footer .ft-logo-img {
-    height: 28px;
+    height: 30px;
     width: auto;
     display: block;
   }
 
   #pzg-footer .ft-brand-desc {
     font-family: var(--ft-font-serif);
-    font-size: .78rem;
+    font-size: .8rem;
     color: var(--ft-ink4);
     line-height: 1.75;
-    margin-bottom: 16px;
-    max-width: 260px;
+    margin-bottom: 18px;
+    max-width: 270px;
   }
 
   #pzg-footer .ft-socials {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
+    gap: 8px;
   }
 
   #pzg-footer .ft-social {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: var(--ft-white);
-    border: 1px solid var(--ft-border);
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--ft-panel);
+    border: 1px solid var(--ft-border-strong);
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--ft-ink4);
-    font-size: .78rem;
+    font-size: .8rem;
     text-decoration: none;
     will-change: transform;
     transition: background .22s var(--ft-spring),
@@ -110,16 +116,16 @@
     border-color: var(--ft-terra);
     color: #fff;
     transform: translateY(-3px);
-    box-shadow: 0 6px 14px var(--ft-terra-glow);
+    box-shadow: 0 8px 16px var(--ft-terra-glow);
   }
 
   #pzg-footer .ft-col-title {
-    font-size: .6rem;
+    font-size: .62rem;
     font-weight: 800;
     letter-spacing: .18em;
     text-transform: uppercase;
     color: var(--ft-ink3);
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -135,16 +141,16 @@
   #pzg-footer .ft-links {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 9px;
   }
 
   #pzg-footer .ft-links a {
-    font-size: .78rem;
+    font-size: .8rem;
     font-weight: 600;
     color: var(--ft-ink4);
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     padding: 1px 0;
     text-decoration: none;
     transition: color .18s;
@@ -156,40 +162,40 @@
     transition: color .18s, transform .18s;
   }
 
-  #pzg-footer .ft-links a:hover { color: var(--ft-terra); }
-  #pzg-footer .ft-links a:hover i { color: var(--ft-terra); transform: translateX(3px); }
+  #pzg-footer .ft-links a:hover { color: var(--ft-terra-dark); }
+  #pzg-footer .ft-links a:hover i { color: var(--ft-terra-dark); transform: translateX(3px); }
 
   #pzg-footer .ft-contacts {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
   }
 
   #pzg-footer .ft-contact {
     display: flex;
     align-items: flex-start;
-    gap: 9px;
+    gap: 10px;
   }
 
   #pzg-footer .ft-c-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
     flex-shrink: 0;
-    background: var(--ft-white);
-    border: 1px solid var(--ft-border);
+    background: var(--ft-panel);
+    border: 1px solid var(--ft-border-strong);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--ft-terra);
-    font-size: .68rem;
+    color: var(--ft-terra-dark);
+    font-size: .7rem;
   }
 
   #pzg-footer .ft-c-text {
-    font-size: .75rem;
+    font-size: .78rem;
     color: var(--ft-ink4);
     line-height: 1.55;
-    padding-top: 2px;
+    padding-top: 3px;
   }
 
   #pzg-footer .ft-c-text strong {
@@ -199,26 +205,22 @@
     letter-spacing: .1em;
     text-transform: uppercase;
     color: var(--ft-ink5);
-    margin-bottom: 1px;
+    margin-bottom: 2px;
   }
 
+  /* ── Partners: unified infinite marquee ── */
   #pzg-footer .ft-partners {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: clamp(20px, 3.5vw, 44px);
-    padding: 30px 0;
+    padding: 32px 0;
     border-bottom: 1px solid var(--ft-border);
   }
 
-  #pzg-footer .ft-partners-col { display: flex; flex-direction: column; min-width: 0; }
-
   #pzg-footer .ft-partners-title {
-    font-size: .6rem;
+    font-size: .62rem;
     font-weight: 800;
     letter-spacing: .18em;
     text-transform: uppercase;
     color: var(--ft-ink3);
-    margin-bottom: 16px;
+    margin-bottom: 20px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -231,24 +233,40 @@
     background: var(--ft-border);
   }
 
-  #pzg-footer .ft-partner-logos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    align-content: center;
-    gap: 22px;
-    min-height: 52px;
+  #pzg-footer .ft-marquee {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
   }
 
-  #pzg-footer .ft-partners-col-right .ft-partner-logos { justify-content: flex-end; }
+  #pzg-footer .ft-marquee-track {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    gap: 48px;
+    animation: pzg-scroll var(--ft-marquee-duration) linear infinite;
+  }
+
+  #pzg-footer .ft-marquee:hover .ft-marquee-track,
+  #pzg-footer .ft-marquee-track.ft-paused {
+    animation-play-state: paused;
+  }
+
+  @keyframes pzg-scroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
 
   #pzg-footer .ft-partner-logo {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 52px;
-    opacity: .85;
-    filter: grayscale(.15);
+    height: 56px;
+    flex-shrink: 0;
+    opacity: .8;
+    filter: grayscale(.2);
     will-change: transform;
     transition: transform .22s var(--ft-spring), opacity .22s, filter .22s;
   }
@@ -256,7 +274,7 @@
   #pzg-footer .ft-partner-logo:hover {
     opacity: 1;
     filter: none;
-    transform: translateY(-3px) scale(1.04);
+    transform: translateY(-3px) scale(1.05);
   }
 
   #pzg-footer .ft-partner-logo img {
@@ -268,7 +286,7 @@
   }
 
   #pzg-footer .ft-rate {
-    padding: 26px 0;
+    padding: 28px 0;
     border-bottom: 1px solid var(--ft-border);
     display: flex;
     align-items: center;
@@ -277,7 +295,7 @@
   }
 
   #pzg-footer .ft-rate-label {
-    font-size: .6rem;
+    font-size: .62rem;
     font-weight: 800;
     letter-spacing: .18em;
     text-transform: uppercase;
@@ -300,7 +318,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex: 1;
     min-width: 0;
   }
@@ -309,10 +327,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 38px;
-    padding: 5px 12px;
-    border-radius: 9px;
-    border: 1px solid transparent;
+    height: 40px;
+    padding: 6px 14px;
+    border-radius: 10px;
+    background: var(--ft-panel);
+    border: 1px solid var(--ft-border-strong);
     text-decoration: none;
     flex-shrink: 0;
     will-change: transform;
@@ -320,8 +339,8 @@
   }
 
   #pzg-footer .ft-rate-logo:hover {
-    border-color: rgba(192, 73, 31, .35);
-    box-shadow: 0 4px 14px var(--ft-terra-glow);
+    border-color: rgba(168, 58, 21, .4);
+    box-shadow: 0 6px 16px var(--ft-terra-glow);
     transform: translateY(-2px);
     background: #fff;
   }
@@ -334,83 +353,85 @@
     object-fit: contain;
   }
 
-  /* ── Payment methods ── */
-#pzg-footer .ft-payments {
-  padding: 22px 0;
-  border-bottom: 1px solid var(--ft-border);
-  display: flex;
-  align-items: center;
-  gap: clamp(16px, 3.5vw, 44px);
-  flex-wrap: wrap;
-}
+  /* ── Payment methods — bigger, more prominent ── */
+  #pzg-footer .ft-payments {
+    padding: 26px 0;
+    border-bottom: 1px solid var(--ft-border);
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 3.5vw, 44px);
+    flex-wrap: wrap;
+  }
 
-#pzg-footer .ft-payments-label {
-  font-size: .6rem;
-  font-weight: 800;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--ft-ink3);
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+  #pzg-footer .ft-payments-label {
+    font-size: .62rem;
+    font-weight: 800;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--ft-ink3);
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
 
-#pzg-footer .ft-payments-label::after {
-  content: '';
-  width: 1px;
-  height: 24px;
-  background: var(--ft-border);
-}
+  #pzg-footer .ft-payments-label::after {
+    content: '';
+    width: 1px;
+    height: 24px;
+    background: var(--ft-border);
+  }
 
-#pzg-footer .ft-payment-logos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-}
+  #pzg-footer .ft-payment-logos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+  }
 
-#pzg-footer .ft-payment-logo {
-  height: 52px;
-  padding: 4px 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  text-decoration: none;
-  flex-shrink: 0;
-  opacity: .9;
-  transition:
-    transform .22s var(--ft-spring),
-    opacity .2s;
-}
+  #pzg-footer .ft-payment-logo {
+    height: 68px;
+    width: 92px;
+    padding: 10px 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ft-panel);
+    border: 1px solid var(--ft-border-strong);
+    border-radius: 12px;
+    text-decoration: none;
+    flex-shrink: 0;
+    will-change: transform;
+    transition: transform .22s var(--ft-spring), opacity .2s, border-color .2s, box-shadow .2s, background .2s;
+  }
 
-#pzg-footer .ft-payment-logo:hover {
-  transform: translateY(-3px) scale(1.07);
-  opacity: 1;
-}
+  #pzg-footer .ft-payment-logo:hover {
+    transform: translateY(-3px) scale(1.06);
+    border-color: rgba(168, 58, 21, .35);
+    box-shadow: 0 8px 18px var(--ft-terra-glow);
+    background: #fff;
+  }
 
-#pzg-footer .ft-payment-logo img {
-  display: block;
-  height: 32px;
-  width: auto;
-  max-width: 105px;
-  object-fit: contain;
-}
+  #pzg-footer .ft-payment-logo img {
+    display: block;
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+  }
+
   #pzg-footer .ft-bottom {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 10px;
-    padding: 16px 0;
+    padding: 18px 0;
   }
 
   #pzg-footer .ft-copy {
-    font-size: .71rem;
+    font-size: .72rem;
     font-weight: 500;
     color: var(--ft-ink5);
     display: flex;
@@ -425,58 +446,44 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 11px;
+    padding: 4px 12px;
     border-radius: 999px;
     background: var(--ft-terra-dim);
-    border: 1px solid rgba(192, 73, 31, .18);
-    font-size: .63rem;
+    border: 1px solid rgba(168, 58, 21, .2);
+    font-size: .64rem;
     font-weight: 800;
-    color: var(--ft-terra);
+    color: var(--ft-terra-dark);
   }
 
-  #pzg-footer .ft-legal { display: flex; gap: 13px; flex-wrap: wrap; }
+  #pzg-footer .ft-legal { display: flex; gap: 14px; flex-wrap: wrap; }
 
   #pzg-footer .ft-legal a {
-    font-size: .69rem;
+    font-size: .7rem;
     font-weight: 600;
     color: var(--ft-ink5);
     text-decoration: none;
     transition: color .18s;
   }
 
-  #pzg-footer .ft-legal a:hover { color: var(--ft-terra); }
+  #pzg-footer .ft-legal a:hover { color: var(--ft-terra-dark); }
 
   @media (max-width: 1100px) {
     #pzg-footer .ft-grid { grid-template-columns: 1fr 1fr; gap: 28px 36px; }
   }
 
   @media (max-width: 640px) {
-    #pzg-footer { padding-top: 30px; }
+    #pzg-footer { padding-top: 32px; }
 
     #pzg-footer .ft-payments {
-  padding: 18px 0;
-  gap: 10px;
-  flex-direction: column;
-  align-items: flex-start;
-}
+      padding: 20px 0;
+      gap: 12px;
+      flex-direction: column;
+      align-items: flex-start;
+    }
 
-#pzg-footer .ft-payments-label::after {
-  display: none;
-}
-
-#pzg-footer .ft-payment-logos {
-  gap: 7px;
-}
-
-#pzg-footer .ft-payment-logo {
-  height: 42px;
-  padding: 3px 5px;
-}
-
-#pzg-footer .ft-payment-logo img {
-  height: 27px;
-  max-width: 90px;
-}
+    #pzg-footer .ft-payments-label::after { display: none; }
+    #pzg-footer .ft-payment-logos { gap: 10px; }
+    #pzg-footer .ft-payment-logo { height: 56px; width: 76px; padding: 8px 10px; border-radius: 10px; }
 
     #pzg-footer .ft-grid {
       grid-template-columns: 1fr;
@@ -486,59 +493,54 @@
     }
 
     #pzg-footer .ft-col {
-      padding: 15px 0;
-      border-bottom: 1px solid rgba(24, 19, 14, .07);
+      padding: 16px 0;
+      border-bottom: 1px solid rgba(23, 18, 13, .07);
     }
 
     #pzg-footer .ft-col:last-child { border-bottom: none; }
 
-    #pzg-footer .ft-logo-img { height: 24px; }
+    #pzg-footer .ft-logo-img { height: 25px; }
 
     #pzg-footer .ft-brand-desc {
       max-width: 100%;
-      font-size: .75rem;
-      margin-bottom: 12px;
+      font-size: .76rem;
+      margin-bottom: 13px;
     }
 
-    #pzg-footer .ft-socials { gap: 6px; }
-    #pzg-footer .ft-social { width: 30px; height: 30px; font-size: .74rem; }
-    #pzg-footer .ft-col-title { margin-bottom: 10px; }
+    #pzg-footer .ft-socials { gap: 7px; }
+    #pzg-footer .ft-social { width: 32px; height: 32px; font-size: .76rem; }
+    #pzg-footer .ft-col-title { margin-bottom: 11px; }
 
     #pzg-footer .ft-links {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px 12px;
+      gap: 7px 12px;
     }
 
     #pzg-footer .ft-links a {
-      font-size: .74rem;
+      font-size: .76rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    #pzg-footer .ft-contacts { gap: 9px; }
+    #pzg-footer .ft-contacts { gap: 10px; }
     #pzg-footer .ft-contact { align-items: center; }
-    #pzg-footer .ft-c-icon { width: 27px; height: 27px; font-size: .64rem; }
-    #pzg-footer .ft-c-text { font-size: .72rem; padding-top: 0; }
+    #pzg-footer .ft-c-icon { width: 28px; height: 28px; font-size: .66rem; }
+    #pzg-footer .ft-c-text { font-size: .74rem; padding-top: 0; }
 
-    #pzg-footer .ft-partners { gap: 12px; padding: 22px 0; }
-
+    #pzg-footer .ft-partners { padding: 24px 0; }
     #pzg-footer .ft-partners-title {
-      display: block;
-      font-size: .55rem;
+      font-size: .56rem;
       letter-spacing: .1em;
-      line-height: 1.4;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
     }
-
-    #pzg-footer .ft-partners-title::after { display: none; }
-    #pzg-footer .ft-partner-logos { gap: 10px; min-height: 34px; }
-    #pzg-footer .ft-partner-logo { height: 34px; }
-    #pzg-footer .ft-partner-logo img { max-width: 84px; }
+    #pzg-footer .ft-marquee-track { gap: 32px; }
+    #pzg-footer .ft-partner-logo { height: 38px; }
+    #pzg-footer .ft-partner-logo img { max-width: 96px; }
 
     #pzg-footer .ft-rate {
-      padding: 20px 0;
+      padding: 22px 0;
       gap: 12px;
       flex-direction: column;
       align-items: flex-start;
@@ -546,41 +548,66 @@
 
     #pzg-footer .ft-rate-label::after { display: none; }
     #pzg-footer .ft-rate-logos { gap: 8px; }
-    #pzg-footer .ft-rate-logo { height: 32px; padding: 4px 9px; }
+    #pzg-footer .ft-rate-logo { height: 34px; padding: 5px 10px; }
     #pzg-footer .ft-rate-logo img { height: 18px; max-width: 88px; }
 
     #pzg-footer .ft-bottom {
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 8px;
-      padding: 14px 0 6px;
+      gap: 9px;
+      padding: 16px 0 8px;
     }
 
-    #pzg-footer .ft-copy { justify-content: center; font-size: .68rem; }
-    #pzg-footer .ft-legal { justify-content: center; gap: 11px; }
-    #pzg-footer .ft-badge { font-size: .61rem; padding: 4px 9px; }
+    #pzg-footer .ft-copy { justify-content: center; font-size: .7rem; }
+    #pzg-footer .ft-legal { justify-content: center; gap: 12px; }
+    #pzg-footer .ft-badge { font-size: .62rem; padding: 4px 10px; }
   }
 
   @media (max-width: 380px) {
     #pzg-footer .ft-links { grid-template-columns: 1fr; }
-    #pzg-footer .ft-partners { gap: 8px; }
-    #pzg-footer .ft-partners-title { font-size: .5rem; letter-spacing: .07em; }
-    #pzg-footer .ft-partner-logo { height: 30px; }
-    #pzg-footer .ft-partner-logo img { max-width: 68px; }
-    #pzg-footer .ft-rate-logo { height: 30px; padding: 3px 8px; }
+    #pzg-footer .ft-marquee-track { gap: 24px; }
+    #pzg-footer .ft-partner-logo { height: 32px; }
+    #pzg-footer .ft-partner-logo img { max-width: 76px; }
+    #pzg-footer .ft-rate-logo { height: 32px; padding: 4px 9px; }
     #pzg-footer .ft-rate-logo img { height: 16px; max-width: 76px; }
+    #pzg-footer .ft-payment-logo { height: 50px; width: 68px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     #pzg-footer .ft-social,
     #pzg-footer .ft-partner-logo,
     #pzg-footer .ft-rate-logo,
+    #pzg-footer .ft-payment-logo,
     #pzg-footer .ft-links a i {
       transition: none !important;
     }
+    #pzg-footer .ft-marquee-track {
+      animation: none !important;
+    }
   }
   `;
+
+  /* Partner data — single source list; add new partners here and the
+     marquee keeps working with no layout changes. */
+  var PARTNERS = [
+    { href: '/go/faaphotography', src: 'https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp', alt: 'FAAPhotography Romania' },
+    { href: '/go/george-wade-photography', src: 'https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg', alt: 'George Wade Photography Canada' },
+    { href: '/go/terjhazavandor', src: 'https://img.photozonegraphy.com/partners/terjhazavandor_logo.svg', alt: 'Terjhazavandor Romania' },
+    { href: '/go/nexteca', src: 'https://img.photozonegraphy.com/partners/nextECA_logo.svg', alt: 'nextECA Bangladesh' }
+  ];
+
+  function partnerLogoHTML(p) {
+    return '<a class="ft-partner-logo" href="' + p.href + '" target="_blank" rel="noopener noreferrer">' +
+      '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="lazy" decoding="async" fetchpriority="low" /></a>';
+  }
+
+  function buildMarqueeHTML() {
+    // Duplicate the list once so the -50% translateX loop is seamless,
+    // regardless of how many partners are added later.
+    var once = PARTNERS.map(partnerLogoHTML).join('');
+    return once + once;
+  }
 
   var HTML = `
   <div class="ft-wrap">
@@ -588,10 +615,10 @@
       <div class="ft-col">
         <div class="ft-brand-row">
           <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png"
-               alt="PhotoZone Graphy" width="150" height="28"
+               alt="PhotoZone Graphy" width="150" height="30"
                loading="eager" fetchpriority="high" decoding="async" />
         </div>
-        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools & Digital Services</p>
+        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools &amp; Digital Services</p>
         <div class="ft-socials">
           <a href="https://www.facebook.com/photozonegraphy" class="ft-social" title="Facebook" rel="noopener noreferrer" target="_blank"><i class="fab fa-facebook-f"></i></a>
           <a href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram" rel="noopener noreferrer" target="_blank"><i class="fab fa-instagram"></i></a>
@@ -623,7 +650,6 @@
           <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
           <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
           <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy &amp; Conditions</a>
-          
         </div>
       </div>
 
@@ -647,36 +673,14 @@
     </div>
 
     <div class="ft-partners">
-      <div class="ft-partners-col">
-        <div class="ft-partners-title">Supporting Partners</div>
-        <div class="ft-partner-logos">
-          <a class="ft-partner-logo" href="/go/faaphotography" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp" alt="FAAPhotography Romania"
-                 width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
-          </a>
-          <a class="ft-partner-logo" href="/go/george-wade-photography" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg" alt="George Wade Photography Canada"
-                 width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
-          </a>
-        </div>
-      </div>
-      <div class="ft-partners-col ft-partners-col-right">
-        <div class="ft-partners-title">Media Partners</div>
-        <div class="ft-partner-logos">
-          <a class="ft-partner-logo" href="/go/terjhazavandor" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/terjhazavandor_logo.svg" alt="Terjhazavandor Romania"
-                 width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
-          </a>
-          <a class="ft-partner-logo" href="/go/nexteca" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.photozonegraphy.com/partners/nextECA_logo.svg" alt="nextECA Bangladesh"
-                 width="150" height="52" loading="lazy" decoding="async" fetchpriority="low" />
-          </a>
-        </div>
+      <div class="ft-partners-title">Our Partners</div>
+      <div class="ft-marquee" id="pzg-partner-marquee">
+        <div class="ft-marquee-track" id="pzg-partner-track">__PARTNER_LOGOS__</div>
       </div>
     </div>
 
     <div class="ft-rate">
-      <div class="ft-rate-label"><i class="fa-solid fa-star" style="color:var(--ft-terra);font-size:.68rem"></i> Rate Us On</div>
+      <div class="ft-rate-label"><i class="fa-solid fa-star" style="color:var(--ft-terra);font-size:.7rem"></i> Rate Us On</div>
       <div class="ft-rate-logos">
         <a class="ft-rate-logo" href="/go/trustpilot" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
           <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.svg" alt="Trustpilot"
@@ -691,60 +695,43 @@
                width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
         </a>
       </div>
-       </div>
+    </div>
 
     <div class="ft-payments">
       <div class="ft-payments-label">
-        <i class="fa-solid fa-credit-card"
-           style="color:var(--ft-terra);font-size:.68rem"></i>
+        <i class="fa-solid fa-credit-card" style="color:var(--ft-terra);font-size:.7rem"></i>
         We Accept
       </div>
-
       <div class="ft-payment-logos">
-
         <a class="ft-payment-logo" href="/membership" title="Visa">
-          <img src="https://img.photozonegraphy.com/payments/visa.svg"
-               alt="Visa" loading="lazy" decoding="async">
+          <img src="https://img.photozonegraphy.com/payments/visa.svg" alt="Visa" loading="lazy" decoding="async">
         </a>
-
         <a class="ft-payment-logo" href="/membership" title="Mastercard">
-          <img src="https://img.photozonegraphy.com/payments/mastercard.svg"
-               alt="Mastercard" loading="lazy" decoding="async">
+          <img src="https://img.photozonegraphy.com/payments/mastercard.svg" alt="Mastercard" loading="lazy" decoding="async">
         </a>
-
         <a class="ft-payment-logo" href="/membership" title="Apple Pay">
-          <img src="https://img.photozonegraphy.com/payments/apple-pay.svg"
-               alt="Apple Pay" loading="lazy" decoding="async">
+          <img src="https://img.photozonegraphy.com/payments/apple-pay.svg" alt="Apple Pay" loading="lazy" decoding="async">
         </a>
-
         <a class="ft-payment-logo" href="/membership" title="Google Pay">
-          <img src="https://img.photozonegraphy.com/payments/gpay.svg"
-               alt="Google Pay" loading="lazy" decoding="async">
+          <img src="https://img.photozonegraphy.com/payments/gpay.svg" alt="Google Pay" loading="lazy" decoding="async">
         </a>
-         <a class="ft-payment-logo" href="/membership" title="PayPal">
-          <img src="https://img.photozonegraphy.com/payments/paypal.svg"
-               alt="PayPal" loading="lazy" decoding="async">
+        <a class="ft-payment-logo" href="/membership" title="PayPal">
+          <img src="https://img.photozonegraphy.com/payments/paypal.svg" alt="PayPal" loading="lazy" decoding="async">
         </a>
-
         <a class="ft-payment-logo" href="/membership" title="bKash">
-          <img src="https://img.photozonegraphy.com/payments/bkash.svg"
-               alt="bKash" loading="lazy" decoding="async">
+          <img src="https://img.photozonegraphy.com/payments/bkash.svg" alt="bKash" loading="lazy" decoding="async">
         </a>
-
         <a class="ft-payment-logo" href="/membership" title="Nagad">
-          <img src="https://img.photozonegraphy.com/payments/nagad.svg"
-               alt="Nagad" loading="lazy" decoding="async">
+          <img src="https://img.photozonegraphy.com/payments/nagad.svg" alt="Nagad" loading="lazy" decoding="async">
         </a>
-
       </div>
     </div>
 
     <div class="ft-bottom">
       <div class="ft-copy">
-        <i class="fa-regular fa-copyright" style="font-size:.65rem"></i>
+        <i class="fa-regular fa-copyright" style="font-size:.66rem"></i>
         <span id="pzg-year"></span>&nbsp;<strong>PhotoZone Graphy</strong> — Connecting the World Through Photography
       </div>
-      
       <div class="ft-legal">
         <a href="/legal/privacy-policy">Privacy</a>
         <a href="/legal/terms">Terms</a>
@@ -815,11 +802,31 @@
     var footer = document.createElement('footer');
     footer.id = 'pzg-footer';
     footer.setAttribute('aria-label', 'Site footer');
-    footer.innerHTML = HTML;
+    footer.innerHTML = HTML.replace('__PARTNER_LOGOS__', buildMarqueeHTML());
     var yearEl = footer.querySelector('#pzg-year');
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
     document.body.appendChild(footer);
+
+    // Pause marquee whenever the tab is hidden, so it never runs (and
+    // never costs a compositor thread) while nobody can see it.
+    var track = footer.querySelector('#pzg-partner-track');
+    if (track) {
+      document.addEventListener('visibilitychange', function () {
+        track.classList.toggle('ft-paused', document.hidden);
+      });
+    }
   }
+
+  /* Public control: window.pzgFooter.setMarqueeSpeed(seconds)
+     lets you tune the loop duration live from devtools or a future
+     admin setting, without touching this file. Lower = faster. */
+  window.pzgFooter = window.pzgFooter || {};
+  window.pzgFooter.setMarqueeSpeed = function (seconds) {
+    var footer = document.getElementById('pzg-footer');
+    if (footer && seconds > 0) {
+      footer.style.setProperty('--ft-marquee-duration', seconds + 's');
+    }
+  };
 
   function init() {
     injectCSS();
