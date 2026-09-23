@@ -59,9 +59,9 @@
 
   #pzg-footer .ft-wrap {
     width: 100%;
-    max-width: 1160px;
+    max-width: 1600px;
     margin: 0 auto;
-    padding: 0 clamp(16px, 4vw, 40px);
+    padding: 0 clamp(20px, 5vw, 64px);
   }
 
   #pzg-footer .ft-grid {
@@ -73,6 +73,12 @@
   }
 
   #pzg-footer .ft-col-brand { grid-column: span 2; min-width: 260px; }
+
+  #pzg-footer .ft-col-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
 
   #pzg-footer .ft-brand-row {
     display: flex;
@@ -675,34 +681,24 @@
           <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a>
           <a href="/contests"><i class="fa-solid fa-chevron-right"></i> Contests</a>
           <a href="/gallery"><i class="fa-solid fa-chevron-right"></i> General Gallery</a>
-          <a href="/contact"><i class="fa-solid fa-chevron-right"></i> Contact</a>
         </div>
       </div>
 
-      <div class="ft-col">
-        <div class="ft-col-title">Certificates</div>
-        <div class="ft-links">
-          <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
-          <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a>
+      <div class="ft-col ft-col-stack">
+        <div>
+          <div class="ft-col-title">Certificates</div>
+          <div class="ft-links">
+            <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
+            <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a>
+          </div>
         </div>
-      </div>
-
-      <div class="ft-col">
-        <div class="ft-col-title">Platform</div>
-        <div class="ft-links">
-          <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Join Free</a>
-          <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Submit Photo</a>
-          <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
-        </div>
-      </div>
-
-      <div class="ft-col">
-        <div class="ft-col-title">Legal</div>
-        <div class="ft-links">
-          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
-          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
-          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
-          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
+        <div class="ft-col-substack">
+          <div class="ft-col-title">Platform</div>
+          <div class="ft-links">
+            <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Join Free</a>
+            <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Submit Photo</a>
+            <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
+          </div>
         </div>
       </div>
 
@@ -721,6 +717,16 @@
             <div class="ft-c-icon"><i class="fa-solid fa-location-dot"></i></div>
             <div class="ft-c-text"><strong>Location</strong>Sylhet, Bangladesh</div>
           </div>
+        </div>
+      </div>
+
+      <div class="ft-col">
+        <div class="ft-col-title">Legal</div>
+        <div class="ft-links">
+          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
+          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
+          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
+          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
         </div>
       </div>
     </div>
