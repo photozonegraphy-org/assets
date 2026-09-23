@@ -347,7 +347,6 @@
     border-bottom: 1px solid var(--ft-border);
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: clamp(16px, 3.5vw, 44px);
     flex-wrap: wrap;
   }
@@ -376,14 +375,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
     gap: clamp(18px, 3vw, 34px);
     flex: 1;
   }
 
   #pzg-footer .ft-payment-logo {
-    height: 60px;
-    width: 76px;
+    height: 68px;
+    width: 84px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
