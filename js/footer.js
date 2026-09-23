@@ -9,7 +9,9 @@
   }
 
   #pzg-footer {
+    /* ── Speed control: raise to slow down, lower to speed up (seconds per loop) ── */
     --ft-marquee-duration: 38s;
+
     --ft-bg: #ffffff;
     --ft-panel: #fbfaf9;
     --ft-ink: #17120d;
@@ -25,6 +27,7 @@
     --ft-spring: cubic-bezier(.34, 1.56, .64, 1);
     --ft-font-sans: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     --ft-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+
     background: var(--ft-bg);
     border-top: 1px solid var(--ft-border);
     padding: 52px 0 0;
@@ -35,6 +38,25 @@
     overflow: hidden;
   }
 
+  #pzg-footer-totop {
+    display: block;
+    width: 100%;
+    background: var(--ft-panel, #fbfaf9);
+    border-top: 1px solid rgba(23, 18, 13, .08);
+    border-bottom: 1px solid rgba(23, 18, 13, .08);
+    color: #47392e;
+    font-family: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: .78rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 14px 0;
+    cursor: pointer;
+    transition: background .18s;
+  }
+
+  #pzg-footer-totop:hover { background: #f2ece3; }
+  #pzg-footer-totop i { margin-right: 6px; font-size: .72rem; }
+
   #pzg-footer .ft-wrap {
     width: 100%;
     max-width: 1160px;
@@ -44,11 +66,13 @@
 
   #pzg-footer .ft-grid {
     display: grid;
-    grid-template-columns: 1.7fr 1fr 1fr 1.2fr;
-    gap: clamp(20px, 3.5vw, 44px);
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: clamp(20px, 3vw, 40px);
     padding-bottom: 36px;
     border-bottom: 1px solid var(--ft-border);
   }
+
+  #pzg-footer .ft-col-brand { grid-column: span 2; min-width: 260px; }
 
   #pzg-footer .ft-brand-row {
     display: flex;
@@ -99,12 +123,16 @@
   }
 
   #pzg-footer .ft-social:hover {
-    background: var(--ft-terra);
-    border-color: var(--ft-terra);
     color: #fff;
     transform: translateY(-3px);
-    box-shadow: 0 8px 16px var(--ft-terra-glow);
+    box-shadow: 0 8px 16px rgba(23, 18, 13, .18);
   }
+
+  #pzg-footer .ft-social.fb:hover { background: #1877F2; border-color: #1877F2; }
+  #pzg-footer .ft-social.ig:hover { background: linear-gradient(45deg,#F58529,#DD2A7B,#8134AF,#515BD4); border-color: transparent; }
+  #pzg-footer .ft-social.yt:hover { background: #FF0000; border-color: #FF0000; }
+  #pzg-footer .ft-social.gh:hover { background: #181717; border-color: #181717; }
+  #pzg-footer .ft-social.li:hover { background: #0A66C2; border-color: #0A66C2; }
 
   #pzg-footer .ft-col-title {
     font-size: .62rem;
@@ -195,6 +223,7 @@
     margin-bottom: 2px;
   }
 
+  /* ── Partners: unified infinite marquee ── */
   #pzg-footer .ft-partners {
     padding: 32px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -337,6 +366,7 @@
     object-fit: contain;
   }
 
+  /* ── Payment methods — bigger, more prominent ── */
   #pzg-footer .ft-payments {
     padding: 30px 0;
     border-bottom: 1px solid var(--ft-border);
@@ -400,12 +430,18 @@
   }
 
   #pzg-footer .ft-bottom {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
+    gap: 12px;
     padding: 18px 0;
+  }
+
+  #pzg-footer .ft-origin {
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--ft-ink5);
+    justify-self: start;
   }
 
   #pzg-footer .ft-copy {
@@ -416,6 +452,8 @@
     align-items: center;
     gap: 5px;
     flex-wrap: wrap;
+    justify-self: center;
+    white-space: nowrap;
   }
 
   #pzg-footer .ft-copy strong { color: var(--ft-ink3); font-weight: 700; }
@@ -433,7 +471,7 @@
     color: var(--ft-terra-dark);
   }
 
-  #pzg-footer .ft-legal { display: flex; gap: 14px; flex-wrap: wrap; }
+  #pzg-footer .ft-legal { display: flex; gap: 14px; flex-wrap: wrap; justify-self: end; }
 
   #pzg-footer .ft-legal a {
     font-size: .7rem;
@@ -444,10 +482,6 @@
   }
 
   #pzg-footer .ft-legal a:hover { color: var(--ft-terra-dark); }
-
-  @media (max-width: 1100px) {
-    #pzg-footer .ft-grid { grid-template-columns: 1fr 1fr; gap: 28px 36px; }
-  }
 
   @media (max-width: 640px) {
     #pzg-footer { padding-top: 32px; }
@@ -469,6 +503,8 @@
       padding-bottom: 0;
       border-bottom: none;
     }
+
+    #pzg-footer .ft-col-brand { grid-column: span 1; min-width: 0; }
 
     #pzg-footer .ft-col {
       padding: 16px 0;
@@ -530,16 +566,18 @@
     #pzg-footer .ft-rate-logo img { height: 24px; max-width: 110px; }
 
     #pzg-footer .ft-bottom {
-      flex-direction: column;
-      align-items: center;
+      grid-template-columns: 1fr;
+      justify-items: center;
       text-align: center;
       gap: 9px;
       padding: 16px 0 8px;
     }
 
-    #pzg-footer .ft-copy { justify-content: center; font-size: .7rem; }
-    #pzg-footer .ft-legal { justify-content: center; gap: 12px; }
+    #pzg-footer .ft-origin { justify-self: center; }
+    #pzg-footer .ft-copy { justify-content: center; justify-self: center; font-size: .7rem; }
+    #pzg-footer .ft-legal { justify-content: center; justify-self: center; gap: 12px; }
     #pzg-footer .ft-badge { font-size: .62rem; padding: 4px 10px; }
+    #pzg-footer-totop { font-size: .74rem; padding: 12px 0; }
   }
 
   @media (max-width: 380px) {
@@ -566,6 +604,8 @@
   }
   `;
 
+  /* Partner data — single source list; add new partners here and the
+     marquee keeps working with no layout changes. */
   var PARTNERS = [
     { href: '/go/faaphotography', src: 'https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp', alt: 'FAAPhotography Romania' },
     { href: '/go/george-wade-photography', src: 'https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg', alt: 'George Wade Photography Canada' },
@@ -578,10 +618,24 @@
       '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="lazy" decoding="async" fetchpriority="low" /></a>';
   }
 
+  /* The track animates translateX(0) -> translateX(-50%) then jumps back
+     to 0. For that jump to be invisible, the FIRST HALF of the track
+     (everything before the 50% mark) must already be at least as wide
+     as the widest possible viewport — otherwise, once that first half
+     has scrolled fully into view, there's nothing left to show until
+     the loop resets, which is exactly the "goes empty, then reloads"
+     gap that was reported.
+     With only a handful of partner logos + generous gaps, one copy of
+     the list can be narrower than a large monitor. So instead of a
+     fixed 2x duplication, repeat the list enough times that ONE HALF
+     alone comfortably exceeds ~2600px (a safe upper bound for real
+     desktop viewports), then duplicate that whole block once for the
+     second half. This keeps working automatically as more partners
+     are added later — it never needs to be hand-tuned again. */
   function buildMarqueeHTML() {
     var MIN_HALF_WIDTH_PX = 2600;
-    var approxLogoWidth = 150;  
-    var gapWidth = 96;  
+    var approxLogoWidth = 150;   // matches .ft-partner-logo img max-width
+    var gapWidth = 96;           // matches .ft-marquee-track gap
     var perLogoSpace = approxLogoWidth + gapWidth;
     var perListWidth = PARTNERS.length * perLogoSpace;
 
@@ -597,19 +651,21 @@
   var HTML = `
   <div class="ft-wrap">
     <div class="ft-grid">
-      <div class="ft-col">
+      <div class="ft-col ft-col-brand">
         <div class="ft-brand-row">
-          <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png"
-               alt="PhotoZone Graphy" width="150" height="30"
-               loading="eager" fetchpriority="high" decoding="async" />
+          <a href="/" aria-label="PhotoZone Graphy home">
+            <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png"
+                 alt="PhotoZone Graphy" width="150" height="30"
+                 loading="eager" fetchpriority="high" decoding="async" />
+          </a>
         </div>
         <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools &amp; Digital Services</p>
         <div class="ft-socials">
-          <a href="https://www.facebook.com/photozonegraphy" class="ft-social" title="Facebook" rel="noopener noreferrer" target="_blank"><i class="fab fa-facebook-f"></i></a>
-          <a href="https://www.instagram.com/photozonegraphy" class="ft-social" title="Instagram" rel="noopener noreferrer" target="_blank"><i class="fab fa-instagram"></i></a>
-          <a href="https://www.youtube.com/@PhotoZoneGraphy" class="ft-social" title="YouTube" rel="noopener noreferrer" target="_blank"><i class="fab fa-youtube"></i></a>
-          <a href="https://github.com/photozonegraphy-org" class="ft-social" title="GitHub" rel="noopener noreferrer" target="_blank"><i class="fab fa-github"></i></a>
-          <a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social" title="LinkedIn" rel="noopener noreferrer" target="_blank"><i class="fab fa-linkedin-in"></i></a>
+          <a href="https://www.facebook.com/photozonegraphy" class="ft-social fb" title="Facebook" rel="noopener noreferrer" target="_blank"><i class="fab fa-facebook-f"></i></a>
+          <a href="https://www.instagram.com/photozonegraphy" class="ft-social ig" title="Instagram" rel="noopener noreferrer" target="_blank"><i class="fab fa-instagram"></i></a>
+          <a href="https://www.youtube.com/@PhotoZoneGraphy" class="ft-social yt" title="YouTube" rel="noopener noreferrer" target="_blank"><i class="fab fa-youtube"></i></a>
+          <a href="https://github.com/photozonegraphy-org" class="ft-social gh" title="GitHub" rel="noopener noreferrer" target="_blank"><i class="fab fa-github"></i></a>
+          <a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social li" title="LinkedIn" rel="noopener noreferrer" target="_blank"><i class="fab fa-linkedin-in"></i></a>
         </div>
       </div>
 
@@ -619,9 +675,15 @@
           <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a>
           <a href="/contests"><i class="fa-solid fa-chevron-right"></i> Contests</a>
           <a href="/gallery"><i class="fa-solid fa-chevron-right"></i> General Gallery</a>
-          <a href="/membership"><i class="fa-solid fa-chevron-right"></i> Pricing</a>
-          <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a>
           <a href="/contact"><i class="fa-solid fa-chevron-right"></i> Contact</a>
+        </div>
+      </div>
+
+      <div class="ft-col">
+        <div class="ft-col-title">Certificates</div>
+        <div class="ft-links">
+          <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
+          <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a>
         </div>
       </div>
 
@@ -631,10 +693,16 @@
           <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Join Free</a>
           <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Submit Photo</a>
           <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
+        </div>
+      </div>
+
+      <div class="ft-col">
+        <div class="ft-col-title">Legal</div>
+        <div class="ft-links">
           <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
           <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
           <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
-          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy &amp; Conditions</a>
+          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
         </div>
       </div>
 
@@ -665,7 +733,7 @@
     </div>
 
     <div class="ft-rate">
-      <div class="ft-rate-label"><i class="fa-solid fa-star" style="color:var(--ft-terra);font-size:.7rem"></i> Rate Us On</div>
+      <div class="ft-rate-label">Rate Us On</div>
       <div class="ft-rate-logos">
         <a class="ft-rate-logo" href="/go/trustpilot" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
           <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.svg" alt="Trustpilot"
@@ -684,7 +752,6 @@
 
     <div class="ft-payments">
       <div class="ft-payments-label">
-        <i class="fa-solid fa-credit-card" style="color:var(--ft-terra);font-size:.7rem"></i>
         We Accept
       </div>
       <div class="ft-payment-logos">
@@ -713,6 +780,7 @@
     </div>
 
     <div class="ft-bottom">
+      <div class="ft-origin">Controlled from Bangladesh</div>
       <div class="ft-copy">
         <i class="fa-regular fa-copyright" style="font-size:.66rem"></i>
         <span id="pzg-year"></span>&nbsp;<strong>PhotoZone Graphy</strong> — Connecting the World Through Photography
@@ -784,6 +852,19 @@
 
   function mountFooter() {
     if (document.getElementById('pzg-footer')) return;
+
+    var toTop = document.createElement('div');
+    toTop.id = 'pzg-footer-totop';
+    toTop.setAttribute('role', 'button');
+    toTop.setAttribute('tabindex', '0');
+    toTop.innerHTML = '<i class="fa-solid fa-angle-up" aria-hidden="true"></i>Back to top';
+    var scrollTop = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    toTop.addEventListener('click', scrollTop);
+    toTop.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scrollTop(); }
+    });
+    document.body.appendChild(toTop);
+
     var footer = document.createElement('footer');
     footer.id = 'pzg-footer';
     footer.setAttribute('aria-label', 'Site footer');
@@ -792,6 +873,8 @@
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
     document.body.appendChild(footer);
 
+    // Pause marquee whenever the tab is hidden, so it never runs (and
+    // never costs a compositor thread) while nobody can see it.
     var track = footer.querySelector('#pzg-partner-track');
     if (track) {
       document.addEventListener('visibilitychange', function () {
@@ -800,6 +883,9 @@
     }
   }
 
+  /* Public control: window.pzgFooter.setMarqueeSpeed(seconds)
+     lets you tune the loop duration live from devtools or a future
+     admin setting, without touching this file. Lower = faster. */
   window.pzgFooter = window.pzgFooter || {};
   window.pzgFooter.setMarqueeSpeed = function (seconds) {
     var footer = document.getElementById('pzg-footer');
