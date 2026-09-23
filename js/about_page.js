@@ -1,4 +1,3 @@
-/* PhotoZone Graphy About page. The embedded world outline is always the baseline. */
 (() => {
   'use strict';
   const start = () => {
@@ -24,7 +23,6 @@
       dots.appendChild(fragment);
     }
 
-    // Content is visible before animation, even if observers are unavailable.
     if ('IntersectionObserver' in window && !reducedMotion.matches) {
       const observer = new IntersectionObserver(entries => {
         entries.forEach(entry => {
@@ -52,13 +50,11 @@
       finePointer.addEventListener('change', update);
     }
 
-    // Render real values immediately; no dependency on scrolling or animation.
     document.querySelectorAll('[data-stat]').forEach(el => {
       const value = Number(el.dataset.target);
       el.textContent = Number.isFinite(value) ? value.toLocaleString() : '0';
     });
 
-    // Native <details> also works with JavaScript disabled.
     const faqItems = document.querySelectorAll('details.faq-item');
     faqItems.forEach(item => item.addEventListener('toggle', () => {
       if (item.open) faqItems.forEach(other => { if (other !== item) other.open = false; });
@@ -92,7 +88,7 @@
     try {
       const parsed = JSON.parse(document.getElementById('communityMapCountries')?.textContent || '{}');
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) countryStatus = parsed;
-    } catch (_) { /* Base map is independent of the optional country data. */ }
+    } catch (_) { }
     const names = Object.keys(countryStatus).filter(name => Object.hasOwn(colors, countryStatus[name]));
     let features = [];
     let map;
@@ -106,8 +102,8 @@
       const view = ready ? 'Interactive map' : 'World overview';
       const detail = coordinateState === 'loading' ? 'loading country markers'
         : coordinateState === 'failed' ? 'country locations unavailable'
-        : coordinateState === 'empty' ? 'no country data yet'
-        : `${features.length} of ${names.length} countries located`;
+          : coordinateState === 'empty' ? 'no country data yet'
+            : `${features.length} of ${names.length} countries located`;
       statusEl.textContent = `${view} · ${detail}`;
     }
     updateStatus();
@@ -135,7 +131,7 @@
       showFallback();
       resizeObserver?.disconnect();
       window.removeEventListener('resize', resizeMap);
-      try { map?.remove(); } catch (_) { /* The SVG remains available. */ }
+      try { map?.remove(); } catch (_) { }
     }
 
     function resizeMap() { if (map && !stopped) map.resize(); }
@@ -199,7 +195,6 @@
       map.on('mouseleave', 'pzg-country-dots', () => { map.getCanvas().style.cursor = ''; });
     }
 
-    // Coordinates enhance both map versions; they never gate the base map.
     if (names.length) {
       fetchJSON('https://cdn.photozonegraphy.com/data/country_coordinates.json')
         .then(coords => {
@@ -220,7 +215,6 @@
         }).catch(() => { coordinateState = 'failed'; updateStatus(); });
     }
 
-    // The library is deferred before this file; no timing poll or four-second race.
     if (!window.maplibregl) return;
     try {
       map = new window.maplibregl.Map({
@@ -245,7 +239,7 @@
         resizeMap();
         updateStatus();
       });
-      // Return to the embedded outline if tiles fail or the graphics context is lost.
+
       map.on('error', stopMap);
       map.on('webglcontextlost', stopMap);
       if ('ResizeObserver' in window) {
