@@ -317,7 +317,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 40px;
+    height: 52px;
     padding: 4px 6px;
     text-decoration: none;
     flex-shrink: 0;
@@ -335,9 +335,9 @@
 
   #pzg-footer .ft-rate-logo img {
     display: block;
-    height: 22px;
+    height: 30px;
     width: auto;
-    max-width: 110px;
+    max-width: 140px;
     object-fit: contain;
   }
 
@@ -531,8 +531,8 @@
 
     #pzg-footer .ft-rate-label::after { display: none; }
     #pzg-footer .ft-rate-logos { gap: 8px; }
-    #pzg-footer .ft-rate-logo { height: 34px; padding: 5px 10px; }
-    #pzg-footer .ft-rate-logo img { height: 18px; max-width: 88px; }
+    #pzg-footer .ft-rate-logo { height: 42px; padding: 5px 10px; }
+    #pzg-footer .ft-rate-logo img { height: 24px; max-width: 110px; }
 
     #pzg-footer .ft-bottom {
       flex-direction: column;
@@ -552,8 +552,8 @@
     #pzg-footer .ft-marquee-track { gap: 24px; }
     #pzg-footer .ft-partner-logo { height: 32px; }
     #pzg-footer .ft-partner-logo img { max-width: 76px; }
-    #pzg-footer .ft-rate-logo { height: 32px; padding: 4px 9px; }
-    #pzg-footer .ft-rate-logo img { height: 16px; max-width: 76px; }
+    #pzg-footer .ft-rate-logo { height: 38px; padding: 4px 9px; }
+    #pzg-footer .ft-rate-logo img { height: 20px; max-width: 96px; }
     #pzg-footer .ft-payment-logo { height: 46px; width: 58px; }
   }
 
