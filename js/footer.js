@@ -702,42 +702,64 @@
         </div>
       </div>
 
-      <div class="ft-col">
-        <div class="ft-col-title">Quick Links</div>
+      <div class="ft-col ft-col-stack">
+        <div class="ft-col-title">Explore</div>
         <div class="ft-links">
           <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a>
           <a href="/contests"><i class="fa-solid fa-chevron-right"></i> Contests</a>
-          <a href="/gallery"><i class="fa-solid fa-chevron-right"></i> General Gallery</a>
+          <a href="/gallery"><i class="fa-solid fa-chevron-right"></i> Gallery</a>
+          <a href="/curated_gallery"><i class="fa-solid fa-chevron-right"></i> Curated Gallery</a>
         </div>
       </div>
 
-      <div class="ft-col ft-col-stack">
+        <div class="ft-col-substack">
         <div>
           <div class="ft-col-title">Certificates</div>
           <div class="ft-links">
-            <a href="/certificates/claim"><i class="fa-solid fa-chevron-right"></i> Claim Certificate</a>
-            <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify Certificate</a>
+            <a href="/certificates/my_certificates"><i class="fa-solid fa-chevron-right"></i> Claim</a>
+            <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify</a>
           </div>
         </div>
-        <div class="ft-col-substack">
+      <div class="ft-col ft-col-stack">
           <div class="ft-col-title">Platform</div>
           <div class="ft-links">
-            <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Join Free</a>
-            <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Submit Photo</a>
+            <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Create an Account</a>
+            <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Upload Photos</a>
             <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
           </div>
         </div>
       </div>
 
-      <div class="ft-col">
+        <div class="ft-col-substack">
         <div class="ft-col-title">Legal</div>
         <div class="ft-links">
           <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
-          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policies</a>
+          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policy</a>
           <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
           <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
         </div>
       </div>
+        <div class="ft-col ft-col-stack">
+          <div class="ft-col-title">Platform</div>
+          <div class="ft-links">
+            <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Create an Account</a>
+            <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Upload Photos</a>
+            <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
+          </div>
+        </div>
+      </div>
+
+        <div class="ft-col-substack">
+        <div class="ft-col-title">Legal</div>
+        <div class="ft-links">
+          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
+          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policy</a>
+          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
+          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
+        </div>
+      </div>
+
+
 
       <div class="ft-col">
         <div class="ft-col-title">Contact</div>
@@ -813,7 +835,7 @@
     </div>
 
     <div class="ft-bottom">
-      <div class="ft-origin">Controlled from Bangladesh</div>
+      <div class="ft-origin">Operated from Bangladesh</div>
       <div class="ft-copy">
         <i class="fa-regular fa-copyright" style="font-size:.66rem"></i>
         <span id="pzg-year"></span>&nbsp;<strong>PhotoZone Graphy</strong> — Connecting the World Through Photography
