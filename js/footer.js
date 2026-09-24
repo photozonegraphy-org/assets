@@ -702,7 +702,7 @@
         </div>
       </div>
 
-      <div class="ft-col ft-col-stack">
+      <div class="ft-col">
         <div class="ft-col-title">Explore</div>
         <div class="ft-links">
           <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a>
@@ -712,7 +712,7 @@
         </div>
       </div>
 
-        <div class="ft-col-substack">
+      <div class="ft-col ft-col-stack">
         <div>
           <div class="ft-col-title">Certificates</div>
           <div class="ft-links">
@@ -720,17 +720,18 @@
             <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify</a>
           </div>
         </div>
-      <div class="ft-col ft-col-stack">
+        <div class="ft-col-substack">
           <div class="ft-col-title">Platform</div>
           <div class="ft-links">
             <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Create an Account</a>
             <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Upload Photos</a>
             <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
+            <a href="/contact"><i class="fa-solid fa-chevron-right"></i> Contact</a>
           </div>
         </div>
       </div>
 
-        <div class="ft-col-substack">
+      <div class="ft-col">
         <div class="ft-col-title">Legal</div>
         <div class="ft-links">
           <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
@@ -739,27 +740,6 @@
           <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
         </div>
       </div>
-        <div class="ft-col ft-col-stack">
-          <div class="ft-col-title">Platform</div>
-          <div class="ft-links">
-            <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Create an Account</a>
-            <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Upload Photos</a>
-            <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
-          </div>
-        </div>
-      </div>
-
-        <div class="ft-col-substack">
-        <div class="ft-col-title">Legal</div>
-        <div class="ft-links">
-          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
-          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policy</a>
-          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
-          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
-        </div>
-      </div>
-
-
 
       <div class="ft-col">
         <div class="ft-col-title">Contact</div>
