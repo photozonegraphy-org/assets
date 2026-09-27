@@ -141,21 +141,21 @@ a { text-decoration: none; }
 
 .ph-hero-stat-divider { display: none; }
 
-/* Photo side: real contact-sheet framing, not a full-bleed moody wash. */
+/* Photo side: the full photo, not a cropped slice of it. */
 .ph-hero-media {
     position: relative;
-    background:
-        linear-gradient(100deg, var(--ph-ink) 0%, transparent 16%),
-        url('https://img.photozonegraphy.com/user-profile-banner/abduljaberi_banner_3881.webp?v=1784907914174');
-    background-size: cover;
-    background-position: center;
+    background: var(--ph-ink-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 
-.ph-hero-media::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(16,21,28,0.05) 0%, rgba(16,21,28,0.35) 100%);
+.ph-hero-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
 }
 
 .ph-hero-frame-mark {
@@ -167,8 +167,8 @@ a { text-decoration: none; }
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
-    color: rgba(255,255,255,0.82);
-    background: rgba(16,21,28,0.4);
+    color: rgba(255,255,255,0.9);
+    background: rgba(16,21,28,0.45);
     border: 1px solid rgba(255,255,255,0.22);
     padding: 5px 10px;
     border-radius: 3px;
@@ -180,7 +180,6 @@ a { text-decoration: none; }
 @media (max-width: 880px) {
     .ph-hero { grid-template-columns: 1fr; min-height: 0; }
     .ph-hero-media { min-height: 220px; order: -1; }
-    .ph-hero-media::after { background: linear-gradient(180deg, rgba(16,21,28,0.1) 0%, rgba(16,21,28,0.65) 100%); }
     .ph-hero-inner { padding: 40px 20px 40px; max-width: none; }
     .ph-hero-stats { gap: 28px; }
 }
@@ -323,15 +322,15 @@ a { text-decoration: none; }
 .ph-card-body { padding: 16px 16px 16px; position: relative; }
 
 .ph-card-avatar {
-    width: 58px; height: 58px;
-    border-radius: var(--ph-radius);
+    width: 64px; height: 64px;
+    border-radius: 50%;
     background: var(--ph-surface);
     border: 3px solid var(--ph-surface);
     overflow: hidden;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 2px 8px rgba(16,21,28,0.14);
+    box-shadow: 0 2px 8px rgba(16,21,28,0.16);
     position: relative;
-    margin-top: -34px;
+    margin-top: -36px;
     margin-bottom: 10px;
     font-size: 22px;
     color: var(--ph-text-3);
