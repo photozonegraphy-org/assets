@@ -33,6 +33,7 @@
   var ICON_PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
   var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
   var ICON_ADD_USER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>';
+  var ICON_CROWN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 11-14h-8l1-6z"/></svg>';
 
   function escHtml(s) {
     var d = document.createElement('div');
@@ -47,6 +48,11 @@
       : 'Portrait of ' + name + ', photographer on PhotoZone Graphy';
   }
 
+  // Card markup mirrors photographers.php exactly: tier is a small corner mark on the
+  // banner (mk-pro / mk-lifetime), not a tag next to the name. Only "verified" gets a
+  // tag next to the name. Keeping this in sync with the PHP/CSS is what broke before —
+  // an older version of this function still built the removed .ph-tag-pro/.ph-tag-lifetime
+  // markup, so any card loaded via infinite scroll rendered with no matching CSS at all.
   function cardHtml(u) {
     var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
 
@@ -55,13 +61,11 @@
       '<span class="ph-tooltip">Verified photographer</span></span>'
       : '';
 
-    var tierTag = '';
+    var tierMarkHtml = '';
     if (tier === 'lifetime') {
-      tierTag = '<span class="ph-tag ph-tag-lifetime" tabindex="0">' + ICON_CHECK +
-        '<span class="ph-tooltip">Lifetime member</span></span>';
+      tierMarkHtml = '<span class="ph-card-tiermark mk-lifetime">' + ICON_CHECK + ' Lifetime</span>';
     } else if (tier === 'pro') {
-      tierTag = '<span class="ph-tag ph-tag-pro" tabindex="0">' + ICON_CHECK +
-        '<span class="ph-tooltip">Pro Member <a href="/membership" class="ph-tooltip-link" onclick="event.stopPropagation();">Learn more</a></span></span>';
+      tierMarkHtml = '<span class="ph-card-tiermark mk-pro">' + ICON_CROWN + ' Pro</span>';
     }
 
     var bannerHtml = u.banner_image
@@ -103,13 +107,13 @@
 
     return (
       '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') + '" data-uid="' + u.id + '" aria-label="' + cardLabel + '">' +
-      '<div class="ph-card-banner">' + bannerHtml + '</div>' +
+      '<div class="ph-card-banner">' + bannerHtml + tierMarkHtml + '</div>' +
       '<div class="ph-card-body">' +
       '<span class="ph-sr-only">' + srText + '</span>' +
       '<div class="ph-card-avatar">' + avatarHtml + '</div>' +
       '<div class="ph-card-name-row">' +
       '<span class="ph-card-name">' + escHtml(u.full_name) + '</span>' +
-      verifiedTag + tierTag +
+      verifiedTag +
       '</div>' +
       countryHtml +
       followBtnHtml +
