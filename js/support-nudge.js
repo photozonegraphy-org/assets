@@ -220,7 +220,7 @@
   'font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;}' +
 '.pzs-overlay *,.pzs-overlay *::before,.pzs-overlay *::after{box-sizing:border-box;}' +
 '.pzs-overlay.pzs-in{opacity:1;}' +
-'.pzs-card{position:relative;display:grid;grid-template-columns:340px minmax(0,1fr);width:100%;max-width:980px;max-height:min(92vh,720px);' +
+'.pzs-card{position:relative;display:grid;grid-template-columns:340px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:980px;max-height:min(92vh,720px);' +
   'background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;' +
   'box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.35);' +
   'transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease;}' +
@@ -233,10 +233,11 @@
 
 /* left visual panel */
 '.pzs-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;padding:24px 24px 22px;' +
-  'background:linear-gradient(165deg,#f8fafe 0%,#e8effa 100%);border-right:1px solid #e3e9f3;}' +
-'.pzs-logo{position:relative;z-index:2;height:24px;width:auto;max-width:150px;align-self:flex-start;}' +
+  'background:#dfe7f3 url(https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp) center top/cover no-repeat;border-right:1px solid #e3e9f3;}' +
+'.pzs-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(10,16,30,.18) 0%,rgba(10,16,30,0) 35%,rgba(10,16,30,.72) 100%);}' +
+'.pzs-logo{position:relative;z-index:2;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.18);}' +
 '.pzs-aperture{position:absolute;right:-150px;bottom:-140px;width:440px;height:440px;opacity:.5;pointer-events:none;}' +
-'.pzs-stage{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px 0 12px;}' +
+'.pzs-stage{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:20px 0 14px;}' +
 '.pzs-fcard{background:#fff;border-radius:14px;padding:13px 14px;border:1px solid #e6ebf4;' +
   'box-shadow:0 1px 2px rgba(20,40,80,.05),0 14px 30px -14px rgba(30,60,120,.35);' +
   'opacity:0;transform:translateY(12px) rotate(var(--r,0deg));' +
@@ -264,10 +265,10 @@
 '.pzs-avatar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}' +
 '.pzs-chip{flex:none;font-size:11px;font-weight:800;letter-spacing:.02em;color:#7a4f0c;background:linear-gradient(180deg,#fff4d9,#fbe5b0);' +
   'border:1px solid #efd18a;padding:3px 9px;border-radius:999px;}' +
-'.pzs-vcap{position:relative;z-index:2;margin:0;font-size:12.5px;line-height:1.5;color:#566072;font-weight:600;max-width:240px;}' +
+'.pzs-vcap{position:relative;z-index:2;margin:0;font-size:12.5px;line-height:1.5;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.5);font-weight:600;max-width:240px;}' +
 
 /* right content */
-'.pzs-body{position:relative;padding:38px 40px 26px;overflow-y:auto;overscroll-behavior:contain;}' +
+'.pzs-body{position:relative;min-height:0;padding:38px 40px 26px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}' +
 '.pzs-title{margin:0 40px 12px 0;font-size:30px;line-height:1.16;font-weight:800;letter-spacing:-.025em;color:#0f1420;}' +
 '.pzs-lede{margin:0 0 20px;font-size:14.5px;line-height:1.65;color:#4b5667;max-width:62ch;}' +
 '.pzs-lede strong{color:#121620;font-weight:700;}' +
@@ -315,7 +316,7 @@
 
 /* tablet / mobile */
 '@media (max-width:860px){' +
-  '.pzs-card{grid-template-columns:1fr;max-width:560px;overflow-y:auto;overscroll-behavior:contain;}' +
+  '.pzs-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:560px;overflow-y:auto;overscroll-behavior:contain;}' +
   '.pzs-visual{padding:18px 20px 16px;}' +
   '.pzs-aperture{width:300px;height:300px;right:-100px;bottom:-150px;}' +
   '.pzs-stage{padding:14px 0 2px;}' +
@@ -409,7 +410,6 @@
 
     '<aside class="pzs-visual" aria-hidden="true">' +
       '<img class="pzs-logo" src="' + CONFIG.logoUrl + '" alt="">' +
-      apertureSvg() +
       '<div class="pzs-stage">' +
         '<div class="pzs-fcard pzs-fa">' +
           '<div class="pzs-frow"><span class="pzs-ficon">' + svg('transfer') + '</span>' +
