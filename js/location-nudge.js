@@ -1,94 +1,104 @@
 /**
- * location-nudge.js  (PhotoZone Graphy)  "Configure your PhotoZone profile"
+ * login-nudge.js  (PhotoZone Graphy)   v2: redesigned layout
  *
- * Upload to:  https://cdn.photozonegraphy.com/js/location-nudge.js
- *   <script src="https://cdn.photozonegraphy.com/js/location-nudge.js" defer></script>
- * Include site-wide (next to support-nudge.js) AND on /user/settings.
+ * Upload to:  https://cdn.photozonegraphy.com/js/login-nudge.js
+ *   <script src="https://cdn.photozonegraphy.com/js/login-nudge.js" defer></script>
  *
- * It only renders UI. Every rule (country is fixed, GPS in another country is
- * refused, rounding, rate limits, CSRF) is enforced by /auth/location-ajax.php.
+ * Auth logic is unchanged: this file only renders UI and calls /auth/status.php and
+ * /auth/login-ajax.php, which own every security check.
  *
- * TWO MODES
- *   auto    Logged-in visitors whose status.php says locationPrompt:true.
- *           - 1st: 6s after page load (so right after login / signup)
- *           - "Not now" -> again after 24h, then after 7 days, then never
- *             (Settings always works). Counters live in localStorage per user.
- *           - Saving, or "use my IP address", stops it via the server.
- *           - On phones it is a small floating card: no dimming, no scroll
- *             lock, the page behind stays usable.
- *   manual  PZGLocationNudge.open()  (the Settings button). Never timed.
+ * WHAT CHANGED IN THIS VERSION (layout only)
+ *   - Shorter card (about 550px) so it fits laptop screens without an inner scrollbar
+ *   - Form column is centred and capped at 400px instead of stretching edge to edge
+ *   - "Remember me" and "Forgot password?" share one row; "Not now" is a quiet text link
+ *   - Turnstile no longer reserves a fixed 65px gap: it stays hidden unless Cloudflare
+ *     actually needs a click (set turnstileAppearance:'always' to show it as before).
+ *     If the person presses Sign in before it finishes, we wait for it (up to 8s).
+ *   - Extra compact rules for short screens (<= 720px and <= 620px tall)
  *
- * PLAYS NICE WITH THE OTHER NUDGES
- *   - Waits while the support nudge is open (or the login nudge), tab hidden,
- *     or the visitor is typing. Never opens on /auth, /checkout, /buy-package,
- *     /membership, /legal, /admin or /user/settings (auto mode).
- *   - While open it carries the .pzg-nudge-overlay class and sets
- *     body.pzg-nudge-lock, which support-nudge.js already checks, so the
- *     support nudge waits for this one without any change to that file.
+ * WHEN IT SHOWS (logged-out visitors only)
+ *   - 1st: 4s after page load, 2nd: 90s after they close the 1st, 3rd: 5 min after the 2nd
+ *   - then quiet for 4 hours; clicking Google / Discord / Create account / Forgot password
+ *     counts as engaged and keeps it quiet for 6 hours. Counters live in localStorage.
+ *   - waits while the tab is hidden, while the visitor types elsewhere, and while the
+ *     support nudge is open. Never on /auth, /checkout, /buy-package, /legal, /admin.
  *
- * EVENTS   window 'pzg:location-nudge' -> detail.action:
- *          shown | saved | kept | declined | dismissed  (+ city/country on saved)
- *
- * CONSOLE  PZGLocationNudge.open()   open it now
- *          PZGLocationNudge.reset()  clear stored counters
+ * TEST IN THE CONSOLE
+ *   PZGLoginNudge.show()    preview (does not touch the counters)
+ *   PZGLoginNudge.reset()   clear the stored counters
  */
 (function () {
   'use strict';
 
-  if (window.__pzgLocationNudgeLoaded) return;
-  window.__pzgLocationNudgeLoaded = true;
+  if (window.__pzgLoginNudgeLoaded) return;
+  window.__pzgLoginNudgeLoaded = true;
   if (window.top !== window.self) return;
 
   var CONFIG = {
     statusUrl: '/auth/status.php',
-    apiUrl: '/auth/location-ajax.php',
+    loginUrl: '/auth/login-ajax.php',
+    turnstileSiteKey: '0x4AAAAAADg1dCf83RkzHevX',
+    turnstileAppearance: 'interaction-only',   // 'always' = show the widget like before
+    signupUrl: '/auth/signup',
+    forgotUrl: '/auth/forgot-password',
     termsUrl: '/legal/terms',
     privacyUrl: '/legal/privacy-policy',
-    supportEmail: 'info@photozonegraphy.com',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
     imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
 
-    EXCLUDE: /^\/(auth|checkout|buy-package|membership|legal|admin|user\/settings)(\/|$)/i,
+    EXCLUDE: /^\/(auth|checkout|buy-package|legal|admin)(\/|$)/i,
 
-    storageKey: 'pzg_location_nudge_v1',
-    firstDelayMs: 6000,
-    dismissDelaysMs: [24 * 60 * 60 * 1000, 7 * 24 * 60 * 60 * 1000], // 3 shows in total
+    storageKey: 'pzg_login_nudge_v1',
+    delaysMs: [4000, 90000, 300000],
+    cooldownMs: 4 * 60 * 60 * 1000,
+    engagedCooldownMs: 6 * 60 * 60 * 1000,
     minPageDelayMs: 8000,
-    maxTimerMs: 30 * 60 * 1000,
-    afterOtherMs: 8000,
-    statusRetryMs: 30000
+    afterSupportMs: 8000,
+    statusRetryMs: 30000,
+    tokenWaitMs: 8000
   };
 
-  /* ---------------- state (localStorage, in-memory fallback) ---------------- */
+  /* ---------------- state ---------------- */
   var MEM = null;
-  function fresh(u) { return { v: 1, u: u || '', n: 0, last: 0 }; }
-  function readState(u) {
+  function fresh() { return { v: 1, n: 0, last: 0, cd: 0 }; }
+  function readState() {
     try {
       var raw = window.localStorage.getItem(CONFIG.storageKey);
-      if (raw) { var s = JSON.parse(raw); if (s && s.v === 1 && s.u === u) { MEM = s; return s; } }
-    } catch (e) { if (MEM && MEM.u === u) return MEM; }
-    return (MEM && MEM.u === u) ? MEM : fresh(u);
+      if (raw) { var s = JSON.parse(raw); if (s && s.v === 1) { MEM = s; return s; } }
+    } catch (e) { if (MEM) return MEM; }
+    return MEM || fresh();
   }
   function writeState(s) {
     MEM = s;
     try { window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(s)); } catch (e) { /* private mode */ }
   }
+
   // ms until the next show, or null for "not now"
-  function planNext(u, onLoad) {
-    var s = readState(u), now = Date.now(), d = CONFIG.dismissDelaysMs, w;
-    if (s.n > d.length) return null;
-    if (s.n === 0) return onLoad ? CONFIG.firstDelayMs : 0;
-    w = Math.min(s.last + d[s.n - 1] - now, d[s.n - 1]);   // guards against a wrong clock
-    w = Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
-    return w > CONFIG.maxTimerMs ? null : w;
+  function planNext(onLoad) {
+    var s = readState(), now = Date.now(), d = CONFIG.delaysMs, w;
+    if (s.cd && now < s.cd) return null;
+    if (s.cd && now >= s.cd) { s.n = 0; s.cd = 0; s.last = 0; writeState(s); }
+    if (s.n >= d.length) return null;
+    if (s.n === 0) return onLoad ? d[0] : 0;
+    w = Math.min(s.last + d[s.n] - now, d[s.n]);
+    return Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
   }
-  function recordShow(u) { var s = readState(u); s.n += 1; s.last = Date.now(); writeState(s); }
-  function recordClose(u) { var s = readState(u); s.last = Date.now(); writeState(s); }
+  function recordShow() {
+    var s = readState(), now = Date.now();
+    s.n += 1; s.last = now;
+    if (s.n >= CONFIG.delaysMs.length) s.cd = now + CONFIG.cooldownMs;
+    writeState(s);
+  }
+  function recordClose() { var s = readState(); s.last = Date.now(); writeState(s); }
+  function recordEngaged() {
+    var s = readState(), now = Date.now();
+    s.n = CONFIG.delaysMs.length; s.last = now; s.cd = now + CONFIG.engagedCooldownMs;
+    writeState(s);
+  }
 
   /* ---------------- environment ---------------- */
-  function otherNudgeOpen() {
-    return !!window.__pzgSupportNudgeOpen || !!window.__pzgLoginNudgeOpen ||
-      !!document.querySelector('.pzs-overlay, .pzg-nudge-overlay:not(.pzc-overlay)');
+  function supportOpen() {
+    return !!window.__pzgSupportNudgeOpen || !!document.querySelector('.pzs-overlay');
   }
   function userTyping() {
     var a = document.activeElement;
@@ -105,162 +115,151 @@
     function h() {
       if (document.hidden) return;
       document.removeEventListener('visibilitychange', h);
-      setTimeout(cb, 1500);
+      setTimeout(cb, 1000);
     }
     document.addEventListener('visibilitychange', h);
   }
-  function onOthersClear(cb) {
+  function onSupportClear(cb) {
     var iv = setInterval(function () {
-      if (!otherNudgeOpen()) { clearInterval(iv); setTimeout(cb, CONFIG.afterOtherMs); }
+      if (!supportOpen()) { clearInterval(iv); setTimeout(cb, CONFIG.afterSupportMs); }
     }, 1000);
   }
   function getStatus() {
     return fetch(CONFIG.statusUrl, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
   }
-  function api(ctx, action, data) {
-    var fd = new FormData();
-    fd.append('action', action);
-    fd.append('csrf_token', ctx.csrf || '');
-    Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
-    return fetch(CONFIG.apiUrl, { method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) {
-        return r.json().catch(function () { return { success: false, code: 'bad_response', error: 'Unexpected server response.' }; });
-      });
-  }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
 
   /* ---------------- styles ---------------- */
   var CSS = `
-.pzc-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:rgba(16,22,34,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;
+.pzg-nudge-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(16,22,34,.46);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;
   font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
-.pzc-overlay *,.pzc-overlay *::before,.pzc-overlay *::after{box-sizing:border-box;}
-.pzc-overlay.pzc-in{opacity:1;}
-.pzc-card{position:relative;display:grid;grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:840px;
-  max-height:min(92vh,690px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;
-  box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.35);
+.pzg-nudge-overlay *,.pzg-nudge-overlay *::before,.pzg-nudge-overlay *::after{box-sizing:border-box;}
+.pzg-nudge-overlay.pzl-in{opacity:1;}
+
+.pzl-card{position:relative;display:grid;grid-template-columns:320px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:900px;
+  max-height:min(94vh,720px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;
+  box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.4);
   transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease;}
-.pzc-overlay.pzc-in .pzc-card{transform:none;opacity:1;}
+.pzg-nudge-overlay.pzl-in .pzl-card{transform:none;opacity:1;}
 
-.pzc-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f1f4f9;color:#566072;
+.pzl-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f1f4f9;color:#566072;
   display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease;-webkit-tap-highlight-color:transparent;}
-.pzc-close:hover{background:#e6ebf3;color:#121620;}
-.pzc-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.pzl-close:hover{background:#e6ebf3;color:#121620;}
+.pzl-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;}
 
-.pzc-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;
-  background:#dfe7f3 url(__IMG__) center top/cover no-repeat;border-right:1px solid #e3e9f3;}
-.pzc-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:linear-gradient(180deg,rgba(10,16,30,.18) 0%,rgba(10,16,30,0) 35%,rgba(10,16,30,.78) 100%);}
-.pzc-logo{position:relative;z-index:2;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;
-  padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.18);}
-.pzc-perks{position:relative;z-index:2;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.5);}
-.pzc-perks p{margin:0 0 10px;font-size:14px;font-weight:700;}
-.pzc-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;}
-.pzc-perks li{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.45;font-weight:600;}
-.pzc-perks svg{flex:none;width:15px;height:15px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+/* left photo panel */
+.pzl-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:26px;
+  background:#dfe7f3 url(__IMG__) center top/cover no-repeat;}
+.pzl-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,16,30,.2) 0%,rgba(10,16,30,0) 32%,rgba(10,16,30,.82) 100%);}
+.pzl-logo{position:relative;z-index:2;display:block;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;
+  padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.2);}
+.pzl-perks{position:relative;z-index:2;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.55);}
+.pzl-perks p{margin:0 0 12px;font-size:15px;font-weight:800;letter-spacing:-.01em;}
+.pzl-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;}
+.pzl-perks li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;font-weight:600;}
+.pzl-perks svg{flex:none;width:16px;height:16px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
 
-.pzc-body{position:relative;min-height:0;padding:34px 38px 24px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.pzc-title{margin:0 40px 8px 0;font-size:25px;line-height:1.18;font-weight:800;letter-spacing:-.025em;color:#0f1420;}
-.pzc-lede{margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5667;}
-.pzc-lede strong{color:#121620;}
+/* right form panel: content is centred in a fixed-width column */
+.pzl-body{position:relative;display:flex;min-height:0;padding:32px 40px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
+.pzl-inner{width:100%;max-width:400px;margin:auto;}
+.pzl-title{margin:0 0 6px;padding-right:36px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.025em;color:#0f1420;}
+.pzl-sub{margin:0 0 18px;font-size:14px;line-height:1.5;color:#566072;}
+.pzl-error{display:none;margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#fdeeee;border:1px solid #f4cfcf;color:#a13434;font-size:13px;line-height:1.45;}
+.pzl-error.pzl-show{display:block;}
 
-.pzc-steps{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:9px;counter-reset:s;}
-.pzc-steps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:#4b5667;counter-increment:s;}
-.pzc-steps li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:#eaf0fb;color:#2855a0;font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:1px;}
-.pzc-note{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.5;color:#4b5667;}
+.pzl-oauth{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.pzl-obtn{display:flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 10px;border:1px solid #d9dfe9;border-radius:12px;background:#fff;
+  color:#121620;text-decoration:none;font:700 13.5px/1 "Manrope",system-ui,sans-serif;transition:background .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent;}
+.pzl-obtn:hover{background:#f6f8fb;border-color:#c4ccda;}
+.pzl-obtn svg{flex:none;}
+.pzl-or{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:12px;color:#7a8494;white-space:nowrap;}
+.pzl-or::before,.pzl-or::after{content:"";flex:1;height:1px;background:#e8ecf2;}
 
-.pzc-promise{display:flex;gap:11px;margin:0 0 14px;padding:13px 14px;border-radius:14px;background:#f1f7f3;border:1px solid #d9eadf;}
-.pzc-promise>svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:#1f7a4d;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
-.pzc-promise b{display:block;margin-bottom:5px;font-size:13px;color:#14402b;}
-.pzc-promise ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;}
-.pzc-promise li{font-size:12.5px;line-height:1.5;color:#2c5a43;padding-left:14px;position:relative;}
-.pzc-promise li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:#1f7a4d;}
+.pzl-field{margin:0 0 12px;}
+.pzl-field label{display:block;margin:0 0 6px;font-size:12.5px;font-weight:700;color:#121620;}
+.pzl-input{position:relative;}
+.pzl-input input{display:block;width:100%;height:44px;padding:0 14px;border:1px solid #d9dfe9;border-radius:12px;background:#fff;color:#121620;
+  font:500 15px/1 "Manrope",system-ui,sans-serif;transition:border-color .15s ease,box-shadow .15s ease;}
+.pzl-input input::placeholder{color:#a0a9b8;}
+.pzl-input input:focus{outline:none;border-color:#2855a0;box-shadow:0 0 0 3px rgba(40,85,160,.14);}
+.pzl-input.pzl-pw input{padding-right:46px;}
+.pzl-eye{position:absolute;top:50%;right:5px;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:#7a8494;
+  display:grid;place-items:center;cursor:pointer;padding:0;}
+.pzl-eye:hover{color:#121620;background:#f1f4f9;}
+.pzl-eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 
-.pzc-more{margin:0 0 14px;border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
-.pzc-more>summary{cursor:pointer;list-style:none;padding:11px 13px;font-size:12.5px;font-weight:700;color:#121620;display:flex;justify-content:space-between;align-items:center;}
-.pzc-more>summary::-webkit-details-marker{display:none;}
-.pzc-more>summary::after{content:"+";font-size:16px;line-height:1;color:#7a8494;}
-.pzc-more[open]>summary::after{content:"\\2212";}
-.pzc-more-inner{padding:0 13px 12px;}
-.pzc-more-inner .pzc-steps,.pzc-more-inner .pzc-note{margin-bottom:10px;}
-.pzc-store{margin:0;padding:0;list-style:none;display:grid;gap:5px;}
-.pzc-store li{font-size:12px;line-height:1.5;color:#5d6878;padding-left:14px;position:relative;}
-.pzc-store li::before{content:"";position:absolute;left:2px;top:7px;width:4px;height:4px;border-radius:50%;background:#9aa4b4;}
-.pzc-h{margin:0 0 7px;font-size:12px;font-weight:800;color:#121620;letter-spacing:.01em;}
+.pzl-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 14px;}
+.pzl-remember{display:flex;align-items:center;gap:8px;font-size:13px;color:#4b5667;}
+.pzl-remember input{flex:none;width:16px;height:16px;margin:0;accent-color:#2855a0;cursor:pointer;}
+.pzl-remember label{font-weight:600;cursor:pointer;}
+.pzl-forgot{font-size:13px;font-weight:700;color:#2855a0;text-decoration:none;white-space:nowrap;}
+.pzl-forgot:hover{text-decoration:underline;}
 
-.pzc-actions{display:flex;align-items:center;gap:10px;}
-.pzc-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:13px 20px;cursor:pointer;text-decoration:none;
+.pzl-ts{display:flex;justify-content:center;}
+.pzl-ts iframe{margin-bottom:12px;}
+
+.pzl-btn{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:12px;cursor:pointer;
   font:700 14px/1.2 "Manrope",system-ui,sans-serif;transition:background .15s ease,transform .15s ease,opacity .15s ease;-webkit-tap-highlight-color:transparent;}
-.pzc-primary{flex:1;background:#2855a0;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 22px -10px rgba(40,85,160,.7);}
-.pzc-primary:hover:not(:disabled){background:#214a8f;transform:translateY(-1px);}
-.pzc-primary:disabled{opacity:.5;cursor:default;box-shadow:none;}
-.pzc-ghost{background:transparent;color:#566072;padding:13px 16px;}
-.pzc-ghost:hover:not(:disabled){background:#f1f4f9;color:#121620;}
-.pzc-link{display:block;margin:12px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer;font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;color:#566072;text-decoration:underline;text-underline-offset:2px;}
-.pzc-link:hover{color:#121620;}
-.pzc-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #edf0f5;font-size:11.5px;line-height:1.6;color:#7a8494;}
-.pzc-fine a,.pzc-body a.pzc-a{color:#2855a0;text-decoration:underline;text-underline-offset:2px;}
+.pzl-primary{height:46px;background:#2855a0;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 22px -10px rgba(40,85,160,.7);}
+.pzl-primary:hover:not(:disabled){background:#214a8f;transform:translateY(-1px);}
+.pzl-primary:disabled{opacity:.6;cursor:default;}
+.pzl-skip{display:block;margin:8px auto 0;padding:6px 12px;border:0;background:none;cursor:pointer;font:600 13px/1.3 "Manrope",system-ui,sans-serif;color:#7a8494;border-radius:8px;}
+.pzl-skip:hover{color:#121620;background:#f1f4f9;}
 
-.pzc-spin{width:34px;height:34px;border-radius:50%;border:3px solid #dfe6f2;border-top-color:#2855a0;animation:pzc-spin .8s linear infinite;margin:6px 0 16px;}
-@keyframes pzc-spin{to{transform:rotate(360deg);}}
+.pzl-legal{margin:10px 0 0;font-size:11.5px;line-height:1.55;color:#7a8494;text-align:center;}
+.pzl-legal a{color:#566072;text-decoration:underline;text-underline-offset:2px;}
+.pzl-new{margin:14px 0 0;padding-top:14px;border-top:1px solid #edf0f5;text-align:center;font-size:13px;color:#566072;}
+.pzl-new a{font-weight:700;color:#2855a0;text-decoration:none;}
+.pzl-new a:hover{text-decoration:underline;}
+.pzg-nudge-overlay :focus-visible{outline:2px solid #2855a0;outline-offset:2px;}
+body.pzg-nudge-lock{overflow:hidden;}
 
-.pzc-place{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:14px;background:#f7f9fc;border:1px solid #e5eaf2;}
-.pzc-place-ic{flex:none;width:40px;height:40px;border-radius:12px;background:#eaf0fb;color:#2855a0;display:grid;place-items:center;}
-.pzc-place-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
-.pzc-place b{display:block;font-size:16px;font-weight:800;color:#0f1420;}
-.pzc-place small{display:block;margin-top:1px;font-size:12.5px;color:#6b7686;}
+/* short laptop screens */
+@media (min-width:861px) and (max-height:720px){
+  .pzl-body{padding:22px 40px;}
+  .pzl-title{font-size:22px;}
+  .pzl-sub{margin-bottom:12px;}
+  .pzl-or{margin:12px 0;}
+  .pzl-field{margin-bottom:10px;}
+  .pzl-obtn,.pzl-input input{height:42px;}
+  .pzl-primary{height:44px;}
+  .pzl-new{margin-top:10px;padding-top:10px;}
+}
+@media (min-width:861px) and (max-height:620px){
+  .pzl-sub{display:none;}
+  .pzl-title{margin-bottom:12px;}
+  .pzl-legal{display:none;}
+}
 
-.pzc-choices{display:grid;gap:10px;margin:0 0 16px;}
-.pzc-choice{position:relative;display:block;cursor:pointer;}
-.pzc-choice input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;}
-.pzc-choice-body{display:block;padding:13px 15px;border:1.5px solid #d9dfe9;border-radius:14px;background:#fff;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;}
-.pzc-choice-body b{display:block;font-size:14px;font-weight:800;color:#0f1420;}
-.pzc-choice-body small{display:block;margin-top:2px;font-size:12.5px;color:#6b7686;}
-.pzc-choice:hover .pzc-choice-body{border-color:#b8c4d8;}
-.pzc-choice input:checked+.pzc-choice-body{border-color:#2855a0;background:#eef3fb;box-shadow:0 0 0 3px rgba(40,85,160,.12);}
-.pzc-choice input:focus-visible+.pzc-choice-body{outline:2px solid #2855a0;outline-offset:2px;}
-
-.pzc-badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:2px 0 14px;background:#def3e6;color:#1d6b43;}
-.pzc-badge.pzc-warn{background:#fdf0dc;color:#9a6412;}
-.pzc-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
-.pzc-overlay :focus-visible{outline:2px solid #2855a0;outline-offset:2px;}
-body.pzc-lock{overflow:hidden;}
-
+/* tablets and phones */
 @media (max-width:860px){
-  .pzc-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:520px;overflow-y:auto;overscroll-behavior:contain;}
-  .pzc-visual{display:none;}
-  .pzc-body{padding:26px 24px calc(20px + env(safe-area-inset-bottom));overflow:visible;}
+  .pzl-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:480px;overflow-y:auto;overscroll-behavior:contain;}
+  .pzl-visual{height:84px;padding:16px 20px;justify-content:flex-start;}
+  .pzl-perks{display:none;}
+  .pzl-body{padding:22px 22px calc(18px + env(safe-area-inset-bottom));overflow:visible;}
+  .pzl-input input{font-size:16px;}
 }
-/* Phones: a small bottom sheet. */
 @media (max-width:560px){
-  .pzc-overlay{align-items:flex-end;padding:0;}
-  .pzc-card{max-width:none;max-height:72vh;border-radius:20px 20px 0 0;transform:translateY(100%);}
-  .pzc-body{padding:18px 18px calc(14px + env(safe-area-inset-bottom));}
-  .pzc-close{top:10px;right:10px;width:30px;height:30px;}
-  .pzc-title{font-size:18px;margin:0 36px 6px 0;}
-  .pzc-lede{font-size:13px;line-height:1.5;margin-bottom:12px;}
-  .pzc-promise{padding:11px 12px;margin-bottom:10px;}
-  .pzc-btn{padding:12px 16px;font-size:13.5px;}
-  .pzc-fine{margin-top:10px;padding-top:10px;font-size:11px;}
-  .pzc-place{padding:11px 12px;}
-  /* Auto mode on a phone: floating card, nothing dimmed, page stays usable. */
-  .pzc-overlay.pzc-float{padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:transparent;
-    -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;}
-  .pzc-overlay.pzc-float .pzc-card{pointer-events:auto;border-radius:18px;max-height:62vh;
-    box-shadow:0 0 0 1px rgba(18,22,32,.08),0 18px 44px -12px rgba(18,28,50,.45);}
+  .pzg-nudge-overlay{align-items:flex-end;padding:0;}
+  .pzl-card{max-width:none;max-height:94vh;border-radius:22px 22px 0 0;transform:translateY(100%);}
+  .pzl-visual{height:68px;padding:14px 20px;}
+  .pzl-title{font-size:21px;}
+  .pzl-sub{margin-bottom:14px;}
 }
-@media (prefers-reduced-motion:reduce){.pzc-overlay,.pzc-card{transition:none !important;}.pzc-spin{animation-duration:1.6s;}}
+@media (max-width:359px){
+  .pzl-body{padding-left:16px;padding-right:16px;}
+  .pzl-ts>*{transform:scale(.9);transform-origin:center top;}
+  .pzl-obtn{font-size:13px;gap:7px;}
+}
+@media (prefers-reduced-motion:reduce){.pzg-nudge-overlay,.pzl-card{transition:none !important;}}
 `.replace('__IMG__', CONFIG.imageUrl);
 
   function injectAssets() {
-    if (!document.getElementById('pzc-styles')) {
+    if (!document.getElementById('pzg-nudge-styles')) {
       var st = document.createElement('style');
-      st.id = 'pzc-styles';
+      st.id = 'pzg-nudge-styles';
       st.textContent = CSS;
       document.head.appendChild(st);
     }
@@ -272,253 +271,162 @@ body.pzc-lock{overflow:hidden;}
     }
   }
 
+  function ensureTurnstileScript(cb) {
+    if (window.turnstile) { cb(); return; }
+    var existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+    if (existing) { existing.addEventListener('load', cb, { once: true }); return; }
+    var s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true; s.defer = true;
+    s.addEventListener('load', cb, { once: true });
+    document.head.appendChild(s);
+  }
+
   /* ---------------- markup ---------------- */
-  var ICONS = {
-    pin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
-    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
-    check: '<path d="M20 6 9 17l-5-5"/>',
-    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-    alert: '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>'
-  };
-  function svg(name, size) {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (size ? ' width="' + size + '" height="' + size + '"' : '') + '>' + ICONS[name] + '</svg>';
-  }
-  function title(t) { return '<h2 class="pzc-title" id="pzcTitle" tabindex="-1">' + t + '</h2>'; }
+  var EYE = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  var EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
-  function viewIntro(ctx) {
-    var steps =
-      '<ul class="pzc-steps">' +
-        '<li>Press <strong>Continue</strong>. Your browser asks for permission, and you choose Allow or Block.</li>' +
-        '<li>We match your position to the nearest city, on our own servers.</li>' +
-        '<li>If it differs from the city saved on your profile, <strong>you decide</strong> whether to keep the old one or switch.</li>' +
-      '</ul>' +
-      '<p class="pzc-note">Your <strong>country can\u2019t be changed</strong> here; it comes from your account. Only your city can be updated, and only to a city we actually detect.</p>';
-    var store =
-      '<p class="pzc-h">Exactly what we store</p>' +
-      '<ul class="pzc-store">' +
-        '<li>Your city and country, and the nearest-city record we matched.</li>' +
-        '<li>Approximate coordinates, rounded to about 1 km, plus the accuracy your browser reported.</li>' +
-        '<li>When you agreed, and which version of this notice you agreed to.</li>' +
-        '<li>Your previous city, if you change it.</li>' +
-        '<li>We don\u2019t keep a history of positions and never track you in the background. We read your location once, when you press Continue.</li>' +
-        '<li>Your browser decides how it finds your position (GPS, Wi-Fi, etc.). That part happens in your browser, not through us.</li>' +
-        '<li>You can remove your saved location at any time in Settings.</li>' +
-      '</ul>';
-    var details = ctx.compact
-      ? '<details class="pzc-more"><summary>How it works and what we store</summary><div class="pzc-more-inner">' + steps + store + '</div></details>'
-      : steps + '<div class="pzc-more" style="padding:12px 13px;">' + store + '</div>';
+  function buildModal(csrfToken) {
+    var path = encodeURIComponent(window.location.pathname + window.location.search);
+    var csrf = csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '';
+    var html = `
+<div class="pzg-nudge-overlay" role="presentation">
+  <div class="pzl-card" role="dialog" aria-modal="true" aria-labelledby="pzgNudgeTitle" tabindex="-1">
+    <button type="button" class="pzl-close" id="pzgNudgeClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
 
-    return title('Configure your PhotoZone profile') +
-      '<p class="pzc-lede">Share your current location once and we\u2019ll tune your feed with photographers, events and competitions <strong>near you</strong>.</p>' +
-      '<div class="pzc-promise">' + svg('shield') + '<div><b>Your location, handled with care</b><ul>' +
-        '<li>Used only to build a better feed for you.</li>' +
-        '<li>Seen only by the administration team and trusted team members.</li>' +
-        '<li>Never shared with any partners.</li>' +
-        '<li>Prefer not to share? Your feed will simply use your IP address instead.</li>' +
-      '</ul></div></div>' +
-      details +
-      '<div class="pzc-actions">' +
-        '<button type="button" class="pzc-btn pzc-primary" data-act="continue">Continue</button>' +
-        '<button type="button" class="pzc-btn pzc-ghost" data-act="later">' + (ctx.mode === 'manual' ? 'Cancel' : 'Not now') + '</button>' +
-      '</div>' +
-      '<button type="button" class="pzc-link" data-act="ip">I don\u2019t want to share. Use my IP address instead.</button>' +
-      '<p class="pzc-fine">By continuing you agree to our <a href="' + CONFIG.termsUrl + '" target="_blank" rel="noopener">Terms</a> and ' +
-        '<a href="' + CONFIG.privacyUrl + '" target="_blank" rel="noopener">Privacy Policy</a>. You can change your choice any time in Settings, under Privacy &amp; display.</p>';
-  }
+    <aside class="pzl-visual" aria-hidden="true">
+      <img class="pzl-logo" src="${CONFIG.logoUrl}" alt="">
+      <div class="pzl-perks">
+        <p>With a free account you can:</p>
+        <ul>
+          <li>${TICK}<span>Upload to the gallery and build a searchable profile</span></li>
+          <li>${TICK}<span>Like, follow and get discovered by photographers</span></li>
+          <li>${TICK}<span>Use PhotoZone Transfer and the creative tools</span></li>
+        </ul>
+      </div>
+    </aside>
 
-  function viewDetecting() {
-    return title('Waiting for your browser\u2026') +
-      '<div class="pzc-spin" aria-hidden="true"></div>' +
-      '<p class="pzc-lede">Choose <strong>Allow</strong> when your browser asks to use your location. If nothing appears, check the address bar for a location icon.</p>' +
-      '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Cancel</button></div>';
-  }
+    <div class="pzl-body">
+      <div class="pzl-inner">
+        <h2 class="pzl-title" id="pzgNudgeTitle">Sign in to PhotoZone Graphy</h2>
+        <p class="pzl-sub">Keep your likes, entries and profile in one place.</p>
+        <div class="pzl-error" id="pzgNudgeError" role="alert"></div>
 
-  function placeCard(city, country, label) {
-    return '<div class="pzc-place"><span class="pzc-place-ic">' + svg('pin') + '</span><div><b>' + esc(city) + '</b><small>' +
-      esc(country) + (label ? ' \u00b7 ' + esc(label) : '') + '</small></div></div>';
-  }
+        <div class="pzl-oauth">
+          <a class="pzl-obtn" data-engage href="/auth/oauth-google.php?redirect=${path}" aria-label="Continue with Google">
+            <svg width="17" height="17" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.5 29.6 4.5 24 4.5 12.7 4.5 3.5 13.7 3.5 25S12.7 45.5 24 45.5 44.5 36.3 44.5 25c0-1.5-.2-3-.9-4.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.6 19 12.5 24 12.5c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.5 29.6 4.5 24 4.5c-7.7 0-14.4 4.3-17.7 10.2z"/><path fill="#4CAF50" d="M24 45.5c5.5 0 10.4-1.9 14.2-5.1l-6.6-5.4c-2 1.5-4.6 2.5-7.6 2.5-5.3 0-9.7-3.1-11.3-7.8l-6.6 5.1C9.5 41.1 16.2 45.5 24 45.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.8l6.6 5.4C41.6 36.2 44.5 31 44.5 25c0-1.5-.2-3-.9-4.5z"/></svg>
+            Google
+          </a>
+          <a class="pzl-obtn" data-engage href="/auth/oauth-discord.php?redirect=${path}" aria-label="Continue with Discord">
+            <svg width="18" height="18" viewBox="0 0 127.14 96.36" aria-hidden="true"><path fill="#5865F2" d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+            Discord
+          </a>
+        </div>
+        <div class="pzl-or">or use your email</div>
 
-  function viewResult(ctx) {
-    var d = ctx.detected, c = ctx.current;
-    if (ctx.state === 'first') {
-      return title('Is this where you are?') + placeCard(d.city, d.country) +
-        '<p class="pzc-lede">We\u2019ll save this city to your profile and use it to personalise your feed.</p>' +
-        '<div class="pzc-actions">' +
-          '<button type="button" class="pzc-btn pzc-primary" data-act="confirm" data-choice="update">Yes, save it</button>' +
-          '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">That\u2019s not right</button>' +
-        '</div>' +
-        '<p class="pzc-fine">Wrong city? A VPN or switched-off precise location can throw it off. Nothing has been saved yet.</p>';
-    }
-    if (ctx.state === 'same') {
-      return title('You\u2019re already set up') + placeCard(d.city, d.country, 'matches your profile') +
-        '<p class="pzc-lede">Your saved city matches where you are now. Refresh your saved location so recommendations stay accurate?</p>' +
-        '<div class="pzc-actions">' +
-          '<button type="button" class="pzc-btn pzc-primary" data-act="confirm" data-choice="update">Refresh location</button>' +
-          '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Close</button>' +
-        '</div>';
-    }
-    return title('Your location has changed') +
-      '<p class="pzc-lede">Your profile says <strong>' + esc(c.city) + '</strong>, but you appear to be in <strong>' + esc(d.city) + '</strong> right now. Which should we use?</p>' +
-      '<div class="pzc-choices" role="radiogroup" aria-label="Choose your city">' +
-        '<label class="pzc-choice"><input type="radio" name="pzcChoice" value="keep"><span class="pzc-choice-body"><b>Keep ' + esc(c.city) + '</b><small>Your saved city, nothing changes</small></span></label>' +
-        '<label class="pzc-choice"><input type="radio" name="pzcChoice" value="update"><span class="pzc-choice-body"><b>Update to ' + esc(d.city) + '</b><small>Detected just now in ' + esc(d.country) + '</small></span></label>' +
-      '</div>' +
-      '<div class="pzc-actions">' +
-        '<button type="button" class="pzc-btn pzc-primary" data-act="confirm" id="pzcConfirm" disabled>Confirm</button>' +
-        '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Cancel</button>' +
-      '</div>' +
-      '<p class="pzc-fine">Your country stays <strong>' + esc(d.country) + '</strong>; only the city can change.</p>';
-  }
-
-  function viewMismatch(r) {
-    var dc = (r.detected && r.detected.country) || 'another country';
-    var cc = (r.current && r.current.country) || 'your account country';
-    return '<div class="pzc-badge pzc-warn">' + svg('alert') + '</div>' + title('Your device is in a different country') +
-      '<p class="pzc-lede">Your account country is <strong>' + esc(cc) + '</strong>, but your device appears to be in <strong>' + esc(dc) + '</strong>. ' +
-      'Country can\u2019t be changed here, so we haven\u2019t saved anything and your feed keeps using your IP address.</p>' +
-      '<p class="pzc-lede">If your account country is wrong, email <a class="pzc-a" href="mailto:' + CONFIG.supportEmail + '">' + CONFIG.supportEmail + '</a>.</p>' +
-      '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-primary" data-act="cancel">Close</button></div>';
-  }
-
-  function viewDenied() {
-    return '<div class="pzc-badge pzc-warn">' + svg('alert') + '</div>' + title('Location is blocked') +
-      '<p class="pzc-lede">Your browser isn\u2019t letting this site see your location. To fix it, open the site settings from the icon in the address bar, set <strong>Location</strong> to Allow, then try again.</p>' +
-      '<div class="pzc-actions">' +
-        '<button type="button" class="pzc-btn pzc-primary" data-act="retry">Try again</button>' +
-        '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Close</button>' +
-      '</div>' +
-      '<button type="button" class="pzc-link" data-act="ip">Use my IP address instead</button>';
-  }
-
-  function viewUnsupported() {
-    return '<div class="pzc-badge pzc-warn">' + svg('alert') + '</div>' + title('Location isn\u2019t available here') +
-      '<p class="pzc-lede">This browser or device can\u2019t share its location. Your feed will use your IP address instead. You can try again from another device any time.</p>' +
-      '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-primary" data-act="cancel">Close</button></div>';
-  }
-
-  function viewError(msg, retry) {
-    return '<div class="pzc-badge pzc-warn">' + svg('alert') + '</div>' + title('We couldn\u2019t finish that') +
-      '<p class="pzc-lede">' + esc(msg) + '</p>' +
-      '<div class="pzc-actions">' +
-        (retry ? '<button type="button" class="pzc-btn pzc-primary" data-act="retry">Try again</button>' : '') +
-        '<button type="button" class="pzc-btn ' + (retry ? 'pzc-ghost' : 'pzc-primary') + '" data-act="cancel">Close</button>' +
-      '</div>';
-  }
-
-  function viewDone(kind, city) {
-    var head, text;
-    if (kind === 'saved') { head = 'All set'; text = 'Your feed will now use <strong>' + esc(city) + '</strong>. You can change this any time in Settings.'; }
-    else if (kind === 'kept') { head = 'No changes made'; text = 'We kept your saved city' + (city ? ', <strong>' + esc(city) + '</strong>' : '') + '. We\u2019ll leave you alone for a while.'; }
-    else { head = 'Okay, no problem'; text = 'Your feed will use your IP address instead. You can configure your location any time in Settings.'; }
-    return '<div class="pzc-badge">' + svg('check') + '</div>' + title(head) +
-      '<p class="pzc-lede">' + text + '</p>' +
-      '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-primary" data-act="done">Done</button></div>';
+        <form id="pzgNudgeForm" novalidate>
+          <input type="hidden" name="csrf_token" value="${csrf}">
+          <input type="text" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
+          <div class="pzl-field">
+            <label for="pzgNudgeLogin">Email or username</label>
+            <div class="pzl-input"><input type="text" id="pzgNudgeLogin" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@domain.com" required></div>
+          </div>
+          <div class="pzl-field">
+            <label for="pzgNudgePassword">Password</label>
+            <div class="pzl-input pzl-pw">
+              <input type="password" id="pzgNudgePassword" name="password" autocomplete="current-password" placeholder="Your password" required>
+              <button type="button" class="pzl-eye" id="pzgNudgeEye" aria-label="Show password"><svg viewBox="0 0 24 24" aria-hidden="true">${EYE}</svg></button>
+            </div>
+          </div>
+          <div class="pzl-row">
+            <div class="pzl-remember">
+              <input type="checkbox" name="remember" id="pzgNudgeRemember">
+              <label for="pzgNudgeRemember">Remember me for 7 days</label>
+            </div>
+            <a class="pzl-forgot" data-engage href="${CONFIG.forgotUrl}">Forgot password?</a>
+          </div>
+          <div class="pzl-ts" id="pzgNudgeTurnstile"></div>
+          <button type="submit" class="pzl-btn pzl-primary" id="pzgNudgeSubmit">Sign in</button>
+          <button type="button" class="pzl-skip" id="pzgNudgeSkip">Not now</button>
+        </form>
+        <p class="pzl-legal">By signing in you agree to our <a href="${CONFIG.termsUrl}" target="_blank" rel="noopener">Terms</a> and <a href="${CONFIG.privacyUrl}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+        <p class="pzl-new">New to PhotoZone? <a data-engage href="${CONFIG.signupUrl}">Create a free account</a></p>
+      </div>
+    </div>
+  </div>
+</div>`;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    var overlay = wrap.firstElementChild;
+    var logo = overlay.querySelector('.pzl-logo');
+    if (logo) logo.addEventListener('error', function () { logo.style.display = 'none'; });
+    return overlay;
   }
 
   /* ---------------- show / close ---------------- */
   var isOpen = false, timer = null, busy = false;
 
-  function emit(action, extra) {
-    try {
-      var detail = { action: action };
-      if (extra) Object.keys(extra).forEach(function (k) { detail[k] = extra[k]; });
-      window.dispatchEvent(new CustomEvent('pzg:location-nudge', { detail: detail }));
-    } catch (e) { /* old browsers */ }
+  function emit(action) {
+    try { window.dispatchEvent(new CustomEvent('pzg:login-nudge', { detail: { action: action } })); } catch (e) { /* old browsers */ }
   }
 
-  function openModal(o) {
+  function showModal(csrfToken, preview) {
     if (isOpen) return;
     injectAssets();
-
-    var auto = o.mode === 'auto';
-    var compact = !!(window.matchMedia && window.matchMedia('(max-width:560px)').matches);
-    var floating = auto && compact;           // phones + timed: small card, page stays usable
-    var ctx = { mode: o.mode, compact: compact, csrf: o.csrf, state: null, detected: null, current: null, finished: null };
-
-    var wrap = document.createElement('div');
-    wrap.innerHTML =
-'<div class="pzc-overlay pzg-nudge-overlay' + (floating ? ' pzc-float' : '') + '" role="presentation">' +
-  '<div class="pzc-card" role="dialog" aria-modal="' + (floating ? 'false' : 'true') + '" aria-labelledby="pzcTitle" tabindex="-1">' +
-    '<button type="button" class="pzc-close" data-act="close" aria-label="Close">' + svg('x', 15) + '</button>' +
-    '<aside class="pzc-visual" aria-hidden="true">' +
-      '<img class="pzc-logo" src="' + CONFIG.logoUrl + '" alt="">' +
-      '<div class="pzc-perks"><p>A feed that fits you</p><ul>' +
-        '<li>' + svg('check') + '<span>Photographers and galleries near you</span></li>' +
-        '<li>' + svg('check') + '<span>Local events and competitions</span></li>' +
-        '<li>' + svg('check') + '<span>Better matches than an IP guess</span></li>' +
-      '</ul></div>' +
-    '</aside>' +
-    '<div class="pzc-body"><div class="pzc-main" aria-live="polite"></div></div>' +
-  '</div>' +
-'</div>';
-    var overlay = wrap.firstChild;
-    var card = overlay.querySelector('.pzc-card');
-    var body = overlay.querySelector('.pzc-body');
-    var main = overlay.querySelector('.pzc-main');
-    var logo = overlay.querySelector('.pzc-logo');
-    if (logo) logo.addEventListener('error', function () { logo.style.display = 'none'; });
-
+    var overlay = buildModal(csrfToken);
+    var card = overlay.querySelector('.pzl-card');
     var prevFocus = document.activeElement;
-    var locked = !floating;
+
+    var scrollbar = window.innerWidth - document.documentElement.clientWidth;
     var prevPad = document.body.style.paddingRight;
-    if (locked) {
-      var scrollbar = window.innerWidth - document.documentElement.clientWidth;
-      document.body.classList.add('pzc-lock', 'pzg-nudge-lock');   // pzg-nudge-lock: support-nudge.js waits on it
-      if (scrollbar > 0) document.body.style.paddingRight = scrollbar + 'px';
-    }
     document.body.appendChild(overlay);
+    document.body.classList.add('pzg-nudge-lock');
+    if (scrollbar > 0) document.body.style.paddingRight = scrollbar + 'px';
 
     isOpen = true;
-    window.__pzgLocationNudgeOpen = true;
-    if (auto) recordShow(o.username);
-    emit('shown', { mode: o.mode });
-
-    var closed = false, working = false;
-
-    function render(html, focusTitle) {
-      main.innerHTML = html;
-      body.scrollTop = 0;
-      if (focusTitle) {
-        var h = main.querySelector('#pzcTitle');
-        if (h) { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
-      }
-    }
-    render(viewIntro(ctx), false);
+    window.__pzgLoginNudgeOpen = true;
+    if (!preview) recordShow();
+    emit('shown');
 
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        overlay.classList.add('pzc-in');
-        // A floating (non-blocking) card never steals focus from the page.
-        if (!floating) { try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); } }
+        overlay.classList.add('pzl-in');
+        try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); }
       });
     });
+
+    var form = overlay.querySelector('#pzgNudgeForm');
+    var errorBox = overlay.querySelector('#pzgNudgeError');
+    var submitBtn = overlay.querySelector('#pzgNudgeSubmit');
+    var widgetId = null;
+    var tsToken = '';
+    var closed = false;
 
     function close(reason) {
       if (closed) return;
       closed = true;
-      reason = ctx.finished || reason;
       document.removeEventListener('keydown', onKey, true);
-      overlay.classList.remove('pzc-in');
-      if (locked) {
-        document.body.classList.remove('pzc-lock', 'pzg-nudge-lock');
-        document.body.style.paddingRight = prevPad;
-      }
+      overlay.classList.remove('pzl-in');
+      document.body.classList.remove('pzg-nudge-lock');
+      document.body.style.paddingRight = prevPad;
       isOpen = false;
-      window.__pzgLocationNudgeOpen = false;
+      window.__pzgLoginNudgeOpen = false;
       setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 320);
-      if (locked) { try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+      try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
       emit(reason);
-      if (auto && reason === 'dismissed') {
-        recordClose(o.username);
-        var w = planNext(o.username, false);
-        if (w !== null) { clearTimeout(timer); timer = setTimeout(attempt, w); }
-      }
+      if (preview || reason === 'engaged') return;
+      recordClose();
+      var w = planNext(false);
+      if (w !== null) { clearTimeout(timer); timer = setTimeout(attempt, w); }
     }
 
     function onKey(e) {
       if (e.key === 'Escape') { e.preventDefault(); close('dismissed'); return; }
-      if (e.key !== 'Tab' || floating) return;
-      var f = card.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),summary');
+      if (e.key !== 'Tab') return;
+      var f = card.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([tabindex="-1"]):not([type="hidden"])');
       if (!f.length) return;
       var first = f[0], last = f[f.length - 1], a = document.activeElement;
       if (e.shiftKey && (a === first || a === card)) { e.preventDefault(); last.focus(); }
@@ -526,132 +434,105 @@ body.pzc-lock{overflow:hidden;}
     }
     document.addEventListener('keydown', onKey, true);
 
-    if (!floating) overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close('dismissed'); });
+    overlay.querySelector('#pzgNudgeSkip').addEventListener('click', function () { close('dismissed'); });
+    overlay.querySelector('#pzgNudgeClose').addEventListener('click', function () { close('dismissed'); });
+    overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close('dismissed'); });
 
-    function lockButtons() {
-      main.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-    }
-
-    function handleDetect(r) {
-      if (r && r.success) {
-        ctx.state = r.state; ctx.detected = r.detected; ctx.current = r.current;
-        render(viewResult(ctx), true);
-        return;
-      }
-      var code = r && r.code;
-      if (code === 'country_mismatch') render(viewMismatch(r), true);
-      else if (code === 'no_city') render(viewError('We couldn\u2019t match your position to a city. Nothing has been saved.', false), true);
-      else if (code === 'imprecise') render(viewError('Your device could only give a very rough location. Try again with Wi-Fi or GPS switched on, or from your phone.', true), true);
-      else if (code === 'rate' || code === 'csrf' || code === 'auth') render(viewError((r && r.error) || 'Please try again later.', false), true);
-      else render(viewError((r && r.error) || 'Something went wrong. Please try again.', true), true);
-    }
-
-    function startDetect() {
-      if (working) return;
-      if (!navigator.geolocation) { render(viewUnsupported(), true); return; }
-      working = true;
-      render(viewDetecting(), true);
-      navigator.geolocation.getCurrentPosition(function (pos) {
-        if (closed) return;
-        var c = pos.coords;
-        // Round before it leaves the browser; the server rounds again and never trusts this.
-        api(ctx, 'detect', {
-          lat: (Math.round(c.latitude * 100) / 100).toFixed(2),
-          lng: (Math.round(c.longitude * 100) / 100).toFixed(2),
-          accuracy: Math.round(c.accuracy || 0)
-        }).then(function (r) {
-          if (closed) return;
-          working = false; handleDetect(r);
-        }).catch(function () {
-          if (closed) return;
-          working = false;
-          render(viewError('Network error. Please check your connection and try again.', true), true);
-        });
-      }, function (err) {
-        if (closed) return;
-        working = false;
-        if (err && err.code === 1) render(viewDenied(), true);
-        else if (err && err.code === 3) render(viewError('Your browser took too long to find your location. Please try again.', true), true);
-        else render(viewError('We couldn\u2019t work out your location right now. Please try again in a moment.', true), true);
-      }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
-    }
-
-    function confirmFlow(choice) {
-      if (working || (choice !== 'update' && choice !== 'keep')) return;
-      working = true; lockButtons();
-      api(ctx, 'confirm', { choice: choice }).then(function (r) {
-        if (closed) return;
-        working = false;
-        if (r && r.success) {
-          ctx.finished = choice === 'update' ? 'saved' : 'kept';
-          render(viewDone(ctx.finished, r.city || (ctx.current && ctx.current.city) || ''), true);
-          emit(ctx.finished, { city: r.city || null, country: r.country || null });
-        } else {
-          var retry = !(r && (r.code === 'rate' || r.code === 'auth' || r.code === 'csrf'));
-          render(viewError((r && r.error) || 'Something went wrong. Please try again.', retry), true);
-        }
-      }).catch(function () {
-        if (closed) return;
-        working = false;
-        render(viewError('Network error. Please check your connection and try again.', true), true);
+    // Google / Discord / Create account / Forgot password: they are leaving to do something, so end the round.
+    overlay.querySelectorAll('[data-engage]').forEach(function (a) {
+      a.addEventListener('click', function () {
+        if (!preview) recordEngaged();
+        emit('engaged');
       });
-    }
-
-    function declineFlow() {
-      if (working) return;
-      working = true; lockButtons();
-      api(ctx, 'decline', {}).then(function (r) {
-        if (closed) return;
-        working = false;
-        if (r && r.success) {
-          ctx.finished = 'declined';
-          render(viewDone('declined'), true);
-          emit('declined');
-        } else {
-          render(viewError((r && r.error) || 'Something went wrong. Please try again.', false), true);
-        }
-      }).catch(function () {
-        if (closed) return;
-        working = false;
-        render(viewError('Network error. Please check your connection and try again.', true), true);
-      });
-    }
-
-    card.addEventListener('click', function (e) {
-      var t = e.target.closest ? e.target.closest('[data-act]') : null;
-      if (!t || t.disabled) return;
-      var act = t.getAttribute('data-act');
-      if (act === 'continue' || act === 'retry') startDetect();
-      else if (act === 'confirm') confirmFlow(t.getAttribute('data-choice') || ctx.choice);
-      else if (act === 'ip') declineFlow();
-      else if (act === 'done') close('dismissed');   // close() swaps in ctx.finished
-      else close('dismissed');                       // later / cancel / close
     });
-    card.addEventListener('change', function (e) {
-      if (e.target && e.target.name === 'pzcChoice') {
-        ctx.choice = e.target.value;
-        var b = main.querySelector('#pzcConfirm');
-        if (b) b.disabled = false;
+
+    var eye = overlay.querySelector('#pzgNudgeEye'), pw = overlay.querySelector('#pzgNudgePassword');
+    eye.addEventListener('click', function () {
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      eye.firstElementChild.innerHTML = show ? EYE_OFF : EYE;
+    });
+
+    ensureTurnstileScript(function () {
+      if (window.turnstile && document.body.contains(overlay)) {
+        widgetId = window.turnstile.render('#pzgNudgeTurnstile', {
+          sitekey: CONFIG.turnstileSiteKey,
+          theme: 'light',
+          appearance: CONFIG.turnstileAppearance,
+          callback: function (t) { tsToken = t || ''; },
+          'expired-callback': function () { tsToken = ''; },
+          'error-callback': function () { tsToken = ''; }
+        });
       }
+    });
+
+    function showError(msg) { errorBox.textContent = msg; errorBox.classList.add('pzl-show'); }
+    function clearError() { errorBox.textContent = ''; errorBox.classList.remove('pzl-show'); }
+    function resetBtn() { submitBtn.disabled = false; submitBtn.textContent = 'Sign in'; }
+    function resetCaptcha() { tsToken = ''; if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId); }
+
+    // The widget can be invisible now, so give it a moment to finish if Sign in is pressed early.
+    function withToken(cb) {
+      function current() {
+        if (tsToken) return tsToken;
+        if (window.turnstile && widgetId !== null) { try { return window.turnstile.getResponse(widgetId) || ''; } catch (e) { return ''; } }
+        return '';
+      }
+      var t = current();
+      if (t || widgetId === null) { cb(t); return; }
+      submitBtn.textContent = 'Verifying\u2026';
+      var waited = 0;
+      var iv = setInterval(function () {
+        waited += 250;
+        var tok = current();
+        if (tok || waited >= CONFIG.tokenWaitMs || closed) { clearInterval(iv); if (!closed) cb(tok); }
+      }, 250);
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (submitBtn.disabled) return;
+      clearError();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing in\u2026';
+
+      withToken(function (token) {
+        submitBtn.textContent = 'Signing in\u2026';
+        var fd = new FormData(form);
+        if (token) fd.set('cf-turnstile-response', token);
+
+        fetch(CONFIG.loginUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { return r.json().catch(function () { return { success: false, error: 'Unexpected server response.' }; }); })
+          .then(function (data) {
+            if (data.success || data.reload) { window.location.reload(); return; }
+            showError(data.error || 'Something went wrong. Please try again.');
+            resetCaptcha(); resetBtn();
+          })
+          .catch(function () {
+            showError('Network error. Please check your connection and try again.');
+            resetCaptcha(); resetBtn();
+          });
+      });
     });
   }
 
-  /* ---------------- auto loop ---------------- */
+  /* ---------------- loop ---------------- */
   function attempt() {
     timer = null;
     if (isOpen || busy) return;
-    if (document.hidden) { onVisible(attempt); return; }              // don't burn a show on a background tab
-    if (otherNudgeOpen()) { onOthersClear(attempt); return; }         // never stack on another nudge
-    if (userTyping()) { timer = setTimeout(attempt, 5000); return; }  // never interrupt typing
+    if (document.hidden) { onVisible(attempt); return; }              // don't burn an impression on a background tab
+    if (supportOpen()) { onSupportClear(attempt); return; }           // never stack on top of the support nudge
+    if (userTyping()) { timer = setTimeout(attempt, 5000); return; }  // never interrupt typing elsewhere on the page
 
     busy = true;
     getStatus().then(function (d) {
       busy = false;
-      if (!d || !d.loggedIn || d.locationPrompt !== true) return;     // done, snoozed, or unknown: stay quiet
-      var w = planNext(d.username, false);                            // another tab may have shown it meanwhile
+      if (!d || d.loggedIn) return;                                   // logged in (maybe via another tab): stop for good
+      var w = planNext(false);                                        // another tab may have shown it meanwhile
       if (w === null) return;
       if (w > 1000) { timer = setTimeout(attempt, w); return; }
-      openModal({ mode: 'auto', csrf: d.csrfToken, username: d.username });
+      showModal(d.csrfToken || null, false);
     }).catch(function () {
       busy = false;
       timer = setTimeout(attempt, CONFIG.statusRetryMs);
@@ -660,8 +541,8 @@ body.pzc-lock{overflow:hidden;}
 
   function boot(tries) {
     getStatus().then(function (d) {
-      if (!d || !d.loggedIn || d.locationPrompt !== true) return;     // no timers at all
-      var w = planNext(d.username, true);
+      if (!d || d.loggedIn) return;                                   // logged in: no timers at all
+      var w = planNext(true);
       if (w === null) return;
       timer = setTimeout(attempt, w);
     }).catch(function () {
@@ -670,21 +551,12 @@ body.pzc-lock{overflow:hidden;}
   }
 
   function init() {
-    if (CONFIG.EXCLUDE.test(window.location.pathname)) return;        // Settings is button-only
-    if (!navigator.geolocation) return;                               // nothing to offer
+    if (CONFIG.EXCLUDE.test(window.location.pathname)) return;
     boot(0);
   }
 
-  window.PZGLocationNudge = {
-    open: function () {
-      if (isOpen) return Promise.resolve();
-      return getStatus().then(function (d) {
-        if (!d || !d.loggedIn) { window.location.href = '/auth/login'; return; }
-        openModal({ mode: 'manual', csrf: d.csrfToken, username: d.username });
-      }).catch(function () {
-        window.alert('We couldn\u2019t reach the server. Please check your connection and try again.');
-      });
-    },
+  window.PZGLoginNudge = {
+    show: function () { showModal(null, true); },
     reset: function () { MEM = null; try { window.localStorage.removeItem(CONFIG.storageKey); } catch (e) { /* ignore */ } }
   };
 
