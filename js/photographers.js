@@ -11,6 +11,8 @@
   var searchClear = document.getElementById('phSearchClear');
   var viewBtns = document.querySelectorAll('.ph-view-btn');
 
+  var API = 'photographers_api';
+
   var state = {
     view: CFG.initialView || 'all',
     query: CFG.initialSearch || '',
@@ -48,12 +50,13 @@
       : 'Portrait of ' + name + ', photographer on PhotoZone Graphy';
   }
 
-  // Card markup mirrors photographers.php exactly: tier is a small corner mark on the
-  // banner (mk-pro / mk-lifetime), not a tag next to the name. Only "verified" gets a
-  // tag next to the name. Keeping this in sync with the PHP/CSS is what broke before —
-  // an older version of this function still built the removed .ph-tag-pro/.ph-tag-lifetime
-  // markup, so any card loaded via infinite scroll rendered with no matching CSS at all.
-  function cardHtml(u) {
+  // Card markup mirrors photographers.php's pzg_render_card() exactly:
+  // tier is a small corner mark on the banner (mk-pro / mk-lifetime),
+  // verified is a tag next to the name, follow button matches the same
+  // markup structure the server renders — this stays in sync deliberately
+  // since infinite-scroll cards and server-rendered cards must look and
+  // behave identically.
+  function cardHtml(u, source) {
     var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
 
     var verifiedTag = u.is_verified
@@ -106,7 +109,7 @@
     }
 
     return (
-      '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') + '" data-uid="' + u.id + '" aria-label="' + cardLabel + '">' +
+      '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') + '" data-uid="' + u.id + '" data-impression-source="' + escHtml(source || 'grid') + '" aria-label="' + cardLabel + '">' +
       '<div class="ph-card-banner">' + bannerHtml + tierMarkHtml + '</div>' +
       '<div class="ph-card-body">' +
       '<span class="ph-sr-only">' + srText + '</span>' +
@@ -140,10 +143,11 @@
 
   function buildUrl(page) {
     var params = new URLSearchParams();
+    params.set('action', 'page');
     params.set('view', state.view);
     if (state.query) params.set('q', state.query);
     params.set('page', page);
-    return 'photographers_ajax?' + params.toString();
+    return API + '?' + params.toString();
   }
 
   function fetchPage(page, append) {
@@ -174,9 +178,11 @@
             '<p class="ph-empty-sub">Try a different search or browse all photographers.</p>' +
             '</div>';
         } else {
+          var cardSource = state.query ? 'search' : 'grid';
           var html = '';
-          data.users.forEach(function (u) { html += cardHtml(u); });
+          data.users.forEach(function (u) { html += cardHtml(u, cardSource); });
           grid.insertAdjacentHTML('beforeend', html);
+          observeNewCards();
         }
 
         state.hasMore = !!data.has_more;
@@ -270,7 +276,7 @@
     });
   }
 
-  var observer = new IntersectionObserver(function (entries) {
+  var loadMoreObserver = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
       if (entry.isIntersecting && state.hasMore && !state.isLoading) {
         fetchPage(state.page + 1, true);
@@ -278,7 +284,7 @@
     });
   }, { rootMargin: '400px 0px' });
 
-  if (sentinel) observer.observe(sentinel);
+  if (sentinel) loadMoreObserver.observe(sentinel);
 
   window.phToggleFollow = function (uid, btn) {
     if (!CFG.isLoggedIn) {
@@ -295,7 +301,7 @@
 
     var action = nowFollowing ? 'follow' : 'unfollow';
 
-    fetch('follow_action', {
+    fetch(API + '?action=follow', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: uid, action: action })
@@ -328,4 +334,88 @@
       b.setAttribute('aria-selected', 'false');
     });
   }
+
+  // ============================================================
+  // IMPRESSION TRACKING — batched, IntersectionObserver-driven,
+  // mirrors general_gallery's log_impressions pattern. A card is
+  // logged once it's been genuinely visible (50% in view), not
+  // merely rendered into the DOM — a card that's there but never
+  // scrolled to shouldn't count as an impression. Profile clicks
+  // are logged immediately on click (not batched with the delay),
+  // since a click reliably indicates real interest and the page is
+  // about to navigate away, so waiting for the batch timer would
+  // lose the event.
+  // ============================================================
+  var impressionQueue = [];
+  var impressionTimer = null;
+  var loggedImpressionUids = {}; // per-page-load de-dupe: same card never logged twice per load
+
+  function queueImpression(uid, eventType, source) {
+    impressionQueue.push({ user_id: uid, event_type: eventType, source: source });
+    if (impressionQueue.length >= 20) {
+      flushImpressions();
+    } else if (!impressionTimer) {
+      impressionTimer = setTimeout(flushImpressions, 2000);
+    }
+  }
+
+  function flushImpressions(useBeacon) {
+    if (impressionTimer) { clearTimeout(impressionTimer); impressionTimer = null; }
+    if (!impressionQueue.length) return;
+    var items = impressionQueue;
+    impressionQueue = [];
+
+    var payload = JSON.stringify({ items: items });
+    if (useBeacon && navigator.sendBeacon) {
+      navigator.sendBeacon(API + '?action=log_impressions', new Blob([payload], { type: 'application/json' }));
+      return;
+    }
+    fetch(API + '?action=log_impressions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      keepalive: true
+    }).catch(function () { /* best-effort — a lost impression batch isn't worth retrying */ });
+  }
+
+  var impressionObserver = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      var card = entry.target;
+      var uid = card.dataset.uid;
+      var source = card.dataset.impressionSource || 'grid';
+      var dedupeKey = uid + ':' + source;
+      if (loggedImpressionUids[dedupeKey]) return;
+      loggedImpressionUids[dedupeKey] = true;
+
+      var eventType = source === 'search' ? 'search_impression' : 'card_impression';
+      queueImpression(uid, eventType, source);
+      impressionObserver.unobserve(card); // seen once, no need to keep watching
+    });
+  }, { threshold: 0.5 });
+
+  function observeNewCards() {
+    document.querySelectorAll('.ph-card[data-uid]:not([data-impression-observed])').forEach(function (card) {
+      card.setAttribute('data-impression-observed', '1');
+      impressionObserver.observe(card);
+
+      // A click reliably means real interest, and the page navigates
+      // away immediately after — log it right away rather than
+      // waiting for the batch timer, using sendBeacon so it survives
+      // the navigation.
+      card.addEventListener('click', function () {
+        var uid = card.dataset.uid;
+        var source = card.dataset.impressionSource || 'grid';
+        impressionQueue.push({ user_id: uid, event_type: 'profile_click', source: source });
+        flushImpressions(true);
+      });
+    });
+  }
+
+  observeNewCards(); // cards already in the DOM on initial page load (grid + suggested row)
+
+  window.addEventListener('pagehide', function () { flushImpressions(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushImpressions(true);
+  });
 })();
