@@ -53,27 +53,25 @@ a { text-decoration: none; }
 }
 
 /* ============================================================
-   HERO — masthead meets contact sheet. Photo on the right,
-   type on solid ink at the left. Stacks on narrow screens.
+   HERO — full-bleed photo, text overlaid on a gradient scrim so
+   the whole image is genuinely visible (not cropped into a side
+   panel), while the headline stays readable over any part of it.
 ============================================================ */
 .ph-hero {
     position: relative;
     background: var(--ph-ink);
-    display: grid;
-    grid-template-columns: minmax(320px, 46%) 1fr;
-    align-items: stretch;
-    min-height: 460px;
+    min-height: 480px;
+    display: flex;
+    align-items: flex-end;
     overflow: hidden;
 }
 
 .ph-hero-inner {
     position: relative;
     z-index: 2;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 88px 48px 64px clamp(24px, 5vw, 72px);
-    max-width: 620px;
+    padding: 48px clamp(20px, 5vw, 72px) 56px;
+    max-width: 720px;
+    width: 100%;
 }
 
 .ph-eyebrow {
@@ -103,6 +101,7 @@ a { text-decoration: none; }
     letter-spacing: -0.015em;
     color: #FFFFFF;
     margin: 0 0 20px;
+    text-shadow: 0 2px 20px rgba(0,0,0,0.25);
 }
 
 .ph-title em { font-style: italic; font-weight: 400; color: inherit; }
@@ -141,47 +140,42 @@ a { text-decoration: none; }
 
 .ph-hero-stat-divider { display: none; }
 
-/* Photo side: the full photo, not a cropped slice of it. */
+/* Full-bleed background photo behind the whole hero — the complete
+   image is always visible (object-fit: cover fills the section without
+   letterboxing, object-position keeps the visually busiest part of this
+   particular photo — the upper-middle — in frame at any hero height). */
 .ph-hero-media {
-    position: relative;
-    background: var(--ph-ink-soft);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
     overflow: hidden;
 }
 
 .ph-hero-media img {
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center 30%;
     display: block;
 }
 
-.ph-hero-frame-mark {
+/* Scrim so the overlaid headline/stats stay readable over any photo —
+   strongest at the bottom where the text sits, fading out toward the
+   top so the photo itself still reads clearly higher up the section. */
+.ph-hero-media::after {
+    content: '';
     position: absolute;
-    bottom: 20px;
-    right: 20px;
-    z-index: 2;
-    font-family: 'Inter', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: rgba(255,255,255,0.9);
-    background: rgba(16,21,28,0.45);
-    border: 1px solid rgba(255,255,255,0.22);
-    padding: 5px 10px;
-    border-radius: 3px;
-    backdrop-filter: blur(4px);
+    inset: 0;
+    background: linear-gradient(180deg,
+        rgba(16,21,28,0.15) 0%,
+        rgba(16,21,28,0.35) 45%,
+        rgba(16,21,28,0.86) 100%);
 }
 
-.ph-hero-curve { display: none; }
-
-@media (max-width: 880px) {
-    .ph-hero { grid-template-columns: 1fr; min-height: 0; }
-    .ph-hero-media { min-height: 220px; order: -1; }
-    .ph-hero-inner { padding: 40px 20px 40px; max-width: none; }
-    .ph-hero-stats { gap: 28px; }
+@media (max-width: 640px) {
+    .ph-hero { min-height: 420px; }
+    .ph-hero-inner { padding: 32px 18px 40px; }
+    .ph-hero-stats { gap: 24px; }
 }
 
 @media (max-width: 420px) {
@@ -257,6 +251,58 @@ a { text-decoration: none; }
     .ph-views::-webkit-scrollbar { display: none; }
 }
 
+.ph-local-hint {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 500; color: var(--ph-text-3);
+    padding: 6px 2px;
+}
+.ph-local-hint svg { width: 13px; height: 13px; flex-shrink: 0; }
+.ph-local-hint strong { color: var(--ph-text); font-weight: 600; }
+
+/* ============================================================
+   SUGGESTED FOR YOU — horizontal scroll row, same card design as
+   the main grid, sized down slightly so it reads as a distinct
+   "shelf" rather than a second copy of the grid below it.
+============================================================ */
+.ph-suggested {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 26px 24px 4px;
+}
+
+.ph-suggested-hd {
+    margin-bottom: 14px;
+}
+
+.ph-suggested-hd h2 {
+    display: flex; align-items: center; gap: 9px;
+    font-family: 'Fraunces', serif;
+    font-size: 19px; font-weight: 500;
+    color: var(--ph-text);
+    margin: 0;
+}
+
+.ph-suggested-hd h2 svg { width: 17px; height: 17px; color: var(--ph-accent); flex-shrink: 0; }
+
+.ph-suggested-row {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+}
+
+.ph-suggested-row .ph-card-sugg {
+    flex: 0 0 200px;
+    scroll-snap-align: start;
+}
+
+@media (max-width: 640px) {
+    .ph-suggested { padding: 20px 14px 4px; }
+    .ph-suggested-row .ph-card-sugg { flex-basis: 168px; }
+}
+
 /* ============================================================
    GRID + STATUS
 ============================================================ */
@@ -275,7 +321,12 @@ a { text-decoration: none; }
 
 /* ============================================================
    CARD — contact-sheet frame: banner, inset avatar, left-aligned
-   meta. Tier reads as a small corner mark, not a full-card glow.
+   meta. Pro/Verified get a real glow (ring + soft outer shadow),
+   not just a border-color swap — meant to actually catch the eye
+   while scanning the grid. Lifetime keeps its own brass tone.
+   Verified-only gets the denim ring; Pro-only gets the amber ring;
+   a member who is both gets a dual-tone ring, brightest of all
+   three, since it's the strongest possible signal.
 ============================================================ */
 .ph-card {
     display: block;
@@ -284,13 +335,51 @@ a { text-decoration: none; }
     border: 1px solid var(--ph-line);
     overflow: hidden;
     position: relative;
-    transition: border-color var(--ph-ease), transform var(--ph-ease);
+    transition: border-color var(--ph-ease), box-shadow var(--ph-ease), transform var(--ph-ease);
 }
 
 .ph-card:hover { transform: translateY(-3px); border-color: var(--ph-text-3); }
 
-.ph-card.tier-pro { border-color: var(--ph-accent-ink); }
-.ph-card.tier-lifetime { border-color: var(--ph-lifetime); }
+.ph-card.tier-pro {
+    border-color: var(--ph-accent-ink);
+    box-shadow: 0 0 0 1px var(--ph-accent-ink), 0 0 20px -4px var(--ph-accent);
+}
+.ph-card.tier-pro:hover {
+    box-shadow: 0 0 0 1.5px var(--ph-accent-ink), 0 0 28px -3px var(--ph-accent);
+}
+
+.ph-card.tier-lifetime {
+    border-color: var(--ph-lifetime);
+    box-shadow: 0 0 0 1px var(--ph-lifetime), 0 0 20px -4px var(--ph-lifetime);
+}
+.ph-card.tier-lifetime:hover {
+    box-shadow: 0 0 0 1.5px var(--ph-lifetime), 0 0 28px -3px var(--ph-lifetime);
+}
+
+/* Verified stacks its own ring color on top of whichever tier glow
+   already applies — is-verified is a class added alongside tier-*,
+   never instead of it, so a Pro+Verified card gets both colors. */
+.ph-card.is-verified:not(.tier-lifetime):not(.tier-pro) {
+    border-color: var(--ph-verified);
+    box-shadow: 0 0 0 1px var(--ph-verified), 0 0 18px -5px var(--ph-verified);
+}
+.ph-card.is-verified:not(.tier-lifetime):not(.tier-pro):hover {
+    box-shadow: 0 0 0 1.5px var(--ph-verified), 0 0 26px -4px var(--ph-verified);
+}
+
+.ph-card.is-verified.tier-pro {
+    box-shadow: 0 0 0 1px var(--ph-accent-ink), 0 0 16px -5px var(--ph-accent), 0 0 0 3px var(--ph-verified-tint);
+}
+.ph-card.is-verified.tier-pro:hover {
+    box-shadow: 0 0 0 1.5px var(--ph-accent-ink), 0 0 24px -3px var(--ph-accent), 0 0 0 4px var(--ph-verified-tint);
+}
+
+.ph-card.is-verified.tier-lifetime {
+    box-shadow: 0 0 0 1px var(--ph-lifetime), 0 0 16px -5px var(--ph-lifetime), 0 0 0 3px var(--ph-verified-tint);
+}
+.ph-card.is-verified.tier-lifetime:hover {
+    box-shadow: 0 0 0 1.5px var(--ph-lifetime), 0 0 24px -3px var(--ph-lifetime), 0 0 0 4px var(--ph-verified-tint);
+}
 
 .ph-card-banner {
     width: 100%;
