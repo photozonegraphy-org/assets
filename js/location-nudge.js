@@ -150,6 +150,7 @@
 .pzc-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f1f4f9;color:#566072;
   display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease;-webkit-tap-highlight-color:transparent;}
 .pzc-close:hover{background:#e6ebf3;color:#121620;}
+.pzc-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 
 .pzc-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;
   background:#dfe7f3 url(__IMG__) center top/cover no-repeat;border-right:1px solid #e3e9f3;}
