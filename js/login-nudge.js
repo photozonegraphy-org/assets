@@ -29,107 +29,107 @@
  *   PZGLoginNudge.reset()   clear the stored counters
  */
 (function () {
-  'use strict';
+    'use strict';
 
-  if (window.__pzgLoginNudgeLoaded) return;
-  window.__pzgLoginNudgeLoaded = true;
-  if (window.top !== window.self) return;
+    if (window.__pzgLoginNudgeLoaded) return;
+    window.__pzgLoginNudgeLoaded = true;
+    if (window.top !== window.self) return;
 
-  var CONFIG = {
-    statusUrl: '/auth/status.php',
-    loginUrl: '/auth/login-ajax.php',
-    turnstileSiteKey: '0x4AAAAAADg1dCf83RkzHevX',
-    signupUrl: '/auth/signup',
-    forgotUrl: '/auth/forgot-password',
-    termsUrl: '/legal/terms',
-    privacyUrl: '/legal/privacy-policy',
-    logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
-    imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
+    var CONFIG = {
+        statusUrl: '/auth/status.php',
+        loginUrl: '/auth/login-ajax.php',
+        turnstileSiteKey: '0x4AAAAAADg1dCf83RkzHevX',
+        signupUrl: '/auth/signup',
+        forgotUrl: '/auth/forgot-password',
+        termsUrl: '/legal/terms',
+        privacyUrl: '/legal/privacy-policy',
+        logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
+        imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
 
-    EXCLUDE: /^\/(auth|checkout|buy-package|legal|admin)(\/|$)/i,
+        EXCLUDE: /^\/(auth|checkout|buy-package|legal|admin)(\/|$)/i,
 
-    storageKey: 'pzg_login_nudge_v1',
-    delaysMs: [4000, 90000, 300000],
-    cooldownMs: 4 * 60 * 60 * 1000,
-    engagedCooldownMs: 6 * 60 * 60 * 1000,
-    minPageDelayMs: 8000,
-    afterSupportMs: 8000,
-    statusRetryMs: 30000
-  };
+        storageKey: 'pzg_login_nudge_v1',
+        delaysMs: [4000, 90000, 300000],
+        cooldownMs: 4 * 60 * 60 * 1000,
+        engagedCooldownMs: 6 * 60 * 60 * 1000,
+        minPageDelayMs: 8000,
+        afterSupportMs: 8000,
+        statusRetryMs: 30000
+    };
 
-  /* ---------------- state ---------------- */
-  var MEM = null;
-  function fresh() { return { v: 1, n: 0, last: 0, cd: 0 }; }
-  function readState() {
-    try {
-      var raw = window.localStorage.getItem(CONFIG.storageKey);
-      if (raw) { var s = JSON.parse(raw); if (s && s.v === 1) { MEM = s; return s; } }
-    } catch (e) { if (MEM) return MEM; }
-    return MEM || fresh();
-  }
-  function writeState(s) {
-    MEM = s;
-    try { window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(s)); } catch (e) { /* private mode */ }
-  }
-
-  // ms until the next show, or null for "not now"
-  function planNext(onLoad) {
-    var s = readState(), now = Date.now(), d = CONFIG.delaysMs, w;
-    if (s.cd && now < s.cd) return null;
-    if (s.cd && now >= s.cd) { s.n = 0; s.cd = 0; s.last = 0; writeState(s); }
-    if (s.n >= d.length) return null;
-    if (s.n === 0) return onLoad ? d[0] : 0;
-    w = Math.min(s.last + d[s.n] - now, d[s.n]);
-    return Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
-  }
-  function recordShow() {
-    var s = readState(), now = Date.now();
-    s.n += 1; s.last = now;
-    if (s.n >= CONFIG.delaysMs.length) s.cd = now + CONFIG.cooldownMs;
-    writeState(s);
-  }
-  function recordClose() { var s = readState(); s.last = Date.now(); writeState(s); }
-  function recordEngaged() {
-    var s = readState(), now = Date.now();
-    s.n = CONFIG.delaysMs.length; s.last = now; s.cd = now + CONFIG.engagedCooldownMs;
-    writeState(s);
-  }
-
-  /* ---------------- environment ---------------- */
-  function supportOpen() {
-    return !!window.__pzgSupportNudgeOpen || !!document.querySelector('.pzs-overlay');
-  }
-  function userTyping() {
-    var a = document.activeElement;
-    if (!a) return false;
-    var t = (a.tagName || '').toLowerCase();
-    if (t === 'textarea') return !!a.value;
-    if (t === 'input') {
-      var ty = (a.type || 'text').toLowerCase();
-      if (['text', 'search', 'email', 'password', 'url', 'tel', 'number'].indexOf(ty) > -1) return !!a.value;
+    /* ---------------- state ---------------- */
+    var MEM = null;
+    function fresh() { return { v: 1, n: 0, last: 0, cd: 0 }; }
+    function readState() {
+        try {
+            var raw = window.localStorage.getItem(CONFIG.storageKey);
+            if (raw) { var s = JSON.parse(raw); if (s && s.v === 1) { MEM = s; return s; } }
+        } catch (e) { if (MEM) return MEM; }
+        return MEM || fresh();
     }
-    return !!a.isContentEditable;
-  }
-  function onVisible(cb) {
-    function h() {
-      if (document.hidden) return;
-      document.removeEventListener('visibilitychange', h);
-      setTimeout(cb, 1000);
+    function writeState(s) {
+        MEM = s;
+        try { window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(s)); } catch (e) { /* private mode */ }
     }
-    document.addEventListener('visibilitychange', h);
-  }
-  function onSupportClear(cb) {
-    var iv = setInterval(function () {
-      if (!supportOpen()) { clearInterval(iv); setTimeout(cb, CONFIG.afterSupportMs); }
-    }, 1000);
-  }
-  function getStatus() {
-    return fetch(CONFIG.statusUrl, { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
-  }
 
-  /* ---------------- styles ---------------- */
-  var CSS = `
+    // ms until the next show, or null for "not now"
+    function planNext(onLoad) {
+        var s = readState(), now = Date.now(), d = CONFIG.delaysMs, w;
+        if (s.cd && now < s.cd) return null;
+        if (s.cd && now >= s.cd) { s.n = 0; s.cd = 0; s.last = 0; writeState(s); }
+        if (s.n >= d.length) return null;
+        if (s.n === 0) return onLoad ? d[0] : 0;
+        w = Math.min(s.last + d[s.n] - now, d[s.n]);
+        return Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
+    }
+    function recordShow() {
+        var s = readState(), now = Date.now();
+        s.n += 1; s.last = now;
+        if (s.n >= CONFIG.delaysMs.length) s.cd = now + CONFIG.cooldownMs;
+        writeState(s);
+    }
+    function recordClose() { var s = readState(); s.last = Date.now(); writeState(s); }
+    function recordEngaged() {
+        var s = readState(), now = Date.now();
+        s.n = CONFIG.delaysMs.length; s.last = now; s.cd = now + CONFIG.engagedCooldownMs;
+        writeState(s);
+    }
+
+    /* ---------------- environment ---------------- */
+    function supportOpen() {
+        return !!window.__pzgSupportNudgeOpen || !!document.querySelector('.pzs-overlay');
+    }
+    function userTyping() {
+        var a = document.activeElement;
+        if (!a) return false;
+        var t = (a.tagName || '').toLowerCase();
+        if (t === 'textarea') return !!a.value;
+        if (t === 'input') {
+            var ty = (a.type || 'text').toLowerCase();
+            if (['text', 'search', 'email', 'password', 'url', 'tel', 'number'].indexOf(ty) > -1) return !!a.value;
+        }
+        return !!a.isContentEditable;
+    }
+    function onVisible(cb) {
+        function h() {
+            if (document.hidden) return;
+            document.removeEventListener('visibilitychange', h);
+            setTimeout(cb, 1000);
+        }
+        document.addEventListener('visibilitychange', h);
+    }
+    function onSupportClear(cb) {
+        var iv = setInterval(function () {
+            if (!supportOpen()) { clearInterval(iv); setTimeout(cb, CONFIG.afterSupportMs); }
+        }, 1000);
+    }
+    function getStatus() {
+        return fetch(CONFIG.statusUrl, { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
+    }
+
+    /* ---------------- styles ---------------- */
+    var CSS = `
 .pzg-nudge-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;
   background:rgba(16,22,34,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;
   font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
@@ -228,41 +228,41 @@ body.pzg-nudge-lock{overflow:hidden;}
 @media (prefers-reduced-motion:reduce){.pzg-nudge-overlay,.pzl-card{transition:none !important;}}
 `.replace('__IMG__', CONFIG.imageUrl);
 
-  function injectAssets() {
-    if (!document.getElementById('pzg-nudge-styles')) {
-      var st = document.createElement('style');
-      st.id = 'pzg-nudge-styles';
-      st.textContent = CSS;
-      document.head.appendChild(st);
+    function injectAssets() {
+        if (!document.getElementById('pzg-nudge-styles')) {
+            var st = document.createElement('style');
+            st.id = 'pzg-nudge-styles';
+            st.textContent = CSS;
+            document.head.appendChild(st);
+        }
+        if (!document.querySelector('link[href*="family=Manrope"]')) {
+            var l = document.createElement('link');
+            l.rel = 'stylesheet';
+            l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap';
+            document.head.appendChild(l);
+        }
     }
-    if (!document.querySelector('link[href*="family=Manrope"]')) {
-      var l = document.createElement('link');
-      l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap';
-      document.head.appendChild(l);
+
+    function ensureTurnstileScript(cb) {
+        if (window.turnstile) { cb(); return; }
+        var existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+        if (existing) { existing.addEventListener('load', cb, { once: true }); return; }
+        var s = document.createElement('script');
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+        s.async = true; s.defer = true;
+        s.addEventListener('load', cb, { once: true });
+        document.head.appendChild(s);
     }
-  }
 
-  function ensureTurnstileScript(cb) {
-    if (window.turnstile) { cb(); return; }
-    var existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
-    if (existing) { existing.addEventListener('load', cb, { once: true }); return; }
-    var s = document.createElement('script');
-    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
-    s.async = true; s.defer = true;
-    s.addEventListener('load', cb, { once: true });
-    document.head.appendChild(s);
-  }
+    /* ---------------- markup ---------------- */
+    var EYE = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+    var EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
+    var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
-  /* ---------------- markup ---------------- */
-  var EYE = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
-  var EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
-  var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-
-  function buildModal(csrfToken) {
-    var path = encodeURIComponent(window.location.pathname + window.location.search);
-    var csrf = csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '';
-    var html = `
+    function buildModal(csrfToken) {
+        var path = encodeURIComponent(window.location.pathname + window.location.search);
+        var csrf = csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '';
+        var html = `
 <div class="pzg-nudge-overlay" role="presentation">
   <div class="pzl-card" role="dialog" aria-modal="true" aria-labelledby="pzgNudgeTitle" tabindex="-1">
     <button type="button" class="pzl-close" id="pzgNudgeClose" aria-label="Close">
@@ -327,181 +327,213 @@ body.pzg-nudge-lock{overflow:hidden;}
     </div>
   </div>
 </div>`;
-    var wrap = document.createElement('div');
-    wrap.innerHTML = html;
-    var overlay = wrap.firstElementChild;
-    var logo = overlay.querySelector('.pzl-logo');
-    if (logo) logo.addEventListener('error', function () { logo.style.display = 'none'; });
-    return overlay;
-  }
-
-  /* ---------------- show / close ---------------- */
-  var isOpen = false, timer = null, busy = false;
-
-  function emit(action) {
-    try { window.dispatchEvent(new CustomEvent('pzg:login-nudge', { detail: { action: action } })); } catch (e) { /* old browsers */ }
-  }
-
-  function showModal(csrfToken, preview) {
-    if (isOpen) return;
-    injectAssets();
-    var overlay = buildModal(csrfToken);
-    var card = overlay.querySelector('.pzl-card');
-    var prevFocus = document.activeElement;
-
-    var scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    var prevPad = document.body.style.paddingRight;
-    document.body.appendChild(overlay);
-    document.body.classList.add('pzg-nudge-lock');
-    if (scrollbar > 0) document.body.style.paddingRight = scrollbar + 'px';
-
-    isOpen = true;
-    window.__pzgLoginNudgeOpen = true;
-    if (!preview) recordShow();
-    emit('shown');
-
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        overlay.classList.add('pzl-in');
-        try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); }
-      });
-    });
-
-    var form = overlay.querySelector('#pzgNudgeForm');
-    var errorBox = overlay.querySelector('#pzgNudgeError');
-    var submitBtn = overlay.querySelector('#pzgNudgeSubmit');
-    var widgetId = null;
-    var closed = false;
-
-    function close(reason) {
-      if (closed) return;
-      closed = true;
-      document.removeEventListener('keydown', onKey, true);
-      overlay.classList.remove('pzl-in');
-      document.body.classList.remove('pzg-nudge-lock');
-      document.body.style.paddingRight = prevPad;
-      isOpen = false;
-      window.__pzgLoginNudgeOpen = false;
-      setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 320);
-      try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
-      emit(reason);
-      if (preview || reason === 'engaged') return;
-      recordClose();
-      var w = planNext(false);
-      if (w !== null) { clearTimeout(timer); timer = setTimeout(attempt, w); }
+        var wrap = document.createElement('div');
+        wrap.innerHTML = html;
+        var overlay = wrap.firstElementChild;
+        var logo = overlay.querySelector('.pzl-logo');
+        if (logo) logo.addEventListener('error', function () { logo.style.display = 'none'; });
+        return overlay;
     }
 
-    function onKey(e) {
-      if (e.key === 'Escape') { e.preventDefault(); close('dismissed'); return; }
-      if (e.key !== 'Tab') return;
-      var f = card.querySelectorAll('a[href],button:not([disabled]),input:not([tabindex="-1"]):not([type="hidden"])');
-      if (!f.length) return;
-      var first = f[0], last = f[f.length - 1], a = document.activeElement;
-      if (e.shiftKey && (a === first || a === card)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+    /* ---------------- show / close ---------------- */
+    var isOpen = false, timer = null, busy = false;
+
+    function emit(action) {
+        try { window.dispatchEvent(new CustomEvent('pzg:login-nudge', { detail: { action: action } })); } catch (e) { /* old browsers */ }
     }
-    document.addEventListener('keydown', onKey, true);
 
-    overlay.querySelector('#pzgNudgeSkip').addEventListener('click', function () { close('dismissed'); });
-    overlay.querySelector('#pzgNudgeClose').addEventListener('click', function () { close('dismissed'); });
-    overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close('dismissed'); });
+    function showModal(csrfToken, preview) {
+        if (isOpen) return;
+        injectAssets();
+        var overlay = buildModal(csrfToken);
+        var card = overlay.querySelector('.pzl-card');
+        var prevFocus = document.activeElement;
 
-    // Google / Discord / Create account / Forgot password: they are leaving to do something, so end the round.
-    overlay.querySelectorAll('[data-engage]').forEach(function (a) {
-      a.addEventListener('click', function () {
-        if (!preview) recordEngaged();
-        emit('engaged');
-      });
-    });
+        var scrollbar = window.innerWidth - document.documentElement.clientWidth;
+        var prevPad = document.body.style.paddingRight;
+        document.body.appendChild(overlay);
+        document.body.classList.add('pzg-nudge-lock');
+        if (scrollbar > 0) document.body.style.paddingRight = scrollbar + 'px';
 
-    var eye = overlay.querySelector('#pzgNudgeEye'), pw = overlay.querySelector('#pzgNudgePassword');
-    eye.addEventListener('click', function () {
-      var show = pw.type === 'password';
-      pw.type = show ? 'text' : 'password';
-      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-      eye.firstElementChild.innerHTML = show ? EYE_OFF : EYE;
-    });
+        isOpen = true;
+        window.__pzgLoginNudgeOpen = true;
+        if (!preview) recordShow();
+        emit('shown');
 
-    ensureTurnstileScript(function () {
-      if (window.turnstile && document.body.contains(overlay)) {
-        widgetId = window.turnstile.render('#pzgNudgeTurnstile', { sitekey: CONFIG.turnstileSiteKey, theme: 'light' });
-      }
-    });
-
-    function showError(msg) { errorBox.textContent = msg; errorBox.classList.add('pzl-show'); }
-    function clearError() { errorBox.textContent = ''; errorBox.classList.remove('pzl-show'); }
-    function resetBtn() { submitBtn.disabled = false; submitBtn.textContent = 'Sign in'; }
-    function resetCaptcha() { if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId); }
-
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      clearError();
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Signing in\u2026';
-
-      var fd = new FormData(form);
-      if (window.turnstile && widgetId !== null) {
-        var ts = window.turnstile.getResponse(widgetId);
-        if (ts) fd.set('cf-turnstile-response', ts);
-      }
-
-      fetch(CONFIG.loginUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
-        .then(function (r) { return r.json().catch(function () { return { success: false, error: 'Unexpected server response.' }; }); })
-        .then(function (data) {
-          if (data.success || data.reload) { window.location.reload(); return; }
-          showError(data.error || 'Something went wrong. Please try again.');
-          resetCaptcha(); resetBtn();
-        })
-        .catch(function () {
-          showError('Network error. Please check your connection and try again.');
-          resetCaptcha(); resetBtn();
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                overlay.classList.add('pzl-in');
+                try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); }
+            });
         });
-    });
-  }
 
-  /* ---------------- loop ---------------- */
-  function attempt() {
-    timer = null;
-    if (isOpen || busy) return;
-    if (document.hidden) { onVisible(attempt); return; }              // don't burn an impression on a background tab
-    if (supportOpen()) { onSupportClear(attempt); return; }           // never stack on top of the support nudge
-    if (userTyping()) { timer = setTimeout(attempt, 5000); return; }  // never interrupt typing elsewhere on the page
+        var form = overlay.querySelector('#pzgNudgeForm');
+        var errorBox = overlay.querySelector('#pzgNudgeError');
+        var submitBtn = overlay.querySelector('#pzgNudgeSubmit');
+        var widgetId = null;
+        var closed = false;
 
-    busy = true;
-    getStatus().then(function (d) {
-      busy = false;
-      if (!d || d.loggedIn) return;                                   // logged in (maybe via another tab): stop for good
-      var w = planNext(false);                                        // another tab may have shown it meanwhile
-      if (w === null) return;
-      if (w > 1000) { timer = setTimeout(attempt, w); return; }
-      showModal(d.csrfToken || null, false);
-    }).catch(function () {
-      busy = false;
-      timer = setTimeout(attempt, CONFIG.statusRetryMs);
-    });
-  }
+        function close(reason) {
+            if (closed) return;
+            closed = true;
+            document.removeEventListener('keydown', onKey, true);
+            overlay.classList.remove('pzl-in');
+            document.body.classList.remove('pzg-nudge-lock');
+            document.body.style.paddingRight = prevPad;
+            isOpen = false;
+            window.__pzgLoginNudgeOpen = false;
+            setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 320);
+            try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+            emit(reason);
+            if (preview || reason === 'engaged') return;
+            recordClose();
+            var w = planNext(false);
+            if (w !== null) { clearTimeout(timer); timer = setTimeout(attempt, w); }
+        }
 
-  function boot(tries) {
-    getStatus().then(function (d) {
-      if (!d || d.loggedIn) return;                                   // logged in: no timers at all
-      var w = planNext(true);
-      if (w === null) return;
-      timer = setTimeout(attempt, w);
-    }).catch(function () {
-      if (tries < 2) setTimeout(function () { boot(tries + 1); }, CONFIG.statusRetryMs);
-    });
-  }
+        function onKey(e) {
+            if (e.key === 'Escape') { e.preventDefault(); close('dismissed'); return; }
+            if (e.key !== 'Tab') return;
+            var f = card.querySelectorAll('a[href],button:not([disabled]),input:not([tabindex="-1"]):not([type="hidden"])');
+            if (!f.length) return;
+            var first = f[0], last = f[f.length - 1], a = document.activeElement;
+            if (e.shiftKey && (a === first || a === card)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+        }
+        document.addEventListener('keydown', onKey, true);
 
-  function init() {
-    if (CONFIG.EXCLUDE.test(window.location.pathname)) return;
-    boot(0);
-  }
+        overlay.querySelector('#pzgNudgeSkip').addEventListener('click', function () { close('dismissed'); });
+        overlay.querySelector('#pzgNudgeClose').addEventListener('click', function () { close('dismissed'); });
+        overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close('dismissed'); });
 
-  window.PZGLoginNudge = {
-    show: function () { showModal(null, true); },
-    reset: function () { MEM = null; try { window.localStorage.removeItem(CONFIG.storageKey); } catch (e) { /* ignore */ } }
-  };
+        // Google / Discord / Create account / Forgot password: they are leaving to do something, so end the round.
+        overlay.querySelectorAll('[data-engage]').forEach(function (a) {
+            a.addEventListener('click', function () {
+                if (!preview) recordEngaged();
+                emit('engaged');
+            });
+        });
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+        var eye = overlay.querySelector('#pzgNudgeEye'), pw = overlay.querySelector('#pzgNudgePassword');
+        eye.addEventListener('click', function () {
+            var show = pw.type === 'password';
+            pw.type = show ? 'text' : 'password';
+            eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            eye.firstElementChild.innerHTML = show ? EYE_OFF : EYE;
+        });
+
+        ensureTurnstileScript(function () {
+            if (window.turnstile && document.body.contains(overlay)) {
+                widgetId = window.turnstile.render('#pzgNudgeTurnstile', { sitekey: CONFIG.turnstileSiteKey, theme: 'light' });
+            }
+        });
+
+        function showError(msg) { errorBox.textContent = msg; errorBox.classList.add('pzl-show'); }
+        function clearError() { errorBox.textContent = ''; errorBox.classList.remove('pzl-show'); }
+        function resetBtn() { submitBtn.disabled = false; submitBtn.textContent = 'Sign in'; }
+        function resetCaptcha() { if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId); }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            clearError();
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Signing in\u2026';
+
+            var fd = new FormData(form);
+            if (window.turnstile && widgetId !== null) {
+                var ts = window.turnstile.getResponse(widgetId);
+                if (ts) fd.set('cf-turnstile-response', ts);
+            }
+
+            fetch(CONFIG.loginUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json().catch(function () { return { success: false, error: 'Unexpected server response.' }; }); })
+                .then(function (data) {
+                    if (data.success || data.reload) { window.location.reload(); return; }
+                    showError(data.error || 'Something went wrong. Please try again.');
+                    resetCaptcha(); resetBtn();
+                })
+                .catch(function () {
+                    showError('Network error. Please check your connection and try again.');
+                    resetCaptcha(); resetBtn();
+                });
+        });
+    }
+
+    /* ---------------- loop ---------------- */
+    function attempt() {
+        timer = null;
+        if (isOpen || busy) return;
+        if (document.hidden) { onVisible(attempt); return; }              // don't burn an impression on a background tab
+        if (supportOpen()) { onSupportClear(attempt); return; }           // never stack on top of the support nudge
+        if (userTyping()) { timer = setTimeout(attempt, 5000); return; }  // never interrupt typing elsewhere on the page
+
+        busy = true;
+        getStatus().then(function (d) {
+            busy = false;
+            if (!d || d.loggedIn) return;                                   // logged in (maybe via another tab): stop for good
+            var w = planNext(false);                                        // another tab may have shown it meanwhile
+            if (w === null) return;
+            if (w > 1000) { timer = setTimeout(attempt, w); return; }
+            showModal(d.csrfToken || null, false);
+        }).catch(function () {
+            busy = false;
+            timer = setTimeout(attempt, CONFIG.statusRetryMs);
+        });
+    }
+
+    function boot(tries) {
+        getStatus().then(function (d) {
+            if (!d || d.loggedIn) return;                                   // logged in: no timers at all
+            var w = planNext(true);
+            if (w === null) return;
+            timer = setTimeout(attempt, w);
+        }).catch(function () {
+            if (tries < 2) setTimeout(function () { boot(tries + 1); }, CONFIG.statusRetryMs);
+        });
+    }
+
+    function init() {
+        if (CONFIG.EXCLUDE.test(window.location.pathname)) return;
+        boot(0);
+    }
+
+    window.PZGLoginNudge = {
+        show: function () {
+            if (isOpen || busy) return;
+
+            busy = true;
+
+            getStatus()
+                .then(function (d) {
+                    busy = false;
+
+                    if (!d) return;
+
+                    // Already logged in — no reason to show the login modal.
+                    if (d.loggedIn) {
+                        window.location.reload();
+                        return;
+                    }
+
+                    // Open the modal with a REAL CSRF token.
+                    showModal(d.csrfToken || null, true);
+                })
+                .catch(function () {
+                    busy = false;
+                    alert('Could not start the secure sign-in process. Please refresh the page and try again.');
+                });
+        },
+
+        reset: function () {
+            MEM = null;
+            try {
+                window.localStorage.removeItem(CONFIG.storageKey);
+            } catch (e) {
+                /* ignore */
+            }
+        }
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
 })();
