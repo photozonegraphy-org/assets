@@ -1,20 +1,22 @@
 /**
- * location-nudge.js  (PhotoZone Graphy)  "Configure your PhotoZone profile"   v3
+ * location-nudge.js  (PhotoZone Graphy)  "Configure your PhotoZone profile"   v4
  *
  * Upload to:  https://cdn.photozonegraphy.com/js/location-nudge.js
  *   <script src="https://cdn.photozonegraphy.com/js/location-nudge.js" defer></script>
  * Include site-wide (next to support-nudge.js) AND on /user/settings.
- * After uploading a new version, purge the Cloudflare cache or add ?v=3 to the script URL.
+ * After uploading a new version, purge the Cloudflare cache or add ?v=4 to the script URL.
  *
  * It only renders UI. Every rule (country is fixed, GPS in another country is refused,
  * rounding, rate limits, CSRF, what gets stored) is enforced by /auth/location-ajax.php.
  *
  * FLOW
- *   Continue -> browser permission -> server detects city (+ street address if the box is ticked)
+ *   Continue -> browser permission -> server detects city, country and street address
  *     - first time, or same city as saved : SAVED IMMEDIATELY, the full address is shown
  *     - city differs from the saved one   : the person chooses "keep" or "update" first,
  *                                           because saving would overwrite their saved city
- *   Country is never changed. "Remove my saved location" is always one click away.
+ *   Country is never changed. The saved screen is a preview of what we keep: the person can remove the
+ *   street address, the approximate area, or both ("Keep city and country only"). City and country are the
+ *   minimum kept for the feed and PhotoZone services. "Remove everything" is a small link.
  *
  * TWO MODES
  *   auto    Logged-in visitors whose status.php says locationPrompt:true.
@@ -28,7 +30,7 @@
  *   Carries .pzg-nudge-overlay + body.pzg-nudge-lock, which support-nudge.js already checks.
  *
  * EVENTS   window 'pzg:location-nudge' -> detail.action:
- *          shown | saved | kept | declined | dismissed  (saved also has city, country, address)
+ *          shown | saved | trimmed | kept | declined | dismissed  (saved/trimmed carry city, country, address)
  *
  * CONSOLE  PZGLocationNudge.open()   open it now
  *          PZGLocationNudge.reset()  clear stored counters
@@ -119,9 +121,6 @@
     return fetch(CONFIG.statusUrl, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
   }
-    function setupOwnsPrompt(d) {
-    return !!(d.profileSetup && d.profileSetup.pending && window.PZGProfileSetup && window.PZGProfileSetup.isActive(d.username));
-  }
   function api(ctx, action, data) {
     var fd = new FormData();
     fd.append('action', action);
@@ -177,9 +176,6 @@
 .pzc-lede strong{color:#121620;}
 .pzc-lede a,.pzc-fine a{color:#2855a0;text-decoration:underline;text-underline-offset:2px;}
 
-.pzc-steps{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:8px;counter-reset:s;}
-.pzc-steps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:#4b5667;counter-increment:s;}
-.pzc-steps li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:#eaf0fb;color:#2855a0;font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:0;}
 .pzc-note{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.5;color:#4b5667;}
 .pzc-note.pzc-warn{background:#fff8ec;border-color:#f3dfb8;color:#7a5410;}
 
@@ -191,6 +187,22 @@
 .pzc-addrcard-meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;}
 .pzc-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #d8e4f6;font-size:12px;font-weight:700;color:#1d3f78;}
 
+.pzc-keep{margin:0 0 14px;border:1px solid #e5eaf2;border-radius:14px;background:#fff;overflow:hidden;}
+.pzc-keep-row{display:flex;align-items:center;gap:12px;padding:11px 14px;}
+.pzc-keep-row+.pzc-keep-row{border-top:1px solid #edf0f5;}
+.pzc-keep-txt{min-width:0;flex:1;}
+.pzc-keep-txt small{display:block;margin-bottom:2px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#7a8494;}
+.pzc-keep-txt b{display:block;font-size:14px;line-height:1.45;font-weight:700;color:#0f1420;overflow-wrap:anywhere;}
+.pzc-tag{flex:none;padding:3px 9px;border-radius:999px;background:#def3e6;color:#1d6b43;font-size:11.5px;font-weight:800;}
+.pzc-mini{flex:none;padding:7px 12px;border:1px solid #d9dfe9;border-radius:9px;background:#fff;color:#a13434;font:700 12.5px/1 "Manrope",system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease;}
+.pzc-mini:hover:not(:disabled){background:#fdeeee;border-color:#f0c4c4;}
+.pzc-mini:disabled{opacity:.5;cursor:default;}
+.pzc-flash{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#eef3fb;color:#1d3f78;font-size:12.5px;font-weight:700;}
+.pzc-outline{background:#fff;color:#1d3f78;border:1.5px solid #c9d6ec;padding:12px 16px;}
+.pzc-outline:hover:not(:disabled){background:#f4f8ff;border-color:#2855a0;}
+.pzc-actions.pzc-wrap{flex-wrap:wrap;}
+.pzc-wrap .pzc-primary{flex:1 1 110px;}
+.pzc-wrap .pzc-outline{flex:2 1 200px;}
 .pzc-promise{display:none;gap:11px;margin:0 0 14px;padding:12px 13px;border-radius:14px;background:#f1f7f3;border:1px solid #d9eadf;}
 .pzc-promise>svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:#1f7a4d;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
 .pzc-promise b{display:block;margin-bottom:5px;font-size:13px;color:#14402b;}
@@ -198,22 +210,7 @@
 .pzc-promise li{font-size:12.5px;line-height:1.5;color:#2c5a43;padding-left:14px;position:relative;}
 .pzc-promise li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:#1f7a4d;}
 
-.pzc-opt{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:11px 13px;border:1px solid #e5eaf2;border-radius:12px;background:#fff;cursor:pointer;}
-.pzc-opt input{flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:#2855a0;cursor:pointer;}
-.pzc-opt span{font-size:12.5px;line-height:1.5;color:#4b5667;}
-.pzc-opt b{display:block;margin-bottom:1px;font-size:13px;color:#121620;}
 
-.pzc-more{margin:12px 0 0;border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
-.pzc-more>summary{cursor:pointer;list-style:none;padding:10px 13px;font-size:12.5px;font-weight:700;color:#121620;display:flex;justify-content:space-between;align-items:center;}
-.pzc-more>summary::-webkit-details-marker{display:none;}
-.pzc-more>summary::after{content:"+";font-size:16px;line-height:1;color:#7a8494;}
-.pzc-more[open]>summary::after{content:"\\2212";}
-.pzc-more-inner{padding:0 13px 12px;}
-.pzc-more-inner .pzc-steps,.pzc-more-inner .pzc-note{margin-bottom:10px;}
-.pzc-store{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:5px;}
-.pzc-store li{font-size:12px;line-height:1.5;color:#5d6878;padding-left:14px;position:relative;}
-.pzc-store li::before{content:"";position:absolute;left:2px;top:7px;width:4px;height:4px;border-radius:50%;background:#9aa4b4;}
-.pzc-h{margin:0 0 7px;font-size:12px;font-weight:800;color:#121620;letter-spacing:.01em;}
 
 .pzc-actions{display:flex;align-items:center;gap:10px;}
 .pzc-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:13px 20px;cursor:pointer;text-decoration:none;
@@ -251,7 +248,6 @@ body.pzc-lock{overflow:hidden;}
   .pzc-body{padding:24px 40px;}
   .pzc-title{font-size:22px;}
   .pzc-lede{margin-bottom:12px;}
-  .pzc-steps,.pzc-opt{margin-bottom:10px;}
 }
 /* tablets and phones */
 @media (max-width:860px){
@@ -336,45 +332,22 @@ body.pzc-lock{overflow:hidden;}
   }
 
   function viewIntro(ctx) {
-    var steps =
-      '<ul class="pzc-steps">' +
-        '<li>Press <strong>Continue</strong> and allow location in your browser.</li>' +
-        '<li>We match it to your nearest city and street address.</li>' +
-        '<li>If your city changed, <strong>you choose</strong>: keep it or update.</li>' +
-      '</ul>';
-    var store =
-      '<p class="pzc-h">Exactly what we store</p>' +
-      '<ul class="pzc-store">' +
-        '<li>Your city and country, and the nearest-city record we matched.</li>' +
-        '<li>If the box above is ticked: your street address (road, area, state, postcode). Your exact coordinates are used for that one lookup and are not stored.</li>' +
-        '<li>Approximate coordinates, rounded to about 1 km, plus the accuracy your browser reported.</li>' +
-        '<li>When you agreed, and which version of this notice you agreed to.</li>' +
-        '<li>Your previous city, if you change it.</li>' +
-        '<li>We don\u2019t keep a history of positions and never track you in the background. We read your location once, when you press Continue.</li>' +
-        '<li>Your browser decides how it finds your position (GPS, Wi-Fi, etc.). That part happens in your browser, not through us.</li>' +
-        '<li>You can remove your saved location at any time in Settings.</li>' +
-      '</ul>' +
-      '<p class="pzc-note">Your <strong>country can\u2019t be changed</strong> here; it comes from your account. Only your city can be updated, and only to a city we actually detect.</p>';
-
     return title('Configure your PhotoZone profile') +
-      '<p class="pzc-lede">Share your current location once and we\u2019ll tune your feed with photographers, events and competitions <strong>near you</strong>.</p>' +
+      '<p class="pzc-lede">Share your current location once and we\u2019ll tailor your feed and PhotoZone services, like Cloud and Transfer, to where you are.</p>' +
       '<div class="pzc-promise">' + svg('shield') + '<div><b>Your location, handled with care</b><ul>' +
-        '<li>Used only to build a better feed for you.</li>' +
+        '<li>Used to personalise your feed and PhotoZone services.</li>' +
         '<li>Seen only by the administration team and trusted team members.</li>' +
         '<li>Never shared with partners or advertisers.</li>' +
         '<li>Prefer not to share? Your feed uses your IP address instead.</li>' +
       '</ul></div></div>' +
-      (ctx.compact ? '' : steps) +
-      '<label class="pzc-opt"><input type="checkbox" id="pzcAddr"' + (ctx.wantAddress ? ' checked' : '') + '><span><b>Also save my full street address</b>' +
-        'To find it, our server sends your coordinates once to OpenStreetMap\u2019s Nominatim service. Untick to save only your city.</span></label>' +
+      '<p class="pzc-note"><strong>We\u2019ll save:</strong> your city, country and full address. Your country can\u2019t be changed here; it comes from your account.</p>' +
       '<div class="pzc-actions">' +
         '<button type="button" class="pzc-btn pzc-primary" data-act="continue">Continue</button>' +
         '<button type="button" class="pzc-btn pzc-ghost" data-act="later">' + (ctx.mode === 'manual' ? 'Cancel' : 'Not now') + '</button>' +
       '</div>' +
       '<button type="button" class="pzc-link" data-act="ip">I don\u2019t want to share. Use my IP address instead.</button>' +
-      '<details class="pzc-more"><summary>What we store, and how</summary><div class="pzc-more-inner">' + (ctx.compact ? steps : '') + store + '</div></details>' +
       '<p class="pzc-fine">By continuing you agree to our <a href="' + CONFIG.termsUrl + '" target="_blank" rel="noopener">Terms</a> and ' +
-        '<a href="' + CONFIG.privacyUrl + '" target="_blank" rel="noopener">Privacy Policy</a>. You can change your choice any time in Settings, under Privacy &amp; display.</p>';
+        '<a href="' + CONFIG.privacyUrl + '" target="_blank" rel="noopener">Privacy Policy</a>. You can review, trim or remove your location any time in Settings.</p>';
   }
 
   function viewDetecting() {
@@ -444,27 +417,31 @@ body.pzc-lock{overflow:hidden;}
       '</div>';
   }
 
-  // d = { city, country, address, addressSaved }, ctx supplies what was asked for and why a lookup failed
+  function keepRow(label, value, act) {
+    return '<div class="pzc-keep-row"><div class="pzc-keep-txt"><small>' + esc(label) + '</small><b>' + esc(value) + '</b></div>' +
+      (act ? '<button type="button" class="pzc-mini" data-act="' + act + '">Remove</button>' : '<span class="pzc-tag">Kept</span>') + '</div>';
+  }
+
+  // d = { city, country, address, position }; ctx supplies why a lookup failed and any one-line notice
   function viewDone(kind, d, ctx) {
     if (kind === 'saved') {
-      var addrBlock = '';
-      var retry = false;
-      if (d.address) {
-        addrBlock = addrCard(d.address, d.city, d.country, 'Saved address');
-      } else {
-        addrBlock = cityCard(d.city, d.country, 'Saved city');
-        if (ctx.wantAddress) {
-          addrBlock += '<p class="pzc-note pzc-warn">' + esc(reasonText(ctx.addressReason)) + ' Only your city was saved.</p>';
-          retry = true;
-        }
-      }
-      return '<div class="pzc-badge">' + svg('check') + '</div>' + title('Location saved') + addrBlock +
-        '<p class="pzc-lede">Your feed now uses this location. Only the administration team and trusted team members can see it, and it is never shared with partners.</p>' +
-        '<div class="pzc-actions">' +
+      var rows = keepRow('City and country', d.city + (d.country ? ', ' + d.country : ''), null);
+      if (d.address) rows += keepRow('Street address', d.address, 'drop-address');
+      if (d.position) rows += keepRow('Approximate area (about 1 km)', d.position, 'drop-position');
+      var retry = !d.address && !ctx.addrDropped;
+      var warn = retry ? '<p class="pzc-note pzc-warn">' + esc(reasonText(ctx.addressReason)) + ' Only your city and country were saved.</p>' : '';
+      var flash = ctx.flash ? '<p class="pzc-flash" role="status">' + esc(ctx.flash) + '</p>' : '';
+      ctx.flash = '';
+      var more = (d.address || d.position);
+      return flash + '<div class="pzc-badge">' + svg('check') + '</div>' + title('Location saved') +
+        '<p class="pzc-lede">Here\u2019s what we\u2019re keeping. Your city and country power your feed and PhotoZone services. Remove anything else you\u2019d rather we didn\u2019t keep.</p>' +
+        '<div class="pzc-keep">' + rows + '</div>' + warn +
+        '<div class="pzc-actions pzc-wrap">' +
           '<button type="button" class="pzc-btn pzc-primary" data-act="done">Done</button>' +
-          (retry ? '<button type="button" class="pzc-btn pzc-ghost" data-act="retry">Try address again</button>' : '') +
+          (more ? '<button type="button" class="pzc-btn pzc-outline" data-act="trim-all">Keep city and country only</button>' : '') +
         '</div>' +
-        '<button type="button" class="pzc-link" data-act="ip">Remove my saved location</button>';
+        (retry ? '<button type="button" class="pzc-link" data-act="retry">Try the address again</button>' : '') +
+        '<button type="button" class="pzc-link" data-act="ip">Remove everything and use my IP address</button>';
     }
     var head, text;
     if (kind === 'kept') {
@@ -498,7 +475,7 @@ body.pzc-lock{overflow:hidden;}
     var compact = !!(window.matchMedia && window.matchMedia('(max-width:560px)').matches);
     var floating = auto && compact;           // phones + timed: small card, page stays usable
     var ctx = { mode: o.mode, compact: compact, csrf: o.csrf, state: null, detected: null, current: null, finished: null,
-                wantAddress: true, address: null, addressStatus: null, addressReason: null };
+                saved: null, flash: '', addrDropped: false, address: null, addressStatus: null, addressReason: null };
 
     var wrap = document.createElement('div');
     wrap.innerHTML =
@@ -508,7 +485,7 @@ body.pzc-lock{overflow:hidden;}
     '<aside class="pzc-visual" aria-hidden="true">' +
       '<img class="pzc-logo" src="' + CONFIG.logoUrl + '" alt="">' +
       '<div class="pzc-vpromise"><p>Your location, handled with care</p><ul>' +
-        '<li>' + svg('check') + '<span>Used only to build a better feed for you</span></li>' +
+        '<li>' + svg('check') + '<span>Used to personalise your feed and PhotoZone services</span></li>' +
         '<li>' + svg('check') + '<span>Seen only by our administration team and trusted team members</span></li>' +
         '<li>' + svg('check') + '<span>Never shared with partners or advertisers</span></li>' +
         '<li>' + svg('check') + '<span>Prefer not to share? Your feed uses your IP address instead</span></li>' +
@@ -618,22 +595,19 @@ body.pzc-lock{overflow:hidden;}
 
     function startDetect() {
       if (working) return;
-      var cb = main.querySelector('#pzcAddr');
-      if (cb) ctx.wantAddress = cb.checked;
       if (!navigator.geolocation) { render(viewUnsupported(), true); return; }
       working = true;
       render(viewDetecting(), true);
       navigator.geolocation.getCurrentPosition(function (pos) {
         if (closed) return;
         var c = pos.coords;
-        // Precise coordinates are sent ONLY if the person ticked the address box; otherwise ~1 km.
-        // The server never stores precise coordinates and never trusts anything the browser says.
-        var dp = ctx.wantAddress ? 5 : 2;
+        // The server uses the precise position once for the address lookup, stores only ~1 km,
+        // and never trusts anything the browser says.
         api(ctx, 'detect', {
-          lat: c.latitude.toFixed(dp),
-          lng: c.longitude.toFixed(dp),
+          lat: c.latitude.toFixed(5),
+          lng: c.longitude.toFixed(5),
           accuracy: Math.round(c.accuracy || 0),
-          address: ctx.wantAddress ? '1' : '0'
+          address: '1'
         }).then(function (r) {
           if (closed) return;
           working = false; handleDetect(r);
@@ -664,8 +638,9 @@ body.pzc-lock{overflow:hidden;}
             city: r.city || (ctx.current && ctx.current.city) || (ctx.detected && ctx.detected.city) || '',
             country: r.country || (ctx.detected && ctx.detected.country) || '',
             address: r.address || null,
-            addressSaved: !!r.addressSaved
+            position: r.position || null
           };
+          ctx.saved = d;
           render(viewDone(ctx.finished, d, ctx), true);
           emit(ctx.finished, { city: d.city || null, country: d.country || null, address: d.address });
         } else {
@@ -699,6 +674,32 @@ body.pzc-lock{overflow:hidden;}
       });
     }
 
+    function trimFlow(drops) {
+      if (working || !ctx.saved) return;
+      working = true; lockButtons();
+      var data = {};
+      if (drops.indexOf('address') > -1) data.drop_address = '1';
+      if (drops.indexOf('position') > -1) data.drop_position = '1';
+      api(ctx, 'trim', data).then(function (r) {
+        if (closed) return;
+        working = false;
+        if (r && r.success) {
+          if (data.drop_address) ctx.addrDropped = true;
+          ctx.saved = { city: r.city, country: r.country, address: r.address || null, position: r.position || null };
+          ctx.flash = drops.length > 1 ? 'Street address and approximate area removed.'
+            : (data.drop_address ? 'Street address removed.' : 'Approximate area removed.');
+          render(viewDone('saved', ctx.saved, ctx), true);
+          emit('trimmed', { city: r.city || null, country: r.country || null, address: r.address || null });
+        } else {
+          render(viewError((r && r.error) || 'Something went wrong. Please try again.', false), true);
+        }
+      }).catch(function () {
+        if (closed) return;
+        working = false;
+        render(viewError('Network error. Please check your connection and try again.', false), true);
+      });
+    }
+
     card.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-act]') : null;
       if (!t || t.disabled) return;
@@ -706,6 +707,9 @@ body.pzc-lock{overflow:hidden;}
       if (act === 'continue' || act === 'retry') startDetect();
       else if (act === 'confirm') confirmFlow(ctx.choice, false);
       else if (act === 'ip') declineFlow();
+      else if (act === 'drop-address') trimFlow(['address']);
+      else if (act === 'drop-position') trimFlow(['position']);
+      else if (act === 'trim-all') trimFlow(['address', 'position']);
       else close('dismissed');   // done / later / cancel / close (close() swaps in ctx.finished)
     });
     card.addEventListener('change', function (e) {
@@ -728,7 +732,7 @@ body.pzc-lock{overflow:hidden;}
     busy = true;
     getStatus().then(function (d) {
       busy = false;
-      if (!d || !d.loggedIn || d.locationPrompt !== true || setupOwnsPrompt(d)) return;
+      if (!d || !d.loggedIn || d.locationPrompt !== true) return;     // done, snoozed, or unknown: stay quiet
       var w = planNext(d.username, false);                            // another tab may have shown it meanwhile
       if (w === null) return;
       if (w > 1000) { timer = setTimeout(attempt, w); return; }
@@ -741,7 +745,7 @@ body.pzc-lock{overflow:hidden;}
 
   function boot(tries) {
     getStatus().then(function (d) {
-      if (!d || !d.loggedIn || d.locationPrompt !== true || setupOwnsPrompt(d)) return;
+      if (!d || !d.loggedIn || d.locationPrompt !== true) return;     // no timers at all
       var w = planNext(d.username, true);
       if (w === null) return;
       timer = setTimeout(attempt, w);
