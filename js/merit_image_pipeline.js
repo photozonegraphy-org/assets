@@ -2,36 +2,39 @@
  * merit_image_pipeline.js
  *
  * Shared, browser-only image processing for the Merit List "Visuals"
- * pipeline. Given one source file, produces TWO derived images:
+ * pipeline. Given one source file, this now does THREE things in order:
+ *
+ *   0. READ EXIF from the original file — camera make/model, lens,
+ *      focal length, aperture, shutter speed, ISO, and GPS coordinates
+ *      (if present). Returned to the caller BEFORE any image is
+ *      generated, so the admin form can auto-fill its Camera/Lens/
+ *      Settings/Location fields immediately. Every auto-filled field
+ *      stays a normal, editable text input — this only ever pre-fills,
+ *      never locks. Fields with no EXIF data simply stay empty for the
+ *      admin to fill by hand.
  *
  *   1. PREVIEW  — small (long edge capped), no watermark, no metadata,
- *      target ~50KB WebP. This is what every grid/card/list shows. Fast
- *      to decode, cheap to lazy-load in bulk.
+ *      target ~50KB WebP. Shown in every grid/card/list.
  *
  *   2. FULL     — near-original resolution, watermarked (transparent
  *      PhotoZone Graphy logo + "@Full Name" beneath it, bottom-right,
- *      scaled to the image so it looks right on a tiny square crop or a
- *      huge landscape panorama alike), target ~5MB WebP ceiling, with
- *      EXIF/XMP re-injected: camera make/model kept if supplied, GPS and
- *      other location/device-identifying tags stripped, Artist/Copyright
- *      set to the photographer's name.
+ *      scaled to the image's own long edge so it reads correctly on
+ *      any aspect ratio or size), target ~5MB WebP ceiling, with
+ *      EXIF/XMP re-injected: camera make/model and lens kept if known
+ *      (from auto-read or admin edit), GPS and other location/device-
+ *      identifying tags stripped, Artist/Copyright set to the
+ *      photographer's name.
  *
- * Both are plain Blob objects — callers upload them to R2 themselves,
- * exactly like the existing admin upload widgets already do.
+ * All three are plain data — callers (admin_merit.php) drive the R2
+ * uploads and DB fields themselves.
  *
- * Why this all happens in the browser rather than server-side: there is
- * no image-processing service available in this environment, and the
- * existing admin upload flow (see upload_image.js / admin_merit.php) is
- * already 100% client-side canvas + direct-to-R2. This keeps that same
- * architecture rather than introducing a new server dependency. The admin
- * is expected to simply wait while this runs — per product decision,
- * that's an acceptable tradeoff for higher-quality, watermarked output.
- *
- * Dependencies (must be loaded on the page before this file, exactly as
- * admin_merit.php / upload_image.php already do for piexifjs elsewhere):
+ * Dependencies (must be loaded on the page before this file):
  *   <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js"></script>
- *
- * No other dependency. Everything else is plain Canvas2D.
+ *   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
+ * exifr is used for READING (handles far more formats/tags reliably
+ * than piexifjs's own reader); piexifjs is kept for WRITING the final
+ * JPEG-sibling metadata, same tool your upload_image.js already uses,
+ * so no new library family is introduced.
  */
 
 (function (global) {
@@ -39,24 +42,20 @@
 
   const PZG_LOGO_URL = 'https://img.photozonegraphy.com/assets/light_logo.png';
 
-  // ---- Tunables -------------------------------------------------------
-  const PREVIEW_MAX_DIMENSION = 900;      // long edge, px
-  const PREVIEW_TARGET_BYTES = 50 * 1024; // ~50KB
+  const PREVIEW_MAX_DIMENSION = 900;
+  const PREVIEW_TARGET_BYTES = 50 * 1024;
   const PREVIEW_MIN_QUALITY = 0.35;
 
-  const FULL_MAX_DIMENSION = 4000;        // long edge, px — keeps near-original detail
-  const FULL_TARGET_BYTES = 5 * 1024 * 1024; // ~5MB ceiling
-  const FULL_MIN_QUALITY = 0.72;          // full version should stay visually strong
+  const FULL_MAX_DIMENSION = 4000;
+  const FULL_TARGET_BYTES = 5 * 1024 * 1024;
+  const FULL_MIN_QUALITY = 0.72;
 
-  // Watermark sizing — proportional to the image's own long edge so a
-  // tiny square crop and a huge panorama both get a mark that reads
-  // clearly without ever overwhelming the frame.
-  const WATERMARK_LOGO_WIDTH_RATIO = 0.16;   // logo width = 16% of image's long edge
+  const WATERMARK_LOGO_WIDTH_RATIO = 0.16;
   const WATERMARK_LOGO_MIN_PX = 64;
   const WATERMARK_LOGO_MAX_PX = 260;
-  const WATERMARK_MARGIN_RATIO = 0.025;      // margin from edges = 2.5% of long edge
+  const WATERMARK_MARGIN_RATIO = 0.025;
   const WATERMARK_MARGIN_MIN_PX = 14;
-  const WATERMARK_NAME_GAP_RATIO = 0.28;     // gap between logo bottom and name text, relative to logo height
+  const WATERMARK_NAME_GAP_RATIO = 0.28;
   const WATERMARK_OPACITY = 0.88;
 
   let _logoImagePromise = null;
@@ -92,12 +91,6 @@
     return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/webp', quality));
   }
 
-  /**
-   * Compresses a canvas to WebP, stepping quality down until the blob is
-   * under targetBytes or minQuality is reached — same binary-adjacent
-   * step-down approach already used elsewhere in the codebase (upload
-   * widgets, admin_merit.php), kept consistent here.
-   */
   async function compressCanvasToTarget(canvas, targetBytes, minQuality, startQuality) {
     let quality = startQuality;
     let blob = await canvasToBlobAtQuality(canvas, quality);
@@ -109,10 +102,6 @@
     return blob;
   }
 
-  /**
-   * Draws the source image onto a canvas at the given max dimension.
-   * Returns the canvas plus the final drawn width/height.
-   */
   function drawResized(img, maxDim) {
     const { width, height } = fitDimensions(img.naturalWidth, img.naturalHeight, maxDim);
     const canvas = document.createElement('canvas');
@@ -125,17 +114,6 @@
     return canvas;
   }
 
-  /**
-   * Composites the PhotoZone Graphy watermark (logo + "@Photographer
-   * Name") onto the bottom-right of the given canvas, in place. Scales
-   * to the canvas's own long edge so it reads correctly whether the
-   * canvas is a small square or a huge landscape — this is what "fits on
-   * all images no matter the size" means in practice: every measurement
-   * below is a ratio of the canvas, never a fixed pixel count, aside
-   * from sane min/max clamps so a tiny thumbnail doesn't get an
-   * illegibly small mark and a giant image doesn't get a comically huge
-   * one.
-   */
   async function applyWatermark(canvas, photographerName) {
     const ctx = canvas.getContext('2d');
     const longEdge = Math.max(canvas.width, canvas.height);
@@ -151,7 +129,6 @@
     const margin = Math.max(WATERMARK_MARGIN_MIN_PX, Math.round(longEdge * WATERMARK_MARGIN_RATIO));
     let logoW = Math.round(longEdge * WATERMARK_LOGO_WIDTH_RATIO);
     logoW = Math.min(WATERMARK_LOGO_MAX_PX, Math.max(WATERMARK_LOGO_MIN_PX, logoW));
-    // Never let the watermark block dominate a very small image.
     logoW = Math.min(logoW, Math.round(canvas.width * 0.5));
 
     let logoH = logoW;
@@ -165,7 +142,6 @@
     ctx.save();
     ctx.globalAlpha = WATERMARK_OPACITY;
 
-    // Position: bottom-right, logo above the name line.
     const gap = Math.round(logoH * WATERMARK_NAME_GAP_RATIO);
     const nameLineHeight = nameText ? Math.round(nameFontSize * 1.3) : 0;
     const blockHeight = logoH + (nameText ? gap + nameLineHeight : 0);
@@ -175,9 +151,6 @@
     const logoRight = canvas.width - margin;
     const logoLeft = logoRight - logoW;
 
-    // Soft shadow behind the mark so it stays legible on both light and
-    // dark parts of any photo, without needing a solid backing plate
-    // that would look like a sticker.
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = Math.max(2, Math.round(longEdge * 0.004));
     ctx.shadowOffsetX = 0;
@@ -199,23 +172,8 @@
     ctx.restore();
   }
 
-  /**
-   * Re-injects EXIF into a JPEG-encoded ArrayBuffer/binary string using
-   * piexifjs. WebP does not have a mature, dependency-free EXIF writer
-   * available here, so the FULL image's metadata step works like this:
-   * we keep a JPEG intermediate purely to carry EXIF, then the actual
-   * uploaded artifact is still the WebP canvas export — browsers and
-   * most viewers read WebP's own EXIF chunk fine when present, but since
-   * canvas-exported WebP does not include one, and piexifjs cannot write
-   * to WebP directly, we accept the practical constraint: metadata is
-   * embedded into a same-quality JPEG sibling only when the caller asks
-   * for it specifically (see buildFullImage's exifJpegBlob return field).
-   * Most gallery/consumption surfaces care about the WebP; the JPEG
-   * sibling with metadata is offered for cases where preserving
-   * EXIF/XMP in the delivered file actually matters (e.g. a "download
-   * original with credit" flow), without blocking the primary pipeline
-   * on it.
-   */
+  const resolveOpt = (v) => (typeof v === 'function' ? v() : v) || '';
+
   function buildExifBytes({ cameraModel, lensModel, photographerName, keepGps }) {
     const zeroth = {};
     const exif = {};
@@ -233,15 +191,6 @@
     return piexif.dump(exifObj);
   }
 
-  function blobToDataURL(blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  }
-
   function dataURLToBlob(dataUrl) {
     const parts = dataUrl.split(',');
     const mimeMatch = parts[0].match(/:(.*?);/);
@@ -253,32 +202,89 @@
   }
 
   /**
-   * Builds the small, unwatermarked PREVIEW image. No metadata handling
-   * needed since nothing sensitive is embedded by a canvas re-encode.
+   * STEP 0 — reads EXIF from the original file. Returns a plain object,
+   * every field either a usable value or null/empty string when absent
+   * — never throws for "no EXIF found", only for a genuinely unreadable
+   * file. Uses exifr (already the tool of choice elsewhere in this
+   * codebase) with a graceful fallback if exifr isn't loaded for some
+   * reason, in which case every field just comes back empty and the
+   * admin fills the form by hand exactly like before this feature.
+   *
+   * Returns:
+   *   {
+   *     cameraMake, cameraModel, cameraFull (make+model combined, deduped),
+   *     lensModel, focalLength (e.g. "50mm"), aperture (e.g. "2.8", no f/ prefix),
+   *     shutterSpeed (e.g. "1/500"), iso (e.g. "400"),
+   *     gpsLat, gpsLon (numbers or null),
+   *     hasAnyData (bool)
+   *   }
    */
+  async function readExifData(file) {
+    const empty = {
+      cameraMake: '', cameraModel: '', cameraFull: '', lensModel: '',
+      focalLength: '', aperture: '', shutterSpeed: '', iso: '',
+      gpsLat: null, gpsLon: null, hasAnyData: false,
+    };
+
+    if (typeof exifr === 'undefined') {
+      console.warn('[PZG pipeline] exifr not loaded — EXIF auto-fill skipped, admin fills fields manually.');
+      return empty;
+    }
+
+    let output;
+    try {
+      output = await exifr.parse(file, {
+        tiff: true, ifd0: true, exif: true, gps: true, xmp: false, icc: false, jfif: false, iptc: false,
+      });
+    } catch (e) {
+      console.warn('[PZG pipeline] EXIF read failed (non-fatal, form stays blank for manual entry):', e);
+      return empty;
+    }
+    if (!output) return empty;
+
+    const make = (output.Make || '').toString().trim();
+    const model = (output.Model || '').toString().trim();
+    let cameraFull = model;
+    if (make && model && !model.toLowerCase().includes(make.toLowerCase())) cameraFull = `${make} ${model}`;
+    else if (make && !model) cameraFull = make;
+
+    const lens = (output.LensModel || output.LensInfo || output.Lens || '').toString().trim();
+
+    let focalLength = '';
+    if (output.FocalLength) focalLength = Math.round(output.FocalLength) + 'mm';
+
+    let aperture = '';
+    if (output.FNumber) aperture = String(output.FNumber);
+    else if (output.ApertureValue) aperture = String(Math.round(output.ApertureValue * 10) / 10);
+
+    let shutterSpeed = '';
+    if (output.ExposureTime) {
+      const et = output.ExposureTime;
+      shutterSpeed = et < 1 ? ('1/' + Math.round(1 / et)) : String(et);
+    }
+
+    let iso = '';
+    if (output.ISO) iso = String(output.ISO);
+
+    const gpsLat = (typeof output.latitude === 'number') ? output.latitude : null;
+    const gpsLon = (typeof output.longitude === 'number') ? output.longitude : null;
+
+    const hasAnyData = !!(cameraFull || lens || focalLength || aperture || shutterSpeed || iso || gpsLat !== null);
+
+    return {
+      cameraMake: make, cameraModel: model, cameraFull: cameraFull.trim(),
+      lensModel: lens, focalLength, aperture, shutterSpeed, iso,
+      gpsLat, gpsLon, hasAnyData,
+    };
+  }
+
   async function buildPreviewImage(file) {
     const img = await loadSourceImage(file);
     const canvas = drawResized(img, PREVIEW_MAX_DIMENSION);
     const blob = await compressCanvasToTarget(canvas, PREVIEW_TARGET_BYTES, PREVIEW_MIN_QUALITY, 0.80);
-    return {
-      blob,
-      width: canvas.width,
-      height: canvas.height,
-    };
+    return { blob, width: canvas.width, height: canvas.height };
   }
 
-  /**
-   * Builds the FULL, watermarked image at high resolution, targeting the
-   * 5MB ceiling. Also produces a metadata-bearing JPEG sibling (see
-   * buildExifBytes doc comment) for flows that want a taggable original.
-   *
-   * options:
-   *   photographerName  - string, required for a meaningful watermark/credit
-   *   cameraModel       - string|null, preserved into EXIF if given
-   *   lensModel         - string|null, preserved into EXIF if given
-   *   keepGps           - bool, default false (GPS is stripped by default —
-   *                        this is the "sensitive info removed" behavior)
-   */
   async function buildFullImage(file, options) {
     const opts = options || {};
     const img = await loadSourceImage(file);
@@ -287,15 +293,13 @@
 
     const webpBlob = await compressCanvasToTarget(canvas, FULL_TARGET_BYTES, FULL_MIN_QUALITY, 0.90);
 
-    // Metadata-bearing JPEG sibling (same watermarked pixels), only built
-    // when piexifjs is actually available — never blocks the main WebP.
     let exifJpegBlob = null;
     if (typeof piexif !== 'undefined') {
       try {
         const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.92);
         const exifBytes = buildExifBytes({
-          cameraModel: opts.cameraModel,
-          lensModel: opts.lensModel,
+          cameraModel: resolveOpt(opts.cameraModel),
+          lensModel: resolveOpt(opts.lensModel),
           photographerName: opts.photographerName,
           keepGps: !!opts.keepGps,
         });
@@ -306,21 +310,20 @@
       }
     }
 
-    return {
-      blob: webpBlob,
-      exifJpegBlob,
-      width: canvas.width,
-      height: canvas.height,
-    };
+    return { blob: webpBlob, exifJpegBlob, width: canvas.width, height: canvas.height };
   }
 
   /**
-   * Convenience: runs both builds and reports progress via onProgress
-   * (a string label), so the admin UI can show a single combined status
-   * line while both derived images are generated in sequence.
+   * Full pipeline: read EXIF first (reported via onExif so the caller
+   * can auto-fill form fields immediately, before waiting on the much
+   * slower image generation), then build preview + full in sequence.
    */
-  async function buildMeritImagePair(file, options, onProgress) {
+  async function buildMeritImagePair(file, options, onProgress, onExif) {
     const report = (msg) => { if (typeof onProgress === 'function') onProgress(msg); };
+
+    report('Reading photo metadata…');
+    const exifData = await readExifData(file);
+    if (typeof onExif === 'function') onExif(exifData);
 
     report('Generating preview image…');
     const preview = await buildPreviewImage(file);
@@ -329,18 +332,15 @@
     const full = await buildFullImage(file, options);
 
     report('Done');
-    return { preview, full };
+    return { preview, full, exif: exifData };
   }
 
   global.PZGMeritPipeline = {
     buildPreviewImage,
     buildFullImage,
     buildMeritImagePair,
+    readExifData,
     loadLogoImage,
-    // exposed for admin UI tuning/testing if ever needed
-    _constants: {
-      PREVIEW_MAX_DIMENSION, PREVIEW_TARGET_BYTES,
-      FULL_MAX_DIMENSION, FULL_TARGET_BYTES,
-    },
+    _constants: { PREVIEW_MAX_DIMENSION, PREVIEW_TARGET_BYTES, FULL_MAX_DIMENSION, FULL_TARGET_BYTES },
   };
 })(window);
