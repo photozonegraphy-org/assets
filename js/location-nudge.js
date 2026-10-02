@@ -1,33 +1,34 @@
 /**
- * location-nudge.js  (PhotoZone Graphy)  "Configure your PhotoZone profile"
+ * location-nudge.js  (PhotoZone Graphy)  "Configure your PhotoZone profile"   v3
  *
  * Upload to:  https://cdn.photozonegraphy.com/js/location-nudge.js
  *   <script src="https://cdn.photozonegraphy.com/js/location-nudge.js" defer></script>
  * Include site-wide (next to support-nudge.js) AND on /user/settings.
+ * After uploading a new version, purge the Cloudflare cache or add ?v=3 to the script URL.
  *
- * It only renders UI. Every rule (country is fixed, GPS in another country is
- * refused, rounding, rate limits, CSRF) is enforced by /auth/location-ajax.php.
+ * It only renders UI. Every rule (country is fixed, GPS in another country is refused,
+ * rounding, rate limits, CSRF, what gets stored) is enforced by /auth/location-ajax.php.
+ *
+ * FLOW
+ *   Continue -> browser permission -> server detects city (+ street address if the box is ticked)
+ *     - first time, or same city as saved : SAVED IMMEDIATELY, the full address is shown
+ *     - city differs from the saved one   : the person chooses "keep" or "update" first,
+ *                                           because saving would overwrite their saved city
+ *   Country is never changed. "Remove my saved location" is always one click away.
  *
  * TWO MODES
  *   auto    Logged-in visitors whose status.php says locationPrompt:true.
- *           - 1st: 6s after page load (so right after login / signup)
- *           - "Not now" -> again after 24h, then after 7 days, then never
- *             (Settings always works). Counters live in localStorage per user.
- *           - Saving, or "use my IP address", stops it via the server.
- *           - On phones it is a small floating card: no dimming, no scroll
- *             lock, the page behind stays usable.
+ *           1st: 6s after page load (right after login/signup), then 24h, then 7 days, then never.
+ *           On phones it is a small floating card: no dimming, no scroll lock.
  *   manual  PZGLocationNudge.open()  (the Settings button). Never timed.
  *
  * PLAYS NICE WITH THE OTHER NUDGES
- *   - Waits while the support nudge is open (or the login nudge), tab hidden,
- *     or the visitor is typing. Never opens on /auth, /checkout, /buy-package,
- *     /membership, /legal, /admin or /user/settings (auto mode).
- *   - While open it carries the .pzg-nudge-overlay class and sets
- *     body.pzg-nudge-lock, which support-nudge.js already checks, so the
- *     support nudge waits for this one without any change to that file.
+ *   Waits while the support or login nudge is open, tab hidden, or the visitor is typing.
+ *   Never auto-opens on /auth, /checkout, /buy-package, /membership, /legal, /admin, /user/settings.
+ *   Carries .pzg-nudge-overlay + body.pzg-nudge-lock, which support-nudge.js already checks.
  *
  * EVENTS   window 'pzg:location-nudge' -> detail.action:
- *          shown | saved | kept | declined | dismissed  (+ city/country on saved)
+ *          shown | saved | kept | declined | dismissed  (saved also has city, country, address)
  *
  * CONSOLE  PZGLocationNudge.open()   open it now
  *          PZGLocationNudge.reset()  clear stored counters
@@ -137,13 +138,13 @@
   /* ---------------- styles ---------------- */
   var CSS = `
 .pzc-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:rgba(16,22,34,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;
+  background:rgba(16,22,34,.46);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;
   font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
 .pzc-overlay *,.pzc-overlay *::before,.pzc-overlay *::after{box-sizing:border-box;}
 .pzc-overlay.pzc-in{opacity:1;}
-.pzc-card{position:relative;display:grid;grid-template-columns:280px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:840px;
-  max-height:min(92vh,690px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;
-  box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.35);
+.pzc-card{position:relative;display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:860px;
+  min-height:min(500px,92vh);max-height:min(94vh,720px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;
+  box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.4);
   transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease;}
 .pzc-overlay.pzc-in .pzc-card{transform:none;opacity:1;}
 
@@ -152,43 +153,61 @@
 .pzc-close:hover{background:#e6ebf3;color:#121620;}
 .pzc-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 
-.pzc-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;
-  background:#dfe7f3 url(__IMG__) center top/cover no-repeat;border-right:1px solid #e3e9f3;}
+/* left photo panel (desktop): carries the privacy promise */
+.pzc-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:26px;
+  background:#dfe7f3 url(__IMG__) center top/cover no-repeat;}
 .pzc-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:linear-gradient(180deg,rgba(10,16,30,.18) 0%,rgba(10,16,30,0) 35%,rgba(10,16,30,.78) 100%);}
-.pzc-logo{position:relative;z-index:2;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;
-  padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.18);}
-.pzc-perks{position:relative;z-index:2;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.5);}
-.pzc-perks p{margin:0 0 10px;font-size:14px;font-weight:700;}
-.pzc-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;}
-.pzc-perks li{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.45;font-weight:600;}
-.pzc-perks svg{flex:none;width:15px;height:15px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+  background:linear-gradient(180deg,rgba(10,16,30,.2) 0%,rgba(10,16,30,0) 28%,rgba(10,16,30,.86) 100%);}
+.pzc-logo{position:relative;z-index:2;display:block;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;
+  padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.2);}
+.pzc-vpromise{position:relative;z-index:2;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.55);}
+.pzc-vpromise p{margin:0 0 12px;font-size:15px;font-weight:800;letter-spacing:-.01em;}
+.pzc-vpromise ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;}
+.pzc-vpromise li{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45;font-weight:600;}
+.pzc-vpromise svg{flex:none;width:16px;height:16px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
 
-.pzc-body{position:relative;min-height:0;padding:34px 38px 24px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.pzc-title{margin:0 40px 8px 0;font-size:25px;line-height:1.18;font-weight:800;letter-spacing:-.025em;color:#0f1420;}
+/* right panel: one centred column, so every step lines up the same way */
+.pzc-body{position:relative;display:flex;min-height:0;padding:34px 40px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
+.pzc-inner{width:100%;max-width:400px;margin:auto;}
+.pzc-title{margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.025em;color:#0f1420;outline:none;}
 .pzc-lede{margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5667;}
 .pzc-lede strong{color:#121620;}
+.pzc-lede a,.pzc-fine a{color:#2855a0;text-decoration:underline;text-underline-offset:2px;}
 
-.pzc-steps{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:9px;counter-reset:s;}
+.pzc-steps{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:8px;counter-reset:s;}
 .pzc-steps li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;color:#4b5667;counter-increment:s;}
-.pzc-steps li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:#eaf0fb;color:#2855a0;font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:1px;}
+.pzc-steps li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:#eaf0fb;color:#2855a0;font-size:11px;font-weight:800;display:grid;place-items:center;margin-top:0;}
 .pzc-note{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.5;color:#4b5667;}
+.pzc-note.pzc-warn{background:#fff8ec;border-color:#f3dfb8;color:#7a5410;}
 
-.pzc-promise{display:flex;gap:11px;margin:0 0 14px;padding:13px 14px;border-radius:14px;background:#f1f7f3;border:1px solid #d9eadf;}
+/* the address card: the main thing people want to see */
+.pzc-addrcard{margin:0 0 14px;padding:14px 16px;border-radius:14px;background:linear-gradient(180deg,#f4f8ff,#eef4fd);border:1px solid #d8e4f6;}
+.pzc-addrcard-h{display:flex;align-items:center;gap:8px;margin:0 0 7px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#2855a0;}
+.pzc-addrcard-h svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.pzc-addrcard-full{margin:0;font-size:15px;line-height:1.5;font-weight:700;color:#0f1420;overflow-wrap:anywhere;}
+.pzc-addrcard-meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;}
+.pzc-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #d8e4f6;font-size:12px;font-weight:700;color:#1d3f78;}
+
+.pzc-promise{display:none;gap:11px;margin:0 0 14px;padding:12px 13px;border-radius:14px;background:#f1f7f3;border:1px solid #d9eadf;}
 .pzc-promise>svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:#1f7a4d;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
 .pzc-promise b{display:block;margin-bottom:5px;font-size:13px;color:#14402b;}
 .pzc-promise ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;}
 .pzc-promise li{font-size:12.5px;line-height:1.5;color:#2c5a43;padding-left:14px;position:relative;}
 .pzc-promise li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:#1f7a4d;}
 
-.pzc-more{margin:0 0 14px;border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
-.pzc-more>summary{cursor:pointer;list-style:none;padding:11px 13px;font-size:12.5px;font-weight:700;color:#121620;display:flex;justify-content:space-between;align-items:center;}
+.pzc-opt{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:11px 13px;border:1px solid #e5eaf2;border-radius:12px;background:#fff;cursor:pointer;}
+.pzc-opt input{flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:#2855a0;cursor:pointer;}
+.pzc-opt span{font-size:12.5px;line-height:1.5;color:#4b5667;}
+.pzc-opt b{display:block;margin-bottom:1px;font-size:13px;color:#121620;}
+
+.pzc-more{margin:12px 0 0;border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
+.pzc-more>summary{cursor:pointer;list-style:none;padding:10px 13px;font-size:12.5px;font-weight:700;color:#121620;display:flex;justify-content:space-between;align-items:center;}
 .pzc-more>summary::-webkit-details-marker{display:none;}
 .pzc-more>summary::after{content:"+";font-size:16px;line-height:1;color:#7a8494;}
 .pzc-more[open]>summary::after{content:"\\2212";}
 .pzc-more-inner{padding:0 13px 12px;}
 .pzc-more-inner .pzc-steps,.pzc-more-inner .pzc-note{margin-bottom:10px;}
-.pzc-store{margin:0;padding:0;list-style:none;display:grid;gap:5px;}
+.pzc-store{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:5px;}
 .pzc-store li{font-size:12px;line-height:1.5;color:#5d6878;padding-left:14px;position:relative;}
 .pzc-store li::before{content:"";position:absolute;left:2px;top:7px;width:4px;height:4px;border-radius:50%;background:#9aa4b4;}
 .pzc-h{margin:0 0 7px;font-size:12px;font-weight:800;color:#121620;letter-spacing:.01em;}
@@ -201,19 +220,12 @@
 .pzc-primary:disabled{opacity:.5;cursor:default;box-shadow:none;}
 .pzc-ghost{background:transparent;color:#566072;padding:13px 16px;}
 .pzc-ghost:hover:not(:disabled){background:#f1f4f9;color:#121620;}
-.pzc-link{display:block;margin:12px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer;font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;color:#566072;text-decoration:underline;text-underline-offset:2px;}
+.pzc-link{display:block;margin:10px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer;font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;color:#566072;text-decoration:underline;text-underline-offset:2px;}
 .pzc-link:hover{color:#121620;}
 .pzc-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #edf0f5;font-size:11.5px;line-height:1.6;color:#7a8494;}
-.pzc-fine a,.pzc-body a.pzc-a{color:#2855a0;text-decoration:underline;text-underline-offset:2px;}
 
-.pzc-spin{width:34px;height:34px;border-radius:50%;border:3px solid #dfe6f2;border-top-color:#2855a0;animation:pzc-spin .8s linear infinite;margin:6px 0 16px;}
+.pzc-spin{width:34px;height:34px;border-radius:50%;border:3px solid #dfe6f2;border-top-color:#2855a0;animation:pzc-spin .8s linear infinite;margin:4px 0 16px;}
 @keyframes pzc-spin{to{transform:rotate(360deg);}}
-
-.pzc-place{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:14px;background:#f7f9fc;border:1px solid #e5eaf2;}
-.pzc-place-ic{flex:none;width:40px;height:40px;border-radius:12px;background:#eaf0fb;color:#2855a0;display:grid;place-items:center;}
-.pzc-place-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
-.pzc-place b{display:block;font-size:16px;font-weight:800;color:#0f1420;}
-.pzc-place small{display:block;margin-top:1px;font-size:12.5px;color:#6b7686;}
 
 .pzc-choices{display:grid;gap:10px;margin:0 0 16px;}
 .pzc-choice{position:relative;display:block;cursor:pointer;}
@@ -225,16 +237,26 @@
 .pzc-choice input:checked+.pzc-choice-body{border-color:#2855a0;background:#eef3fb;box-shadow:0 0 0 3px rgba(40,85,160,.12);}
 .pzc-choice input:focus-visible+.pzc-choice-body{outline:2px solid #2855a0;outline-offset:2px;}
 
-.pzc-badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:2px 0 14px;background:#def3e6;color:#1d6b43;}
+.pzc-badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:0 0 14px;background:#def3e6;color:#1d6b43;}
 .pzc-badge.pzc-warn{background:#fdf0dc;color:#9a6412;}
 .pzc-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
 .pzc-overlay :focus-visible{outline:2px solid #2855a0;outline-offset:2px;}
 body.pzc-lock{overflow:hidden;}
 
+/* short laptop screens */
+@media (min-width:861px) and (max-height:720px){
+  .pzc-body{padding:24px 40px;}
+  .pzc-title{font-size:22px;}
+  .pzc-lede{margin-bottom:12px;}
+  .pzc-steps,.pzc-opt{margin-bottom:10px;}
+}
+/* tablets and phones */
 @media (max-width:860px){
-  .pzc-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:520px;overflow-y:auto;overscroll-behavior:contain;}
+  .pzc-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:520px;min-height:0;overflow-y:auto;overscroll-behavior:contain;}
   .pzc-visual{display:none;}
-  .pzc-body{padding:26px 24px calc(20px + env(safe-area-inset-bottom));overflow:visible;}
+  .pzc-promise{display:flex;}
+  .pzc-body{padding:24px 24px calc(18px + env(safe-area-inset-bottom));overflow:visible;}
+  .pzc-title{padding-right:38px;}
 }
 /* Phones: a small bottom sheet. */
 @media (max-width:560px){
@@ -242,16 +264,17 @@ body.pzc-lock{overflow:hidden;}
   .pzc-card{max-width:none;max-height:72vh;border-radius:20px 20px 0 0;transform:translateY(100%);}
   .pzc-body{padding:18px 18px calc(14px + env(safe-area-inset-bottom));}
   .pzc-close{top:10px;right:10px;width:30px;height:30px;}
-  .pzc-title{font-size:18px;margin:0 36px 6px 0;}
+  .pzc-title{font-size:18px;margin:0 0 6px;padding-right:36px;}
   .pzc-lede{font-size:13px;line-height:1.5;margin-bottom:12px;}
-  .pzc-promise{padding:11px 12px;margin-bottom:10px;}
+  .pzc-promise{padding:10px 12px;margin-bottom:10px;}
   .pzc-btn{padding:12px 16px;font-size:13.5px;}
   .pzc-fine{margin-top:10px;padding-top:10px;font-size:11px;}
-  .pzc-place{padding:11px 12px;}
+  .pzc-addrcard{padding:12px 13px;}
+  .pzc-addrcard-full{font-size:14px;}
   /* Auto mode on a phone: floating card, nothing dimmed, page stays usable. */
   .pzc-overlay.pzc-float{padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:transparent;
     -webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;}
-  .pzc-overlay.pzc-float .pzc-card{pointer-events:auto;border-radius:18px;max-height:62vh;
+  .pzc-overlay.pzc-float .pzc-card{pointer-events:auto;border-radius:18px;max-height:64vh;
     box-shadow:0 0 0 1px rgba(18,22,32,.08),0 18px 44px -12px rgba(18,28,50,.45);}
 }
 @media (prefers-reduced-motion:reduce){.pzc-overlay,.pzc-card{transition:none !important;}.pzc-spin{animation-duration:1.6s;}}
@@ -285,43 +308,68 @@ body.pzc-lock{overflow:hidden;}
   }
   function title(t) { return '<h2 class="pzc-title" id="pzcTitle" tabindex="-1">' + t + '</h2>'; }
 
+  var REASONS = {
+    unreachable: 'Our address service didn\u2019t respond.',
+    rate_limited: 'Our address service is busy right now.',
+    blocked: 'Our address service is unavailable right now.',
+    unavailable: 'Our address service is unavailable right now.',
+    no_result: 'No street address is mapped at your exact spot.',
+    other_country: 'The address service placed you in a different country, so we ignored it.'
+  };
+  function reasonText(code) { return REASONS[code] || 'We couldn\u2019t look up a street address this time.'; }
+
+  // The detected full address, shown prominently. city/country appear as chips under it.
+  function addrCard(address, city, country, heading) {
+    return '<div class="pzc-addrcard"><div class="pzc-addrcard-h">' + svg('pin') + '<span>' + esc(heading) + '</span></div>' +
+      '<p class="pzc-addrcard-full">' + esc(address) + '</p>' +
+      '<div class="pzc-addrcard-meta">' +
+        (city ? '<span class="pzc-chip">' + esc(city) + '</span>' : '') +
+        (country ? '<span class="pzc-chip">' + esc(country) + '</span>' : '') +
+      '</div></div>';
+  }
+  function cityCard(city, country, heading) {
+    return '<div class="pzc-addrcard"><div class="pzc-addrcard-h">' + svg('pin') + '<span>' + esc(heading) + '</span></div>' +
+      '<p class="pzc-addrcard-full">' + esc(city) + (country ? ', ' + esc(country) : '') + '</p></div>';
+  }
+
   function viewIntro(ctx) {
     var steps =
       '<ul class="pzc-steps">' +
-        '<li>Press <strong>Continue</strong>. Your browser asks for permission, and you choose Allow or Block.</li>' +
-        '<li>We match your position to the nearest city, on our own servers.</li>' +
-        '<li>If it differs from the city saved on your profile, <strong>you decide</strong> whether to keep the old one or switch.</li>' +
-      '</ul>' +
-      '<p class="pzc-note">Your <strong>country can\u2019t be changed</strong> here; it comes from your account. Only your city can be updated, and only to a city we actually detect.</p>';
+        '<li>Press <strong>Continue</strong> and allow location in your browser.</li>' +
+        '<li>We match it to your nearest city and street address.</li>' +
+        '<li>If your city changed, <strong>you choose</strong>: keep it or update.</li>' +
+      '</ul>';
     var store =
       '<p class="pzc-h">Exactly what we store</p>' +
       '<ul class="pzc-store">' +
         '<li>Your city and country, and the nearest-city record we matched.</li>' +
+        '<li>If the box above is ticked: your street address (road, area, state, postcode). Your exact coordinates are used for that one lookup and are not stored.</li>' +
         '<li>Approximate coordinates, rounded to about 1 km, plus the accuracy your browser reported.</li>' +
         '<li>When you agreed, and which version of this notice you agreed to.</li>' +
         '<li>Your previous city, if you change it.</li>' +
         '<li>We don\u2019t keep a history of positions and never track you in the background. We read your location once, when you press Continue.</li>' +
         '<li>Your browser decides how it finds your position (GPS, Wi-Fi, etc.). That part happens in your browser, not through us.</li>' +
         '<li>You can remove your saved location at any time in Settings.</li>' +
-      '</ul>';
-    var details = ctx.compact
-      ? '<details class="pzc-more"><summary>How it works and what we store</summary><div class="pzc-more-inner">' + steps + store + '</div></details>'
-      : steps + '<div class="pzc-more" style="padding:12px 13px;">' + store + '</div>';
+      '</ul>' +
+      '<p class="pzc-note">Your <strong>country can\u2019t be changed</strong> here; it comes from your account. Only your city can be updated, and only to a city we actually detect.</p>';
 
     return title('Configure your PhotoZone profile') +
       '<p class="pzc-lede">Share your current location once and we\u2019ll tune your feed with photographers, events and competitions <strong>near you</strong>.</p>' +
       '<div class="pzc-promise">' + svg('shield') + '<div><b>Your location, handled with care</b><ul>' +
         '<li>Used only to build a better feed for you.</li>' +
         '<li>Seen only by the administration team and trusted team members.</li>' +
-        '<li>Never shared with any partners.</li>' +
-        '<li>Prefer not to share? Your feed will simply use your IP address instead.</li>' +
+        '<li>Never shared with partners or advertisers.</li>' +
+        '<li>Prefer not to share? Your feed uses your IP address instead.</li>' +
       '</ul></div></div>' +
-      details +
+      (ctx.compact ? '' : steps) +
+      '<label class="pzc-opt"><input type="checkbox" id="pzcAddr"' + (ctx.wantAddress ? ' checked' : '') + '><span><b>Also save my full street address</b>' +
+        'To find it, our server sends your coordinates once to OpenStreetMap\u2019s Nominatim service. Untick to save only your city.</span></label>' +
       '<div class="pzc-actions">' +
         '<button type="button" class="pzc-btn pzc-primary" data-act="continue">Continue</button>' +
         '<button type="button" class="pzc-btn pzc-ghost" data-act="later">' + (ctx.mode === 'manual' ? 'Cancel' : 'Not now') + '</button>' +
       '</div>' +
       '<button type="button" class="pzc-link" data-act="ip">I don\u2019t want to share. Use my IP address instead.</button>' +
+      '<details class="pzc-more"><summary>What we store, and how</summary><div class="pzc-more-inner">' + (ctx.compact ? steps : '') + store + '</div></details>' +
       '<p class="pzc-fine">By continuing you agree to our <a href="' + CONFIG.termsUrl + '" target="_blank" rel="noopener">Terms</a> and ' +
         '<a href="' + CONFIG.privacyUrl + '" target="_blank" rel="noopener">Privacy Policy</a>. You can change your choice any time in Settings, under Privacy &amp; display.</p>';
   }
@@ -333,35 +381,23 @@ body.pzc-lock{overflow:hidden;}
       '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Cancel</button></div>';
   }
 
-  function placeCard(city, country, label) {
-    return '<div class="pzc-place"><span class="pzc-place-ic">' + svg('pin') + '</span><div><b>' + esc(city) + '</b><small>' +
-      esc(country) + (label ? ' \u00b7 ' + esc(label) : '') + '</small></div></div>';
+  function viewSaving(ctx) {
+    var d = ctx.detected || {};
+    return title('Saving your location\u2026') +
+      '<div class="pzc-spin" aria-hidden="true"></div>' +
+      (ctx.address ? addrCard(ctx.address, d.city, d.country, 'Address we found') : (d.city ? cityCard(d.city, d.country, 'City we found') : ''));
   }
 
-  function viewResult(ctx) {
+  // City changed: the person decides, because saving would overwrite their saved city.
+  function viewChoice(ctx) {
     var d = ctx.detected, c = ctx.current;
-    if (ctx.state === 'first') {
-      return title('Is this where you are?') + placeCard(d.city, d.country) +
-        '<p class="pzc-lede">We\u2019ll save this city to your profile and use it to personalise your feed.</p>' +
-        '<div class="pzc-actions">' +
-          '<button type="button" class="pzc-btn pzc-primary" data-act="confirm" data-choice="update">Yes, save it</button>' +
-          '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">That\u2019s not right</button>' +
-        '</div>' +
-        '<p class="pzc-fine">Wrong city? A VPN or switched-off precise location can throw it off. Nothing has been saved yet.</p>';
-    }
-    if (ctx.state === 'same') {
-      return title('You\u2019re already set up') + placeCard(d.city, d.country, 'matches your profile') +
-        '<p class="pzc-lede">Your saved city matches where you are now. Refresh your saved location so recommendations stay accurate?</p>' +
-        '<div class="pzc-actions">' +
-          '<button type="button" class="pzc-btn pzc-primary" data-act="confirm" data-choice="update">Refresh location</button>' +
-          '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Close</button>' +
-        '</div>';
-    }
     return title('Your location has changed') +
       '<p class="pzc-lede">Your profile says <strong>' + esc(c.city) + '</strong>, but you appear to be in <strong>' + esc(d.city) + '</strong> right now. Which should we use?</p>' +
+      (ctx.address ? addrCard(ctx.address, d.city, d.country, 'Address we found')
+        : (ctx.addressStatus === 'unavailable' ? '<p class="pzc-note pzc-warn">' + esc(reasonText(ctx.addressReason)) + ' Only your city can be saved.</p>' : '')) +
       '<div class="pzc-choices" role="radiogroup" aria-label="Choose your city">' +
         '<label class="pzc-choice"><input type="radio" name="pzcChoice" value="keep"><span class="pzc-choice-body"><b>Keep ' + esc(c.city) + '</b><small>Your saved city, nothing changes</small></span></label>' +
-        '<label class="pzc-choice"><input type="radio" name="pzcChoice" value="update"><span class="pzc-choice-body"><b>Update to ' + esc(d.city) + '</b><small>Detected just now in ' + esc(d.country) + '</small></span></label>' +
+        '<label class="pzc-choice"><input type="radio" name="pzcChoice" value="update"><span class="pzc-choice-body"><b>Update to ' + esc(d.city) + '</b><small>Detected just now in ' + esc(d.country) + (ctx.address ? ', address saved too' : '') + '</small></span></label>' +
       '</div>' +
       '<div class="pzc-actions">' +
         '<button type="button" class="pzc-btn pzc-primary" data-act="confirm" id="pzcConfirm" disabled>Confirm</button>' +
@@ -376,13 +412,13 @@ body.pzc-lock{overflow:hidden;}
     return '<div class="pzc-badge pzc-warn">' + svg('alert') + '</div>' + title('Your device is in a different country') +
       '<p class="pzc-lede">Your account country is <strong>' + esc(cc) + '</strong>, but your device appears to be in <strong>' + esc(dc) + '</strong>. ' +
       'Country can\u2019t be changed here, so we haven\u2019t saved anything and your feed keeps using your IP address.</p>' +
-      '<p class="pzc-lede">If your account country is wrong, email <a class="pzc-a" href="mailto:' + CONFIG.supportEmail + '">' + CONFIG.supportEmail + '</a>.</p>' +
+      '<p class="pzc-lede">If your account country is wrong, email <a href="mailto:' + CONFIG.supportEmail + '">' + CONFIG.supportEmail + '</a>.</p>' +
       '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-primary" data-act="cancel">Close</button></div>';
   }
 
   function viewDenied() {
     return '<div class="pzc-badge pzc-warn">' + svg('alert') + '</div>' + title('Location is blocked') +
-      '<p class="pzc-lede">Your browser isn\u2019t letting this site see your location. To fix it, open the site settings from the icon in the address bar, set <strong>Location</strong> to Allow, then try again.</p>' +
+      '<p class="pzc-lede">Your browser isn\u2019t letting this site see your location. Open the site settings from the icon in the address bar, set <strong>Location</strong> to Allow, then try again.</p>' +
       '<div class="pzc-actions">' +
         '<button type="button" class="pzc-btn pzc-primary" data-act="retry">Try again</button>' +
         '<button type="button" class="pzc-btn pzc-ghost" data-act="cancel">Close</button>' +
@@ -405,11 +441,36 @@ body.pzc-lock{overflow:hidden;}
       '</div>';
   }
 
-  function viewDone(kind, city) {
+  // d = { city, country, address, addressSaved }, ctx supplies what was asked for and why a lookup failed
+  function viewDone(kind, d, ctx) {
+    if (kind === 'saved') {
+      var addrBlock = '';
+      var retry = false;
+      if (d.address) {
+        addrBlock = addrCard(d.address, d.city, d.country, 'Saved address');
+      } else {
+        addrBlock = cityCard(d.city, d.country, 'Saved city');
+        if (ctx.wantAddress) {
+          addrBlock += '<p class="pzc-note pzc-warn">' + esc(reasonText(ctx.addressReason)) + ' Only your city was saved.</p>';
+          retry = true;
+        }
+      }
+      return '<div class="pzc-badge">' + svg('check') + '</div>' + title('Location saved') + addrBlock +
+        '<p class="pzc-lede">Your feed now uses this location. Only the administration team and trusted team members can see it, and it is never shared with partners.</p>' +
+        '<div class="pzc-actions">' +
+          '<button type="button" class="pzc-btn pzc-primary" data-act="done">Done</button>' +
+          (retry ? '<button type="button" class="pzc-btn pzc-ghost" data-act="retry">Try address again</button>' : '') +
+        '</div>' +
+        '<button type="button" class="pzc-link" data-act="ip">Remove my saved location</button>';
+    }
     var head, text;
-    if (kind === 'saved') { head = 'All set'; text = 'Your feed will now use <strong>' + esc(city) + '</strong>. You can change this any time in Settings.'; }
-    else if (kind === 'kept') { head = 'No changes made'; text = 'We kept your saved city' + (city ? ', <strong>' + esc(city) + '</strong>' : '') + '. We\u2019ll leave you alone for a while.'; }
-    else { head = 'Okay, no problem'; text = 'Your feed will use your IP address instead. You can configure your location any time in Settings.'; }
+    if (kind === 'kept') {
+      head = 'No changes made';
+      text = 'We kept your saved city' + (d.city ? ', <strong>' + esc(d.city) + '</strong>' : '') + '. We\u2019ll leave you alone for a while.';
+    } else {
+      head = 'Okay, no problem';
+      text = 'Your saved location was removed and your feed will use your IP address instead. You can configure your location any time in Settings.';
+    }
     return '<div class="pzc-badge">' + svg('check') + '</div>' + title(head) +
       '<p class="pzc-lede">' + text + '</p>' +
       '<div class="pzc-actions"><button type="button" class="pzc-btn pzc-primary" data-act="done">Done</button></div>';
@@ -433,22 +494,24 @@ body.pzc-lock{overflow:hidden;}
     var auto = o.mode === 'auto';
     var compact = !!(window.matchMedia && window.matchMedia('(max-width:560px)').matches);
     var floating = auto && compact;           // phones + timed: small card, page stays usable
-    var ctx = { mode: o.mode, compact: compact, csrf: o.csrf, state: null, detected: null, current: null, finished: null };
+    var ctx = { mode: o.mode, compact: compact, csrf: o.csrf, state: null, detected: null, current: null, finished: null,
+                wantAddress: true, address: null, addressStatus: null, addressReason: null };
 
     var wrap = document.createElement('div');
     wrap.innerHTML =
 '<div class="pzc-overlay pzg-nudge-overlay' + (floating ? ' pzc-float' : '') + '" role="presentation">' +
   '<div class="pzc-card" role="dialog" aria-modal="' + (floating ? 'false' : 'true') + '" aria-labelledby="pzcTitle" tabindex="-1">' +
-    '<button type="button" class="pzc-close" data-act="close" aria-label="Close">' + svg('x', 15) + '</button>' +
+    '<button type="button" class="pzc-close" data-act="close" aria-label="Close">' + svg('x') + '</button>' +
     '<aside class="pzc-visual" aria-hidden="true">' +
       '<img class="pzc-logo" src="' + CONFIG.logoUrl + '" alt="">' +
-      '<div class="pzc-perks"><p>A feed that fits you</p><ul>' +
-        '<li>' + svg('check') + '<span>Photographers and galleries near you</span></li>' +
-        '<li>' + svg('check') + '<span>Local events and competitions</span></li>' +
-        '<li>' + svg('check') + '<span>Better matches than an IP guess</span></li>' +
+      '<div class="pzc-vpromise"><p>Your location, handled with care</p><ul>' +
+        '<li>' + svg('check') + '<span>Used only to build a better feed for you</span></li>' +
+        '<li>' + svg('check') + '<span>Seen only by our administration team and trusted team members</span></li>' +
+        '<li>' + svg('check') + '<span>Never shared with partners or advertisers</span></li>' +
+        '<li>' + svg('check') + '<span>Prefer not to share? Your feed uses your IP address instead</span></li>' +
       '</ul></div>' +
     '</aside>' +
-    '<div class="pzc-body"><div class="pzc-main" aria-live="polite"></div></div>' +
+    '<div class="pzc-body"><div class="pzc-inner"><div class="pzc-main" aria-live="polite"></div></div></div>' +
   '</div>' +
 '</div>';
     var overlay = wrap.firstChild;
@@ -535,7 +598,11 @@ body.pzc-lock{overflow:hidden;}
     function handleDetect(r) {
       if (r && r.success) {
         ctx.state = r.state; ctx.detected = r.detected; ctx.current = r.current;
-        render(viewResult(ctx), true);
+        ctx.address = (r.detected && r.detected.address) || null;
+        ctx.addressStatus = r.addressStatus || null;
+        ctx.addressReason = r.addressReason || null;
+        if (ctx.state === 'different') render(viewChoice(ctx), true);   // overwrites a saved city: ask first
+        else confirmFlow('update', true);                                // first time or same city: save now
         return;
       }
       var code = r && r.code;
@@ -548,17 +615,22 @@ body.pzc-lock{overflow:hidden;}
 
     function startDetect() {
       if (working) return;
+      var cb = main.querySelector('#pzcAddr');
+      if (cb) ctx.wantAddress = cb.checked;
       if (!navigator.geolocation) { render(viewUnsupported(), true); return; }
       working = true;
       render(viewDetecting(), true);
       navigator.geolocation.getCurrentPosition(function (pos) {
         if (closed) return;
         var c = pos.coords;
-        // Round before it leaves the browser; the server rounds again and never trusts this.
+        // Precise coordinates are sent ONLY if the person ticked the address box; otherwise ~1 km.
+        // The server never stores precise coordinates and never trusts anything the browser says.
+        var dp = ctx.wantAddress ? 5 : 2;
         api(ctx, 'detect', {
-          lat: (Math.round(c.latitude * 100) / 100).toFixed(2),
-          lng: (Math.round(c.longitude * 100) / 100).toFixed(2),
-          accuracy: Math.round(c.accuracy || 0)
+          lat: c.latitude.toFixed(dp),
+          lng: c.longitude.toFixed(dp),
+          accuracy: Math.round(c.accuracy || 0),
+          address: ctx.wantAddress ? '1' : '0'
         }).then(function (r) {
           if (closed) return;
           working = false; handleDetect(r);
@@ -576,16 +648,23 @@ body.pzc-lock{overflow:hidden;}
       }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
     }
 
-    function confirmFlow(choice) {
+    function confirmFlow(choice, autoSave) {
       if (working || (choice !== 'update' && choice !== 'keep')) return;
-      working = true; lockButtons();
+      working = true;
+      if (autoSave) render(viewSaving(ctx), true); else lockButtons();
       api(ctx, 'confirm', { choice: choice }).then(function (r) {
         if (closed) return;
         working = false;
         if (r && r.success) {
           ctx.finished = choice === 'update' ? 'saved' : 'kept';
-          render(viewDone(ctx.finished, r.city || (ctx.current && ctx.current.city) || ''), true);
-          emit(ctx.finished, { city: r.city || null, country: r.country || null });
+          var d = {
+            city: r.city || (ctx.current && ctx.current.city) || (ctx.detected && ctx.detected.city) || '',
+            country: r.country || (ctx.detected && ctx.detected.country) || '',
+            address: r.address || null,
+            addressSaved: !!r.addressSaved
+          };
+          render(viewDone(ctx.finished, d, ctx), true);
+          emit(ctx.finished, { city: d.city || null, country: d.country || null, address: d.address });
         } else {
           var retry = !(r && (r.code === 'rate' || r.code === 'auth' || r.code === 'csrf'));
           render(viewError((r && r.error) || 'Something went wrong. Please try again.', retry), true);
@@ -605,7 +684,7 @@ body.pzc-lock{overflow:hidden;}
         working = false;
         if (r && r.success) {
           ctx.finished = 'declined';
-          render(viewDone('declined'), true);
+          render(viewDone('declined', {}, ctx), true);
           emit('declined');
         } else {
           render(viewError((r && r.error) || 'Something went wrong. Please try again.', false), true);
@@ -622,10 +701,9 @@ body.pzc-lock{overflow:hidden;}
       if (!t || t.disabled) return;
       var act = t.getAttribute('data-act');
       if (act === 'continue' || act === 'retry') startDetect();
-      else if (act === 'confirm') confirmFlow(t.getAttribute('data-choice') || ctx.choice);
+      else if (act === 'confirm') confirmFlow(ctx.choice, false);
       else if (act === 'ip') declineFlow();
-      else if (act === 'done') close('dismissed');   // close() swaps in ctx.finished
-      else close('dismissed');                       // later / cancel / close
+      else close('dismissed');   // done / later / cancel / close (close() swaps in ctx.finished)
     });
     card.addEventListener('change', function (e) {
       if (e.target && e.target.name === 'pzcChoice') {
