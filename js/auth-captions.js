@@ -7,7 +7,7 @@
  * Rotates the sentence on the photo every 5 seconds.
  *
  * TO ADD MORE: add a line to CAPTIONS below. A plain string shows on every page.
- * Use { text: '...', only: 'login' } to limit it ('login' | 'signup' | 'forgot', or an array).
+ * Use { text: '...', only: 'login' } to limit it ('login' | 'signup' | 'forgot' | 'delete', or an array).
  * The first page-specific caption is the one shown first on that page.
  */
 (function () {
@@ -19,6 +19,8 @@
     { text: 'Welcome back. Your likes, entries and profile are waiting.', only: 'login' },
     { text: 'Join photographers sharing their work from around the world.', only: 'signup' },
     { text: 'Locked out? We\u2019ll help you get back in.', only: 'forgot' },
+    { text: 'Take your time. There is no rush.', only: 'delete' },
+    { text: 'Your data is yours. Download it any time.', only: 'delete' },
     'A community for photographers, wherever you are.',
     'Your photos deserve to be seen.',
     'Share your work. Get discovered.',
@@ -42,6 +44,7 @@
   var cls = document.body.className + ' ' + window.location.pathname;
   if (/signup/i.test(cls)) page = 'signup';
   else if (/forgot/i.test(cls)) page = 'forgot';
+  else if (/delete/i.test(cls)) page = 'delete';
 
   function allowed(c) {
     if (typeof c === 'string') return true;
