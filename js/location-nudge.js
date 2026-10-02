@@ -119,6 +119,9 @@
     return fetch(CONFIG.statusUrl, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); });
   }
+    function setupOwnsPrompt(d) {
+    return !!(d.profileSetup && d.profileSetup.pending && window.PZGProfileSetup && window.PZGProfileSetup.isActive(d.username));
+  }
   function api(ctx, action, data) {
     var fd = new FormData();
     fd.append('action', action);
@@ -725,7 +728,7 @@ body.pzc-lock{overflow:hidden;}
     busy = true;
     getStatus().then(function (d) {
       busy = false;
-      if (!d || !d.loggedIn || d.locationPrompt !== true) return;     // done, snoozed, or unknown: stay quiet
+      if (!d || !d.loggedIn || d.locationPrompt !== true || setupOwnsPrompt(d)) return;
       var w = planNext(d.username, false);                            // another tab may have shown it meanwhile
       if (w === null) return;
       if (w > 1000) { timer = setTimeout(attempt, w); return; }
@@ -738,7 +741,7 @@ body.pzc-lock{overflow:hidden;}
 
   function boot(tries) {
     getStatus().then(function (d) {
-      if (!d || !d.loggedIn || d.locationPrompt !== true) return;     // no timers at all
+      if (!d || !d.loggedIn || d.locationPrompt !== true || setupOwnsPrompt(d)) return;
       var w = planNext(d.username, true);
       if (w === null) return;
       timer = setTimeout(attempt, w);
