@@ -1,40 +1,28 @@
 /**
  * merit_image_pipeline.js
  *
- * Shared, browser-only image processing for the Merit List "Visuals"
- * pipeline. Given one source file, this now does THREE things in order:
+ * Browser-only image processing for the Merit List pipeline. For one source file it:
  *
- *   0. READ EXIF from the original file — camera make/model, lens,
- *      focal length, aperture, shutter speed, ISO, and GPS coordinates
- *      (if present). Returned to the caller BEFORE any image is
- *      generated, so the admin form can auto-fill its Camera/Lens/
- *      Settings/Location fields immediately. Every auto-filled field
- *      stays a normal, editable text input — this only ever pre-fills,
- *      never locks. Fields with no EXIF data simply stay empty for the
- *      admin to fill by hand.
+ *   0. READS EXIF  : camera make/model, lens, focal length, aperture, shutter, ISO, GPS and the date the
+ *      photo was taken (DateTimeOriginal). Returned BEFORE any image is generated so the admin form can
+ *      auto-fill its fields at once. Everything stays an editable input; this only pre-fills.
  *
- *   1. PREVIEW  — small (long edge capped), no watermark, no metadata,
- *      target ~50KB WebP. Shown in every grid/card/list.
+ *   1. PREVIEW     : small (long edge capped), no watermark, no metadata, target ~50 KB WebP. Used in grids.
  *
- *   2. FULL     — near-original resolution, watermarked (transparent
- *      PhotoZone Graphy logo + "@Full Name" beneath it, bottom-right,
- *      scaled to the image's own long edge so it reads correctly on
- *      any aspect ratio or size), target ~5MB WebP ceiling, with
- *      EXIF/XMP re-injected: camera make/model and lens kept if known
- *      (from auto-read or admin edit), GPS and other location/device-
- *      identifying tags stripped, Artist/Copyright set to the
- *      photographer's name.
+ *   2. FULL        : near-original resolution, watermarked (PhotoZone Graphy logo + "@Full Name · YEAR"
+ *      beneath it, bottom-right, scaled to the image's long edge and shrunk to fit narrow images),
+ *      target ~5 MB WebP ceiling. A JPEG sibling carries rebuilt EXIF: camera + lens kept if known,
+ *      GPS and other location/device tags stripped, Artist/Copyright set to the photographer + year.
  *
- * All three are plain data — callers (admin_merit.php) drive the R2
- * uploads and DB fields themselves.
+ * Options (all optional):
+ *   photographerName   string
+ *   year               string|number|function  : the contest year printed beside the name
+ *   cameraModel/lensModel  string|function     : read when the full image is built (after EXIF auto-fill)
+ *   keepGps            boolean (default false)
  *
- * Dependencies (must be loaded on the page before this file):
- *   <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js"></script>
- *   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js"></script>
- * exifr is used for READING (handles far more formats/tags reliably
- * than piexifjs's own reader); piexifjs is kept for WRITING the final
- * JPEG-sibling metadata, same tool your upload_image.js already uses,
- * so no new library family is introduced.
+ * Dependencies (load before this file):
+ *   https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js   (writing EXIF)
+ *   https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js (reading EXIF)
  */
 
 (function (global) {
@@ -57,6 +45,7 @@
   const WATERMARK_MARGIN_MIN_PX = 14;
   const WATERMARK_NAME_GAP_RATIO = 0.28;
   const WATERMARK_OPACITY = 0.88;
+  const WATERMARK_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
   let _logoImagePromise = null;
   function loadLogoImage() {
@@ -114,7 +103,9 @@
     return canvas;
   }
 
-  async function applyWatermark(canvas, photographerName) {
+  const resolveOpt = (v) => (typeof v === 'function' ? v() : v) || '';
+
+  async function applyWatermark(canvas, photographerName, year) {
     const ctx = canvas.getContext('2d');
     const longEdge = Math.max(canvas.width, canvas.height);
 
@@ -136,11 +127,21 @@
       logoH = Math.round(logoW * (logoImg.naturalHeight / logoImg.naturalWidth));
     }
 
-    const nameFontSize = Math.max(11, Math.min(30, Math.round(logoW * 0.16)));
-    const nameText = photographerName ? ('@' + photographerName) : '';
+    let nameFontSize = Math.max(11, Math.min(30, Math.round(logoW * 0.16)));
+    // "@Name · 2026": the year sits beside the photographer's name.
+    const nameText = photographerName ? ('@' + photographerName + (year ? ' \u00B7 ' + year : '')) : '';
 
     ctx.save();
     ctx.globalAlpha = WATERMARK_OPACITY;
+
+    // Long names/years must never run off a narrow image: shrink the font until the line fits.
+    if (nameText) {
+      ctx.font = '600 ' + nameFontSize + 'px ' + WATERMARK_FONT;
+      while (nameFontSize > 9 && ctx.measureText(nameText).width > canvas.width - margin * 2) {
+        nameFontSize--;
+        ctx.font = '600 ' + nameFontSize + 'px ' + WATERMARK_FONT;
+      }
+    }
 
     const gap = Math.round(logoH * WATERMARK_NAME_GAP_RATIO);
     const nameLineHeight = nameText ? Math.round(nameFontSize * 1.3) : 0;
@@ -161,7 +162,7 @@
     }
 
     if (nameText) {
-      ctx.font = '600 ' + nameFontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      ctx.font = '600 ' + nameFontSize + 'px ' + WATERMARK_FONT;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#ffffff';
@@ -172,9 +173,7 @@
     ctx.restore();
   }
 
-  const resolveOpt = (v) => (typeof v === 'function' ? v() : v) || '';
-
-  function buildExifBytes({ cameraModel, lensModel, photographerName, keepGps }) {
+  function buildExifBytes({ cameraModel, lensModel, photographerName, year, keepGps }) {
     const zeroth = {};
     const exif = {};
     const gps = {};
@@ -183,7 +182,7 @@
     if (lensModel) exif[piexif.ExifIFD.LensModel] = String(lensModel).slice(0, 60);
     if (photographerName) {
       zeroth[piexif.ImageIFD.Artist] = photographerName;
-      zeroth[piexif.ImageIFD.Copyright] = 'PhotoZone Graphy — ' + photographerName;
+      zeroth[piexif.ImageIFD.Copyright] = '\u00A9 ' + (year || new Date().getFullYear()) + ' ' + photographerName + ' (PhotoZone Graphy)';
     }
     zeroth[piexif.ImageIFD.Software] = 'PhotoZone Graphy';
 
@@ -202,32 +201,23 @@
   }
 
   /**
-   * STEP 0 — reads EXIF from the original file. Returns a plain object,
-   * every field either a usable value or null/empty string when absent
-   * — never throws for "no EXIF found", only for a genuinely unreadable
-   * file. Uses exifr (already the tool of choice elsewhere in this
-   * codebase) with a graceful fallback if exifr isn't loaded for some
-   * reason, in which case every field just comes back empty and the
-   * admin fills the form by hand exactly like before this feature.
+   * STEP 0: reads EXIF from the original file. Every field is a usable value or an empty string/null;
+   * "no EXIF" is never an error. If exifr is not loaded, every field comes back empty and the admin
+   * fills the form by hand.
    *
-   * Returns:
-   *   {
-   *     cameraMake, cameraModel, cameraFull (make+model combined, deduped),
-   *     lensModel, focalLength (e.g. "50mm"), aperture (e.g. "2.8", no f/ prefix),
-   *     shutterSpeed (e.g. "1/500"), iso (e.g. "400"),
-   *     gpsLat, gpsLon (numbers or null),
-   *     hasAnyData (bool)
-   *   }
+   *   { cameraMake, cameraModel, cameraFull, lensModel, focalLength ("50mm"), aperture ("2.8"),
+   *     shutterSpeed ("1/500"), iso ("400"), capturedAt ("YYYY-MM-DDTHH:mm", for datetime-local),
+   *     gpsLat, gpsLon, hasAnyData }
    */
   async function readExifData(file) {
     const empty = {
       cameraMake: '', cameraModel: '', cameraFull: '', lensModel: '',
-      focalLength: '', aperture: '', shutterSpeed: '', iso: '',
+      focalLength: '', aperture: '', shutterSpeed: '', iso: '', capturedAt: '',
       gpsLat: null, gpsLon: null, hasAnyData: false,
     };
 
     if (typeof exifr === 'undefined') {
-      console.warn('[PZG pipeline] exifr not loaded — EXIF auto-fill skipped, admin fills fields manually.');
+      console.warn('[PZG pipeline] exifr not loaded, EXIF auto-fill skipped; admin fills fields manually.');
       return empty;
     }
 
@@ -266,14 +256,22 @@
     let iso = '';
     if (output.ISO) iso = String(output.ISO);
 
+    // exifr returns a Date built from the camera's naive local time, so local getters give back the original clock time.
+    let capturedAt = '';
+    const dt = output.DateTimeOriginal || output.CreateDate;
+    if (dt instanceof Date && !isNaN(dt)) {
+      const p = (n) => String(n).padStart(2, '0');
+      capturedAt = dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()) + 'T' + p(dt.getHours()) + ':' + p(dt.getMinutes());
+    }
+
     const gpsLat = (typeof output.latitude === 'number') ? output.latitude : null;
     const gpsLon = (typeof output.longitude === 'number') ? output.longitude : null;
 
-    const hasAnyData = !!(cameraFull || lens || focalLength || aperture || shutterSpeed || iso || gpsLat !== null);
+    const hasAnyData = !!(cameraFull || lens || focalLength || aperture || shutterSpeed || iso || capturedAt || gpsLat !== null);
 
     return {
       cameraMake: make, cameraModel: model, cameraFull: cameraFull.trim(),
-      lensModel: lens, focalLength, aperture, shutterSpeed, iso,
+      lensModel: lens, focalLength, aperture, shutterSpeed, iso, capturedAt,
       gpsLat, gpsLon, hasAnyData,
     };
   }
@@ -289,7 +287,8 @@
     const opts = options || {};
     const img = await loadSourceImage(file);
     const canvas = drawResized(img, FULL_MAX_DIMENSION);
-    await applyWatermark(canvas, opts.photographerName || '');
+    const year = resolveOpt(opts.year);
+    await applyWatermark(canvas, opts.photographerName || '', year);
 
     const webpBlob = await compressCanvasToTarget(canvas, FULL_TARGET_BYTES, FULL_MIN_QUALITY, 0.90);
 
@@ -301,6 +300,7 @@
           cameraModel: resolveOpt(opts.cameraModel),
           lensModel: resolveOpt(opts.lensModel),
           photographerName: opts.photographerName,
+          year: year,
           keepGps: !!opts.keepGps,
         });
         const withExif = piexif.insert(exifBytes, jpegDataUrl);
@@ -314,21 +314,21 @@
   }
 
   /**
-   * Full pipeline: read EXIF first (reported via onExif so the caller
-   * can auto-fill form fields immediately, before waiting on the much
-   * slower image generation), then build preview + full in sequence.
+   * Full pipeline: read EXIF first (reported via onExif so the caller can auto-fill the form at once,
+   * before the much slower image generation), then build preview + full in sequence.
+   * Returns { preview:{blob,width,height}, full:{blob,exifJpegBlob,width,height}, exif }.
    */
   async function buildMeritImagePair(file, options, onProgress, onExif) {
     const report = (msg) => { if (typeof onProgress === 'function') onProgress(msg); };
 
-    report('Reading photo metadata…');
+    report('Reading photo metadata\u2026');
     const exifData = await readExifData(file);
     if (typeof onExif === 'function') onExif(exifData);
 
-    report('Generating preview image…');
+    report('Generating preview image\u2026');
     const preview = await buildPreviewImage(file);
 
-    report('Compositing watermark…');
+    report('Compositing watermark\u2026');
     const full = await buildFullImage(file, options);
 
     report('Done');
