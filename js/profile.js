@@ -627,21 +627,6 @@ document.addEventListener('click', function (e) {
   }
 });
 
-function openSocialGateModal() {
-  const m = document.getElementById('socialGateModal');
-  if (!m) return;
-  m.style.display = 'flex';
-  m.classList.add('open');
-  document.body.style.overflow = 'hidden';
-}
-function closeSocialGateModal() {
-  const m = document.getElementById('socialGateModal');
-  if (!m) return;
-  m.style.display = 'none';
-  m.classList.remove('open');
-  document.body.style.overflow = '';
-}
-
 function openEmailVerifiedModal() {
   const m = document.getElementById('emailVerifiedModal');
   if (!m) return;
@@ -884,7 +869,6 @@ window.addEventListener('DOMContentLoaded', () => {
   initScrollAnimations();
   trackProfileView();
   loadBanner();
-  if (CFG.hasAnySocialLink === false) openSocialGateModal();
   if (CFG.emailJustVerified) openEmailVerifiedModal();
 });
 
@@ -1355,4 +1339,3 @@ async function archiveImageFromProfile(imageId, btnEl) {
     btnEl.disabled = false; btnEl.innerHTML = orig;
   }
 }
-
