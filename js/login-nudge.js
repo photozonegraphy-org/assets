@@ -556,9 +556,50 @@ body.pzg-nudge-lock{overflow:hidden;}
   }
 
   window.PZGLoginNudge = {
-    show: function () { showModal(null, true); },
-    reset: function () { MEM = null; try { window.localStorage.removeItem(CONFIG.storageKey); } catch (e) { /* ignore */ } }
-  };
+    show: function () {
+        if (isOpen || busy) return;
+
+        busy = true;
+
+        getStatus()
+            .then(function (d) {
+                busy = false;
+
+                if (!d) {
+                    return;
+                }
+
+                if (d.loggedIn) {
+                    window.location.reload();
+                    return;
+                }
+
+                showModal(
+                    d.csrfToken || null,
+                    true
+                );
+            })
+            .catch(function () {
+                busy = false;
+
+                alert(
+                    'The sign-in window could not be loaded. Please refresh the page and try again.'
+                );
+            });
+    },
+
+    reset: function () {
+        MEM = null;
+
+        try {
+            window.localStorage.removeItem(
+                CONFIG.storageKey
+            );
+        } catch (e) {
+            /* ignore */
+        }
+    }
+};
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
