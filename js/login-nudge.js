@@ -1,5 +1,5 @@
 /**
- * login-nudge.js  (PhotoZone Graphy)   v2: redesigned layout
+ * login-nudge.js  (PhotoZone Graphy)   v3: dynamic, page-aware wording
  *
  * Upload to:  https://cdn.photozonegraphy.com/js/login-nudge.js
  *   <script src="https://cdn.photozonegraphy.com/js/login-nudge.js" defer></script>
@@ -7,7 +7,18 @@
  * Auth logic is unchanged: this file only renders UI and calls /auth/status.php and
  * /auth/login-ajax.php, which own every security check.
  *
- * WHAT CHANGED IN THIS VERSION (layout only)
+ * DYNAMIC WORDING (v3)
+ *   The headline, sub-line, left-panel perks and the "create account" line change with the page the
+ *   visitor is on (gallery, certificates, competitions, Transfer, Cloud, profiles, membership, Jennie AI...).
+ *   All copy lives in the COPY table below: edit it there, nothing else needs touching.
+ *   Which page is it?  1) <html data-pzg-login-context="gallery"> (or the same on <body>, or
+ *   window.PZG_LOGIN_CONTEXT = 'gallery') wins, 2) otherwise the URL is matched, 3) otherwise the
+ *   default wording. Each context has 2 headline variants: the 1st show uses the first, later shows the
+ *   second, so a visitor who dismisses it doesn't see the same sentence twice.
+ *   Anything a context doesn't define falls back to the default wording.
+ *   Open it from a button with a specific message:  PZGLoginNudge.show('gallery')
+ *
+ * LAYOUT (v2)
  *   - Shorter card (about 550px) so it fits laptop screens without an inner scrollbar
  *   - Form column is centred and capped at 400px instead of stretching edge to edge
  *   - "Remember me" and "Forgot password?" share one row; "Not now" is a quiet text link
@@ -24,7 +35,8 @@
  *     support nudge is open. Never on /auth, /checkout, /buy-package, /legal, /admin.
  *
  * TEST IN THE CONSOLE
- *   PZGLoginNudge.show()    preview (does not touch the counters)
+ *   PZGLoginNudge.show()           opens it with the wording for this page (does not touch the counters)
+ *   PZGLoginNudge.show('gallery')  forces one context;  show('default') = the plain sign-in wording
  *   PZGLoginNudge.reset()   clear the stored counters
  */
 (function () {
@@ -57,6 +69,151 @@
     statusRetryMs: 30000,
     tokenWaitMs: 8000
   };
+
+  /* ---------------- dynamic copy ---------------- */
+  // Edit the wording here. Keep promises true: only mention things the site really offers.
+  // match = tested against location.pathname; the FIRST matching entry wins, so specific ones come first.
+  var COPY = {
+    certificateClaim: {
+      match: /^\/certificates?\/claim(\/|$)/i,
+      perksTitle: 'Claim your certificate:',
+      perks: ['Claim and keep your certificate', 'Show it on your public profile', 'Anyone can verify it online'],
+      variants: [
+        { title: 'Sign in to claim your certificate', sub: 'Sign in, or create a free account, to claim it.' },
+        { title: 'Your certificate is one step away', sub: 'Sign in to claim it and add it to your profile.' }
+      ],
+      newLead: 'New here?', newLink: 'Create a free account to claim it'
+    },
+    certificateVerify: {
+      match: /^\/certificates?\/verify(\/|$)/i,
+      perksTitle: 'With a free account:',
+      perks: ['Earn certificates for your own work', 'Show them on your public profile', 'Anyone can verify them online'],
+      variants: [
+        { title: 'Want a certificate like this?', sub: 'Join PhotoZone Graphy and earn certificates for your own photography.' },
+        { title: 'Earn certificates of your own', sub: 'Sign in, or create a free account, and start collecting them.' }
+      ],
+      newLead: 'New here?', newLink: 'Join free and start collecting certificates'
+    },
+    certificates: {
+      match: /^\/certificates?(\/|$)/i,
+      perksTitle: 'With a free account:',
+      perks: ['Collect certificates for your achievements', 'Show them on your public profile', 'Anyone can verify them online'],
+      variants: [
+        { title: 'Join now and gain certificates', sub: 'Sign in, or create a free account, and start collecting certificates for your work.' },
+        { title: 'Ready to earn your first certificate?', sub: 'Join PhotoZone Graphy and build a profile you can be proud of.' }
+      ],
+      newLead: 'New here?', newLink: 'Join free and start collecting certificates'
+    },
+    gallery: {
+      match: /^\/(gallery|curated-gallery|explore|photos?)(\/|$)/i,
+      perksTitle: 'Join the gallery:',
+      perks: ['Upload your photos and get seen worldwide', 'Like and follow photographers you love', 'Build a profile people can search for'],
+      variants: [
+        { title: 'Explore more, and join the gallery', sub: 'Sign in to like, follow and upload your own photos.' },
+        { title: 'Your photos belong here too', sub: 'Join the gallery and get discovered by photographers around the world.' }
+      ],
+      newLead: 'New here?', newLink: 'Create a free account and start uploading'
+    },
+    competitions: {
+      match: /^\/(competitions?|contests?|events?|awards?|challenges?)(\/|$)/i,
+      perksTitle: 'Ready to compete?',
+      perks: ['Enter international photography competitions', 'Earn badges and certificates', 'Get your work in front of the community'],
+      variants: [
+        { title: 'Ready to compete?', sub: 'Sign in to enter competitions and put your work in front of the community.' },
+        { title: 'Your next entry starts here', sub: 'Join PhotoZone Graphy and take part in international competitions.' }
+      ],
+      newLead: 'New here?', newLink: 'Create a free account and enter'
+    },
+    transfer: {
+      match: /^\/transfer(\/|$)/i,
+      perksTitle: 'PhotoZone Transfer:',
+      perks: ['Send big photo and video files', 'Recipients don\u2019t need an account', 'Keep your transfers in one place'],
+      variants: [
+        { title: 'Sign in to send files', sub: 'Use PhotoZone Transfer to share large files with clients and friends.' },
+        { title: 'Send your work, the easy way', sub: 'Sign in to start a transfer.' }
+      ]
+    },
+    cloud: {
+      match: /^\/cloud(\/|$)/i,
+      perksTitle: 'PhotoZone Cloud:',
+      perks: ['Store your work in PhotoZone Cloud', 'Reach it with your PhotoZone account', 'Included with Pro membership'],
+      variants: [
+        { title: 'Sign in to PhotoZone Cloud', sub: 'Your files live with your account, ready when you are.' },
+        { title: 'Pick up where you left off', sub: 'Sign in to open your PhotoZone Cloud.' }
+      ]
+    },
+    membership: {
+      match: /^\/membership(\/|$)/i,
+      perksTitle: 'With Pro you get:',
+      perks: ['PhotoZone Transfer and PhotoZone Cloud', 'Bigger gallery uploads', 'Priority placement and a Pro badge'],
+      variants: [
+        { title: 'Sign in to choose your plan', sub: 'Pro adds Transfer, Cloud, bigger uploads and more.' },
+        { title: 'Ready to go Pro?', sub: 'Sign in, or create a free account, to get started.' }
+      ]
+    },
+    jennie: {
+      match: /^\/(jennie[-_]?ai|jenniiai)(\/|$)/i,
+      variants: [
+        { title: 'Sign in to use Jennie AI', sub: 'Sign in, or create a free account, to get started.' },
+        { title: 'Jennie is ready when you are', sub: 'Sign in to continue.' }
+      ]
+    },
+    profile: {
+      match: /^\/profile\//i,
+      perksTitle: 'With a free account:',
+      perks: ['Follow photographers and like their work', 'Build a profile of your own', 'Get discovered in search'],
+      variants: [
+        { title: 'Like this photographer\u2019s work?', sub: 'Sign in to follow and like, and to build a profile of your own.' },
+        { title: 'Join the community', sub: 'Create a free account to follow photographers and share your own photos.' }
+      ],
+      newLead: 'New here?', newLink: 'Create a free account'
+    },
+    default: {
+      perksTitle: 'With a free account you can:',
+      perks: ['Upload to the gallery and build a searchable profile', 'Like, follow and get discovered by photographers', 'Use PhotoZone Transfer and the creative tools'],
+      variants: [
+        { title: 'Sign in to PhotoZone Graphy', sub: 'Keep your likes, entries and profile in one place.' },
+        { title: 'Welcome back to PhotoZone', sub: 'Sign in to pick up where you left off.' }
+      ],
+      newLead: 'New to PhotoZone?', newLink: 'Create a free account'
+    }
+  };
+
+  function detectContext() {
+    var forced = '';
+    try {
+      forced = document.documentElement.getAttribute('data-pzg-login-context') ||
+               (document.body && document.body.getAttribute('data-pzg-login-context')) ||
+               window.PZG_LOGIN_CONTEXT || '';
+    } catch (e) { /* ignore */ }
+    if (forced && Object.prototype.hasOwnProperty.call(COPY, forced)) return forced;
+    var path = window.location.pathname;
+    for (var k in COPY) {
+      if (k !== 'default' && COPY[k].match && COPY[k].match.test(path)) return k;
+    }
+    return 'default';
+  }
+
+  // Resolve the final wording: context values, falling back to the default for anything missing.
+  function copyFor(key, showIndex) {
+    var known = Object.prototype.hasOwnProperty.call(COPY, key);
+    var c = known ? COPY[key] : COPY['default'], d = COPY['default'];
+    var vs = (c.variants && c.variants.length) ? c.variants : d.variants;
+    var v = vs[showIndex % vs.length];
+    return {
+      key: known ? key : 'default',
+      title: v.title, sub: v.sub,
+      perksTitle: c.perksTitle || d.perksTitle,
+      perks: (c.perks && c.perks.length) ? c.perks : d.perks,
+      newLead: c.newLead || d.newLead,
+      newLink: c.newLink || d.newLink
+    };
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
 
   /* ---------------- state ---------------- */
   var MEM = null;
@@ -287,7 +444,8 @@ body.pzg-nudge-lock{overflow:hidden;}
   var EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
   var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
-  function buildModal(csrfToken) {
+  function buildModal(csrfToken, copy) {
+    var perksHtml = copy.perks.map(function (t) { return '<li>' + TICK + '<span>' + esc(t) + '</span></li>'; }).join('');
     var path = encodeURIComponent(window.location.pathname + window.location.search);
     var csrf = csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '';
     var html = `
@@ -300,19 +458,15 @@ body.pzg-nudge-lock{overflow:hidden;}
     <aside class="pzl-visual" aria-hidden="true">
       <img class="pzl-logo" src="${CONFIG.logoUrl}" alt="">
       <div class="pzl-perks">
-        <p>With a free account you can:</p>
-        <ul>
-          <li>${TICK}<span>Upload to the gallery and build a searchable profile</span></li>
-          <li>${TICK}<span>Like, follow and get discovered by photographers</span></li>
-          <li>${TICK}<span>Use PhotoZone Transfer and the creative tools</span></li>
-        </ul>
+        <p>${esc(copy.perksTitle)}</p>
+        <ul>${perksHtml}</ul>
       </div>
     </aside>
 
     <div class="pzl-body">
       <div class="pzl-inner">
-        <h2 class="pzl-title" id="pzgNudgeTitle">Sign in to PhotoZone Graphy</h2>
-        <p class="pzl-sub">Keep your likes, entries and profile in one place.</p>
+        <h2 class="pzl-title" id="pzgNudgeTitle">${esc(copy.title)}</h2>
+        <p class="pzl-sub">${esc(copy.sub)}</p>
         <div class="pzl-error" id="pzgNudgeError" role="alert"></div>
 
         <div class="pzl-oauth">
@@ -353,7 +507,7 @@ body.pzg-nudge-lock{overflow:hidden;}
           <button type="button" class="pzl-skip" id="pzgNudgeSkip">Not now</button>
         </form>
         <p class="pzl-legal">By signing in you agree to our <a href="${CONFIG.termsUrl}" target="_blank" rel="noopener">Terms</a> and <a href="${CONFIG.privacyUrl}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
-        <p class="pzl-new">New to PhotoZone? <a data-engage href="${CONFIG.signupUrl}">Create a free account</a></p>
+        <p class="pzl-new">${esc(copy.newLead)} <a data-engage href="${CONFIG.signupUrl}">${esc(copy.newLink)}</a></p>
       </div>
     </div>
   </div>
@@ -369,14 +523,22 @@ body.pzg-nudge-lock{overflow:hidden;}
   /* ---------------- show / close ---------------- */
   var isOpen = false, timer = null, busy = false;
 
-  function emit(action) {
-    try { window.dispatchEvent(new CustomEvent('pzg:login-nudge', { detail: { action: action } })); } catch (e) { /* old browsers */ }
+  function emit(action, extra) {
+    try {
+      var detail = { action: action };
+      if (extra) Object.keys(extra).forEach(function (k) { detail[k] = extra[k]; });
+      window.dispatchEvent(new CustomEvent('pzg:login-nudge', { detail: detail }));
+    } catch (e) { /* old browsers */ }
   }
 
-  function showModal(csrfToken, preview) {
+  function showModal(csrfToken, preview, ctxKey) {
     if (isOpen) return;
     injectAssets();
-    var overlay = buildModal(csrfToken);
+    var key = ctxKey || detectContext();
+    // Variant = how many times it has been shown before (read BEFORE recordShow below):
+    // the 1st show uses variant 0, a later show variant 1, so a dismissed message never repeats word for word.
+    var copy = copyFor(key, preview ? 0 : readState().n);
+    var overlay = buildModal(csrfToken, copy);
     var card = overlay.querySelector('.pzl-card');
     var prevFocus = document.activeElement;
 
@@ -389,7 +551,7 @@ body.pzg-nudge-lock{overflow:hidden;}
     isOpen = true;
     window.__pzgLoginNudgeOpen = true;
     if (!preview) recordShow();
-    emit('shown');
+    emit('shown', { context: copy.key });
 
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -556,50 +718,44 @@ body.pzg-nudge-lock{overflow:hidden;}
   }
 
   window.PZGLoginNudge = {
-    show: function () {
-        if (isOpen || busy) return;
+    // show()           wording for the current page
+    // show('gallery')  force one context (use it for buttons like "Join to upload")
+    // show('default')  the plain sign-in wording
+    show: function (ctxKey) {
+      if (isOpen || busy) return;
 
-        busy = true;
+      busy = true;
 
-        getStatus()
-            .then(function (d) {
-                busy = false;
+      getStatus()
+        .then(function (d) {
+          busy = false;
 
-                if (!d) {
-                    return;
-                }
+          if (!d) return;
 
-                if (d.loggedIn) {
-                    window.location.reload();
-                    return;
-                }
+          if (d.loggedIn) {
+            window.location.reload();
+            return;
+          }
 
-                showModal(
-                    d.csrfToken || null,
-                    true
-                );
-            })
-            .catch(function () {
-                busy = false;
+          showModal(d.csrfToken || null, true, typeof ctxKey === 'string' ? ctxKey : undefined);
+        })
+        .catch(function () {
+          busy = false;
 
-                alert(
-                    'The sign-in window could not be loaded. Please refresh the page and try again.'
-                );
-            });
+          alert('The sign-in window could not be loaded. Please refresh the page and try again.');
+        });
     },
 
     reset: function () {
-        MEM = null;
+      MEM = null;
 
-        try {
-            window.localStorage.removeItem(
-                CONFIG.storageKey
-            );
-        } catch (e) {
-            /* ignore */
-        }
+      try {
+        window.localStorage.removeItem(CONFIG.storageKey);
+      } catch (e) {
+        /* ignore */
+      }
     }
-};
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
