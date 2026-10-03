@@ -284,7 +284,7 @@ label.pzp-linkrow{cursor:pointer;}
 .pzp-ci.pzp-warn{background:#fdf0dc;color:#9a6412;}
 .pzp-crow>div{flex:1;min-width:0;}
 .pzp-crow b{display:block;font-size:13.5px;color:#121620;}
-.pzp-crow span{display:block;font-size:12px;color:#6b7686;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pzp-crow>div span{display:block;font-size:12px;color:#6b7686;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pzp-crow button{flex:none;border:0;background:#f1f4f9;color:#1d3f78;border-radius:9px;padding:7px 12px;cursor:pointer;font:700 12px/1 "Manrope",system-ui,sans-serif;}
 .pzp-crow button:hover{background:#e3e9f3;}
 .pzp-sugg{margin:12px 0 12px;padding:12px 13px;border-radius:12px;background:#f7f9fc;border:1px solid #e5eaf2;}
