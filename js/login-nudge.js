@@ -1,5 +1,5 @@
 /**
- * login-nudge.js  (PhotoZone Graphy)   v3: dynamic, page-aware wording
+ * login-nudge.js  (PhotoZone Graphy)   v4: page-aware wording, per-page frequency, social links
  *
  * Upload to:  https://cdn.photozonegraphy.com/js/login-nudge.js
  *   <script src="https://cdn.photozonegraphy.com/js/login-nudge.js" defer></script>
@@ -17,6 +17,24 @@
  *   second, so a visitor who dismisses it doesn't see the same sentence twice.
  *   Anything a context doesn't define falls back to the default wording.
  *   Open it from a button with a specific message:  PZGLoginNudge.show('gallery')
+ *
+ * PER-PAGE FREQUENCY (v4)
+ *   Each page type decides how often the nudge may appear (see FREQ and the `freq` of each COPY entry):
+ *     gallery / curated gallery  often: 5 shows per round, 3s after load, then 40s, 90s, 3min, 6min; quiet 90 min
+ *     certificates (all 3 pages) once a day
+ *     contact                    every single page load (no memory, ignores cool-downs)
+ *     everything else            between those two; unknown pages keep the original 3-show rhythm
+ *   Pages with the same `group` share one budget (e.g. the 3 certificate pages count as one).
+ *   Safety rails: never two nudges within 30s of each other across pages, and a visitor who clicks
+ *   Google / Discord / Create account / Forgot password is left alone for hours (except `always` pages).
+ *   Counters live in localStorage (key pzg_login_nudge_v2). Check what it will do on any page:
+ *     PZGLoginNudge.explain()                 -> this page
+ *     PZGLoginNudge.explain('/certificates')  -> any path
+ *
+ * SOCIAL LINKS (v4)
+ *   Instagram, YouTube, Facebook and X sit under the perks on the photo panel (and in a small row
+ *   below the form on phones), plus an "All links" link to /social. Add or remove platforms in SOCIALS.
+ *   They open in a new tab, so the nudge stays where it is. Hidden on /social itself.
  *
  * LAYOUT (v2)
  *   - Shorter card (about 550px) so it fits laptop screens without an inner scrollbar
@@ -60,22 +78,52 @@
 
     EXCLUDE: /^\/(auth|checkout|buy-package|legal|admin)(\/|$)/i,
 
-    storageKey: 'pzg_login_nudge_v1',
-    delaysMs: [4000, 90000, 300000],
-    cooldownMs: 4 * 60 * 60 * 1000,
-    engagedCooldownMs: 6 * 60 * 60 * 1000,
-    minPageDelayMs: 8000,
+    storageKey: 'pzg_login_nudge_v2',
+    legacyStorageKey: 'pzg_login_nudge_v1',
+    minPageDelayMs: 8000,            // a follow-up show on a fresh page waits at least this long
+    minGlobalGapMs: 30000,           // never two nudges closer than this, even on different pages
+    maxTimerMs: 20 * 60 * 1000,      // longer waits are re-planned on the next page load
+    socialMoreUrl: '/social',
     afterSupportMs: 8000,
     statusRetryMs: 30000,
     tokenWaitMs: 8000
   };
 
+  /* ---------------- how often (per page type) ---------------- */
+  var MIN = 60 * 1000, HOUR = 60 * MIN;
+  //   first    ms after page load for the 1st show
+  //   repeat   waits after closing before the 2nd, 3rd... show of one round ([] = once per round)
+  //   cooldown quiet time once the round is used up
+  //   engaged  quiet time after they click Google / Discord / Create account / Forgot password
+  //   always   true = every page load, once per load, ignores every cool-down
+  var FREQ = {
+    normal: { first: 4000,  repeat: [90 * 1000, 5 * MIN], cooldown: 4 * HOUR, engaged: 6 * HOUR },
+    often:  { first: 3000,  repeat: [40 * 1000, 90 * 1000, 3 * MIN, 6 * MIN], cooldown: 90 * MIN, engaged: 6 * HOUR },
+    steady: { first: 6000,  repeat: [2 * MIN, 6 * MIN], cooldown: 3 * HOUR, engaged: 6 * HOUR },
+    gentle: { first: 12000, repeat: [3 * MIN], cooldown: 6 * HOUR, engaged: 8 * HOUR },
+    once:   { first: 8000,  repeat: [], cooldown: 12 * HOUR, engaged: 12 * HOUR },
+    daily:  { first: 6000,  repeat: [], cooldown: 24 * HOUR, engaged: 24 * HOUR },
+    always: { first: 2500,  always: true }
+  };
+
+  /* ---------------- social links ---------------- */
+  // on:false hides one. Add a platform by adding a line (url + a 24x24 svg that uses currentColor).
+  var SOCIALS = [
+    { key: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/photozonegraphy/', on: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>' },
+    { key: 'youtube',   label: 'YouTube',   url: 'https://www.youtube.com/@PhotoZoneGraphy',   on: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg>' },
+    { key: 'facebook',  label: 'Facebook',  url: 'https://www.facebook.com/photozonegraphy/',  on: true, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>' },
+    { key: 'x',         label: 'X',         url: 'https://x.com/photozonegraphy',              on: true, icon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>' },
+    { key: 'linkedin',  label: 'LinkedIn',  url: 'https://www.linkedin.com/company/photozonegraphy', on: false, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>' }
+  ];
+
   /* ---------------- dynamic copy ---------------- */
   // Edit the wording here. Keep promises true: only mention things the site really offers.
   // match = tested against location.pathname; the FIRST matching entry wins, so specific ones come first.
+  // group = pages that share one frequency budget. social:false = hide the social row on that page.
+  // Anything an entry leaves out (perks, newLead...) falls back to `default`.
   var COPY = {
     certificateClaim: {
-      match: /^\/certificates?\/claim(\/|$)/i,
+      match: /^\/certificates?\/claim(\/|$)/i, group: 'certificates', freq: { base: 'daily', first: 2000 },
       perksTitle: 'Claim your certificate:',
       perks: ['Claim and keep your certificate', 'Show it on your public profile', 'Anyone can verify it online'],
       variants: [
@@ -85,7 +133,7 @@
       newLead: 'New here?', newLink: 'Create a free account to claim it'
     },
     certificateVerify: {
-      match: /^\/certificates?\/verify(\/|$)/i,
+      match: /^\/certificates?\/verify(\/|$)/i, group: 'certificates', freq: { base: 'daily', first: 8000 },
       perksTitle: 'With a free account:',
       perks: ['Earn certificates for your own work', 'Show them on your public profile', 'Anyone can verify them online'],
       variants: [
@@ -95,7 +143,7 @@
       newLead: 'New here?', newLink: 'Join free and start collecting certificates'
     },
     certificates: {
-      match: /^\/certificates?(\/|$)/i,
+      match: /^\/certificates?(\/|$)/i, group: 'certificates', freq: 'daily',
       perksTitle: 'With a free account:',
       perks: ['Collect certificates for your achievements', 'Show them on your public profile', 'Anyone can verify them online'],
       variants: [
@@ -104,28 +152,195 @@
       ],
       newLead: 'New here?', newLink: 'Join free and start collecting certificates'
     },
+    curatedGallery: {
+      match: /^\/curated[_-]?gallery(\/|$)/i, group: 'gallery', freq: 'often',
+      perksTitle: 'Reach the Curated Gallery:',
+      perks: ['Upload your best photos', 'Earn badges when your images make it in', 'Be seen by the whole community'],
+      variants: [
+        { title: 'Dream of the Curated Gallery?', sub: 'Sign in and upload. Images that make it in earn badges.' },
+        { title: 'Your photo could be featured here', sub: 'Join PhotoZone Graphy and put your best work forward.' },
+        { title: 'Ready to share your best shot?', sub: 'Sign in to upload, and see how far it goes.' }
+      ],
+      newLead: 'New here?', newLink: 'Create a free account and start uploading'
+    },
     gallery: {
-      match: /^\/(gallery|curated-gallery|explore|photos?)(\/|$)/i,
+      match: /^\/gallery(\/|$)/i, group: 'gallery', freq: 'often',
       perksTitle: 'Join the gallery:',
       perks: ['Upload your photos and get seen worldwide', 'Like and follow photographers you love', 'Build a profile people can search for'],
       variants: [
         { title: 'Explore more, and join the gallery', sub: 'Sign in to like, follow and upload your own photos.' },
-        { title: 'Your photos belong here too', sub: 'Join the gallery and get discovered by photographers around the world.' }
+        { title: 'Your photos belong here too', sub: 'Join the gallery and get discovered by photographers around the world.' },
+        { title: 'Found one you love?', sub: 'Sign in to like it, follow the photographer, and share your own work.' },
+        { title: 'Ready to add your own?', sub: 'Create a free account and upload to the gallery in minutes.' }
       ],
       newLead: 'New here?', newLink: 'Create a free account and start uploading'
     },
-    competitions: {
-      match: /^\/(competitions?|contests?|events?|awards?|challenges?)(\/|$)/i,
+    contests: {
+      match: /^\/(contests?|competitions?)(\/|$)/i, freq: 'steady',
       perksTitle: 'Ready to compete?',
-      perks: ['Enter international photography competitions', 'Earn badges and certificates', 'Get your work in front of the community'],
+      perks: ['Enter international photography contests', 'Be judged by a rotational global jury', 'Earn badges and certificates'],
       variants: [
-        { title: 'Ready to compete?', sub: 'Sign in to enter competitions and put your work in front of the community.' },
-        { title: 'Your next entry starts here', sub: 'Join PhotoZone Graphy and take part in international competitions.' }
+        { title: 'Ready to enter a contest?', sub: 'Sign in to compete in international contests judged by a global jury.' },
+        { title: 'Your next entry starts here', sub: 'Join PhotoZone Graphy and take part in international contests.' },
+        { title: 'Think your shot can win?', sub: 'Create a free account and find out.' }
       ],
       newLead: 'New here?', newLink: 'Create a free account and enter'
     },
+    archives: {
+      match: /^\/archives?(\/|$)/i, freq: 'gentle',
+      perksTitle: 'Be part of the next one:',
+      perks: ['Revisit past contests any time', 'Enter the upcoming ones', 'Earn badges and certificates'],
+      variants: [
+        { title: 'Seen the past contests?', sub: 'Sign in to enter the next one.' },
+        { title: 'Be part of the next chapter', sub: 'Join PhotoZone Graphy and enter upcoming contests.' }
+      ]
+    },
+    meritList: {
+      match: /^\/merit[-_]?list(\/|$)/i, freq: 'gentle',
+      perksTitle: 'Make the list:',
+      perks: ['Enter international contests', 'Earn your place on the merit list', 'Collect certificates for your work'],
+      variants: [
+        { title: 'Want to see your name here?', sub: 'Enter a contest and earn your place on the merit list.' },
+        { title: 'Climb the merit list', sub: 'Sign in to enter contests and get recognised.' }
+      ]
+    },
+    search: {
+      match: /^\/search(\/|$)/i, freq: 'gentle',
+      perksTitle: 'With a free account:',
+      perks: ['Follow photographers and like their work', 'Build a searchable profile', 'Get discovered by photographers'],
+      variants: [
+        { title: 'Looking for photographers?', sub: 'Sign in to follow them, and build a profile people can find.' },
+        { title: 'Get found, too', sub: 'Create a free account and a searchable profile of your own.' }
+      ]
+    },
+    toolPdf2img: {
+      match: /^\/tools\/converter\/pdf2img(\/|$)/i, group: 'tools', freq: { base: 'once', first: 20000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Turning a PDF into images?', sub: 'Sign in to use more PhotoZone tools, and to share your own photos.' },
+        { title: 'PDF to images, done', sub: 'Create a free account for the rest of the toolbox.' }
+      ]
+    },
+    toolImg2pdf: {
+      match: /^\/tools\/converter\/img2pdf(\/|$)/i, group: 'tools', freq: { base: 'once', first: 20000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Turning images into a PDF?', sub: 'Sign in to use more PhotoZone tools, and to share your own photos.' },
+        { title: 'Images to PDF, done', sub: 'Create a free account for the rest of the toolbox.' }
+      ]
+    },
+    toolBgRemover: {
+      match: /^\/tools\/bg-remover(\/|$)/i, group: 'tools', freq: { base: 'once', first: 20000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Need a cleaner background?', sub: 'Sign in to use more PhotoZone tools, and to share your work in the gallery.' },
+        { title: 'Background gone, what next?', sub: 'Create a free account and show the result to the community.' }
+      ]
+    },
+    toolQr: {
+      match: /^\/tools\/qr-generator(\/|$)/i, group: 'tools', freq: { base: 'once', first: 20000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Making a QR code?', sub: 'Create a free account to explore more tools and the community.' },
+        { title: 'QR code ready?', sub: 'Sign in to share your photography, too.' }
+      ]
+    },
+    toolCompressor: {
+      match: /^\/tools\/imagecompressor(\/|$)/i, group: 'tools', freq: { base: 'once', first: 20000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Shrinking your images?', sub: 'Sign in to use more PhotoZone tools, and to upload to the gallery.' },
+        { title: 'Smaller files, bigger audience', sub: 'Create a free account and share your photos.' }
+      ]
+    },
+    toolExif: {
+      match: /^\/tools\/exif-extractor(\/|$)/i, group: 'tools', freq: { base: 'once', first: 20000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Curious about your camera settings?', sub: 'Sign in to explore more tools, and to share your photos with the community.' },
+        { title: 'Got the details?', sub: 'Create a free account and put the photo to work.' }
+      ]
+    },
+    tools: {
+      match: /^\/tools(\/|$)/i, group: 'tools', freq: { base: 'once', first: 15000 },
+      perksTitle: 'More from PhotoZone:',
+      perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Sign in to make the most of the tools', sub: 'Converters, compressor, QR codes and more, all in one place.' },
+        { title: 'One account, every tool', sub: 'Create a free account and join the community.' }
+      ]
+    },
+    jurors: {
+      match: /^\/jurors?(\/|$)/i, freq: { base: 'gentle', first: 10000 },
+      perksTitle: 'Face the jury:',
+      perks: ['Enter international contests', 'Be judged by a rotational global jury panel', 'Collect certificates for your work'],
+      variants: [
+        { title: 'Your work, in front of our jury', sub: 'Enter a contest and have it judged by our rotational global jury panel.' },
+        { title: 'Meet the jury, then enter', sub: 'Sign in to enter an international contest.' }
+      ]
+    },
+    team: {
+      match: /^\/team(\/|$)/i, group: 'team', freq: { base: 'once', first: 25000 },
+      perksTitle: 'Join the community:',
+      perks: ['Join a youth-led international community', 'Share your work in the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Like what the team is building?', sub: 'Join PhotoZone Graphy and be part of it.' },
+        { title: 'Join the community', sub: 'Create a free account and take part.' }
+      ]
+    },
+    staff: {
+      match: /^\/staff(\/|$)/i, group: 'team', freq: { base: 'once', first: 25000 },
+      perksTitle: 'Join the community:',
+      perks: ['Join a youth-led international community', 'Share your work in the gallery', 'Enter international contests'],
+      variants: [
+        { title: 'Say hello to PhotoZone', sub: 'Create a free account and join the community.' },
+        { title: 'Part of the community?', sub: 'Sign in to upload, follow and get discovered.' }
+      ]
+    },
+    about: {
+      match: /^\/about(\/|$)/i, freq: { base: 'once', first: 25000 },
+      perksTitle: 'Join the community:',
+      perks: ['Photographers from over 16 countries', 'International contests with a global jury', 'A gallery to share your work'],
+      variants: [
+        { title: 'Part of the story?', sub: 'PhotoZone Graphy is a youth-led international photography community. Join in.' },
+        { title: 'Join photographers from 16+ countries', sub: 'Sign in, or create a free account, to take part.' }
+      ]
+    },
+    contact: {
+      match: /^\/contact(\/|$)/i, freq: 'always',
+      variants: [
+        { title: 'Join us while you\u2019re here', sub: 'Sign in, or follow us on social media to stay in the loop.' },
+        { title: 'Not a member yet?', sub: 'Create a free account, enter contests and get discovered.' },
+        { title: 'Welcome back?', sub: 'Sign in to pick up where you left off.' },
+        { title: 'Stay in touch', sub: 'Follow us, and join the community of photographers.' }
+      ]
+    },
+    social: {
+      match: /^\/social(\/|$)/i, freq: { base: 'daily', first: 20000 }, social: false,
+      perksTitle: 'With a free account:',
+      perks: ['Upload your photos to the gallery', 'Enter international contests', 'Get discovered by photographers'],
+      variants: [
+        { title: 'Stay close to PhotoZone', sub: 'Follow us everywhere, and create a free account to join in.' },
+        { title: 'Follow, then join', sub: 'Sign in to upload, enter contests and get discovered.' }
+      ]
+    },
+    membership: {
+      match: /^\/membership(\/|$)/i, freq: 'steady',
+      perksTitle: 'With Pro you get:',
+      perks: ['PhotoZone Transfer and PhotoZone Cloud', 'Bigger gallery uploads', 'Priority placement and a Pro badge'],
+      variants: [
+        { title: 'Sign in to choose your plan', sub: 'Pro adds Transfer, Cloud, bigger uploads and more.' },
+        { title: 'Ready to go Pro?', sub: 'Sign in, or create a free account, to get started.' }
+      ]
+    },
     transfer: {
-      match: /^\/transfer(\/|$)/i,
+      match: /^\/transfer(\/|$)/i, freq: 'steady',
       perksTitle: 'PhotoZone Transfer:',
       perks: ['Send big photo and video files', 'Recipients don\u2019t need an account', 'Keep your transfers in one place'],
       variants: [
@@ -134,7 +349,7 @@
       ]
     },
     cloud: {
-      match: /^\/cloud(\/|$)/i,
+      match: /^\/cloud(\/|$)/i, freq: 'steady',
       perksTitle: 'PhotoZone Cloud:',
       perks: ['Store your work in PhotoZone Cloud', 'Reach it with your PhotoZone account', 'Included with Pro membership'],
       variants: [
@@ -142,24 +357,15 @@
         { title: 'Pick up where you left off', sub: 'Sign in to open your PhotoZone Cloud.' }
       ]
     },
-    membership: {
-      match: /^\/membership(\/|$)/i,
-      perksTitle: 'With Pro you get:',
-      perks: ['PhotoZone Transfer and PhotoZone Cloud', 'Bigger gallery uploads', 'Priority placement and a Pro badge'],
-      variants: [
-        { title: 'Sign in to choose your plan', sub: 'Pro adds Transfer, Cloud, bigger uploads and more.' },
-        { title: 'Ready to go Pro?', sub: 'Sign in, or create a free account, to get started.' }
-      ]
-    },
     jennie: {
-      match: /^\/(jennie[-_]?ai|jenniiai)(\/|$)/i,
+      match: /^\/(jennie[-_]?ai|jenniiai)(\/|$)/i, freq: 'once',
       variants: [
         { title: 'Sign in to use Jennie AI', sub: 'Sign in, or create a free account, to get started.' },
         { title: 'Jennie is ready when you are', sub: 'Sign in to continue.' }
       ]
     },
     profile: {
-      match: /^\/profile\//i,
+      match: /^\/profile\//i, freq: { base: 'gentle', first: 10000, cooldown: 3 * HOUR },
       perksTitle: 'With a free account:',
       perks: ['Follow photographers and like their work', 'Build a profile of your own', 'Get discovered in search'],
       variants: [
@@ -168,7 +374,18 @@
       ],
       newLead: 'New here?', newLink: 'Create a free account'
     },
+    home: {
+      match: /^\/(index\.(php|html?))?$/i, freq: 'gentle',
+      perksTitle: 'Join PhotoZone Graphy:',
+      perks: ['Enter international contests', 'Be judged by a rotational global jury panel', 'Share your work in the gallery'],
+      variants: [
+        { title: 'Welcome to PhotoZone Graphy', sub: 'Join photographers from over 16 countries. Enter contests and share your work.' },
+        { title: 'A global stage for your photography', sub: 'Sign in to enter contests and get discovered.' },
+        { title: 'Ready to join in?', sub: 'Sign in, or create a free account, in a minute.' }
+      ]
+    },
     default: {
+      freq: 'normal',
       perksTitle: 'With a free account you can:',
       perks: ['Upload to the gallery and build a searchable profile', 'Like, follow and get discovered by photographers', 'Use PhotoZone Transfer and the creative tools'],
       variants: [
@@ -179,24 +396,42 @@
     }
   };
 
-  function detectContext() {
-    var forced = '';
-    try {
-      forced = document.documentElement.getAttribute('data-pzg-login-context') ||
-               (document.body && document.body.getAttribute('data-pzg-login-context')) ||
-               window.PZG_LOGIN_CONTEXT || '';
-    } catch (e) { /* ignore */ }
-    if (forced && Object.prototype.hasOwnProperty.call(COPY, forced)) return forced;
-    var path = window.location.pathname;
+  function hasCtx(key) { return typeof key === 'string' && Object.prototype.hasOwnProperty.call(COPY, key); }
+
+  // Which page type is this?  An explicit marker wins (when no path is passed), then the URL.
+  function detectContext(pathOverride) {
+    if (pathOverride === undefined) {
+      var forced = '';
+      try {
+        forced = document.documentElement.getAttribute('data-pzg-login-context') ||
+                 (document.body && document.body.getAttribute('data-pzg-login-context')) ||
+                 window.PZG_LOGIN_CONTEXT || '';
+      } catch (e) { /* ignore */ }
+      if (hasCtx(forced)) return forced;
+    }
+    var path = pathOverride !== undefined ? pathOverride : window.location.pathname;
     for (var k in COPY) {
       if (k !== 'default' && COPY[k].match && COPY[k].match.test(path)) return k;
     }
     return 'default';
   }
+  function stateKey(key) { return hasCtx(key) ? (COPY[key].group || key) : 'default'; }
 
-  // Resolve the final wording: context values, falling back to the default for anything missing.
+  function freqFor(key) {
+    var f = hasCtx(key) ? COPY[key].freq : null;
+    var spec = typeof f === 'string' ? { base: f } : (f || {});
+    var prof = FREQ[spec.base] || FREQ.normal, out = {};
+    ['first', 'repeat', 'cooldown', 'engaged', 'always'].forEach(function (k) {
+      out[k] = spec[k] !== undefined ? spec[k] : (prof[k] !== undefined ? prof[k] : FREQ.normal[k]);
+    });
+    out.always = !!out.always;
+    if (!out.repeat) out.repeat = [];
+    return out;
+  }
+
+  // Final wording: the page's values, falling back to the default for anything missing.
   function copyFor(key, showIndex) {
-    var known = Object.prototype.hasOwnProperty.call(COPY, key);
+    var known = hasCtx(key);
     var c = known ? COPY[key] : COPY['default'], d = COPY['default'];
     var vs = (c.variants && c.variants.length) ? c.variants : d.variants;
     var v = vs[showIndex % vs.length];
@@ -206,7 +441,8 @@
       perksTitle: c.perksTitle || d.perksTitle,
       perks: (c.perks && c.perks.length) ? c.perks : d.perks,
       newLead: c.newLead || d.newLead,
-      newLink: c.newLink || d.newLink
+      newLink: c.newLink || d.newLink,
+      social: c.social !== false
     };
   }
   function esc(s) {
@@ -215,42 +451,64 @@
     });
   }
 
-  /* ---------------- state ---------------- */
+  /* ---------------- state (localStorage, one budget per page group) ---------------- */
   var MEM = null;
-  function fresh() { return { v: 1, n: 0, last: 0, cd: 0 }; }
-  function readState() {
+  function freshState() { return { v: 2, c: {}, any: 0, eng: 0 }; }
+  function readAll() {
     try {
       var raw = window.localStorage.getItem(CONFIG.storageKey);
-      if (raw) { var s = JSON.parse(raw); if (s && s.v === 1) { MEM = s; return s; } }
+      if (raw) { var s = JSON.parse(raw); if (s && s.v === 2 && s.c) { MEM = s; return s; } }
     } catch (e) { if (MEM) return MEM; }
-    return MEM || fresh();
+    return MEM || freshState();
   }
-  function writeState(s) {
+  function writeAll(s) {
     MEM = s;
-    try { window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(s)); } catch (e) { /* private mode */ }
+    try {
+      window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(s));
+      window.localStorage.removeItem(CONFIG.legacyStorageKey);   // old single-counter format
+    } catch (e) { /* private mode */ }
   }
+  function emptyCtx() { return { n: 0, last: 0, cd: 0 }; }
+  function shownCount(key) { var cs = readAll().c[stateKey(key)]; return cs ? cs.n : 0; }
 
-  // ms until the next show, or null for "not now"
-  function planNext(onLoad) {
-    var s = readState(), now = Date.now(), d = CONFIG.delaysMs, w;
-    if (s.cd && now < s.cd) return null;
-    if (s.cd && now >= s.cd) { s.n = 0; s.cd = 0; s.last = 0; writeState(s); }
-    if (s.n >= d.length) return null;
-    if (s.n === 0) return onLoad ? d[0] : 0;
-    w = Math.min(s.last + d[s.n] - now, d[s.n]);
-    return Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
+  // ms until the next show on this page, or null for "not now"
+  function planNext(key, onLoad) {
+    var f = freqFor(key), all = readAll(), now = Date.now(), w;
+    var cs = all.c[stateKey(key)] || emptyCtx();
+    if (f.always) return onLoad ? f.first : null;                 // every page load, once per load
+    if (all.eng && now < all.eng) return null;                    // they just went to sign up / sign in
+    if (cs.cd && now < cs.cd) return null;                        // quiet period
+    if (cs.cd && now >= cs.cd) cs = emptyCtx();                   // quiet period over: a new round
+    if (cs.n >= 1 + f.repeat.length) return null;
+    if (cs.n === 0) {
+      w = onLoad ? f.first : 0;
+    } else {
+      var gap = f.repeat[cs.n - 1];
+      w = Math.min(cs.last + gap - now, gap);                     // min() guards against a wrong clock
+      w = Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
+    }
+    if (all.any) w = Math.max(w, all.any + CONFIG.minGlobalGapMs - now);   // not right after another nudge
+    w = Math.max(w, 0);
+    return w > CONFIG.maxTimerMs ? null : w;
   }
-  function recordShow() {
-    var s = readState(), now = Date.now();
-    s.n += 1; s.last = now;
-    if (s.n >= CONFIG.delaysMs.length) s.cd = now + CONFIG.cooldownMs;
-    writeState(s);
+  function recordShow(key) {
+    var f = freqFor(key), sk = stateKey(key), all = readAll(), now = Date.now();
+    var cs = all.c[sk] || emptyCtx();
+    if (cs.cd && now >= cs.cd) cs = emptyCtx();
+    cs.n += 1; cs.last = now; all.any = now;
+    if (!f.always && cs.n >= 1 + f.repeat.length) cs.cd = now + f.cooldown;
+    all.c[sk] = cs; writeAll(all);
   }
-  function recordClose() { var s = readState(); s.last = Date.now(); writeState(s); }
-  function recordEngaged() {
-    var s = readState(), now = Date.now();
-    s.n = CONFIG.delaysMs.length; s.last = now; s.cd = now + CONFIG.engagedCooldownMs;
-    writeState(s);
+  function recordClose(key) {
+    var sk = stateKey(key), all = readAll(), cs = all.c[sk] || emptyCtx();
+    cs.last = all.any = Date.now(); all.c[sk] = cs; writeAll(all);
+  }
+  function recordEngaged(key) {
+    var f = freqFor(key), sk = stateKey(key), all = readAll(), now = Date.now();
+    var cs = all.c[sk] || emptyCtx();
+    cs.n = 1 + f.repeat.length; cs.last = now; cs.cd = now + f.engaged;
+    all.c[sk] = cs; all.eng = now + f.engaged; all.any = now;
+    writeAll(all);
   }
 
   /* ---------------- environment ---------------- */
@@ -316,7 +574,7 @@
 .pzl-perks p{margin:0 0 12px;font-size:15px;font-weight:800;letter-spacing:-.01em;}
 .pzl-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;}
 .pzl-perks li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;font-weight:600;}
-.pzl-perks svg{flex:none;width:16px;height:16px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+.pzl-perks li svg{flex:none;width:16px;height:16px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
 
 /* right form panel: content is centred in a fixed-width column */
 .pzl-body{position:relative;display:flex;min-height:0;padding:32px 40px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
@@ -370,6 +628,24 @@
 .pzl-new{margin:14px 0 0;padding-top:14px;border-top:1px solid #edf0f5;text-align:center;font-size:13px;color:#566072;}
 .pzl-new a{font-weight:700;color:#2855a0;text-decoration:none;}
 .pzl-new a:hover{text-decoration:underline;}
+
+/* social links: round buttons on the photo panel (desktop), a small row under the form (phones) */
+.pzl-follow{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.28);}
+.pzl-follow-t{display:block;margin:0 0 9px;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;opacity:.92;}
+.pzl-soc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.pzl-s{display:grid;place-items:center;flex:none;border-radius:50%;text-shadow:none;text-decoration:none;
+  transition:background .15s ease,color .15s ease,transform .15s ease;-webkit-tap-highlight-color:transparent;}
+.pzl-s svg{width:17px;height:17px;display:block;}
+.pzl-soc .pzl-s{width:36px;height:36px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;}
+.pzl-soc .pzl-s:hover{background:#fff;color:#0f1420;transform:translateY(-1px);}
+.pzl-soc .pzl-more{margin-left:2px;padding:4px 2px;font-size:12px;font-weight:700;color:#fff;text-decoration:underline;text-underline-offset:3px;}
+.pzl-visual :focus-visible{outline-color:#fff;}
+.pzl-follow-b{display:none;align-items:center;justify-content:center;gap:8px;margin-top:12px;}
+.pzl-follow-b>span{margin-right:2px;font-size:12px;font-weight:700;color:#7a8494;}
+.pzl-follow-b .pzl-s{width:34px;height:34px;background:#f1f4f9;border:1px solid #e3e9f3;color:#566072;}
+.pzl-follow-b .pzl-s:hover{background:#e6ebf3;color:#121620;}
+.pzl-follow-b .pzl-more{margin-left:2px;font-size:12px;font-weight:700;color:#2855a0;text-decoration:none;}
+.pzl-follow-b .pzl-more:hover{text-decoration:underline;}
 .pzg-nudge-overlay :focus-visible{outline:2px solid #2855a0;outline-offset:2px;}
 body.pzg-nudge-lock{overflow:hidden;}
 
@@ -395,6 +671,7 @@ body.pzg-nudge-lock{overflow:hidden;}
   .pzl-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:480px;overflow-y:auto;overscroll-behavior:contain;}
   .pzl-visual{height:84px;padding:16px 20px;justify-content:flex-start;}
   .pzl-perks{display:none;}
+  .pzl-follow-b{display:flex;}
   .pzl-body{padding:22px 22px calc(18px + env(safe-area-inset-bottom));overflow:visible;}
   .pzl-input input{font-size:16px;}
 }
@@ -446,6 +723,14 @@ body.pzg-nudge-lock{overflow:hidden;}
 
   function buildModal(csrfToken, copy) {
     var perksHtml = copy.perks.map(function (t) { return '<li>' + TICK + '<span>' + esc(t) + '</span></li>'; }).join('');
+    var socialLinks = function (cls) {
+      return SOCIALS.filter(function (x) { return x.on; }).map(function (x) {
+        return '<a class="pzl-s" data-social="' + x.key + '" href="' + x.url + '" target="_blank" rel="noopener noreferrer" aria-label="PhotoZone Graphy on ' + x.label + '" title="' + x.label + '">' + x.icon + '</a>';
+      }).join('');
+    };
+    var moreLink = '<a class="pzl-more" data-social="more" href="' + CONFIG.socialMoreUrl + '" target="_blank" rel="noopener">All links</a>';
+    var socialPanel = copy.social ? '<div class="pzl-follow"><span class="pzl-follow-t">Follow PhotoZone</span><div class="pzl-soc">' + socialLinks() + moreLink + '</div></div>' : '';
+    var socialBody = copy.social ? '<div class="pzl-follow-b"><span>Follow us</span>' + socialLinks() + moreLink.replace('All links', 'More') + '</div>' : '';
     var path = encodeURIComponent(window.location.pathname + window.location.search);
     var csrf = csrfToken ? String(csrfToken).replace(/"/g, '&quot;') : '';
     var html = `
@@ -455,11 +740,12 @@ body.pzg-nudge-lock{overflow:hidden;}
       <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
 
-    <aside class="pzl-visual" aria-hidden="true">
+    <aside class="pzl-visual">
       <img class="pzl-logo" src="${CONFIG.logoUrl}" alt="">
       <div class="pzl-perks">
         <p>${esc(copy.perksTitle)}</p>
         <ul>${perksHtml}</ul>
+        ${socialPanel}
       </div>
     </aside>
 
@@ -508,6 +794,7 @@ body.pzg-nudge-lock{overflow:hidden;}
         </form>
         <p class="pzl-legal">By signing in you agree to our <a href="${CONFIG.termsUrl}" target="_blank" rel="noopener">Terms</a> and <a href="${CONFIG.privacyUrl}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         <p class="pzl-new">${esc(copy.newLead)} <a data-engage href="${CONFIG.signupUrl}">${esc(copy.newLink)}</a></p>
+        ${socialBody}
       </div>
     </div>
   </div>
@@ -537,7 +824,7 @@ body.pzg-nudge-lock{overflow:hidden;}
     var key = ctxKey || detectContext();
     // Variant = how many times it has been shown before (read BEFORE recordShow below):
     // the 1st show uses variant 0, a later show variant 1, so a dismissed message never repeats word for word.
-    var copy = copyFor(key, preview ? 0 : readState().n);
+    var copy = copyFor(key, preview ? 0 : shownCount(key));
     var overlay = buildModal(csrfToken, copy);
     var card = overlay.querySelector('.pzl-card');
     var prevFocus = document.activeElement;
@@ -550,8 +837,8 @@ body.pzg-nudge-lock{overflow:hidden;}
 
     isOpen = true;
     window.__pzgLoginNudgeOpen = true;
-    if (!preview) recordShow();
-    emit('shown', { context: copy.key });
+    if (!preview) recordShow(key);
+    emit('shown', { context: copy.key, group: stateKey(key), always: freqFor(key).always });
 
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -580,8 +867,8 @@ body.pzg-nudge-lock{overflow:hidden;}
       try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
       emit(reason);
       if (preview || reason === 'engaged') return;
-      recordClose();
-      var w = planNext(false);
+      recordClose(key);
+      var w = planNext(key, false);
       if (w !== null) { clearTimeout(timer); timer = setTimeout(attempt, w); }
     }
 
@@ -600,10 +887,15 @@ body.pzg-nudge-lock{overflow:hidden;}
     overlay.querySelector('#pzgNudgeClose').addEventListener('click', function () { close('dismissed'); });
     overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close('dismissed'); });
 
+    // Social links open in a new tab, so the nudge stays put. Just let the page know (analytics).
+    overlay.querySelectorAll('[data-social]').forEach(function (a) {
+      a.addEventListener('click', function () { emit('social', { platform: a.getAttribute('data-social') }); });
+    });
+
     // Google / Discord / Create account / Forgot password: they are leaving to do something, so end the round.
     overlay.querySelectorAll('[data-engage]').forEach(function (a) {
       a.addEventListener('click', function () {
-        if (!preview) recordEngaged();
+        if (!preview) recordEngaged(key);
         emit('engaged');
       });
     });
@@ -691,7 +983,7 @@ body.pzg-nudge-lock{overflow:hidden;}
     getStatus().then(function (d) {
       busy = false;
       if (!d || d.loggedIn) return;                                   // logged in (maybe via another tab): stop for good
-      var w = planNext(false);                                        // another tab may have shown it meanwhile
+      var w = planNext(detectContext(), false);                       // another tab may have shown it meanwhile
       if (w === null) return;
       if (w > 1000) { timer = setTimeout(attempt, w); return; }
       showModal(d.csrfToken || null, false);
@@ -704,7 +996,7 @@ body.pzg-nudge-lock{overflow:hidden;}
   function boot(tries) {
     getStatus().then(function (d) {
       if (!d || d.loggedIn) return;                                   // logged in: no timers at all
-      var w = planNext(true);
+      var w = planNext(detectContext(), true);
       if (w === null) return;
       timer = setTimeout(attempt, w);
     }).catch(function () {
@@ -746,11 +1038,25 @@ body.pzg-nudge-lock{overflow:hidden;}
         });
     },
 
+    // What will the nudge do on this page (or any path)? Handy for checking the rules.
+    explain: function (path) {
+      var key = path ? detectContext(path) : detectContext();
+      var f = freqFor(key), all = readAll(), cs = all.c[stateKey(key)] || emptyCtx(), now = Date.now();
+      var iso = function (t) { return t > now ? new Date(t).toISOString() : null; };
+      return {
+        context: key, group: stateKey(key),
+        rule: f.always ? 'every page load' : ((1 + f.repeat.length) + ' show(s) per round, then quiet ' + Math.round(f.cooldown / MIN) + ' min'),
+        showsThisRound: cs.n, quietUntil: iso(cs.cd), engagedQuietUntil: iso(all.eng),
+        nextShowInMsAfterPageLoad: planNext(key, true)
+      };
+    },
+
     reset: function () {
       MEM = null;
 
       try {
         window.localStorage.removeItem(CONFIG.storageKey);
+        window.localStorage.removeItem(CONFIG.legacyStorageKey);
       } catch (e) {
         /* ignore */
       }
