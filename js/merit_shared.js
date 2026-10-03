@@ -18,7 +18,10 @@
   function post(data) {
     var fd = new FormData();
     Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
-    return fetch(ENDPOINT, { method: 'POST', body: fd, keepalive: true, credentials: 'same-origin' })
+    var opts = { method: 'POST', body: fd, keepalive: true, credentials: 'same-origin' };
+    // If the server redirects (e.g. strips ".php"), the POST body is lost; repeat it against the final URL.
+    return fetch(ENDPOINT, opts)
+      .then(function (r) { return (r.redirected && r.url) ? fetch(r.url, opts) : r; })
       .then(function (r) { return r.json(); }).catch(function () { return null; });
   }
   function refHost() { try { return d.referrer ? new URL(d.referrer).host : ''; } catch (e) { return ''; } }
