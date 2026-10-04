@@ -227,7 +227,7 @@
       perksTitle: 'More from PhotoZone:',
       perks: ['Converters, compressor, QR codes and more', 'Upload your photos to the gallery', 'Enter international contests'],
       variants: [
-        { title: 'Turning images into a PDF?', sub: 'Sign in to use more PhotoZone tools, and to share your own photos.' },
+        { title: 'Turning images into a PDF?', sub: 'Sign in for more PhotoZone tools, and to put your own photos in the gallery.' },
         { title: 'Images to PDF, done', sub: 'Create a free account for the rest of the toolbox.' }
       ]
     },
@@ -475,10 +475,14 @@
   function planNext(key, onLoad) {
     var f = freqFor(key), all = readAll(), now = Date.now(), w;
     var cs = all.c[stateKey(key)] || emptyCtx();
-    if (f.always) return onLoad ? f.first : null;                 // every page load, once per load
-    if (all.eng && now < all.eng) return null;                    // they just went to sign up / sign in
-    if (cs.cd && now < cs.cd) return null;                        // quiet period
-    if (cs.cd && now >= cs.cd) cs = emptyCtx();                   // quiet period over: a new round
+    if (f.always) return onLoad ? f.first : (viewShown ? null : 0);   // every page load, once per load
+    // A stored "last shown" time in the future proves the device clock jumped backwards:
+    // treat the old quiet periods as stale instead of staying silent for days.
+    if ((all.any && all.any > now + MIN) || (cs.last && cs.last > now + MIN)) { all = freshState(); cs = emptyCtx(); }
+    var eng = all.eng || 0, cd = cs.cd || 0, any = all.any || 0;
+    if (eng && now < eng) return null;                            // they just went to sign up / sign in
+    if (cd && now < cd) return null;                              // quiet period
+    if (cd && now >= cd) cs = emptyCtx();                         // quiet period over: a new round
     if (cs.n >= 1 + f.repeat.length) return null;
     if (cs.n === 0) {
       w = onLoad ? f.first : 0;
@@ -487,7 +491,7 @@
       w = Math.min(cs.last + gap - now, gap);                     // min() guards against a wrong clock
       w = Math.max(w, onLoad ? CONFIG.minPageDelayMs : 0);
     }
-    if (all.any) w = Math.max(w, all.any + CONFIG.minGlobalGapMs - now);   // not right after another nudge
+    if (any) w = Math.max(w, any + CONFIG.minGlobalGapMs - now);           // not right after another nudge
     w = Math.max(w, 0);
     return w > CONFIG.maxTimerMs ? null : w;
   }
@@ -808,7 +812,7 @@ body.pzg-nudge-lock{overflow:hidden;}
   }
 
   /* ---------------- show / close ---------------- */
-  var isOpen = false, timer = null, busy = false;
+  var isOpen = false, timer = null, busy = false, viewShown = false;
 
   function emit(action, extra) {
     try {
@@ -837,7 +841,7 @@ body.pzg-nudge-lock{overflow:hidden;}
 
     isOpen = true;
     window.__pzgLoginNudgeOpen = true;
-    if (!preview) recordShow(key);
+    if (!preview) { recordShow(key); viewShown = true; }
     emit('shown', { context: copy.key, group: stateKey(key), always: freqFor(key).always });
 
     requestAnimationFrame(function () {
