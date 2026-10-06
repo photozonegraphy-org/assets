@@ -1,46 +1,78 @@
 /**
- * merit_shared.js — used by merit_contest.php (modal) and merit_entry.php (standalone page).
- * Everything works through event delegation, so it also covers markup injected into the modal later.
+ * merit_shared.js v3: used by merit_contest.php (modal) and merit_entry.php (standalone page).
+ *  - API helper that learns once per session whether the server serves endpoints with or without ".php",
+ *    so POSTs are never wasted on a redirect.
+ *  - Non-blocking view tracking; counters are applied from whatever arrives first.
+ *  - Full-size viewer (500px style), Read more, copy/share, location row.
+ * Everything uses event delegation, so markup injected into the modal later works too.
  */
 (function (w, d) {
   'use strict';
-  var ENDPOINT = '/merit_view_ajax.php';
   var ctx = { type: '', id: 0, url: '', title: '' };
 
-  function fmt(n) { n = parseInt(n, 10) || 0; return n > 0 ? n.toLocaleString() : '\u2014'; }
-  function applyStats(s) {
-    if (!s) return;
-    var map = { views: s.views, visitors: s.visitors, week: s.week };
-    Object.keys(map).forEach(function (k) {
-      d.querySelectorAll('[data-stat="' + k + '"]').forEach(function (el) { el.textContent = fmt(map[k]); });
-    });
+  /* ── API ── */
+  var ext = null, learnP = null;
+  try { ext = sessionStorage.getItem('pzg_ext'); } catch (e) {}
+  function path(name, qs) { return '/' + name + (ext === '' ? '' : '.php') + (qs ? '?' + qs : ''); }
+  function learn(r) {
+    if (!r) return;
+    var v = r.redirected && r.url ? (/\.php(\?|$)/.test(r.url) ? '.php' : '') : (ext === null ? '.php' : ext);
+    ext = v; try { sessionStorage.setItem('pzg_ext', v); } catch (e) {}
   }
-  function post(data) {
+  function get(name, qs) {
+    return fetch(path(name, qs), { credentials: 'same-origin' })
+      .then(function (r) { learn(r); return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function resolve() { if (ext !== null) return Promise.resolve(); return learnP || (learnP = get('merit_view_ajax', 'probe=1')); }
+  function post(name, data) {
     var fd = new FormData();
     Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
-    var opts = { method: 'POST', body: fd, keepalive: true, credentials: 'same-origin' };
-    // If the server redirects (e.g. strips ".php"), the POST body is lost; repeat it against the final URL.
-    return fetch(ENDPOINT, opts)
-      .then(function (r) { return (r.redirected && r.url) ? fetch(r.url, opts) : r; })
-      .then(function (r) { return r.json(); }).catch(function () { return null; });
+    return resolve().then(function () {
+      var opts = { method: 'POST', body: fd, keepalive: true, credentials: 'same-origin' };
+      return fetch(path(name), opts).then(function (r) { if (r.redirected && r.url) { learn(r); return fetch(r.url, opts); } return r; });
+    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+
+  /* ── counters ── */
+  function fmt(n) { n = parseInt(n, 10) || 0; return n > 0 ? n.toLocaleString() : '\u2014'; }
+  function compact(n) { n = parseInt(n, 10) || 0; return n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : String(n); }
+  function applyStats(s, root) {
+    if (!s) return;
+    root = root || d;
+    ['views', 'visitors', 'week'].forEach(function (k) {
+      root.querySelectorAll('[data-stat="' + k + '"]').forEach(function (el) { el.textContent = fmt(s[k]); el.classList.remove('is-loading'); });
+    });
+  }
+  function applyStatsMap(map) {   // refreshes the view badges on grid cards
+    Object.keys(map || {}).forEach(function (k) {
+      var card = d.querySelector('.mc-card[data-k="' + k + '"]'); if (!card) return;
+      var v = parseInt(map[k].views, 10) || 0, badge = card.querySelector('.mc-views');
+      if (!v) return;
+      if (!badge) { var ph = card.querySelector('.mc-photo'); if (!ph) return; badge = d.createElement('span'); badge.className = 'mc-views'; ph.appendChild(badge); }
+      badge.innerHTML = '<i class="fa-solid fa-eye" aria-hidden="true"></i>' + compact(v);
+    });
   }
   function refHost() { try { return d.referrer ? new URL(d.referrer).host : ''; } catch (e) { return ''; } }
 
-  // First open in a session records a view; later opens only refresh the numbers (server also dedupes).
-  function recordView(type, id, surface) {
+  /* The first open in a session records a view; later opens only refresh. Never blocks the UI. */
+  function recordView(type, id, surface, root) {
     var key = 'pzg_mv_' + type + '_' + id, seen = false;
     try { seen = !!sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
-    post({ type: type, id: id, event: seen ? 'peek' : 'view', surface: surface, ref: refHost() }).then(function (r) { if (r) applyStats(r.stats); });
+    return post('merit_view_ajax', { type: type, id: id, event: seen ? 'peek' : 'view', surface: surface, ref: refHost() })
+      .then(function (r) { if (r && r.stats) applyStats(r.stats, root); return r; });
   }
-  function track(event) { if (ctx.id) post({ type: ctx.type, id: ctx.id, event: event }); }
+  function track(event) { if (ctx.id) post('merit_view_ajax', { type: ctx.type, id: ctx.id, event: event }); }
 
   function loadGeo(type, id, mount) {
     if (!mount) return;
-    fetch('/merit_geo_ajax.php?type=' + encodeURIComponent(type) + '&id=' + encodeURIComponent(id), { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.html && mount.isConnected) mount.innerHTML = j.html; })
-      .catch(function () {});
+    get('merit_geo_ajax', 'type=' + encodeURIComponent(type) + '&id=' + encodeURIComponent(id))
+      .then(function (j) { if (j && j.html && mount.isConnected) mount.innerHTML = j.html; });
   }
+
+  /* Third-party chat bubble must not sit on top of the modal/viewer. */
+  var chatHidden = 0;
+  function hideChat() { chatHidden++; try { w.Tawk_API && w.Tawk_API.hideWidget && w.Tawk_API.hideWidget(); } catch (e) {} }
+  function showChat() { chatHidden = Math.max(0, chatHidden - 1); if (!chatHidden) { try { w.Tawk_API && w.Tawk_API.showWidget && w.Tawk_API.showWidget(); } catch (e) {} } }
 
   /* ── full-size viewer ── */
   var fv, prevOverflow = '';
@@ -65,11 +97,11 @@
     var im = fv.querySelector('.fv-img');
     fv.classList.remove('zoom', 'ready'); im.onload = function () { fv.classList.add('ready'); };
     im.src = src; im.alt = alt || '';
-    fv.hidden = false; prevOverflow = d.body.style.overflow; d.body.style.overflow = 'hidden';
+    fv.hidden = false; prevOverflow = d.body.style.overflow; d.body.style.overflow = 'hidden'; hideChat();
     fv.querySelector('.fv-close').focus();
     track('fullscreen');
   }
-  function closeViewer() { if (!fv || fv.hidden) return; fv.hidden = true; d.body.style.overflow = prevOverflow; }
+  function closeViewer() { if (!fv || fv.hidden) return; fv.hidden = true; d.body.style.overflow = prevOverflow; showChat(); }
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && fv && !fv.hidden) { e.stopPropagation(); closeViewer(); } }, true);
 
   /* ── delegated clicks ── */
@@ -109,5 +141,8 @@
     if (tr) track(tr.getAttribute('data-track'));
   });
 
-  w.PZGMerit = { setCtx: function (c) { ctx = c; }, recordView: recordView, track: track, loadGeo: loadGeo, openViewer: openViewer, closeViewer: closeViewer };
+  w.PZGMerit = {
+    setCtx: function (c) { ctx = c; }, get: get, post: post, recordView: recordView, track: track, loadGeo: loadGeo,
+    applyStats: applyStats, applyStatsMap: applyStatsMap, openViewer: openViewer, closeViewer: closeViewer, hideChat: hideChat, showChat: showChat,
+  };
 })(window, document);
