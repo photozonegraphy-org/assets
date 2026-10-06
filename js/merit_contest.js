@@ -96,19 +96,19 @@
   document.addEventListener('pointerout', function (e) { var c = e.target.closest && e.target.closest('.mc-card'); if (c && !(e.relatedTarget && c.contains(e.relatedTarget))) clearTimeout(hoverT); });
 
   /* ═════════ stage: preview + instant watermark overlay ═════════ */
-  function wmVars(w, h, ar) {
+  function wmVars(w, h, ar) {   // same formula as merit_image_pipeline.js applyWatermark()
     if (!(w && h)) { w = ar >= 1 ? 2400 : Math.round(2400 * ar); h = Math.round(w / ar); }
-    var L = Math.max(w, h);
-    var lw = Math.min(260, Math.max(64, Math.round(L * 0.16))); lw = Math.min(lw, Math.round(w * 0.5));
-    var m = Math.max(14, Math.round(L * 0.025)), fs = Math.max(11, Math.min(30, Math.round(lw * 0.16)));
-    return '--lw:' + (lw / w) + ';--m:' + (m / w) + ';--fs:' + (fs / w) + ';--gap:' + (lw * logoRatio * 0.28 / w);
+    var base = Math.sqrt(w * h), m = Math.max(10, Math.round(base * 0.025));
+    var lw = Math.min(Math.round(w * 0.40), Math.max(Math.round(w * 0.11), Math.round(base * 0.20)));
+    var fs = Math.max(12, Math.round(lw * 0.17)), cw = Math.min(Math.round(w * 0.7), Math.round(base * 0.38));
+    return '--lw:' + (lw / w) + ';--m:' + (m / w) + ';--fs:' + (fs / w) + ';--gap:' + (lw * logoRatio * 0.28 / w) + ';--cw:' + (cw / w);
   }
   function wmText(o) { return '@' + (o.name || '') + (o.year ? ' \u00B7 ' + o.year : ''); }
   function buildStage(o) {
     var ar = (o.w && o.h) ? o.w / o.h : 1.5;
     stage.innerHTML = '<div class="mm-frame" style="--ar:' + ar + '">' +
       '<img class="mm-photo" alt="" draggable="false" decoding="async">' +
-      '<div class="mm-wm" style="' + wmVars(o.w, o.h, ar) + '" aria-hidden="true"><div class="mm-wm-in"><img src="' + LOGO + '" alt="" draggable="false"><span>' + esc(wmText(o)) + '</span></div></div></div>';
+      '<div class="mm-wm" style="' + wmVars(o.w, o.h, ar) + '" aria-hidden="true"><img class="mm-wm-c" src="' + LOGO + '" alt="" draggable="false"><div class="mm-wm-in"><img src="' + LOGO + '" alt="" draggable="false"><span>' + esc(wmText(o)) + '</span></div></div></div>';
     var frame = stage.firstChild, img = frame.querySelector('.mm-photo');
     if (!(o.w && o.h)) img.onload = function () { if (img.naturalWidth && !frame.classList.contains('is-full')) frame.style.setProperty('--ar', img.naturalWidth / img.naturalHeight); };
     if (o.src) img.src = o.src;
