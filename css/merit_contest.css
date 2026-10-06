@@ -140,6 +140,8 @@ a.mc-juror:hover { border-color: var(--ink-4); background: var(--stone); }
   .mm-wm-in { right: calc(var(--m) * 100cqw); bottom: calc(var(--m) * 100cqw); width: calc(var(--lw) * 100cqw); gap: calc(var(--gap) * 100cqw); }
   .mm-wm-in span { font-size: calc(var(--fs) * 100cqw); }
 }
+.mm-wm-c { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 38%; height: auto; opacity: .12; }
+@supports (width: 1cqw) { .mm-wm-c { width: calc(var(--cw) * 100cqw); } }
 .mm-frame.is-full .mm-wm { display: none; }   /* the real watermark is baked into the full image */
 
 .mm-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; display: flex; align-items: center; justify-content: center; transition: background .15s; }
@@ -251,8 +253,7 @@ a.mc-juror:hover { border-color: var(--ink-4); background: var(--stone); }
 .sa-crumbs a { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink-2); } .sa-crumbs a:hover { color: var(--ink); }
 .sa-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(390px, 34vw, 500px); gap: clamp(24px, 3.4vw, 52px); align-items: start; }
 /* sticky media sits UNDER the navbar, never behind it */
-.sa-media { position: sticky; top: calc(var(--nav-h) + 20px); display: flex; align-items: center; justify-content: center; min-height: 320px; max-height: calc(100vh - var(--nav-h) - 40px); border-radius: 10px; overflow: hidden; background: #070707; isolation: isolate; }
-.sa-media::before { content: ''; position: absolute; inset: -30px; background: var(--bgimg) center / cover; filter: blur(34px) brightness(.55); z-index: -1; }
+.sa-media { position: sticky; top: calc(var(--nav-h) + 20px); display: flex; align-items: center; justify-content: center; min-height: 320px; max-height: calc(100vh - var(--nav-h) - 40px); border-radius: 10px; overflow: hidden; background: #070707; }
 .sa-media > img { width: 100%; height: auto; max-height: calc(100vh - var(--nav-h) - 40px); object-fit: contain; cursor: zoom-in; user-select: none; -webkit-user-drag: none; }
 .sa-media .mm-expand { top: auto; bottom: 14px; left: 14px; }
 .sa-info { overflow: visible; padding: 0; background: transparent; }
@@ -262,3 +263,7 @@ a.mc-juror:hover { border-color: var(--ink-4); background: var(--stone); }
 .sa-body .mc-jury { margin-top: 10px; }
 @media (max-width: 960px) { .sa-grid { grid-template-columns: 1fr; } .sa-media { position: relative; top: 0; max-height: none; } .sa-media > img { max-height: 75vh; } }
 @media (max-width: 520px) { .dt-facets, .dt-specs { grid-template-columns: 1fr; } .dt-share { margin-left: 0; } }
+
+/* no visible scrollbars inside the modal; scrolling and swiping still work */
+.mm-body, .rg-row, .fv-stage { scrollbar-width: none; -ms-overflow-style: none; }
+.mm-body::-webkit-scrollbar, .rg-row::-webkit-scrollbar, .fv-stage::-webkit-scrollbar { display: none; width: 0; height: 0; }
