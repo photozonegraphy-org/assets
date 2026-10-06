@@ -117,17 +117,19 @@
       logoImg = null;
     }
 
-    const margin = Math.max(WATERMARK_MARGIN_MIN_PX, Math.round(longEdge * WATERMARK_MARGIN_RATIO));
-    let logoW = Math.round(longEdge * WATERMARK_LOGO_WIDTH_RATIO);
-    logoW = Math.min(WATERMARK_LOGO_MAX_PX, Math.max(WATERMARK_LOGO_MIN_PX, logoW));
-    logoW = Math.min(logoW, Math.round(canvas.width * 0.5));
+    // Sizes follow sqrt(width*height), so landscape, portrait and panorama all get the same visual weight.
+    // (merit_contest.js wmVars() uses the exact same formula for the instant overlay: keep them in sync.)
+    const base = Math.sqrt(canvas.width * canvas.height);
+    const margin = Math.max(10, Math.round(base * 0.025));
+    let logoW = Math.round(base * 0.20);
+    logoW = Math.min(Math.round(canvas.width * 0.40), Math.max(Math.round(canvas.width * 0.11), logoW));
 
     let logoH = logoW;
     if (logoImg && logoImg.naturalWidth && logoImg.naturalHeight) {
       logoH = Math.round(logoW * (logoImg.naturalHeight / logoImg.naturalWidth));
     }
 
-    let nameFontSize = Math.max(11, Math.min(30, Math.round(logoW * 0.16)));
+    let nameFontSize = Math.max(12, Math.round(logoW * 0.17));
     // "@Name · 2026": the year sits beside the photographer's name.
     const nameText = photographerName ? ('@' + photographerName + (year ? ' \u00B7 ' + year : '')) : '';
 
@@ -171,6 +173,16 @@
     }
 
     ctx.restore();
+
+    // Faint centre mark: cannot be cropped away, barely visible to the eye.
+    if (logoImg && logoImg.naturalWidth) {
+      const cw = Math.min(Math.round(canvas.width * 0.7), Math.round(base * 0.38));
+      const ch = Math.round(cw * (logoImg.naturalHeight / logoImg.naturalWidth));
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      ctx.drawImage(logoImg, Math.round((canvas.width - cw) / 2), Math.round((canvas.height - ch) / 2), cw, ch);
+      ctx.restore();
+    }
   }
 
   function buildExifBytes({ cameraModel, lensModel, photographerName, year, keepGps }) {
