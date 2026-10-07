@@ -67,6 +67,7 @@
   var CONFIG = {
     statusUrl: '/auth/status.php',
     loginUrl: '/auth/login-ajax.php',
+    verify2faUrl: '/auth/2fa/verify-ajax.php',
     turnstileSiteKey: '0x4AAAAAADg1dCf83RkzHevX',
     turnstileAppearance: 'interaction-only',   // 'always' = show the widget like before
     signupUrl: '/auth/signup',
@@ -616,6 +617,59 @@
 .pzl-forgot{font-size:13px;font-weight:700;color:#2855a0;text-decoration:none;white-space:nowrap;}
 .pzl-forgot:hover{text-decoration:underline;}
 
+/* in-modal 2FA step */
+.pzl-2fa[hidden]{display:none !important;}
+
+.pzl-2fa-code{
+  width:100%;
+  height:54px;
+  padding:0 14px;
+  border:1px solid #d9dfe9;
+  border-radius:12px;
+  background:#fff;
+  color:#121620;
+  font:700 22px/1 "Manrope",system-ui,sans-serif;
+  letter-spacing:7px;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+  outline:none;
+}
+
+.pzl-2fa-code:focus{
+  border-color:#2855a0;
+  box-shadow:0 0 0 3px rgba(40,85,160,.14);
+}
+
+.pzl-2fa-alt{
+  display:block;
+  margin:11px auto 0;
+  padding:5px 8px;
+  border:0;
+  background:transparent;
+  color:#2855a0;
+  cursor:pointer;
+  font:700 13px/1.4 "Manrope",system-ui,sans-serif;
+}
+
+.pzl-2fa-alt:hover{
+  text-decoration:underline;
+}
+
+.pzl-2fa-back{
+  display:block;
+  margin:8px auto 0;
+  padding:5px 8px;
+  border:0;
+  background:transparent;
+  color:#7a8494;
+  cursor:pointer;
+  font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;
+}
+
+.pzl-2fa-back:hover{
+  color:#121620;
+}
+
 .pzl-ts{display:flex;justify-content:center;}
 .pzl-ts iframe{margin-bottom:12px;}
 
@@ -793,9 +847,82 @@ body.pzg-nudge-lock{overflow:hidden;}
             <a class="pzl-forgot" data-engage href="${CONFIG.forgotUrl}">Forgot password?</a>
           </div>
           <div class="pzl-ts" id="pzgNudgeTurnstile"></div>
-          <button type="submit" class="pzl-btn pzl-primary" id="pzgNudgeSubmit">Sign in</button>
+                    <button type="submit" class="pzl-btn pzl-primary" id="pzgNudgeSubmit">Sign in</button>
           <button type="button" class="pzl-skip" id="pzgNudgeSkip">Not now</button>
         </form>
+
+        <div
+          class="pzl-2fa"
+          id="pzgNudge2FA"
+          hidden
+        >
+          <form
+            id="pzgNudge2FAForm"
+            novalidate
+            autocomplete="off"
+          >
+            <input
+              type="hidden"
+              name="csrf_token"
+              id="pzgNudge2FACsrf"
+              value="${csrf}"
+            >
+
+            <input
+              type="hidden"
+              name="method"
+              id="pzgNudge2FAMethod"
+              value="totp"
+            >
+
+            <div class="pzl-field">
+              <label
+                for="pzgNudge2FACode"
+                id="pzgNudge2FALabel"
+              >
+                Authenticator code
+              </label>
+
+              <input
+                type="text"
+                class="pzl-2fa-code"
+                id="pzgNudge2FACode"
+                name="code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                placeholder="000000"
+                required
+              >
+            </div>
+
+            <button
+              type="submit"
+              class="pzl-btn pzl-primary"
+              id="pzgNudge2FASubmit"
+            >
+              Verify and continue
+            </button>
+
+            <button
+              type="button"
+              class="pzl-2fa-alt"
+              id="pzgNudge2FAToggle"
+            >
+              Use a backup code instead
+            </button>
+
+            <button
+              type="button"
+              class="pzl-2fa-back"
+              id="pzgNudge2FABack"
+            >
+              Back to password
+            </button>
+          </form>
+        </div>
+
         <p class="pzl-legal">By signing in you agree to our <a href="${CONFIG.termsUrl}" target="_blank" rel="noopener">Terms</a> and <a href="${CONFIG.privacyUrl}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
         <p class="pzl-new">${esc(copy.newLead)} <a data-engage href="${CONFIG.signupUrl}">${esc(copy.newLink)}</a></p>
         ${socialBody}
@@ -854,157 +981,976 @@ body.pzg-nudge-lock{overflow:hidden;}
     var form = overlay.querySelector('#pzgNudgeForm');
     var errorBox = overlay.querySelector('#pzgNudgeError');
     var submitBtn = overlay.querySelector('#pzgNudgeSubmit');
+
+    var titleEl = overlay.querySelector('#pzgNudgeTitle');
+    var subEl = overlay.querySelector('.pzl-sub');
+
+    var oauthBox = overlay.querySelector('.pzl-oauth');
+    var orBox = overlay.querySelector('.pzl-or');
+    var legalBox = overlay.querySelector('.pzl-legal');
+    var newBox = overlay.querySelector('.pzl-new');
+    var followBody = overlay.querySelector('.pzl-follow-b');
+
+    var twoFactorBox =
+      overlay.querySelector('#pzgNudge2FA');
+
+    var twoFactorForm =
+      overlay.querySelector('#pzgNudge2FAForm');
+
+    var twoFactorCode =
+      overlay.querySelector('#pzgNudge2FACode');
+
+    var twoFactorMethod =
+      overlay.querySelector('#pzgNudge2FAMethod');
+
+    var twoFactorLabel =
+      overlay.querySelector('#pzgNudge2FALabel');
+
+    var twoFactorToggle =
+      overlay.querySelector('#pzgNudge2FAToggle');
+
+    var twoFactorBack =
+      overlay.querySelector('#pzgNudge2FABack');
+
+    var twoFactorSubmit =
+      overlay.querySelector('#pzgNudge2FASubmit');
+
+    var twoFactorCsrf =
+      overlay.querySelector('#pzgNudge2FACsrf');
+
     var widgetId = null;
     var tsToken = '';
     var closed = false;
+    var inTwoFactorStep = false;
+
 
     function close(reason) {
       if (closed) return;
+
       closed = true;
-      document.removeEventListener('keydown', onKey, true);
+
+      document.removeEventListener(
+        'keydown',
+        onKey,
+        true
+      );
+
       overlay.classList.remove('pzl-in');
-      document.body.classList.remove('pzg-nudge-lock');
-      document.body.style.paddingRight = prevPad;
+
+      document.body.classList.remove(
+        'pzg-nudge-lock'
+      );
+
+      document.body.style.paddingRight =
+        prevPad;
+
       isOpen = false;
+
       window.__pzgLoginNudgeOpen = false;
-      setTimeout(function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 320);
-      try { if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+
+      setTimeout(function () {
+        if (overlay.parentNode) {
+          overlay.parentNode.removeChild(
+            overlay
+          );
+        }
+      }, 320);
+
+      try {
+        if (
+          prevFocus
+          &&
+          prevFocus.focus
+        ) {
+          prevFocus.focus({
+            preventScroll: true
+          });
+        }
+      } catch (e) {
+        /* ignore */
+      }
+
       emit(reason);
-      if (preview || reason === 'engaged') return;
+
+      if (
+        preview
+        ||
+        reason === 'engaged'
+      ) {
+        return;
+      }
+
       recordClose(key);
-      var w = planNext(key, false);
-      if (w !== null) { clearTimeout(timer); timer = setTimeout(attempt, w); }
+
+      var w =
+        planNext(
+          key,
+          false
+        );
+
+      if (w !== null) {
+        clearTimeout(timer);
+
+        timer =
+          setTimeout(
+            attempt,
+            w
+          );
+      }
     }
+
 
     function onKey(e) {
-      if (e.key === 'Escape') { e.preventDefault(); close('dismissed'); return; }
-      if (e.key !== 'Tab') return;
-      var f = card.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([tabindex="-1"]):not([type="hidden"])');
-      if (!f.length) return;
-      var first = f[0], last = f[f.length - 1], a = document.activeElement;
-      if (e.shiftKey && (a === first || a === card)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
-    }
-    document.addEventListener('keydown', onKey, true);
 
-    overlay.querySelector('#pzgNudgeSkip').addEventListener('click', function () { close('dismissed'); });
-    overlay.querySelector('#pzgNudgeClose').addEventListener('click', function () { close('dismissed'); });
-    overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close('dismissed'); });
-
-    // Social links open in a new tab, so the nudge stays put. Just let the page know (analytics).
-    overlay.querySelectorAll('[data-social]').forEach(function (a) {
-      a.addEventListener('click', function () { emit('social', { platform: a.getAttribute('data-social') }); });
-    });
-
-    // Google / Discord / Create account / Forgot password: they are leaving to do something, so end the round.
-    overlay.querySelectorAll('[data-engage]').forEach(function (a) {
-      a.addEventListener('click', function () {
-        if (!preview) recordEngaged(key);
-        emit('engaged');
-      });
-    });
-
-    var eye = overlay.querySelector('#pzgNudgeEye'), pw = overlay.querySelector('#pzgNudgePassword');
-    eye.addEventListener('click', function () {
-      var show = pw.type === 'password';
-      pw.type = show ? 'text' : 'password';
-      eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-      eye.firstElementChild.innerHTML = show ? EYE_OFF : EYE;
-    });
-
-    ensureTurnstileScript(function () {
-      if (window.turnstile && document.body.contains(overlay)) {
-        widgetId = window.turnstile.render('#pzgNudgeTurnstile', {
-          sitekey: CONFIG.turnstileSiteKey,
-          theme: 'light',
-          appearance: CONFIG.turnstileAppearance,
-          callback: function (t) { tsToken = t || ''; },
-          'expired-callback': function () { tsToken = ''; },
-          'error-callback': function () { tsToken = ''; }
-        });
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close('dismissed');
+        return;
       }
-    });
 
-    function showError(msg) { errorBox.textContent = msg; errorBox.classList.add('pzl-show'); }
-    function clearError() { errorBox.textContent = ''; errorBox.classList.remove('pzl-show'); }
-    function resetBtn() { submitBtn.disabled = false; submitBtn.textContent = 'Sign in'; }
-    function resetCaptcha() { tsToken = ''; if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId); }
+      if (e.key !== 'Tab') {
+        return;
+      }
 
-    // The widget can be invisible now, so give it a moment to finish if Sign in is pressed early.
+      var f =
+        card.querySelectorAll(
+          'a[href],button:not([disabled]),input:not([disabled]):not([tabindex="-1"]):not([type="hidden"])'
+        );
+
+      if (!f.length) {
+        return;
+      }
+
+      var first = f[0];
+      var last = f[f.length - 1];
+      var a = document.activeElement;
+
+      if (
+        e.shiftKey
+        &&
+        (
+          a === first
+          ||
+          a === card
+        )
+      ) {
+        e.preventDefault();
+        last.focus();
+
+      } else if (
+        !e.shiftKey
+        &&
+        a === last
+      ) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+
+    document.addEventListener(
+      'keydown',
+      onKey,
+      true
+    );
+
+
+    overlay
+      .querySelector('#pzgNudgeSkip')
+      .addEventListener(
+        'click',
+        function () {
+          close('dismissed');
+        }
+      );
+
+
+    overlay
+      .querySelector('#pzgNudgeClose')
+      .addEventListener(
+        'click',
+        function () {
+          close('dismissed');
+        }
+      );
+
+
+    overlay.addEventListener(
+      'mousedown',
+      function (e) {
+
+        if (e.target === overlay) {
+          close('dismissed');
+        }
+      }
+    );
+
+
+    /*
+     * Social links stay inside the nudge.
+     */
+
+    overlay
+      .querySelectorAll('[data-social]')
+      .forEach(function (a) {
+
+        a.addEventListener(
+          'click',
+          function () {
+
+            emit(
+              'social',
+              {
+                platform:
+                  a.getAttribute(
+                    'data-social'
+                  )
+              }
+            );
+          }
+        );
+      });
+
+
+    /*
+     * OAuth / signup / forgot password leave
+     * the current page.
+     */
+
+    overlay
+      .querySelectorAll('[data-engage]')
+      .forEach(function (a) {
+
+        a.addEventListener(
+          'click',
+          function () {
+
+            if (!preview) {
+              recordEngaged(key);
+            }
+
+            emit('engaged');
+          }
+        );
+      });
+
+
+    /*
+     * Password visibility.
+     */
+
+    var eye =
+      overlay.querySelector(
+        '#pzgNudgeEye'
+      );
+
+    var pw =
+      overlay.querySelector(
+        '#pzgNudgePassword'
+      );
+
+
+    eye.addEventListener(
+      'click',
+      function () {
+
+        var show =
+          pw.type === 'password';
+
+        pw.type =
+          show
+            ? 'text'
+            : 'password';
+
+        eye.setAttribute(
+          'aria-label',
+          show
+            ? 'Hide password'
+            : 'Show password'
+        );
+
+        eye.firstElementChild.innerHTML =
+          show
+            ? EYE_OFF
+            : EYE;
+      }
+    );
+
+
+    /*
+     * Turnstile belongs only to the password step.
+     */
+
+    ensureTurnstileScript(
+      function () {
+
+        if (
+          window.turnstile
+          &&
+          document.body.contains(
+            overlay
+          )
+        ) {
+
+          widgetId =
+            window.turnstile.render(
+              '#pzgNudgeTurnstile',
+              {
+                sitekey:
+                  CONFIG.turnstileSiteKey,
+
+                theme:
+                  'light',
+
+                appearance:
+                  CONFIG.turnstileAppearance,
+
+                callback:
+                  function (t) {
+                    tsToken =
+                      t || '';
+                  },
+
+                'expired-callback':
+                  function () {
+                    tsToken = '';
+                  },
+
+                'error-callback':
+                  function () {
+                    tsToken = '';
+                  }
+              }
+            );
+        }
+      }
+    );
+
+
+    function showError(msg) {
+
+      errorBox.textContent =
+        msg;
+
+      errorBox.classList.add(
+        'pzl-show'
+      );
+    }
+
+
+    function clearError() {
+
+      errorBox.textContent = '';
+
+      errorBox.classList.remove(
+        'pzl-show'
+      );
+    }
+
+
+    function resetBtn() {
+
+      submitBtn.disabled =
+        false;
+
+      submitBtn.textContent =
+        'Sign in';
+    }
+
+
+    function reset2FABtn() {
+
+      twoFactorSubmit.disabled =
+        false;
+
+      twoFactorSubmit.textContent =
+        'Verify and continue';
+    }
+
+
+    function resetCaptcha() {
+
+      tsToken = '';
+
+      if (
+        window.turnstile
+        &&
+        widgetId !== null
+      ) {
+        window.turnstile.reset(
+          widgetId
+        );
+      }
+    }
+
+
     function withToken(cb) {
+
       function current() {
-        if (tsToken) return tsToken;
-        if (window.turnstile && widgetId !== null) { try { return window.turnstile.getResponse(widgetId) || ''; } catch (e) { return ''; } }
+
+        if (tsToken) {
+          return tsToken;
+        }
+
+        if (
+          window.turnstile
+          &&
+          widgetId !== null
+        ) {
+
+          try {
+            return (
+              window.turnstile.getResponse(
+                widgetId
+              )
+              || ''
+            );
+
+          } catch (e) {
+            return '';
+          }
+        }
+
         return '';
       }
+
+
       var t = current();
-      if (t || widgetId === null) { cb(t); return; }
-      submitBtn.textContent = 'Verifying\u2026';
+
+      if (
+        t
+        ||
+        widgetId === null
+      ) {
+        cb(t);
+        return;
+      }
+
+
+      submitBtn.textContent =
+        'Verifying\u2026';
+
       var waited = 0;
-      var iv = setInterval(function () {
-        waited += 250;
-        var tok = current();
-        if (tok || waited >= CONFIG.tokenWaitMs || closed) { clearInterval(iv); if (!closed) cb(tok); }
-      }, 250);
+
+      var iv =
+        setInterval(
+          function () {
+
+            waited += 250;
+
+            var tok =
+              current();
+
+            if (
+              tok
+              ||
+              waited >= CONFIG.tokenWaitMs
+              ||
+              closed
+            ) {
+
+              clearInterval(iv);
+
+              if (!closed) {
+                cb(tok);
+              }
+            }
+
+          },
+          250
+        );
     }
 
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (submitBtn.disabled) return;
+
+    /*
+     * Change the same popup from password
+     * login into the 2FA step.
+     */
+
+    function showTwoFactorStep() {
+
+      inTwoFactorStep = true;
+
       clearError();
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Signing in\u2026';
 
-      withToken(function (token) {
-        submitBtn.textContent = 'Signing in\u2026';
-        var fd = new FormData(form);
-        if (token) fd.set('cf-turnstile-response', token);
+      if (oauthBox) {
+        oauthBox.style.display =
+          'none';
+      }
 
-        fetch(CONFIG.loginUrl, {
-          method: 'POST',
-          body: fd,
-          credentials: 'same-origin'
-        })
+      if (orBox) {
+        orBox.style.display =
+          'none';
+      }
+
+      form.style.display =
+        'none';
+
+      if (legalBox) {
+        legalBox.style.display =
+          'none';
+      }
+
+      if (newBox) {
+        newBox.style.display =
+          'none';
+      }
+
+      if (followBody) {
+        followBody.style.display =
+          'none';
+      }
+
+
+      titleEl.textContent =
+        'Two-factor authentication';
+
+      subEl.textContent =
+        'Enter the 6-digit code from your authenticator app to continue signing in.';
+
+
+      twoFactorMethod.value =
+        'totp';
+
+      twoFactorLabel.textContent =
+        'Authenticator code';
+
+      twoFactorToggle.textContent =
+        'Use a backup code instead';
+
+      twoFactorCode.value =
+        '';
+
+      twoFactorBox.hidden =
+        false;
+
+      reset2FABtn();
+
+
+      /*
+       * Keep the same CSRF token that belongs
+       * to this PHP session.
+       */
+
+      var csrfField =
+        form.querySelector(
+          'input[name="csrf_token"]'
+        );
+
+      if (
+        csrfField
+        &&
+        twoFactorCsrf
+      ) {
+        twoFactorCsrf.value =
+          csrfField.value;
+      }
+
+
+      setTimeout(
+        function () {
+          twoFactorCode.focus();
+        },
+        50
+      );
+    }
+
+
+    /*
+     * Return to password form if the user wants
+     * to start the sign-in again.
+     */
+
+    function showPasswordStep() {
+
+      inTwoFactorStep =
+        false;
+
+      clearError();
+
+      twoFactorBox.hidden =
+        true;
+
+      if (oauthBox) {
+        oauthBox.style.display =
+          '';
+      }
+
+      if (orBox) {
+        orBox.style.display =
+          '';
+      }
+
+      form.style.display =
+        '';
+
+      if (legalBox) {
+        legalBox.style.display =
+          '';
+      }
+
+      if (newBox) {
+        newBox.style.display =
+          '';
+      }
+
+      if (followBody) {
+        followBody.style.display =
+          '';
+      }
+
+
+      titleEl.textContent =
+        copy.title;
+
+      subEl.textContent =
+        copy.sub;
+
+      resetBtn();
+
+      setTimeout(
+        function () {
+
+          var loginInput =
+            overlay.querySelector(
+              '#pzgNudgeLogin'
+            );
+
+          if (loginInput) {
+            loginInput.focus();
+          }
+
+        },
+        50
+      );
+    }
+
+
+    /*
+     * Authenticator / backup-code switch.
+     */
+
+    twoFactorToggle.addEventListener(
+      'click',
+      function () {
+
+        clearError();
+
+        twoFactorCode.value =
+          '';
+
+        if (
+          twoFactorMethod.value
+          === 'totp'
+        ) {
+
+          twoFactorMethod.value =
+            'backup';
+
+          twoFactorLabel.textContent =
+            'Backup code';
+
+          twoFactorToggle.textContent =
+            'Use authenticator code instead';
+
+          subEl.textContent =
+            'Enter one unused 6-digit backup code to continue signing in.';
+
+        } else {
+
+          twoFactorMethod.value =
+            'totp';
+
+          twoFactorLabel.textContent =
+            'Authenticator code';
+
+          twoFactorToggle.textContent =
+            'Use a backup code instead';
+
+          subEl.textContent =
+            'Enter the 6-digit code from your authenticator app to continue signing in.';
+        }
+
+        twoFactorCode.focus();
+      }
+    );
+
+
+    twoFactorBack.addEventListener(
+      'click',
+      function () {
+        showPasswordStep();
+      }
+    );
+
+
+    /*
+     * STEP 1:
+     * password login
+     */
+
+    form.addEventListener(
+      'submit',
+      function (e) {
+
+        e.preventDefault();
+
+        if (
+          submitBtn.disabled
+          ||
+          inTwoFactorStep
+        ) {
+          return;
+        }
+
+        clearError();
+
+        submitBtn.disabled =
+          true;
+
+        submitBtn.textContent =
+          'Signing in\u2026';
+
+
+        withToken(
+          function (token) {
+
+            submitBtn.textContent =
+              'Signing in\u2026';
+
+            var fd =
+              new FormData(form);
+
+            if (token) {
+              fd.set(
+                'cf-turnstile-response',
+                token
+              );
+            }
+
+
+            fetch(
+              CONFIG.loginUrl,
+              {
+                method:
+                  'POST',
+
+                body:
+                  fd,
+
+                credentials:
+                  'same-origin'
+              }
+            )
+              .then(function (r) {
+
+                return r
+                  .json()
+                  .catch(function () {
+
+                    return {
+                      success:
+                        false,
+
+                      error:
+                        'Unexpected server response.'
+                    };
+                  });
+              })
+
+              .then(function (data) {
+
+                /*
+                 * Password correct + 2FA enabled.
+                 *
+                 * Stay inside the current popup.
+                 */
+
+                if (
+                  data.twoFactorRequired
+                  === true
+                ) {
+
+                  resetCaptcha();
+
+                  showTwoFactorStep();
+
+                  return;
+                }
+
+
+                /*
+                 * Account without 2FA.
+                 */
+
+                if (
+                  data.success === true
+                  ||
+                  data.reload === true
+                ) {
+
+                  if (!preview) {
+                    recordEngaged(key);
+                  }
+
+                  window.location.reload();
+
+                  return;
+                }
+
+
+                showError(
+                  data.error
+                  ||
+                  'Something went wrong. Please try again.'
+                );
+
+                resetCaptcha();
+                resetBtn();
+              })
+
+              .catch(function () {
+
+                showError(
+                  'Network error. Please check your connection and try again.'
+                );
+
+                resetCaptcha();
+                resetBtn();
+              });
+          }
+        );
+      }
+    );
+
+
+    /*
+     * STEP 2:
+     * TOTP / backup-code verification
+     */
+
+    twoFactorForm.addEventListener(
+      'submit',
+      function (e) {
+
+        e.preventDefault();
+
+        if (
+          twoFactorSubmit.disabled
+        ) {
+          return;
+        }
+
+
+        clearError();
+
+
+        var code =
+          twoFactorCode.value
+            .replace(
+              /\D/g,
+              ''
+            );
+
+
+        if (code.length !== 6) {
+
+          showError(
+            twoFactorMethod.value === 'backup'
+              ? 'Enter a valid 6-digit backup code.'
+              : 'Enter the 6-digit code from your authenticator app.'
+          );
+
+          twoFactorCode.focus();
+
+          return;
+        }
+
+
+        twoFactorCode.value =
+          code;
+
+        twoFactorSubmit.disabled =
+          true;
+
+        twoFactorSubmit.textContent =
+          'Verifying\u2026';
+
+
+        var fd =
+          new FormData(
+            twoFactorForm
+          );
+
+
+        fetch(
+          CONFIG.verify2faUrl,
+          {
+            method:
+              'POST',
+
+            body:
+              fd,
+
+            credentials:
+              'same-origin'
+          }
+        )
           .then(function (r) {
-            return r.json().catch(function () {
-              return {
-                success: false,
-                error: 'Unexpected server response.'
-              };
-            });
+
+            return r
+              .json()
+              .catch(function () {
+
+                return {
+                  success:
+                    false,
+
+                  error:
+                    'Unexpected server response.'
+                };
+              });
           })
+
           .then(function (data) {
 
             /*
-             * Password was correct, but this account has 2FA.
-             *
-             * login-ajax.php has already created the temporary
-             * pzg_2fa_pending_login session.
-             *
-             * Do NOT reload the current page because the account
-             * is intentionally not fully authenticated yet.
+             * Full password + 2FA login complete.
              */
+
             if (
-              data.twoFactorRequired === true
-              &&
-              typeof data.redirect === 'string'
-              &&
-              data.redirect.indexOf('/auth/2fa/') === 0
+              data.success === true
             ) {
 
-              /*
-               * Treat this as engagement so the login nudge does
-               * not immediately reappear if the user later returns
-               * to this page.
-               */
               if (!preview) {
-                recordEngaged();
+                recordEngaged(key);
               }
 
-              submitBtn.textContent = 'Opening verification\u2026';
+              twoFactorSubmit.textContent =
+                'Signed in';
 
-              window.location.assign(
-                data.redirect
+              window.location.reload();
+
+              return;
+            }
+
+
+            /*
+             * Pending password session expired.
+             * Keep the user in the same nudge and
+             * return to the password step.
+             */
+
+            if (
+              data.expired === true
+            ) {
+
+              showPasswordStep();
+
+              showError(
+                data.error
+                ||
+                'Your verification session expired. Please sign in again.'
               );
 
               return;
@@ -1012,41 +1958,67 @@ body.pzg-nudge-lock{overflow:hidden;}
 
 
             /*
-             * Normal password login for an account without 2FA.
+             * Five-failure / 24-hour lock.
              */
+
             if (
-              data.success === true
-              ||
-              data.reload === true
+              data.locked === true
             ) {
 
-              window.location.reload();
+              showError(
+                data.error
+                ||
+                'Two-factor verification is temporarily locked.'
+              );
+
+              twoFactorCode.disabled =
+                true;
+
+              twoFactorToggle.disabled =
+                true;
+
+              twoFactorSubmit.disabled =
+                true;
+
+              twoFactorSubmit.textContent =
+                'Verification locked';
+
               return;
             }
 
 
             /*
-             * Ordinary login failure.
+             * Wrong authenticator / backup code.
+             *
+             * verify-ajax.php returns the remaining
+             * attempt count in its error text.
              */
+
             showError(
               data.error
-              || 'Something went wrong. Please try again.'
+              ||
+              'The code you entered is incorrect.'
             );
 
-            resetCaptcha();
-            resetBtn();
+            twoFactorCode.value =
+              '';
+
+            reset2FABtn();
+
+            twoFactorCode.focus();
           })
+
           .catch(function () {
 
             showError(
               'Network error. Please check your connection and try again.'
             );
 
-            resetCaptcha();
-            resetBtn();
+            reset2FABtn();
           });
-      });
-    });
+      }
+    );
+         
   }
 
   /* ---------------- loop ---------------- */
