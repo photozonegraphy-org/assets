@@ -826,3 +826,36 @@
   
 
 })();
+
+/* ───────────────────────────────────────────────────────────────────────────────────────────────
+   PZG sidebar loader: paste this block at the VERY END of navbar.js (after its closing "})();").
+   It is tiny on purpose. The real sidebar (sidebar.js on the CDN) is downloaded ONLY when it will be shown:
+   tablet or larger screen, not switched off in Settings, not an /auth /checkout /buy-package /admin page.
+   ─────────────────────────────────────────────────────────────────────────────────────────────── */
+(function () {
+  var SRC = 'https://cdn.photozonegraphy.com/js/sidebar.js?v=1';
+  if (window.top !== window.self || /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) return;
+  var mq = function (q) { return window.matchMedia(q).matches; };
+  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  var started = false;
+  function start() {
+    if (started || get('pzg_sidebar') === 'off' || !mq('(min-width:768px)')) return;
+    started = true;
+    // reserve the space first, so the page does not jump when the sidebar appears
+    var c = get('pzg_sb_collapsed');
+    if (mq('(min-width:1024px)') && c !== '1') {
+      var s = document.createElement('style'); s.textContent = 'html.pzsb-shift body{padding-left:248px;overflow-x:clip}'; document.head.appendChild(s);
+      document.documentElement.classList.add('pzsb-shift');
+    }
+    var sc = document.createElement('script'); sc.src = SRC; sc.async = true;
+    sc.onerror = function () { started = false; document.documentElement.classList.remove('pzsb-shift'); };
+    document.head.appendChild(sc);
+  }
+  window.addEventListener('pzg:sidebar', function (e) {          // fired by the Settings toggle
+    if (e.detail && e.detail.enabled) { if (window.PZGSidebar) PZGSidebar.enable(); else start(); }
+    else if (window.PZGSidebar) PZGSidebar.destroy();
+  });
+  var m = window.matchMedia('(min-width:768px)');
+  if (m.addEventListener) m.addEventListener('change', start); else if (m.addListener) m.addListener(start);
+  start();
+})();
