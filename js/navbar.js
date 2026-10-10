@@ -851,8 +851,7 @@
   const SB_AFTER = [
     { id: 'services', label: 'Services', items: [
       { label: 'PhotoZone Transfer', href: '/transfer', tag: 'Pro' },
-      { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' },
-      { label: 'Jennie AI', href: '/jennie-ai' }] },
+      { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' }] },
     { id: 'membership', label: 'Membership & pricing', href: '/membership' }
   ];
   const SB_ACCOUNT = (u) => ({ id: 'account', label: 'My account', auth: true, items: [
@@ -896,7 +895,7 @@
         const k = norm(it.href); if (seen.has(k)) return false; seen.add(k); return true;
       };
       const fromNav = navData.map(g => ({ id: g.title.toLowerCase(), label: g.title, items: g.subLinks.map(l => ({ label: l.label, href: l.href })) }));
-      const all = [...SB_TOP, ...fromNav, ...SB_AFTER, ...(me ? [SB_ACCOUNT(me)] : []), SB_ADMIN];
+      const all = [...SB_TOP, ...(me ? [SB_ACCOUNT(me)] : []), ...fromNav, ...SB_AFTER, SB_ADMIN];
       return all.map(g => {
         if (g.roles && !(me && g.roles.includes(me.role))) return null;
         if (!g.items) return keep(g) ? g : null;
@@ -989,6 +988,8 @@
 
     /* ── render ── */
     const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+    const tagline = () => { const h = new Date().getHours();
+      return h < 5 ? 'Night owl? Long exposures await.' : h < 9 ? 'Soft morning light. Time to shoot.' : h < 12 ? 'Great light for street and landscapes.' : h < 16 ? 'Midday: hunt for shadows and contrast.' : h < 19 ? 'Golden hour is near. Grab your camera.' : h < 22 ? 'Blue hour magic. Share what you shot.' : 'After dark: try a long exposure.'; };
     const rel = (ts) => { const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 
     function render(keepScroll) {
@@ -1036,16 +1037,16 @@
       const head = root.querySelector('.pzsb-hi');
       if (!user) { el.innerHTML = ''; return; }
       if (!user.loggedIn) {
-        head.innerHTML = '<b>Welcome</b><span>Explore PhotoZone Graphy</span>';
-        el.innerHTML = '<div class="pzsb-guest"><a class="pzsb-btn pzsb-btn-p" href="/auth/signup">Create a free account</a><a class="pzsb-btn" href="/auth/login">Sign in</a></div>';
+        head.innerHTML = '<span>Welcome</span><b>PhotoZone</b><em>Share your photography with the world.</em>';
+        el.innerHTML = '<div class="pzsb-tools"><a href="/gallery">Browse photos</a><a href="/contests">Contests</a><button type="button" data-act="top">Back to top</button></div><div class="pzsb-guest"><a class="pzsb-btn pzsb-btn-p" href="/auth/signup">Create a free account</a><a class="pzsb-btn" href="/auth/login">Sign in</a></div>';
         return;
       }
       const name = user.fullName || user.username || 'Account', first = name.trim().split(/\s+/)[0], ini = esc(name.trim().charAt(0).toUpperCase());
-      head.innerHTML = '<span>' + greeting() + '</span><b>' + esc(first) + '</b>';
+      head.innerHTML = '<span>' + greeting() + '</span><b>' + esc(first) + '</b><em>' + tagline() + '</em>';
       const upsell = user.plan !== 'pro' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>See plans</i></a>' : '';
       const av = user.avatar ? '<img class="pzsb-av" src="' + esc(user.avatar) + '" alt="" width="42" height="42" decoding="async">' : '<span class="pzsb-av pzsb-av-i">' + ini + '</span>';
       el.innerHTML = upsell +
-        '<div class="pzsb-tools"><button type="button" data-act="copy">Copy page link</button><button type="button" data-act="top">Back to top</button></div>' +
+        '<div class="pzsb-tools"><a href="/upload_image">Upload photo</a><a href="/contests">Enter contest</a><button type="button" data-act="top">Back to top</button></div>' +
         '<div class="pzsb-card"><a class="pzsb-me" href="/profile/' + encodeURIComponent(user.username || '') + '">' + av +
         '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills"><span class="pzsb-pill' + (user.plan === 'pro' ? ' is-pro' : '') + '">' + (user.plan === 'pro' ? 'Pro' : 'Free') + '</span>' + (user.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
         '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php">Sign out</a></div></div>';
@@ -1063,8 +1064,8 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
 .pzsb::before{content:"";position:absolute;inset:0 0 auto 0;height:120px;pointer-events:none;background:radial-gradient(120% 100% at 0% 0%,rgba(40,85,160,.07),transparent 70%)}
 .pzsb *{box-sizing:border-box}.pzsb.is-open{transform:none}
 .pzsb-head{position:relative;padding:14px 14px 8px}
-.pzsb-top{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:10px}
-.pzsb-hi{display:flex;flex-direction:column;gap:1px;min-width:0}.pzsb-hi span{font-size:12px;color:#7b8597;font-weight:600}.pzsb-hi b{font-size:18px;font-weight:800;letter-spacing:-.02em;color:#0f1626;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzsb-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+.pzsb-hi{display:flex;flex-direction:column;gap:1px;min-width:0}.pzsb-hi span{font-size:12px;color:#7b8597;font-weight:600}.pzsb-hi em{font-style:normal;margin-top:3px;font-size:11.5px;line-height:1.35;color:#7b8597;font-weight:600}.pzsb-hi b{font-size:18px;font-weight:800;letter-spacing:-.02em;color:#0f1626;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pzsb-hide{flex:none;height:28px;padding:0 10px;border:1px solid #e3e7ee;border-radius:999px;background:#fff;color:#5d6778;font:700 11.5px/1 ${F};cursor:pointer;transition:background .15s,color .15s}.pzsb-hide:hover{background:#f2f5fa;color:#1b2333}
 .pzsb-find{width:100%;height:38px;border:1px solid #e3e7ee;border-radius:11px;background:#f6f8fb;padding:0 12px;font:600 13px/1 ${F};color:#1b2333;outline:0;transition:border-color .15s,background .15s,box-shadow .15s;appearance:none}
 .pzsb-find:focus{background:#fff;border-color:#2855a0;box-shadow:0 0 0 3px rgba(40,85,160,.12)}.pzsb-find::placeholder{color:#8e98a9;font-weight:500}.pzsb-find::-webkit-search-cancel-button{display:none}
@@ -1094,7 +1095,7 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
 .pzsb-foot{position:relative;flex:none;padding:8px 12px 12px;border-top:1px solid #e8ebf1;background:#fff}
 .pzsb-up{display:block;margin:2px 0 8px;padding:11px 13px;border-radius:12px;text-decoration:none;color:#5c3d00;background:linear-gradient(135deg,#fff8e4,#ffeab8);border:1px solid #f3dca0;transition:transform .15s,box-shadow .15s}
 .pzsb-up:hover{transform:translateY(-1px);box-shadow:0 6px 16px -8px rgba(138,90,0,.45)}.pzsb-up b{display:block;font-size:13.5px;font-weight:800}.pzsb-up span{display:block;margin-top:1px;font-size:12px;font-weight:600;opacity:.8}.pzsb-up i{display:inline-block;margin-top:6px;font-style:normal;font-size:11.5px;font-weight:800;text-decoration:underline;text-underline-offset:2px}
-.pzsb-tools{display:flex;gap:6px;margin:0 0 8px}.pzsb-tools button{flex:1;height:30px;border:1px solid #e6eaf1;border-radius:8px;background:#fff;color:#5d6778;font:700 11.5px/1 ${F};cursor:pointer;transition:background .15s,color .15s}.pzsb-tools button:hover{background:#f3f6fb;color:#1b2333}
+.pzsb-tools{display:flex;gap:6px;margin:0 0 8px}.pzsb-tools button,.pzsb-tools a{flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;padding:0 4px;height:30px;border:1px solid #e6eaf1;border-radius:8px;background:#fff;color:#5d6778;font:700 11.5px/1 ${F};cursor:pointer;transition:background .15s,color .15s}.pzsb-tools button:hover,.pzsb-tools a:hover{background:#f3f6fb;color:#1b2333}
 .pzsb-card{padding:8px;border-radius:14px;background:linear-gradient(180deg,#f8fafe,#f1f5fb);border:1px solid #e6ebf4}
 .pzsb-me{display:flex;align-items:center;gap:10px;padding:2px;border-radius:10px;text-decoration:none;color:#1b2333}
 .pzsb-av{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;background:#e9eef6;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #c9d7ee}.pzsb-av-i{display:grid;place-items:center;color:#2855a0;font-weight:800;font-size:17px}
