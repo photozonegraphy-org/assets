@@ -852,6 +852,7 @@
     { id: 'services', label: 'Services', items: [
       { label: 'PhotoZone Transfer', href: '/transfer', tag: 'Pro' },
       { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' },
+      { label: 'Jennie AI', href: '/jennie-ai' }] },
     { id: 'membership', label: 'Membership & pricing', href: '/membership' }
   ];
   const SB_ACCOUNT = (u) => ({ id: 'account', label: 'My account', auth: true, items: [
