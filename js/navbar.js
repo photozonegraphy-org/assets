@@ -1,3 +1,18 @@
+/**
+ * navbar.js  (PhotoZone Graphy): top navbar + left sidebar in ONE file.
+ *
+ * ADD A PAGE
+ *   1. Normal pages: add a line to `navData` below (it feeds the top mega-menu AND the sidebar, one place).
+ *        { label: "My New Page", href: "/my-new-page", iconKey: "star" }            <- inside a group's subLinks
+ *      A whole new group:  { title: "Learn", subLinks: [ ... ] }                       <- another entry in navData
+ *   2. Sidebar-only pages: edit SB_TOP (links above the groups), SB_AFTER (groups below) or SB_ACCOUNT / SB_ADMIN.
+ *        { label: "Jennie AI", href: "/jennie-ai" }                                    a link
+ *        { id: "services", label: "Services", items: [ ... ] }                         a group
+ *      Optional keys on any link:  tag:"Pro" (small label)  auth:true (logged-in only)  roles:["admin"]
+ *                                  match:/^\/my-page(\/|$)/ (extra URLs that count as "on this page")  exact:true
+ *   3. Small links under the current page: put data-sb-section="Albums" on a block of that page (or just use <h2>s).
+ *   The sidebar needs no setup beyond that. Hide button = per device (localStorage). Phones never get it.
+ */
 (function () {
   'use strict';
 
@@ -549,7 +564,7 @@
 
     const buildPageIndex = () => {
       const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME']);
-      const skipSelectors = '.pz-header, .pz-mobile-drawer, .pz-mobile-overlay';
+      const skipSelectors = '.pz-header, .pz-mobile-drawer, .pz-mobile-overlay, .pzsb, .pzsb-tab';
       const skipEls = [...document.querySelectorAll(skipSelectors)];
       const items = [];
       const selector = 'h1, h2, h3, h4, p, li, button, a, span, td, dt, dd';
@@ -818,44 +833,376 @@
     }, { passive: true });
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initNavbar);
-  } else {
-    initNavbar();
-  }
-  
+  /* ═══════════════════════════════════════════════════════════════════════════
+     SIDEBAR  (tablets and larger; never on phones; never on /auth /checkout /buy-package /admin)
+     Everything it needs is above (navData). The only server call is /auth/sidebar-ajax.php (name, photo, plan).
+     ═══════════════════════════════════════════════════════════════════════════ */
+  const SB = {
+    api: '/auth/sidebar-ajax.php',
+    exclude: /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i,
+    minW: 768, wideW: 1024, recentMax: 5, pinMax: 8,
+    k: { collapsed: 'pzg_sb_collapsed', user: 'pzg_sb_user', open: 'pzg_sb_open', scroll: 'pzg_sb_scroll', recent: 'pzg_sb_recent', pins: 'pzg_sb_pins' }
+  };
 
-})();
+  // ── EDIT HERE: sidebar-only pages (pages in `navData` already appear automatically) ──
+  const SB_TOP = [
+    { label: 'Home', href: '/', exact: true }
+  ];
+  const SB_AFTER = [
+    { id: 'services', label: 'Services', items: [
+      { label: 'PhotoZone Transfer', href: '/transfer', tag: 'Pro' },
+      { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' },
+      { label: 'Jennie AI', href: '/jennie-ai' }] },
+    { id: 'membership', label: 'Membership & pricing', href: '/membership' }
+  ];
+  const SB_ACCOUNT = (u) => ({ id: 'account', label: 'My account', auth: true, items: [
+    { label: 'My Profile', href: '/profile/' + encodeURIComponent(u.username || ''), mine: true },
+    { label: 'Settings', href: '/user/settings' },
+    { label: 'My Analytics', href: '/profile-analytics' },
+    { label: 'My Certificates', href: '/certificates/my_certificates' }] });
+  const SB_ADMIN = { id: 'admin', label: 'Admin', roles: ['admin', 'moderator'], items: [
+    { label: 'Moderation Queue', href: '/admin_queue', roles: ['admin', 'moderator'] },
+    { label: 'Visuals Queue', href: '/admin_visuals_queue', roles: ['admin', 'moderator'] },
+    { label: 'Dashboard', href: '/admin', roles: ['admin'] },
+    { label: 'Merit List', href: '/admin/admin_merit', roles: ['admin'] }] };
 
-/* ───────────────────────────────────────────────────────────────────────────────────────────────
-   PZG sidebar loader: paste this block at the VERY END of navbar.js (after its closing "})();").
-   It is tiny on purpose. The real sidebar (sidebar.js on the CDN) is downloaded ONLY when it will be shown:
-   tablet or larger screen, not switched off in Settings, not an /auth /checkout /buy-package /admin page.
-   ─────────────────────────────────────────────────────────────────────────────────────────────── */
-(function () {
-  var SRC = 'https://cdn.photozonegraphy.com/js/sidebar.js?v=1';
-  if (window.top !== window.self || /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) return;
-  var mq = function (q) { return window.matchMedia(q).matches; };
-  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  var started = false;
-  function start() {
-    if (started || get('pzg_sidebar') === 'off' || !mq('(min-width:768px)')) return;
-    started = true;
-    // reserve the space first, so the page does not jump when the sidebar appears
-    var c = get('pzg_sb_collapsed');
-    if (mq('(min-width:1024px)') && c !== '1') {
-      var s = document.createElement('style'); s.textContent = 'html.pzsb-shift body{padding-left:248px;overflow-x:clip}'; document.head.appendChild(s);
-      document.documentElement.classList.add('pzsb-shift');
+  const initSidebar = () => {
+    if (window.top !== window.self || window.__pzgSidebar || SB.exclude.test(location.pathname)) return;
+    window.__pzgSidebar = true;
+
+    const store = (s) => ({
+      get: (k) => { try { return s.getItem(k); } catch (e) { return null; } },
+      set: (k, v) => { try { s.setItem(k, v); } catch (e) {} },
+      del: (k) => { try { s.removeItem(k); } catch (e) {} }
+    });
+    const ls = store(window.localStorage), ss = store(window.sessionStorage);
+    const jget = (st, k, d) => { try { return JSON.parse(st.get(k)) || d; } catch (e) { return d; } };
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const mq = (q) => window.matchMedia(q).matches;
+    const wide = () => mq('(min-width:' + SB.wideW + 'px)');
+    const enough = () => mq('(min-width:' + SB.minW + 'px)');
+    const collapsed = () => { const v = ls.get(SB.k.collapsed); return v === null ? !wide() : v === '1'; };
+    const norm = (h) => ((h || '').toLowerCase().replace(/_/g, '-').replace(/\/+$/, '')) || '/';
+    const curPath = () => (location.pathname.replace(/\/+$/, '') || '/').replace(/\.php$/i, '');
+
+    let root, tab, scrim, user = null, groups = [], subs = [], subActive = '', sio = null, openId = null, query = '';
+
+    /* nav = SB_TOP + navData groups + SB_AFTER + account + admin, filtered for who is looking, duplicates removed */
+    const build = () => {
+      const me = user && user.loggedIn ? user : null, seen = new Set();
+      const keep = (it) => {
+        if (it.auth && !me) return false;
+        if (it.roles && !(me && it.roles.includes(me.role))) return false;
+        const k = norm(it.href); if (seen.has(k)) return false; seen.add(k); return true;
+      };
+      const fromNav = navData.map(g => ({ id: g.title.toLowerCase(), label: g.title, items: g.subLinks.map(l => ({ label: l.label, href: l.href })) }));
+      const all = [...SB_TOP, ...fromNav, ...SB_AFTER, ...(me ? [SB_ACCOUNT(me)] : []), SB_ADMIN];
+      return all.map(g => {
+        if (g.roles && !(me && g.roles.includes(me.role))) return null;
+        if (!g.items) return keep(g) ? g : null;
+        const items = g.items.filter(keep);
+        return items.length ? Object.assign({}, g, { items }) : null;
+      }).filter(Boolean);
+    };
+
+    /* the one page we are on: exact beats prefix, longer beats shorter */
+    const findActive = () => {
+      const p = curPath(), pl = norm(p), me = user && user.loggedIn ? user : null;
+      let best = null, bs = 0;
+      groups.forEach(g => (g.items || [g]).forEach(it => {
+        let s = 0; const h = (it.href || '').replace(/\/+$/, '') || '/', hl = norm(h);
+        if (it.mine) { const m = p.match(/^\/profile\/([^\/]+)/i); if (m && me && decodeURIComponent(m[1]).toLowerCase() === String(me.username || '').toLowerCase()) s = 1000; }
+        else if (it.match && it.match.test(p)) s = 500 + h.length;
+        else if (h === p) s = 900 + h.length;
+        else if (hl === pl) s = 800 + h.length;
+        else if (!it.exact && h !== '/' && p.startsWith(h + '/')) s = 300 + h.length;
+        else if (!it.exact && hl !== '/' && pl.startsWith(hl + '/')) s = 200 + hl.length;
+        if (s > bs) { bs = s; best = { g, it }; }
+      }));
+      if (!best && /^\/profile\//i.test(p)) groups.forEach(g => (g.items || []).forEach(it => { if (it.href === '/photographers') best = { g, it }; }));
+      return best;
+    };
+
+    /* ── recent + pinned (this device only) ── */
+    const labelFor = (p) => { let hit = null; navData.forEach(g => g.subLinks.forEach(l => { if (norm(l.href) === norm(p)) hit = l.label; })); return hit; };
+    const recordVisit = () => {
+      const p = curPath();
+      if (p === '/') return;
+      setTimeout(() => {
+        let t = labelFor(p) || document.title.replace(/\s*[|\u2014\u2013-]\s*PhotoZone Graphy.*$/i, '').trim();
+        if (!t || t.length > 70) t = p.split('/').filter(Boolean).pop().replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        let list = jget(ls, SB.k.recent, []).filter(r => r.p !== p);
+        list.unshift({ p, t, ts: Date.now() });
+        ls.set(SB.k.recent, JSON.stringify(list.slice(0, 12)));
+        if (root) render(true);
+      }, 1200);
+    };
+    const pins = () => jget(ls, SB.k.pins, []);
+    const togglePin = (href, label) => {
+      let list = pins();
+      if (list.some(x => x.p === href)) list = list.filter(x => x.p !== href);
+      else { list.unshift({ p: href, t: label }); list = list.slice(0, SB.pinMax); }
+      ls.set(SB.k.pins, JSON.stringify(list)); render(true);
+    };
+
+    /* ── level 3: sections of the page we are on ── */
+    const scanSections = () => {
+      const out = [], tabs = document.querySelectorAll('.settings-nav-item[data-section]');
+      if (tabs.length) { tabs.forEach(t => out.push({ key: t.getAttribute('data-section'), label: t.textContent.replace(/\s+/g, ' ').trim(), tab: t })); return out; }
+      const els = [], marked = document.querySelectorAll('[data-sb-section]');
+      if (marked.length) marked.forEach(e => els.push({ el: e, label: e.getAttribute('data-sb-section') }));
+      else {
+        const skip = '.pz-header,.pz-mobile-drawer,.pzsb,footer,[role="dialog"],.modal,.mm-overlay,nav,aside';
+        document.querySelectorAll('h2').forEach(h => {
+          if (h.closest(skip) || !h.offsetParent) return;
+          const t = h.textContent.replace(/\s+/g, ' ').trim();
+          if (t.length >= 3 && t.length <= 42) els.push({ el: h, label: t });
+        });
+      }
+      const seen = {};
+      els.slice(0, 40).forEach((o, i) => {
+        const lk = o.label.toLowerCase(); if (seen[lk]) return; seen[lk] = 1;
+        if (!o.el.id) o.el.id = 'sb-sec-' + i;
+        out.push({ key: o.el.id, label: o.label, el: o.el });
+      });
+      return out.slice(0, 14);
+    };
+    const observeSections = () => {
+      if (sio) sio.disconnect();
+      if (!('IntersectionObserver' in window)) return;
+      sio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { subActive = e.target.id; markSubs(); } }), { rootMargin: '-90px 0px -65% 0px' });
+      subs.forEach(s => { if (s.el) { s.el.style.scrollMarginTop = '88px'; sio.observe(s.el); } });
+    };
+    const markSubs = () => {
+      if (!root) return;
+      root.querySelectorAll('.pzsb-s').forEach(a => {
+        const o = subs.find(s => s.key === a.getAttribute('data-k'));
+        a.classList.toggle('is-on', !!(o && (o.tab ? o.tab.classList.contains('active') : a.getAttribute('data-k') === subActive)));
+      });
+    };
+    const rescan = () => {
+      if (!root) return;
+      const next = scanSections(), sig = (a) => a.map(s => s.key + s.label).join('|');
+      if (sig(next) === sig(subs)) return;
+      subs = next; render(true); observeSections();
+    };
+
+    /* ── render ── */
+    const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+    const rel = (ts) => { const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+
+    function render(keepScroll) {
+      if (!root) return;
+      const nv = root.querySelector('.pzsb-nav'), top = nv.scrollTop, q = query.trim().toLowerCase(), pinList = pins(), pinSet = new Set(pinList.map(x => norm(x.p)));
+      const a = findActive();
+      if (openId === null) openId = a && a.g.items ? a.g.id : '';
+      let html = '';
+
+      if (!q && pinList.length) {
+        html += '<div class="pzsb-lbl">Pinned</div>' + pinList.map(x => '<div class="pzsb-row"><a class="pzsb-l is-pinned" href="' + esc(x.p) + '">' + esc(x.t) + '</a><button type="button" class="pzsb-pin is-on" data-pin="' + esc(x.p) + '" data-t="' + esc(x.t) + '">Unpin</button></div>').join('');
+      }
+      if (!q) {
+        const here = curPath(), rec = jget(ls, SB.k.recent, []).filter(r => r.p !== here).slice(0, SB.recentMax);
+        if (rec.length) html += '<div class="pzsb-lbl">Recently visited<button type="button" class="pzsb-clr" data-clear="1">Clear</button></div>' +
+          rec.map(r => '<a class="pzsb-r" href="' + esc(r.p) + '"><span class="pzsb-rt">' + esc(r.t) + '</span><span class="pzsb-rp">' + esc(rel(r.ts)) + '</span></a>').join('');
+        html += '<div class="pzsb-lbl">Menu</div>';
+      }
+      groups.forEach(g => {
+        if (!g.items) {
+          if (q && g.label.toLowerCase().indexOf(q) < 0) return;
+          const on1 = a && a.it === g;
+          html += '<a class="pzsb-top1' + (on1 ? ' is-active' : '') + '" href="' + esc(g.href) + '"' + (on1 ? ' aria-current="page"' : '') + '>' + esc(g.label) + '</a>';
+          return;
+        }
+        const rows = g.items.filter(it => !q || it.label.toLowerCase().indexOf(q) > -1 || g.label.toLowerCase().indexOf(q) > -1);
+        if (!rows.length) return;
+        const open = q ? true : g.id === openId;
+        html += '<div class="pzsb-g' + (open ? ' is-open' : '') + '" data-g="' + esc(g.id) + '"><button type="button" class="pzsb-gh" aria-expanded="' + open + '"><span>' + esc(g.label) + '</span><span class="pzsb-n">' + g.items.length + '</span><i class="pzsb-caret" aria-hidden="true"></i></button><div class="pzsb-gc"><div class="pzsb-gi">';
+        rows.forEach(it => {
+          const on = a && a.it === it, pinned = pinSet.has(norm(it.href));
+          html += '<div class="pzsb-row"><a class="pzsb-l' + (on ? ' is-active' : '') + '" href="' + esc(it.href) + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(it.label) + (it.tag ? '<span class="pzsb-tag">' + esc(it.tag) + '</span>' : '') + '</a>' +
+            '<button type="button" class="pzsb-pin' + (pinned ? ' is-on' : '') + '" data-pin="' + esc(it.href) + '" data-t="' + esc(it.label) + '">' + (pinned ? 'Unpin' : 'Pin') + '</button></div>';
+          if (on && !q && subs.length) html += '<div class="pzsb-sub">' + subs.map(s => '<a class="pzsb-s" href="#' + esc(s.key) + '" data-k="' + esc(s.key) + '">' + esc(s.label) + '</a>').join('') + '</div>';
+        });
+        html += '</div></div></div>';
+      });
+      nv.innerHTML = html || '<p class="pzsb-none">No pages match \u201c' + esc(query) + '\u201d.</p>';
+      nv.scrollTop = keepScroll ? top : (parseInt(ss.get(SB.k.scroll), 10) || 0);
+      markSubs();
     }
-    var sc = document.createElement('script'); sc.src = SRC; sc.async = true;
-    sc.onerror = function () { started = false; document.documentElement.classList.remove('pzsb-shift'); };
-    document.head.appendChild(sc);
+
+    function renderFoot() {
+      const el = root && root.querySelector('.pzsb-foot'); if (!el) return;
+      const head = root.querySelector('.pzsb-hi');
+      if (!user) { el.innerHTML = ''; return; }
+      if (!user.loggedIn) {
+        head.innerHTML = '<b>Welcome</b><span>Explore PhotoZone Graphy</span>';
+        el.innerHTML = '<div class="pzsb-guest"><a class="pzsb-btn pzsb-btn-p" href="/auth/signup">Create a free account</a><a class="pzsb-btn" href="/auth/login">Sign in</a></div>';
+        return;
+      }
+      const name = user.fullName || user.username || 'Account', first = name.trim().split(/\s+/)[0], ini = esc(name.trim().charAt(0).toUpperCase());
+      head.innerHTML = '<span>' + greeting() + '</span><b>' + esc(first) + '</b>';
+      const upsell = user.plan !== 'pro' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>See plans</i></a>' : '';
+      const av = user.avatar ? '<img class="pzsb-av" src="' + esc(user.avatar) + '" alt="" width="42" height="42" decoding="async">' : '<span class="pzsb-av pzsb-av-i">' + ini + '</span>';
+      el.innerHTML = upsell +
+        '<div class="pzsb-tools"><button type="button" data-act="copy">Copy page link</button><button type="button" data-act="top">Back to top</button></div>' +
+        '<div class="pzsb-card"><a class="pzsb-me" href="/profile/' + encodeURIComponent(user.username || '') + '">' + av +
+        '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills"><span class="pzsb-pill' + (user.plan === 'pro' ? ' is-pro' : '') + '">' + (user.plan === 'pro' ? 'Pro' : 'Free') + '</span>' + (user.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
+        '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php">Sign out</a></div></div>';
+      const im = el.querySelector('img.pzsb-av');
+      if (im) im.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'pzsb-av pzsb-av-i'; s.textContent = name.trim().charAt(0).toUpperCase(); im.replaceWith(s); });
+    }
+
+    /* ── styles ── */
+    const F = '"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    const sbCss = `
+.pzsb,.pzsb-tab{font-family:${F};-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+html.pzsb-shift body{padding-left:264px;overflow-x:clip}
+.pzsb{--w:264px;position:fixed;left:0;top:var(--pz-h,64px);bottom:0;width:var(--w);z-index:90;display:flex;flex-direction:column;color:#1b2333;font-size:14px;box-sizing:border-box;
+  background:linear-gradient(180deg,#ffffff 0%,#fbfcfe 100%);border-right:1px solid #e8ebf1;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1)}
+.pzsb::before{content:"";position:absolute;inset:0 0 auto 0;height:120px;pointer-events:none;background:radial-gradient(120% 100% at 0% 0%,rgba(40,85,160,.07),transparent 70%)}
+.pzsb *{box-sizing:border-box}.pzsb.is-open{transform:none}
+.pzsb-head{position:relative;padding:14px 14px 8px}
+.pzsb-top{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:10px}
+.pzsb-hi{display:flex;flex-direction:column;gap:1px;min-width:0}.pzsb-hi span{font-size:12px;color:#7b8597;font-weight:600}.pzsb-hi b{font-size:18px;font-weight:800;letter-spacing:-.02em;color:#0f1626;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzsb-hide{flex:none;height:28px;padding:0 10px;border:1px solid #e3e7ee;border-radius:999px;background:#fff;color:#5d6778;font:700 11.5px/1 ${F};cursor:pointer;transition:background .15s,color .15s}.pzsb-hide:hover{background:#f2f5fa;color:#1b2333}
+.pzsb-find{width:100%;height:38px;border:1px solid #e3e7ee;border-radius:11px;background:#f6f8fb;padding:0 12px;font:600 13px/1 ${F};color:#1b2333;outline:0;transition:border-color .15s,background .15s,box-shadow .15s;appearance:none}
+.pzsb-find:focus{background:#fff;border-color:#2855a0;box-shadow:0 0 0 3px rgba(40,85,160,.12)}.pzsb-find::placeholder{color:#8e98a9;font-weight:500}.pzsb-find::-webkit-search-cancel-button{display:none}
+.pzsb-nav{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:2px 10px 14px;scrollbar-width:none;-ms-overflow-style:none}.pzsb-nav::-webkit-scrollbar{display:none;width:0;height:0}
+.pzsb-lbl{display:flex;align-items:center;justify-content:space-between;margin:14px 8px 6px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#98a1b1}
+.pzsb-clr{border:0;background:none;color:#98a1b1;font:700 10.5px/1 ${F};letter-spacing:.04em;text-transform:none;cursor:pointer;padding:2px 4px;border-radius:5px}.pzsb-clr:hover{color:#2855a0;background:#f0f4fb}
+.pzsb-row{position:relative}
+.pzsb-pin{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0;border:0;border-radius:6px;background:#eef2f9;color:#4b5a73;font:700 10.5px/1 ${F};padding:4px 7px;cursor:pointer;transition:opacity .15s}
+.pzsb-row:hover .pzsb-pin,.pzsb-pin:focus-visible,.pzsb-pin.is-on{opacity:1}.pzsb-pin:hover{background:#e0e8f5;color:#2855a0}.pzsb-pin.is-on{background:#fff3d6;color:#8a5a00}
+.pzsb-top1,.pzsb-gh{display:flex;align-items:center;width:100%;padding:10px 11px;border:0;border-radius:10px;background:none;color:#1b2333;font:700 13.5px/1.2 ${F};text-decoration:none;cursor:pointer;text-align:left;transition:background .15s}
+.pzsb-gh span:first-child{flex:1}.pzsb-n{margin-right:8px;padding:1px 7px;border-radius:999px;background:#f0f3f8;color:#8a94a6;font-size:11px;font-weight:700}
+.pzsb-top1:hover,.pzsb-gh:hover{background:#f3f6fb}.pzsb-top1.is-active{background:linear-gradient(90deg,#e8f0ff,#f4f8ff);color:#2855a0}
+.pzsb-g:not(.is-open)>.pzsb-gh{color:#4a5568}.pzsb-g.is-open>.pzsb-gh{color:#0f1626}.pzsb-g.is-open>.pzsb-gh .pzsb-n{background:#e8f0ff;color:#2855a0}
+.pzsb-caret{width:7px;height:7px;border-right:1.8px solid #98a1b1;border-bottom:1.8px solid #98a1b1;transform:rotate(-45deg);transition:transform .2s ease;margin:0 3px;flex:none}.pzsb-g.is-open .pzsb-caret{transform:rotate(45deg)}
+.pzsb-gc{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s cubic-bezier(.22,1,.36,1)}.pzsb-g.is-open>.pzsb-gc{grid-template-rows:1fr}.pzsb-gi{overflow:hidden;min-height:0;padding:1px 0 4px}
+.pzsb-l{display:flex;align-items:center;gap:7px;position:relative;margin:1px 0;padding:8px 44px 8px 20px;border-radius:9px;color:#4b5667;font:600 13.5px/1.3 ${F};text-decoration:none;transition:background .15s,color .15s,transform .15s}
+.pzsb-l:hover{background:#f3f6fb;color:#0f1626;transform:translateX(2px)}
+.pzsb-l.is-active{background:linear-gradient(90deg,#e8f0ff,#f4f8ff);color:#2855a0;font-weight:700}
+.pzsb-l.is-active::before{content:"";position:absolute;left:7px;top:9px;bottom:9px;width:3px;border-radius:3px;background:linear-gradient(180deg,#2855a0,#5b8ad6)}
+.pzsb-l.is-pinned{padding-left:12px}.pzsb-tag{padding:1px 6px;border-radius:5px;background:#fff3d6;color:#8a5a00;font-size:10px;font-weight:800;letter-spacing:.02em}
+.pzsb-sub{margin:2px 0 8px 26px;padding-left:11px;border-left:2px solid #e5eaf3}
+.pzsb-s{display:block;padding:5px 9px;border-radius:7px;color:#6b7686;font:600 12.5px/1.35 ${F};text-decoration:none;transition:background .15s,color .15s}
+.pzsb-s:hover{color:#0f1626;background:#f3f6fb}.pzsb-s.is-on{color:#2855a0;font-weight:800;background:#f1f6ff}
+.pzsb-r{display:flex;flex-direction:column;gap:1px;padding:7px 10px;margin:1px 0;border-radius:9px;text-decoration:none;transition:background .15s}.pzsb-r:hover{background:#f3f6fb}
+.pzsb-rt{font:700 13px/1.3 ${F};color:#2a3447;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pzsb-rp{font:600 11.5px/1.2 ${F};color:#9aa3b3}
+.pzsb-none{margin:16px 10px;color:#8a93a3;font-size:13px;line-height:1.5}
+.pzsb-foot{position:relative;flex:none;padding:8px 12px 12px;border-top:1px solid #e8ebf1;background:#fff}
+.pzsb-up{display:block;margin:2px 0 8px;padding:11px 13px;border-radius:12px;text-decoration:none;color:#5c3d00;background:linear-gradient(135deg,#fff8e4,#ffeab8);border:1px solid #f3dca0;transition:transform .15s,box-shadow .15s}
+.pzsb-up:hover{transform:translateY(-1px);box-shadow:0 6px 16px -8px rgba(138,90,0,.45)}.pzsb-up b{display:block;font-size:13.5px;font-weight:800}.pzsb-up span{display:block;margin-top:1px;font-size:12px;font-weight:600;opacity:.8}.pzsb-up i{display:inline-block;margin-top:6px;font-style:normal;font-size:11.5px;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.pzsb-tools{display:flex;gap:6px;margin:0 0 8px}.pzsb-tools button{flex:1;height:30px;border:1px solid #e6eaf1;border-radius:8px;background:#fff;color:#5d6778;font:700 11.5px/1 ${F};cursor:pointer;transition:background .15s,color .15s}.pzsb-tools button:hover{background:#f3f6fb;color:#1b2333}
+.pzsb-card{padding:8px;border-radius:14px;background:linear-gradient(180deg,#f8fafe,#f1f5fb);border:1px solid #e6ebf4}
+.pzsb-me{display:flex;align-items:center;gap:10px;padding:2px;border-radius:10px;text-decoration:none;color:#1b2333}
+.pzsb-av{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;background:#e9eef6;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #c9d7ee}.pzsb-av-i{display:grid;place-items:center;color:#2855a0;font-weight:800;font-size:17px}
+.pzsb-who{min-width:0;display:flex;flex-direction:column;gap:5px}.pzsb-who b{font-size:13.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzsb-pills{display:flex;gap:4px;flex-wrap:wrap}.pzsb-pill{padding:2px 8px;border-radius:999px;background:#e9edf4;color:#566072;font-size:10.5px;font-weight:800;line-height:1.45}
+.pzsb-pill.is-pro{background:linear-gradient(135deg,#ffe9b0,#ffd978);color:#6b4500}.pzsb-pill.is-ver{background:#dff1e7;color:#1d6b43}
+.pzsb-ua{display:flex;gap:4px;margin:6px 0 0}.pzsb-ua a{flex:1;text-align:center;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #e6ebf4;color:#5d6778;font-size:12px;font-weight:700;text-decoration:none;transition:background .15s,color .15s}.pzsb-ua a:hover{background:#f3f6fb;color:#1b2333}
+.pzsb-guest{display:grid;gap:8px}.pzsb-btn{display:flex;align-items:center;justify-content:center;height:40px;border:1px solid #d9dfe9;border-radius:10px;color:#1b2333;font-size:13px;font-weight:700;text-decoration:none;transition:background .15s}
+.pzsb-btn:hover{background:#f6f8fb}.pzsb-btn-p{background:#2855a0;border-color:#2855a0;color:#fff;box-shadow:0 8px 18px -10px rgba(40,85,160,.8)}.pzsb-btn-p:hover{background:#214a8f}
+.pzsb-tab{position:fixed;left:0;top:calc(var(--pz-h,64px) + 14px);z-index:89;height:36px;padding:0 13px 0 12px;border:1px solid #e3e7ee;border-left:0;border-radius:0 10px 10px 0;background:#fff;color:#1b2333;font:800 12.5px/1 ${F};cursor:pointer;box-shadow:0 4px 14px rgba(20,28,45,.1)}
+.pzsb-tab:hover{background:#f6f8fb}.pzsb-scrim{position:fixed;inset:var(--pz-h,64px) 0 0 0;z-index:88;background:rgba(16,22,34,.24)}
+.pzsb :focus-visible,.pzsb-tab:focus-visible{outline:2px solid #2855a0;outline-offset:1px}
+@media (max-width:1023.98px){.pzsb{--w:252px;box-shadow:8px 0 30px rgba(20,28,45,.16)}html.pzsb-shift body{padding-left:0}}
+@media (max-width:767.98px){.pzsb,.pzsb-tab,.pzsb-scrim{display:none!important}html.pzsb-shift body{padding-left:0!important}}
+@media print{.pzsb,.pzsb-tab{display:none!important}html.pzsb-shift body{padding-left:0!important}}
+@media (prefers-reduced-motion:reduce){.pzsb,.pzsb-gc,.pzsb-caret,.pzsb-l{transition:none!important}}`;
+
+    /* ── layout ── */
+    const applyLayout = () => {
+      if (!root) return;
+      const show = !collapsed();
+      root.classList.toggle('is-open', show);
+      document.documentElement.classList.toggle('pzsb-shift', show && wide());
+      tab.style.display = show ? 'none' : '';
+      if (scrim) { scrim.remove(); scrim = null; }
+      if (show && !wide()) { scrim = document.createElement('div'); scrim.className = 'pzsb-scrim'; scrim.addEventListener('click', () => setCollapsed(true)); document.body.appendChild(scrim); }
+    };
+    const setCollapsed = (v) => { ls.set(SB.k.collapsed, v ? '1' : '0'); applyLayout(); };
+
+    const mount = () => {
+      if (root || !enough()) return;
+      if (!document.getElementById('pzsb-css')) { const st = document.createElement('style'); st.id = 'pzsb-css'; st.textContent = sbCss; document.head.appendChild(st); }
+      if (!document.querySelector('link[href*="family=Plus+Jakarta+Sans"]')) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap'; document.head.appendChild(l);
+      }
+      root = document.createElement('aside'); root.className = 'pzsb'; root.setAttribute('aria-label', 'Site navigation');
+      root.innerHTML = '<div class="pzsb-head"><div class="pzsb-top"><div class="pzsb-hi"><span>Explore</span><b>PhotoZone</b></div><button type="button" class="pzsb-hide" title="Hide sidebar ( [ )">Hide</button></div><input class="pzsb-find" type="search" placeholder="Find a page   ( / )" aria-label="Find a page" autocomplete="off"></div><nav class="pzsb-nav" aria-label="Pages"></nav><div class="pzsb-foot"></div>';
+      tab = document.createElement('button'); tab.type = 'button'; tab.className = 'pzsb-tab'; tab.textContent = 'Menu'; tab.setAttribute('aria-label', 'Open navigation');
+      document.body.appendChild(root); document.body.appendChild(tab);
+
+      root.querySelector('.pzsb-hide').addEventListener('click', () => setCollapsed(true));
+      tab.addEventListener('click', () => setCollapsed(false));
+      root.querySelector('.pzsb-find').addEventListener('input', function () { query = this.value; render(true); });
+      root.addEventListener('click', (e) => {
+        const gh = e.target.closest('.pzsb-gh');
+        if (gh) {   // one group open at a time
+          const g = gh.parentNode, id = g.getAttribute('data-g'), was = g.classList.contains('is-open');
+          root.querySelectorAll('.pzsb-g.is-open').forEach(x => { x.classList.remove('is-open'); x.firstChild.setAttribute('aria-expanded', 'false'); });
+          if (!was) { g.classList.add('is-open'); gh.setAttribute('aria-expanded', 'true'); }
+          openId = was ? '' : id; ss.set(SB.k.open, openId); return;
+        }
+        const pin = e.target.closest('.pzsb-pin'); if (pin) { togglePin(pin.getAttribute('data-pin'), pin.getAttribute('data-t')); return; }
+        if (e.target.closest('[data-clear]')) { ls.del(SB.k.recent); render(true); return; }
+        const act = e.target.closest('[data-act]');
+        if (act) {
+          if (act.getAttribute('data-act') === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+          else { const url = location.href.split('#')[0], done = () => { const o = act.textContent; act.textContent = 'Copied'; setTimeout(() => { act.textContent = o; }, 1400); }; if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, done); else done(); }
+          return;
+        }
+        const s = e.target.closest('.pzsb-s');
+        if (s) {
+          e.preventDefault();
+          const o = subs.find(x => x.key === s.getAttribute('data-k'));
+          if (o && o.tab) o.tab.click(); else if (o && o.el) { o.el.scrollIntoView({ behavior: 'smooth', block: 'start' }); subActive = o.key; }
+          setTimeout(markSubs, 30); return;
+        }
+        if (e.target.closest('a[href]') && !wide()) setCollapsed(true);
+      });
+      root.querySelector('.pzsb-nav').addEventListener('scroll', function () { ss.set(SB.k.scroll, this.scrollTop); }, { passive: true });
+      document.addEventListener('keydown', (e) => {
+        if (!root) return;
+        const typing = /input|textarea|select/i.test((document.activeElement || {}).tagName || '') || (document.activeElement && document.activeElement.isContentEditable);
+        if (e.key === 'Escape' && !wide() && !collapsed()) setCollapsed(true);
+        else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          if (e.key === '[') setCollapsed(!collapsed());
+          else if (e.key === '/' && !collapsed()) { e.preventDefault(); root.querySelector('.pzsb-find').focus(); }
+        }
+      });
+      document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.settings-nav-item')) setTimeout(markSubs, 30); }, true);
+      window.addEventListener('resize', () => { clearTimeout(mount._t); mount._t = setTimeout(() => { if (!root) return; if (!enough()) { root.remove(); tab.remove(); if (scrim) scrim.remove(); root = tab = scrim = null; document.documentElement.classList.remove('pzsb-shift'); } else applyLayout(); }, 120); }, { passive: true });
+
+      render(); renderFoot(); applyLayout();
+      const go = () => { setTimeout(rescan, 400); setTimeout(rescan, 2500); setTimeout(rescan, 6000); };
+      if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+      window.addEventListener('resize', () => { if (!root && enough()) { mount(); } }, { passive: true });
+    };
+
+    /* paint at once from the last answer, then refresh from the server */
+    const boot = () => {
+      if (!enough()) { window.addEventListener('resize', function again() { if (enough()) { window.removeEventListener('resize', again); window.__pzgSidebar = false; initSidebar(); } }, { passive: true }); return; }
+      if (wide() && !collapsed()) document.documentElement.classList.add('pzsb-shift');   // reserve the space first: no page jump
+      openId = ss.get(SB.k.open);
+      user = jget(ss, SB.k.user, null); groups = build();
+      mount(); recordVisit();
+      fetch(SB.api, { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => {
+        if (!d) return;
+        ss.set(SB.k.user, JSON.stringify(d));
+        if (JSON.stringify(d) !== JSON.stringify(user)) { user = d; groups = build(); if (root) { render(true); renderFoot(); } }
+      }).catch(() => { /* keep what we have */ });
+    };
+    boot();
+  };
+
+  const startAll = () => { initNavbar(); try { initSidebar(); } catch (e) { console.warn('[PZG sidebar]', e); } };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startAll);
+  } else {
+    startAll();
   }
-  window.addEventListener('pzg:sidebar', function (e) {          // fired by the Settings toggle
-    if (e.detail && e.detail.enabled) { if (window.PZGSidebar) PZGSidebar.enable(); else start(); }
-    else if (window.PZGSidebar) PZGSidebar.destroy();
-  });
-  var m = window.matchMedia('(min-width:768px)');
-  if (m.addEventListener) m.addEventListener('change', start); else if (m.addListener) m.addListener(start);
-  start();
+
 })();
