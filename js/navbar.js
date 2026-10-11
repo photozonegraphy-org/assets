@@ -1038,7 +1038,7 @@
       if (!user) { el.innerHTML = ''; return; }
       if (!user.loggedIn) {
         head.innerHTML = '<span>Welcome</span><b>PhotoZone</b><em>Share your photography with the world.</em>';
-        el.innerHTML = '<div class="pzsb-tools"><a href="/gallery">Browse photos</a><a href="/contests">Contests</a><button type="button" data-act="top">Back to top</button></div><div class="pzsb-guest"><a class="pzsb-btn pzsb-btn-p" href="/auth/signup">Create a free account</a><a class="pzsb-btn" href="/auth/login">Sign in</a></div>';
+        el.innerHTML = '<div class="pzsb-tools"><a href="/gallery">Browse photos</a><button type="button" data-act="top">Back to top</button></div><div class="pzsb-guest"><a class="pzsb-btn pzsb-btn-p" href="/auth/signup">Create a free account</a><a class="pzsb-btn" href="/auth/login">Sign in</a></div>';
         return;
       }
       const name = user.fullName || user.username || 'Account', first = name.trim().split(/\s+/)[0], ini = esc(name.trim().charAt(0).toUpperCase());
