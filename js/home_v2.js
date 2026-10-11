@@ -1,11 +1,11 @@
 /* PhotoZone Graphy — homepage v3 behaviour
-   login button · video player · certificate spotlight · billing toggles · reviews auto-scroll + form
+   login button · video player · certificate slots · billing toggles · reviews auto-scroll
    featured/curated shuffle · infinite gallery · pro row · de-duplicated image tracking · countdowns · jump menu */
 (function () {
   'use strict';
 
-  // If your server does not route extensionless PHP files, add ".php" to these three paths.
-  var EP = { feed: '/home_feed', track: '/home_track', review: '/home_review', legacy: '/curated_modal_api?action=log_impressions' };
+  // If your server does not route extensionless PHP files, add ".php" to these paths.
+  var EP = { feed: '/home_feed', track: '/home_track', legacy: '/curated_modal_api?action=log_impressions' };
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -70,7 +70,9 @@
     setInterval(function () { if (!document.hidden) tick(); }, 1000);
   })();
 
-  /* ───── Certificates: spotlight, 3 seconds each, each card keeps its own shape ───── */
+  /* ───── Certificates: three slots, every certificate shown whole (never cropped, never overlapped) ─────
+   The middle slot is the spotlight, the side slots are smaller previews. Each card is sized to its own
+   shape (portrait, landscape, 4:3 ...) inside its slot. Auto-advances every 3 seconds. */
   (function () {
     var stage = $('#certStage');
     if (!stage) return;
@@ -80,26 +82,32 @@
     var cur = 0, timer = null, hovering = false, focused = false, inView = true, tabVisible = true, DELAY = 3000;
 
     function offset(i) { var d = (i - cur + n) % n; if (d > n / 2) d -= n; return d; }
+    function ratio(c) { return parseFloat(c.getAttribute('data-r')) || 1.414; }
 
-    // side cards are placed in pixels from the real widths, so portrait, landscape and 4:3 all sit correctly
     function place() {
-      var wc = cards[cur].offsetWidth;
+      var W = stage.clientWidth, H = stage.clientHeight;
+      var side = W * 0.19, centerW = W * 0.58, centerH = H * 0.96, sideH = H * 0.52;
       cards.forEach(function (c, i) {
-        var d = offset(i), x = 0;
-        if (Math.abs(d) === 1) x = (wc / 2 + c.offsetWidth * 0.74 / 2) * 0.8 * (d < 0 ? -1 : 1);
-        c.style.setProperty('--x', x + 'px');
+        var d = offset(i), a = Math.abs(d), r = ratio(c), bw, bh, cx, op;
+        if (d === 0)      { bw = centerW;      bh = centerH;      cx = W / 2;                         op = 1; }
+        else if (a === 1) { bw = side;         bh = sideH;        cx = d < 0 ? side / 2 : W - side / 2; op = 1; }
+        else              { bw = side * 0.6;   bh = sideH * 0.6;  cx = d < 0 ? -side * 0.4 : W + side * 0.4; op = 0; }
+        var w = Math.min(bw, bh * r), h = w / r;                    // fit the slot, keep the image's own shape
+        c.style.width = w + 'px'; c.style.height = h + 'px';
+        c.style.left = (cx - w / 2) + 'px'; c.style.top = ((H - h) / 2) + 'px';
+        c.style.opacity = op;
       });
     }
 
-    // use each image's real proportions (the admin also stores them at upload)
+    // real proportions from the loaded file win over the stored ones
     function fit(c) {
       var img = c.querySelector('img');
-      if (img && img.naturalWidth > 0) { c.style.setProperty('--r', (img.naturalWidth / img.naturalHeight).toFixed(4)); place(); }
+      if (img && img.naturalWidth > 0) { c.setAttribute('data-r', (img.naturalWidth / img.naturalHeight).toFixed(4)); place(); }
     }
     cards.forEach(function (c) {
       var img = c.querySelector('img');
       if (!img) return;
-      if (img.complete) fit(c); else img.addEventListener('load', function () { fit(c); });
+      if (img.complete && img.naturalWidth) fit(c); else img.addEventListener('load', function () { fit(c); });
     });
 
     function render() {
@@ -107,6 +115,7 @@
         var d = offset(i), a = Math.abs(d);
         c.setAttribute('data-o', a <= 1 ? String(d) : 'x');
         c.setAttribute('aria-current', d === 0 ? 'true' : 'false');
+        c.tabIndex = a <= 1 ? 0 : -1;
         if (a <= 2) {
           var img = c.querySelector('img');
           if (img && img.getAttribute('data-src')) {
@@ -152,7 +161,7 @@
     wrap.addEventListener('focusout', function () { focused = false; schedule(); });
     document.addEventListener('visibilitychange', function () { tabVisible = !document.hidden; schedule(); });
     if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { inView = en[0].isIntersecting; schedule(); }, { threshold: 0.2 }).observe(stage);
-    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(place, 120); });
+    if ('ResizeObserver' in window) new ResizeObserver(place).observe(stage); else window.addEventListener('resize', place);
 
     render(); schedule();
   })();
@@ -160,83 +169,44 @@
   /* ───── Reviews: scroll on their own, stop on hover / focus / click / touch ───── */
   (function () {
     var track = $('#revTrack');
-    if (track) {
-      var kids = $$('.rev', track), looped = false, loopW = 0, pos = 0;
-      var hover = false, held = false, userPaused = false, idleUntil = 0, inView = true, last = 0;
-      var pauseBtn = $('#revPause');
+    if (!track) return;
+    var kids = $$('.rev', track), looped = false, loopW = 0, pos = 0;
+    var hover = false, held = false, userPaused = false, idleUntil = 0, inView = true, last = 0;
+    var pauseBtn = $('#revPause');
 
-      function setup() {
-        if (looped || reduce || !kids.length) return;
-        if (track.scrollWidth <= track.clientWidth * 1.15) return;     // nothing to loop
-        kids.forEach(function (k) {
-          var c = k.cloneNode(true);
-          c.setAttribute('aria-hidden', 'true');
-          track.appendChild(c);
-        });
-        looped = true;
-        measure();
-      }
-      function measure() { var clones = track.children; if (looped) loopW = clones[kids.length].offsetLeft - clones[0].offsetLeft; }
-      function paused() { return hover || held || userPaused || !inView || document.hidden || Date.now() < idleUntil; }
-
-      function frame(t) {
-        var dt = Math.min(64, t - (last || t)); last = t;
-        if (looped && !paused()) {
-          pos += 0.045 * dt;                                           // about 45 px per second
-          if (pos >= loopW) pos -= loopW;
-          track.scrollLeft = Math.round(pos);
-        }
-        requestAnimationFrame(frame);
-      }
-      function sync() { pos = track.scrollLeft; }
-      function hold(ms) { idleUntil = Date.now() + ms; sync(); }
-
-      track.addEventListener('mouseenter', function () { hover = true; });
-      track.addEventListener('mouseleave', function () { hover = false; held = false; sync(); });
-      track.addEventListener('focusin', function () { held = true; });
-      track.addEventListener('focusout', function () { held = false; sync(); });
-      track.addEventListener('click', function () { held = true; hold(6000); });         // click or tap stops it
-      document.addEventListener('click', function (e) { if (!track.contains(e.target)) { held = false; sync(); } });
-      track.addEventListener('wheel', function () { hold(2500); }, { passive: true });
-      track.addEventListener('touchstart', function () { held = true; hold(6000); }, { passive: true });
-      if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { inView = en[0].isIntersecting; }, { threshold: 0.1 }).observe(track);
-      window.addEventListener('resize', function () { if (looped) { measure(); sync(); } });
-      if (pauseBtn) pauseBtn.addEventListener('click', function () {
-        userPaused = !userPaused; sync();
-        pauseBtn.textContent = userPaused ? 'Play' : 'Pause';
-        pauseBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
-      });
-      setup();
-      if (looped) requestAnimationFrame(frame);
-      else if (pauseBtn) pauseBtn.hidden = true;
+    function setup() {
+      if (looped || reduce || !kids.length) return;
+      if (track.scrollWidth <= track.clientWidth * 1.15) return;      // too few to loop
+      kids.forEach(function (k) { var c = k.cloneNode(true); c.setAttribute('aria-hidden', 'true'); $$('a', c).forEach(function (a) { a.tabIndex = -1; }); track.appendChild(c); });
+      looped = true; measure();
     }
+    function measure() { if (looped) loopW = track.children[kids.length].offsetLeft - track.children[0].offsetLeft; }
+    function paused() { return hover || held || userPaused || !inView || document.hidden || Date.now() < idleUntil; }
+    function frame(t) {
+      var dt = Math.min(64, t - (last || t)); last = t;
+      if (looped && !paused()) { pos += 0.045 * dt; if (pos >= loopW) pos -= loopW; track.scrollLeft = Math.round(pos); }
+      requestAnimationFrame(frame);
+    }
+    function sync() { pos = track.scrollLeft; }
+    function hold(ms) { idleUntil = Date.now() + ms; sync(); }
 
-    /* "Drop your review" */
-    var dlg = $('#revDlg'), open = $('#revOpen'), form = $('#revForm');
-    if (!dlg || !open || !form) return;
-    var status = $('#revStatus'), count = $('#revCount'), send = $('#revSend');
-    function say(msg, cls) { status.textContent = msg; status.className = 'status' + (cls ? ' ' + cls : ''); }
-    open.addEventListener('click', function () { say(''); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); });
-    $('#revClose').addEventListener('click', function () { dlg.close ? dlg.close() : dlg.removeAttribute('open'); });
-    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
-    form.elements.review.addEventListener('input', function () { count.textContent = this.value.length.toLocaleString() + ' / 1,200'; });
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var f = form.elements;
-      var name = f.name.value.trim(), email = f.email.value.trim(), review = f.review.value.trim();
-      if (name.length < 2) return say('Please enter your name.', 'err');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return say('Please enter a valid email address.', 'err');
-      if (review.length < 20) return say('Please write at least 20 characters.', 'err');
-      send.disabled = true; say('Sending…');
-      fetch(EP.review, {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csrf: f.csrf.value, website: f.website.value, name: name, email: email, review: review })
-      }).then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Unexpected reply. Please try again.' }; }); })
-        .then(function (d) {
-          if (d.ok) { say(d.message, 'ok'); form.reset(); count.textContent = '0 / 1,200'; setTimeout(function () { dlg.close && dlg.close(); send.disabled = false; }, 2600); }
-          else { say(d.message || 'Something went wrong.', 'err'); send.disabled = false; }
-        }).catch(function () { say('Network error. Please try again.', 'err'); send.disabled = false; });
+    track.addEventListener('mouseenter', function () { hover = true; });
+    track.addEventListener('mouseleave', function () { hover = false; held = false; sync(); });
+    track.addEventListener('focusin', function () { held = true; });
+    track.addEventListener('focusout', function () { held = false; sync(); });
+    track.addEventListener('click', function () { held = true; hold(6000); });
+    document.addEventListener('click', function (e) { if (!track.contains(e.target)) { held = false; sync(); } });
+    track.addEventListener('wheel', function () { hold(2500); }, { passive: true });
+    track.addEventListener('touchstart', function () { held = true; hold(6000); }, { passive: true });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { inView = en[0].isIntersecting; }, { threshold: 0.1 }).observe(track);
+    window.addEventListener('resize', function () { if (looped) { measure(); sync(); } });
+    if (pauseBtn) pauseBtn.addEventListener('click', function () {
+      userPaused = !userPaused; sync();
+      pauseBtn.textContent = userPaused ? 'Play' : 'Pause';
+      pauseBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
     });
+    setup();
+    if (looped) requestAnimationFrame(frame); else if (pauseBtn) pauseBtn.hidden = true;
   })();
 
   /* ───── Image tracking: each image counted once per visitor, never on plain refreshes ─────
