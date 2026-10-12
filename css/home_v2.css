@@ -18,15 +18,11 @@
     --ease: cubic-bezier(.22, .68, 0, 1);
 }
 
+html {
+    overflow-x: hidden
+}
+
 @media(min-width:1700px) {
-    html {
-        overflow-x: hidden
-    }
-
-    body.pzh {
-        max-width: 100vw
-    }
-
     html {
         font-size: 112.5%
     }
