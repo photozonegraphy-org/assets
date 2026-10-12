@@ -849,21 +849,27 @@
     { label: 'Home', href: '/', exact: true }
   ];
   const SB_AFTER = [
-    { id: 'services', label: 'Services', items: [
-      { label: 'PhotoZone Transfer', href: '/transfer', tag: 'Pro' },
-      { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' }] },
+    {
+      id: 'services', label: 'Services', items: [
+        { label: 'PhotoZone Transfer', href: '/transfer', tag: 'Pro' },
+        { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' }]
+    },
     { id: 'membership', label: 'Membership & pricing', href: '/membership' }
   ];
-  const SB_ACCOUNT = (u) => ({ id: 'account', label: 'My account', auth: true, items: [
-    { label: 'My Profile', href: '/profile/' + encodeURIComponent(u.username || ''), mine: true },
-    { label: 'Settings', href: '/user/settings' },
-    { label: 'My Analytics', href: '/profile-analytics' },
-    { label: 'My Certificates', href: '/certificates/my_certificates' }] });
-  const SB_ADMIN = { id: 'admin', label: 'Admin', roles: ['admin', 'moderator'], items: [
-    { label: 'Moderation Queue', href: '/admin_queue', roles: ['admin', 'moderator'] },
-    { label: 'Visuals Queue', href: '/admin_visuals_queue', roles: ['admin', 'moderator'] },
-    { label: 'Dashboard', href: '/admin', roles: ['admin'] },
-    { label: 'Merit List', href: '/admin/admin_merit', roles: ['admin'] }] };
+  const SB_ACCOUNT = (u) => ({
+    id: 'account', label: 'My account', auth: true, items: [
+      { label: 'My Profile', href: '/profile/' + encodeURIComponent(u.username || ''), mine: true },
+      { label: 'Settings', href: '/user/settings' },
+      { label: 'My Analytics', href: '/profile-analytics' },
+      { label: 'My Certificates', href: '/certificates/my_certificates' }]
+  });
+  const SB_ADMIN = {
+    id: 'admin', label: 'Admin', roles: ['admin', 'moderator'], items: [
+      { label: 'Moderation Queue', href: '/admin_queue', roles: ['admin', 'moderator'] },
+      { label: 'Visuals Queue', href: '/admin_visuals_queue', roles: ['admin', 'moderator'] },
+      { label: 'Dashboard', href: '/admin', roles: ['admin'] },
+      { label: 'Merit List', href: '/admin/admin_merit', roles: ['admin'] }]
+  };
 
   const initSidebar = () => {
     if (window.top !== window.self || window.__pzgSidebar || SB.exclude.test(location.pathname)) return;
@@ -871,8 +877,8 @@
 
     const store = (s) => ({
       get: (k) => { try { return s.getItem(k); } catch (e) { return null; } },
-      set: (k, v) => { try { s.setItem(k, v); } catch (e) {} },
-      del: (k) => { try { s.removeItem(k); } catch (e) {} }
+      set: (k, v) => { try { s.setItem(k, v); } catch (e) { } },
+      del: (k) => { try { s.removeItem(k); } catch (e) { } }
     });
     const ls = store(window.localStorage), ss = store(window.sessionStorage);
     const jget = (st, k, d) => { try { return JSON.parse(st.get(k)) || d; } catch (e) { return d; } };
@@ -988,8 +994,10 @@
 
     /* ── render ── */
     const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
-    const tagline = () => { const h = new Date().getHours();
-      return h < 5 ? 'Night owl? Long exposures await.' : h < 9 ? 'Soft morning light. Time to shoot.' : h < 12 ? 'Great light for street and landscapes.' : h < 16 ? 'Midday: hunt for shadows and contrast.' : h < 19 ? 'Golden hour is near. Grab your camera.' : h < 22 ? 'Blue hour magic. Share what you shot.' : 'After dark: try a long exposure.'; };
+    const tagline = () => {
+      const h = new Date().getHours();
+      return h < 5 ? 'Night owl? Long exposures await.' : h < 9 ? 'Soft morning light. Time to shoot.' : h < 12 ? 'Great light for street and landscapes.' : h < 16 ? 'Midday: hunt for shadows and contrast.' : h < 19 ? 'Golden hour is near. Grab your camera.' : h < 22 ? 'Blue hour magic. Share what you shot.' : 'After dark: try a long exposure.';
+    };
     const rel = (ts) => { const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 
     function render(keepScroll) {
@@ -1201,6 +1209,43 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
 
   const startAll = () => { initNavbar(); try { initSidebar(); } catch (e) { console.warn('[PZG sidebar]', e); } };
   if (document.readyState === 'loading') {
+
+    /* Open login nudge instead of navigating to login page */
+    document.addEventListener('click', function (e) {
+      const link = e.target.closest('a[href]');
+
+      if (!link) return;
+
+      const url = new URL(link.href, window.location.href);
+
+      if (
+        url.origin !== window.location.origin ||
+        url.pathname.replace(/\/+$/, '') !== '/auth/login'
+      ) {
+        return;
+      }
+
+      // Preserve normal browser actions
+      if (
+        e.button !== 0 ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.altKey ||
+        link.target === '_blank'
+      ) {
+        return;
+      }
+
+      if (
+        window.PZGLoginNudge &&
+        typeof window.PZGLoginNudge.show === 'function'
+      ) {
+        e.preventDefault();
+        window.PZGLoginNudge.show();
+      }
+    }, true);
+
     document.addEventListener('DOMContentLoaded', startAll);
   } else {
     startAll();
