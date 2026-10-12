@@ -1207,45 +1207,45 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
     boot();
   };
 
-  const startAll = () => { initNavbar(); try { initSidebar(); } catch (e) { console.warn('[PZG sidebar]', e); } };
+  const startAll = () => {
+    initNavbar();
+
+    try {
+      initSidebar();
+    } catch (e) {
+      console.warn('[PZG sidebar]', e);
+    }
+  };
+
+  /* Intercept navbar and sidebar login links */
+  document.addEventListener('click', function (e) {
+    const link = e.target.closest('a[href]');
+    if (!link) return;
+
+    const url = new URL(link.href, window.location.href);
+
+    if (
+      url.origin !== window.location.origin ||
+      url.pathname.replace(/\/+$/, '') !== '/auth/login'
+    ) return;
+
+    if (
+      e.button !== 0 ||
+      e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+      link.target === '_blank'
+    ) return;
+
+    if (
+      window.PZGLoginNudge &&
+      typeof window.PZGLoginNudge.show === 'function'
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.PZGLoginNudge.show('default');
+    }
+  }, true);
+
   if (document.readyState === 'loading') {
-
-    /* Open login nudge instead of navigating to login page */
-    document.addEventListener('click', function (e) {
-      const link = e.target.closest('a[href]');
-
-      if (!link) return;
-
-      const url = new URL(link.href, window.location.href);
-
-      if (
-        url.origin !== window.location.origin ||
-        url.pathname.replace(/\/+$/, '') !== '/auth/login'
-      ) {
-        return;
-      }
-
-      // Preserve normal browser actions
-      if (
-        e.button !== 0 ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.shiftKey ||
-        e.altKey ||
-        link.target === '_blank'
-      ) {
-        return;
-      }
-
-      if (
-        window.PZGLoginNudge &&
-        typeof window.PZGLoginNudge.show === 'function'
-      ) {
-        e.preventDefault();
-        window.PZGLoginNudge.show();
-      }
-    }, true);
-
     document.addEventListener('DOMContentLoaded', startAll);
   } else {
     startAll();
