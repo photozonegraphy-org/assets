@@ -4,8 +4,9 @@
  * Upload to:  https://cdn.photozonegraphy.com/js/login-nudge.js
  *   <script src="https://cdn.photozonegraphy.com/js/login-nudge.js" defer></script>
  *
- * Auth logic is unchanged: this file only renders UI and calls /auth/status.php and
- * /auth/login-ajax.php, which own every security check.
+ * This file renders the login UI and calls PhotoZone's existing auth endpoints.
+ * Password/2FA security remains server-side, while passkey sign-in reuses
+ * /auth/passkey/passkey-login.js and the WebAuthn verification endpoints.
  *
  * DYNAMIC WORDING (v3)
  *   The headline, sub-line, left-panel perks and the "create account" line change with the page the
@@ -26,7 +27,7 @@
  *     everything else            between those two; unknown pages keep the original 3-show rhythm
  *   Pages with the same `group` share one budget (e.g. the 3 certificate pages count as one).
  *   Safety rails: never two nudges within 30s of each other across pages, and a visitor who clicks
- *   Google / Discord / Create account / Forgot password is left alone for hours (except `always` pages).
+ *   Google / Discord / Passkey / Create account / Forgot password is left alone for hours (except `always` pages).
  *   Counters live in localStorage (key pzg_login_nudge_v2). Check what it will do on any page:
  *     PZGLoginNudge.explain()                 -> this page
  *     PZGLoginNudge.explain('/certificates')  -> any path
@@ -68,6 +69,7 @@
     statusUrl: '/auth/status.php',
     loginUrl: '/auth/login-ajax.php',
     verify2faUrl: '/auth/2fa/verify-ajax.php',
+    passkeyScriptUrl: '/auth/passkey/passkey-login.js',
     turnstileSiteKey: '0x4AAAAAADg1dCf83RkzHevX',
     turnstileAppearance: 'interaction-only',   // 'always' = show the widget like before
     signupUrl: '/auth/signup',
@@ -594,6 +596,10 @@
   color:#121620;text-decoration:none;font:700 13.5px/1 "Manrope",system-ui,sans-serif;transition:background .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent;}
 .pzl-obtn:hover{background:#f6f8fb;border-color:#c4ccda;}
 .pzl-obtn svg{flex:none;}
+.pzl-passkey{margin-top:10px;height:44px;border:1px solid #d9dfe9;background:#fff;color:#121620;box-shadow:none;}
+.pzl-passkey:hover:not(:disabled){background:#f6f8fb;border-color:#c4ccda;transform:none;}
+.pzl-passkey:disabled{opacity:.58;cursor:default;}
+.pzl-passkey svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .pzl-or{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:12px;color:#7a8494;white-space:nowrap;}
 .pzl-or::before,.pzl-or::after{content:"";flex:1;height:1px;background:#e8ecf2;}
 
@@ -774,6 +780,53 @@ body.pzg-nudge-lock{overflow:hidden;}
     document.head.appendChild(s);
   }
 
+  function ensurePasskeyScript() {
+    if (window.PZGPasskeyLogin) {
+      return Promise.resolve(window.PZGPasskeyLogin);
+    }
+
+    return new Promise(function (resolve, reject) {
+      var existing = document.querySelector('script[data-pzg-passkey-login="1"]');
+
+      function finish() {
+        if (window.PZGPasskeyLogin) {
+          resolve(window.PZGPasskeyLogin);
+        } else {
+          reject(new Error('Passkey sign-in could not be loaded.'));
+        }
+      }
+
+      if (existing) {
+        if (existing.getAttribute('data-loaded') === '1') {
+          finish();
+          return;
+        }
+
+        existing.addEventListener('load', finish, { once: true });
+        existing.addEventListener('error', function () {
+          reject(new Error('Passkey sign-in could not be loaded.'));
+        }, { once: true });
+        return;
+      }
+
+      var script = document.createElement('script');
+      script.src = CONFIG.passkeyScriptUrl;
+      script.async = true;
+      script.setAttribute('data-pzg-passkey-login', '1');
+
+      script.addEventListener('load', function () {
+        script.setAttribute('data-loaded', '1');
+        finish();
+      }, { once: true });
+
+      script.addEventListener('error', function () {
+        reject(new Error('Passkey sign-in could not be loaded.'));
+      }, { once: true });
+
+      document.head.appendChild(script);
+    });
+  }
+
   /* ---------------- markup ---------------- */
   var EYE = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
   var EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
@@ -823,6 +876,23 @@ body.pzg-nudge-lock{overflow:hidden;}
             Discord
           </a>
         </div>
+
+        <button
+          type="button"
+          class="pzl-btn pzl-passkey"
+          id="pzgNudgePasskey"
+          aria-label="Continue with passkey"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="8.5" cy="9.5" r="3.5"></circle>
+            <path d="M12 9.5h9"></path>
+            <path d="M18 9.5v3"></path>
+            <path d="M15.5 9.5v2"></path>
+            <path d="M5 15.5c1.1-.7 2.3-1 3.5-1 2.3 0 4.4 1.2 5.5 3.1"></path>
+          </svg>
+          <span>Continue with passkey</span>
+        </button>
+
         <div class="pzl-or">or use your email</div>
 
         <form id="pzgNudgeForm" novalidate>
@@ -986,6 +1056,7 @@ body.pzg-nudge-lock{overflow:hidden;}
     var subEl = overlay.querySelector('.pzl-sub');
 
     var oauthBox = overlay.querySelector('.pzl-oauth');
+    var passkeyBtn = overlay.querySelector('#pzgNudgePasskey');
     var orBox = overlay.querySelector('.pzl-or');
     var legalBox = overlay.querySelector('.pzl-legal');
     var newBox = overlay.querySelector('.pzl-new');
@@ -1236,6 +1307,131 @@ body.pzg-nudge-lock{overflow:hidden;}
 
 
     /*
+     * Passkey sign-in.
+     *
+     * Reuses PhotoZone's existing passkey client and WebAuthn backend.
+     * A valid passkey is already strong authentication, so there is no
+     * password/TOTP step afterward. On success, stay on this page and
+     * simply reload it as an authenticated page.
+     */
+
+    if (passkeyBtn) {
+      passkeyBtn.disabled = true;
+      passkeyBtn.setAttribute('aria-busy', 'true');
+
+      ensurePasskeyScript()
+        .then(function (client) {
+          if (
+            !client
+            ||
+            typeof client.isSupported !== 'function'
+            ||
+            !client.isSupported()
+          ) {
+            passkeyBtn.setAttribute('data-passkey-available', '0');
+            passkeyBtn.style.display = 'none';
+            return;
+          }
+
+          passkeyBtn.setAttribute('data-passkey-available', '1');
+          passkeyBtn.disabled = false;
+          passkeyBtn.removeAttribute('aria-busy');
+        })
+        .catch(function () {
+          passkeyBtn.setAttribute('data-passkey-available', '0');
+          passkeyBtn.style.display = 'none';
+        });
+
+      passkeyBtn.addEventListener(
+        'click',
+        function () {
+          if (
+            passkeyBtn.disabled
+            ||
+            inTwoFactorStep
+          ) {
+            return;
+          }
+
+          clearError();
+
+          var originalHtml =
+            passkeyBtn.innerHTML;
+
+          passkeyBtn.disabled = true;
+          passkeyBtn.setAttribute('aria-busy', 'true');
+          passkeyBtn.textContent = 'Waiting for your device…';
+
+          ensurePasskeyScript()
+            .then(function (client) {
+              if (
+                !client
+                ||
+                typeof client.start !== 'function'
+                ||
+                typeof client.isSupported !== 'function'
+                ||
+                !client.isSupported()
+              ) {
+                throw new Error(
+                  'Passkeys are not supported by this browser or device.'
+                );
+              }
+
+              return client.start({
+                redirect: false
+              });
+            })
+            .then(function (result) {
+              if (
+                !result
+                ||
+                result.success !== true
+              ) {
+                throw new Error(
+                  'Passkey sign-in could not be completed.'
+                );
+              }
+
+              if (!preview) {
+                recordEngaged(key);
+              }
+
+              emit(
+                'passkey-success',
+                {
+                  username:
+                    result.username || null
+                }
+              );
+
+              passkeyBtn.textContent =
+                'Signed in';
+
+              window.location.reload();
+            })
+            .catch(function (error) {
+              if (closed) {
+                return;
+              }
+
+              showError(
+                error && error.message
+                  ? error.message
+                  : 'Passkey sign-in could not be completed.'
+              );
+
+              passkeyBtn.disabled = false;
+              passkeyBtn.removeAttribute('aria-busy');
+              passkeyBtn.innerHTML =
+                originalHtml;
+            });
+        }
+      );
+    }
+
+
+    /*
      * Password visibility.
      */
 
@@ -1478,6 +1674,11 @@ body.pzg-nudge-lock{overflow:hidden;}
           'none';
       }
 
+      if (passkeyBtn) {
+        passkeyBtn.style.display =
+          'none';
+      }
+
       if (orBox) {
         orBox.style.display =
           'none';
@@ -1574,6 +1775,13 @@ body.pzg-nudge-lock{overflow:hidden;}
       if (oauthBox) {
         oauthBox.style.display =
           '';
+      }
+
+      if (passkeyBtn) {
+        passkeyBtn.style.display =
+          passkeyBtn.getAttribute('data-passkey-available') === '0'
+            ? 'none'
+            : '';
       }
 
       if (orBox) {
