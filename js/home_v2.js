@@ -1,18 +1,12 @@
-/* PhotoZone Graphy — homepage v3 behaviour
-   login button · video player · certificate slots · billing toggles · reviews auto-scroll
-   featured/curated shuffle · infinite gallery · pro row · de-duplicated image tracking · countdowns · jump menu */
 (function () {
   'use strict';
 
-  // If your server does not route extensionless PHP files, add ".php" to these paths.
   var EP = { feed: '/home_feed', track: '/home_track', legacy: '/curated_modal_api?action=log_impressions' };
-
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var rand = function () { return Math.random().toString(36).slice(2, 10); };
 
-  /* ───── Log in opens the site's login nudge ───── */
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-login]');
     if (!b) return;
@@ -21,7 +15,6 @@
     else window.location.href = '/auth/login';
   });
 
-  /* ───── YouTube loads only after a click ───── */
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-yt]');
     if (!b) return;
@@ -37,7 +30,6 @@
     frame.appendChild(f);
   });
 
-  /* ───── Monthly / yearly toggles (Pro and Cloud cards) ───── */
   $$('.plan').forEach(function (card) {
     var btns = $$('[data-bill]', card), prices = $$('[data-price]', card);
     if (!btns.length) return;
@@ -50,7 +42,6 @@
     });
   });
 
-  /* ───── Contest countdowns ───── */
   (function () {
     var els = $$('.cd[data-deadline]');
     if (!els.length) return;
@@ -70,9 +61,6 @@
     setInterval(function () { if (!document.hidden) tick(); }, 1000);
   })();
 
-  /* ───── Certificates: three slots, every certificate shown whole (never cropped, never overlapped) ─────
-   The middle slot is the spotlight, the side slots are smaller previews. Each card is sized to its own
-   shape (portrait, landscape, 4:3 ...) inside its slot. Auto-advances every 3 seconds. */
   (function () {
     var stage = $('#certStage');
     if (!stage) return;
@@ -87,9 +75,7 @@
     function place() {
       var W = stage.clientWidth, H = stage.clientHeight;
       var centerH = H * 0.96, sideH = centerH * 0.76, centerMaxW = W * 0.5, sideMaxW = W * 0.4;
-      var overlap = 46;   // how far a side card tucks UNDER the center card's edge, in px
-
-      // first pass: figure out the center card's real rendered width, so side cards can anchor to its actual edge
+      var overlap = 46;
       var r0 = ratio(cards[cur]);
       var centerW = Math.min(centerMaxW, centerH * r0);
       var centerLeft = W / 2 - centerW / 2, centerRight = W / 2 + centerW / 2;
@@ -114,7 +100,6 @@
       });
     }
 
-    // real proportions from the loaded file win over the stored ones
     function fit(c) {
       var img = c.querySelector('img');
       if (img && img.naturalWidth > 0) { c.setAttribute('data-r', (img.naturalWidth / img.naturalHeight).toFixed(4)); place(); }
@@ -181,7 +166,6 @@
     render(); schedule();
   })();
 
-  /* ───── Reviews: scroll on their own, stop on hover / focus / click / touch ───── */
   (function () {
     var track = $('#revTrack');
     if (!track) return;
@@ -224,10 +208,6 @@
     if (looped) requestAnimationFrame(frame); else if (pauseBtn) pauseBtn.hidden = true;
   })();
 
-  /* ───── Image tracking: each image counted once per visitor, never on plain refreshes ─────
-     1) the browser remembers what it already reported (30 min for views, 24 h for clicks),
-     2) /home_track checks again by session AND ip+browser,
-     3) only ids the server accepted are forwarded to the existing curated_modal_api log. */
   var memo = {};
   try { memo = JSON.parse(sessionStorage.getItem('pzh_seen') || '{}'); } catch (e) { memo = {}; }
   function remembered(key, ttl) {
@@ -279,7 +259,6 @@
     if (id && !remembered('c:' + src + ':' + id, 24 * 3600 * 1000)) report(src, [id], 'click');
   });
 
-  /* ───── Shuffle featured / curated sets ───── */
   $$('[data-shuffle]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var kind = btn.getAttribute('data-shuffle'), grid = $('#grid-' + kind);
@@ -293,7 +272,6 @@
     });
   });
 
-  /* ───── Infinite gallery: loads as you approach the end, stops at the cap, then points to the full gallery ───── */
   (function () {
     var gal = $('#gal'), sentinel = $('#galSentinel');
     if (!gal || !sentinel) return;
@@ -328,7 +306,6 @@
     } else { finish(); }
   })();
 
-  /* ───── Pro members row ───── */
   (function () {
     var row = $('#proRow'), sentinel = $('#proSentinel');
     if (!row || !sentinel) return;
@@ -358,7 +335,6 @@
     }
   })();
 
-  /* ───── Jump menu ───── */
   (function () {
     var nav = $('#jump'), btn = $('#jumpBtn'), list = $('#jumpList');
     var secs = $$('[data-nav]');
