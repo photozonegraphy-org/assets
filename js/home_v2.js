@@ -86,16 +86,28 @@
 
     function place() {
       var W = stage.clientWidth, H = stage.clientHeight;
-      var centerH = H * 0.96, sideH = centerH * 0.78, centerMaxW = W * 0.58, sideMaxW = W * 0.46;
-      // side slots sit tucked behind the center card's edge, not out at the stage edge
-      var peek = Math.min(70, W * 0.085);                              // how far a side card peeks out, capped so it never runs off a narrow stage
+      var centerH = H * 0.96, sideH = centerH * 0.76, centerMaxW = W * 0.5, sideMaxW = W * 0.4;
+      var overlap = 46;   // how far a side card tucks UNDER the center card's edge, in px
+
+      // first pass: figure out the center card's real rendered width, so side cards can anchor to its actual edge
+      var r0 = ratio(cards[cur]);
+      var centerW = Math.min(centerMaxW, centerH * r0);
+      var centerLeft = W / 2 - centerW / 2, centerRight = W / 2 + centerW / 2;
+
       cards.forEach(function (c, i) {
         var d = offset(i), a = Math.abs(d), r = ratio(c), bh, maxW, cx, op, z;
-        if (d === 0) { bh = centerH; maxW = centerMaxW; cx = W / 2; op = 1; z = 3; }
-        else if (a === 1) { bh = sideH; maxW = sideMaxW; cx = d < 0 ? peek : W - peek; op = 1; z = 2; }
-        else { bh = sideH * 0.7; maxW = sideMaxW * 0.7; cx = d < 0 ? -sideMaxW * 0.3 : W + sideMaxW * 0.3; op = 0; z = 1; }
-        var h = bh, w = Math.min(maxW, h * r);                         // match height first, keep the card's own shape, cap width so wide certs don't overrun
-        h = w / r;                                                     // re-derive height if width was the limiting factor (wide/landscape certs)
+        if (d === 0) {
+          bh = centerH; maxW = centerMaxW; cx = W / 2; op = 1; z = 3;
+        } else if (a === 1) {
+          bh = sideH; maxW = sideMaxW; op = 1; z = 2;
+          var w0 = Math.min(maxW, bh * r);                              // this card's own width at target height
+          cx = d < 0 ? centerLeft + overlap - w0 / 2 : centerRight - overlap + w0 / 2;
+        } else {
+          bh = sideH * 0.7; maxW = sideMaxW * 0.7; op = 0; z = 1;
+          cx = d < 0 ? -maxW : W + maxW;
+        }
+        var h = bh, w = Math.min(maxW, h * r);
+        h = w / r;
         c.style.width = w + 'px'; c.style.height = h + 'px';
         c.style.left = (cx - w / 2) + 'px'; c.style.top = ((H - h) / 2) + 'px';
         c.style.opacity = op; c.style.zIndex = z;
