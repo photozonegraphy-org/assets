@@ -86,16 +86,19 @@
 
     function place() {
       var W = stage.clientWidth, H = stage.clientHeight;
-      var side = W * 0.19, centerW = W * 0.58, centerH = H * 0.96, sideH = H * 0.52;
+      var centerH = H * 0.96, sideH = centerH * 0.78, centerMaxW = W * 0.58, sideMaxW = W * 0.46;
+      // side slots sit tucked behind the center card's edge, not out at the stage edge
+      var peek = Math.min(70, W * 0.085);                              // how far a side card peeks out, capped so it never runs off a narrow stage
       cards.forEach(function (c, i) {
-        var d = offset(i), a = Math.abs(d), r = ratio(c), bw, bh, cx, op;
-        if (d === 0)      { bw = centerW;      bh = centerH;      cx = W / 2;                         op = 1; }
-        else if (a === 1) { bw = side;         bh = sideH;        cx = d < 0 ? side / 2 : W - side / 2; op = 1; }
-        else              { bw = side * 0.6;   bh = sideH * 0.6;  cx = d < 0 ? -side * 0.4 : W + side * 0.4; op = 0; }
-        var w = Math.min(bw, bh * r), h = w / r;                    // fit the slot, keep the image's own shape
+        var d = offset(i), a = Math.abs(d), r = ratio(c), bh, maxW, cx, op, z;
+        if (d === 0) { bh = centerH; maxW = centerMaxW; cx = W / 2; op = 1; z = 3; }
+        else if (a === 1) { bh = sideH; maxW = sideMaxW; cx = d < 0 ? peek : W - peek; op = 1; z = 2; }
+        else { bh = sideH * 0.7; maxW = sideMaxW * 0.7; cx = d < 0 ? -sideMaxW * 0.3 : W + sideMaxW * 0.3; op = 0; z = 1; }
+        var h = bh, w = Math.min(maxW, h * r);                         // match height first, keep the card's own shape, cap width so wide certs don't overrun
+        h = w / r;                                                     // re-derive height if width was the limiting factor (wide/landscape certs)
         c.style.width = w + 'px'; c.style.height = h + 'px';
         c.style.left = (cx - w / 2) + 'px'; c.style.top = ((H - h) / 2) + 'px';
-        c.style.opacity = op;
+        c.style.opacity = op; c.style.zIndex = z;
       });
     }
 
@@ -230,8 +233,8 @@
     post(EP.track, { items: ids.map(function (i) { return { image_id: i }; }), event_type: type, source: source })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (d && d.accepted && d.accepted.length) post(EP.legacy, { items: d.accepted.map(function (i) { return { image_id: i }; }), event_type: type, source: source }).catch(function () {});
-      }).catch(function () {});
+        if (d && d.accepted && d.accepted.length) post(EP.legacy, { items: d.accepted.map(function (i) { return { image_id: i }; }), event_type: type, source: source }).catch(function () { });
+      }).catch(function () { });
   }
   var queue = {}, qTimer = null;
   function flush() {
@@ -273,7 +276,7 @@
       fetch(EP.feed + '?type=' + kind + '&seed=' + rand() + '&_=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
         .then(function (r) { if (!r.ok) throw 0; return r.json(); })
         .then(function (d) { if (d.ok && d.html && d.html.indexOf('fcard') > -1) { grid.innerHTML = d.html; watch(grid); } })
-        .catch(function () {})
+        .catch(function () { })
         .then(function () { grid.classList.remove('busy'); btn.disabled = false; });
     });
   });
