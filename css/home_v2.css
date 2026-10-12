@@ -20,6 +20,14 @@
 
 @media(min-width:1700px) {
     html {
+        overflow-x: hidden
+    }
+
+    body.pzh {
+        max-width: 100vw
+    }
+
+    html {
         font-size: 112.5%
     }
 
@@ -435,10 +443,15 @@ a {
     z-index: 1;
     left: var(--gut);
     right: var(--gut);
-    bottom: clamp(96px, 14vw, 168px);
-    max-width: min(720px, 88%);
-    margin-left: auto;
+    bottom: clamp(72px, 14vw, 168px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
     animation: rise 1s var(--ease) both
+}
+
+.hero-cap>* {
+    max-width: min(720px, 100%)
 }
 
 .hero h1 {
@@ -521,7 +534,39 @@ a {
 
 @media(max-width:600px) {
     .hero-media {
-        height: min(80svh, 760px)
+        height: min(72svh, 640px)
+    }
+
+    .hero-cap {
+        bottom: clamp(60px, 12vw, 96px);
+        gap: 2px
+    }
+
+    .hero h1 {
+        font-size: clamp(1.5rem, 6.5vw, 2rem);
+        line-height: 1.15
+    }
+
+    .hero-sub {
+        margin-top: 10px;
+        font-size: .92rem;
+        line-height: 1.5
+    }
+
+    .hero-act .actions {
+        margin-top: 14px;
+        gap: 8px
+    }
+
+    .hero-act .btn {
+        min-height: 42px;
+        padding: 0 18px;
+        font-size: .86rem
+    }
+
+    .hero-note {
+        margin-top: 8px;
+        font-size: .76rem
     }
 }
 
@@ -1954,7 +1999,8 @@ a.month-link:hover .month-name {
     position: absolute;
     right: 0;
     bottom: calc(100% + 8px);
-    min-width: 220px;
+    width: max(220px, min(72vw, 280px));
+    max-width: calc(100vw - 2 * clamp(10px, 2vw, 24px));
     max-height: 62dvh;
     overflow: auto;
     background: #fff;
