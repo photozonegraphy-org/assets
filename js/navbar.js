@@ -1217,34 +1217,115 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
     }
   };
 
-  /* Intercept navbar and sidebar login links */
-  document.addEventListener('click', function (e) {
-    const link = e.target.closest('a[href]');
-    if (!link) return;
+  /* ============================================================
+     CENTRALIZED LOGIN NUDGE — NAVBAR + SIDEBAR
+     No individual page setup required.
+     ============================================================ */
 
-    const url = new URL(link.href, window.location.href);
+  const PZG_NUDGE_SCRIPT =
+    'https://cdn.photozonegraphy.com/js/login-nudge.js';
 
-    if (
-      url.origin !== window.location.origin ||
-      url.pathname.replace(/\/+$/, '') !== '/auth/login'
-    ) return;
+  let pzgNudgeLoading = null;
 
-    if (
-      e.button !== 0 ||
-      e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
-      link.target === '_blank'
-    ) return;
-
+  function pzgLoadLoginNudge() {
+    // Already available
     if (
       window.PZGLoginNudge &&
       typeof window.PZGLoginNudge.show === 'function'
     ) {
-      e.preventDefault();
-      e.stopPropagation();
-      window.PZGLoginNudge.show('default');
+      return Promise.resolve(window.PZGLoginNudge);
     }
-  }, true);
 
+    // Avoid loading the script multiple times
+    if (pzgNudgeLoading) {
+      return pzgNudgeLoading;
+    }
+
+    pzgNudgeLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+
+      script.src = PZG_NUDGE_SCRIPT;
+      script.async = true;
+
+      script.onload = () => {
+        if (
+          window.PZGLoginNudge &&
+          typeof window.PZGLoginNudge.show === 'function'
+        ) {
+          resolve(window.PZGLoginNudge);
+        } else {
+          reject(new Error('Login nudge API unavailable'));
+        }
+      };
+
+      script.onerror = () => {
+        reject(new Error('Failed to load login nudge'));
+      };
+
+      document.head.appendChild(script);
+    }).catch(error => {
+      pzgNudgeLoading = null;
+      throw error;
+    });
+
+    return pzgNudgeLoading;
+  }
+
+  // Load the nudge automatically wherever navbar.js is used.
+  pzgLoadLoginNudge().catch(error => {
+    console.warn('[PhotoZone Login Nudge]', error);
+  });
+
+  // Intercept Sign in links, including dynamically created sidebar links.
+  document.addEventListener('click', function (e) {
+    const link = e.target.closest('a[href]');
+    if (!link) return;
+
+    let url;
+
+    try {
+      url = new URL(link.href, window.location.href);
+    } catch (_) {
+      return;
+    }
+
+    if (
+      url.origin !== window.location.origin ||
+      url.pathname.replace(/\/+$/, '') !== '/auth/login'
+    ) {
+      return;
+    }
+
+    // Preserve normal browser behavior for modified clicks.
+    if (
+      e.button !== 0 ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.altKey ||
+      link.target === '_blank' ||
+      link.hasAttribute('download')
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    pzgLoadLoginNudge()
+      .then(nudge => {
+        // Use page-specific wording where available.
+        nudge.show();
+      })
+      .catch(error => {
+        console.error('[PhotoZone Login Nudge]', error);
+
+        // Fallback if the CDN or script fails.
+        window.location.assign(link.href);
+      });
+
+  }, true);
+  
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startAll);
   } else {
