@@ -77,7 +77,7 @@
     termsUrl: '/legal/terms',
     privacyUrl: '/legal/privacy-policy',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
-    imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
+    imageUrl: 'https://img.photozonegraphy.com/gallery-images/in-flight_petredalea_wildlife_20260626_668.webp',
 
     EXCLUDE: /^\/(auth|checkout|buy-package|legal|admin)(\/|$)/i,
 
@@ -556,7 +556,28 @@
 .pzg-nudge-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;
   background:rgba(16,22,34,.46);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;
   font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;}
-.pzg-nudge-overlay *,.pzg-nudge-overlay *::before,.pzg-nudge-overlay *::after{box-sizing:border-box;}
+.pzg-nudge-overlay *,
+.pzg-nudge-overlay *::before,
+.pzg-nudge-overlay *::after {
+  box-sizing: border-box;
+}
+
+.pzg-nudge-overlay,
+.pzg-nudge-overlay button,
+.pzg-nudge-overlay input,
+.pzg-nudge-overlay select,
+.pzg-nudge-overlay textarea,
+.pzg-nudge-overlay a,
+.pzg-nudge-overlay label,
+.pzg-nudge-overlay p,
+.pzg-nudge-overlay span,
+.pzg-nudge-overlay h1,
+.pzg-nudge-overlay h2,
+.pzg-nudge-overlay h3,
+.pzg-nudge-overlay li {
+  font-family: "Manrope", system-ui, -apple-system, "Segoe UI",
+               Roboto, "Helvetica Neue", Arial, sans-serif;
+}
 .pzg-nudge-overlay.pzl-in{opacity:1;}
 
 .pzl-card{position:relative;display:grid;grid-template-columns:320px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:900px;
@@ -2226,7 +2247,7 @@ body.pzg-nudge-lock{overflow:hidden;}
           });
       }
     );
-         
+
   }
 
   /* ---------------- loop ---------------- */
