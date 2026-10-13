@@ -1057,7 +1057,7 @@
         '<div class="pzsb-tools"><a href="/upload_image">Upload photo</a><button type="button" data-act="top">Back to top</button></div>' +
         '<div class="pzsb-card"><a class="pzsb-me" href="/profile/' + encodeURIComponent(user.username || '') + '">' + av +
         '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills"><span class="pzsb-pill' + (user.plan === 'pro' ? ' is-pro' : '') + '">' + (user.plan === 'pro' ? 'Pro' : 'Free') + '</span>' + (user.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
-        '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php">Sign out</a></div></div>';
+        '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php" data-pzg-sidebar-logout="1">Sign out</a></div></div>';
       const im = el.querySelector('img.pzsb-av');
       if (im) im.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'pzsb-av pzsb-av-i'; s.textContent = name.trim().charAt(0).toUpperCase(); im.replaceWith(s); });
     }
@@ -1147,7 +1147,67 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
       root.querySelector('.pzsb-hide').addEventListener('click', () => setCollapsed(true));
       tab.addEventListener('click', () => setCollapsed(false));
       root.querySelector('.pzsb-find').addEventListener('input', function () { query = this.value; render(true); });
-      root.addEventListener('click', (e) => {
+      root.addEventListener('click', async (e) => {
+
+        const logout = e.target.closest('[data-pzg-sidebar-logout]');
+
+        if (logout) {
+          e.preventDefault();
+
+          if (logout.dataset.busy === '1') return;
+
+          logout.dataset.busy = '1';
+          logout.textContent = 'Signing out...';
+
+          try {
+            const response = await fetch('/auth/logout.php', {
+              method: 'POST',
+              credentials: 'same-origin',
+              cache: 'no-store',
+              headers: {
+                'X-PZG-Logout': '1',
+                'Accept': 'application/json'
+              }
+            });
+
+            if (!response.ok) {
+              throw new Error('Logout request failed');
+            }
+
+            const result = await response.json();
+
+            if (!result.success) {
+              throw new Error('Logout was not confirmed');
+            }
+
+            // Clear cached sidebar account details.
+            ss.del(SB.k.user);
+
+            // Switch sidebar to guest mode.
+            user = { loggedIn: false };
+            groups = build();
+
+            // Refresh navigation and account footer.
+            render(true);
+            renderFoot();
+
+            // Notify other page scripts that authentication changed.
+            window.dispatchEvent(
+              new CustomEvent('pzg:auth-changed', {
+                detail: { loggedIn: false }
+              })
+            );
+
+          } catch (error) {
+            console.error('[PhotoZone Logout]', error);
+            logout.dataset.busy = '0';
+            logout.textContent = 'Sign out';
+            alert('Could not sign out. Please try again.');
+          }
+
+          return;
+        }
+
         const gh = e.target.closest('.pzsb-gh');
         if (gh) {   // one group open at a time
           const g = gh.parentNode, id = g.getAttribute('data-g'), was = g.classList.contains('is-open');
@@ -1325,7 +1385,7 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
       });
 
   }, true);
-  
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startAll);
   } else {
