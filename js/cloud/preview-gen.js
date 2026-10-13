@@ -1,129 +1,215 @@
 /**
- * cloud/assets/preview-gen.js
+ * PhotoZone Cloud — preview generator (entirely in the browser; PHP never touches image bytes).
  *
- * Client-side generation of the ~50KB optimized preview (images) and
- * poster-frame thumbnail (videos), entirely in the browser via
- * Canvas — mirrors the pattern already proven in upload_image.php's
- * existing client-side WebP compression step, extended with a
- * quality-search loop to reliably land near PZC_PREVIEW_TARGET_BYTES
- * rather than a single fixed quality guess.
- *
- * PHP never touches image/video bytes for this — the browser does all
- * the work and uploads both the original and the generated preview as
- * two separate presigned-URL uploads (see cloud.js).
+ *  • Normal images  → decode, honour EXIF orientation.
+ *  • RAW (CR2 CR3 NEF ARW DNG ORF RW2 RAF …) → locate the camera's embedded full-size JPEG inside the file
+ *    (proper JPEG marker walk, largest candidate first), decode that, rotate using the RAW's orientation.
+ *  • Video → poster frame.
+ *  • Everything is encoded as WebP (JPEG only if the browser cannot encode WebP) with a size search:
+ *      try ≤20 KB at good quality → else ≤30 KB → else ≤40 KB → else shrink the picture and repeat.
+ *    It never exceeds 40 KB, and only goes as low as 20 KB when quality stays good.
  */
-window.PZCPreview = (function () {
-    'use strict';
+(function (root) {
+'use strict';
+const cfg = () => (root.PZC_CONFIG && root.PZC_CONFIG.preview) || { min: 20480, ideal: 30720, max: 40960, width: 480 };
+const MAX_RAW_BYTES = 512 * 1024 * 1024;
+let webpOk = null;
 
-    const TARGET_BYTES = window.PZC_PREVIEW_TARGET_BYTES || 50 * 1024;
-    const TARGET_WIDTH = window.PZC_PREVIEW_TARGET_WIDTH || 500;
+function webpSupported() {
+  if (webpOk === null) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      webpOk = c.toDataURL('image/webp').startsWith('data:image/webp');
+    } catch (_) { webpOk = false; }
+  }
+  return webpOk;
+}
 
-    /**
-     * Generates a ~50KB JPEG preview Blob from an image File, via
-     * Canvas resize + quality search. Returns null if the file isn't
-     * a browser-decodable image (caller treats null as "no preview
-     * possible," never a fatal upload error — the original still
-     * uploads regardless).
-     */
-    async function generateImagePreview(file) {
-        try {
-            const bitmap = await createImageBitmap(file);
-            const scale = Math.min(1, TARGET_WIDTH / Math.max(bitmap.width, bitmap.height));
-            const targetWidth = Math.round(bitmap.width * scale);
-            const targetHeight = Math.round(bitmap.height * scale);
-
-            const canvas = document.createElement('canvas');
-            canvas.width = targetWidth;
-            canvas.height = targetHeight;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
-            bitmap.close();
-
-            return await compressToTargetSize(canvas, TARGET_BYTES);
-        } catch (e) {
-            console.warn('Preview generation failed for', file.name, e);
-            return null;
+/* ---------- JPEG walking ---------- */
+/** End offset (exclusive) of the JPEG starting at s, or -1 if it is not a complete, well-formed JPEG. */
+function jpegEnd(u, s) {
+  const n = u.length;
+  let i = s + 2;
+  while (i + 3 < n) {
+    if (u[i] !== 0xff) return -1;
+    const m = u[i + 1];
+    if (m === 0xff) { i++; continue; }
+    if (m === 0xd9) return i + 2;
+    if (m === 0x00 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+    const len = (u[i + 2] << 8) | u[i + 3];
+    if (len < 2) return -1;
+    if (m === 0xda) {                                   // start of scan: skip entropy-coded data
+      i += 2 + len;
+      while (i + 1 < n) {
+        if (u[i] === 0xff) {
+          const b = u[i + 1];
+          if (b === 0x00 || (b >= 0xd0 && b <= 0xd7)) { i += 2; continue; }
+          if (b === 0xff) { i++; continue; }
+          break;
         }
+        i++;
+      }
+      continue;
     }
+    i += 2 + len;
+  }
+  return -1;
+}
 
-    /**
-     * Generates a poster-frame JPEG from a video File by seeking to
-     * roughly the 1-second mark (or the midpoint for very short clips)
-     * and drawing that frame to canvas. Same compression target as
-     * image previews, since the grid displays both the same way.
-     */
-    function generateVideoPoster(file) {
-        return new Promise((resolve) => {
-            const video = document.createElement('video');
-            video.preload = 'metadata';
-            video.muted = true;
-            video.playsInline = true;
-
-            const objectUrl = URL.createObjectURL(file);
-            video.src = objectUrl;
-
-            const cleanup = () => URL.revokeObjectURL(objectUrl);
-
-            video.addEventListener('loadedmetadata', () => {
-                const seekTime = Math.min(1, video.duration / 2);
-                video.currentTime = seekTime;
-            });
-
-            video.addEventListener('seeked', async () => {
-                try {
-                    const canvas = document.createElement('canvas');
-                    const scale = Math.min(1, TARGET_WIDTH / Math.max(video.videoWidth, video.videoHeight));
-                    canvas.width = Math.round(video.videoWidth * scale);
-                    canvas.height = Math.round(video.videoHeight * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-                    const blob = await compressToTargetSize(canvas, TARGET_BYTES);
-                    cleanup();
-                    resolve(blob);
-                } catch (e) {
-                    console.warn('Poster generation failed for', file.name, e);
-                    cleanup();
-                    resolve(null);
-                }
-            });
-
-            video.addEventListener('error', () => {
-                cleanup();
-                resolve(null);
-            });
-
-            // Absolute safety timeout — some video files/codecs never
-            // fire 'seeked' reliably in every browser; never hang the
-            // whole upload flow waiting on one poster frame.
-            setTimeout(() => { cleanup(); resolve(null); }, 8000);
-        });
+function extractJpegCandidates(u) {
+  const out = [];
+  const n = u.length;
+  let i = 0;
+  while (i < n - 3) {
+    i = u.indexOf(0xff, i);
+    if (i < 0 || i > n - 4) break;
+    if (u[i + 1] === 0xd8 && u[i + 2] === 0xff) {
+      const e = jpegEnd(u, i);
+      if (e > 0 && e - i > 20000) { out.push([i, e]); i = e; continue; }   // skip nested thumbnails
     }
+    i++;
+  }
+  out.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+  return out.slice(0, 4);
+}
 
-    /**
-     * Quality-search compression: starts at quality 0.8, steps down
-     * until under targetBytes or a quality floor is reached. Mirrors
-     * the same iterative idea as Transfer's server-side GD fallback,
-     * done here via Canvas.toBlob's quality parameter instead of GD.
-     */
-    function compressToTargetSize(canvas, targetBytes) {
-        return new Promise((resolve) => {
-            let quality = 0.8;
+/* ---------- sources ---------- */
+async function bitmapFrom(blobOrFile, orient) {
+  try { return await createImageBitmap(blobOrFile, { imageOrientation: orient }); }
+  catch (e) { return createImageBitmap(blobOrFile); }
+}
 
-            function tryCompress() {
-                canvas.toBlob((blob) => {
-                    if (!blob) { resolve(null); return; }
-                    if (blob.size <= targetBytes || quality <= 0.2) {
-                        resolve(blob);
-                    } else {
-                        quality -= 0.15;
-                        tryCompress();
-                    }
-                }, 'image/jpeg', quality);
-            }
-            tryCompress();
-        });
+async function loadRaw(file, rawOrientation) {
+  if (file.size > MAX_RAW_BYTES) return null;
+  const u = new Uint8Array(await file.arrayBuffer());
+  for (const [s, e] of extractJpegCandidates(u)) {
+    try {
+      const bytes = u.subarray(s, e);
+      const bmp = await bitmapFrom(new Blob([bytes], { type: 'image/jpeg' }), 'none');
+      const head = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + Math.min(bytes.byteLength, 262144));
+      const exif = root.PZCExif ? root.PZCExif.fromBuffer(head) : {};
+      return { src: bmp, w: bmp.width, h: bmp.height, o: exif.orientation || rawOrientation || 1, exif, close: () => bmp.close() };
+    } catch (_) { /* try next candidate (e.g. lossless-JPEG raw data) */ }
+  }
+  return null;
+}
+
+function loadVideoFrame(file) {
+  return new Promise((resolve) => {
+    const video = document.createElement('video');
+    video.preload = 'metadata'; video.muted = true; video.playsInline = true;
+    const url = URL.createObjectURL(file);
+    let settled = false;
+    const finish = (v) => { if (settled) return; settled = true; clearTimeout(timer); URL.revokeObjectURL(url); video.removeAttribute('src'); video.load(); resolve(v); };
+    const timer = setTimeout(() => finish(null), 12000);
+    video.addEventListener('loadedmetadata', () => { video.currentTime = isFinite(video.duration) ? Math.min(1, video.duration / 2) : 0.1; });
+    video.addEventListener('seeked', () => {
+      try {
+        const vw = video.videoWidth, vh = video.videoHeight;
+        if (!vw || !vh) return finish(null);
+        const s = Math.min(1, 960 / Math.max(vw, vh));
+        const c = document.createElement('canvas');
+        c.width = Math.round(vw * s); c.height = Math.round(vh * s);
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        finish({ src: c, w: c.width, h: c.height, o: 1, exif: null, close() {}, srcW: vw, srcH: vh });
+      } catch (_) { finish(null); }
+    });
+    video.addEventListener('error', () => finish(null));
+    video.src = url;
+  });
+}
+
+async function loadSource(file, category, rawOrientation) {
+  if (category === 'video') return loadVideoFrame(file);
+  if (category === 'raw') return loadRaw(file, rawOrientation);
+  const bmp = await bitmapFrom(file, 'from-image');
+  return { src: bmp, w: bmp.width, h: bmp.height, o: 1, exif: null, close: () => bmp.close() };
+}
+
+/* ---------- drawing + encoding ---------- */
+function drawOriented(src, sw, sh, o, maxEdge) {
+  const swap = o >= 5;
+  const ow = swap ? sh : sw, oh = swap ? sw : sh;
+  const k = Math.min(1, maxEdge / Math.max(ow, oh));
+  const cw = Math.max(1, Math.round(ow * k)), ch = Math.max(1, Math.round(oh * k));
+  const c = document.createElement('canvas');
+  c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  if (!webpSupported()) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); }
+  switch (o) {
+    case 2: ctx.transform(-1, 0, 0, 1, cw, 0); break;
+    case 3: ctx.transform(-1, 0, 0, -1, cw, ch); break;
+    case 4: ctx.transform(1, 0, 0, -1, 0, ch); break;
+    case 5: ctx.transform(0, 1, 1, 0, 0, 0); break;
+    case 6: ctx.transform(0, 1, -1, 0, cw, 0); break;
+    case 7: ctx.transform(0, -1, -1, 0, cw, ch); break;
+    case 8: ctx.transform(0, -1, 1, 0, 0, ch); break;
+    default: break;
+  }
+  ctx.drawImage(src, 0, 0, swap ? ch : cw, swap ? cw : ch);
+  return c;
+}
+
+const toBlob = (canvas, type, q) => new Promise((r) => canvas.toBlob((b) => r(b), type, q));
+
+/** Highest quality in [qMin,qMax] whose size is <= cap; null if even qMin is too big. */
+async function encodeUnder(canvas, type, cap, qMin, qMax) {
+  const lo = await toBlob(canvas, type, qMin);
+  if (!lo || lo.type !== type || lo.size > cap) return null;
+  const top = await toBlob(canvas, type, qMax);
+  if (top && top.type === type && top.size <= cap) return top;
+  let best = lo, a = qMin, b = qMax;
+  for (let i = 0; i < 5; i++) {
+    const m = (a + b) / 2;
+    const bl = await toBlob(canvas, type, m);
+    if (bl && bl.size <= cap) { best = bl; a = m; } else b = m;
+  }
+  return best;
+}
+
+async function encodeSmart(info) {
+  const c = cfg();
+  const type = webpSupported() ? 'image/webp' : 'image/jpeg';
+  const tiers = [{ cap: c.min, q: 0.55 }, { cap: c.ideal, q: 0.5 }, { cap: c.max, q: 0.4 }];
+  const widths = [c.width, 440, 400, 360, 320, 280, 240, 200, 160, 120];
+  for (const w of widths) {
+    const canvas = drawOriented(info.src, info.w, info.h, info.o, w);
+    for (const t of tiers) {
+      const blob = await encodeUnder(canvas, type, t.cap, t.q, 0.82);
+      if (blob) return { blob, width: canvas.width, height: canvas.height, mime: type };
     }
+  }
+  return null;     // could not fit under the hard 40 KB ceiling: upload the file without a preview
+}
 
-    return { generateImagePreview, generateVideoPoster };
-})();
+/**
+ * @returns {Promise<null|{blob,mime,width,height,srcWidth,srcHeight,embeddedExif}>}
+ * null just means "no preview"; the original always uploads regardless.
+ */
+async function generate(file, category, rawOrientation) {
+  let info = null;
+  try {
+    info = await loadSource(file, category, rawOrientation);
+    if (!info) return null;
+    const enc = await encodeSmart(info);
+    if (!enc) return null;
+    const swap = info.o >= 5;
+    return {
+      blob: enc.blob, mime: enc.mime, width: enc.width, height: enc.height,
+      srcWidth: info.srcW || (swap ? info.h : info.w), srcHeight: info.srcH || (swap ? info.w : info.h),
+      embeddedExif: info.exif || null,
+    };
+  } catch (e) {
+    console.warn('Preview generation failed for', file.name, e);
+    return null;
+  } finally {
+    if (info && info.close) { try { info.close(); } catch (_) {} }
+  }
+}
+
+const api = { generate, jpegEnd, extractJpegCandidates, supportsWebP: webpSupported };
+root.PZCPreview = api;
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
