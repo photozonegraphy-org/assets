@@ -1,0 +1,833 @@
+/**
+ * PhotoZone Cloud — the app (timeline, folders, selection, lightbox, shares, trash, upload tray).
+ * All pages are loaded lazily (40 at a time, keyset cursor, IntersectionObserver); nothing is ever loaded "all at once".
+ */
+(function () {
+'use strict';
+const PZC = window.PZC, h = PZC.h, C = PZC.config, U = window.PZCUploader, D = window.PZCDownload;
+const $ = (id) => document.getElementById(id);
+const el = { content: $('pzcContent'), head: $('pzcHead'), sel: $('pzcSelBar'), mem: $('pzcMemories'), grace: $('pzcGrace'), sentinel: $('pzcSentinel'),
+  search: $('pzcSearch'), clear: $('pzcSearchClear'), side: $('pzcSide'), scrim: $('pzcScrim'), tray: $('pzcTray'), veil: $('pzcDropVeil'), overlays: $('pzcOverlays') };
+
+/* =========================================================== state */
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('pzc_prefs') || '{}') || {}; } catch (_) {}
+const prefs = Object.assign({ density: 'm', group: true, sort: 'taken', dir: 'desc', types: { photos: 'media' } }, saved);
+const savePrefs = () => { try { localStorage.setItem('pzc_prefs', JSON.stringify(prefs)); } catch (_) {} };
+const S = { view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
+  loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false };
+const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash' };
+const TYPE_CHIPS = [['', 'Everything'], ['media', 'Photos & videos'], ['image', 'Images'], ['raw', 'RAW'], ['video', 'Videos'], ['document', 'Documents'], ['code', 'Code'], ['archive', 'Archives'], ['audio', 'Audio']];
+const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : '');
+const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (!(e && e.aborted)) PZC.toast(e.message || 'Something went wrong.', 'err'); } };
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const uploadFolder = () => (S.view === 'folders' ? S.folderId : null);
+
+/* =========================================================== routing */
+function parseHash() {
+  const m = /^#\/(photos|folders|favorites|shares|trash)(?:\/(\d+))?/.exec(location.hash || '');
+  return { view: m ? m[1] : 'photos', folderId: m && m[2] ? +m[2] : null };
+}
+function route() {
+  const r = parseHash();
+  S.view = r.view; S.folderId = r.view === 'folders' ? r.folderId : null; S.to = '';
+  document.querySelectorAll('.pzc-nav').forEach((a) => a.classList.toggle('active', a.dataset.view === S.view));
+  el.side.classList.remove('open'); el.scrim.hidden = true;
+  reload();
+}
+window.addEventListener('hashchange', route);
+
+/* =========================================================== loading */
+function browseQuery() {
+  const scope = S.view === 'photos' ? 'all' : S.view === 'favorites' ? 'favorites' : S.view === 'trash' ? 'trash' : 'folder';
+  return { scope, folder_id: scope === 'folder' ? S.folderId : '', q: S.q, type: typeOf(), to: S.to, sort: prefs.sort, dir: prefs.dir, limit: C.browseLimit || 40, cursor: S.cursor || '' };
+}
+
+function reload() {
+  S.token++; S.loading = false; S.files = []; S.byId = new Map(); S.folders = []; S.crumbs = []; S.cursor = null; S.hasMore = false;
+  S.groups = new Map(); S.tiles = new Map(); S.pos = new Map(); S.total = null; S.sel.clear(); S.anchor = -1; S.dirty = false;
+  el.content.replaceChildren(); el.mem.replaceChildren(); updateSelUI();
+  el.content.className = 'd-' + prefs.density;
+  renderHead();
+  if (S.view === 'shares') { el.sentinel.hidden = true; return renderShares(); }
+  el.sentinel.hidden = false;
+  el.content.append(skeleton());
+  loadMore(true);
+  if (S.view === 'photos' && !S.q && !S.to && typeOf() === 'media') loadMemories();
+}
+const skeleton = () => h('div', { class: 'pzc-skel', id: 'pzcSkel' }, Array.from({ length: 18 }, () => h('i')));
+
+async function loadMore(first) {
+  if (S.loading || (!first && !S.hasMore)) return;
+  S.loading = true;
+  const tok = S.token;
+  try {
+    const r = await PZC.api('browse.php', { method: 'GET', query: browseQuery() });
+    if (tok !== S.token) return;
+    if (first) { const sk = $('pzcSkel'); if (sk) sk.remove(); S.folders = r.folders || []; S.crumbs = r.breadcrumbs || []; S.total = r.total; renderHead(); }
+    S.grouped = !!r.grouped && prefs.group; S.groupField = r.group_field; S.searching = !!r.searching;
+    S.cursor = r.next_cursor; S.hasMore = !!r.has_more;
+    if (first) renderFolders();
+    appendFiles(r.files);
+    if (first && !r.files.length && !S.folders.length) renderEmpty();
+  } catch (e) {
+    if (tok !== S.token) return;
+    const sk = $('pzcSkel'); if (sk) sk.remove();
+    if (first) el.content.append(h('div', { class: 'pzc-empty' }, h('h2', { text: 'Could not load' }), h('p', { text: e.message }), h('button', { class: 'pzc-btn', text: 'Try again', onclick: () => reload() })));
+    else PZC.toast(e.message, 'err');
+  } finally { if (tok === S.token) S.loading = false; }
+  if (tok === S.token && S.hasMore && sentinelVisible()) loadMore();
+}
+const sentinelVisible = () => el.sentinel.getBoundingClientRect().top < window.innerHeight + 800;
+new IntersectionObserver((es) => { if (es[0].isIntersecting) loadMore(); }, { rootMargin: '900px' }).observe(el.sentinel);
+
+/* =========================================================== head, filters */
+function renderHead() {
+  const left = h('div');
+  if (S.q) left.append(h('div', { class: 'pzc-title' }, 'Results for “' + S.q + '”', S.total != null ? h('small', { text: plural(S.total, 'item') }) : null));
+  else if (S.view === 'folders') {
+    const crumbs = h('div', { class: 'pzc-crumbs pzc-title' }, S.crumbs.length || S.folderId ? h('a', { href: '#/folders', text: 'Folders' }) : h('span', { class: 'cur', text: 'Folders' }));
+    S.crumbs.forEach((c, i) => { crumbs.append(h('i', { text: '›' }), i === S.crumbs.length - 1 ? h('span', { class: 'cur', text: c.name }) : h('a', { href: '#/folders/' + c.id, text: c.name })); });
+    left.append(crumbs);
+  } else left.append(h('div', { class: 'pzc-title' }, VIEW_TITLES[S.view], S.total != null && S.view !== 'shares' ? h('small', { text: plural(S.total, 'item') }) : null));
+
+  const tools = h('div', { class: 'pzc-tools' });
+  if (S.view === 'folders' && !S.q) tools.append(h('button', { class: 'pzc-btn pzc-btn-sm', onclick: act(createFolder) }, PZC.icon('plus', 16), 'New folder'));
+  if (S.view === 'trash') {
+    tools.append(h('span', { class: 'pzc-hint', text: 'Items are deleted forever after ' + C.trashDays + ' days.' }),
+      h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-danger', text: 'Empty trash', onclick: act(emptyTrash) }));
+  }
+  if (S.view !== 'shares') {
+    const sort = h('select', { class: 'pzc-select', 'aria-label': 'Sort' },
+      [['taken:desc', 'Date taken · newest'], ['taken:asc', 'Date taken · oldest'], ['added:desc', 'Date added · newest'], ['added:asc', 'Date added · oldest'],
+        ['name:asc', 'Name A–Z'], ['name:desc', 'Name Z–A'], ['size:desc', 'Largest first'], ['size:asc', 'Smallest first']].map(([v, t]) => h('option', { value: v, text: t })));
+    sort.value = prefs.sort + ':' + prefs.dir;
+    sort.addEventListener('change', () => { [prefs.sort, prefs.dir] = sort.value.split(':'); savePrefs(); reload(); });
+    tools.append(sort);
+    const dens = h('div', { class: 'pzc-density', role: 'group', 'aria-label': 'Thumbnail size' },
+      [['s', 'S'], ['m', 'M'], ['l', 'L']].map(([k, t]) => h('button', { type: 'button', class: prefs.density === k ? 'on' : '', text: t, title: 'Thumbnail size ' + t, onclick: () => { prefs.density = k; savePrefs(); ['s', 'm', 'l'].forEach((x) => el.content.classList.remove('d-' + x)); el.content.classList.add('d-' + k); renderHead(); } })));
+    tools.append(dens);
+    if (S.view !== 'trash') {
+      const date = h('input', { type: 'date', class: 'pzc-select', 'aria-label': 'Jump to date', title: 'Show items up to this date' });
+      date.value = S.to; date.max = new Date().toISOString().slice(0, 10);
+      date.addEventListener('change', () => { S.to = date.value; reload(); });
+      tools.append(date);
+    }
+  }
+  const row = h('div', { class: 'pzc-head' }, left, tools);
+  const chips = h('div', { class: 'pzc-tools', style: 'width:100%' });
+  if (S.view !== 'shares') {
+    TYPE_CHIPS.forEach(([v, t]) => chips.append(h('button', { type: 'button', class: 'pzc-chip' + (typeOf() === v ? ' on' : ''), text: t, onclick: () => { prefs.types[S.view] = v; savePrefs(); reload(); } })));
+    if (S.view === 'photos') chips.append(h('button', { type: 'button', class: 'pzc-chip' + (prefs.group ? ' on' : ''), text: 'Group by day', onclick: () => { prefs.group = !prefs.group; savePrefs(); reload(); } }));
+  }
+  el.head.replaceChildren(row, chips);
+}
+
+/* =========================================================== empty states, folders */
+function renderEmpty() {
+  const m = {
+    photos: ['No photos yet', 'Upload photos, RAW files or videos and they appear here, grouped by day.'],
+    folders: ['This folder is empty', 'Drop files here, or create a folder to organise your library.'],
+    favorites: ['No favorites yet', 'Tap the star on any photo to keep it here.'],
+    trash: ['Trash is empty', 'Deleted items stay here for ' + C.trashDays + ' days before they are removed for good.'],
+  }[S.view] || ['Nothing here', ''];
+  const box = h('div', { class: 'pzc-empty' }, h('h2', { text: S.q ? 'Nothing matches “' + S.q + '”' : m[0] }), h('p', { text: S.q ? 'Try fewer words, a tag (tag:holiday), a year (2024) or a type (type:video).' : m[1] }));
+  if (!S.q && (S.view === 'photos' || S.view === 'folders')) box.append(h('button', { class: 'pzc-btn pzc-btn-primary', onclick: () => $('pzcFileInput').click() }, PZC.icon('upload', 18), 'Upload files'));
+  el.content.append(box);
+}
+
+function renderFolders() {
+  if (!S.folders.length) return;
+  const grid = h('div', { class: 'pzc-folders', id: 'pzcFolders' });
+  S.folders.forEach((f) => grid.append(h('div', { class: 'pzc-folder', tabindex: '0', role: 'link', 'data-folder': f.id, 'data-name': f.name, 'aria-label': 'Folder ' + f.name },
+    PZC.icon('folder'), h('span', { text: f.name }), h('button', { type: 'button', class: 'pzc-icon-btn', 'data-more': '1', 'aria-label': 'Folder actions' }, PZC.icon('dots')))));
+  el.content.prepend(grid);
+}
+
+const invalidateTree = () => { S.tree = null; };
+async function loadTree() {
+  if (!S.tree) S.tree = (await PZC.api('folders.php', { method: 'GET', query: { mode: 'tree' } })).folders;
+  return S.tree;
+}
+async function createFolder() {
+  const name = await PZC.prompt('New folder', '', { label: 'Folder name', ok: 'Create', placeholder: 'e.g. Wedding 2025' });
+  if (!name) return;
+  await PZC.api('folders.php', { body: { action: 'create', name, parent_id: S.folderId } });
+  invalidateTree(); PZC.toast('Folder created', 'ok'); reload();
+}
+const folderAct = act(async (id, name, action) => {
+  if (action === 'rename') {
+    const n = await PZC.prompt('Rename folder', name, { label: 'Folder name', ok: 'Rename' });
+    if (!n || n === name) return;
+    await PZC.api('folders.php', { body: { action: 'rename', folder_id: id, name: n } }); invalidateTree(); reload();
+  } else if (action === 'move') {
+    const dest = await pickFolder({ title: 'Move “' + name + '” to', exclude: id });
+    if (dest === undefined) return;
+    await PZC.api('folders.php', { body: { action: 'move', folder_id: id, new_parent_id: dest } }); invalidateTree(); PZC.toast('Folder moved', 'ok'); reload();
+  } else if (action === 'trash') {
+    if (!(await PZC.confirm('“' + name + '” and everything inside it will move to the trash.', { title: 'Move folder to trash?', ok: 'Move to trash', danger: true }))) return;
+    await PZC.api('folders.php', { body: { action: 'trash', folder_id: id } }); invalidateTree(); PZC.toast('Folder moved to trash', null, 8000, { label: 'Undo', onClick: act(async () => { await PZC.api('folders.php', { body: { action: 'restore', folder_id: id } }); invalidateTree(); reload(); refreshQuota(); }) }); reload(); refreshQuota();
+  } else if (action === 'restore') {
+    await PZC.api('folders.php', { body: { action: 'restore', folder_id: id } }); invalidateTree(); PZC.toast('Folder restored', 'ok'); reload();
+  } else if (action === 'delete') {
+    if (!(await PZC.confirm('“' + name + '” and all files inside it will be deleted forever. This cannot be undone.', { title: 'Delete forever?', ok: 'Delete forever', danger: true }))) return;
+    PZC.toast('Deleting…');
+    for (let i = 0; i < 40; i++) { const r = await PZC.api('folders.php', { body: { action: 'delete_permanently', folder_id: id } }); if (r.done) break; }
+    invalidateTree(); PZC.toast('Folder deleted', 'ok'); reload(); refreshQuota();
+  }
+});
+function folderMenu(id, name, anchor) {
+  const items = S.view === 'trash'
+    ? [{ label: 'Restore', icon: 'restore', onClick: () => folderAct(id, name, 'restore') }, { label: 'Delete forever', icon: 'trash', danger: true, onClick: () => folderAct(id, name, 'delete') }]
+    : [{ label: 'Open', icon: 'folder', onClick: () => { location.hash = '#/folders/' + id; } }, { label: 'Rename', icon: 'edit', onClick: () => folderAct(id, name, 'rename') },
+      { label: 'Move to…', icon: 'move', onClick: () => folderAct(id, name, 'move') }, '-', { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => folderAct(id, name, 'trash') }];
+  PZC.menu(anchor, items);
+}
+
+/** Folder picker. Resolves to a folder id, null (root) or undefined (cancelled). */
+async function pickFolder({ title, exclude }) {
+  const tree = await loadTree();
+  return new Promise((resolve) => {
+    let chosen = null, finished = false;
+    const box = h('div', { class: 'pzc-folder-pick' });
+    const kids = new Map();
+    tree.forEach((f) => { const k = f.parent_id === null ? 0 : +f.parent_id; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(f); });
+    const draw = () => {
+      box.replaceChildren();
+      const row = (label, id, depth) => { const b = h('button', { type: 'button', class: chosen === id ? 'on' : '', style: 'padding-left:' + (10 + depth * 18) + 'px', onclick: () => { chosen = id; draw(); } }, PZC.icon('folder', 18), label); box.append(b); };
+      row('Library (top level)', null, 0);
+      (function walk(parent, depth) { (kids.get(parent) || []).forEach((f) => { if (+f.id === exclude) return; row(f.name, +f.id, depth); walk(+f.id, depth + 1); }); })(0, 1);
+    };
+    draw();
+    const newBtn = h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', style: 'margin-top:10px', onclick: act(async () => {
+      const name = await PZC.prompt('New folder', '', { label: 'Folder name', ok: 'Create' });
+      if (!name) return;
+      const r = await PZC.api('folders.php', { body: { action: 'create', name, parent_id: chosen } });
+      tree.push({ id: r.id, parent_id: r.parent_id, name: r.name }); const k = r.parent_id === null ? 0 : +r.parent_id; if (!kids.has(k)) kids.set(k, []); kids.get(k).push({ id: r.id, parent_id: r.parent_id, name: r.name });
+      chosen = +r.id; draw();
+    }) }, PZC.icon('plus', 16), 'New folder here');
+    PZC.modal({ title, body: h('div', null, box, newBtn), onClose: () => { if (!finished) resolve(undefined); },
+      actions: [{ label: 'Cancel' }, { label: 'Move here', primary: true, onClick: () => { finished = true; resolve(chosen); } }] });
+  });
+}
+
+/* =========================================================== tiles, day groups */
+function appendFiles(files) {
+  if (!files.length) return;
+  for (const f of files) { S.byId.set(f.id, f); S.pos.set(f.id, S.files.length); S.files.push(f); }
+  if (S.grouped) {
+    const byDay = new Map();
+    for (const f of files) { const k = PZC.dayKey(f[S.groupField]); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(f); }
+    for (const [day, list] of byDay) {
+      let g = S.groups.get(day);
+      if (!g) { g = createGroup(day); g.hero = pickHero(list); S.groups.set(day, g); el.content.append(g.sec); }
+      g.files.push(...list);
+      list.forEach((f) => g.grid.append(makeTile(f, g.hero === f)));
+      g.count.textContent = plural(g.files.length, 'item');
+    }
+  } else {
+    let grid = $('pzcFlat');
+    if (!grid) { grid = h('div', { class: 'pzc-flat-grid', id: 'pzcFlat' }); el.content.append(grid); }
+    files.forEach((f) => grid.append(makeTile(f, false)));
+  }
+}
+S.pos = new Map();
+
+/** Day spotlight: highest-scoring photo/video of that day (score computed server-side, see meta_helpers.php). */
+function pickHero(list) {
+  const c = list.filter((f) => f.preview_url && ['image', 'raw', 'video'].includes(f.file_type));
+  if (c.length < 5) return null;
+  return c.reduce((a, b) => (b.score > a.score ? b : a));
+}
+function createGroup(day) {
+  const check = h('button', { type: 'button', class: 'pzc-day-check', 'data-dayselect': day, 'aria-label': 'Select all from this day' }, PZC.icon('check'));
+  const count = h('small');
+  const grid = h('div', { class: 'pzc-day-grid' });
+  const sec = h('section', { class: 'pzc-day', 'data-day': day }, h('div', { class: 'pzc-day-head' }, check, h('h3', { text: PZC.fmtDayHeading(day) }), count), grid);
+  return { sec, grid, count, check, files: [], hero: null };
+}
+function makeTile(f, hero) {
+  const trash = S.view === 'trash';
+  const t = h('div', { class: 'pzc-tile' + (hero ? ' hero' : '') + (f.preview_url ? '' : ' nopreview') + (S.sel.has(f.id) ? ' sel' : ''), 'data-id': f.id, tabindex: '0', role: 'button',
+    'aria-label': f.title || f.name, draggable: trash ? null : 'true' });
+  if (f.preview_url) {
+    const img = h('img', { class: 'pzc-tile-media', src: f.preview_url, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
+    img.addEventListener('load', () => img.classList.add('ok'));
+    img.addEventListener('error', () => refreshPreview(f.id));
+    t.append(img);
+  } else t.append(PZC.extBadge(f));
+  t.append(h('div', { class: 'pzc-tile-shade' }), h('button', { type: 'button', class: 'pzc-tile-check', 'data-act': 'check', 'aria-label': 'Select' }, PZC.icon('check')));
+  if (!trash) t.append(h('button', { type: 'button', class: 'pzc-tile-star' + (f.is_favorite ? ' on' : ''), 'data-act': 'star', 'aria-label': 'Favorite' }, PZC.icon('star', 18)));
+  const badges = h('div', { class: 'pzc-tile-badge' });
+  if (hero) badges.append(h('span', { class: 'pzc-tag spot' }, PZC.icon('sparkle', 11), 'Spotlight'));
+  if (f.file_type === 'video') badges.append(h('span', { class: 'pzc-tag' }, 'Video'));
+  if (f.file_type === 'raw') badges.append(h('span', { class: 'pzc-tag', text: 'RAW' }));
+  t.append(badges, h('div', { class: 'pzc-tile-cap', text: f.title || f.name }), h('button', { type: 'button', class: 'pzc-tile-more', 'data-act': 'more', 'aria-label': 'More options' }, PZC.icon('dots', 18)));
+  S.tiles.set(f.id, t);
+  return t;
+}
+
+/* signed URLs expire: refresh previews that failed to load, once, in one batch */
+const refreshQ = new Set(), refreshed = new Set();
+const flushRefresh = PZC.debounce(act(async () => {
+  const ids = [...refreshQ].slice(0, 100); ids.forEach((i) => refreshQ.delete(i));
+  if (!ids.length) return;
+  const r = await PZC.api('download.php', { body: { file_ids: ids, mode: 'preview' } });
+  r.items.forEach((it) => { const f = S.byId.get(it.id); if (f) f.preview_url = it.url; const t = S.tiles.get(it.id); const img = t && t.querySelector('img.pzc-tile-media'); if (img) img.src = it.url; });
+}), 250);
+function refreshPreview(id) { if (refreshed.has(id)) return; refreshed.add(id); refreshQ.add(id); flushRefresh(); }
+
+async function loadMemories() {
+  const tok = S.token, now = new Date(), p = (n) => String(n).padStart(2, '0');
+  try {
+    const r = await PZC.api('spotlight.php', { method: 'GET', query: { md: p(now.getMonth() + 1) + '-' + p(now.getDate()), y: now.getFullYear() } });
+    if (tok !== S.token || !r.memories.length) return;
+    const list = r.memories.map((m) => m.file);
+    const row = h('div', { class: 'pzc-mem-row' });
+    r.memories.forEach((m, i) => row.append(h('div', { class: 'pzc-mem', tabindex: '0', role: 'button', 'aria-label': m.years_ago + ' years ago', onclick: () => openLightbox(list, i), onkeydown: (e) => { if (e.key === 'Enter') openLightbox(list, i); } },
+      h('img', { src: m.file.preview_url, alt: '', loading: 'lazy' }), h('div', null, m.years_ago === 1 ? '1 year ago' : m.years_ago + ' years ago', h('small', { text: m.count > 1 ? plural(m.count, 'photo') + ' that day' : String(m.year) })))));
+    el.mem.replaceChildren(h('div', { class: 'pzc-memories' }, h('h3', null, PZC.icon('sparkle', 18), 'On this day'), row));
+  } catch (_) { /* memories are a bonus; never an error */ }
+}
+
+/* =========================================================== selection */
+function applySel(ids, on) {
+  ids.forEach((id) => { if (on) S.sel.add(id); else S.sel.delete(id); const t = S.tiles.get(id); if (t) t.classList.toggle('sel', on); });
+  updateSelUI();
+}
+function toggleSel(id, shift) {
+  const idx = S.pos.get(id);
+  if (shift && S.anchor >= 0 && idx !== undefined) {
+    const [a, b] = [Math.min(S.anchor, idx), Math.max(S.anchor, idx)];
+    applySel(S.files.slice(a, b + 1).map((f) => f.id), true);
+  } else { applySel([id], !S.sel.has(id)); S.anchor = idx === undefined ? -1 : idx; }
+}
+function selectDay(day) {
+  const g = S.groups.get(day); if (!g) return;
+  const ids = g.files.map((f) => f.id), all = ids.every((i) => S.sel.has(i));
+  applySel(ids, !all);
+}
+const selIds = () => [...S.sel];
+function updateSelUI() {
+  el.content.classList.toggle('pzc-selecting', S.sel.size > 0);
+  for (const g of S.groups.values()) g.check.classList.toggle('on', g.files.length > 0 && g.files.every((f) => S.sel.has(f.id)));
+  renderSelBar();
+}
+function selButton(icon, label, fn, cls) {
+  return h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm' + (cls ? ' ' + cls : ''), title: label, onclick: (e) => act(fn)(e) }, PZC.icon(icon, 16), h('span', { class: 'pzc-hide-sm', text: label }));
+}
+function renderSelBar() {
+  const n = S.sel.size;
+  el.sel.hidden = n === 0;
+  if (!n) return;
+  const bar = [h('b', { text: plural(n, 'selected') })];
+  if (S.view === 'trash') {
+    bar.push(selButton('restore', 'Restore', () => doRestore(selIds())), selButton('trash', 'Delete forever', () => doDelete(selIds()), 'pzc-btn-danger'));
+  } else {
+    bar.push(
+      selButton('download', 'Download', (e) => PZC.menu(e.currentTarget, [{ label: 'Download as ZIP', icon: 'zip', onClick: () => doDownload(selIds(), 'zip') }, { label: 'Download individually', icon: 'download', onClick: () => doDownload(selIds(), 'each') }])),
+      selButton('share', 'Share', () => doShare(selIds())), selButton('move', 'Move', () => doMove(selIds())), selButton('copy', 'Copy', () => doCopy(selIds())),
+      selButton('star', 'Favorite', () => doFavorite(selIds(), !selIds().every((i) => (S.byId.get(i) || {}).is_favorite))), selButton('tag', 'Tags', () => doTags(selIds())),
+      selButton('trash', 'Trash', () => doTrash(selIds())));
+  }
+  bar.push(h('button', { type: 'button', class: 'pzc-icon-btn', 'aria-label': 'Clear selection', onclick: () => applySel(selIds(), false) }, PZC.icon('x')));
+  el.sel.replaceChildren(...bar);
+}
+
+/* =========================================================== delegated events */
+let longPress = null, suppressClick = false;
+el.content.addEventListener('click', (e) => {
+  if (suppressClick) { suppressClick = false; return; }
+  const day = e.target.closest('[data-dayselect]');
+  if (day) return selectDay(day.dataset.dayselect);
+  const fc = e.target.closest('.pzc-folder');
+  if (fc) {
+    const id = +fc.dataset.folder;
+    if (e.target.closest('[data-more]')) return folderMenu(id, fc.dataset.name, e.target.closest('[data-more]'));
+    if (S.view !== 'trash') location.hash = '#/folders/' + id;
+    return;
+  }
+  const tile = e.target.closest('.pzc-tile');
+  if (!tile) return;
+  const id = +tile.dataset.id, a = e.target.closest('[data-act]'), what = a && a.dataset.act;
+  if (what === 'check') return toggleSel(id, e.shiftKey);
+  if (what === 'star') return act(() => doFavorite([id], !(S.byId.get(id) || {}).is_favorite))();
+  if (what === 'more') return tileMenu(id, a);
+  if (e.shiftKey || e.ctrlKey || e.metaKey || S.sel.size > 0) return toggleSel(id, e.shiftKey);
+  openLightbox(S.files, S.pos.get(id));
+});
+el.content.addEventListener('contextmenu', (e) => {
+  const tile = e.target.closest('.pzc-tile'); if (!tile) return;
+  e.preventDefault(); tileMenu(+tile.dataset.id, { x: e.clientX, y: e.clientY });
+});
+el.content.addEventListener('keydown', (e) => {
+  const tile = e.target.closest && e.target.closest('.pzc-tile');
+  const fc = e.target.closest && e.target.closest('.pzc-folder');
+  if (e.key === 'Enter' && fc && e.target === fc && S.view !== 'trash') location.hash = '#/folders/' + fc.dataset.folder;
+  if (!tile || e.target !== tile) return;
+  const id = +tile.dataset.id;
+  if (e.key === 'Enter') { e.preventDefault(); if (S.sel.size) toggleSel(id, false); else openLightbox(S.files, S.pos.get(id)); }
+  if (e.key === ' ') { e.preventDefault(); toggleSel(id, e.shiftKey); }
+});
+el.content.addEventListener('touchstart', (e) => {
+  const tile = e.target.closest('.pzc-tile'); if (!tile) return;
+  longPress = setTimeout(() => { suppressClick = true; toggleSel(+tile.dataset.id, false); if (navigator.vibrate) navigator.vibrate(15); }, 480);
+}, { passive: true });
+['touchend', 'touchmove', 'touchcancel'].forEach((ev) => el.content.addEventListener(ev, () => clearTimeout(longPress), { passive: true }));
+
+/* drag tiles onto folders to move them */
+el.content.addEventListener('dragstart', (e) => {
+  const tile = e.target.closest && e.target.closest('.pzc-tile'); if (!tile) return;
+  const id = +tile.dataset.id, ids = S.sel.has(id) ? selIds() : [id];
+  e.dataTransfer.setData('application/x-pzc-files', JSON.stringify(ids)); e.dataTransfer.effectAllowed = 'move';
+  ids.forEach((i) => { const t = S.tiles.get(i); if (t) t.classList.add('dragging'); });
+});
+el.content.addEventListener('dragend', () => document.querySelectorAll('.pzc-tile.dragging').forEach((t) => t.classList.remove('dragging')));
+const hasPzc = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('application/x-pzc-files');
+el.content.addEventListener('dragover', (e) => { const f = e.target.closest('.pzc-folder'); if (f && hasPzc(e)) { e.preventDefault(); f.classList.add('dragover'); } });
+el.content.addEventListener('dragleave', (e) => { const f = e.target.closest('.pzc-folder'); if (f) f.classList.remove('dragover'); });
+el.content.addEventListener('drop', act(async (e) => {
+  const f = e.target.closest('.pzc-folder'); if (!f || !hasPzc(e)) return;
+  e.preventDefault(); f.classList.remove('dragover');
+  const ids = JSON.parse(e.dataTransfer.getData('application/x-pzc-files') || '[]');
+  if (ids.length) await moveTo(ids, +f.dataset.folder);
+}));
+
+function tileMenu(id, anchor) {
+  const f = S.byId.get(id) || (lb.list && lb.list.find((x) => x.id === id)); if (!f) return;
+  const ids = S.sel.has(id) && S.sel.size > 1 ? selIds() : [id];
+  if (S.view === 'trash') return PZC.menu(anchor, [{ label: 'Restore', icon: 'restore', onClick: () => doRestore(ids) }, { label: 'Delete forever', icon: 'trash', danger: true, onClick: () => doDelete(ids) }]);
+  PZC.menu(anchor, [
+    { label: 'Open', icon: 'image', onClick: () => openLightbox(S.files, S.pos.get(id)) },
+    { label: ids.length > 1 ? 'Download as ZIP' : 'Download', icon: 'download', onClick: () => doDownload(ids, ids.length > 1 ? 'zip' : 'each') },
+    { label: 'Share link…', icon: 'share', onClick: () => doShare(ids) },
+    { label: 'Details & edit', icon: 'info', onClick: () => openLightbox(S.files, S.pos.get(id), true) }, '-',
+    { label: f.is_favorite ? 'Remove favorite' : 'Add to favorites', icon: 'star', onClick: () => doFavorite(ids, !f.is_favorite) },
+    { label: 'Move to…', icon: 'move', onClick: () => doMove(ids) }, { label: 'Copy to…', icon: 'copy', onClick: () => doCopy(ids) }, { label: 'Add tags…', icon: 'tag', onClick: () => doTags(ids) }, '-',
+    { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => doTrash(ids) }]);
+}
+
+/* =========================================================== actions */
+const chunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+async function bulk(action, ids, extra) {
+  let affected = 0, last = null;
+  for (const part of chunks(ids, action === 'copy' ? 20 : 200)) { last = await PZC.api('bulk.php', { body: Object.assign({ action, file_ids: part }, extra) }); affected += last.affected || 0; }
+  return Object.assign({}, last, { affected });
+}
+function removeFromView(ids) {
+  const set = new Set(ids);
+  ids.forEach((id) => { const t = S.tiles.get(id); if (t) t.remove(); S.tiles.delete(id); S.sel.delete(id); S.byId.delete(id); });
+  S.files = S.files.filter((f) => !set.has(f.id)); S.pos = new Map(S.files.map((f, i) => [f.id, i])); S.anchor = -1;
+  for (const [day, g] of S.groups) { g.files = g.files.filter((f) => !set.has(f.id)); if (!g.files.length) { g.sec.remove(); S.groups.delete(day); } else g.count.textContent = plural(g.files.length, 'item'); }
+  if (S.total != null) S.total = Math.max(0, S.total - ids.length);
+  updateSelUI(); renderHead();
+  if (!el.content.querySelector('.pzc-tile,.pzc-folder,.pzc-empty') && !S.hasMore) renderEmpty();
+  if (S.hasMore && sentinelVisible()) loadMore();
+}
+const refreshQuota = PZC.debounce(act(async () => {
+  const q = await PZC.api('quota-status.php', { method: 'GET' }); S.quota = q;
+  const pct = q.total_bytes ? Math.min(100, (q.used_bytes / q.total_bytes) * 100) : 0;
+  const fill = $('pzcMeterFill'); fill.style.width = pct + '%'; fill.classList.toggle('over', q.is_over_quota || pct > 92);
+  $('pzcStorageLabel').textContent = PZC.fmtBytes(q.used_bytes) + ' of ' + PZC.fmtBytes(q.total_bytes) + ' used';
+  el.grace.hidden = !q.is_over_quota;
+  if (q.is_over_quota) el.grace.textContent = 'Your storage is over its limit. Newer files are hidden and uploads are paused' + (q.grace_days_remaining != null ? ' — free up space or add storage within ' + plural(q.grace_days_remaining, 'day') + ' to keep them.' : '.');
+}), 400);
+
+const doTrash = act(async (ids) => {
+  await bulk('trash', ids); removeFromView(ids); refreshQuota();
+  PZC.toast(plural(ids.length, 'item') + ' moved to trash', null, 8000, { label: 'Undo', onClick: act(async () => { await bulk('restore', ids); reload(); refreshQuota(); }) });
+});
+const doRestore = act(async (ids) => { await bulk('restore', ids); removeFromView(ids); refreshQuota(); PZC.toast('Restored ' + plural(ids.length, 'item'), 'ok'); });
+const doDelete = act(async (ids) => {
+  if (!(await PZC.confirm('Delete ' + plural(ids.length, 'item') + ' forever? This cannot be undone.', { title: 'Delete forever?', ok: 'Delete forever', danger: true }))) return;
+  await bulk('delete_permanently', ids); removeFromView(ids); refreshQuota(); PZC.toast('Deleted', 'ok');
+});
+const emptyTrash = act(async () => {
+  if (!(await PZC.confirm('Everything in the trash will be deleted forever.', { title: 'Empty trash?', ok: 'Empty trash', danger: true }))) return;
+  PZC.toast('Emptying trash…');
+  for (let i = 0; i < 200; i++) { const r = await PZC.api('bulk.php', { body: { action: 'empty_trash' } }); if (!r.remaining) break; }
+  invalidateTree(); reload(); refreshQuota(); PZC.toast('Trash emptied', 'ok');
+});
+const doFavorite = act(async (ids, value) => {
+  await bulk('favorite', ids, { value });
+  ids.forEach((id) => { const f = S.byId.get(id); if (f) f.is_favorite = value; if (lb.list) { const x = lb.list.find((y) => y.id === id); if (x) x.is_favorite = value; } const t = S.tiles.get(id); const s = t && t.querySelector('.pzc-tile-star'); if (s) s.classList.toggle('on', value); });
+  if (S.view === 'favorites' && !value) removeFromView(ids);
+  syncLbFav();
+});
+async function moveTo(ids, folderId) {
+  await bulk('move', ids, { folder_id: folderId });
+  if (S.view === 'folders' && folderId !== S.folderId) removeFromView(ids);
+  PZC.toast('Moved ' + plural(ids.length, 'item'), 'ok');
+}
+const doMove = act(async (ids) => { const dest = await pickFolder({ title: 'Move ' + plural(ids.length, 'item') + ' to' }); if (dest === undefined) return; await moveTo(ids, dest); });
+const doCopy = act(async (ids) => {
+  const dest = await pickFolder({ title: 'Copy ' + plural(ids.length, 'item') + ' to' }); if (dest === undefined) return;
+  PZC.toast('Copying…');
+  const r = await bulk('copy', ids, { folder_id: dest });
+  PZC.toast('Copied ' + plural(r.affected, 'item'), 'ok'); refreshQuota();
+  if (S.view === 'folders' && dest === S.folderId) reload();
+});
+
+/* tags */
+function tagInput(initial) {
+  const tags = [...(initial || [])];
+  const box = h('div', { class: 'pzc-tagbox' });
+  const input = h('input', { type: 'text', maxlength: '40', placeholder: tags.length ? '' : 'Add a tag, press Enter', 'aria-label': 'Add tag' });
+  const draw = () => { box.replaceChildren(...tags.map((t, i) => h('span', { class: 'pzc-tagpill' }, t, h('button', { type: 'button', 'aria-label': 'Remove ' + t, text: '×', onclick: () => { tags.splice(i, 1); draw(); } }))), input); };
+  const commit = () => { const v = input.value.replace(/,/g, ' ').trim().toLowerCase().replace(/^#/, ''); input.value = ''; if (v && !tags.includes(v) && tags.length < 20) { tags.push(v); draw(); input.focus(); } };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(); } else if (e.key === 'Backspace' && !input.value && tags.length) { tags.pop(); draw(); input.focus(); } });
+  input.addEventListener('blur', commit);
+  draw();
+  return { el: box, get: () => { commit(); return tags.slice(); } };
+}
+const doTags = (ids) => {
+  const ti = tagInput([]);
+  const apply = (action) => async () => {
+    const tags = ti.get(); if (!tags.length) { PZC.toast('Type at least one tag.', 'err'); return false; }
+    await bulk(action, ids, { tags });
+    ids.forEach((id) => { const f = S.byId.get(id); if (f) f.tags = action === 'add_tags' ? [...new Set([...(f.tags || []), ...tags])] : (f.tags || []).filter((t) => !tags.includes(t)); });
+    PZC.toast(action === 'add_tags' ? 'Tags added' : 'Tags removed', 'ok');
+  };
+  PZC.modal({ title: 'Tags for ' + plural(ids.length, 'item'), body: h('div', null, h('label', { class: 'pzc-label', text: 'Tags' }), ti.el, h('p', { class: 'pzc-hint', text: 'Search them later with tag:name.' })),
+    actions: [{ label: 'Cancel' }, { label: 'Remove tags', onClick: apply('remove_tags') }, { label: 'Add tags', primary: true, onClick: apply('add_tags') }] });
+};
+
+/* share */
+function doShare(ids) {
+  const label = h('input', { class: 'pzc-input', maxlength: '120', placeholder: 'Optional, e.g. “Client proofs”' });
+  const hours = h('select', { class: 'pzc-select', style: 'width:100%' }, [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days'], [720, '30 days']].map(([v, t]) => h('option', { value: v, text: t })));
+  hours.value = '24';
+  const allow = h('input', { type: 'checkbox', checked: true });
+  const pass = h('input', { class: 'pzc-input', type: 'password', maxlength: '128', autocomplete: 'new-password', placeholder: 'Optional password' });
+  const max = h('input', { class: 'pzc-input', type: 'number', min: '1', max: '100000', placeholder: 'Unlimited' });
+  PZC.modal({ title: 'Share ' + plural(ids.length, 'item') + ' with a temporary link',
+    body: h('div', null, h('label', { class: 'pzc-label', text: 'Link expires after' }), hours, h('label', { class: 'pzc-switch' }, allow, 'Allow downloads (off = view only)'),
+      h('label', { class: 'pzc-label', text: 'Password' }), pass, h('label', { class: 'pzc-label', text: 'Download limit' }), max, h('label', { class: 'pzc-label', text: 'Name (only you see this)' }), label,
+      h('p', { class: 'pzc-hint', text: 'Anyone with the link can open it until it expires. You can revoke it any time under Shared links. EXIF and location are never shown.' })),
+    actions: [{ label: 'Cancel' }, { label: 'Create link', primary: true, onClick: async () => {
+      const r = await PZC.api('shares.php', { body: { action: 'create', file_ids: ids, hours: +hours.value, allow_download: allow.checked, password: pass.value, max_downloads: max.value || null, label: label.value } });
+      const input = h('input', { class: 'pzc-input', readonly: true, value: r.url, 'aria-label': 'Share link' });
+      PZC.modal({ title: 'Your link is ready', body: h('div', null, h('p', { text: 'Expires ' + PZC.fmtDateTime(r.expires_at) + ' · ' + plural(r.item_count, 'item') + '. Copy it now — for your safety it cannot be shown again.' }),
+        h('div', { class: 'pzc-linkbox' }, input, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Copy', onclick: async (e) => { if (await PZC.copyText(r.url)) e.target.textContent = 'Copied ✓'; } }))),
+        actions: [{ label: 'Done', primary: true }] });
+      setTimeout(() => input.select(), 60);
+    } }] });
+}
+
+/* downloads */
+async function fetchDownloadItems(ids) {
+  const out = [];
+  for (const part of chunks(ids, 100)) out.push(...(await PZC.api('download.php', { body: { file_ids: part, mode: 'download' } })).items);
+  return out;
+}
+async function doDownload(ids, mode) {
+  try {
+    if (mode === 'each' || ids.length === 1) {
+      const items = await fetchDownloadItems(ids);
+      PZC.toast(items.length > 1 ? 'Starting ' + items.length + ' downloads — allow multiple downloads if your browser asks.' : 'Download started');
+      return D.downloadIndividually(items);
+    }
+    const known = ids.reduce((a, id) => a + ((S.byId.get(id) || {}).size_bytes || 0), 0);
+    if (known > C.zipMaxBytes) return PZC.toast('That is ' + PZC.fmtBytes(known) + ' — too large for one ZIP (limit ' + PZC.fmtBytes(C.zipMaxBytes) + '). Select fewer files or download individually.', 'err', 7000);
+    const ctl = new AbortController(), fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Choose where to save the file…' });
+    const m = PZC.modal({ title: 'Building your ZIP', body: h('div', null, h('div', { class: 'pzc-bar' }, fill), txt, h('p', { class: 'pzc-hint', text: 'Files stream straight from storage into the ZIP on your device.' })),
+      onClose: () => ctl.abort(), actions: [{ label: 'Cancel' }] });
+    try {
+      const d = new Date(), name = 'PhotoZone-Cloud-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.zip';
+      const r = await D.downloadZip(() => fetchDownloadItems(ids), name, { signal: ctl.signal, onProgress: (done, total) => { fill.style.width = (total ? (done / total) * 100 : 0) + '%'; txt.textContent = PZC.fmtBytes(done) + ' of ' + PZC.fmtBytes(total); } });
+      fill.classList.add('done'); ctl.signal.aborted || m.close();
+      PZC.toast('ZIP ready · ' + plural(r.count, 'file') + (r.skipped.length ? ' (' + r.skipped.length + ' skipped)' : ''), 'ok');
+    } catch (e) { m.close(); if (!e.aborted) PZC.toast(e.message, 'err', 8000); }
+  } catch (e) { if (!e.aborted) PZC.toast(e.message || 'Download failed.', 'err'); }
+}
+
+/* =========================================================== lightbox */
+const lb = { root: null, list: null, i: 0, tok: 0, info: true, isMain: false, cache: new Map(), media: null, panel: null, title: null, favBtn: null };
+const BIG_VIEW = 40 * 1024 * 1024;
+const lbFile = () => lb.list && lb.list[lb.i];
+function syncLbFav() { const f = lbFile(); if (lb.favBtn && f) lb.favBtn.classList.toggle('on', !!f.is_favorite); }
+
+function openLightbox(list, index, showInfo) {
+  if (!list || index == null || index < 0 || !list[index]) return;
+  closeLightbox(true);
+  Object.assign(lb, { list, i: index, isMain: list === S.files, info: showInfo !== undefined ? showInfo : window.innerWidth > 900 });
+  const btn = (icon, label, fn) => h('button', { type: 'button', class: 'pzc-icon-btn', title: label, 'aria-label': label, onclick: act(fn) }, PZC.icon(icon));
+  lb.title = h('div', { class: 'pzc-lb-title' });
+  lb.favBtn = btn('star', 'Favorite', () => { const f = lbFile(); return doFavorite([f.id], !f.is_favorite); });
+  lb.media = h('div', { style: 'display:contents' });
+  lb.panel = h('aside', { class: 'pzc-lb-panel', 'aria-label': 'Details' });
+  const stage = h('div', { class: 'pzc-lb-stage' }, h('button', { type: 'button', class: 'pzc-lb-nav prev', 'aria-label': 'Previous', onclick: () => lbGo(-1) }, PZC.icon('chevL', 24)),
+    lb.media, h('button', { type: 'button', class: 'pzc-lb-nav next', 'aria-label': 'Next', onclick: () => lbGo(1) }, PZC.icon('chevR', 24)));
+  lb.root = h('div', { class: 'pzc-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Viewer' },
+    h('div', { class: 'pzc-lb-main' }, h('div', { class: 'pzc-lb-bar' }, btn('x', 'Close', () => closeLightbox()), lb.title, lb.favBtn, btn('share', 'Share link', () => doShare([lbFile().id])),
+      btn('download', 'Download', () => doDownload([lbFile().id], 'each')), btn('info', 'Details', () => { lb.info = !lb.info; lb.panel.hidden = !lb.info; }),
+      btn('trash', S.view === 'trash' ? 'Delete forever' : 'Move to trash', async () => { const f = lbFile(); await (S.view === 'trash' ? doDelete([f.id]) : doTrash([f.id])); afterLbRemoval(f.id); })), stage), lb.panel);
+  lb.panel.hidden = !lb.info;
+  document.body.append(lb.root); document.body.style.overflow = 'hidden';
+  document.addEventListener('keydown', lbKey, true);
+  lbShow();
+}
+function afterLbRemoval(id) {
+  if (!lb.root) return;
+  if (!lb.isMain) { const f = lbFile(); if (f && f.id === id) closeLightbox(); return; }
+  if (S.byId.has(id)) return;                          // nothing was removed (e.g. confirmation cancelled)
+  lb.list = S.files;
+  if (!lb.list.length) return closeLightbox();
+  lb.i = Math.min(lb.i, lb.list.length - 1); lbShow();
+}
+function closeLightbox(silent) {
+  if (!lb.root) return;
+  lb.root.remove(); lb.root = null; lb.tok++;
+  document.body.style.overflow = ''; document.removeEventListener('keydown', lbKey, true);
+  if (!silent && S.dirty) { S.dirty = false; reload(); }
+}
+async function lbGo(d) {
+  let n = lb.i + d;
+  if (n < 0) return;
+  if (n >= lb.list.length) { if (lb.isMain && S.hasMore) { await loadMore(); } if (n >= lb.list.length) return; }
+  lb.i = n; lbShow();
+}
+function lbKey(e) {
+  if (document.querySelector('.pzc-modal-back') || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+  if (e.key === 'Escape') { e.stopPropagation(); closeLightbox(); }
+  else if (e.key === 'ArrowLeft') lbGo(-1);
+  else if (e.key === 'ArrowRight') lbGo(1);
+  else if (e.key === 'i') { lb.info = !lb.info; lb.panel.hidden = !lb.info; }
+}
+async function viewUrl(f) {
+  const c = lb.cache.get(f.id);
+  if (c && Date.now() - c.t < 240000) return c.url;
+  const r = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } });
+  lb.cache.set(f.id, { url: r.items[0].url, t: Date.now() });
+  return r.items[0].url;
+}
+function lbShow() {
+  const f = lbFile(), tok = ++lb.tok;
+  lb.title.textContent = f.title || f.name; syncLbFav();
+  lb.root.querySelector('.prev').hidden = lb.i === 0;
+  lb.root.querySelector('.next').hidden = lb.i >= lb.list.length - 1 && !(lb.isMain && S.hasMore);
+  const m = lb.media; m.replaceChildren();
+  const alt = f.title || f.name, prev = f.preview_url ? h('img', { src: f.preview_url, alt }) : null;
+  const note = (text, btn) => h('div', { class: 'pzc-lb-nofile' }, prev ? null : PZC.extBadge(f), h('p', { text, style: 'margin-top:10px' }), btn || null);
+  const dlBtn = h('button', { class: 'pzc-btn', style: 'margin-top:12px', onclick: () => doDownload([f.id], 'each') }, PZC.icon('download', 16), 'Download');
+  const fullLoad = () => viewUrl(f).then((url) => {
+    if (tok !== lb.tok) return;
+    const im = new Image();
+    im.onload = () => { if (tok === lb.tok) m.replaceChildren(h('img', { src: url, alt })); };
+    im.onerror = () => { if (prev) prev.classList.remove('blur'); };
+    im.src = url;
+  }).catch(() => { if (prev) prev.classList.remove('blur'); });
+  if (f.file_type === 'image' && f.can_view) {
+    if (prev) m.append(prev); else m.append(h('p', { text: 'Loading…', style: 'color:#bbb' }));
+    if (f.size_bytes > BIG_VIEW) { m.append(h('button', { class: 'pzc-btn', style: 'position:absolute;bottom:26px', text: 'Load full size (' + PZC.fmtBytes(f.size_bytes) + ')', onclick: (e) => { e.target.remove(); if (prev) prev.classList.add('blur'); fullLoad(); } })); }
+    else { if (prev) prev.classList.add('blur'); fullLoad(); }
+  } else if ((f.file_type === 'video' || f.file_type === 'audio') && f.can_view) {
+    if (prev) m.append(prev);
+    viewUrl(f).then((url) => {
+      if (tok !== lb.tok) return;
+      const v = h(f.file_type === 'video' ? 'video' : 'audio', { controls: true, playsinline: true, preload: 'metadata', src: url, poster: f.file_type === 'video' && f.preview_url ? f.preview_url : null });
+      m.replaceChildren(v);
+    }).catch(() => m.replaceChildren(note('This file cannot be played here.', dlBtn)));
+  } else if (f.file_type === 'document' && f.can_view) {
+    m.append(note('PDF document', h('button', { class: 'pzc-btn', style: 'margin-top:12px', onclick: act(async () => { const u = await viewUrl(f); window.open(u, '_blank', 'noopener'); }) }, PZC.icon('link', 16), 'Open PDF')));
+  } else if (prev) {
+    m.append(prev, h('div', { style: 'position:absolute;bottom:22px;display:flex;gap:10px;align-items:center;color:#ddd' }, f.file_type === 'raw' ? 'RAW preview — download the original to edit' : 'Preview only', dlBtn));
+  } else m.append(note(PZC.fmtBytes(f.size_bytes) + ' · no preview available', dlBtn));
+  renderPanel(f, tok);
+}
+
+const exifRows = (x) => [['Camera', null], ['Lens', x.lens], ['ISO', x.iso], ['Aperture', x.f_number ? 'ƒ/' + x.f_number : null], ['Shutter', x.exposure ? x.exposure + (x.exposure.endsWith('s') ? '' : ' s') : null],
+  ['Focal length', x.focal_length ? x.focal_length + ' mm' + (x.focal_35 ? ' (' + x.focal_35 + ' mm eq.)' : '') : null], ['Exposure bias', x.exposure_bias ? (x.exposure_bias > 0 ? '+' : '') + x.exposure_bias + ' EV' : null],
+  ['Flash', x.flash], ['Software', x.software]];
+function renderPanel(f, tok) {
+  lb.panel.replaceChildren(h('p', { class: 'pzc-hint', text: 'Loading details…' }));
+  PZC.api('file-details.php', { method: 'GET', query: { id: f.id } }).then((r) => { if (tok === lb.tok) drawPanel(r.file, f); }).catch((e) => { if (tok === lb.tok) lb.panel.replaceChildren(h('p', { class: 'pzc-hint', text: e.message })); });
+}
+function drawPanel(d, f) {
+  const ext = PZC.extOf(d.name), base = ext ? d.name.slice(0, -(ext.length + 1)) : d.name;
+  const title = h('input', { class: 'pzc-input', maxlength: '120', placeholder: 'Add a title', value: d.title || '' });
+  const desc = h('textarea', { class: 'pzc-textarea', maxlength: '1000', placeholder: 'Add a description' }); desc.value = d.description || '';
+  const ti = tagInput(d.tags || []);
+  const when = h('input', { class: 'pzc-input', type: 'datetime-local', step: '60', value: (d.sort_at || '').slice(0, 16).replace(' ', 'T') });
+  const nameIn = h('input', { class: 'pzc-input', maxlength: '200', value: base });
+  const save = h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Save changes', onclick: act(async () => {
+    const body = { file_id: d.id };
+    if (title.value.trim() !== (d.title || '')) body.title = title.value;
+    if (desc.value.trim() !== (d.description || '')) body.description = desc.value;
+    const tags = ti.get(); if (tags.join('|') !== (d.tags || []).join('|')) body.tags = tags;
+    const w = when.value.replace('T', ' '); if (w && w !== (d.sort_at || '').slice(0, 16)) body.taken_at = w + ':00';
+    const nm = nameIn.value.trim() + (ext ? '.' + ext : ''); if (nm !== d.name) body.name = nm;
+    if (Object.keys(body).length === 1) return PZC.toast('No changes to save.');
+    save.disabled = true;
+    try {
+      const r = await PZC.api('update-file.php', { body });
+      Object.assign(f, { title: r.file.title, name: r.file.name, tags: r.file.tags, sort_at: r.file.sort_at });
+      const s = S.byId.get(f.id); if (s && s !== f) Object.assign(s, { title: r.file.title, name: r.file.name, tags: r.file.tags, sort_at: r.file.sort_at });
+      const cap = S.tiles.get(f.id) && S.tiles.get(f.id).querySelector('.pzc-tile-cap'); if (cap) cap.textContent = f.title || f.name;
+      lb.title.textContent = f.title || f.name;
+      if (body.taken_at) { S.dirty = true; PZC.toast('Saved — the timeline updates when you close the viewer.', 'ok'); } else PZC.toast('Saved', 'ok');
+      d.title = r.file.title; d.description = body.description !== undefined ? body.description : d.description; d.tags = r.file.tags; d.name = r.file.name; d.sort_at = r.file.sort_at;
+    } finally { save.disabled = false; }
+  }) });
+  const kv = (rows) => h('dl', { class: 'pzc-kv' }, rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [h('dt', { text: k }), h('dd', null, v)]));
+  const x = d.exif || {};
+  const cam = d.camera || [x.make, x.model].filter(Boolean).join(' ');
+  const rows = exifRows(x); rows[0][1] = cam || null;
+  const gps = x.gps_lat != null ? h('a', { href: 'https://www.openstreetmap.org/?mlat=' + x.gps_lat + '&mlon=' + x.gps_lng + '#map=15/' + x.gps_lat + '/' + x.gps_lng, target: '_blank', rel: 'noopener noreferrer', text: x.gps_lat.toFixed(5) + ', ' + x.gps_lng.toFixed(5) }) : null;
+  lb.panel.replaceChildren(
+    h('h4', { text: 'Details' }),
+    h('label', { class: 'pzc-label', text: 'Title' }), title, h('label', { class: 'pzc-label', text: 'Description' }), desc, h('label', { class: 'pzc-label', text: 'Tags' }), ti.el,
+    h('label', { class: 'pzc-label', text: 'Date taken' }), when, h('label', { class: 'pzc-label', text: 'File name' }), h('div', { class: 'pzc-row', style: 'flex-wrap:nowrap' }, nameIn, h('span', { text: ext ? '.' + ext : '' })), save,
+    h('label', { class: 'pzc-label', text: 'File' }),
+    kv([['Type', d.mime_type], ['Size', PZC.fmtBytes(d.size_bytes)], ['Dimensions', d.width ? d.width + ' × ' + d.height + ' px' : null], ['Uploaded', PZC.fmtDateTime(d.created_at)],
+      ['Folder', d.folder_path && d.folder_path.length ? d.folder_path.map((p) => p.name).join(' › ') : 'Library']]),
+    Object.keys(x).length ? h('label', { class: 'pzc-label', text: 'Camera data (EXIF)' }) : null, kv(rows), gps ? kv([['Location', gps]]) : null);
+}
+
+/* =========================================================== shared links view */
+const renderShares = act(async () => {
+  const tok = S.token;
+  const r = await PZC.api('shares.php', { method: 'GET' });
+  if (tok !== S.token) return;
+  if (!r.shares.length) return el.content.replaceChildren(h('div', { class: 'pzc-empty' }, h('h2', { text: 'No shared links' }), h('p', { text: 'Select photos and choose Share to create a temporary link. Links expire automatically.' })));
+  const row = (s) => h('tr', null,
+    h('td', null, h('b', { style: 'color:var(--ink)', text: s.label || s.first_name || 'Shared files' }), h('div', { class: 'pzc-hint', text: plural(s.item_count, 'item') + (s.has_password ? ' · password' : '') + (s.allow_download ? '' : ' · view only') })),
+    h('td', null, h('span', { class: 'pzc-badge ' + s.status, text: s.status })), h('td', { text: PZC.fmtDateTime(s.expires_at) }), h('td', { text: String(s.view_count) }),
+    h('td', { text: s.download_count + (s.max_downloads ? ' / ' + s.max_downloads : '') }),
+    h('td', { style: 'white-space:nowrap' },
+      s.status === 'revoked' ? null : h('button', { class: 'pzc-btn pzc-btn-sm', text: '+24h', title: 'Extend by 24 hours', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'extend', share_id: s.id, hours: 24 } }); renderShares(); }) }),
+      ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Revoke', onclick: act(async () => { if (!(await PZC.confirm('Anyone with this link will lose access immediately.', { title: 'Revoke link?', ok: 'Revoke', danger: true }))) return; await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } }); renderShares(); }) }) : null,
+      ' ', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Remove', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'delete', share_id: s.id } }); renderShares(); }) })));
+  el.content.replaceChildren(h('div', { class: 'pzc-table-wrap' }, h('table', { class: 'pzc-table' },
+    h('thead', null, h('tr', null, ['Link', 'Status', 'Expires', 'Views', 'Downloads', ''].map((t) => h('th', { text: t })))), h('tbody', null, r.shares.map(row)))));
+});
+
+/* =========================================================== buy storage */
+const buyStorage = act(async () => {
+  const r = await PZC.api('purchase-storage.php', { method: 'GET' });
+  let period = 'monthly';
+  const list = h('div');
+  const draw = () => {
+    list.replaceChildren(...r.packages.map((p) => {
+      const o = p[period];
+      return h('div', { class: 'pzc-folder', style: 'cursor:default;margin-bottom:8px' }, h('span', { text: p.label }), h('span', { style: 'flex:none;color:var(--ink-3);font-weight:500', text: '$' + o.price.toFixed(2) + (period === 'monthly' ? '/mo' : '/yr') }),
+        h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: o.polar_configured ? 'Choose' : 'Coming soon', disabled: !o.polar_configured, onclick: act(async () => {
+          const c = await PZC.api('purchase-storage.php', { body: { package: p.key, billing_period: period } });
+          window.open(c.checkout_url, '_blank', 'noopener'); PZC.toast('Checkout opened in a new tab. Storage is added once payment is confirmed.');
+        }) }));
+    }));
+  };
+  const tabs = h('div', { class: 'pzc-density', style: 'margin-bottom:12px' }, ['monthly', 'yearly'].map((k) => h('button', { type: 'button', class: k === period ? 'on' : '', text: k === 'monthly' ? 'Monthly' : 'Yearly', onclick: (e) => { period = k; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); draw(); } })));
+  draw();
+  PZC.modal({ title: 'Get more storage', body: h('div', null, tabs, list, h('p', { class: 'pzc-hint', text: 'Extra storage is added on top of your included space for as long as the plan is active.' })), actions: [{ label: 'Close', primary: true }] });
+});
+$('pzcBuyStorage').addEventListener('click', buyStorage);
+
+/* =========================================================== upload tray */
+const rows = new Map();
+let trayHide = null, announced = 0;
+function stateText(it) {
+  const t = it.size + (it.previewBlob ? it.previewBlob.size : 0), pct = t ? Math.min(99, Math.round(((it.origLoaded + it.prevLoaded) / t) * 100)) : 0;
+  switch (it.status) {
+    case 'queued': return 'Waiting…'; case 'preparing': return 'Preparing preview…'; case 'ready': case 'registering': return 'Starting…';
+    case 'uploading': return 'Uploading ' + pct + '% · ' + PZC.fmtBytes(Math.min(it.size, it.origLoaded)) + ' of ' + PZC.fmtBytes(it.size);
+    case 'finalizing': return 'Verifying…'; case 'done': return 'Uploaded · ' + PZC.fmtBytes(it.size);
+    case 'canceled': return 'Canceled'; default: return it.error || 'Failed';
+  }
+}
+function renderTray() {
+  const s = U.summary(), items = U.items;
+  el.tray.hidden = !items.length;
+  if (!items.length) { rows.clear(); el.tray.replaceChildren(); return; }
+  clearTimeout(trayHide);
+  const busy = s.active > 0;
+  let head = $('pzcTrayHead');
+  if (!head) {
+    el.tray.replaceChildren(h('div', { class: 'pzc-tray-head', id: 'pzcTrayHead' }, h('div', { class: 'pzc-tray-top' }, h('b', { id: 'pzcTrayTitle' }),
+      h('button', { type: 'button', class: 'pzc-icon-btn', id: 'pzcTrayMin', 'aria-label': 'Minimise', onclick: () => el.tray.classList.toggle('min') }, PZC.icon('minus')),
+      h('button', { type: 'button', class: 'pzc-icon-btn', id: 'pzcTrayX', onclick: () => { if (U.isBusy()) { PZC.confirm('Cancel the uploads that are still running?', { title: 'Cancel uploads?', ok: 'Cancel uploads', danger: true }).then((y) => y && U.cancelAll()); } else { U.clearFinished(); } } }, PZC.icon('x'))),
+      h('div', { class: 'pzc-bar' }, h('div', { class: 'pzc-bar-fill', id: 'pzcTrayBar' })), h('div', { class: 'pzc-tray-sub' }, h('span', { id: 'pzcTrayL' }), h('span', { id: 'pzcTrayR' }))),
+      h('div', { class: 'pzc-tray-list', id: 'pzcTrayList' }));
+  }
+  $('pzcTrayTitle').textContent = busy ? 'Uploading ' + (s.done + 1 > s.count ? s.count : s.done + 1) + ' of ' + s.count : s.failed ? s.done + ' uploaded · ' + s.failed + ' failed' : 'Upload complete';
+  $('pzcTrayX').setAttribute('aria-label', busy ? 'Cancel all uploads' : 'Close');
+  const bar = $('pzcTrayBar'); bar.style.width = s.percent + '%'; bar.classList.toggle('done', !busy && !s.failed); bar.classList.toggle('err', !busy && s.failed > 0);
+  $('pzcTrayL').textContent = busy ? PZC.fmtBytes(s.loaded) + ' of ' + PZC.fmtBytes(s.total) : (s.rejected ? s.rejected + ' skipped' : '');
+  $('pzcTrayR').textContent = busy ? (s.speed > 1024 ? PZC.fmtBytes(s.speed) + '/s · ' + PZC.fmtDuration(s.eta) + ' left' : 'Starting…') : s.failed ? 'Retry failed ones below' : '';
+  const list = $('pzcTrayList'), ids = new Set();
+  const order = items.slice().sort((a, b) => (['done', 'canceled'].includes(a.status) ? 1 : 0) - (['done', 'canceled'].includes(b.status) ? 1 : 0)).slice(0, 80);
+  order.forEach((it, idx) => {
+    ids.add(it.id);
+    let r = rows.get(it.id);
+    if (!r) {
+      r = { root: h('div', { class: 'pzc-up-row' }), thumb: h('div', { class: 'pzc-up-thumb', text: PZC.extOf(it.name).slice(0, 4) }), name: h('div', { class: 'pzc-up-name', title: it.name, text: it.name }), state: h('span'), pct: h('span'), fill: h('div', { class: 'pzc-bar-fill' }), btn: h('button', { type: 'button', class: 'pzc-icon-btn' }), img: null };
+      r.btn.addEventListener('click', () => { if (it.status === 'error') U.retry(it.id); else U.cancel(it.id); });
+      r.stateRow = h('div', { class: 'pzc-up-state' }, r.state);
+      r.root.append(r.thumb, h('div', { class: 'pzc-up-main' }, r.name, r.stateRow, h('div', { class: 'pzc-bar' }, r.fill)), r.btn);
+      rows.set(it.id, r);
+    }
+    if (it.thumbUrl && !r.img) { r.img = h('img', { src: it.thumbUrl, alt: '' }); r.thumb.replaceChildren(r.img); }
+    r.state.textContent = stateText(it);
+    r.stateRow.classList.toggle('err', it.status === 'error');
+    const t = it.size + (it.previewBlob ? it.previewBlob.size : 0);
+    r.fill.style.width = (it.status === 'done' ? 100 : t ? Math.min(99, ((it.origLoaded + it.prevLoaded) / t) * 100) : 0) + '%';
+    r.fill.classList.toggle('done', it.status === 'done'); r.fill.classList.toggle('err', it.status === 'error');
+    const showBtn = !['done', 'canceled'].includes(it.status) && !(it.status === 'error' && it.rejected);
+    r.btn.hidden = !showBtn;
+    if (showBtn) { const k = it.status === 'error' ? 'retry' : 'x'; if (r.btn.dataset.k !== k) { r.btn.dataset.k = k; r.btn.replaceChildren(PZC.icon(k)); r.btn.setAttribute('aria-label', k === 'retry' ? 'Retry' : 'Cancel upload'); } }
+    if (list.children[idx] !== r.root) list.insertBefore(r.root, list.children[idx] || null);
+  });
+  for (const [id, r] of rows) if (!ids.has(id)) { r.root.remove(); rows.delete(id); }
+  if (!busy && s.done > announced && !s.failed) { PZC.toast(plural(s.done, 'file') + ' uploaded', 'ok'); announced = s.done; trayHide = setTimeout(() => { if (!U.isBusy() && !U.items.some((i) => i.status === 'error')) U.clearFinished(); }, 9000); }
+  if (busy) announced = 0;
+}
+U.onChange = renderTray;
+const afterUpload = PZC.debounce(() => {
+  refreshQuota();
+  if (['photos', 'folders', 'favorites'].includes(S.view) && !lb.root) {
+    if (window.scrollY < 400) reload(); else PZC.toast('New files were added.', null, 8000, { label: 'Show', onClick: () => { window.scrollTo(0, 0); reload(); } });
+  }
+}, 1200);
+U.onCommitted = afterUpload;
+
+async function startUploads(files) {
+  if (!files.length) return;
+  const r = await U.enqueue(files, uploadFolder());
+  if (r.rejected) PZC.toast(plural(r.rejected, 'file') + ' skipped — see the upload panel for why.', 'err');
+  el.tray.classList.remove('min'); renderTray();
+}
+$('pzcUploadBtn').addEventListener('click', () => $('pzcFileInput').click());
+$('pzcFileInput').addEventListener('change', (e) => { const f = Array.from(e.target.files || []); e.target.value = ''; act(startUploads)(f); });
+
+/* drag files / folders from the desktop anywhere on the page */
+let dragDepth = 0;
+const fileDrag = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', (e) => { if (fileDrag(e)) { dragDepth++; el.veil.hidden = false; } });
+window.addEventListener('dragleave', (e) => { if (fileDrag(e) && --dragDepth <= 0) { dragDepth = 0; el.veil.hidden = true; } });
+window.addEventListener('dragover', (e) => { if (fileDrag(e)) e.preventDefault(); });
+window.addEventListener('drop', act(async (e) => {
+  if (!fileDrag(e)) return;
+  e.preventDefault(); dragDepth = 0; el.veil.hidden = true;
+  await startUploads(await U.collectFromDataTransfer(e.dataTransfer));
+}));
+
+/* =========================================================== search, nav, keyboard, boot */
+const runSearch = () => { const v = el.search.value.trim(); el.clear.hidden = !el.search.value; if (v === S.q) return; S.q = v; if (S.view === 'shares') location.hash = '#/photos'; else reload(); };
+el.search.addEventListener('input', PZC.debounce(runSearch, 380));
+$('pzcSearchForm').addEventListener('submit', (e) => { e.preventDefault(); runSearch(); });
+el.clear.addEventListener('click', () => { el.search.value = ''; runSearch(); el.search.focus(); });
+$('pzcMenuBtn').addEventListener('click', () => { el.side.classList.add('open'); el.scrim.hidden = false; });
+el.scrim.addEventListener('click', () => { el.side.classList.remove('open'); el.scrim.hidden = true; });
+
+document.addEventListener('keydown', (e) => {
+  if (lb.root || document.querySelector('.pzc-modal-back') || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) { return; }
+  if (e.key === 'Escape' && S.sel.size) applySel(selIds(), false);
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && S.files.length && S.view !== 'shares') { e.preventDefault(); applySel(S.files.map((f) => f.id), true); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.size) { e.preventDefault(); (S.view === 'trash' ? doDelete : doTrash)(selIds()); }
+  else if (e.key === '/') { e.preventDefault(); el.search.focus(); }
+});
+
+PZC.hydrateIcons();
+refreshQuota();
+route();
+})();
