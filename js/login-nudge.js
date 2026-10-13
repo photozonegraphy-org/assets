@@ -77,7 +77,7 @@
     termsUrl: '/legal/terms',
     privacyUrl: '/legal/privacy-policy',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
-    imageUrl: 'https://img.photozonegraphy.com/gallery-images/in-flight_petredalea_wildlife_20260626_668.webp',
+    imageUrl: 'https://img.photozonegraphy.com/gallery-images/milk-waterfall_petredalea_landscape_20260626_373.webp',
 
     EXCLUDE: /^\/(auth|checkout|buy-package|legal|admin)(\/|$)/i,
 
@@ -617,11 +617,71 @@
   color:#121620;text-decoration:none;font:700 13.5px/1 "Manrope",system-ui,sans-serif;transition:background .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent;}
 .pzl-obtn:hover{background:#f6f8fb;border-color:#c4ccda;}
 .pzl-obtn svg{flex:none;}
-.pzl-passkey{margin-top:10px;height:44px;border:1px solid #d9dfe9;background:#fff;color:#121620;box-shadow:none;}
-.pzl-passkey:hover:not(:disabled){background:#f6f8fb;border-color:#c4ccda;transform:none;}
-.pzl-passkey:disabled{opacity:.58;cursor:default;}
-.pzl-passkey svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
-.pzl-or{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:12px;color:#7a8494;white-space:nowrap;}
+/* Premium passkey sign-in button */
+.pzl-passkey {
+  position: relative;
+  margin-top: 12px;
+  height: 48px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  background: linear-gradient(135deg, #f0f5ff 0%, #e9f0ff 100%);
+  color: #244a91;
+  border: 1px solid #c7d7f5;
+  border-radius: 12px;
+
+  font-size: 13.5px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+
+  box-shadow: 0 2px 8px rgba(40, 85, 160, 0.06);
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.pzl-passkey:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e4eeff 0%, #dce8ff 100%);
+  border-color: #8daee9;
+  box-shadow: 0 5px 16px rgba(40, 85, 160, 0.13);
+  transform: translateY(-1px);
+}
+
+.pzl-passkey:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px rgba(40, 85, 160, 0.08);
+}
+
+.pzl-passkey:focus-visible {
+  outline: 2px solid #2855a0;
+  outline-offset: 3px;
+}
+
+.pzl-passkey:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.pzl-passkey svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+  .pzl-or{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:12px;color:#7a8494;white-space:nowrap;}
 .pzl-or::before,.pzl-or::after{content:"";flex:1;height:1px;background:#e8ecf2;}
 
 .pzl-field{margin:0 0 12px;}
