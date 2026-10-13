@@ -1,21 +1,21 @@
 // ============================================================
-// Categories and tags — fetched from the database (photo_categories /
-// photo_tags tables) via get_tags_categories.php, replacing the old
-// hardcoded arrays that were duplicated here AND in admin_queue.php.
-// Cached client-side in sessionStorage (a few hours TTL) so the
-// picker doesn't re-fetch on every page load, while still picking up
-// admin-added tags/categories within a reasonable window. Populated
-// by fetchTagsAndCategories() before the pickers first render — see
-// the bottom of this file for where that's kicked off.
+// upload_image.js: one file, no extra scripts.
+//
+// WHAT HAPPENS WHEN A PHOTO IS CHOSEN (all on the person's device):
+//   1. EXIF   camera, lens, exposure, date, GPS are read from the ORIGINAL file
+//   2. MAIN   optimized as close as possible to the size target, watermark drawn in
+//               Free up to ~2 MB, Pro / Verified up to ~5 MB
+//   3. THUMB  under 40 KB, never watermarked. This small picture is what GenSoki (AI) and the safety check see
+// All three run in the background right after the photo is chosen (and again after a crop), so Submit is fast.
+// At Submit: quota check -> duplicate check -> safety check (thumb) -> upload main + thumb -> save.
+// Limits and tokens are no longer drawn on the page; limit-nudge.js explains them when a limit is really hit.
 // ============================================================
-let categories = [];
 
-// category -> short human-readable description of which images it
-// fits. Hardcoded, no AI — shown only in the "Which category?" modal.
-// NOT moved to the database (per product decision, categories can
-// stay simpler than tags for now) — this help text only makes sense
-// paired with the specific fixed category set, so it stays here as a
-// static reference regardless of where the category LIST itself lives.
+// Categories and tags come from the database (get_tags_categories), cached 4h, shared with the gallery page.
+let categories = [];
+let tags = [];
+
+// category -> short description for the "Which category?" modal (hardcoded, no AI)
 const categoryHelp = {
   "Portrait": "A person or small group is the clear main subject — face and expression are the focus, background is secondary.",
   "Landscape": "Wide natural scenery — fields, hills, coastlines, general outdoor views without a single dominant close subject.",
@@ -58,84 +58,35 @@ const categoryHelp = {
   "Other": "Doesn't clearly fit any category above — use sparingly; a more specific category is almost always a better fit.",
 };
 
-let tags = [];
-
-
 // ============================================================
 // Core state
 // ============================================================
-let originalFile = null;   // untouched file as dropped/selected — crop always re-derives from this
-// Set true right before the deliberate location.reload() after a
-// successful upload, so the beforeunload warning (meant to protect
-// against an ACCIDENTAL navigation losing unsaved work) doesn't fire
-// on a reload the code itself triggered as part of a successful flow.
+let originalFile = null;   // untouched file as chosen: crop and EXIF always come from this
 let uploadCompleted = false;
-let workingFile = null;    // originalFile, or the cropped/rotated result currently active
+let workingFile = null;    // originalFile, or the cropped result currently active
 let selectedCategories = new Set();
 let selectedTags = new Set();
 
-// EXIF state — read once from the ORIGINAL file, survives crops.
-let exifCameraMake = '';
+// EXIF state: read once from the ORIGINAL file, survives crops
 let exifCameraModel = '';
 let exifLensModel = '';
 let exifDetectedAny = false;
+let exifData = null;       // full read: camera, lens, focal length, aperture, shutter, iso, taken_at, gps
 
-// Duplicate-check result for whatever is CURRENTLY uploaded to R2.
+// Prepared files (main + thumbnail), made in the background
+let prepared = null;       // { main:{blob,...}, thumb:{blob,...}, exif, watermarked, tier ... }
+let preparing = null;      // the running promise
+let prepareToken = 0;      // answers from an older photo are ignored
+let quotaReady = Promise.resolve();
+
 let duplicateCheckResult = null;
 
-// ---- Content-safety (NSFW pre-check) state ----
-// Runs EXACTLY ONCE per submission, at Submit time (buildAndUploadImage),
-// AFTER the duplicate-check gate has cleared — never at file-select
-// time. This keeps Sightengine spend to a strict minimum: a photo the
-// user merely selects/tries, or one abandoned after a duplicate
-// warning, never costs a real API call.
-//
-// GenSoki is intentionally NOT gated on this check anymore (per
-// product decision) — it's usable immediately on file-select,
-// independent of nsfwVerdict, since there's no early result to gate
-// it on. The only thing that can still disable GenSoki is a real,
-// confirmed verdict === 'blocked' — which can only exist AFTER a
-// Submit attempt has actually run the check once.
-//
-// Reset on a new file selection (processFile) or explicit removal
-// (removeFile) — NOT on crop (applyCrop): a crop reframes the same
-// photo without changing what's being checked for safety purposes.
-// In practice this rarely matters now, since the check only ever
-// runs once anyway (at Submit, on whatever workingFile is at that
-// moment), but the state is still cleared consistently for the same
-// "never let a stale result outlive the file it came from" reason.
-//
-// TWO SEPARATE GATES, deliberately not one flag — collapsing them
-// into a single "passed" boolean was the actual bug that let a
-// failed check look identical to a real pass:
-//
-//   nsfwUploadAllowed — FAIL OPEN. If Sightengine is unreachable, its
-//     free-tier quota is exhausted, or the check errors for any
-//     reason, this stays true and the photo can still be uploaded to
-//     R2 and land in the human moderation queue — same safety net a
-//     photo gets today regardless of this feature. A platform that
-//     stops accepting uploads the moment a third-party quota runs out
-//     is a worse outcome than "moderators see it like normal."
-//     Only a CONFIRMED block (surety >= threshold) sets this false.
-//
-//   nsfwAiAllowed — FAIL OPEN, same philosophy as nsfwUploadAllowed
-//     (per product decision — GenSoki must stay usable on Sightengine's
-//     free tier, including whenever it errors out or hits its quota).
-//     Starts true and is ONLY set false on an explicit, confirmed
-//     verdict === 'blocked' from the server (a real detected NSFW
-//     result). Every other outcome — still checking, network error,
-//     malformed response, check_failed, quota exhausted, an uncaught
-//     exception anywhere in the chain — leaves this true. GenSoki
-//     Yleinen/Poetro's generate button reads ONLY this flag, so the
-//     only image that can never reach Gemini/OpenAI via GenSoki is one
-//     Sightengine has ACTUALLY confirmed as NSFW — an unreachable or
-//     rate-limited safety check no longer blocks GenSoki the way it
-//     still (correctly) never blocks the actual upload path either.
+// ---- Content safety (Varo): runs once at Submit, on the thumbnail. Fails OPEN: only a confirmed block stops anything ----
 let nsfwCheckInProgress = false;
-let nsfwUploadAllowed = true;   // fail-open default — becomes false only on a confirmed block
-let nsfwAiAllowed = true;       // fail-open default — becomes false ONLY on a confirmed 'blocked' verdict
-let nsfwSuretyPercent = null;   // number 0-100, or null if the check itself failed (fail-open)
-let nsfwVerdict = null;         // 'passed' | 'blocked' | 'check_failed'
+let nsfwUploadAllowed = true;
+let nsfwAiAllowed = true;
+let nsfwSuretyPercent = null;
+let nsfwVerdict = null;
 
 // ---- GenSoki AI state ----
 let gensokiAiOriginalAltText = null;
@@ -143,70 +94,58 @@ let altTextSource = 'manual';
 let gensokiIsGenerating = false;
 let gensokiCaptionOptions = [];
 let gensokiLastResult = null;
+let gensokiAnalysis = null;      // mood, composition, ... saved with the photo and shown on its page
+let gensokiUsed = false;
 let captionWasAiSelected = false;
 
 const GENSOKI_SETTINGS_KEY = 'pzg_gensoki_settings';
 function loadGensokiSettings() {
-  try {
-    const raw = localStorage.getItem(GENSOKI_SETTINGS_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) { /* fall through to defaults */ }
+  try { const raw = localStorage.getItem(GENSOKI_SETTINGS_KEY); if (raw) return JSON.parse(raw); } catch (e) { /* defaults */ }
   return { altText: true, captions: true, tags: true, categories: true };
 }
 function saveGensokiSettings(settings) {
-  try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(settings)); }
-  catch (e) { console.warn('Could not save GenSoki settings:', e); }
+  try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { console.warn('Could not save GenSoki settings:', e); }
 }
 let gensokiSettings = loadGensokiSettings();
 
-// Selected location (from the location picker card)
 let selectedLocationId = null;
 let selectedLocationName = null;
 
-// Live token balance (from get_token_status.php)
+// Token numbers are kept only so the limit nudge can say "used X of Y"; nothing is drawn on the page.
 let PZ_TOKENS = { balance: 0, cycleLimit: 0, used: 0, loaded: false };
 
 // ---- Upload state (built and uploaded only at Submit time) ----
-let r2ImageUrl = null;
-let r2FileKey = null;
-let r2ExactHash = null;
-let r2Phash = null;
-let r2ImageWidth = null;
-let r2ImageHeight = null;
-let r2ImageFileSizeBytes = null;
+let r2ImageUrl = null, r2FileKey = null, r2ExactHash = null, r2Phash = null;
+let r2ImageWidth = null, r2ImageHeight = null, r2ImageFileSizeBytes = null;
+let r2ThumbUrl = null, r2ThumbWidth = null, r2ThumbHeight = null, r2ThumbSize = null;
 let isUploadingToR2 = false;
 let hasUploadedToR2 = false;
 
-function slugify(str) {
-  return str
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .substring(0, 50);
-}
-function pad3(n) { return String(Math.floor(Math.random() * 900) + 100); }
-function todayStamp() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}${m}${day}`;
-}
-function humanDate() {
-  const d = new Date();
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+function resetUploadState() {
+  r2ImageUrl = r2FileKey = r2ExactHash = r2Phash = null;
+  r2ImageWidth = r2ImageHeight = r2ImageFileSizeBytes = null;
+  r2ThumbUrl = r2ThumbWidth = r2ThumbHeight = r2ThumbSize = null;
+  hasUploadedToR2 = false;
 }
 
-function buildFileKey(title, firstCategory) {
+const MB = 1024 * 1024;
+function fmtKB(n) { return n >= MB ? (n / MB).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+
+function slugify(str) {
+  return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').substring(0, 50);
+}
+function pad3() { return String(Math.floor(Math.random() * 900) + 100); }
+function todayStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+function humanDate() { return new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }); }
+
+function buildFileKey(title, firstCategory, ext = 'webp') {
   const titleSlug = slugify(title) || 'untitled';
   const userSlug = slugify(PZ_USER.username) || 'photographer';
   const catSlug = slugify(firstCategory) || 'general';
-  const rand3 = pad3();
-  const date = todayStamp();
-  return `gallery-images/${titleSlug}_${userSlug}_${catSlug}_${date}_${rand3}.webp`;
+  return `gallery-images/${titleSlug}_${userSlug}_${catSlug}_${todayStamp()}_${pad3()}.${ext}`;
 }
 
 function buildAltText(title) {
@@ -216,217 +155,330 @@ function buildAltText(title) {
   parts.push('PhotoZoneGraphy');
   return parts.join(' — ').substring(0, 1000);
 }
-
 function updateAltPreview() {
   const title = document.getElementById('title').value.trim();
-  const preview = buildAltText(title || 'Your photo title');
-  document.getElementById('altAutoPreview').textContent = preview;
+  document.getElementById('altAutoPreview').textContent = buildAltText(title || 'Your photo title');
 }
 
 // ============================================================
-// Content-safety pre-check (GenSoki Varo) — hidden unless it blocks.
-// Now runs at SUBMIT time (called from buildAndUploadImage(), which
-// is called from upload()) rather than at file-select time — this
-// avoids spending a safety check on every photo a user merely tries
-// on before deciding to actually submit, and keeps the number of
-// network calls fired per file-select down to just EXIF reading.
+// DEVICE-SIDE PIPELINE: EXIF -> main (watermarked) -> thumbnail
+// ============================================================
+const PZPipeline = (function () {
+  const KB = 1024;
+  // ceiling = never exceeded, good = "close enough" (the search stops there), maxSide = longest side in px,
+  // qMax / qMin = quality range (above qMax costs bytes for no visible gain)
+  const TIERS = {
+    free: { ceiling: 1.95 * MB, good: 1.5 * MB, maxSide: 3840, qMax: 0.92, qMin: 0.55 },
+    pro:  { ceiling: 4.8 * MB,  good: 3.9 * MB, maxSide: 6000, qMax: 0.95, qMin: 0.60 }
+  };
+  const THUMB = { ceiling: 38 * KB, sides: [640, 576, 512, 448, 384, 320, 256, 192], qMax: 0.82, qMin: 0.45 };
+
+  const tick = () => new Promise(r => setTimeout(r, 16));
+  const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const toBlob = (canvas, type, q) => new Promise(res => canvas.toBlob(b => res(b), type, q));
+
+  let FORMAT = null;
+  async function detectFormat() {
+    if (FORMAT) return FORMAT;
+    const b = await toBlob(mkCanvas(2, 2), 'image/webp', 0.8);
+    FORMAT = (b && b.type === 'image/webp') ? { type: 'image/webp', ext: 'webp' } : { type: 'image/jpeg', ext: 'jpg' };
+    return FORMAT;
+  }
+
+  // Opens the photo with the right rotation; falls back to <img> on old browsers.
+  function viaImg(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); res({ src: img, w: img.naturalWidth, h: img.naturalHeight, close() {} }); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Image load failed')); };
+      img.src = url;
+    });
+  }
+  async function decode(file) {
+    if (!window.createImageBitmap) return viaImg(file);
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return { src: bmp, w: bmp.width, h: bmp.height, close() { try { bmp.close(); } catch (e) { /* ignore */ } } };
+    } catch (e) { return viaImg(file); }
+  }
+
+  // Shrinks in halving steps: much sharper than one big jump.
+  function scaleTo(src, sw, sh, tw, th) {
+    let cur = src, cw = sw, ch = sh;
+    while (cw / 2 >= tw && ch / 2 >= th) {
+      const nw = Math.round(cw / 2), nh = Math.round(ch / 2), c = mkCanvas(nw, nh), x = c.getContext('2d');
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(cur, 0, 0, nw, nh);
+      cur = c; cw = nw; ch = nh;
+    }
+    const out = mkCanvas(tw, th), ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, tw, th);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(cur, 0, 0, tw, th);
+    return out;
+  }
+
+  function drawWatermark(canvas, text) {
+    const ctx = canvas.getContext('2d');
+    const fs = Math.max(13, Math.round(Math.max(canvas.width, canvas.height) * 0.017));
+    const pad = Math.round(fs * 1.1);
+    ctx.save();
+    ctx.font = '600 ' + fs + 'px Outfit, system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = Math.round(fs * 0.35); ctx.shadowOffsetY = 1;
+    ctx.fillStyle = 'rgba(255,255,255,.84)';
+    ctx.fillText(String(text).slice(0, 80), canvas.width - pad, canvas.height - pad);
+    ctx.restore();
+  }
+
+  // ---- 1. EXIF ----
+  const num = v => { const n = Number(v); return isFinite(n) ? n : null; };
+  const shutterText = t => (!t || !isFinite(t)) ? '' : (t >= 1 ? (Math.round(t * 10) / 10) + 's' : '1/' + Math.round(1 / t));
+  const joinCam = (make, model) => {
+    make = String(make || '').trim(); model = String(model || '').trim();
+    return (make && model && model.toLowerCase().indexOf(make.toLowerCase()) === -1) ? make + ' ' + model : (model || make);
+  };
+
+  async function readExif(file) {
+    const out = { camera: '', lens: '', focal_length_mm: null, aperture: null, shutter: '', iso: null, taken_at: null, gps: null };
+    if (!file) return out;
+    let o = null;
+    try {
+      if (window.exifr && window.exifr.parse) o = await window.exifr.parse(file, { tiff: true, ifd0: true, exif: true, gps: true, xmp: false, icc: false, jfif: false, iptc: false });
+    } catch (e) { o = null; }
+    if (o) {
+      out.camera = joinCam(o.Make, o.Model);
+      out.lens = String(o.LensModel || o.Lens || '').trim();
+      out.focal_length_mm = num(o.FocalLength);
+      out.aperture = num(o.FNumber);
+      out.shutter = shutterText(num(o.ExposureTime));
+      out.iso = num(o.ISO || o.ISOSpeedRatings);
+      const d = o.DateTimeOriginal || o.CreateDate;
+      if (d) { const t = new Date(d); if (!isNaN(t.getTime())) out.taken_at = t.toISOString(); }
+      const lat = num(o.latitude), lng = num(o.longitude);
+      if (lat !== null && lng !== null && !(lat === 0 && lng === 0) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) out.gps = { lat, lng };
+    }
+    if (!out.camera && window.ExifReader) {   // second opinion for files exifr could not read
+      try {
+        const tags = await window.ExifReader.load(file, { expanded: true });
+        const e = tags.exif || {}, g = t => t && (t.description !== undefined ? t.description : t.value);
+        out.camera = joinCam(g(e.Make), g(e.Model));
+        out.lens = String(g(e.LensModel) || g(e.Lens) || '').trim();
+      } catch (e) { /* none */ }
+    }
+    return out;
+  }
+
+  // ---- 2. MAIN: highest quality that fits the ceiling; if even the lowest is too big, shrink a little and retry.
+  // Small or simple photos are never enlarged. ----
+  async function encodeMain(dec, tier, fmt, wmText) {
+    let scale = Math.min(1, tier.maxSide / Math.max(dec.w, dec.h));
+    let last = null;
+    for (let round = 0; round < 5; round++) {
+      const w = Math.max(1, Math.round(dec.w * scale)), h = Math.max(1, Math.round(dec.h * scale));
+      const canvas = scaleTo(dec.src, dec.w, dec.h, w, h);
+      if (wmText) drawWatermark(canvas, wmText);
+
+      const top = await toBlob(canvas, fmt.type, tier.qMax);
+      if (top.size <= tier.ceiling) return { blob: top, q: tier.qMax, w, h };
+      const bot = await toBlob(canvas, fmt.type, tier.qMin);
+      if (bot.size > tier.ceiling) {
+        last = { blob: bot, q: tier.qMin, w, h };
+        scale *= Math.max(0.5, Math.sqrt(tier.ceiling / bot.size) * 0.96);
+        await tick();
+        continue;
+      }
+      let lo = tier.qMin, hi = tier.qMax, fit = { blob: bot, q: tier.qMin, w, h };
+      for (let i = 0; i < 6; i++) {
+        const mid = (lo + hi) / 2, b = await toBlob(canvas, fmt.type, mid);
+        if (b.size <= tier.ceiling) { fit = { blob: b, q: mid, w, h }; lo = mid; if (b.size >= tier.good) break; }
+        else hi = mid;
+      }
+      return fit;
+    }
+    return last;
+  }
+
+  // ---- 3. THUMBNAIL (< 40 KB, no watermark) ----
+  async function encodeThumb(dec, fmt) {
+    let last = null;
+    for (const side of THUMB.sides) {
+      const sc = Math.min(1, side / Math.max(dec.w, dec.h));
+      const w = Math.max(1, Math.round(dec.w * sc)), h = Math.max(1, Math.round(dec.h * sc));
+      const canvas = scaleTo(dec.src, dec.w, dec.h, w, h);
+      const top = await toBlob(canvas, fmt.type, THUMB.qMax);
+      if (top.size <= THUMB.ceiling) return { blob: top, q: THUMB.qMax, w, h };
+      const bot = await toBlob(canvas, fmt.type, THUMB.qMin);
+      last = { blob: bot, q: THUMB.qMin, w, h };
+      if (bot.size > THUMB.ceiling) continue;
+      let lo = THUMB.qMin, hi = THUMB.qMax, fit = last;
+      for (let i = 0; i < 5; i++) {
+        const mid = (lo + hi) / 2, b = await toBlob(canvas, fmt.type, mid);
+        if (b.size <= THUMB.ceiling) { fit = { blob: b, q: mid, w, h }; lo = mid; } else hi = mid;
+      }
+      return fit;
+    }
+    return last;
+  }
+
+  const pack = (r, ext) => ({ blob: r.blob, size: r.blob.size, width: r.w, height: r.h, quality: Math.round(r.q * 100) / 100, ext });
+
+  // opts: { isPro, exif (already read), exifFile, watermarkText, onStage }
+  async function prepare(file, opts) {
+    opts = opts || {};
+    const stage = opts.onStage || (() => {});
+    const tierName = opts.isPro ? 'pro' : 'free';
+    const tier = Object.assign({}, TIERS[tierName]);
+    const fmt = await detectFormat();
+    let exif = opts.exif;
+    if (!exif) { stage('exif'); exif = await readExif(opts.exifFile || file); }
+    stage('decode'); await tick();
+    const dec = await decode(file);
+    try {
+      stage('main'); await tick();
+      const main = await encodeMain(dec, tier, fmt, opts.watermarkText || '');
+      stage('thumb'); await tick();
+      const thumb = await encodeThumb(dec, fmt);
+      return {
+        tier: tierName, format: fmt.ext, exif,
+        source: { bytes: file.size, width: dec.w, height: dec.h },
+        main: pack(main, fmt.ext), thumb: pack(thumb, fmt.ext), watermarked: !!opts.watermarkText
+      };
+    } finally { dec.close(); }
+  }
+  return { prepare, readExif, TIERS, THUMB };
+})();
+
+const PREP_LABELS = { exif: 'Reading photo details…', decode: 'Opening photo…', main: 'Optimizing your photo…', thumb: 'Creating thumbnail…' };
+
+function setCompressStatus(text, done) {
+  const el = document.getElementById('compressStatus'), t = document.getElementById('compressText');
+  if (!el || !t) return;
+  el.className = 'compress-status show' + (done ? ' done' : '');
+  t.textContent = text;
+}
+
+// Starts (or restarts) the background preparation for whatever workingFile is now.
+function startPrepare() {
+  const file = workingFile;
+  if (!file) return null;
+  const token = ++prepareToken;
+  prepared = null;
+  setCompressStatus('Preparing your photo…', false);
+  preparing = (async () => {
+    try { await quotaReady; } catch (e) { /* defaults */ }
+    const r = await PZPipeline.prepare(file, {
+      isPro: !!PZ_QUOTA.isUnlimited,
+      exif: exifData,
+      exifFile: originalFile,
+      watermarkText: '© ' + PZ_USER.fullName + ' · PhotoZone Graphy',
+      onStage: s => { if (token === prepareToken) setCompressStatus(PREP_LABELS[s] || 'Preparing…', false); }
+    });
+    if (token !== prepareToken) return null;           // the photo changed while this was running
+    prepared = r;
+    setCompressStatus('Ready · ' + fmtKB(r.main.size) + ' photo + ' + fmtKB(r.thumb.size) + ' thumbnail', true);
+    return r;
+  })().catch(err => {
+    console.warn('[PZ] prepare failed, using the fallback path:', err);
+    if (token === prepareToken) setCompressStatus('Photo ready', true);
+    return null;
+  });
+  return preparing;
+}
+
+// ============================================================
+// Content-safety (Varo): hidden unless it blocks. Runs at SUBMIT on the small thumbnail (cheap and fast).
 // ============================================================
 function setNsfwCheckStatus(msg, mode) {
-  // mode: 'checking' | 'passed' | null (hide both)
   const checkingEl = document.getElementById('nsfwCheckStatus');
   const textEl = document.getElementById('nsfwCheckText');
   const passedEl = document.getElementById('nsfwCheckPassedBlock');
   if (!checkingEl || !textEl || !passedEl) return;
-
-  if (mode === 'checking' && msg) {
-    checkingEl.style.display = 'flex';
-    passedEl.style.display = 'none';
-    textEl.textContent = msg;
-  } else if (mode === 'passed') {
-    checkingEl.style.display = 'none';
-    passedEl.style.display = 'flex';
-  } else {
-    checkingEl.style.display = 'none';
-    passedEl.style.display = 'none';
-  }
+  if (mode === 'checking' && msg) { checkingEl.style.display = 'flex'; passedEl.style.display = 'none'; textEl.textContent = msg; }
+  else if (mode === 'passed') { checkingEl.style.display = 'none'; passedEl.style.display = 'flex'; }
+  else { checkingEl.style.display = 'none'; passedEl.style.display = 'none'; }
 }
+function openNsfwBlockModal() { const m = document.getElementById('nsfwBlockModal'); if (m) { m.classList.add('show'); lockScroll(); } }
+function closeNsfwBlockModal() { const m = document.getElementById('nsfwBlockModal'); if (m) { m.classList.remove('show'); unlockScroll(); } }
 
-function openNsfwBlockModal() {
-  const modal = document.getElementById('nsfwBlockModal');
-  if (!modal) return;
-  modal.classList.add('show');
-  lockScroll();
-}
-function closeNsfwBlockModal() {
-  const modal = document.getElementById('nsfwBlockModal');
-  if (!modal) return;
-  modal.classList.remove('show');
-  unlockScroll();
-}
-
-/**
- * Runs at Submit time (called from buildAndUploadImage()). Sends a
- * small compressed preview of the image — not the full-resolution
- * original — to keep this cheap and fast; the check only needs enough
- * resolution to spot NSFW content, not full quality.
- *
- * Sets the two gates independently on every possible outcome — see
- * the top-of-file comment on nsfwUploadAllowed/nsfwAiAllowed for why
- * they're separate. This function only ever sets nsfwAiAllowed = false
- * in the one branch where the server explicitly confirmed
- * verdict === 'blocked' — every other outcome (pass, check_failed,
- * quota exhausted, network/parse error) leaves it true.
- */
 async function runContentSafetyCheck(file) {
   nsfwCheckInProgress = true;
-  nsfwUploadAllowed = true;   // fail-open default while we don't yet know
-  nsfwAiAllowed = true;       // fail-open default while we don't yet know
-  nsfwSuretyPercent = null;
-  nsfwVerdict = null;
+  nsfwUploadAllowed = true; nsfwAiAllowed = true; nsfwSuretyPercent = null; nsfwVerdict = null;
   setNsfwCheckStatus('Running safety check…', 'checking');
   updateGensokiAvailability();
-
   try {
-    // A small, fast compression purely for this check — independent
-    // of the main upload pipeline's target size/quality.
-    const checkBlob = await compressToWebP(file, 700 * 1024);
-
+    const checkBlob = (prepared && prepared.thumb.blob) || await compressToWebP(file, 700 * 1024);
     const fd = new FormData();
     fd.append('file', checkBlob, 'safety_check.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
-
     const res = await fetch('check_content_safety', { method: 'POST', body: fd });
-
-    // The endpoint can fail in a way that returns non-JSON (an HTML
-    // error page from an uncaught fatal, a proxy error page, etc.).
-    // Treated the same as any other check-couldn't-complete outcome —
-    // fail OPEN for both gates, since only a real confirmed block
-    // should ever restrict anything. Read as text first and parse
-    // explicitly so a parse failure is handled the same way as any
-    // other check failure.
     const rawText = await res.text();
     let data;
-    try {
-      data = JSON.parse(rawText);
-    } catch (parseErr) {
+    try { data = JSON.parse(rawText); }
+    catch (parseErr) {
       console.warn('[PZ] Content safety check returned non-JSON (failing open):', rawText.slice(0, 200));
-      nsfwUploadAllowed = true;
-      nsfwAiAllowed = true;
-      nsfwVerdict = 'check_failed';
-      setNsfwCheckStatus(null, null);
-      return;
+      nsfwVerdict = 'check_failed'; setNsfwCheckStatus(null, null); return;
     }
-
-    if (!data.success) {
-      // Endpoint itself reported an error (not just the AI call
-      // inside it) — fail open for both gates.
-      nsfwUploadAllowed = true;
-      nsfwAiAllowed = true;
-      nsfwSuretyPercent = null;
-      nsfwVerdict = 'check_failed';
-      setNsfwCheckStatus(null, null);
-      return;
-    }
-
+    if (!data.success) { nsfwVerdict = 'check_failed'; setNsfwCheckStatus(null, null); return; }
     nsfwSuretyPercent = data.surety_percent;
     nsfwVerdict = data.verdict;
-
     if (data.verdict === 'passed' && data.passed === true) {
-      nsfwUploadAllowed = true;
-      nsfwAiAllowed = true;
       setNsfwCheckStatus(null, 'passed');
     } else if (data.verdict === 'blocked') {
-      // The ONLY branch that restricts anything — a real, confirmed
-      // NSFW detection. Both gates close here.
-      nsfwUploadAllowed = false;
-      nsfwAiAllowed = false;
+      nsfwUploadAllowed = false; nsfwAiAllowed = false;
       setNsfwCheckStatus(null, null);
       openNsfwBlockModal();
     } else {
-      // data.verdict === 'check_failed', or any other unrecognized
-      // shape (including daily_limit_reached / quota_exhausted,
-      // which the backend reports the same way) — fail open for both
-      // gates, same as a network failure.
-      nsfwUploadAllowed = true;
-      nsfwAiAllowed = true;
       setNsfwCheckStatus(null, null);
     }
   } catch (err) {
     console.warn('[PZ] Content safety check failed (failing open):', err);
-    nsfwUploadAllowed = true;
-    nsfwAiAllowed = true;
-    nsfwSuretyPercent = null;
-    nsfwVerdict = 'check_failed';
-    setNsfwCheckStatus(null, null);
+    nsfwSuretyPercent = null; nsfwVerdict = 'check_failed'; setNsfwCheckStatus(null, null);
   } finally {
     nsfwCheckInProgress = false;
     updateGensokiAvailability();
   }
 }
-
 function resetNsfwCheckState() {
-  nsfwCheckInProgress = false;
-  nsfwUploadAllowed = true;
-  nsfwAiAllowed = true;
-  nsfwSuretyPercent = null;
-  nsfwVerdict = null;
+  nsfwCheckInProgress = false; nsfwUploadAllowed = true; nsfwAiAllowed = true; nsfwSuretyPercent = null; nsfwVerdict = null;
   setNsfwCheckStatus(null, null);
   closeNsfwBlockModal();
   updateGensokiAvailability();
 }
 
 // ============================================================
-// "Which category?" helper modal — hardcoded descriptions, no AI.
+// "Which category?" helper modal
 // ============================================================
 function renderCategoryHelpList(query = '') {
   const box = document.getElementById('categoryHelpList');
   if (!box) return;
   const q = query.trim().toLowerCase();
-  const items = categories.filter(c =>
-    !q || c.toLowerCase().includes(q) || (categoryHelp[c] || '').toLowerCase().includes(q)
-  );
-  if (!items.length) {
-    box.innerHTML = '<div class="no-results">No matches found</div>';
-    return;
-  }
+  const items = categories.filter(c => !q || c.toLowerCase().includes(q) || (categoryHelp[c] || '').toLowerCase().includes(q));
+  if (!items.length) { box.innerHTML = '<div class="no-results">No matches found</div>'; return; }
   box.innerHTML = items.map(c => `
     <div class="category-help-item">
       <div class="category-help-name">${escapeHtml(c)}</div>
       <div class="category-help-desc">${escapeHtml(categoryHelp[c] || '')}</div>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
-
 async function openCategoryHelpModal() {
   const modal = document.getElementById('categoryHelpModal');
   if (!modal) return;
   const search = document.getElementById('categoryHelpSearch');
   if (search) search.value = '';
-  // Guard against opening before the DB-backed category list has
-  // loaded — awaiting the shared promise here means this is correct
-  // whether the fetch finished a while ago or is still in flight.
   await tagsAndCategoriesLoaded;
   renderCategoryHelpList('');
   modal.classList.add('show');
   lockScroll();
 }
-function closeCategoryHelpModal() {
-  const modal = document.getElementById('categoryHelpModal');
-  if (!modal) return;
-  modal.classList.remove('show');
-  unlockScroll();
-}
+function closeCategoryHelpModal() { const m = document.getElementById('categoryHelpModal'); if (m) { m.classList.remove('show'); unlockScroll(); } }
 document.addEventListener('DOMContentLoaded', function () {
   const search = document.getElementById('categoryHelpSearch');
-  if (search) {
-    search.addEventListener('input', debounce(function () {
-      renderCategoryHelpList(this.value);
-    }, 80));
-  }
+  if (search) search.addEventListener('input', debounce(function () { renderCategoryHelpList(this.value); }, 80));
 });
 
 // ============================================================
-// GenSoki AI generation
+// GenSoki AI generation (reads the small thumbnail, never the full photo)
 // ============================================================
 function setGensokiStatus(msg, type) {
   const el = document.getElementById('gensokiStatus');
@@ -436,117 +488,64 @@ function setGensokiStatus(msg, type) {
   el.className = 'gensoki-status' + (type ? ' ' + type : '');
   el.textContent = msg;
 }
-
 function updateAltTextWordCount() {
   const el = document.getElementById('jennieWordCount');
   if (!el) return;
   const text = document.getElementById('altText').value.trim();
-  if (!text) { el.textContent = ''; return; }
-  const words = text.split(/\s+/).filter(Boolean).length;
-  el.textContent = words + ' words';
+  el.textContent = text ? text.split(/\s+/).filter(Boolean).length + ' words' : '';
 }
-
 function getSelectedGensokiModel() {
   const checked = document.querySelector('input[name="gensokiModel"]:checked');
   return checked ? checked.value : 'gensoki_yleinen';
 }
-
 function updateGensokiToggleAvailability() {
   const isPoetro = getSelectedGensokiModel() === 'gensoki_poetro';
-  const tagsToggle = document.getElementById('gsToggleTags');
-  const categoriesToggle = document.getElementById('gsToggleCategories');
-  [tagsToggle, categoriesToggle].forEach(el => {
+  ['gsToggleTags', 'gsToggleCategories'].forEach(id => {
+    const el = document.getElementById(id);
     if (!el) return;
     el.disabled = isPoetro;
     const row = el.closest('.gensoki-toggle-row');
     if (row) row.classList.toggle('gensoki-toggle-disabled', isPoetro);
   });
 }
-
-document.querySelectorAll('input[name="gensokiModel"]').forEach(radio => {
-  radio.addEventListener('change', updateGensokiToggleAvailability);
-});
-
+document.querySelectorAll('input[name="gensokiModel"]').forEach(radio => radio.addEventListener('change', updateGensokiToggleAvailability));
 function toggleGensokiSettings() {
   const panel = document.getElementById('gensokiSettingsPanel');
-  if (!panel) return;
-  panel.style.display = panel.style.display !== 'none' ? 'none' : 'block';
+  if (panel) panel.style.display = panel.style.display !== 'none' ? 'none' : 'block';
 }
-
 function initGensokiSettingsUI() {
   const map = { AltText: 'altText', Captions: 'captions', Tags: 'tags', Categories: 'categories' };
   Object.keys(map).forEach(domKey => {
     const el = document.getElementById('gsToggle' + domKey);
     if (!el) return;
     el.checked = gensokiSettings[map[domKey]];
-    el.addEventListener('change', function () {
-      gensokiSettings[map[domKey]] = this.checked;
-      saveGensokiSettings(gensokiSettings);
-    });
+    el.addEventListener('change', function () { gensokiSettings[map[domKey]] = this.checked; saveGensokiSettings(gensokiSettings); });
   });
 }
-
-/**
- * Disables the GenSoki generate button ONLY when nsfwAiAllowed is
- * explicitly false — which, per the fail-open policy above, only
- * happens after a real, confirmed verdict === 'blocked' comes back
- * from Sightengine. Every other state (no check has run yet, a check
- * is still in progress, a check failed/errored/hit quota) leaves
- * nsfwAiAllowed true, so the button stays usable — GenSoki is meant
- * to help fill out the form while the user is still working, and
- * gating it on an in-flight or unreliable third-party check would
- * defeat that. The one real security property this preserves: an
- * image Sightengine has ACTIVELY confirmed as NSFW can still never
- * reach Gemini/OpenAI via this button, even though nothing else
- * blocks it anymore.
- */
+// Disabled ONLY after a confirmed block (fail-open everywhere else).
 function updateGensokiAvailability() {
   const btn = document.getElementById('gensokiGenerateBtn');
   if (!btn) return;
-
   const shouldDisable = !!workingFile && nsfwVerdict === 'blocked';
   btn.disabled = shouldDisable || gensokiIsGenerating;
   btn.classList.toggle('gensoki-locked', shouldDisable);
-
   const label = document.getElementById('gensokiBtnLabel');
-  if (label && !gensokiIsGenerating) {
-    label.textContent = shouldDisable ? 'AI unavailable for this photo' : 'Generate with GenSoki';
-  }
+  if (label && !gensokiIsGenerating) label.textContent = shouldDisable ? 'AI unavailable for this photo' : 'Generate with GenSoki';
 }
 
 async function generateGensokiContent() {
   if (gensokiIsGenerating) return;
-  if (!workingFile) {
-    toast('error', 'No photo yet', 'Select a photo before generating with GenSoki');
-    return;
-  }
+  if (!workingFile) { toast('error', 'No photo yet', 'Select a photo before generating with GenSoki'); return; }
+  if (nsfwVerdict === 'blocked') { toast('error', 'AI unavailable', 'This photo was flagged by our safety check and AI tools are unavailable for it.'); return; }
 
-  // Hard guard, independent of the button's disabled state — a
-  // disabled button can still theoretically be triggered
-  // programmatically, and this function is the actual last line of
-  // defense before an image would be sent to Gemini/OpenAI/etc. This
-  // is the ONLY condition that refuses: a real, confirmed
-  // verdict === 'blocked' from Sightengine. Every other state (not
-  // yet checked, still checking, check failed/errored/hit quota) is
-  // allowed through, per the fail-open policy.
-  if (nsfwVerdict === 'blocked') {
-    toast('error', 'AI unavailable', 'This photo was flagged by our safety check and AI tools are unavailable for it.');
-    return;
-  }
-
-  const selectedModelForRequest = getSelectedGensokiModel();
-  const isPoetroRequest = selectedModelForRequest === 'gensoki_poetro';
-
-  const requestedComponents = [];
-  if (gensokiSettings.altText) requestedComponents.push('alt_text');
-  if (gensokiSettings.captions) requestedComponents.push('captions');
-  if (gensokiSettings.tags && !isPoetroRequest) requestedComponents.push('tags');
-  if (gensokiSettings.categories && !isPoetroRequest) requestedComponents.push('categories');
-
-  if (requestedComponents.length === 0) {
-    setGensokiStatus('Nothing is toggled on in AI Settings — enable at least one option.', 'error');
-    return;
-  }
+  const model = getSelectedGensokiModel();
+  const isPoetro = model === 'gensoki_poetro';
+  const requested = [];
+  if (gensokiSettings.altText) requested.push('alt_text');
+  if (gensokiSettings.captions) requested.push('captions');
+  if (gensokiSettings.tags && !isPoetro) requested.push('tags');
+  if (gensokiSettings.categories && !isPoetro) requested.push('categories');
+  if (!requested.length) { setGensokiStatus('Nothing is toggled on in AI Settings — enable at least one option.', 'error'); return; }
 
   const btn = document.getElementById('gensokiGenerateBtn');
   const label = document.getElementById('gensokiBtnLabel');
@@ -558,22 +557,24 @@ async function generateGensokiContent() {
   setGensokiStatus('GenSoki is analyzing your photo…', null);
 
   try {
-    const blob = await compressToWebP(workingFile, 1 * 1024 * 1024);
+    // the thumbnail (under 40 KB) is made in the background; wait for it if it is still running
+    const p = await (preparing || startPrepare());
+    const blob = p ? p.thumb.blob : await compressToWebP(workingFile, 200 * 1024);
 
     const manualCamEl = document.getElementById('manualCamera');
     const manualLensEl = document.getElementById('manualLens');
-    const cameraForPrompt = (exifDetectedAny && exifCameraModel) ? exifCameraModel : (manualCamEl ? manualCamEl.value.trim() : '');
-    const lensForPrompt = (exifDetectedAny && exifLensModel) ? exifLensModel : (manualLensEl ? manualLensEl.value.trim() : '');
+    const camera = (exifDetectedAny && exifCameraModel) ? exifCameraModel : (manualCamEl ? manualCamEl.value.trim() : '');
+    const lens = (exifDetectedAny && exifLensModel) ? exifLensModel : (manualLensEl ? manualLensEl.value.trim() : '');
 
     const fd = new FormData();
     fd.append('file', blob, 'analyze.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
-    fd.append('components', requestedComponents.join(','));
-    fd.append('model_key', selectedModelForRequest);
-    if (cameraForPrompt) fd.append('camera_model', cameraForPrompt);
-    if (lensForPrompt) fd.append('lens_model', lensForPrompt);
+    fd.append('components', requested.join(','));
+    fd.append('model_key', model);
+    if (camera) fd.append('camera_model', camera);
+    if (lens) fd.append('lens_model', lens);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
-    if (!isPoetroRequest) {
+    if (!isPoetro) {
       fd.append('available_categories', JSON.stringify(categories));
       fd.append('available_tags', JSON.stringify(tags));
     }
@@ -582,8 +583,12 @@ async function generateGensokiContent() {
     const data = await res.json();
 
     if (!data.success) {
-      if (data.error === 'INSUFFICIENT_TOKENS') {
-        setGensokiStatus(`Not enough tokens left (need ~${data.needed}, you have ${data.balance}). Tokens refill on your monthly cycle.`, 'error');
+      if (data.error === 'INSUFFICIENT_TOKENS' || data.code === 'LIMIT_REACHED') {
+        setGensokiStatus('You are out of AI tokens for now.', 'error');
+        if (window.PZGLimitNudge) {
+          const extra = PZ_TOKENS.loaded ? { used: PZ_TOKENS.used, limit: PZ_TOKENS.cycleLimit } : {};
+          window.PZGLimitNudge.handle(Object.assign({ code: 'LIMIT_REACHED', feature: 'ai_tokens' }, data, extra));
+        }
       } else {
         const msg = data.error || 'Could not generate right now.';
         setGensokiStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
@@ -593,10 +598,10 @@ async function generateGensokiContent() {
     }
 
     gensokiLastResult = data.result;
+    gensokiUsed = true;
     applyGensokiResult(data.result);
     refreshTokenBalance();
-
-    setGensokiStatus(`Generated! ${data.tokens_charged} tokens used.`, 'success');
+    setGensokiStatus('Done! Your photo details are filled in.', 'success');
   } catch (err) {
     console.error('[GenSoki] error:', err);
     setGensokiStatus('Could not reach GenSoki — please try again.', 'error');
@@ -609,34 +614,29 @@ async function generateGensokiContent() {
 }
 
 function applyGensokiResult(result) {
+  if (result.analysis) gensokiAnalysis = result.analysis;
+
   if (result.alt_text) {
     gensokiAiOriginalAltText = result.alt_text;
     altTextSource = 'ai_generated';
-    const altTextArea = document.getElementById('altText');
-    altTextArea.value = result.alt_text;
-    altTextArea.readOnly = true;
-    altTextArea.dispatchEvent(new Event('input'));
+    const area = document.getElementById('altText');
+    area.value = result.alt_text;
+    area.readOnly = true;
+    area.dispatchEvent(new Event('input'));
     const editRow = document.getElementById('jennieEditRow');
     if (editRow) editRow.style.display = 'flex';
   }
-
-  if (result.captions && result.captions.length) {
-    gensokiCaptionOptions = result.captions;
-    renderCaptionPicker(result.captions);
-  }
-
+  if (result.captions && result.captions.length) { gensokiCaptionOptions = result.captions; renderCaptionPicker(result.captions); }
   if (result.tags && result.tags.length) {
-    result.tags.forEach(t => { if (!selectedTags.has(t)) selectedTags.add(t); });
+    result.tags.forEach(t => selectedTags.add(t));
     renderTags(document.getElementById('tagSearch').value);
     renderChips('tagChips', selectedTags, toggleTag);
   }
-
   if (result.categories && result.categories.length) {
-    result.categories.forEach(c => { if (!selectedCategories.has(c)) selectedCategories.add(c); });
+    result.categories.forEach(c => selectedCategories.add(c));
     renderCats(document.getElementById('catSearch').value);
     renderChips('catChips', selectedCategories, toggleCat);
   }
-
   updateSteps(); updateSummary(); scheduleDraftSave();
 }
 
@@ -645,70 +645,39 @@ function renderCaptionPicker(captions) {
   const optionsEl = document.getElementById('gensokiCaptionOptions');
   if (!wrap || !optionsEl) return;
   wrap.style.display = 'block';
-  optionsEl.innerHTML = captions.map((c, i) =>
-    `<div class="gensoki-caption-card" data-idx="${i}" onclick="selectCaption(${i})">${escapeHtml(c)}</div>`
-  ).join('');
+  optionsEl.innerHTML = captions.map((c, i) => `<div class="gensoki-caption-card" data-idx="${i}" onclick="selectCaption(${i})">${escapeHtml(c)}</div>`).join('');
 }
-
 function selectCaption(idx) {
   const caption = gensokiCaptionOptions[idx];
   if (caption === undefined) return;
-
   const titleEl = document.getElementById('title');
   titleEl.value = caption;
   titleEl.dispatchEvent(new Event('input'));
   captionWasAiSelected = true;
-
-  document.querySelectorAll('.gensoki-caption-card').forEach((el, i) => {
-    el.classList.toggle('selected', i === idx);
-  });
-
+  document.querySelectorAll('.gensoki-caption-card').forEach((el, i) => el.classList.toggle('selected', i === idx));
   toast('success', 'Caption applied', 'You can still edit the title manually if you\u2019d like.');
 }
-
 function onAltTextEditToggle() {
   const checked = document.getElementById('jennieEditToggle').checked;
-  const altTextArea = document.getElementById('altText');
-  altTextArea.readOnly = !checked;
-
-  if (checked) {
-    altTextArea.focus();
-    if (gensokiAiOriginalAltText !== null) {
-      altTextSource = 'ai_edited';
-    }
-  } else {
-    if (gensokiAiOriginalAltText !== null && altTextArea.value === gensokiAiOriginalAltText) {
-      altTextSource = 'ai_generated';
-    }
-  }
+  const area = document.getElementById('altText');
+  area.readOnly = !checked;
+  if (checked) { area.focus(); if (gensokiAiOriginalAltText !== null) altTextSource = 'ai_edited'; }
+  else if (gensokiAiOriginalAltText !== null && area.value === gensokiAiOriginalAltText) altTextSource = 'ai_generated';
 }
-
 function resetGensokiState() {
-  gensokiAiOriginalAltText = null;
-  altTextSource = 'manual';
-  gensokiCaptionOptions = [];
-  gensokiLastResult = null;
-  captionWasAiSelected = false;
-
-  const altTextArea = document.getElementById('altText');
-  if (altTextArea) {
-    altTextArea.value = '';
-    altTextArea.readOnly = false;
-    altTextArea.dispatchEvent(new Event('input'));
-  }
-
+  gensokiAiOriginalAltText = null; altTextSource = 'manual'; gensokiCaptionOptions = [];
+  gensokiLastResult = null; gensokiAnalysis = null; gensokiUsed = false; captionWasAiSelected = false;
+  const area = document.getElementById('altText');
+  if (area) { area.value = ''; area.readOnly = false; area.dispatchEvent(new Event('input')); }
   const editRow = document.getElementById('jennieEditRow');
   if (editRow) editRow.style.display = 'none';
   const editToggle = document.getElementById('jennieEditToggle');
   if (editToggle) editToggle.checked = false;
-
-  const captionPicker = document.getElementById('gensokiCaptionPicker');
-  if (captionPicker) captionPicker.style.display = 'none';
-  const captionOptionsEl = document.getElementById('gensokiCaptionOptions');
-  if (captionOptionsEl) captionOptionsEl.innerHTML = '';
-
+  const picker = document.getElementById('gensokiCaptionPicker');
+  if (picker) picker.style.display = 'none';
+  const opts = document.getElementById('gensokiCaptionOptions');
+  if (opts) opts.innerHTML = '';
   setGensokiStatus(null);
-
   const btn = document.getElementById('gensokiGenerateBtn');
   const label = document.getElementById('gensokiBtnLabel');
   if (btn) { btn.disabled = false; btn.classList.remove('loading'); }
@@ -719,81 +688,56 @@ function resetGensokiState() {
 // Location picker
 // ============================================================
 let locationSearchDebounce = null;
-
 function initLocationPicker() {
   const input = document.getElementById('locationSearch');
   if (!input) return;
-
   input.addEventListener('input', function () {
     clearTimeout(locationSearchDebounce);
     const q = this.value.trim();
-    if (q.length < 3) {
-      document.getElementById('locationResults').innerHTML = '';
-      return;
-    }
+    if (q.length < 3) { document.getElementById('locationResults').innerHTML = ''; return; }
     locationSearchDebounce = setTimeout(() => searchLocations(q), 300);
   });
-
   loadRecentLocations();
 }
-
 async function searchLocations(query) {
   const resultsEl = document.getElementById('locationResults');
   if (!resultsEl) return;
   resultsEl.innerHTML = '<div class="location-loading">Searching…</div>';
-
   try {
     const res = await fetch('search_location?q=' + encodeURIComponent(query));
     const data = await res.json();
-    if (!data.success || !data.results.length) {
-      resultsEl.innerHTML = '<div class="no-results">No matches found</div>';
-      return;
-    }
+    if (!data.success || !data.results.length) { resultsEl.innerHTML = '<div class="no-results">No matches found</div>'; return; }
     resultsEl.innerHTML = data.results.map(r =>
-      `<div class="location-result" onclick='selectLocation(${JSON.stringify(r).replace(/'/g, "&apos;")})'>` +
-      `<span class="location-pin">📍</span> ${escapeHtml(r.display_name)}</div>`
-    ).join('');
-  } catch (e) {
-    resultsEl.innerHTML = '<div class="no-results">Search failed — please try again</div>';
-  }
+      `<div class="location-result" onclick='selectLocation(${JSON.stringify(r).replace(/'/g, "&apos;")})'><span class="location-pin">📍</span> ${escapeHtml(r.display_name)}</div>`).join('');
+  } catch (e) { resultsEl.innerHTML = '<div class="no-results">Search failed — please try again</div>'; }
 }
-
 async function loadRecentLocations() {
   const wrap = document.getElementById('locationRecentWrap');
   const list = document.getElementById('locationRecentList');
   if (!wrap || !list) return;
-
   try {
     const res = await fetch('recent_locations?action=list');
     const data = await res.json();
     if (!data.success || !data.results.length) return;
-
     wrap.style.display = 'block';
-    list.innerHTML = data.results.map(r =>
-      `<div class="location-recent-chip" onclick='selectLocation(${JSON.stringify(r).replace(/'/g, "&apos;")})'>${escapeHtml(r.display_name)}</div>`
-    ).join('');
-  } catch (e) { /* non-critical, fail silent */ }
+    list.innerHTML = data.results.map(r => `<div class="location-recent-chip" onclick='selectLocation(${JSON.stringify(r).replace(/'/g, "&apos;")})'>${escapeHtml(r.display_name)}</div>`).join('');
+  } catch (e) { /* non-critical */ }
 }
-
 function selectLocation(loc) {
   selectedLocationId = loc.id;
   selectedLocationName = loc.display_name;
-
   document.getElementById('selectedLocationId').value = loc.id;
   document.getElementById('locationSelectedText').textContent = loc.display_name;
   document.getElementById('locationSelected').style.display = 'flex';
   document.getElementById('locationPickerBody').style.display = 'none';
-
   const fd = new FormData();
   fd.append('action', 'record');
   fd.append('location_id', loc.id);
   fd.append('csrf_token', document.getElementById('csrf_token').value);
   fetch('recent_locations', { method: 'POST', body: fd }).catch(() => {});
 }
-
 function clearSelectedLocation() {
-  selectedLocationId = null;
-  selectedLocationName = null;
+  selectedLocationId = null; selectedLocationName = null;
   document.getElementById('selectedLocationId').value = '';
   document.getElementById('locationSelected').style.display = 'none';
   document.getElementById('locationPickerBody').style.display = 'block';
@@ -802,37 +746,18 @@ function clearSelectedLocation() {
 }
 
 // ============================================================
-// Token balance bar
+// Tokens + quota: fetched quietly (they decide the size tier and feed the limit nudge), never drawn on the page
 // ============================================================
 async function refreshTokenBalance() {
   try {
     const res = await fetch('get_token_status');
     const data = await res.json();
-    if (data.success) {
-      PZ_TOKENS = { balance: data.balance, cycleLimit: data.cycle_limit, used: data.used, loaded: true };
-      renderTokenBalanceBar();
-    }
-  } catch (e) {
-    console.warn('Could not load token status:', e);
-  }
+    if (data.success) PZ_TOKENS = { balance: data.balance, cycleLimit: data.cycle_limit, used: data.used, loaded: true };
+  } catch (e) { /* not critical */ }
 }
 
-function renderTokenBalanceBar() {
-  const el = document.getElementById('tokenBalanceBar');
-  if (!el || !PZ_TOKENS.loaded) return;
-  const pct = PZ_TOKENS.cycleLimit > 0 ? Math.min(100, Math.round((PZ_TOKENS.used / PZ_TOKENS.cycleLimit) * 100)) : 0;
-  el.innerHTML =
-    '<div class="quota-label"><span>' + PZ_TOKENS.used.toLocaleString() + ' / ' + PZ_TOKENS.cycleLimit.toLocaleString() + ' AI tokens used this cycle</span>' +
-    '<span>' + PZ_TOKENS.balance.toLocaleString() + ' left</span></div>' +
-    '<div class="quota-track"><div class="quota-fill' + (pct >= 100 ? ' full' : '') + '" style="width:' + pct + '%"></div></div>';
-}
-
-const MAX_DIMENSION = 4000;
-
-// ============================================================
-// Quota — daily AND weekly, unlimited tier = Verified OR Pro
-// ============================================================
-let PZ_QUOTA = { isUnlimited: false, dailyLimit: 10, weeklyLimit: 26, usedToday: 0, usedThisWeek: 0, compressTargetBytes: 1 * 1024 * 1024 };
+const MAX_DIMENSION = 4000;   // only for the old fallback compressor below
+let PZ_QUOTA = { isUnlimited: false, dailyLimit: 10, weeklyLimit: 26, usedToday: 0, usedThisWeek: 0, compressTargetBytes: 1 * MB };
 
 async function fetchQuota() {
   try {
@@ -841,55 +766,18 @@ async function fetchQuota() {
     if (data.success) {
       PZ_QUOTA = {
         isUnlimited: !!data.is_pro,
-        dailyLimit: data.daily_limit,
-        weeklyLimit: data.weekly_limit,
-        usedToday: data.used_today,
-        usedThisWeek: data.used_this_week,
+        dailyLimit: data.daily_limit, weeklyLimit: data.weekly_limit,
+        usedToday: data.used_today, usedThisWeek: data.used_this_week,
         compressTargetBytes: data.compress_target_bytes,
       };
     }
-  } catch (e) {
-    console.warn('Could not load quota info:', e);
-  }
-  renderQuotaBar();
+  } catch (e) { console.warn('Could not load quota info:', e); }
   refreshTokenBalance();
 }
 
-function renderQuotaBar() {
-  const el = document.getElementById('quotaBar');
-  if (!el) return;
-  if (PZ_QUOTA.isUnlimited) {
-    el.innerHTML = `<div class="quota-label"><span>Verified / Pro</span><span>Unlimited uploads — daily &amp; weekly</span></div>`;
-    return;
-  }
-  const usedD = PZ_QUOTA.usedToday, limitD = PZ_QUOTA.dailyLimit;
-  const usedW = PZ_QUOTA.usedThisWeek, limitW = PZ_QUOTA.weeklyLimit;
-  const pctD = Math.min(100, Math.round((usedD / limitD) * 100));
-  const pctW = Math.min(100, Math.round((usedW / limitW) * 100));
-  const atLimit = usedD >= limitD || usedW >= limitW;
-  el.innerHTML = `
-        <div class="quota-row">
-            <div class="quota-block">
-                <div class="quota-label"><span>${usedD} / ${limitD} today</span><span>${Math.max(0, limitD - usedD)} left</span></div>
-                <div class="quota-track"><div class="quota-fill${usedD >= limitD ? ' full' : ''}" style="width:${pctD}%"></div></div>
-            </div>
-            <div class="quota-block">
-                <div class="quota-label"><span>${usedW} / ${limitW} this week</span><span>${Math.max(0, limitW - usedW)} left</span></div>
-                <div class="quota-track"><div class="quota-fill${usedW >= limitW ? ' full' : ''}" style="width:${pctW}%"></div></div>
-            </div>
-        </div>
-        <button type="button" class="quota-upgrade-link" onclick="openPaywallModal()">${atLimit ? 'Upgrade for unlimited uploads →' : 'Want higher limits? Go Pro →'}</button>
-    `;
-}
-
 // ============================================================
-// Compression
+// Old single-pass compressor: only the FALLBACK if the pipeline above cannot run on a device
 // ============================================================
-// dimensionsOut (optional): if the caller passes a plain object here,
-// compressToWebP populates it with { width, height } of the FINAL
-// compressed image (post-resize, matching exactly what gets uploaded)
-// before resolving. Existing call sites that don't pass this are
-// completely unaffected — the resolved value is still just the blob.
 function compressToWebP(file, targetBytes, dimensionsOut) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -899,112 +787,32 @@ function compressToWebP(file, targetBytes, dimensionsOut) {
       let { naturalWidth: w, naturalHeight: h } = img;
       if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
         const ratio = Math.min(MAX_DIMENSION / w, MAX_DIMENSION / h);
-        w = Math.round(w * ratio);
-        h = Math.round(h * ratio);
+        w = Math.round(w * ratio); h = Math.round(h * ratio);
       }
-      if (dimensionsOut && typeof dimensionsOut === 'object') {
-        dimensionsOut.width = w;
-        dimensionsOut.height = h;
-      }
+      if (dimensionsOut && typeof dimensionsOut === 'object') { dimensionsOut.width = w; dimensionsOut.height = h; }
       const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
-
       try {
         let quality = 0.92;
-        const minQ = 0.5;
         let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
         let guard = 0;
-        while (blob && blob.size > targetBytes && guard++ < 14 && quality > minQ) {
-          quality = Math.max(minQ, quality - 0.08);
+        while (blob && blob.size > targetBytes && guard++ < 14 && quality > 0.5) {
+          quality = Math.max(0.5, quality - 0.08);
           blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
         }
         if (!blob) { reject(new Error('Image processing failed')); return; }
         resolve(blob);
-      } catch (err) {
-        reject(err);
-      }
+      } catch (err) { reject(err); }
     };
     img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
     img.src = objectUrl;
   });
 }
 
-function stripExifViaCanvas(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      canvas.toBlob(blob => {
-        if (!blob) { reject(new Error('EXIF strip failed')); return; }
-        resolve(blob);
-      }, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.98);
-    };
-    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Image load failed')); };
-    img.src = objectUrl;
-  });
-}
-
-// ============ EXIF detection ============
-
-function normalizeCameraLens(make, model, lens) {
-  make = (make || '').toString().trim();
-  model = (model || '').toString().trim();
-  lens = (lens || '').toString().trim();
-  let cameraFull = model;
-  if (make && model && !model.toLowerCase().includes(make.toLowerCase())) {
-    cameraFull = `${make} ${model}`;
-  } else if (make && !model) {
-    cameraFull = make;
-  }
-  return { cameraFull: cameraFull.trim(), lens };
-}
-
-async function tryExifReader(file) {
-  try {
-    if (typeof ExifReader === 'undefined') return null;
-    const tags = await ExifReader.load(file, { expanded: true });
-    const exif = tags.exif || tags;
-    const get = (t) => t && (t.description ?? t.value);
-    const make = get(exif.Make);
-    const model = get(exif.Model);
-    const lens = get(exif.LensModel) || get(exif.Lens) || get(exif.LensInfo) || get(exif['Lens Model']);
-    if (!make && !model && !lens) return null;
-    return normalizeCameraLens(make, model, lens);
-  } catch (err) {
-    console.warn('[EXIF] ExifReader failed, trying next tool:', err);
-    return null;
-  }
-}
-
-async function tryExifr(file) {
-  try {
-    if (typeof exifr === 'undefined') return null;
-    const output = await exifr.parse(file, {
-      tiff: true, ifd0: true, exif: true, gps: false, xmp: false, icc: false, jfif: false, iptc: false
-    });
-    if (!output) return null;
-    const make = output.Make;
-    const model = output.Model;
-    const lens = output.LensModel || output.LensInfo || output.Lens;
-    if (!make && !model && !lens) return null;
-    return normalizeCameraLens(make, model, lens);
-  } catch (err) {
-    console.warn('[EXIF] exifr failed, trying next tool:', err);
-    return null;
-  }
-}
-
+// ============ EXIF detection for the "Camera & Lens" card ============
 function fileToBinaryString(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1013,25 +821,19 @@ function fileToBinaryString(file) {
     reader.readAsBinaryString(file);
   });
 }
-
 async function tryPiexifjs(file) {
   try {
     if (typeof piexif === 'undefined') return null;
     if (!/jpe?g$/i.test(file.name) && file.type !== 'image/jpeg') return null;
-    const binaryStr = await fileToBinaryString(file);
-    const exifObj = piexif.load(binaryStr);
+    const exifObj = piexif.load(await fileToBinaryString(file));
     if (!exifObj) return null;
-    const zeroth = exifObj['0th'] || {};
-    const exif = exifObj['Exif'] || {};
-    const make = zeroth[piexif.ImageIFD.Make];
-    const model = zeroth[piexif.ImageIFD.Model];
-    const lens = exif[piexif.ExifIFD.LensModel];
+    const zeroth = exifObj['0th'] || {}, exif = exifObj['Exif'] || {};
+    const make = String(zeroth[piexif.ImageIFD.Make] || '').trim(), model = String(zeroth[piexif.ImageIFD.Model] || '').trim();
+    const lens = String(exif[piexif.ExifIFD.LensModel] || '').trim();
     if (!make && !model && !lens) return null;
-    return normalizeCameraLens(make, model, lens);
-  } catch (err) {
-    console.warn('[EXIF] piexifjs failed, no more tools to try:', err);
-    return null;
-  }
+    const camera = (make && model && !model.toLowerCase().includes(make.toLowerCase())) ? make + ' ' + model : (model || make);
+    return { camera, lens };
+  } catch (err) { console.warn('[EXIF] piexifjs failed:', err); return null; }
 }
 
 async function readExifData(file) {
@@ -1039,24 +841,21 @@ async function readExifData(file) {
   const exifCard = document.getElementById('exifCard');
   const detectedBox = document.getElementById('exifDetected');
   const notDetectedBox = document.getElementById('exifNotDetected');
-
   exifCard.classList.add('show');
   detectedBox.style.display = 'none';
   notDetectedBox.style.display = 'none';
   scanStatus.style.display = 'flex';
+  exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
 
-  exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
-
-  let result = await tryExifReader(file);
-  if (!result || (!result.cameraFull && !result.lens)) result = await tryExifr(file);
-  if (!result || (!result.cameraFull && !result.lens)) result = await tryPiexifjs(file);
-
+  exifData = await PZPipeline.readExif(file);
+  if (!exifData.camera && !exifData.lens) {
+    const alt = await tryPiexifjs(file);
+    if (alt) { exifData.camera = alt.camera; exifData.lens = alt.lens; }
+  }
   scanStatus.style.display = 'none';
 
-  const cameraFull = result ? result.cameraFull : '';
-  const lens = result ? result.lens : '';
+  const cameraFull = exifData.camera || '', lens = exifData.lens || '';
   exifDetectedAny = !!(cameraFull || lens);
-
   if (exifDetectedAny) {
     document.getElementById('exifCameraRow').style.display = cameraFull ? 'flex' : 'none';
     document.getElementById('exifLensRow').style.display = lens ? 'flex' : 'none';
@@ -1071,61 +870,20 @@ async function readExifData(file) {
 }
 
 // ============================================================
-// Modals — shared open/close helpers
+// Modals, toast, steps
 // ============================================================
 let openModalCount = 0;
-function lockScroll() {
-  openModalCount++;
-  document.body.style.overflow = 'hidden';
-}
-function unlockScroll() {
-  openModalCount = Math.max(0, openModalCount - 1);
-  if (openModalCount === 0) document.body.style.overflow = '';
-}
+function lockScroll() { openModalCount++; document.body.style.overflow = 'hidden'; }
+function unlockScroll() { openModalCount = Math.max(0, openModalCount - 1); if (openModalCount === 0) document.body.style.overflow = ''; }
 
+// Kept under the old name so every existing call still works: it now opens the unified limit nudge.
 function openPaywallModal(reason) {
-  let modal = document.getElementById('paywallModal');
-  const atDailyLimit = !PZ_QUOTA.isUnlimited && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit;
-  const atWeeklyLimit = !PZ_QUOTA.isUnlimited && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit;
-  const headline = atWeeklyLimit
-    ? "You've reached this week's upload limit"
-    : (atDailyLimit ? "You've reached today's upload limit" : 'Get more with Pro');
-
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'paywallModal';
-    modal.className = 'paywall-overlay';
-    modal.innerHTML = `
-            <div class="paywall-card">
-                <button class="paywall-close" onclick="closePaywallModal()" aria-label="Close">✕</button>
-                <div class="paywall-icon">✦</div>
-                <h2 class="paywall-title">${headline}</h2>
-                <p class="paywall-sub">Free accounts get 10 uploads a day (26 a week) at 10 MB quality. Go Pro or get Verified for unlimited daily and weekly uploads at 30 MB quality — plus more.</p>
-                <div class="paywall-benefits">
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Unlimited daily &amp; weekly uploads</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Higher quality — 50 MB per photo, (vs 10 MB on free version)</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Verified photographer badge</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Custom profile themes</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> Premium banner templates</div>
-                    <div class="paywall-benefit"><span class="pb-check">✓</span> See who viewed your profile and many more</div>
-                </div>
-                <a href="/membership" class="paywall-cta">Compare Plans →</a>
-                <button class="paywall-later" onclick="closePaywallModal()">Maybe later</button>
-            </div>
-        `;
-    document.body.appendChild(modal);
-  } else {
-    const titleEl = modal.querySelector('.paywall-title');
-    if (titleEl) titleEl.textContent = headline;
-  }
-  modal.classList.add('show');
-  lockScroll();
+  const weekly = reason === 'WEEKLY_LIMIT_REACHED' || (!PZ_QUOTA.isUnlimited && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit);
+  const limit = weekly ? PZ_QUOTA.weeklyLimit : PZ_QUOTA.dailyLimit;
+  if (window.PZGLimitNudge) window.PZGLimitNudge.show(weekly ? 'upload_weekly' : 'upload_daily', { used: limit, limit: limit });
+  else window.location.href = '/membership';
 }
-
-function closePaywallModal() {
-  const modal = document.getElementById('paywallModal');
-  if (modal) { modal.classList.remove('show'); unlockScroll(); }
-}
+function closePaywallModal() { /* the nudge closes itself */ }
 
 function toast(type, title, body) {
   const c = document.getElementById('toastContainer');
@@ -1137,92 +895,63 @@ function toast(type, title, body) {
 }
 
 function updateSteps() {
-  const states = [
-    !!workingFile,
-    document.getElementById('title').value.trim().length > 0,
-    selectedCategories.size > 0 && selectedTags.size > 0,
-    false
-  ];
+  const states = [!!workingFile, document.getElementById('title').value.trim().length > 0, selectedCategories.size > 0 && selectedTags.size > 0, false];
   document.querySelectorAll('.step').forEach((s, i) => {
     s.classList.remove('active', 'done');
     const dot = s.querySelector('.step-dot');
     if (states[i]) { s.classList.add('done'); dot.textContent = '✓'; }
     else { if (states.slice(0, i).every(Boolean)) s.classList.add('active'); dot.textContent = i + 1; }
   });
-  ['line1', 'line2', 'line3'].forEach((id, i) =>
-    document.getElementById(id).classList.toggle('done', states[i]));
+  ['line1', 'line2', 'line3'].forEach((id, i) => document.getElementById(id).classList.toggle('done', states[i]));
 }
 
 const dropZone = document.getElementById('dropZone');
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-dropZone.addEventListener('drop', e => {
-  e.preventDefault(); dropZone.classList.remove('drag-over');
-  const f = e.dataTransfer.files[0]; if (f) processFile(f);
-});
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if (f) processFile(f); });
 document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) processFile(e.target.files[0]); };
 
-const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 30 * MB;
 
 function setPreviewImage(file) {
   const imgEl = document.getElementById('preview');
   const objUrl = URL.createObjectURL(file);
-  imgEl.onload = () => {
-    URL.revokeObjectURL(objUrl);
-    imgEl.onload = null;
-  };
-  imgEl.onerror = () => {
-    URL.revokeObjectURL(objUrl);
-    imgEl.onerror = null;
-  };
+  imgEl.onload = () => { URL.revokeObjectURL(objUrl); imgEl.onload = null; };
+  imgEl.onerror = () => { URL.revokeObjectURL(objUrl); imgEl.onerror = null; };
   imgEl.src = objUrl;
 }
 
 async function processFile(f) {
-  if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) {
-    toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return;
-  }
+  if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) { toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return; }
   if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is 30 MB'); return; }
 
+  prepareToken++; prepared = null; preparing = null; exifData = null;
   originalFile = f;
   workingFile = f;
-  hasUploadedToR2 = false;
-  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
+  resetUploadState();
   resetGensokiState();
   resetNsfwCheckState();
 
   setPreviewImage(f);
   document.getElementById('previewWrapper').classList.add('show');
   dropZone.style.display = 'none';
-  updateSummary(); updateSteps(); updateCropButtonVisibility();
-
-  const statusEl = document.getElementById('compressStatus');
-  const textEl = document.getElementById('compressText');
-  statusEl.className = 'compress-status show done';
-  textEl.textContent = 'Photo ready';
   document.getElementById('fileMeta').textContent = f.name;
+  updateSummary(); updateSteps(); updateCropButtonVisibility(); updateGensokiAvailability();
 
-  // Content-safety (Varo) check does NOT fire here anymore — it now
-  // runs exactly once, at Submit time, AFTER the duplicate check
-  // clears (see buildAndUploadImage()). Selecting/trying a photo
-  // never spends a Sightengine call by itself. GenSoki is correctly
-  // unrestricted at this point too (nsfwVerdict is still null — only
-  // an actual confirmed 'blocked' verdict disables it, and that can't
-  // exist yet).
-  updateGensokiAvailability();
-
-  await readExifData(f);
+  setCompressStatus('Reading photo details…', false);
+  await readExifData(f);          // 1. EXIF first
   updateSteps();
+  startPrepare();                 // 2. main, 3. thumbnail, in the background
 }
 
 function removeFile() {
+  prepareToken++; prepared = null; preparing = null; exifData = null;
   originalFile = null; workingFile = null;
   duplicateCheckResult = null;
   clearDuplicateWarning();
   resetGensokiState();
   resetNsfwCheckState();
-  r2ImageUrl = null; r2FileKey = null; r2ExactHash = null; r2Phash = null; r2ImageWidth = null; r2ImageHeight = null; r2ImageFileSizeBytes = null;
-  hasUploadedToR2 = false;
+  resetUploadState();
 
   document.getElementById('preview').src = '';
   document.getElementById('previewWrapper').classList.remove('show');
@@ -1230,7 +959,7 @@ function removeFile() {
   document.getElementById('compressStatus').className = 'compress-status';
   dropZone.style.display = '';
 
-  exifCameraMake = ''; exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
+  exifCameraModel = ''; exifLensModel = ''; exifDetectedAny = false;
   document.getElementById('exifCard').classList.remove('show');
   document.getElementById('exifDetected').style.display = 'none';
   document.getElementById('exifNotDetected').style.display = 'none';
@@ -1251,92 +980,57 @@ function updateCropButtonVisibility() {
 }
 
 let cropperInstance = null;
-
 function openCropModal() {
   if (!originalFile) return;
   if (document.getElementById('title').value.trim().length > 0) return;
   const modal = document.getElementById('cropModal');
   const img = document.getElementById('cropperImage');
-  const objUrl = URL.createObjectURL(originalFile);
-  img.src = objUrl;
+  img.src = URL.createObjectURL(originalFile);
   modal.classList.add('show');
   lockScroll();
-
   img.onload = () => {
     if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
     cropperInstance = new Cropper(img, {
-      viewMode: 1,
-      dragMode: 'move',
-      autoCropArea: 1,
-      background: false,
-      responsive: true,
-      checkOrientation: true,
-      zoomOnWheel: true,
-      zoomOnTouch: true,
-      wheelZoomRatio: 0.08,
-      minCropBoxWidth: 40,
-      minCropBoxHeight: 40,
-      guides: true,
-      center: true,
-      highlight: true,
-      toggleDragModeOnDblclick: false,
+      viewMode: 1, dragMode: 'move', autoCropArea: 1, background: false, responsive: true, checkOrientation: true,
+      zoomOnWheel: true, zoomOnTouch: true, wheelZoomRatio: 0.08, minCropBoxWidth: 40, minCropBoxHeight: 40,
+      guides: true, center: true, highlight: true, toggleDragModeOnDblclick: false,
     });
   };
 }
-
 function closeCropModal() {
   document.getElementById('cropModal').classList.remove('show');
   unlockScroll();
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
 }
-
 function cropRotate(deg) { if (cropperInstance) cropperInstance.rotate(deg); }
 function cropZoom(delta) { if (cropperInstance) cropperInstance.zoom(delta); }
 function cropReset() { if (cropperInstance) cropperInstance.reset(); }
 
 async function applyCrop() {
   if (!cropperInstance) return;
-  const canvas = cropperInstance.getCroppedCanvas({
-    maxWidth: 6000,
-    maxHeight: 6000,
-    imageSmoothingQuality: 'high',
-  });
+  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 6000, maxHeight: 6000, imageSmoothingQuality: 'high' });
   if (!canvas) { toast('error', 'Crop failed', 'Please try again'); return; }
-
   canvas.toBlob(async (blob) => {
     if (!blob) { toast('error', 'Crop failed', 'Please try again'); return; }
-
     workingFile = new File([blob], originalFile.name, { type: 'image/webp' });
     duplicateCheckResult = null;
     clearDuplicateWarning();
-
     setPreviewImage(workingFile);
     document.getElementById('fileMeta').textContent = originalFile.name + ' (cropped)';
-
     closeCropModal();
     toast('success', 'Crop applied', 'Your framing will be used on submit');
+    startPrepare();               // the EXIF read from the original is kept
   }, 'image/webp', 0.97);
 }
 
 // ============================================================
-// Duplicate detection — advisory only.
+// Duplicate detection: a real gate at Submit
 // ============================================================
 function clearDuplicateWarning() {
   const box = document.getElementById('duplicateWarning');
   if (box) box.style.display = 'none';
   duplicateCheckResult = null;
 }
-
-/**
- * Calls check_duplicate.php. Fail-open on any transport/parse error —
- * per product decision, a duplicate check that genuinely can't
- * complete (network issue, malformed response) is treated exactly
- * like "no duplicate found": the caller proceeds straight to Varo +
- * upload rather than blocking the user over an unrelated failure.
- * Returns null in that case (same shape as "checked, nothing found"
- * from the caller's point of view — see awaitDuplicateGate below,
- * which only blocks on an explicit is_exact_duplicate/is_similar).
- */
 async function checkForDuplicate(blob) {
   try {
     const fd = new FormData();
@@ -1344,46 +1038,22 @@ async function checkForDuplicate(blob) {
     fd.append('csrf_token', document.getElementById('csrf_token').value);
     const res = await fetch('check_duplicate', { method: 'POST', body: fd });
     const data = await res.json();
-    if (!data.success) return null;
-    return data;
-  } catch (e) {
-    console.warn('Duplicate check failed (non-blocking, proceeding as if no duplicate found):', e);
-    return null;
-  }
+    return data.success ? data : null;
+  } catch (e) { console.warn('Duplicate check failed (proceeding as if none found):', e); return null; }
 }
-
-/**
- * Shows the duplicate warning as a REAL gate at Submit time — the
- * returned Promise does not resolve until the user clicks "Continue
- * anyway", so callers can `await` it to pause the whole Submit
- * pipeline (no Varo call, no R2 upload) until the user has explicitly
- * acknowledged the duplicate. This is a different job from the old
- * dismissible-warning version: previously this ran during the early
- * background upload and was purely advisory (upload had already
- * happened by the time the warning appeared); now it runs BEFORE
- * Varo/upload even start, so it has to actually block.
- */
 function showDuplicateWarningGate(result) {
   return new Promise((resolve) => {
     const box = document.getElementById('duplicateWarning');
-    if (!box) { resolve(); return; } // no warning UI available — fail open rather than hang forever
-    const label = result.is_exact_duplicate
-      ? "This looks identical to a photo you've already uploaded."
-      : "This looks very similar to a photo you've already uploaded.";
-    box.innerHTML = `
-      <div class="dup-warning-text">⚠ ${label} Uploading is paused — continue only if this is intentional.</div>
-      <button type="button" class="dup-dismiss" id="dupContinueBtn">Continue anyway</button>
-    `;
+    if (!box) { resolve(); return; }
+    const label = result.is_exact_duplicate ? "This looks identical to a photo you've already uploaded." : "This looks very similar to a photo you've already uploaded.";
+    box.innerHTML = `<div class="dup-warning-text">⚠ ${label} Uploading is paused — continue only if this is intentional.</div><button type="button" class="dup-dismiss" id="dupContinueBtn">Continue anyway</button>`;
     box.style.display = 'flex';
-    document.getElementById('dupContinueBtn').addEventListener('click', () => {
-      box.style.display = 'none';
-      resolve();
-    }, { once: true });
+    document.getElementById('dupContinueBtn').addEventListener('click', () => { box.style.display = 'none'; resolve(); }, { once: true });
   });
 }
 
 // ============================================================
-// Submit-time upload pipeline
+// Submit-time pipeline
 // ============================================================
 const WORKER_URL = 'https://img.photozonegraphy.com';
 
@@ -1391,28 +1061,20 @@ function updateUploadStatusIndicator() {
   const el = document.getElementById('uploadStatusIndicator');
   if (!el) return;
   if (isUploadingToR2) {
-    el.style.display = 'flex';
-    el.className = 'upload-status-indicator show';
+    el.style.display = 'flex'; el.className = 'upload-status-indicator show';
     el.innerHTML = `<div class="compress-dot"></div><span id="uploadStatusText">Uploading photo…</span>`;
   } else if (hasUploadedToR2 && r2ImageUrl) {
-    el.style.display = 'flex';
-    el.className = 'upload-status-indicator show done';
+    el.style.display = 'flex'; el.className = 'upload-status-indicator show done';
     el.innerHTML = `<span>✓</span><span>Photo uploaded</span>`;
-  } else {
-    el.style.display = 'none';
-  }
+  } else { el.style.display = 'none'; }
 }
-function setUploadStatusText(msg) {
-  const el = document.getElementById('uploadStatusText');
-  if (el) el.textContent = msg;
-}
+function setUploadStatusText(msg) { const el = document.getElementById('uploadStatusText'); if (el) el.textContent = msg; }
 
 async function uploadBlobToWorker(blob, fileKey) {
   const fd = new FormData();
   fd.append('file', blob, fileKey.split('/').pop());
   fd.append('type', 'gallery');
   fd.append('key', fileKey);
-
   const res = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
   if (!res.ok) {
     let detail = '';
@@ -1425,43 +1087,17 @@ async function uploadBlobToWorker(blob, fileKey) {
 }
 
 /**
- * The full Submit-time pipeline, in this specific order:
- *
- *   1. Quota preflight
- *   2. Duplicate check — runs FIRST. If a duplicate/near-duplicate is
- *      found, execution PAUSES (awaiting showDuplicateWarningGate)
- *      until the user clicks "Continue anyway" — Varo has NOT run
- *      yet and R2 upload has NOT happened yet at this point, so a
- *      user who abandons the upload after seeing the duplicate
- *      warning never spent a Varo call or an R2 write for it. If the
- *      check itself fails/errors (not a duplicate — genuinely
- *      couldn't complete), that's treated as "no duplicate found" and
- *      we proceed immediately, fail-open, same as Varo's own
- *      philosophy elsewhere in this file.
- *   3. Content-safety (Varo) check — runs here, exactly once, only
- *      AFTER the duplicate gate above has cleared (either no
- *      duplicate was found, or the user clicked "Continue anyway").
- *      This is the ONLY place Varo ever runs — selecting/trying a
- *      photo never spends a Sightengine call, and a duplicate the
- *      user abandons after seeing the warning never reaches Varo
- *      either. Fail-open: any outcome other than a confirmed
- *      verdict === 'blocked' allows the upload to proceed.
- *   4. ONE plain compressed upload to R2. No watermark, no XMP
- *      metadata, no thumbnail generation happen here — those all
- *      happen later, server-side, when an admin processes this
- *      specific image in the Visuals queue.
- *
- * Runs ONCE per submission, called from upload() only. Throws on any
- * failure; upload() is responsible for catching and resetting the
- * button. The thrown Error's message is used as a control-flow signal
- * for a couple of known cases (QUOTA_BLOCKED, NSFW_BLOCKED) where a
- * modal has already been shown and upload() should stay quiet rather
- * than also toast a generic failure message.
+ * Order at Submit:
+ *   1. quota preflight (shows the limit nudge)
+ *   2. duplicate check on the original bytes (pauses until "Continue anyway")
+ *   3. safety check on the thumbnail (fail-open: only a confirmed block stops the upload)
+ *   4. upload the main photo and the thumbnail together
+ * The main photo and thumbnail were already made in the background; if that failed we fall back to a single
+ * plain compression with no thumbnail.
  */
 async function buildAndUploadImage(sourceFile, title, firstCategory) {
   isUploadingToR2 = true;
   updateUploadStatusIndicator();
-
   try {
     const preflight = await fetch('check_can_upload').then(r => r.json()).catch(() => null);
     if (preflight && preflight.success && preflight.can_upload === false) {
@@ -1469,64 +1105,51 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
       throw new Error('QUOTA_BLOCKED');
     }
 
-    const stripExifToggle = document.getElementById('stripExifToggle');
-    const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
-    let sourceForCompression = sourceFile;
-    if (shouldStripExif) {
-      try { sourceForCompression = await stripExifViaCanvas(sourceFile); }
-      catch (e) { console.warn('EXIF strip failed, continuing with original bytes:', e); }
-    }
-
-    // ---- 1. Duplicate check — runs FIRST, before Varo and before
-    // upload. A confirmed duplicate/near-duplicate PAUSES here until
-    // the user explicitly continues, so nothing downstream (a real
-    // Varo spend, an R2 write) happens for an upload the user might
-    // abandon after seeing the warning. ----
     setUploadStatusText('Checking for duplicates…');
-    // Send the ORIGINAL raw file (sourceForCompression — post-EXIF-
-    // strip-toggle if that applied, but NOT re-compressed through
-    // compressToWebP) for hashing, never a canvas re-encoded preview.
-    // check_duplicate.php computes an exact SHA-256 over whatever
-    // bytes it receives — canvas WebP re-encoding at a target byte
-    // size is not deterministic (a quality-reduction loop can land on
-    // a different quality step run to run), so hashing a re-compressed
-    // preview would make even the identical source photo hash
-    // differently on repeat uploads, silently breaking exact-duplicate
-    // detection. Hashing the original bytes directly guarantees the
-    // same source photo always produces the same exact_hash.
-    const dupResult = await checkForDuplicate(sourceForCompression);
+    const dupResult = await checkForDuplicate(sourceFile);
     let exactHash = null, phash = null;
     if (dupResult) {
       exactHash = dupResult.exact_hash || null;
       phash = dupResult.phash || null;
       if (dupResult.is_exact_duplicate || dupResult.is_similar) {
         duplicateCheckResult = dupResult;
-        await showDuplicateWarningGate(dupResult); // blocks until "Continue anyway"
+        await showDuplicateWarningGate(dupResult);
       }
     }
 
-    // ---- 2. Content-safety (Varo) check — the ONLY place this runs.
-    // Always fires here, exactly once, now that the duplicate gate
-    // above has cleared. ----
+    if (!prepared) setUploadStatusText('Optimizing your photo…');
+    const p = await (preparing || startPrepare());
+
     setUploadStatusText('Running safety check…');
-    await runContentSafetyCheck(sourceForCompression);
-    if (!nsfwUploadAllowed) {
-      throw new Error('NSFW_BLOCKED');
+    await runContentSafetyCheck(sourceFile);
+    if (!nsfwUploadAllowed) throw new Error('NSFW_BLOCKED');
+
+    setUploadStatusText('Uploading photo…');
+    const dims = {};
+    let mainBlob, thumbBlob = null, ext = 'webp';
+    if (p) {
+      mainBlob = p.main.blob; thumbBlob = p.thumb.blob; ext = p.main.ext;
+      dims.width = p.main.width; dims.height = p.main.height;
+    } else {
+      mainBlob = await compressToWebP(sourceFile, PZ_QUOTA.isUnlimited ? 4.8 * MB : 1.9 * MB, dims);
     }
 
-    // ---- 3. Single plain compressed upload ----
-    setUploadStatusText('Uploading photo…');
-    const imageDimensions = {};
-    const blob = await compressToWebP(sourceForCompression, PZ_QUOTA.compressTargetBytes, imageDimensions);
+    const fileKey = buildFileKey(title, firstCategory, ext);
+    const thumbKey = fileKey.replace(/\.(webp|jpg)$/, '_thumb.$1');
+    const [mainData, thumbData] = await Promise.all([
+      uploadBlobToWorker(mainBlob, fileKey),
+      thumbBlob ? uploadBlobToWorker(thumbBlob, thumbKey) : Promise.resolve(null)
+    ]);
 
-    const fileKey = buildFileKey(title, firstCategory);
-    const uploadData = await uploadBlobToWorker(blob, fileKey);
-
-    r2ImageUrl = uploadData.url;
-    r2FileKey = uploadData.key || fileKey;
-    r2ImageWidth = imageDimensions.width || null;
-    r2ImageHeight = imageDimensions.height || null;
-    r2ImageFileSizeBytes = blob.size || null;
+    r2ImageUrl = mainData.url;
+    r2FileKey = mainData.key || fileKey;
+    r2ImageWidth = dims.width || null;
+    r2ImageHeight = dims.height || null;
+    r2ImageFileSizeBytes = mainBlob.size || null;
+    if (thumbData && thumbData.url) {
+      r2ThumbUrl = thumbData.url;
+      r2ThumbWidth = p.thumb.width; r2ThumbHeight = p.thumb.height; r2ThumbSize = p.thumb.size;
+    }
     r2ExactHash = exactHash;
     r2Phash = phash;
     hasUploadedToR2 = true;
@@ -1551,13 +1174,8 @@ document.getElementById('altText').addEventListener('input', function () {
   cc.classList.toggle('warning', this.value.length > 1000);
   document.getElementById('altPreviewHelp').style.display = this.value.trim().length ? 'none' : 'block';
   updateAltTextWordCount();
-
-  if (gensokiAiOriginalAltText === null) {
-    altTextSource = 'manual';
-  } else if (this.value !== gensokiAiOriginalAltText) {
-    altTextSource = 'ai_edited';
-  }
-
+  if (gensokiAiOriginalAltText === null) altTextSource = 'manual';
+  else if (this.value !== gensokiAiOriginalAltText) altTextSource = 'ai_edited';
   scheduleDraftSave();
 });
 
@@ -1606,7 +1224,6 @@ function renderPills(cid, items, sel, toggleFn) {
   });
   box.appendChild(frag);
 }
-
 function renderCats(q = '') { renderPills('catBox', fuzzyMatch(categories, q), selectedCategories, toggleCat); }
 function renderTags(q = '') { renderPills('tagBox', fuzzyMatch(tags, q), selectedTags, toggleTag); }
 
@@ -1622,7 +1239,6 @@ function toggleTag(tag) {
   renderChips('tagChips', selectedTags, toggleTag);
   updateSteps(); updateSummary(); scheduleDraftSave();
 }
-
 function renderChips(cid, set, toggleFn) {
   const box = document.getElementById(cid);
   if (!set.size) { box.innerHTML = '<span class="empty-chips">None selected</span>'; return; }
@@ -1630,33 +1246,26 @@ function renderChips(cid, set, toggleFn) {
   set.forEach(item => {
     const el = document.createElement('span');
     el.className = 'chip';
-    el.innerHTML = `${item}<svg class="chip-x" viewBox="0 0 12 12"><line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/></svg>`;
+    el.innerHTML = `${escapeHtml(item)}<svg class="chip-x" viewBox="0 0 12 12"><line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/></svg>`;
     el.addEventListener('click', () => toggleFn(item));
     box.appendChild(el);
   });
 }
-
 function clearSearch(type) {
   const inp = document.getElementById(type + 'Search');
   inp.value = ''; document.getElementById(type + 'Clear').classList.remove('show');
   type === 'cat' ? renderCats() : renderTags(); inp.focus();
 }
-
 const dCat = debounce(q => renderCats(q), 80);
 const dTag = debounce(q => renderTags(q), 80);
-document.getElementById('catSearch').addEventListener('input', function () {
-  document.getElementById('catClear').classList.toggle('show', this.value.length > 0); dCat(this.value);
-});
-document.getElementById('tagSearch').addEventListener('input', function () {
-  document.getElementById('tagClear').classList.toggle('show', this.value.length > 0); dTag(this.value);
-});
+document.getElementById('catSearch').addEventListener('input', function () { document.getElementById('catClear').classList.toggle('show', this.value.length > 0); dCat(this.value); });
+document.getElementById('tagSearch').addEventListener('input', function () { document.getElementById('tagClear').classList.toggle('show', this.value.length > 0); dTag(this.value); });
 
 function updateSummary() {
   document.getElementById('summaryFile').textContent = originalFile ? originalFile.name : '—';
   document.getElementById('summaryCats').textContent = selectedCategories.size ? selectedCategories.size + ' selected' : '—';
   document.getElementById('summaryTags').textContent = selectedTags.size ? selectedTags.size + ' selected' : '—';
 }
-
 function setProgress(pct, label) {
   document.getElementById('progressFill').style.width = pct + '%';
   document.getElementById('progressPct').textContent = pct + '%';
@@ -1666,88 +1275,56 @@ function setProgress(pct, label) {
 function hideProgress() { document.getElementById('progressWrap').classList.remove('show'); }
 
 // ============================================================
-// Drafts — client-side only (localStorage). Max 3.
+// Drafts: client-side only (localStorage). Max 3.
 // ============================================================
 const DRAFT_KEY = 'pzg_upload_drafts';
 const MAX_DRAFTS = 3;
-
-function getDrafts() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) { return []; }
-}
-function setDrafts(drafts) {
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); }
-  catch (e) { console.warn('Could not save draft:', e); }
-}
-
+function getDrafts() { try { const raw = localStorage.getItem(DRAFT_KEY); return raw ? JSON.parse(raw) : []; } catch (e) { return []; } }
+function setDrafts(drafts) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) { console.warn('Could not save draft:', e); } }
 let currentDraftId = null;
 let draftSaveTimer = null;
-
-function scheduleDraftSave() {
-  clearTimeout(draftSaveTimer);
-  draftSaveTimer = setTimeout(saveCurrentDraft, 900);
-}
+function scheduleDraftSave() { clearTimeout(draftSaveTimer); draftSaveTimer = setTimeout(saveCurrentDraft, 900); }
 
 function saveCurrentDraft() {
   const title = document.getElementById('title').value.trim();
   const altText = document.getElementById('altText').value.trim();
   if (!title && !altText && selectedCategories.size === 0 && selectedTags.size === 0) return;
-
   let drafts = getDrafts();
   const payload = {
-    id: currentDraftId || ('draft_' + Date.now()),
-    title, altText,
-    categories: [...selectedCategories],
-    tags: [...selectedTags],
-    hasImage: !!originalFile,
-    imageName: originalFile ? originalFile.name : null,
-    savedAt: Date.now(),
+    id: currentDraftId || ('draft_' + Date.now()), title, altText,
+    categories: [...selectedCategories], tags: [...selectedTags],
+    hasImage: !!originalFile, imageName: originalFile ? originalFile.name : null, savedAt: Date.now(),
   };
   currentDraftId = payload.id;
-
   const idx = drafts.findIndex(d => d.id === currentDraftId);
-  if (idx >= 0) drafts[idx] = payload;
-  else drafts.unshift(payload);
-
+  if (idx >= 0) drafts[idx] = payload; else drafts.unshift(payload);
   if (drafts.length > MAX_DRAFTS) drafts = drafts.slice(0, MAX_DRAFTS);
   setDrafts(drafts);
   renderDraftBanner();
 }
-
 function loadDraft(id) {
-  const drafts = getDrafts();
-  const d = drafts.find(x => x.id === id);
+  const d = getDrafts().find(x => x.id === id);
   if (!d) return;
-
   currentDraftId = d.id;
   document.getElementById('title').value = d.title || '';
   document.getElementById('title').dispatchEvent(new Event('input'));
   document.getElementById('altText').value = d.altText || '';
   document.getElementById('altText').dispatchEvent(new Event('input'));
-
   selectedCategories = new Set(d.categories || []);
   selectedTags = new Set(d.tags || []);
   renderCats(); renderTags();
   renderChips('catChips', selectedCategories, toggleCat);
   renderChips('tagChips', selectedTags, toggleTag);
   updateSteps(); updateSummary();
-
-  if (d.hasImage) {
-    toast('error', 'Photo not restored', 'Drafts only save text — please re-select: ' + (d.imageName || 'your photo'));
-  }
+  if (d.hasImage) toast('error', 'Photo not restored', 'Drafts only save text — please re-select: ' + (d.imageName || 'your photo'));
   closeDraftsModal();
 }
-
 function deleteDraft(id) {
-  let drafts = getDrafts().filter(d => d.id !== id);
-  setDrafts(drafts);
+  setDrafts(getDrafts().filter(d => d.id !== id));
   if (currentDraftId === id) currentDraftId = null;
   renderDraftsList();
   renderDraftBanner();
 }
-
 function renderDraftBanner() {
   const el = document.getElementById('draftBanner');
   if (!el) return;
@@ -1756,23 +1333,12 @@ function renderDraftBanner() {
   el.style.display = 'flex';
   document.getElementById('draftCount').textContent = drafts.length;
 }
-
-function openDraftsModal() {
-  renderDraftsList();
-  document.getElementById('draftsModal').classList.add('show');
-  lockScroll();
-}
-function closeDraftsModal() {
-  document.getElementById('draftsModal').classList.remove('show');
-  unlockScroll();
-}
+function openDraftsModal() { renderDraftsList(); document.getElementById('draftsModal').classList.add('show'); lockScroll(); }
+function closeDraftsModal() { document.getElementById('draftsModal').classList.remove('show'); unlockScroll(); }
 function renderDraftsList() {
   const box = document.getElementById('draftsList');
   const drafts = getDrafts();
-  if (!drafts.length) {
-    box.innerHTML = '<div class="no-results">No saved drafts</div>';
-    return;
-  }
+  if (!drafts.length) { box.innerHTML = '<div class="no-results">No saved drafts</div>'; return; }
   box.innerHTML = drafts.map(d => `
     <div class="draft-row">
       <div class="draft-info">
@@ -1783,21 +1349,15 @@ function renderDraftsList() {
         <button class="btn secondary small" onclick="loadDraft('${d.id}')">Resume</button>
         <button class="btn danger small" onclick="deleteDraft('${d.id}')">Delete</button>
       </div>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
 
 window.addEventListener('beforeunload', function (e) {
-  if (uploadCompleted) return; // deliberate reload after a successful upload — nothing unsaved to warn about
-  const hasWork = !!originalFile || document.getElementById('title').value.trim().length > 0;
-  if (hasWork) {
-    e.preventDefault();
-    e.returnValue = '';
-  }
+  if (uploadCompleted) return;
+  if (!!originalFile || document.getElementById('title').value.trim().length > 0) { e.preventDefault(); e.returnValue = ''; }
 });
 
 const BTN_RESET_HTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Submit to PhotoZone Graphy`;
-
 function resetBtn() {
   const btn = document.getElementById('submitBtn');
   btn.disabled = false;
@@ -1808,94 +1368,70 @@ function resetBtn() {
 // ============ Photo of the Month Awards ============
 let PZ_MONTHLY = { themes: [], monthLabel: '', monthKey: '', usedThisMonth: 0, limit: 3, loaded: false };
 
-function escapeHtml(s) {
-    const d = document.createElement('div');
-    d.textContent = s ?? '';
-    return d.innerHTML;
-}
+function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
 
 async function fetchMonthlyThemes() {
-    const select = document.getElementById('monthlyThemeSelect');
-    try {
-        const res = await fetch('get_monthly_themes');
-        const data = await res.json();
-        if (!data.success) throw new Error('Could not load themes');
-
-        PZ_MONTHLY.themes = data.themes || [];
-        PZ_MONTHLY.monthLabel = data.month_label || '';
-        PZ_MONTHLY.monthKey = data.month_key || '';
-        PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
-        PZ_MONTHLY.limit = data.monthly_limit || 3;
-        PZ_MONTHLY.loaded = true;
-
-        const labelEl = document.getElementById('monthlyMonthLabel');
-        if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
-        renderMonthlyQuota();
-        renderMonthlyThemeOptions();
-    } catch (e) {
-        console.warn('Could not load monthly themes:', e);
-        if (select) {
-            select.innerHTML = '<option value="">Themes unavailable — try again later</option>';
-            select.disabled = true;
-        }
-    }
+  const select = document.getElementById('monthlyThemeSelect');
+  try {
+    const res = await fetch('get_monthly_themes');
+    const data = await res.json();
+    if (!data.success) throw new Error('Could not load themes');
+    PZ_MONTHLY.themes = data.themes || [];
+    PZ_MONTHLY.monthLabel = data.month_label || '';
+    PZ_MONTHLY.monthKey = data.month_key || '';
+    PZ_MONTHLY.usedThisMonth = data.used_this_month || 0;
+    PZ_MONTHLY.limit = data.monthly_limit || 3;
+    PZ_MONTHLY.loaded = true;
+    const labelEl = document.getElementById('monthlyMonthLabel');
+    if (labelEl) labelEl.textContent = PZ_MONTHLY.monthLabel || 'this month\u2019s';
+    renderMonthlyQuota();
+    renderMonthlyThemeOptions();
+  } catch (e) {
+    console.warn('Could not load monthly themes:', e);
+    if (select) { select.innerHTML = '<option value="">Themes unavailable — try again later</option>'; select.disabled = true; }
+  }
 }
-
 function renderMonthlyThemeOptions() {
-    const select = document.getElementById('monthlyThemeSelect');
-    if (!select) return;
-    if (!PZ_MONTHLY.themes.length) {
-        select.innerHTML = '<option value="">No themes open right now</option>';
-        select.disabled = true;
-        return;
-    }
-    const atLimit = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
-    select.disabled = atLimit;
-    select.innerHTML = '<option value="">Select a theme…</option>' +
-        PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+  const select = document.getElementById('monthlyThemeSelect');
+  if (!select) return;
+  if (!PZ_MONTHLY.themes.length) { select.innerHTML = '<option value="">No themes open right now</option>'; select.disabled = true; return; }
+  select.disabled = PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit;
+  select.innerHTML = '<option value="">Select a theme…</option>' + PZ_MONTHLY.themes.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
 }
-
 function renderMonthlyQuota() {
-    const el = document.getElementById('monthlyQuota');
-    if (!el) return;
-    const used = PZ_MONTHLY.usedThisMonth;
-    const limit = PZ_MONTHLY.limit;
-    const atLimit = used >= limit;
-    el.className = 'monthly-quota' + (atLimit ? ' full' : '');
-    el.innerHTML = atLimit
-        ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
-        : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
+  const el = document.getElementById('monthlyQuota');
+  if (!el) return;
+  const used = PZ_MONTHLY.usedThisMonth, limit = PZ_MONTHLY.limit, atLimit = used >= limit;
+  el.className = 'monthly-quota' + (atLimit ? ' full' : '');
+  el.innerHTML = atLimit
+    ? `<span>${used} / ${limit} monthly entries used</span><span>Limit reached for ${escapeHtml(PZ_MONTHLY.monthLabel)}</span>`
+    : `<span>${used} / ${limit} monthly entries used</span><span>${limit - used} left this month</span>`;
 }
-
 const monthlyToggleEl = document.getElementById('monthlyEnterToggle');
 if (monthlyToggleEl) {
-    monthlyToggleEl.addEventListener('change', function () {
-        const body = document.getElementById('monthlyBody');
-        const card = document.getElementById('cardMonthly');
-        if (this.checked) {
-            body.style.display = 'block';
-            card.classList.add('armed');
-            if (!PZ_MONTHLY.loaded) fetchMonthlyThemes();
-        } else {
-            body.style.display = 'none';
-            card.classList.remove('armed');
-            document.getElementById('monthlyThemeSelect').value = '';
-        }
-    });
+  monthlyToggleEl.addEventListener('change', function () {
+    const body = document.getElementById('monthlyBody');
+    const card = document.getElementById('cardMonthly');
+    if (this.checked) { body.style.display = 'block'; card.classList.add('armed'); if (!PZ_MONTHLY.loaded) fetchMonthlyThemes(); }
+    else { body.style.display = 'none'; card.classList.remove('armed'); document.getElementById('monthlyThemeSelect').value = ''; }
+  });
 }
-
 fetchMonthlyThemes();
 
 // ============ upload() ============
 async function upload() {
-  if (!workingFile) {
-    toast('error', 'No image selected', 'Please choose a photo to upload'); return;
-  }
+  if (!workingFile) { toast('error', 'No image selected', 'Please choose a photo to upload'); return; }
 
   const title = document.getElementById('title').value.trim();
   if (!title) { toast('error', 'Title required', 'Give your photo a title before publishing'); return; }
   if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
   if (!selectedTags.size) { toast('error', 'No tags selected', 'Select at least one tag'); return; }
+
+  // Already at a limit? Show the nudge right away, before anything is uploaded.
+  if (!PZ_QUOTA.isUnlimited && (PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit || PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit)) {
+    openPaywallModal();
+    return;
+  }
 
   const btn = document.getElementById('submitBtn');
   const btnInner = document.getElementById('btnInner');
@@ -1907,20 +1443,15 @@ async function upload() {
   try {
     await buildAndUploadImage(workingFile, title, firstCategory);
   } catch (err) {
-    if (err.message === 'NSFW_BLOCKED') {
-      // Modal already shown by runContentSafetyCheck(); just reset the button.
-    } else if (err.message !== 'QUOTA_BLOCKED') {
+    if (err.message === 'NSFW_BLOCKED') { /* modal already shown */ }
+    else if (err.message !== 'QUOTA_BLOCKED') {
       console.error('[PZ upload] upload failed:', err);
       toast('error', 'Upload failed', 'Could not upload your photo — please check your connection and try again');
     }
     resetBtn();
     return;
   }
-  if (!r2ImageUrl) {
-    toast('error', 'Upload incomplete', 'Your photo could not be uploaded — please try again');
-    resetBtn();
-    return;
-  }
+  if (!r2ImageUrl) { toast('error', 'Upload incomplete', 'Your photo could not be uploaded — please try again'); resetBtn(); return; }
   setProgress(60, 'Saving details…');
 
   const monthlyToggle = document.getElementById('monthlyEnterToggle');
@@ -1928,37 +1459,28 @@ async function upload() {
   let monthlyThemeId = null;
   if (enteringMonthly) {
     const themeVal = document.getElementById('monthlyThemeSelect').value;
-    if (!themeVal) {
-      toast('error', 'Theme required', 'Choose a theme for the monthly awards, or turn off the toggle');
-      resetBtn(); return;
-    }
-    if (PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit) {
-      toast('error', 'Monthly limit reached', `You've already submitted ${PZ_MONTHLY.limit} photos this month`);
-      resetBtn(); return;
-    }
+    if (!themeVal) { toast('error', 'Theme required', 'Choose a theme for the monthly awards, or turn off the toggle'); resetBtn(); return; }
+    if (PZ_MONTHLY.usedThisMonth >= PZ_MONTHLY.limit) { toast('error', 'Monthly limit reached', `You've already submitted ${PZ_MONTHLY.limit} photos this month`); resetBtn(); return; }
     monthlyThemeId = parseInt(themeVal, 10);
   }
 
   const altInput = document.getElementById('altText').value.trim();
   const altText = (altInput || buildAltText(title)).substring(0, 1000);
 
-  const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
-  const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
-  const cameraModel = (exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera;
-  const lensModel = (exifDetectedAny && exifLensModel) ? exifLensModel : manualLens;
-  const altWasTyped = altInput.length > 0;
-  const cameraLensWasAuto = exifDetectedAny && !!exifCameraModel && cameraModel === exifCameraModel;
-  const metadataSource = (!altWasTyped && cameraLensWasAuto) ? 'auto' : 'manual';
-
+  // "Don't save camera, lens and location details": the files never carry hidden metadata anyway, so this
+  // simply decides whether the values we read are stored.
   const stripExifToggle = document.getElementById('stripExifToggle');
   const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
+  const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
+  const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
+  const cameraModel = shouldStripExif ? '' : ((exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera);
+  const lensModel = shouldStripExif ? '' : ((exifDetectedAny && exifLensModel) ? exifLensModel : manualLens);
+  const altWasTyped = altInput.length > 0;
+  const cameraLensWasAuto = !shouldStripExif && exifDetectedAny && !!exifCameraModel && cameraModel === exifCameraModel;
+  const metadataSource = (!altWasTyped && cameraLensWasAuto) ? 'auto' : 'manual';
 
-  const captionSource = (captionWasAiSelected && gensokiCaptionOptions.includes(title))
-    ? 'ai_generated'
-    : 'manual';
-  const captionAiOptions = (captionSource === 'ai_generated' && gensokiCaptionOptions.length)
-    ? JSON.stringify(gensokiCaptionOptions)
-    : null;
+  const captionSource = (captionWasAiSelected && gensokiCaptionOptions.includes(title)) ? 'ai_generated' : 'manual';
+  const captionAiOptions = (captionSource === 'ai_generated' && gensokiCaptionOptions.length) ? JSON.stringify(gensokiCaptionOptions) : null;
 
   setProgress(70, 'Saving to database…');
   try {
@@ -1968,6 +1490,14 @@ async function upload() {
       body: JSON.stringify({
         image_url: r2ImageUrl,
         file_key: r2FileKey,
+        thumb_url: r2ThumbUrl,
+        thumb_width: r2ThumbWidth,
+        thumb_height: r2ThumbHeight,
+        thumb_file_size_bytes: r2ThumbSize,
+        watermarked: !!(prepared && prepared.watermarked),
+        exif: (shouldStripExif || !exifData) ? null : exifData,
+        ai_analysis: gensokiAnalysis,
+        ai_used: gensokiUsed,
         alt_text: altText,
         alt_text_source: altTextSource,
         alt_text_ai_original: gensokiAiOriginalAltText,
@@ -1994,7 +1524,6 @@ async function upload() {
     });
 
     setProgress(90, 'Finalizing…');
-
     const resultRaw = (await saveRes.text()).trim();
     const resultLines = resultRaw.split('\n').map(l => l.trim());
     const result = resultLines[0];
@@ -2002,12 +1531,9 @@ async function upload() {
 
     if (result === 'SUCCESS') {
       setProgress(100, 'Done!');
-
       if (monthlyStatus === 'MONTHLY_ENTERED') {
         toast('success', 'Uploaded & entered!', 'Submitted to the moderation queue and this month\u2019s awards.');
-        PZ_MONTHLY.usedThisMonth++;
-        renderMonthlyQuota();
-        renderMonthlyThemeOptions();
+        PZ_MONTHLY.usedThisMonth++; renderMonthlyQuota(); renderMonthlyThemeOptions();
       } else if (monthlyStatus === 'MONTHLY_LIMIT_REACHED') {
         toast('error', 'Monthly limit reached', 'Photo uploaded, but you\u2019ve already used your 3 monthly award entries.');
       } else if (monthlyStatus === 'MONTHLY_INVALID_THEME') {
@@ -2017,23 +1543,20 @@ async function upload() {
       } else {
         toast('success', 'Uploaded!', 'Your Art will appear after moderation.');
       }
-
       PZ_QUOTA.usedToday++;
       PZ_QUOTA.usedThisWeek++;
-      renderQuotaBar();
-
       if (currentDraftId) { deleteDraft(currentDraftId); currentDraftId = null; }
-
       uploadCompleted = true;
       setTimeout(() => location.reload(), 1800);
     } else if (result === 'DAILY_LIMIT_REACHED' || result === 'WEEKLY_LIMIT_REACHED') {
       resetBtn();
       openPaywallModal(result);
       return;
+    } else if (result === 'IMAGE_TOO_LARGE') {
+      throw new Error('This photo is larger than your plan allows. Please try again.');
     } else {
       throw new Error(result || 'Unknown server error');
     }
-
   } catch (err) {
     toast('error', 'Save failed', err.message);
     console.error('[PZ upload] save_image error:', err);
@@ -2042,14 +1565,10 @@ async function upload() {
 }
 
 // ============================================================
-// Fetch + cache tags/categories from the database. Cached in
-// sessionStorage with a few-hours TTL — long enough to avoid
-// re-fetching on every page load within a session, short enough that
-// an admin-added tag shows up for users within a reasonable window
-// without needing a hard cache-bust.
+// Fetch + cache tags/categories from the database (4 h, sessionStorage)
 // ============================================================
 const TAGS_CATEGORIES_CACHE_KEY = 'pzg_tags_categories_cache';
-const TAGS_CATEGORIES_CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+const TAGS_CATEGORIES_CACHE_TTL_MS = 4 * 60 * 60 * 1000;
 
 async function fetchTagsAndCategories() {
   try {
@@ -2057,59 +1576,34 @@ async function fetchTagsAndCategories() {
     if (cachedRaw) {
       const cached = JSON.parse(cachedRaw);
       if (cached.expiresAt > Date.now() && Array.isArray(cached.tags) && Array.isArray(cached.categories)) {
-        tags = cached.tags;
-        categories = cached.categories;
+        tags = cached.tags; categories = cached.categories;
         return;
       }
     }
-  } catch (e) {
-    // Corrupt/unreadable cache entry — fall through to a fresh fetch.
-  }
-
+  } catch (e) { /* fall through to a fresh fetch */ }
   try {
     const res = await fetch('get_tags_categories');
     const data = await res.json();
     if (data.success) {
       tags = data.tags || [];
       categories = data.categories || [];
-      try {
-        sessionStorage.setItem(TAGS_CATEGORIES_CACHE_KEY, JSON.stringify({
-          tags, categories,
-          expiresAt: Date.now() + TAGS_CATEGORIES_CACHE_TTL_MS,
-        }));
-      } catch (e) {
-        // sessionStorage full/unavailable — non-fatal, just skip caching.
-      }
-    } else {
-      console.warn('[PZ] Could not load tags/categories:', data.error);
-    }
-  } catch (e) {
-    console.warn('[PZ] Failed to fetch tags/categories:', e);
-  }
+      try { sessionStorage.setItem(TAGS_CATEGORIES_CACHE_KEY, JSON.stringify({ tags, categories, expiresAt: Date.now() + TAGS_CATEGORIES_CACHE_TTL_MS })); } catch (e) { /* skip caching */ }
+    } else { console.warn('[PZ] Could not load tags/categories:', data.error); }
+  } catch (e) { console.warn('[PZ] Failed to fetch tags/categories:', e); }
 }
 
 renderCats(); renderTags();
 renderChips('catChips', selectedCategories, toggleCat);
 renderChips('tagChips', selectedTags, toggleTag);
 updateSummary(); updateSteps();
-fetchQuota();
+quotaReady = fetchQuota();
 renderDraftBanner();
-
 initGensokiSettingsUI();
 updateGensokiToggleAvailability();
 initLocationPicker();
-refreshTokenBalance();
 
-// Tags/categories load asynchronously — the pickers above render
-// immediately (empty, showing "No matches found" briefly) and then
-// re-render once the real list arrives, so page load isn't blocked
-// waiting on this fetch. Stored as a module-level promise so other
-// call sites (e.g. the category help modal) can await the same
-// in-flight fetch rather than risk showing an empty list if opened
-// before it resolves.
 const tagsAndCategoriesLoaded = fetchTagsAndCategories().then(() => {
-  renderCats();
-  renderTags();
+  renderCats(); renderTags();
   renderChips('catChips', selectedCategories, toggleCat);
   renderChips('tagChips', selectedTags, toggleTag);
 });
