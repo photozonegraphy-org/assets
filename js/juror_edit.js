@@ -435,10 +435,33 @@
     root.appendChild(card('Where photos come from', E.hasOwnerUser ? null : 'No account is linked to this page yet, so only administrator-added photos can appear.', [
       h('label', { class: 'pe-chk' }, [sync, 'Show my approved photos from the upload page']), h('div', { class: 'pe-f', style: 'margin-top:12px;max-width:340px' }, [h('span', { text: 'Order' }), sort]), h('div', { class: 'pe-bar' }, [sv])]));
 
-    var wm = h('input', { type: 'checkbox', checked: !!E.watermark });
-    wm.addEventListener('change', function () { api('set_watermark', { enabled: wm.checked ? 1 : 0 }).then(function (r) { if (r.ok) { E.watermark = r.enabled; toast(r.enabled ? 'Watermark is on for new photos' : 'Watermark is off for new photos'); } else { wm.checked = !wm.checked; toast(r.error, 'err'); } }); });
-    root.appendChild(card('Watermark', 'Your choice. When on, new photos are saved with your name and year on the full-size image. The grid thumbnail never has a watermark. This applies to photos processed from now on; photos already uploaded keep the setting they were uploaded with.',
-      [h('label', { class: 'pe-chk' }, [wm, 'Put my watermark on new photos'])]));
+    /* watermark: five choices, each with a tiny diagram of where the mark goes */
+    function mini(k) {
+      var box = h('div', { class: 'pe-mini' });
+      if (k === 'center') box.appendChild(h('i', { class: 'c' }));
+      if (k === 'corner_full') { box.appendChild(h('i', { class: 'logo' })); box.appendChild(h('i', { class: 'txt' })); }
+      if (k === 'corner_text') box.appendChild(h('i', { class: 'txt only' }));
+      if (k === 'corner_logo') box.appendChild(h('i', { class: 'logo only' }));
+      if (k === 'none') box.classList.add('none');
+      return box;
+    }
+    var wmWrap = h('div', { class: 'pe-wm' });
+    Object.keys(E.wmStyles).forEach(function (k) {
+      var info = E.wmStyles[k];
+      var rb = h('input', { type: 'radio', name: 'wmstyle', value: k, checked: k === E.wmStyle });
+      var lab = h('label', { class: 'pe-wmc' + (k === E.wmStyle ? ' on' : '') }, [mini(k), h('span', { class: 'pe-wmt' }, [h('b', { text: info[0] }), h('small', { text: info[1] })]), rb]);
+      rb.addEventListener('change', function () {
+        api('set_watermark', { style: k }).then(function (r) {
+          if (!r.ok) { toast(r.error || 'Could not save.', 'err'); return; }
+          E.wmStyle = r.style;
+          Array.prototype.forEach.call(wmWrap.children, function (c) { c.classList.remove('on'); });
+          lab.classList.add('on');
+          toast(k === 'none' ? 'New photos will have no watermark' : 'Watermark saved: ' + info[0]);
+        });
+      });
+      wmWrap.appendChild(lab);
+    });
+    root.appendChild(card('Watermark', 'Your choice. It is added to the full-size image only when a photo is processed on upload; the grid thumbnail is never watermarked. Photos already uploaded keep the style they were made with. Choose “No watermark” and your photos stay clean.', [wmWrap]));
 
     var grid = h('div', { class: 'pe-gal' });
     E.gallery.forEach(function (g) {
