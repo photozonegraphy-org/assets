@@ -139,7 +139,7 @@
           vw.textContent = nf(r.v) + ' view' + (r.v === 1 ? '' : 's') + ' · ' + nf(r.c) + ' open' + (r.c === 1 ? '' : 's');
         });
       }
-      if (it.wm === 1) jvInfo.appendChild(el('p', 'jv-wm', 'Watermarked by the photographer\u2019s choice. The gallery grid uses an unmarked preview.'));
+      if (it.wm === 1) jvInfo.appendChild(el('p', 'jv-wm', 'Watermark' + (it.ws ? ': ' + it.ws : '') + ' (the photographer\u2019s choice). The grid thumbnail is unmarked.'));
       var acts = el('div', 'jv-acts');
       var a = el('a', 'btn ghost sm', 'Open full size'); a.href = it.u; a.target = '_blank'; a.rel = 'noopener'; acts.appendChild(a);
       if (it.k) {
@@ -152,12 +152,26 @@
       }
       jvInfo.appendChild(acts);
     }
+    /* The viewer never shows the clean grid thumbnail as if it were the photo: it shows a blurred placeholder with a spinner
+       until the FULL (watermarked, if chosen) image has loaded, then reveals it. Full images are warmed up on hover/touch and
+       the neighbouring photos are preloaded, so opening one is normally instant. */
+    var warm = {};
+    function preload(u) { if (!u || warm[u]) return warm[u]; var im = new Image(); im.decoding = 'async'; warm[u] = new Promise(function (res) { im.onload = function () { res(true); }; im.onerror = function () { res(false); }; }); im.src = u; return warm[u]; }
+    var stage = $('.jv-stage');
     function show() {
       var it = V.list[V.i], tok = ++V.tok;
       jvImg.classList.remove('rdy');
+      jvImg.removeAttribute('src');
       jvImg.alt = it.a || '';
-      jvImg.src = it.th || it.u;
-      if (it.th && it.th !== it.u) { var f = new Image(); f.onload = function () { if (tok === V.tok) jvImg.src = it.u; }; f.src = it.u; }
+      stage.style.setProperty('--ph', it.th ? 'url("' + it.th.replace(/"/g, '%22') + '")' : 'none');
+      jv.classList.add('loading');
+      preload(it.u).then(function (ok) {
+        if (tok !== V.tok) return;
+        jvImg.src = ok ? it.u : (it.th || it.u);
+        var done = function () { if (tok !== V.tok) return; jvImg.classList.add('rdy'); jv.classList.remove('loading'); };
+        if (jvImg.decode) jvImg.decode().then(done, done); else done();
+      });
+      if (V.list.length > 1) { var nx = V.list[(V.i + 1) % V.list.length], pv = V.list[(V.i - 1 + V.list.length) % V.list.length]; if (nx && nx.u) preload(nx.u); if (pv && pv.u) preload(pv.u); }
       var multi = V.list.length > 1;
       jvPrev.hidden = jvNext.hidden = !multi;
       jv.classList.toggle('single', !!it.single);
@@ -200,6 +214,8 @@
 
     $$('.gal-item').forEach(function (n) {
       function go() { openV(G, +n.getAttribute('data-idx'), n); }
+      function warmUp() { var it = G[+n.getAttribute('data-idx')]; if (it) preload(it.u); }
+      n.addEventListener('pointerenter', warmUp); n.addEventListener('touchstart', warmUp, { passive: true }); n.addEventListener('focus', warmUp);
       n.addEventListener('click', go);
       n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     });
