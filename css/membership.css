@@ -35,8 +35,8 @@
     --r-xl: 20px;
     --edge: clamp(16px, 4vw, 64px);
     --content-w: min(1180px, 100% - (var(--edge) * 2));
-    /* If the site navbar is fixed, set --site-nav-h to its height (e.g. in navbar.css). */
-    --site-nav-h: 0px;
+    /* navbar.js is fixed and defines --pz-h (64px); sticky items sit just below it. */
+    --site-nav-h: var(--pz-h, 64px);
     --subnav-h: 52px;
     --sticky-top: calc(var(--site-nav-h) + var(--subnav-h));
     --shadow: 0 1px 2px #0a0a0a0a, 0 12px 32px #3a34b01a;
