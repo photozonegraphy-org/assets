@@ -1,112 +1,205 @@
 (() => {
     'use strict';
 
-    // Existing IDs and price classes remain compatible with the page markup.
-    function billingToggle(plan, monthlyClass, yearlyClass) {
-        const card = document.getElementById(`plan-pro-${plan}`);
-        const monthly = document.getElementById(`${plan}MonthlyBtn`);
-        const yearly = document.getElementById(`${plan}YearlyBtn`);
-        const monthPrice = card?.querySelector(monthlyClass);
-        const yearPrice = card?.querySelector(yearlyClass);
-        if (!monthly || !yearly || !monthPrice || !yearPrice) return;
-        const buttons = [monthly, yearly];
-        function set(isYearly) {
-            buttons.forEach((button, index) => {
-                const active = index === (isYearly ? 1 : 0);
-                button.classList.toggle('active', active);
-                button.setAttribute('aria-pressed', String(active));
-            });
-            monthPrice.style.display = isYearly ? 'none' : 'block';
-            yearPrice.style.display = isYearly ? 'block' : 'none';
-            const bonusRow = plan === 'local' ? document.getElementById('bonusRow') : null;
-            if (bonusRow) bonusRow.style.display = isYearly ? 'flex' : 'none';
-        }
-        buttons.forEach((button, index) => {
-            button.addEventListener('click', () => set(index === 1));
-            button.addEventListener('keydown', event => {
-                if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-                event.preventDefault();
-                const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index;
-                buttons[next].focus();
-                set(next === 1);
-            });
-        });
-        set(yearly.classList.contains('active'));
-    }
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
-    function init() {
-        billingToggle('local', '.price-monthly', '.price-yearly');
-        billingToggle('foreign', '.price-monthly-foreign', '.price-yearly-foreign');
+    /* ------------------------------------------------------------------
+     * Monthly / yearly toggles.
+     * <div class="bill-toggle" data-billing-target="#id"> sets data-billing
+     * on the target; CSS shows the matching .pv-monthly / .pv-yearly view.
+     * ---------------------------------------------------------------- */
+    function initBilling() {
+        const groups = $$('.bill-toggle[data-billing-target]');
 
-        const tabs = document.getElementById('ptTabs');
-        const wrap = document.getElementById('plans-grid');
-        if (tabs && wrap) {
-            const buttons = Array.from(tabs.querySelectorAll('.pt-tab'));
-            const mobile = window.matchMedia('(max-width: 860px)');
-            const updateSpans = () => wrap.querySelectorAll('.pt-group-row td').forEach(cell => {
-                cell.colSpan = mobile.matches ? 2 : 4;
-            });
-            function activate(plan) {
-                if (!buttons.some(button => button.dataset.targetPlan === plan)) return;
-                wrap.dataset.activePlan = plan;
+        groups.forEach(group => {
+            const target = $(group.dataset.billingTarget);
+            if (!target) return;
+            const buttons = $$('[data-billing]', group);
+
+            const set = mode => {
+                target.dataset.billing = mode;
                 buttons.forEach(button => {
-                    const active = button.dataset.targetPlan === plan;
+                    const active = button.dataset.billing === mode;
                     button.classList.toggle('active', active);
                     button.setAttribute('aria-pressed', String(active));
                 });
-            }
+            };
+
             buttons.forEach((button, index) => {
-                button.addEventListener('click', () => activate(button.dataset.targetPlan));
+                button.addEventListener('click', () => set(button.dataset.billing));
                 button.addEventListener('keydown', event => {
                     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
                     event.preventDefault();
-                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+                    const next = event.key === 'Home' ? 0
+                        : event.key === 'End' ? buttons.length - 1
                         : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
                     buttons[next].focus();
-                    activate(buttons[next].dataset.targetPlan);
+                    set(buttons[next].dataset.billing);
                 });
             });
-            function activateLinkedPlan() {
-                const linkedPlan = window.location.hash === '#plan-pro-local' ? 'local'
-                    : window.location.hash === '#plan-pro-foreign' ? 'foreign' : null;
-                if (!linkedPlan) return false;
-                activate(linkedPlan);
-                const heading = document.getElementById(`plan-pro-${linkedPlan}`);
-                if (heading) heading.scrollIntoView({ block: 'start' });
-                return true;
-            }
-            activate(wrap.dataset.activePlan || 'foreign');
-            tabs.dataset.tabsReady = 'true';
-            wrap.dataset.tabsReady = 'true';
-            updateSpans();
-            activateLinkedPlan();
-            window.addEventListener('hashchange', activateLinkedPlan);
-            mobile.addEventListener('change', updateSpans);
-            window.addEventListener('beforeprint', () => wrap.querySelectorAll('.pt-group-row td').forEach(cell => cell.colSpan = 4));
-            window.addEventListener('afterprint', updateSpans);
-        }
 
-        const faqList = document.querySelector('.faq-list');
-        if (faqList) {
-            const questions = Array.from(faqList.querySelectorAll('.faq-q'));
-            questions.forEach(question => {
-                question.addEventListener('click', () => {
-                    const shouldOpen = question.getAttribute('aria-expanded') !== 'true';
-                    questions.forEach(other => {
-                        const open = other === question && shouldOpen;
-                        other.setAttribute('aria-expanded', String(open));
-                        other.parentElement.classList.toggle('open', open);
-                        const answer = document.getElementById(other.getAttribute('aria-controls'));
-                        if (answer) answer.hidden = !open;
-                    });
-                });
+            set(target.dataset.billing || 'yearly');
+        });
+
+        // "Switch to yearly and save X%" links inside the monthly price view
+        $$('[data-switch]').forEach(link => {
+            link.addEventListener('click', () => {
+                const container = link.closest('[data-billing]');
+                const group = groups.find(g => $(g.dataset.billingTarget) === container);
+                const button = group && $(`[data-billing="${link.dataset.switch}"]`, group);
+                if (button) button.click();
             });
-            faqList.dataset.faqReady = 'true';
-        }
-
-        // Keep content visible even when observers or animations are unavailable.
-        document.querySelectorAll('.reveal').forEach(element => element.classList.add('vis'));
+        });
     }
+
+    /* ------------------------------------------------------------------
+     * "Show only differences": hides rows flagged data-common and any
+     * group heading left with no visible rows.
+     * ---------------------------------------------------------------- */
+    function initDifferences() {
+        const box = $('#diffOnly');
+        const table = $('#compareTable');
+        const status = $('#diffStatus');
+        if (!box || !table) return;
+
+        const apply = () => {
+            const only = box.checked;
+            const groups = [];
+            $$('tbody tr', table).forEach(row => {
+                if (row.classList.contains('pt-group-row')) groups.push({ head: row, rows: [] });
+                else if (groups.length) groups[groups.length - 1].rows.push(row);
+            });
+
+            let shownTotal = 0;
+            groups.forEach(group => {
+                let shown = 0;
+                group.rows.forEach(row => {
+                    const hide = only && row.hasAttribute('data-common');
+                    row.hidden = hide;
+                    if (!hide) shown++;
+                });
+                group.head.hidden = shown === 0;
+                shownTotal += shown;
+            });
+
+            if (status) {
+                status.textContent = only
+                    ? `Showing ${shownTotal} features that differ between Free and Pro.`
+                    : 'Showing all features.';
+            }
+        };
+
+        box.addEventListener('change', apply);
+        apply();
+    }
+
+    /* ------------------------------------------------------------------
+     * FAQ accordion (one open at a time; deep links open their answer).
+     * Without JS every answer stays visible (see CSS).
+     * ---------------------------------------------------------------- */
+    function initFaq() {
+        const list = $('.faq-list');
+        if (!list) return;
+        const questions = $$('.faq-q', list);
+
+        const toggle = (question, open) => {
+            question.setAttribute('aria-expanded', String(open));
+            question.closest('.faq-item').classList.toggle('open', open);
+            const answer = document.getElementById(question.getAttribute('aria-controls'));
+            if (answer) answer.hidden = !open;
+        };
+
+        questions.forEach(question => {
+            question.addEventListener('click', () => {
+                const open = question.getAttribute('aria-expanded') !== 'true';
+                questions.forEach(other => toggle(other, other === question && open));
+            });
+        });
+
+        const openFromHash = () => {
+            const id = window.location.hash.slice(1);
+            if (!id.startsWith('faq-answer-')) return;
+            const question = questions.find(q => q.getAttribute('aria-controls') === id);
+            if (question) {
+                questions.forEach(other => toggle(other, other === question));
+                question.scrollIntoView({ block: 'center' });
+            }
+        };
+
+        list.dataset.ready = 'true';
+        questions.forEach(question => toggle(question, false));
+        openFromHash();
+        window.addEventListener('hashchange', openFromHash);
+    }
+
+    /* ------------------------------------------------------------------
+     * Sub-navigation: highlight the section currently in view.
+     * ---------------------------------------------------------------- */
+    function initScrollSpy() {
+        const links = $$('.subnav a[href^="#"]');
+        if (!links.length || !('IntersectionObserver' in window)) return;
+
+        const sections = links
+            .map(link => ({ link, section: document.getElementById(link.getAttribute('href').slice(1)) }))
+            .filter(item => item.section);
+
+        const setCurrent = link => links.forEach(other => {
+            if (other === link) {
+                other.setAttribute('aria-current', 'true');
+                // keep the active chip visible in the horizontally scrolling bar on phones
+                const bar = other.parentElement;
+                const left = other.offsetLeft - (bar.clientWidth - other.offsetWidth) / 2;
+                if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left, behavior: 'smooth' });
+            } else {
+                other.removeAttribute('aria-current');
+            }
+        });
+
+        const visible = new Map();
+        const observer = new IntersectionObserver(entries => {
+            entries.forEach(entry => visible.set(entry.target, entry.isIntersecting ? entry.intersectionRatio : 0));
+            let best = null;
+            let bestRatio = 0;
+            sections.forEach(item => {
+                const ratio = visible.get(item.section) || 0;
+                if (ratio > bestRatio) { best = item; bestRatio = ratio; }
+            });
+            if (best) setCurrent(best.link);
+        }, { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.1, 0.25, 0.5, 1] });
+
+        sections.forEach(item => observer.observe(item.section));
+    }
+
+    /* ------------------------------------------------------------------
+     * Social-link gate modal: close button, Esc, backdrop click.
+     * ---------------------------------------------------------------- */
+    function initModal() {
+        const modal = $('#socialGateModal');
+        if (!modal) return;
+        const previous = document.activeElement;
+        const close = () => {
+            modal.classList.remove('is-open');
+            document.removeEventListener('keydown', onKey);
+            if (previous && previous.focus) previous.focus();
+        };
+        const onKey = event => { if (event.key === 'Escape') close(); };
+
+        $$('[data-close-modal]', modal).forEach(button => button.addEventListener('click', close));
+        modal.addEventListener('click', event => { if (event.target === modal) close(); });
+        document.addEventListener('keydown', onKey);
+        const first = $('a, button', modal);
+        if (first) first.focus();
+    }
+
+    function init() {
+        initBilling();
+        initDifferences();
+        initFaq();
+        initScrollSpy();
+        initModal();
+    }
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
     else init();
 })();
