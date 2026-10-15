@@ -37,7 +37,7 @@ async function open() {
 }
 
 function expiresText() {
-  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(meta.expires_at || ''); return m ? 'Link available until ' + PZC.fmtDateTime(meta.expires_at) + ' (server time)' : '';
+  return meta.expires_ts ? 'Link available until ' + PZC.fmtTs(meta.expires_ts) : '';
 }
 function draw() {
   const grid = h('div', { class: 'pzc-flat-grid d-m', id: 'pzcShareGrid' });
