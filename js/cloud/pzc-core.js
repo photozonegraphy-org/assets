@@ -129,6 +129,17 @@ PZC.fmtDayHeading = function (key) {
   if (diff === 1) return 'Yesterday · ' + full;
   return full;
 };
+/** Epoch seconds -> the viewer's LOCAL date and time (server clocks are never shown). */
+PZC.fmtTs = function (ts) {
+  return ts ? new Date(Number(ts) * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+};
+/** Local calendar day (YYYY-MM-DD) of an epoch-seconds timestamp. */
+PZC.dayOfTs = function (ts) {
+  const d = new Date(Number(ts) * 1000);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+/** replaceChildren that ignores null/false (the native one would print the word "null"). */
+PZC.fill = function (el, ...kids) { el.replaceChildren(...kids.flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false)); };
 PZC.fmtDateTime = function (s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s || '');
   if (!m) return s || '';
@@ -176,7 +187,7 @@ PZC.toast = function (msg, type, ms, action) {
 };
 
 /* ---------- modal ---------- */
-PZC.modal = function ({ title, body, actions, wide, onClose }) {
+PZC.modal = function ({ title, body, actions, wide, onClose, canClose }) {
   const host = document.getElementById('pzcOverlays') || document.body;
   const prevFocus = document.activeElement;
   const foot = h('div', { class: 'pzc-modal-foot' });
@@ -185,7 +196,13 @@ PZC.modal = function ({ title, body, actions, wide, onClose }) {
     h('div', { class: 'pzc-modal-body' }, typeof body === 'string' ? h('p', { text: body }) : body),
     foot);
   const back = h('div', { class: 'pzc-modal-back' }, box);
-  const api = { el: box, close() { document.removeEventListener('keydown', onKey, true); back.remove(); if (prevFocus && prevFocus.focus) prevFocus.focus(); if (onClose) onClose(); } };
+  let closing = false;
+  const api = { el: box, close(force) {
+    if (closing) return;
+    if (!force && canClose) { closing = true; Promise.resolve(canClose()).then((ok) => { closing = false; if (ok) api.close(true); }); return; }
+    closing = true;
+    document.removeEventListener('keydown', onKey, true); back.remove(); if (prevFocus && prevFocus.focus) prevFocus.focus(); if (onClose) onClose();
+  } };
   function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); api.close(); } }
   document.addEventListener('keydown', onKey, true);
   back.addEventListener('mousedown', (e) => { if (e.target === back) api.close(); });
@@ -202,7 +219,7 @@ PZC.modal = function ({ title, body, actions, wide, onClose }) {
   });
   host.append(back);
   PZC.hydrateIcons(box);
-  const first = box.querySelector('input,textarea,select') || foot.querySelector('.pzc-btn-primary,.pzc-btn-danger') || foot.lastChild;
+  const first = box.querySelector('input:not([type=hidden]),select') || foot.querySelector('.pzc-btn-primary,.pzc-btn-danger') || foot.lastChild;
   if (first && first.focus) setTimeout(() => first.focus(), 30);
   return api;
 };
