@@ -8,18 +8,19 @@
 (function () {
 'use strict';
 const PZC = window.PZC, C = PZC.config;
-const MAX_CONN = 6, PART_LANES = 4, SIGN_BATCH = 8, FIN_BATCH = 20, REG_DELAY = 120;
+const MAX_CONN = 6, PART_LANES = 4, SIGN_BATCH = 8, FIN_BATCH = 40, REG_DELAY = 120, MAX_INFLIGHT = 100;
+const QUOTA_MSG = 'Not enough storage left. Free up space (empty the trash too) or add storage.';
 const ISSUES = {
   original_not_uploaded: 'The file did not arrive completely. Please retry.',
   bad_size: 'The uploaded file has an invalid size.',
   unsafe_content: 'Rejected: the file content does not match its type.',
   verification_unavailable: 'Could not verify the file. Please retry.',
-  quota: 'Not enough storage left.',
+  quota: QUOTA_MSG,
 };
 const REASONS = {
   too_large: (r) => 'Too large (limit ' + PZC.fmtBytes(r.max_bytes || C.maxFileBytes) + ').',
   type_not_allowed: (r) => 'File type .' + (r.ext || '') + ' is not allowed.',
-  quota: () => 'Not enough storage left.', invalid: () => 'Invalid file.', storage_unavailable: () => 'Storage is busy. Please retry.',
+  quota: () => QUOTA_MSG, invalid: () => 'Invalid file.', storage_unavailable: () => 'Storage is busy. Please retry.',
 };
 
 const U = { items: [], onChange: null, onCommitted: null };
@@ -94,6 +95,7 @@ async function withRetry(item, fn, { tries = 3, retry403 = false } = {}) {
 /* ---------- 1) enqueue + pre-check ---------- */
 async function enqueue(files, folderId) {
   const list = Array.from(files || []);
+  U.quotaFull = false;
   let rejected = 0;
   for (const file of list) {
     const category = PZC.categoryOf(file.name);
@@ -165,16 +167,21 @@ function scheduleRegister() {
   if (regTimer || regBusy) return;
   regTimer = setTimeout(() => { regTimer = null; register(); }, REG_DELAY);
 }
+let regWait = 0;
+const inflight = () => U.items.filter((i) => ['registering', 'uploading', 'finalizing'].includes(i.status)).length;
 async function register() {
   if (regBusy) return;
   regBusy = true;
   try {
     for (;;) {
+      if (Date.now() < regWait) await sleep(regWait - Date.now());
+      const room = MAX_INFLIGHT - inflight();                       // back-pressure: never flood the server with a huge queue
+      if (room <= 0) break;
       const ready = U.items.filter((i) => i.status === 'ready' && !i.aborted);
       if (!ready.length) break;
-      // one folder per request; keep requests small
+      if (U.quotaFull) { ready.forEach((i) => fail(i, QUOTA_MSG)); break; }   // storage is full: stop early, no wasted work
       const folder = ready[0].folderId;
-      const batch = ready.filter((i) => i.folderId === folder).slice(0, C.maxFilesPerBatch || 25);
+      const batch = ready.filter((i) => i.folderId === folder).slice(0, Math.min(C.maxFilesPerBatch || 25, room));
       batch.forEach((i) => { i.status = 'registering'; });
       notify();
       let res;
@@ -183,8 +190,14 @@ async function register() {
           name: i.name, size: i.size, taken_at: i.takenAt, width: i.width || null, height: i.height || null, exif: i.exif || {},
           preview_size: i.previewBlob ? i.previewBlob.size : 0, preview_mime: i.previewMime || null })) } });
       } catch (e) {
+        if (e.status === 429 || e.network || (e.status && e.status >= 500)) {            // busy: wait a little and retry, never fail the files
+          batch.forEach((i) => { i.status = 'ready'; });
+          regWait = Date.now() + 4000;
+          continue;
+        }
+        if (e.data && e.data.storage_full) U.quotaFull = true;
         batch.forEach((i) => fail(i, e.message || 'Could not start the upload.'));
-        if (e.status === 403 || e.status === 429) { U.items.filter((i) => i.status === 'ready').forEach((i) => fail(i, e.message)); }
+        if (U.quotaFull) { U.items.filter((i) => i.status === 'ready').forEach((i) => fail(i, QUOTA_MSG)); break; }
         continue;
       }
       const planByIndex = new Map(res.upload_plan.map((p) => [p.index, p]));
@@ -192,12 +205,12 @@ async function register() {
       batch.forEach((item, idx) => {
         const plan = planByIndex.get(idx);
         if (plan) { item.fileId = plan.file_id; startUpload(item, plan); }
-        else { const r = rejByIndex.get(idx) || {}; fail(item, (REASONS[r.reason] || (() => 'Could not be uploaded.'))(r)); }
+        else { const r = rejByIndex.get(idx) || {}; if (r.reason === 'quota') U.quotaFull = true; fail(item, (REASONS[r.reason] || (() => 'Could not be uploaded.'))(r)); }
       });
     }
   } finally {
     regBusy = false;
-    if (U.items.some((i) => i.status === 'ready')) scheduleRegister();
+    if (U.items.some((i) => i.status === 'ready') && inflight() < MAX_INFLIGHT && !U.quotaFull) scheduleRegister();
   }
 }
 
@@ -206,6 +219,7 @@ function fail(item, message) {
   item.status = 'error'; item.error = message;
   item.xhrs.forEach((x) => x.abort());
   notify();
+  scheduleRegister();
 }
 
 async function startUpload(item, plan) {
@@ -305,9 +319,11 @@ async function flushFinalize() {
           if (ok.has(i.fileId)) { i.status = 'done'; i.origLoaded = i.size; i.prevLoaded = i.previewBlob ? i.previewBlob.size : 0; }
           else fail(i, ISSUES[bad.get(i.fileId)] || 'The upload could not be completed.');
         });
-        if (batch.some((i) => i.status === 'done') && U.onCommitted) U.onCommitted();
+        const doneNow = batch.filter((i) => i.status === 'done').length;
+        if (doneNow && U.onCommitted) U.onCommitted(doneNow);
       }
       notify();
+      scheduleRegister();
     }
   } finally {
     finBusy = false;
