@@ -2343,9 +2343,9 @@ body.pzg-nudge-lock{overflow:hidden;}
     });
   }
 
-  function init() {
-    if (CONFIG.EXCLUDE.test(window.location.pathname)) return;
-    boot(0);
+    function init() {
+    // Auto-show disabled: the nudge opens only via PZGLoginNudge.show()
+    return;
   }
 
   window.PZGLoginNudge = {
