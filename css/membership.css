@@ -1,19 +1,17 @@
 /* ==========================================================================
    PhotoZone Graphy: shared design system (membership.css)
-   Black type, warm white surfaces, one gold accent. Loud only where it sells:
+   Black type on white. The only loud element is the dark Pro card:
    the Pro card and the yearly price.
    ========================================================================== */
 :root{
  --bg:#fff;--bg-sunk:#f5f5f5;--bg-tint:#fafafa;--mute:#f5f5f5;--line:#e6e6e6;--line-strong:#cfcfcf;
- --ink:#000;--ink-2:#1a1a1a;--ink-3:#3a3a3a;--ink-4:#555;
- --gold:#f5a300;--gold-2:#e8590c;--gold-soft:#ffe7a8;--gold-tint:#fff3d0;--gold-line:#f0d28a;
- --grad:linear-gradient(135deg,#ffd75e 0%,#f5a300 52%,#e8590c 100%);
+ --ink:#000;--ink-2:#1a1a1a;--ink-3:#3a3a3a;--ink-4:#555; 
  --warn:#a63a14;--warn-tint:#a63a140d;
  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
  --r:10px;--r-lg:16px;--r-xl:22px;
  --edge:clamp(16px,4vw,64px);--content-w:min(1240px,100% - (var(--edge)*2));
  --site-nav-h:var(--pz-h,64px);--subnav-h:52px;--sticky-top:calc(var(--site-nav-h) + var(--subnav-h));
- --shadow:0 1px 2px #0a0a0a0d,0 18px 44px -12px #f5a30059;
+ --shadow:0 22px 50px -18px #000000a6;
 }
 *,*::before,*::after{box-sizing:border-box}
 *{margin:0;padding:0}
@@ -57,8 +55,8 @@ ul,ol{list-style:none}button{font-family:inherit}
 .pt-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;max-width:230px;min-height:46px;padding:10px 18px;border-radius:var(--r);border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-size:.9rem;font-weight:700;line-height:1.3;text-align:center;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease,background .12s ease}
 .pt-cta:hover{background:var(--bg-sunk)}
 .pt-cta-primary{background:var(--ink);color:#fff}.pt-cta-primary:hover{background:#262626}
-.pt-cta-gold{border-color:#c47f00;background:var(--grad);color:var(--ink);box-shadow:0 8px 22px -8px #f5a300aa}
-.pt-cta-gold:hover{background:var(--grad);transform:translateY(-1px);box-shadow:0 12px 28px -8px #f5a300cc}
+.pt-cta-gold{border-color:#fff;background:#fff;color:#000;box-shadow:none}
+.pt-cta-gold:hover{background:#e9e9e9}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:100px;background:#fff;border:1px solid var(--line-strong);font-size:.74rem;font-weight:700;white-space:nowrap}
 .chip-gold{background:var(--mute);border-color:var(--line-strong)}
@@ -105,9 +103,9 @@ ul,ol{list-style:none}button{font-family:inherit}
 .plan-list{display:grid;gap:11px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
 .plan-list li{display:flex;gap:10px;font-size:.9rem;line-height:1.5}
 .plan-list .ic{margin-top:3px;padding:3px;border-radius:50%;background:var(--ink);color:#fff;width:1.3em;height:1.3em;stroke-width:2.6}
-.plan-pro{border:2px solid transparent;background:linear-gradient(135deg,#fffdf6,#fff1c7 130%) padding-box,var(--grad) border-box;box-shadow:var(--shadow)}
-.plan-ribbon{position:absolute;top:-15px;left:clamp(22px,3vw,32px);display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:100px;background:var(--ink);color:#fff;font-size:.76rem;font-weight:800}
-.plan-ribbon .ic{color:#fff}
+.plan-pro{border:1px solid #ffffff33;background:linear-gradient(160deg,#2a2a2af2,#090909f7);color:#fff;box-shadow:var(--shadow)}
+.plan-ribbon{position:absolute;top:-15px;left:clamp(22px,3vw,32px);display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:100px;background:#fff;color:#000;box-shadow:0 2px 8px #0003;font-size:.76rem;font-weight:800}
+.plan-ribbon .ic{color:#000}
 .pro-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .pro-stats div{padding:12px 10px;border-radius:12px;background:#fff;border:1px solid #f0d28a;text-align:center}
 .pro-stats strong{display:block;font-size:1.25rem;font-weight:800;letter-spacing:-.03em;line-height:1.15}
@@ -276,3 +274,48 @@ th.pt-feat-name{font-weight:500;font-size:.9rem}
 .feat h4,.tier-card h4{font-size:1rem;font-weight:800}
 .feat h4{margin-bottom:6px}
 .tier-card h4{font-size:1.15rem;margin-bottom:14px}
+
+/* Pro card: dark, translucent */
+.plan-pro .plan-name,.plan-pro .price-num,.plan-pro .price-cur,.plan-pro strong,.plan-pro a,.plan-pro .link-btn{color:#fff}
+.plan-pro a,.plan-pro .link-btn{text-decoration-color:#fff}
+.plan-pro .plan-tag,.plan-pro .price-per,.plan-pro .price-billed,.plan-pro .price-compare,.plan-pro .plan-fine,.plan-pro .pro-stats span{color:#ffffffb8}
+.plan-pro .chip{background:#ffffff1f;border-color:#ffffff40;color:#fff}
+.plan-pro .pro-stats div{background:#ffffff14;border-color:#ffffff2e}
+.plan-pro .plan-list li{color:#ffffffe6}
+.plan-pro .plan-list .ic{background:#fff;color:#000}
+.plan-pro .plan-list{border-top-color:#ffffff26}
+
+/* Phones: smaller type, tighter spacing, stacked compact cards */
+@media(max-width:640px){
+ body{font-size:14px}
+ .page{padding-bottom:48px}.crumbs{padding-top:10px;font-size:.72rem}
+ .hero{padding-top:8px}.hero-title{font-size:1.55rem;margin-bottom:6px}.hero-sub{font-size:.9rem}
+ .plans{margin-top:10px}.plans-title{font-size:1rem}.plans-bar{margin-bottom:14px;gap:10px}
+ .bt-btn{min-height:38px;font-size:.82rem}
+ .plan-card{padding:18px;border-radius:16px}.plan-name{font-size:1.1rem}.plan-tag{font-size:.82rem}
+ .price-block{margin:12px 0}.price-num{font-size:2.3rem}
+ .pt-cta{min-height:44px;font-size:.86rem}
+ .plan-list{gap:8px;margin-top:14px;padding-top:14px}.plan-list li{font-size:.84rem}
+ .pro-stats{gap:6px}.pro-stats div{padding:8px 4px}.pro-stats strong{font-size:.95rem}.pro-stats span{font-size:.64rem}
+ .value-note,.notice-box{padding:10px 12px;font-size:.8rem;margin-top:12px}
+ .block{margin-top:36px}.block-head{margin-bottom:16px}.block-title{font-size:1.3rem}.block-lead{font-size:.88rem;margin-top:6px}
+ .sub-title{font-size:1rem;margin:24px 0 10px}.sub-lead{font-size:.84rem;margin:-4px 0 12px}
+ .cards{gap:8px}
+ .feat{display:grid;grid-template-columns:34px 1fr;gap:0 12px;padding:12px 14px;border-radius:12px}
+ .feat .ico{grid-row:1/3;width:34px;height:34px;border-radius:10px;margin:0}.feat .ico .ic{width:17px;height:17px}
+ .feat h4{font-size:.9rem;margin:0 0 2px}.feat p{font-size:.78rem;line-height:1.5}
+ .allowances{grid-template-columns:repeat(3,1fr)}.allowance{padding:12px 10px}.allowance strong{font-size:1.05rem}.allowance span,.allowance p{font-size:.7rem}
+ .stat-tiles{grid-template-columns:1fr}.stat-tile{padding:12px 14px}.stat-tile strong{font-size:1.4rem}
+ .tiers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tier-card{padding:14px 12px}.tier-card .price-num{font-size:1.7rem}.tier-desc{display:none}
+ .tier-card h4{margin-bottom:8px;font-size:1rem}.chips{margin-top:8px}.chip{font-size:.66rem;padding:3px 8px}.price-billed{font-size:.74rem}
+ .tier-cta{margin-top:12px}
+ .steps li{padding:12px 0;gap:10px}.steps h3{font-size:.9rem}.steps p{font-size:.8rem}
+ .test-card{padding:16px}.test-text{font-size:.85rem}
+ .quick-list{gap:10px}.quick-list p{font-size:.8rem}
+ .faq-q{min-height:48px;font-size:.88rem;padding:10px 0}.faq-a{font-size:.84rem;padding-bottom:14px}
+ .cta-band{padding:20px;margin-top:36px}.cta-band h2{font-size:1.15rem}.cta-band p{font-size:.84rem}
+ .disclaimer p,.fine,.plan-usage-notes{font-size:.74rem}
+ .price-table th,.price-table td{padding:9px 12px}th.pt-feat-name{font-size:.82rem}.pt-val{font-size:.8rem}
+ .pt-group-row td{padding:8px 12px;font-size:.68rem}.pt-head-cell{padding:16px 12px!important}.pt-head-price{font-size:1.6rem}
+ .subnav{margin-top:18px}
+}
