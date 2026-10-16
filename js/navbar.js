@@ -13,826 +13,664 @@
  *   3. Small links under the current page: put data-sb-section="Albums" on a block of that page (or just use <h2>s).
  *   The sidebar needs no setup beyond that. Hide button = per device (localStorage). Phones never get it.
  */
-(function () {
-  'use strict';
+/* ═══════════════════════════════════════════════════════════════════════════
+   NAVBAR v2: solid light top bar + hybrid mobile (bottom nav, explore sheet, drawer, search overlay)
+   Edit links in NAV below. (navData is kept only because the SIDEBAR still reads it.)
+   ═══════════════════════════════════════════════════════════════════════════ */
 
-  const ICONS = {
-    star: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`,
-    gallery: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z"/></svg>`,
-    clock: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.5 5v5.25l4.5 2.67-.75 1.23L11 13V7h1.5z"/></svg>`,
-    upload: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>`,
-    trophy: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>`,
-    archive: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>`,
-    clipboard: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm4 14H8v-2h8v2zm0-4H8v-2h8v2zm0-4H8V7h8v2z"/></svg>`,
-    medal: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm-1 7.93V14h2v1.93c-.32.04-.66.07-1 .07s-.68-.03-1-.07zm2-9.86V4h-2v2.07C8.61 6.57 7 8.6 7 11v1l-2 2v-4C5 6.48 8.13 3 12 3s7 3.48 7 7v4l-2-2v-1c0-2.4-1.61-4.43-4-4.93z"/></svg>`,
-    search: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>`,
-    gavel: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h12v2H1zM5.245 8.07l2.83-2.827 14.14 14.142-2.828 2.828zM12.317 1l5.657 5.656-2.83 2.83-5.655-5.657zM3.825 9.485l5.657 5.657-2.828 2.828-5.657-5.657z"/></svg>`,
-    badge: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 6.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm4.5 8.5c0-1.5-2-2.75-4.5-2.75S7.5 14.5 7.5 16v.7A8.7 8.7 0 0 0 12 18.5a8.7 8.7 0 0 0 4.5-1.8V16z"/></svg>`,
-    megaphone: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 8H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1v5l4-3.14V16h3l6 4V4l-6 4zm7 4c0-1.85-.79-3.55-2-4.9v9.8c1.21-1.35 2-3.05 2-4.9z"/></svg>`,
-    group: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
-    shield: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>`,
-    check: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
-    results: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>`,
-    pdf: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z"/></svg>`,
-    img2pdf: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-4.5-4.5l-2.5 3.01L9 16l-3 4h12l-3.5-4.5z"/></svg>`,
-    compress: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4V4H6v3H4v2zm10-5h-2v5h4V7h-2V4zM4 15h2v3h2v-5H4v2zm12 3v-3h4v-2h-4V8h-2v10h2z"/></svg>`,
-    eraser: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.24 3.56l4.24 4.24c.78.78.78 2.05 0 2.83L11.46 19.6c-.78.78-2.05.78-2.83 0l-8.48-8.48c-.78-.78-.78-2.05 0-2.83L9.17 0l7.07 7.07zM6.69 18.07l-5.66-5.66L3.5 10l5.66 5.66 1.17-1.17L4.66 9.83l1.41-1.41 5.66 5.66 1.17-1.17L7.24 8.24l1.41-1.41 5.66 5.66 3.54-3.54-4.24-4.24-8.48 8.48 8.48 8.48 1.06-1.06z"/></svg>`,
-    qr: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13 0h-2v2h2v-2zm0-4h-2v2h2v-2zm-4 0h-2v2h2v-2zm0 4h-2v2h2v-2zm4 4h-2v-2h-2v4h4v-2zm-8 0h2v-4h-2v4z"/></svg>`,
-    info: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 7h2v2h-2V7zm0 4h2v6h-2v-6zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>`,
-    book: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 5c-1.11-.35-2.33-.5-3.5-.5-1.95 0-4.05.4-5.5 1.5-1.45-1.1-3.55-1.5-5.5-1.5S2.45 4.9 1 6v14.65c0 .25.25.5.5.5.1 0 .15-.05.25-.05C3.1 20.45 5.05 20 6.5 20c1.95 0 4.05.4 5.5 1.5 1.35-.85 3.8-1.5 5.5-1.5 1.65 0 3.35.3 4.75 1.05.1.05.15.05.25.05.25 0 .5-.25.5-.5V6c-.6-.45-1.25-.75-2-1zm0 13.5c-1.1-.35-2.3-.5-3.5-.5-1.7 0-4.15.65-5.5 1.5V8c1.35-.85 3.8-1.5 5.5-1.5 1.2 0 2.4.15 3.5.5v11.5z"/></svg>`,
-    team: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>`,
-    mail: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>`,
-    doc: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`,
-    privacy: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>`,
-    person: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>`,
-    analytics: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>`,
-    person_add: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>`,
-    login: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>`,
-    send: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
-    certificate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2" ry="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M9 9l2 2 4-4"/></svg>',
-    pricing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/><text x="14" y="15" text-anchor="middle" font-size="8" font-weight="bold" fill="currentColor">$</text></svg >',
-    chevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
-  };
+// Used by the SIDEBAR only. Unchanged.
+const navData = [
+  {
+    title: "Gallery", subLinks: [
+      { label: "Curated Gallery", href: "/curated_gallery" },
+      { label: "General Gallery", href: "/gallery" },
+      { label: "Initial Gallery", href: "/Gallery" },
+      { label: "Upload Image", href: "/upload_image" }]
+  },
+  {
+    title: "Contests", subLinks: [
+      { label: "Active Contests", href: "/contests" },
+      { label: "Contest Archives", href: "/archives" },
+      { label: "Contest Results", href: "/merit_list" },
+      { label: "Recent Merit List", href: "/merit-list/the-global-exposure" }]
+  },
+  {
+    title: "Community", subLinks: [
+      { label: "Search Photographers", href: "/photographers" },
+      { label: "Jury Panel", href: "/Juror" },
+      { label: "Staff Members", href: "/staff" },
+      { label: "Ambassadors", href: "/amb" },
+      { label: "Full Team", href: "/Team" }]
+  },
+  {
+    title: "Certificates", subLinks: [
+      { label: "Claim Certificate", href: "/certificates/claim" },
+      { label: "Verify Certificate", href: "/certificates/verify" },
+      { label: "Merit List", href: "/merit_list" }]
+  },
+  {
+    title: "Tools", subLinks: [
+      { label: "PDF to Image", href: "/tools/converter/pdf2img" },
+      { label: "Image to PDF", href: "/tools/converter/img2pdf" },
+      { label: "Image Compressor", href: "/tools/imagecompressor" },
+      { label: "AI Background Remover", href: "/tools/bg-remover" },
+      { label: "QR Code Generator", href: "/tools/qr-generator" },
+      { label: "EXIF Extractor", href: "/tools/exif-extractor" }]
+  },
+  {
+    title: "About", subLinks: [
+      { label: "Our Story", href: "/about" },
+      { label: "Our Team", href: "/Team" },
+      { label: "Contact Us", href: "/contact" },
+      { label: "Terms & Conditions", href: "/legal/terms" },
+      { label: "Privacy Policy", href: "/legal/privacy-policy" }]
+  }
+];
 
-  const icon = (key, size = 13, extraStyle = '') =>
-    `<span style="display:inline-flex;align-items:center;flex-shrink:0;width:${size}px;height:${size}px;${extraStyle}">${ICONS[key] || ''}</span>`;
+const API_USER = '/auth/sidebar-ajax.php';
+const API_SEARCH = '/auth/search-ajax.php';
+const CACHE_KEY = 'pzg_sb_user';          // same cache the sidebar uses
+const RECENT_KEY = 'pzg_nb_recent';
+const LOGO = 'https://img.photozonegraphy.com/assets/dark_logo.png';
+const NO_BNAV = /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i;
 
-  const navData = [
-    {
-      title: "Gallery",
-      subLinks: [
-        { label: "Curated Gallery", href: "/curated_gallery", iconKey: "star" },
-        { label: "General Gallery", href: "/gallery", iconKey: "gallery" },
-        { label: "Initial Gallery", href: "/Gallery", iconKey: "clock" },
-        { label: "Upload Image", href: "/upload_image", iconKey: "upload" },
-      ]
-    },
-    {
-      title: "Contests",
-      subLinks: [
-        { label: "Active Contests", href: "/contests", iconKey: "trophy" },
-        { label: "Contest Archives", href: "/archives", iconKey: "archive" },
-        { label: "Contest Results", href: "/merit_list", iconKey: "clipboard" },
-        { label: "Recent Merit List", href: "/merit-list/the-global-exposure", iconKey: "medal" },
-      ]
-    },
-    {
-      title: "Community",
-      subLinks: [
-        { label: "Search Photographers", href: "/photographers", iconKey: "search" },
-        { label: "Jury Panel", href: "/Juror", iconKey: "gavel" },
-        { label: "Staff Members", href: "/staff", iconKey: "badge" },
-        { label: "Ambassadors", href: "/amb", iconKey: "megaphone" },
-        { label: "Full Team", href: "/Team", iconKey: "group" },
-      ]
-    },
-    {
-      title: "Certificates",
-      subLinks: [
-        { label: "Claim Certificate", href: "/certificates/claim", iconKey: "shield" },
-        { label: "Verify Certificate", href: "/certificates/verify", iconKey: "check" },
-        { label: "Merit List", href: "/merit_list", iconKey: "results" },
-      ]
-    },
-    {
-      title: "Tools",
-      subLinks: [
-        { label: "PDF to Image", href: "/tools/converter/pdf2img", iconKey: "pdf" },
-        { label: "Image to PDF", href: "/tools/converter/img2pdf", iconKey: "img2pdf" },
-        { label: "Image Compressor", href: "/tools/imagecompressor", iconKey: "compress" },
-        { label: "AI Background Remover", href: "/tools/bg-remover", iconKey: "eraser" },
-        { label: "QR Code Generator", href: "/tools/qr-generator", iconKey: "qr" },
-        { label: "EXIF Extractor", href: "/tools/exif-extractor", iconKey: "info" },
-      ]
-    },
-    {
-      title: "About",
-      subLinks: [
-        { label: "Our Story", href: "/about", iconKey: "book" },
-        { label: "Our Team", href: "/Team", iconKey: "team" },
-        { label: "Contact Us", href: "/contact", iconKey: "mail" },
-        { label: "Terms & Conditions", href: "/legal/terms", iconKey: "doc" },
-        { label: "Privacy Policy", href: "/legal/privacy-policy", iconKey: "privacy" },
-      ]
-    }
+// l=label h=href ic=icon d=description k=search keywords
+const NAV = [
+  {
+    id: 'gallery', title: 'Gallery', links: [
+      { l: 'Curated Gallery', h: '/curated_gallery', ic: 'award', d: 'Hand-picked best work', k: 'featured best' },
+      { l: 'General Gallery', h: '/gallery', ic: 'image', d: 'Browse every photo', k: 'photos browse all' },
+      { l: 'Upload Image', h: '/upload_image', ic: 'upload', d: 'Share your photography', k: 'submit add post' }]
+  },
+  {
+    id: 'contests', title: 'Contests', links: [
+      { l: 'Active Contests', h: '/contests', ic: 'trophy', d: 'Enter an open contest', k: 'competition compete enter' },
+      { l: 'Contest Archives', h: '/archives', ic: 'archive', d: 'Past contests', k: 'previous old' },
+      { l: 'Contest Results', h: '/merit_list', ic: 'list', d: 'Winners and merit lists', k: 'winners merit ranking' }]
+  },
+  {
+    id: 'community', title: 'Community', links: [
+      { l: 'Search Photographers', h: '/photographers', ic: 'search', d: 'Find people to follow', k: 'people profiles members' },
+      { l: 'Jury Panel', h: '/Juror', ic: 'shield', d: 'Meet our jurors', k: 'jurors judges' },
+      { l: 'Ambassadors', h: '/amb', ic: 'star', d: 'Our global ambassadors', k: 'ambassador' },
+      { l: 'Our Team', h: '/Team', ic: 'users', d: 'The people behind PhotoZone', k: 'staff team' }]
+  },
+  {
+    id: 'tools', title: 'Tools', links: [
+      { l: 'PDF to Image', h: '/tools/converter/pdf2img', ic: 'file', d: 'Convert PDF pages to images', k: 'convert pdf2img' },
+      { l: 'Image to PDF', h: '/tools/converter/img2pdf', ic: 'file', d: 'Combine images into a PDF', k: 'convert img2pdf' },
+      { l: 'Image Compressor', h: '/tools/imagecompressor', ic: 'image', d: 'Shrink file size', k: 'compress reduce size' },
+      { l: 'AI Background Remover', h: '/tools/bg-remover', ic: 'tool', d: 'Cut out backgrounds', k: 'remove transparent cutout' },
+      { l: 'QR Code Generator', h: '/tools/qr-generator', ic: 'grid', d: 'Make a QR code', k: 'qr' },
+      { l: 'EXIF Extractor', h: '/tools/exif-extractor', ic: 'info', d: 'Read photo metadata', k: 'metadata camera settings' }]
+  },
+  {
+    id: 'more', title: 'More', links: [
+      { l: 'Verify Certificate', h: '/certificates/verify', ic: 'check', d: 'Check a certificate is real', k: 'certificate authenticity' },
+      { l: 'Membership & Pricing', h: '/membership', ic: 'tag', d: 'Plans and Pro features', k: 'pro plans price upgrade subscribe' },
+      { l: 'PhotoZone Transfer', h: '/transfer', ic: 'send', d: 'Send large files', k: 'share files pro' },
+      { l: 'PhotoZone Cloud', h: '/cloud', ic: 'cloud', d: 'Store your work', k: 'storage files pro' },
+      { l: 'Our Story', h: '/about', ic: 'book', d: 'About PhotoZone Graphy', k: 'about' },
+      { l: 'Contact Us', h: '/contact', ic: 'mail', d: 'Get in touch', k: 'support help email' },
+      { l: 'Apply', h: '/apply', ic: 'plus', d: 'Join the team', k: 'volunteer jury ambassador' }]
+  }
+];
+// Findable in search, but not shown in menus
+const SEARCH_ONLY = [
+  { l: 'Staff Members', h: '/staff', ic: 'users', g: 'Community' },
+  { l: 'Recent Merit List', h: '/merit-list/the-global-exposure', ic: 'list', g: 'Contests' },
+  { l: 'Terms & Conditions', h: '/legal/terms', ic: 'file', g: 'Legal', k: 'terms of service' },
+  { l: 'Privacy Policy', h: '/legal/privacy-policy', ic: 'shield', g: 'Legal' },
+  { l: 'Log in', h: '/auth/login', ic: 'user', g: 'Account', k: 'sign in', guest: true },
+  { l: 'Sign up', h: '/auth/signup', ic: 'plus', g: 'Account', k: 'register create account join', guest: true }
+];
+const SOCIAL = [
+  ['Instagram', 'https://www.instagram.com/photozonegraphy/'],
+  ['YouTube', 'https://www.youtube.com/@PhotoZoneGraphy'],
+  ['Facebook', 'https://www.facebook.com/photozonegraphy/'],
+  ['X', 'https://x.com/photozonegraphy']
+];
+
+const P = {
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  menu: '<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  chev: '<polyline points="6 9 12 15 18 9"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-1.97 1.5C6.5 19 6 20.24 6 22"/><path d="M14 14.66V17c0 .55.47.98 1.97 1.5C17.5 19 18 20.24 18 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+  chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+  send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  archive: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>',
+  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  mail: '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22,6 12,13 2,6"/>'
+};
+const ic = (n, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const words = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+const tokens = (q) => norm(q).split(/\s+/).filter(Boolean).slice(0, 6);
+// true when a and b differ by at most one edit (typo tolerance)
+const near = (a, b) => {
+  if (a === b) return true;
+  const d = a.length - b.length; if (d > 1 || d < -1) return false;
+  let i = 0, j = 0, e = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++e > 1) return false;
+    if (d > 0) i++; else if (d < 0) j++; else { i++; j++; }
+  }
+  return e + (a.length - i) + (b.length - j) <= 1;
+};
+const hl = (text, toks) => {
+  let s = esc(text);
+  toks.forEach(t => { if (t.length < 2) return; s = s.replace(new RegExp('(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![^<]*>)', 'ig'), '<mark>$1</mark>'); });
+  return s;
+};
+const safeHref = (h) => (typeof h === 'string' && /^\/(?!\/)/.test(h)) ? h : '';
+const cur = () => (location.pathname.replace(/\/+$/, '') || '/').toLowerCase().replace(/\.php$/, '');
+const isCur = (h) => { const p = cur(), x = String(h).toLowerCase().replace(/\/+$/, '') || '/'; return x === '/' ? p === '/' : (p === x || p.startsWith(x + '/')); };
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+};
+
+const navCss = `
+:root{--pz-h:64px;--pz-accent:#2855a0;--pz-accent-d:#214a8f;--pz-ink:#1b2333;--pz-mute:#667085;--pz-line:#e8ebf1;--pz-soft:#f4f6fa;--pz-tint:#eef3fb;--pz-bn:60px}
+@media(max-width:1023.98px){:root{--pz-h:56px}}
+html.pz-lock{overflow:hidden}
+:where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov){font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--pz-ink);-webkit-font-smoothing:antialiased}
+:where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov) *{box-sizing:border-box}
+:where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov) :is(button,input){font-family:inherit}
+:where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov) a{color:inherit;text-decoration:none}
+@media(max-width:1023.98px){.pz-d-only{display:none!important}}
+@media(min-width:1024px){.pz-m-only{display:none!important}}
+@media(max-width:639.98px){.pz-hide-sm{display:none!important}}
+
+/* top bar */
+.pz-header{position:fixed;top:0;left:0;right:0;height:var(--pz-h);z-index:100;background:#fff;border-bottom:1px solid var(--pz-line);transition:box-shadow .2s ease}
+.pz-header.pz-scrolled{box-shadow:0 2px 14px rgba(16,24,40,.08)}
+.pz-header.pz-behind,.pz-bnav.pz-behind{z-index:0!important}
+.pz-bar{height:100%;max-width:1600px;margin:0 auto;padding:0 clamp(12px,2.6vw,32px);display:flex;align-items:center;gap:14px}
+.pz-logo{display:flex;align-items:center;flex:none}.pz-logo img{height:26px;width:auto;display:block}
+.pz-nav{display:flex;align-items:center;gap:2px}
+.pz-dd{position:relative}
+.pz-dd-btn{display:flex;align-items:center;gap:5px;height:38px;padding:0 11px;border:0;border-radius:10px;background:none;color:var(--pz-ink);font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+.pz-dd-btn svg{transition:transform .18s}
+.pz-dd-btn:hover,.pz-dd.is-open>.pz-dd-btn{background:var(--pz-soft)}
+.pz-dd.is-open>.pz-dd-btn svg{transform:rotate(180deg)}
+.pz-dd.is-current>.pz-dd-btn{color:var(--pz-accent)}
+.pz-avbtn{padding:3px;height:auto;border-radius:50%}.pz-avbtn:hover,.pz-dd.is-open>.pz-avbtn{background:var(--pz-soft)}
+.pz-pn{position:absolute;top:calc(100% + 8px);left:0;min-width:270px;background:#fff;border:1px solid var(--pz-line);border-radius:14px;box-shadow:0 14px 40px rgba(16,24,40,.14);padding:8px;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .16s,transform .16s,visibility .16s}
+.pz-pn::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
+.pz-pn.pz-r{left:auto;right:0}
+.pz-dd.is-open>.pz-pn{opacity:1;visibility:visible;transform:none}
+.pz-it{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;text-align:left;cursor:pointer;color:var(--pz-ink)}
+.pz-it:hover{background:var(--pz-soft)}.pz-it.is-on{background:var(--pz-tint)}
+.pz-it-ic{width:34px;height:34px;flex:none;border-radius:9px;background:var(--pz-tint);color:var(--pz-accent);display:grid;place-items:center}
+.pz-it b{display:block;font-size:13.5px;font-weight:600}.pz-it small{display:block;margin-top:1px;font-size:12px;color:var(--pz-mute)}
+.pz-ah{display:flex;align-items:center;gap:11px;padding:8px 10px 12px;margin-bottom:6px;border-bottom:1px solid var(--pz-line)}
+.pz-ah>span{min-width:0;flex:1}.pz-ah b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-ah small{font-size:12px;color:var(--pz-mute)}
+.pz-pill{font-style:normal;flex:none;padding:2px 9px;border-radius:99px;background:var(--pz-soft);color:var(--pz-mute);font-size:11px;font-weight:700}
+.pz-pill.is-pro{background:var(--pz-tint);color:var(--pz-accent)}
+.pz-av{flex:none;border-radius:50%;object-fit:cover;background:var(--pz-tint);color:var(--pz-accent);display:grid;place-items:center;font-weight:800;font-size:14px}
+
+/* buttons */
+.pz-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.pz-auth{display:flex;align-items:center;gap:8px}
+.pz-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 16px;border:1px solid var(--pz-line);border-radius:11px;background:#fff;color:var(--pz-ink);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s}
+.pz-btn:hover{background:var(--pz-soft)}
+.pz-btn-p{background:var(--pz-accent);border-color:var(--pz-accent);color:#fff}.pz-btn-p:hover{background:var(--pz-accent-d)}
+.pz-btn-l{border-color:transparent;background:none}
+@media(max-width:1023.98px){.pz-btn{height:38px;padding:0 13px}}
+.pz-ic{width:40px;height:40px;flex:none;border:0;border-radius:11px;background:none;color:var(--pz-ink);display:grid;place-items:center;cursor:pointer}.pz-ic:hover{background:var(--pz-soft)}
+
+/* search */
+.pz-search{position:relative;flex:1;min-width:0;max-width:400px;margin-left:auto}
+.pz-search .pz-si{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--pz-mute);display:flex;pointer-events:none}
+.pz-search input{width:100%;height:40px;padding:0 54px 0 38px;border:1px solid transparent;border-radius:12px;background:var(--pz-soft);color:var(--pz-ink);font-size:14px;outline:0;transition:background .15s,border-color .15s,box-shadow .15s}
+.pz-search input::-webkit-search-cancel-button{display:none}
+.pz-search input::placeholder{color:#8a93a3}
+.pz-search input:focus{background:#fff;border-color:var(--pz-accent);box-shadow:0 0 0 3px rgba(40,85,160,.13)}
+.pz-search kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:2px 6px;border:1px solid var(--pz-line);border-radius:6px;background:#fff;color:var(--pz-mute);font:600 11px/1.4 inherit;pointer-events:none}
+.pz-search input:focus~kbd{display:none}
+.pz-res.pz-float{position:absolute;top:calc(100% + 8px);right:0;width:min(480px,92vw);max-height:min(70vh,520px);overflow:auto;padding:6px;background:#fff;border:1px solid var(--pz-line);border-radius:14px;box-shadow:0 14px 40px rgba(16,24,40,.16);display:none}
+.pz-res.pz-float.is-open{display:block}
+.pz-rg{margin:8px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#98a1b1}
+.pz-ri{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:10px}
+.pz-ri:hover,.pz-ri.is-act{background:var(--pz-soft)}
+.pz-ri-ic{width:30px;height:30px;flex:none;border-radius:8px;background:var(--pz-tint);color:var(--pz-accent);display:grid;place-items:center}
+.pz-ri-t{min-width:0;flex:1}.pz-ri-t b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-ri-t small{display:block;font-size:12px;color:var(--pz-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-ri em{font-style:normal;font-size:10.5px;font-weight:700;color:#98a1b1;text-transform:uppercase;letter-spacing:.05em;flex:none}
+.pz-ri mark{background:#fff2c2;color:inherit;border-radius:3px;padding:0 1px}
+.pz-rn{padding:18px 12px;text-align:center;font-size:13px;color:var(--pz-mute)}
+.pz-hit{animation:pzHit 1.6s ease;border-radius:4px}
+@keyframes pzHit{0%,100%{background:transparent}15%{background:rgba(40,85,160,.22)}}
+
+/* layers (mobile) */
+.pz-scrim{position:fixed;inset:0;z-index:9000;background:rgba(16,24,40,.45);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.pz-scrim.is-on{opacity:1;visibility:visible;transition:opacity .25s,visibility 0s}
+.pz-drawer{position:fixed;top:0;right:0;bottom:0;width:min(340px,88vw);z-index:9001;background:#fff;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(16,24,40,.18);transform:translateX(100%);visibility:hidden;transition:transform .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
+.pz-drawer.is-on{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.22,1,.36,1),visibility 0s}
+.pz-dh{display:flex;align-items:center;justify-content:space-between;height:var(--pz-h);padding:0 14px 0 18px;border-bottom:1px solid var(--pz-line);flex:none}
+.pz-dh img{height:24px;width:auto}
+.pz-dbody{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 8px}
+.pz-du{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--pz-soft)}
+.pz-du>span{min-width:0;flex:1}.pz-du b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-du small{display:block;font-size:12.5px;color:var(--pz-mute);margin-top:2px}
+.pz-du-g{display:block}
+.pz-dq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.pz-dsearch{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 14px;margin:0 0 8px;border:1px solid var(--pz-line);border-radius:12px;background:#fff;color:var(--pz-mute);font-size:14px;cursor:pointer;text-align:left}
+.pz-ag{border-bottom:1px solid var(--pz-line)}
+.pz-ag summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:14px 6px;font-size:14px;font-weight:700;cursor:pointer}
+.pz-ag summary::-webkit-details-marker{display:none}
+.pz-ag summary svg{transition:transform .2s;color:var(--pz-mute)}.pz-ag[open]>summary svg{transform:rotate(180deg)}
+.pz-ag[open]{padding-bottom:6px}
+.pz-dl{display:flex;align-items:center;gap:12px;width:100%;padding:11px 10px;border:0;border-radius:10px;background:none;font-size:14.5px;font-weight:500;color:#344054;cursor:pointer;text-align:left}
+.pz-dl svg{color:var(--pz-mute);flex:none}.pz-dl:hover{background:var(--pz-soft)}.pz-dl.is-on{background:var(--pz-tint);color:var(--pz-accent)}.pz-dl.is-on svg{color:var(--pz-accent)}
+.pz-df{flex:none;padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--pz-line);font-size:12.5px;color:var(--pz-mute)}
+.pz-df .pz-btn{width:100%;margin-bottom:12px}
+.pz-df-r{display:flex;flex-wrap:wrap;gap:6px 14px}.pz-df-r a{font-weight:600}.pz-df-r a:hover{color:var(--pz-accent)}
+.pz-sheet{position:fixed;left:0;right:0;bottom:0;z-index:9001;max-height:86vh;overflow-y:auto;background:#fff;border-radius:22px 22px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);visibility:hidden;transition:transform .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
+.pz-sheet.is-on{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.22,1,.36,1),visibility 0s}
+.pz-grab{width:40px;height:4px;border-radius:4px;background:#d5dae3;margin:4px auto 14px}
+.pz-sheet h3{margin:0 0 12px;font-size:17px;font-weight:800}
+.pz-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pz-tile{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--pz-line);border-radius:14px;font-size:13.5px;font-weight:600}
+.pz-tile:active{background:var(--pz-soft)}.pz-tile .pz-it-ic{width:34px;height:34px}
+.pz-sheet .pz-btn{width:100%;margin-top:12px}
+.pz-sov{position:fixed;inset:0;z-index:9002;background:#fff;display:flex;flex-direction:column;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s,transform .2s,visibility 0s .2s}
+.pz-sov.is-on{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .2s,visibility 0s}
+.pz-sov-top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--pz-line);padding-top:calc(10px + env(safe-area-inset-top))}
+.pz-sov-in{position:relative;flex:1}.pz-sov-in svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--pz-mute)}
+.pz-sov-in input{width:100%;height:44px;padding:0 14px 0 40px;border:1px solid var(--pz-line);border-radius:12px;background:var(--pz-soft);font-size:16px;color:var(--pz-ink);outline:0}
+.pz-sov-in input::-webkit-search-cancel-button{display:none}
+.pz-sov-in input:focus{background:#fff;border-color:var(--pz-accent)}
+.pz-sov-x{border:0;background:none;color:var(--pz-accent);font-size:14px;font-weight:700;padding:10px 6px;cursor:pointer}
+.pz-sov-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 8px 24px}
+.pz-sov-body .pz-ri{padding:11px 10px}
+
+/* bottom nav (phones) */
+.pz-bnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:100;height:calc(var(--pz-bn) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--pz-line);grid-template-columns:repeat(5,1fr)}
+.pz-bi{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:#7b8597;font-size:11px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pz-bi.is-on{color:var(--pz-accent)}
+.pz-bi .pz-bav{box-shadow:0 0 0 1.5px var(--pz-line)}.pz-bi.is-on .pz-bav{box-shadow:0 0 0 2px var(--pz-accent)}
+.pz-bi-c{color:var(--pz-accent)}
+.pz-bc{display:grid;place-items:center;width:46px;height:46px;margin-top:-20px;border:3px solid #fff;border-radius:16px;background:var(--pz-accent);color:#fff;box-shadow:0 8px 18px -6px rgba(40,85,160,.65)}
+.pz-bi-c>span:last-child{margin-top:-1px}
+@media(max-width:767.98px){.pz-bnav{display:grid}body.pz-has-bnav{padding-bottom:calc(var(--pz-bn) + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.pz-drawer,.pz-sheet,.pz-sov,.pz-scrim,.pz-pn{transition:none!important}}
+`;
+
+const initNavbar = () => {
+  if (window.__pzgNavbar) return;
+  window.__pzgNavbar = true;
+
+  const U = { user: null, ready: false };
+  try { const c = JSON.parse(sessionStorage.getItem(CACHE_KEY)); if (c && c.loggedIn) { U.user = c; U.ready = true; } } catch (e) { }
+  const isIn = () => !!(U.user && U.user.loggedIn);
+  const profileHref = () => '/profile/' + encodeURIComponent((U.user && U.user.username) || '');
+  const accountLinks = () => [
+    { l: 'My Profile', h: profileHref(), ic: 'user', k: 'account' },
+    { l: 'My Analytics', h: '/profile-analytics', ic: 'chart', k: 'stats insights views' },
+    { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', k: 'claim certificate' },
+    { l: 'Settings', h: '/user/settings', ic: 'sliders', k: 'preferences password security 2fa passkey' },
+    { l: 'Membership & Pricing', h: '/membership', ic: 'tag', k: 'pro plan billing' }
   ];
-
-  const profileData = [
-    { label: "My Profile", href: "/profile/", iconKey: "person" },
-    { label: "Upload Image", href: "/upload_image", iconKey: "upload" },
-    { label: "My Analytics", href: "/profile-analytics", iconKey: "analytics" },
-    { label: "My Certificates", href: "/certificates/my_certificates", iconKey: "certificate" },
-    { label: "Search Profile", href: "/search", iconKey: "search" },
-    { label: "Sign Up", href: "/auth/signup", iconKey: "person_add" },
-    { label: "Pricing", href: "/membership", iconKey: "pricing" },
-    { label: "Log In", href: "/auth/login", iconKey: "login" },
-    { label: "Apply", href: "/apply", iconKey: "send" },
-  ];
-
-  const logos = {
-    light: "https://img.photozonegraphy.com/assets/dark_logo.png",
-    dark: "https://img.photozonegraphy.com/assets/light_logo.png"
+  const avatar = (cls, size) => {
+    const u = U.user || {}, n = String(u.fullName || u.username || '?').trim(), i = esc(n.charAt(0).toUpperCase());
+    return u.avatar
+      ? '<img class="pz-av ' + cls + '" src="' + esc(u.avatar) + '" alt="" width="' + size + '" height="' + size + '" decoding="async" data-i="' + i + '">'
+      : '<span class="pz-av ' + cls + '" style="width:' + size + 'px;height:' + size + 'px">' + i + '</span>';
   };
-
-  const addResourceHints = () => {
-    const frag = document.createDocumentFragment();
-    ['dns-prefetch', 'preconnect'].forEach(rel => {
-      const l = document.createElement('link');
-      l.rel = rel; l.href = 'https://img.photozonegraphy.com';
-      if (rel === 'preconnect') l.crossOrigin = 'anonymous';
-      frag.appendChild(l);
-    });
-    [logos.light, logos.dark].forEach(url => {
-      const l = document.createElement('link');
-      l.rel = 'preload'; l.as = 'image'; l.href = url; l.fetchPriority = 'high';
-      frag.appendChild(l);
-    });
-    document.head.appendChild(frag);
-  };
-
-  const css = `
-        :root {
-            --pz-h: 64px;
-            --pz-ease: cubic-bezier(0.22, 1, 0.36, 1);
-            --pz-fast: 0.18s ease;
-            --pz-smooth: 0.32s var(--pz-ease);
-        }
-        .pz-header.pz-behind { z-index: 0 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-        .pz-header {
-            position: fixed; top: 0; left: 0; width: 100%;
-            z-index: 100; height: var(--pz-h);
-            transition: background var(--pz-smooth), border-color var(--pz-smooth), backdrop-filter var(--pz-smooth), box-shadow var(--pz-smooth);
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-            border-bottom: 1px solid transparent;
-            will-change: background, border-color;
-        }
-        .pz-header.pz-scrolled.theme-light { box-shadow: 0 2px 20px rgba(0,0,0,0.32); }
-        .pz-header.pz-scrolled.theme-dark  { box-shadow: 0 2px 20px rgba(0,0,0,0.36); }
-        .pz-header.theme-light {
-            background: rgba(255,255,255,0.18) !important;
-            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-            border-bottom-color: rgba(0,0,0,0.06) !important;
-        }
-        .pz-header.theme-dark {
-            background: rgba(0,0,0,0.18) !important;
-            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-            border-bottom-color: rgba(255,255,255,0.06) !important;
-        }
-        .pz-nav-container {
-            width: 100%; height: var(--pz-h); max-width: 100vw;
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 0 clamp(16px, 4vw, 52px); position: relative;
-            box-sizing: border-box;
-        }
-        .pz-logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
-        .pz-logo-wrap { position: relative; display: flex; align-items: center; min-width: 120px; }
-        .pz-logo-img { height: 28px; width: auto; display: block; transition: opacity 0.28s ease; }
-        .pz-logo-img.pz-logo-dark { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
-        .pz-header.theme-light .pz-logo-img.pz-logo-light { opacity: 1; }
-        .pz-header.theme-light .pz-logo-img.pz-logo-dark  { opacity: 0; }
-        .pz-header.theme-dark  .pz-logo-img.pz-logo-light { opacity: 0; }
-        .pz-header.theme-dark  .pz-logo-img.pz-logo-dark  { opacity: 1; }
-        .pz-nav-main { display: flex; align-items: center; gap: 0.25rem; height: var(--pz-h); position: relative; }
-        .pz-nav-item { display: flex; align-items: center; height: var(--pz-h); }
-        .pz-main-link {
-            text-decoration: none; font-size: 0.8rem; font-weight: 600;
-            letter-spacing: 0.08em; text-transform: uppercase;
-            padding: 0 1rem; height: 100%; display: flex; align-items: center;
-            cursor: pointer; white-space: nowrap; transition: color var(--pz-fast); position: relative;
-        }
-        .pz-main-link::after {
-            content: ''; position: absolute; bottom: 14px; left: 50%;
-            width: 0; height: 2px; border-radius: 2px;
-            transform: translateX(-50%); transition: width var(--pz-smooth);
-        }
-        .pz-header.theme-light .pz-main-link { color: #111; }
-        .pz-header.theme-light .pz-main-link::after { background: #111; }
-        .pz-header.theme-dark  .pz-main-link { color: rgba(255,255,255,0.88); }
-        .pz-header.theme-dark  .pz-main-link::after { background: #fff; }
-        .pz-nav-item:hover .pz-main-link::after { width: 0; }
-
-.pz-mega-panel-wrap {
-    position: fixed; top: var(--pz-h); left: 0;
-    padding-top: 10px; margin-top: -10px;
-    opacity: 0; visibility: hidden; pointer-events: none;
-    transition: opacity var(--pz-smooth), visibility var(--pz-smooth);
-}
-.pz-mega-panel {
-    display: flex; gap: 0; width: max-content;
-    max-width: calc(100vw - 24px);
-    background: rgba(255,255,255,0.92);
-    backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    border: 1px solid rgba(0,0,0,0.13); border-radius: 14px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.28), 0 12px 28px rgba(0,0,0,0.43), 0 32px 64px rgba(0,0,0,0.10);
-    transform: translateY(-4px) scale(0.995); transform-origin: top right;
-    transition: transform var(--pz-smooth);
-    box-sizing: border-box;
-    overflow-x: auto;
-}
-.pz-nav-main:hover .pz-mega-panel-wrap, .pz-mega-panel-wrap:hover {
-            opacity: 1; visibility: visible; pointer-events: auto;
-        }
-        .pz-nav-main:hover .pz-mega-panel, .pz-mega-panel-wrap:hover .pz-mega-panel {
-            transform: translateY(0) scale(1);
-        }
-        .pz-nav-main.pz-pinned .pz-mega-panel-wrap {
-            opacity: 1; visibility: visible; pointer-events: auto;
-        }
-        .pz-nav-main.pz-pinned .pz-mega-panel {
-            transform: translateY(0) scale(1);
-        }
-        .pz-mega-col { padding: 1.4rem 1.5rem; min-width: 0; width: max-content; border-right: 1px solid rgba(0,0,0,0.055); }
-        .pz-mega-col:last-child { border-right: none; }
-        .pz-mega-col-title {
-            font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
-            color: #b0b0b0; margin-bottom: 0.9rem; padding-bottom: 0.6rem; border-bottom: 1px solid rgba(0,0,0,0.06);
-        }
-        .pz-mega-link {
-            display: flex; align-items: center; gap: 9px; padding: 0.42rem 0.55rem;
-            text-decoration: none; border-radius: 7px;
-            transition: background var(--pz-fast), transform 0.2s var(--pz-ease); margin-bottom: 1px;
-        }
-        .pz-mega-link:hover { background: rgba(0,0,0,0.04); transform: translateX(3px); }
-        .pz-mega-link svg { color: #999; transition: color var(--pz-fast); }
-        .pz-mega-link:hover svg { color: #111; }
-        .pz-mega-label { font-size: 0.84rem; font-weight: 500; color: #222; white-space: nowrap; }
-        .pz-mega-link:hover .pz-mega-label { color: #000; }
-        .pz-profile-item { display: flex; align-items: center; margin-left: 0.5rem; flex-shrink: 0; }
-        .pz-profile-btn {
-            width: 34px; height: 34px; border-radius: 50%;
-            border: 1.5px solid rgba(0,0,0,0.22); background: rgba(0,0,0,0.05);
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; padding: 0; flex-shrink: 0; color: #000;
-            transition: background var(--pz-fast), border-color var(--pz-fast), box-shadow var(--pz-fast), transform 0.2s var(--pz-ease);
-        }
-            .pz-search-wrap { position: relative; flex: 1; max-width: 340px; margin: 0 1.25rem; min-width: 0; }
-.pz-search-input {
-    width: 100%; height: 38px; border-radius: 10px; box-sizing: border-box;
-    padding: 0 14px; font-size: 0.85rem; font-family: inherit;
-    border: 1.5px solid rgba(0,0,0,0.14); background: rgba(0,0,0,0.04); color: #111;
-    outline: none; transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
-}
-.pz-search-input::placeholder { color: rgba(0,0,0,0.4); }
-.pz-header.theme-dark .pz-search-input { border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; }
-.pz-header.theme-dark .pz-search-input::placeholder { color: rgba(255,255,255,0.4); }
-.pz-search-input:focus,
-.pz-search-input.pz-has-value {
-    border-color: #0b6e5c;
-    box-shadow: 0 0 0 3px rgba(11,110,92,0.25), 0 0 14px rgba(11,110,92,0.55);
-}
-.pz-search-results {
-    position: absolute; top: calc(100% + 8px); left: 0; right: 0;
-    background: rgba(255,255,255,0.97); backdrop-filter: blur(20px);
-    border: 1px solid rgba(0,0,0,0.1); border-radius: 12px;
-    box-shadow: 0 8px 30px rgba(0,0,0,0.25);
-    max-height: 320px; overflow-y: auto; display: none; z-index: 50;
-}
-.pz-search-results.pz-open { display: block; }
-.pz-search-result-item {
-    display: flex; align-items: center; gap: 10px; padding: 0.6rem 0.9rem;
-    text-decoration: none; color: #222; font-size: 0.85rem; transition: background .15s ease;
-}
-.pz-search-result-item:hover, .pz-search-result-item.pz-active { background: rgba(11,110,92,0.08); }
-.pz-search-no-results { padding: 0.8rem 0.9rem; font-size: 0.82rem; color: #999; }
-.pz-search-result-item .pz-search-result-type { margin-left: auto; font-size: 0.68rem; color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; flex-shrink: 0; }
-.pz-highlight-flash {
-    animation: pzFlash 1.6s ease;
-    border-radius: 4px;
-}
-@keyframes pzFlash {
-    0%, 100% { background: transparent; }
-    15% { background: rgba(11,110,92,0.28); }
-}
-@media (max-width: 991px) { .pz-search-wrap { display: none; } }
-        .pz-profile-btn:hover { transform: scale(1.1); box-shadow: 0 0 0 3px rgba(0,0,0,0.08); background: rgba(0,0,0,0.09); }
-        .pz-header.theme-dark .pz-profile-btn { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: #fff; }
-        .pz-header.theme-dark .pz-profile-btn:hover { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.5); box-shadow: 0 0 0 3px rgba(255,255,255,0.1); }
-        .pz-hamburger { display: none; flex-direction: column; justify-content: center; gap: 5px; background: none; border: none; cursor: pointer; padding: 8px; flex-shrink: 0; }
-        .pz-hamburger span { display: block; height: 1.5px; border-radius: 2px; transition: transform var(--pz-smooth), opacity 0.2s ease, width var(--pz-smooth); }
-        .pz-hamburger span:nth-child(1) { width: 22px; }
-        .pz-hamburger span:nth-child(2) { width: 16px; }
-        .pz-hamburger span:nth-child(3) { width: 22px; }
-        .pz-header.theme-light .pz-hamburger span { background: #111; }
-        .pz-header.theme-dark  .pz-hamburger span { background: #fff; }
-        .pz-hamburger.pz-active span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); width: 22px; }
-        .pz-hamburger.pz-active span:nth-child(2) { opacity: 0; width: 0; }
-        .pz-hamburger.pz-active span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); width: 22px; }
-        .pz-mobile-overlay, .pz-mobile-drawer { display: none; }
-        @media (max-width: 991px) {
-            .pz-hamburger { display: flex; }
-            .pz-nav-main  { display: none; }
-            .pz-profile-item { display: none; }
-            .pz-mobile-overlay {
-                display: block; position: fixed; inset: 0;
-                background: rgba(0,0,0,0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-                z-index: 999998; opacity: 0; pointer-events: none; transition: opacity 0.32s ease;
-            }
-            .pz-mobile-overlay.pz-active { opacity: 1; pointer-events: auto; }
-            .pz-mobile-drawer {
-                display: flex; position: fixed; top: 0; right: -100%;
-                width: min(300px, 84vw); height: 100dvh; background: #111;
-                z-index: 999999; transition: right 0.4s var(--pz-ease);
-                flex-direction: column; box-shadow: -20px 0 60px rgba(0,0,0,0.5);
-            }
-            .pz-mobile-drawer.pz-active { right: 0; }
-            .pz-mob-header {
-                display: flex; align-items: center; justify-content: space-between;
-                padding: 0 1.5rem; height: 64px; flex-shrink: 0; border-bottom: 1px solid rgba(255,255,255,0.07);
-            }
-            .pz-mob-header img { height: 24px; width: auto; }
-            .pz-mob-close {
-                width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.08);
-                border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
-                color: #fff; transition: background var(--pz-fast);
-            }
-            .pz-mob-close:hover { background: rgba(255,255,255,0.15); }
-            .pz-mob-nav { flex: 1; overflow-y: auto; padding: 1rem 0; }
-            .pz-mob-nav::-webkit-scrollbar { width: 3px; }
-            .pz-mob-nav::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
-            .pz-mobile-section { margin: 0 0.75rem 0.25rem; border-radius: 12px; overflow: hidden; }
-            .pz-mobile-section-title {
-                display: flex; align-items: center; justify-content: space-between;
-                padding: 0.85rem 1rem; font-size: 0.72rem; font-weight: 700;
-                letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.5);
-                cursor: pointer; user-select: none;
-                transition: color var(--pz-fast), background var(--pz-fast); border-radius: 10px;
-            }
-            .pz-mobile-section-title:hover { color: #fff; background: rgba(255,255,255,0.05); }
-            .pz-mobile-section.pz-open .pz-mobile-section-title { color: #fff; }
-            .pz-mobile-chevron { width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; transition: transform 0.28s var(--pz-ease); flex-shrink: 0; }
-            .pz-mobile-section.pz-open .pz-mobile-chevron { transform: rotate(180deg); }
-            .pz-mobile-links { max-height: 0; overflow: hidden; transition: max-height 0.35s var(--pz-ease); }
-            .pz-mobile-section.pz-open .pz-mobile-links { max-height: 500px; }
-            .pz-mobile-link {
-                display: flex; align-items: center; gap: 10px;
-                padding: 0.7rem 1rem 0.7rem 1.2rem; margin: 1px 0.5rem;
-                font-size: 0.88rem; font-weight: 400; color: rgba(255,255,255,0.45);
-                text-decoration: none; border-radius: 8px;
-                transition: color var(--pz-fast), background var(--pz-fast);
-            }
-            .pz-mobile-link span { opacity: 0.5; flex-shrink: 0; transition: opacity var(--pz-fast); }
-            .pz-mobile-link:hover { color: #fff; background: rgba(255,255,255,0.06); }
-            .pz-mobile-link:hover span { opacity: 1; }
-            .pz-mob-footer {
-                flex-shrink: 0; padding: 1rem 1.5rem; border-top: 1px solid rgba(255,255,255,0.07);
-                display: flex; align-items: center; gap: 4px;
-            }
-            .pz-mob-footer-label { font-size: 0.65rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255,255,255,0.25); margin-right: auto; }
-            .pz-mob-social {
-                display: flex; align-items: center; justify-content: center;
-                width: 36px; height: 36px; border-radius: 9px; background: rgba(255,255,255,0.06);
-                color: rgba(255,255,255,0.45); text-decoration: none; transition: background var(--pz-fast), color var(--pz-fast);
-            }
-            .pz-mob-social:hover { background: rgba(255,255,255,0.14); color: #fff; }
-            .pz-mob-social svg { display: block; }
-        }
-
-    `;
-
-  const megaLink = (sub) =>
-    `<a href="${sub.href}" class="pz-mega-link">${icon(sub.iconKey)}<span class="pz-mega-label">${sub.label}</span></a>`;
-
-  const profileCol = `
-        <div class="pz-mega-col">
-            <div class="pz-mega-col-title">Account</div>
-            ${profileData.map(megaLink).join('')}
-        </div>`;
-
-  const megaCols = navData.map(item => `
-        <div class="pz-mega-col">
-            <div class="pz-mega-col-title">${item.title}</div>
-            ${item.subLinks.map(megaLink).join('')}
-        </div>`).join('');
-
-  const desktopNavHTML = navData.map(item =>
-    `<div class="pz-nav-item"><span class="pz-main-link" role="button" tabindex="0">${item.title}</span></div>`
-  ).join('')
-    + `<div class="pz-nav-item pz-profile-item"><button class="pz-profile-btn" aria-label="Account">${icon('person', 16)}</button></div>`
-    + `<div class="pz-mega-panel-wrap"><div class="pz-mega-panel">${megaCols}${profileCol}</div></div>`;
-
-  const mobileLink = (sub) =>
-    `<a href="${sub.href}" class="pz-mobile-link">${icon(sub.iconKey, 14, 'opacity:0.45;margin-right:2px')}${sub.label}</a>`;
-
-  const mobSections = [...navData, { title: "Account", subLinks: profileData }].map(item => `
-        <div class="pz-mobile-section">
-            <div class="pz-mobile-section-title">
-                <span>${item.title}</span>
-                <span class="pz-mobile-chevron">${ICONS.chevron}</span>
-            </div>
-            <div class="pz-mobile-links">${item.subLinks.map(mobileLink).join('')}</div>
-        </div>`).join('');
-
-  const mobileDrawerHTML = `
-        <div class="pz-mob-header">
-            <img src="${logos.dark}" alt="PhotoZone Graphy" />
-            <button class="pz-mob-close" id="pzMobClose" aria-label="Close menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-        </div>
-        <div class="pz-mob-nav">${mobSections}</div>
-        <div class="pz-mob-footer">
-            <span class="pz-mob-footer-label">Follow</span>
-            <a href="https://github.com/photozonegraphy-org" target="_blank" rel="noopener" class="pz-mob-social" aria-label="GitHub"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.49.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.8c.85 0 1.71.11 2.51.34 1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10.01 10.01 0 0 0 22 12c0-5.52-4.48-10-10-10z"/></svg></a>
-            <a href="https://instagram.com/photozonegraphy" target="_blank" rel="noopener" class="pz-mob-social" aria-label="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg></a>
-            <a href="https://www.facebook.com/photozonegraphy" target="_blank" rel="noopener" class="pz-mob-social" aria-label="Facebook"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg></a>
-            <a href="https://www.linkedin.com/company/photozonegraphy" target="_blank" rel="noopener" class="pz-mob-social" aria-label="LinkedIn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
-        </div>`;
-
-  const headerHTML = `
-        <div class="pz-nav-container">
-            <a href="/" class="pz-logo">
-                <div class="pz-logo-wrap">
-                    <img src="${logos.light}" alt="PhotoZone Graphy" class="pz-logo-img pz-logo-light" fetchpriority="high" loading="eager" decoding="async" />
-                    <img src="${logos.dark}"  alt="PhotoZone Graphy" class="pz-logo-img pz-logo-dark"  fetchpriority="high" loading="eager" decoding="async" />
-                </div>
-            </a>
-            <div class="pz-search-wrap">
-    <input type="text" class="pz-search-input" id="pzSearchInput" placeholder="Search..." autocomplete="off" />
-    <div class="pz-search-results" id="pzSearchResults"></div>
-</div>
-            <nav class="pz-nav-main" aria-label="Main navigation">${desktopNavHTML}</nav>
-            <button class="pz-hamburger" aria-label="Toggle menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
-        </div>`;
-
-  const parseRgba = (str) => {
-    if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return null;
-    const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-    if (!m) return null;
-    const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
-    if (a < 0.05) return null;
-    return { r: +m[1], g: +m[2], b: +m[3], a };
-  };
-
-  const parseLuminance = (str) => {
-    const p = parseRgba(str);
-    return p ? toLuminance(p.r, p.g, p.b) : null;
-  };
-
-  const toLuminance = (r, g, b) => {
-    const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  };
-
-  const detectBgLuminance = (header) => {
-    const W = window.innerWidth;
-    const H = 64;
-    const sampleY = Math.round(window.scrollY + H * 0.5);
-    const allEls = Array.from(document.body.querySelectorAll('*'));
-    const candidates = [];
-    for (const el of allEls) {
-      if (el === header || header.contains(el)) continue;
-      const style = getComputedStyle(el);
-      const bg = style.backgroundColor;
-      const bgImg = style.backgroundImage;
-      if ((!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') && bgImg === 'none') continue;
-      const rect = el.getBoundingClientRect();
-      const absTop = rect.top + window.scrollY;
-      const absBot = rect.bottom + window.scrollY;
-      if (absTop > sampleY || absBot < sampleY) continue;
-      if (rect.width < W * 0.5) continue;
-      candidates.push({ el, bg, bgImg, zIndex: parseInt(style.zIndex) || 0 });
+  document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && t.classList.contains('pz-av')) {
+      const s = document.createElement('span'); s.className = t.className;
+      s.style.cssText = 'width:' + t.width + 'px;height:' + t.height + 'px'; s.textContent = t.getAttribute('data-i') || '?'; t.replaceWith(s);
     }
+  }, true);
 
-    if (candidates.length === 0) {
-      const bodyBg = getComputedStyle(document.body).backgroundColor;
-      return parseLuminance(bodyBg) ?? 1.0;
-    }
+  /* ---------- DOM ---------- */
+  const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'image'; pre.href = LOGO; document.head.appendChild(pre);
+  const st = document.createElement('style'); st.textContent = navCss; document.head.appendChild(st);
 
-    let r = 255, g = 255, b = 255;
-    for (const c of candidates) {
-      if (c.bgImg && c.bgImg !== 'none') {
-        const imgMatch = c.bgImg.match(/url\(["']?([^"')]+)["']?\)/);
-        if (imgMatch) return null;
-      }
-      const parsed = parseRgba(c.bg);
-      if (!parsed) continue;
-      const a = parsed.a;
-      r = parsed.r * a + r * (1 - a);
-      g = parsed.g * a + g * (1 - a);
-      b = parsed.b * a + b * (1 - a);
-    }
-    return toLuminance(r, g, b);
+  const itemHtml = (l) => '<a class="pz-it' + (isCur(l.h) ? ' is-on' : '') + '" href="' + esc(l.h) + '"><span class="pz-it-ic">' + ic(l.ic, 17) + '</span><span><b>' + esc(l.l) + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span></a>';
+  const ddHtml = (g) => '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.id === 'more' ? ' pz-r' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+
+  const header = document.createElement('header');
+  header.className = 'pz-header';
+  header.innerHTML =
+    '<div class="pz-bar">' +
+    '<a href="/" class="pz-logo" aria-label="PhotoZone Graphy home"><img src="' + LOGO + '" alt="PhotoZone Graphy" fetchpriority="high" decoding="async"></a>' +
+    '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.map(ddHtml).join('') + '</nav>' +
+    '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, people, contests\u2026" autocomplete="off" aria-label="Search"><kbd>' + (isMac ? '\u2318K' : 'Ctrl K') + '</kbd><div class="pz-res pz-float" id="pzSr"></div></div>' +
+    '<div class="pz-actions"><button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 21) + '</button><div class="pz-auth" id="pzAuth"></div><button type="button" class="pz-ic pz-m-only" id="pzMenuBtn" aria-label="Open menu" aria-expanded="false">' + ic('menu', 22) + '</button></div>' +
+    '</div>';
+  document.body.prepend(header);
+  const spacer = document.createElement('div'); spacer.style.cssText = 'height:var(--pz-h);display:block'; document.body.insertBefore(spacer, header.nextSibling);
+
+  const scrim = document.createElement('div'); scrim.className = 'pz-scrim';
+  const drawer = document.createElement('aside'); drawer.className = 'pz-drawer'; drawer.setAttribute('aria-label', 'Menu');
+  const sheet = document.createElement('div'); sheet.className = 'pz-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Explore');
+  const sov = document.createElement('div'); sov.className = 'pz-sov'; sov.setAttribute('role', 'dialog'); sov.setAttribute('aria-label', 'Search');
+  const tiles = ['/curated_gallery', '/gallery', '/contests', '/merit_list', '/photographers', '/Juror', '/certificates/verify', '/membership'];
+  const allLinks = NAV.reduce((a, g) => a.concat(g.links), []);
+  sheet.innerHTML = '<div class="pz-grab"></div><h3>Explore</h3><div class="pz-tiles">' +
+    tiles.map(h => allLinks.find(l => l.h === h)).filter(Boolean).map(l => '<a class="pz-tile" href="' + esc(l.h) + '"><span class="pz-it-ic">' + ic(l.ic, 17) + '</span><span>' + esc(l.l) + '</span></a>').join('') +
+    '</div><button type="button" class="pz-btn" data-pz-more>All pages and tools</button>';
+  sov.innerHTML = '<div class="pz-sov-top"><div class="pz-sov-in">' + ic('search', 18) + '<input id="pzSovI" type="search" placeholder="Search pages, people, contests\u2026" autocomplete="off" aria-label="Search"></div><button type="button" class="pz-sov-x" data-pz-close>Cancel</button></div><div class="pz-sov-body pz-res" id="pzSovR"></div>';
+  document.body.append(scrim, drawer, sheet, sov);
+
+  let bnav = null;
+  if (!NO_BNAV.test(location.pathname)) {
+    bnav = document.createElement('nav'); bnav.className = 'pz-bnav'; bnav.setAttribute('aria-label', 'Quick navigation');
+    document.body.appendChild(bnav); document.body.classList.add('pz-has-bnav');
+  }
+  const authEl = header.querySelector('#pzAuth'), menuBtn = header.querySelector('#pzMenuBtn');
+
+  /* ---------- render by state ---------- */
+  const renderAuth = () => {
+    if (!U.ready) { authEl.innerHTML = ''; return; }
+    if (!isIn()) { authEl.innerHTML = '<a class="pz-btn pz-btn-l" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p pz-hide-sm" href="/auth/signup">Sign up</a>'; return; }
+    const u = U.user, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro';
+    authEl.innerHTML =
+      '<a class="pz-btn pz-btn-p pz-d-only" href="/upload_image">' + ic('upload', 16) + 'Upload</a>' +
+      '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 34) + '</button>' +
+      '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 44) + '<span><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></div>' +
+      accountLinks().map(itemHtml).join('') +
+      '<button type="button" class="pz-it" data-pz-logout><span class="pz-it-ic">' + ic('logout', 17) + '</span><span><b>Sign out</b></span></button></div></div>';
   };
 
-  const samplePixelLuminance = (header) => {
+  const bKey = () => {
+    if (cur() === '/') return 'home';
+    if (isCur('/upload_image')) return 'upload';
+    if (isCur('/cloud')) return 'cloud';
+    if (isIn() && (isCur(profileHref()) || isCur('/profile-analytics') || isCur('/user/settings') || isCur('/certificates/my_certificates'))) return 'me';
+    if (isCur('/auth/login')) return 'login';
+    if (isCur('/auth/signup')) return 'join';
+    if (allLinks.some(l => isCur(l.h))) return 'explore';
+    return '';
+  };
+  const renderBottom = () => {
+    if (!bnav) return;
+    if (!U.ready) { bnav.innerHTML = ''; return; }
+    const k = bKey(), on = (n) => k === n ? ' is-on' : '';
+    const A = (n, h, i, t) => '<a class="pz-bi' + on(n) + '" href="' + h + '"' + (k === n ? ' aria-current="page"' : '') + '>' + ic(i, 22) + '<span>' + t + '</span></a>';
+    const B = (n, id, i, t) => '<button type="button" class="pz-bi' + on(n) + '" id="' + id + '">' + ic(i, 22) + '<span>' + t + '</span></button>';
+    const C = (h, t) => '<a class="pz-bi pz-bi-c" href="' + h + '"><span class="pz-bc">' + ic('plus', 24) + '</span><span>' + t + '</span></a>';
+    bnav.innerHTML = isIn()
+      ? A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + C('/upload_image', 'Upload') + A('cloud', '/cloud', 'cloud', 'Cloud') +
+      '<a class="pz-bi' + on('me') + '" href="' + esc(profileHref()) + '">' + avatar('pz-bav', 24) + '<span>Profile</span></a>'
+      : A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + C('/auth/signup', 'Join') + B('search', 'pzBSearch', 'search', 'Search') + A('login', '/auth/login', 'user', 'Log in');
+  };
+
+  const renderDrawer = () => {
+    const u = U.user || {}, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro';
+    const open = NAV.find(g => g.links.some(l => isCur(l.h)));
+    let top = '';
+    if (U.ready && isIn()) {
+      top = '<a class="pz-du" href="' + esc(profileHref()) + '">' + avatar('', 48) + '<span><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></a>' +
+        '<div class="pz-dq"><a class="pz-btn pz-btn-p" href="/upload_image">Upload</a><a class="pz-btn" href="/cloud">Cloud</a></div>';
+    } else if (U.ready) {
+      top = '<div class="pz-du pz-du-g"><b>Join PhotoZone Graphy</b><small>Upload, enter contests and get discovered.</small></div><div class="pz-dq"><a class="pz-btn" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p" href="/auth/signup">Sign up</a></div>';
+    }
+    const dl = (l) => '<a class="pz-dl' + (isCur(l.h) ? ' is-on' : '') + '" href="' + esc(l.h) + '">' + ic(l.ic, 17) + '<span>' + esc(l.l) + '</span></a>';
+    const groups = NAV.map(g => '<details class="pz-ag"' + (open && open.id === g.id ? ' open' : '') + '><summary>' + g.title + ic('chev', 16) + '</summary>' + g.links.map(dl).join('') + '</details>').join('');
+    const acct = (U.ready && isIn()) ? '<details class="pz-ag"><summary>My account' + ic('chev', 16) + '</summary>' + accountLinks().map(dl).join('') + '</details>' : '';
+    drawer.innerHTML =
+      '<div class="pz-dh"><img src="' + LOGO + '" alt="PhotoZone Graphy"><button type="button" class="pz-ic" data-pz-close aria-label="Close menu">' + ic('x', 20) + '</button></div>' +
+      '<div class="pz-dbody">' + top + '<button type="button" class="pz-dsearch" id="pzDSearch">' + ic('search', 18) + '<span>Search\u2026</span></button>' + acct + groups + '</div>' +
+      '<div class="pz-df">' + ((U.ready && isIn()) ? '<button type="button" class="pz-btn" data-pz-logout>Sign out</button>' : '') +
+      '<div class="pz-df-r">' + SOCIAL.map(s => '<a href="' + s[1] + '" target="_blank" rel="noopener">' + s[0] + '</a>').join('') + '<a href="/legal/terms">Terms</a><a href="/legal/privacy-policy">Privacy</a></div></div>';
+  };
+
+  let pIdx = null;
+  const renderAll = () => { pIdx = null; renderAuth(); renderBottom(); renderDrawer(); };
+  const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; renderAll(); };
+
+  /* ---------- dropdowns ---------- */
+  const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
+  const openDd = (dd) => { header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); };
+  const closeDd = (dd) => { dd.classList.remove('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); };
+  const closeAllDd = () => header.querySelectorAll('.pz-dd.is-open').forEach(closeDd);
+  header.addEventListener('mouseover', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'); if (dd) { clearTimeout(dd._t); openDd(dd); } });
+  header.addEventListener('mouseout', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'); if (dd && !dd.contains(e.relatedTarget)) dd._t = setTimeout(() => closeDd(dd), 160); });
+  header.addEventListener('click', (e) => {
+    const b = e.target.closest('.pz-dd-btn');
+    if (b) { const dd = b.parentNode; if (fine.matches || !dd.classList.contains('is-open')) openDd(dd); else closeDd(dd); return; }
+    if (e.target.closest('.pz-pn a')) closeAllDd();
+    const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); }
+  });
+
+  const logout = async (btn) => {
+    if (btn.dataset.busy === '1') return;
+    btn.dataset.busy = '1';
+    const label = btn.innerHTML; btn.textContent = 'Signing out\u2026';
     try {
-      const W = window.innerWidth;
-      const points = [0.1, 0.25, 0.5, 0.75, 0.9].map(x => Math.round(x * W));
-      let totalLum = 0;
-      let count = 0;
-      for (const x of points) {
-        const el = document.elementFromPoint(x, 32 - window.scrollY);
-        if (!el || el === header || header.contains(el)) continue;
-        const bg = getComputedStyle(el).backgroundColor;
-        const parsed = parseRgba(bg);
-        if (parsed && parsed.a > 0.1) {
-          totalLum += toLuminance(parsed.r, parsed.g, parsed.b);
-          count++;
-        }
-      }
-      return count > 0 ? totalLum / count : null;
-    } catch (e) { return null; }
+      const r = await fetch('/auth/logout.php', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'X-PZG-Logout': '1', 'Accept': 'application/json' } });
+      if (!r.ok) throw new Error('logout failed');
+      const j = await r.json(); if (!j.success) throw new Error('not confirmed');
+      try { sessionStorage.removeItem(CACHE_KEY); } catch (e) { }
+      window.dispatchEvent(new CustomEvent('pzg:auth-changed', { detail: { loggedIn: false } }));
+      location.reload();   // keeps sidebar and page content in sync
+    } catch (e) { btn.dataset.busy = '0'; btn.innerHTML = label; alert('Could not sign out. Please try again.'); }
   };
 
-  const initNavbar = () => {
-    addResourceHints();
-    const style = document.createElement('style');
-    style.textContent = css;
-    document.head.appendChild(style);
+  /* ---------- layers: drawer, explore sheet, search overlay ---------- */
+  let layer = null;
+  const tawk = (show) => { try { window.Tawk_API && window.Tawk_API[show ? 'showWidget' : 'hideWidget'](); } catch (e) { } };
+  const closeAll = () => {
+    if (!layer) return;
+    [drawer, sheet, sov, scrim].forEach(x => x.classList.remove('is-on'));
+    document.documentElement.classList.remove('pz-lock');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    layer = null; tawk(true);
+  };
+  let mS = null;
+  const openLayer = (name) => {
+    closeAll(); layer = name;
+    ({ drawer, sheet, sov })[name].classList.add('is-on');
+    if (name !== 'sov') scrim.classList.add('is-on');
+    document.documentElement.classList.add('pz-lock');
+    menuBtn.setAttribute('aria-expanded', String(name === 'drawer'));
+    tawk(false);
+    if (name === 'sov') { const i = sov.querySelector('#pzSovI'); i.focus(); mS.run(); }
+  };
+  menuBtn.addEventListener('click', () => layer === 'drawer' ? closeAll() : openLayer('drawer'));
+  header.querySelector('#pzSearchBtn').addEventListener('click', () => openLayer('sov'));
+  scrim.addEventListener('click', closeAll);
+  drawer.addEventListener('click', (e) => {
+    if (e.target.closest('[data-pz-close]')) { closeAll(); return; }
+    if (e.target.closest('#pzDSearch')) { openLayer('sov'); return; }
+    const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); }
+  });
+  sheet.addEventListener('click', (e) => { if (e.target.closest('[data-pz-more]')) openLayer('drawer'); });
+  sov.addEventListener('click', (e) => { if (e.target.closest('[data-pz-close]')) closeAll(); });
+  if (bnav) bnav.addEventListener('click', (e) => {
+    if (e.target.closest('#pzBExplore')) openLayer('sheet');
+    else if (e.target.closest('#pzBSearch')) openLayer('sov');
+  });
+  window.addEventListener('pzg:login-nudge', (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); });
+  window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) setUser({ loggedIn: false }); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) closeAll(); });
+  window.addEventListener('resize', () => { const w = window.innerWidth; if (w >= 1024 || (w >= 768 && layer === 'sheet')) closeAll(); }, { passive: true });
 
-    const header = document.createElement('header');
-    header.className = 'pz-header theme-light';
-    header.innerHTML = headerHTML;
-    document.body.prepend(header);
-
-    const spacer = document.createElement('div');
-    spacer.style.cssText = 'height:64px;display:block;';
-    document.body.insertBefore(spacer, header.nextSibling);
-
-    const overlay = document.createElement('div');
-    overlay.className = 'pz-mobile-overlay';
-    document.body.appendChild(overlay);
-
-    const drawer = document.createElement('div');
-    drawer.className = 'pz-mobile-drawer';
-    drawer.innerHTML = mobileDrawerHTML;
-    document.body.appendChild(drawer);
-
-    // ---- Search ----
-    const navLinkItems = [...navData.flatMap(s => s.subLinks), ...profileData]
-      .map(l => ({ type: 'link', label: l.label, href: l.href, iconKey: l.iconKey }));
-
-    const buildPageIndex = () => {
-      const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME']);
-      const skipSelectors = '.pz-header, .pz-mobile-drawer, .pz-mobile-overlay, .pzsb, .pzsb-tab';
-      const skipEls = [...document.querySelectorAll(skipSelectors)];
-      const items = [];
-      const selector = 'h1, h2, h3, h4, p, li, button, a, span, td, dt, dd';
-      document.querySelectorAll(selector).forEach(el => {
-        if (skipTags.has(el.tagName)) return;
-        if (skipEls.some(s => s.contains(el))) return;
-        if (el.closest(skipSelectors)) return;
-        const text = el.textContent.trim().replace(/\s+/g, ' ');
-        if (text.length < 3 || text.length > 160) return;
-        // Skip if this element's text is fully duplicated by a child we'll also index
-        const hasIndexableChild = [...el.children].some(c => c.matches(selector));
-        if (hasIndexableChild) return;
-        items.push({ type: 'page', label: text, el });
-      });
-      return items;
-    };
-
-    let pageIndex = null; // built lazily on first focus, so late-rendered content is more likely present
-    const getPageIndex = () => {
-      if (!pageIndex) pageIndex = buildPageIndex();
-      return pageIndex;
-    };
-
-    const searchInput = header.querySelector('#pzSearchInput');
-    const searchResults = header.querySelector('#pzSearchResults');
-    let activeIndex = -1;
-    let currentMatches = [];
-
-    const scoreMatch = (label, q) => {
-      const idx = label.toLowerCase().indexOf(q);
-      if (idx === -1) return null;
-      return idx * 1000 + label.length; // earlier match wins, then shorter text wins
-    };
-
-    const runSearch = (q) => {
-      const lowerQ = q.toLowerCase();
-      const linkMatches = navLinkItems
-        .map(item => ({ item, score: scoreMatch(item.label, lowerQ) }))
-        .filter(m => m.score !== null);
-      const pageMatches = getPageIndex()
-        .map(item => ({ item, score: scoreMatch(item.label, lowerQ) }))
-        .filter(m => m.score !== null);
-
-      return [...linkMatches, ...pageMatches]
-        .sort((a, b) => a.score - b.score)
-        .slice(0, 8)
-        .map(m => m.item);
-    };
-
-    const flashElement = (el) => {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.remove('pz-highlight-flash');
-      void el.offsetWidth; // restart animation if clicked twice
-      el.classList.add('pz-highlight-flash');
-    };
-
-    const renderResults = (matches) => {
-      activeIndex = -1;
-      currentMatches = matches;
-      searchResults.innerHTML = matches.length
-        ? matches.map((m, i) => m.type === 'link'
-          ? `<a href="${m.href}" class="pz-search-result-item" data-idx="${i}">${icon(m.iconKey, 14)}<span>${m.label}</span><span class="pz-search-result-type">Page</span></a>`
-          : `<a href="#" class="pz-search-result-item" data-idx="${i}">${icon('search', 14)}<span>${m.label}</span><span class="pz-search-result-type">On page</span></a>`
-        ).join('')
-        : `<div class="pz-search-no-results">No matches found</div>`;
-      searchResults.classList.add('pz-open');
-    };
-
-    const closeResults = () => searchResults.classList.remove('pz-open');
-
-    searchResults.addEventListener('click', (e) => {
-      const a = e.target.closest('.pz-search-result-item');
-      if (!a) return;
-      const idx = parseInt(a.dataset.idx, 10);
-      const match = currentMatches[idx];
-      if (match && match.type === 'page') {
-        e.preventDefault();
-        flashElement(match.el);
-        closeResults();
-        searchInput.blur();
-      }
-      // type 'link' items are real <a href> and navigate normally
-    });
-
-    searchInput.addEventListener('input', () => {
-      const q = searchInput.value.trim();
-      searchInput.classList.toggle('pz-has-value', q.length > 0);
-      if (!q) { closeResults(); return; }
-      renderResults(runSearch(q));
-    });
-
-    searchInput.addEventListener('focus', () => {
-      getPageIndex(); // warm the index
-      if (searchInput.value.trim()) searchResults.classList.add('pz-open');
-    });
-
-    searchInput.addEventListener('keydown', (e) => {
-      const items = [...searchResults.querySelectorAll('.pz-search-result-item')];
-      if (!items.length) return;
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        activeIndex = (activeIndex + 1) % items.length;
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        activeIndex = (activeIndex - 1 + items.length) % items.length;
-      } else if (e.key === 'Enter') {
-        if (activeIndex >= 0) { items[activeIndex].click(); }
-        return;
-      } else if (e.key === 'Escape') {
-        closeResults();
-        return;
-      } else {
-        return;
-      }
-      items.forEach((it, i) => it.classList.toggle('pz-active', i === activeIndex));
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) closeResults();
-    });
-    const modalObserver = new MutationObserver(() => {
-      const open = document.querySelector('.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active');
-      header.classList.toggle('pz-behind', !!open);
-    });
-    modalObserver.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
-
-    let currentTheme = 'light';
-    const applyTheme = (lum) => {
-      const newTheme = (lum !== null && lum < 0.35) ? 'dark' : 'light';
-      if (newTheme !== currentTheme) {
-        currentTheme = newTheme;
-        header.classList.replace(`theme-${newTheme === 'dark' ? 'light' : 'dark'}`, `theme-${newTheme}`);
-      }
-    };
-
-    const detectTheme = () => {
-      let lum = detectBgLuminance(header);
-      const pixelLum = samplePixelLuminance(header);
-      if (pixelLum !== null) {
-        if (lum === null || Math.abs(pixelLum - lum) > 0.25) {
-          lum = pixelLum;
-        } else {
-          lum = (lum + pixelLum) / 2;
-        }
-      }
-      applyTheme(lum);
-    };
-
-    const navMain = header.querySelector('.pz-nav-main');
-    const megaPanelWrap = header.querySelector('.pz-mega-panel-wrap');
-    const megaPanel = header.querySelector('.pz-mega-panel');
-    const GUTTER = 12;
-
-    const positionPanel = () => {
-      const vw = document.documentElement.clientWidth;
-
-      megaPanelWrap.style.left = '0px';
-      megaPanel.style.maxWidth = `${vw - GUTTER * 2}px`;
-      const naturalWidth = megaPanel.getBoundingClientRect().width;
-
-      const navRect = navMain.getBoundingClientRect();
-      let left = navRect.right - naturalWidth;
-      const maxLeft = vw - naturalWidth - GUTTER;
-      const minLeft = GUTTER;
-      if (left > maxLeft) left = maxLeft;
-      if (left < minLeft) left = minLeft;
-
-      megaPanelWrap.style.left = `${Math.round(left)}px`;
-      megaPanel.style.maxWidth = `${vw - GUTTER * 2}px`;
-    };
-
-    let rafPending = false;
-    const onFrame = () => {
-      detectTheme();
-      header.classList.toggle('pz-scrolled', window.scrollY > 10);
-      positionPanel();
-      rafPending = false;
-    };
-    const schedule = () => {
-      if (rafPending) return;
-      rafPending = true;
-      requestAnimationFrame(onFrame);
-    };
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
-
-    detectTheme();
-    positionPanel();
-    window.addEventListener('load', () => { detectTheme(); positionPanel(); });
-    if (document.readyState !== 'complete') {
-      window.addEventListener('load', () => setTimeout(() => { detectTheme(); positionPanel(); }, 100));
-    } else {
-      setTimeout(() => { detectTheme(); positionPanel(); }, 100);
+  /* ---------- smart search ---------- */
+  const pagesIndex = () => {
+    if (pIdx) return pIdx;
+    const seen = new Set(), out = [];
+    const add = (l, g) => { const k = String(l.h).toLowerCase(); if (seen.has(k)) return; seen.add(k); out.push({ l: l.l, h: l.h, ic: l.ic || 'search', k: l.k || '', g }); };
+    NAV.forEach(g => g.links.forEach(l => add(l, g.title)));
+    if (isIn()) accountLinks().forEach(l => add(l, 'Account'));
+    SEARCH_ONLY.forEach(l => { if (l.guest && isIn()) return; add(l, l.g || 'Page'); });
+    return (pIdx = out);
+  };
+  const score = (it, toks) => {
+    const ws = it._w || (it._w = words(it.l + ' ' + it.k + ' ' + it.g)), full = norm(it.l + ' ' + it.k);
+    let t = 0;
+    for (const q of toks) {
+      let b = 0;
+      for (const w of ws) { if (w === q) b = Math.max(b, 4); else if (w.startsWith(q)) b = Math.max(b, 3); }
+      if (!b && full.includes(q)) b = 2;
+      if (!b && q.length >= 4 && ws.some(w => near(w, q))) b = 1;
+      if (!b) return 0;
+      t += b;
     }
+    return norm(it.l).startsWith(toks.join(' ')) ? t + 3 : t;
+  };
+  const searchPages = (toks) => pagesIndex().map(it => ({ it, s: score(it, toks) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s)
+    .map(x => ({ l: x.it.l, h: x.it.h, ic: x.it.ic, s: x.it.g, tag: 'Page' }));
 
-    const io = new IntersectionObserver(() => detectTheme(), { rootMargin: '-64px 0px 0px 0px', threshold: [0, 0.1, 0.5, 1] });
-    document.querySelectorAll('section, [class*="hero"], [class*="banner"], [class*="cover"], [id*="hero"], main > *').forEach(el => io.observe(el));
-
-    const setPinned = (pinned) => {
-      navMain.classList.toggle('pz-pinned', pinned);
-    };
-
-    navMain.addEventListener('click', (e) => {
-      const isPinned = navMain.classList.contains('pz-pinned');
-      if (!isPinned) {
-        const currentLeft = megaPanelWrap.style.left;
-        setPinned(true);
-        if (currentLeft) megaPanelWrap.style.left = currentLeft;
-      } else {
-        setPinned(false);
-      }
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!header.contains(e.target)) setPinned(false);
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') setPinned(false);
-    });
-
-    megaPanel.addEventListener('click', (e) => {
-      if (e.target.closest('a')) setPinned(false);
-    });
-
-    const hamburger = header.querySelector('.pz-hamburger');
-    const tawkHide = () => { try { window.Tawk_API && window.Tawk_API.hideWidget(); } catch (e) { } };
-    const tawkShow = () => { try { window.Tawk_API && window.Tawk_API.showWidget(); } catch (e) { } };
-    const closeMobile = () => {
-      hamburger.classList.remove('pz-active');
-      hamburger.setAttribute('aria-expanded', 'false');
-      overlay.classList.remove('pz-active');
-      drawer.classList.remove('pz-active');
-      document.body.style.overflow = '';
-      tawkShow();
-    };
-
-    hamburger.addEventListener('click', () => {
-      const isOpen = drawer.classList.contains('pz-active');
-      if (isOpen) {
-        closeMobile();
-      } else {
-        hamburger.classList.add('pz-active');
-        hamburger.setAttribute('aria-expanded', 'true');
-        overlay.classList.add('pz-active');
-        drawer.classList.add('pz-active');
-        document.body.style.overflow = 'hidden';
-        tawkHide();
-      }
-    });
-
-    overlay.addEventListener('click', closeMobile);
-    const mobCloseBtn = drawer.querySelector('#pzMobClose');
-    if (mobCloseBtn) mobCloseBtn.addEventListener('click', closeMobile);
-    drawer.querySelectorAll('.pz-mobile-section').forEach(section => {
-      section.querySelector('.pz-mobile-section-title').addEventListener('click', () => {
-        const wasOpen = section.classList.contains('pz-open');
-        drawer.querySelectorAll('.pz-mobile-section').forEach(s => s.classList.remove('pz-open'));
-        if (!wasOpen) section.classList.add('pz-open');
-      });
-    });
-
-    drawer.querySelectorAll('.pz-mobile-link').forEach(link => link.addEventListener('click', closeMobile));
-    window.addEventListener('resize', () => {
-      if (window.innerWidth >= 992) closeMobile();
-    }, { passive: true });
+  // Only reads text already visible to this visitor. Add data-nosearch to any block that should be skipped.
+  let pgIdx = null, pgT = 0;
+  const pageIndex = () => {
+    if (pgIdx && Date.now() - pgT < 20000) return pgIdx;
+    const skip = '.pz-header,.pz-drawer,.pz-sheet,.pz-sov,.pz-bnav,.pzsb,.pzsb-tab,[data-nosearch],script,style,noscript,select,option,textarea';
+    const sel = 'h1,h2,h3,h4,h5,p,li,a,button,td,dt,dd,figcaption,label', seen = new Set(), out = [];
+    const els = document.querySelectorAll(sel);
+    for (let i = 0; i < els.length && out.length < 1200; i++) {
+      const el = els[i];
+      if (el.closest(skip) || el.offsetParent === null) continue;
+      if ([...el.children].some(c => c.matches(sel))) continue;
+      const t = el.textContent.trim().replace(/\s+/g, ' ');
+      if (t.length < 3 || t.length > 140 || seen.has(t)) continue;
+      seen.add(t); out.push({ l: t, el });
+    }
+    pgT = Date.now(); return (pgIdx = out);
+  };
+  const searchPage = (toks) => pageIndex().map(it => ({ it, s: score({ l: it.l, k: '', g: '', _w: it._w }, toks) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s)
+    .map(x => ({ l: x.it.l, ic: 'search', h: '#', el: x.it.el, tag: 'Here' }));
+  const flash = (el) => { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('pz-hit'); void el.offsetWidth; el.classList.add('pz-hit'); setTimeout(() => el.classList.remove('pz-hit'), 1800); };
+  const recents = () => store.get(RECENT_KEY, []).filter(x => typeof x === 'string').slice(0, 5);
+  const saveRecent = (q) => { if (q.length < 2) return; store.set(RECENT_KEY, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
+  const REMOTE = { user: ['People', 'user', 'Person'], contest: ['Contests', 'trophy', 'Contest'], photo: ['Photos', 'image', 'Photo'] };
+  const cleanRemote = (r) => {
+    if (!r || !REMOTE[r.t] || typeof r.l !== 'string' || !safeHref(r.h)) return null;
+    return { t: r.t, l: r.l.slice(0, 80), s: typeof r.s === 'string' ? r.s.slice(0, 100) : '', h: r.h, ic: REMOTE[r.t][1], tag: REMOTE[r.t][2] };
   };
 
+  const makeSearch = (input, box, floating) => {
+    let rows = [], act = -1, seq = 0, timer = null, ctrl = null;
+    const cache = new Map();
+    const hide = () => { if (floating) box.classList.remove('is-open'); act = -1; };
+    const paint = (groups, toks, empty) => {
+      rows = []; let h = '';
+      groups.forEach(g => {
+        if (!g.rows.length) return;
+        h += '<div class="pz-rg">' + g.label + '</div>';
+        g.rows.forEach(r => {
+          h += '<a class="pz-ri" role="option" href="' + esc(r.h || '#') + '" data-i="' + rows.length + '"><span class="pz-ri-ic">' + ic(r.ic, 16) + '</span><span class="pz-ri-t"><b>' + hl(r.l, toks) + '</b>' + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span>' + (r.tag ? '<em>' + esc(r.tag) + '</em>' : '') + '</a>';
+          rows.push(r);
+        });
+      });
+      box.innerHTML = h || '<div class="pz-rn">' + empty + '</div>';
+      act = -1; if (floating) box.classList.add('is-open');
+    };
+    const idle = () => {
+      const quick = ['/curated_gallery', '/contests', '/photographers', '/membership'].map(h => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ l: i.l, h: i.h, ic: i.ic, s: i.g }));
+      paint([{ label: 'Recent searches', rows: recents().map(q => ({ l: q, ic: 'clock', h: '#', q })) }, { label: 'Quick links', rows: quick }], [], '');
+    };
+    const run = () => {
+      const q = input.value.trim();
+      if (!q) { idle(); return; }
+      const toks = tokens(q), local = searchPages(toks), here = searchPage(toks);
+      const groups = (remote) => [{ label: 'Pages', rows: local.slice(0, 5) }]
+        .concat(Object.keys(REMOTE).map(t => ({ label: REMOTE[t][0], rows: remote.filter(r => r.t === t).slice(0, 4) })))
+        .concat([{ label: 'On this page', rows: here.slice(0, 4) }]);
+      const empty = 'No matches for \u201c' + esc(q) + '\u201d';
+      const key = q.toLowerCase(), hit = cache.get(key);
+      paint(groups(hit || []), toks, empty);
+      if (q.length < 2 || hit) return;
+      clearTimeout(timer);
+      const my = ++seq;
+      timer = setTimeout(() => {
+        if (ctrl) ctrl.abort();
+        ctrl = new AbortController();
+        fetch(API_SEARCH + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', signal: ctrl.signal, headers: { 'Accept': 'application/json' } })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            if (!d || !Array.isArray(d.results)) return;
+            const rs = d.results.slice(0, 15).map(cleanRemote).filter(Boolean);
+            cache.set(key, rs);
+            if (my === seq && input.value.trim() === q) paint(groups(rs), toks, empty);
+          }).catch(() => { });
+      }, 220);
+    };
+    input.addEventListener('input', run);
+    if (floating) input.addEventListener('focus', run);
+    input.addEventListener('keydown', (e) => {
+      const els = [...box.querySelectorAll('.pz-ri')];
+      if (e.key === 'Escape') { if (floating) { hide(); input.blur(); } return; }
+      if (!els.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        act = e.key === 'ArrowDown' ? (act + 1) % els.length : (act - 1 + els.length) % els.length;
+        els.forEach((x, i) => x.classList.toggle('is-act', i === act));
+        els[act].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') { e.preventDefault(); els[act >= 0 ? act : 0].click(); }
+    });
+    box.addEventListener('click', (e) => {
+      const a = e.target.closest('.pz-ri'); if (!a) return;
+      const r = rows[+a.dataset.i]; if (!r) return;
+      if (r.q) { e.preventDefault(); input.value = r.q; run(); input.focus(); return; }
+      saveRecent(input.value.trim());
+      if (r.el) { e.preventDefault(); closeAll(); hide(); flash(r.el); }
+    });
+    return { run, hide, input };
+  };
+
+  const dInput = header.querySelector('#pzSi'), dBox = header.querySelector('#pzSr');
+  const dS = makeSearch(dInput, dBox, true);
+  mS = makeSearch(sov.querySelector('#pzSovI'), sov.querySelector('#pzSovR'), false);
+  document.addEventListener('click', (e) => {
+    if (!header.contains(e.target)) closeAllDd();
+    if (!dInput.parentNode.contains(e.target)) dS.hide();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (window.innerWidth >= 1024) { dInput.focus(); dInput.select(); } else openLayer('sov');
+    } else if (e.key === 'Escape') { closeAll(); closeAllDd(); dS.hide(); }
+  });
+
+  /* ---------- misc ---------- */
+  window.addEventListener('scroll', () => header.classList.toggle('pz-scrolled', window.scrollY > 4), { passive: true });
+  new MutationObserver(() => {
+    const open = document.querySelector('.modal.open, .modal[style*="flex"], .lightbox.open, [data-modal="open"], .fancybox-active');
+    header.classList.toggle('pz-behind', !!open); if (bnav) bnav.classList.toggle('pz-behind', !!open);
+  }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+
+  renderAll();
+  fetch(API_USER, { credentials: 'same-origin', cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      if (!d) { if (!U.ready) setUser({ loggedIn: false }); return; }
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) { }
+      setUser(d);
+    })
+    .catch(() => { if (!U.ready) setUser({ loggedIn: false }); });
+};
   /* ═══════════════════════════════════════════════════════════════════════════
      SIDEBAR  (tablets and larger; never on phones; never on /auth /checkout /buy-package /admin)
      Everything it needs is above (navData). The only server call is /auth/sidebar-ajax.php (name, photo, plan).
