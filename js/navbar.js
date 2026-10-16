@@ -12,7 +12,11 @@
  *                                  match:/^\/my-page(\/|$)/ (extra URLs that count as "on this page")  exact:true
  *   3. Small links under the current page: put data-sb-section="Albums" on a block of that page (or just use <h2>s).
  *   The sidebar needs no setup beyond that. Hide button = per device (localStorage). Phones never get it.
+ *
+ * NAVBAR: edit links in `NAV` (top bar, mobile drawer, search). `navData` is only for the sidebar.
  */
+(function () {
+  'use strict';
 /* ═══════════════════════════════════════════════════════════════════════════
    NAVBAR v2: solid light top bar + hybrid mobile (bottom nav, explore sheet, drawer, search overlay)
    Edit links in NAV below. (navData is kept only because the SIDEBAR still reads it.)
