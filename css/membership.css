@@ -319,3 +319,8 @@ th.pt-feat-name{font-weight:500;font-size:.9rem}
  .pt-group-row td{padding:8px 12px;font-size:.68rem}.pt-head-cell{padding:16px 12px!important}.pt-head-price{font-size:1.6rem}
  .subnav{margin-top:18px}
 }
+
+/* Pro card: lighter graphite, readable CTA */
+.plan-pro{background:linear-gradient(160deg,#575757f2,#3a3a3af5);border-color:#ffffff40}
+.plan-pro a.pt-cta{color:#000;text-decoration:none}
+.plan-pro .pro-stats div{background:#ffffff1f}
