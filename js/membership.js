@@ -192,9 +192,36 @@
         if (first) first.focus();
     }
 
+    /* Mobile comparison tabs: show one plan column at a time (like the classic table). */
+    function initTabs() {
+        const tabs = $('#ptTabs');
+        const wrap = $('#plans-grid');
+        if (!tabs || !wrap) return;
+        const buttons = $$('.pt-tab', tabs);
+        const mobile = window.matchMedia('(max-width: 760px)');
+        const spans = () => $$('.pt-group-row td', wrap).forEach(cell => { cell.colSpan = mobile.matches ? 2 : 3; });
+        const set = plan => {
+            wrap.dataset.activePlan = plan;
+            buttons.forEach(button => {
+                const on = button.dataset.plan === plan;
+                button.classList.toggle('active', on);
+                button.setAttribute('aria-pressed', String(on));
+            });
+        };
+        buttons.forEach(button => button.addEventListener('click', () => set(button.dataset.plan)));
+        set(wrap.dataset.activePlan || 'pro');
+        tabs.dataset.ready = 'true';
+        wrap.dataset.tabsReady = 'true';
+        spans();
+        mobile.addEventListener('change', spans);
+        window.addEventListener('beforeprint', () => $$('.pt-group-row td', wrap).forEach(c => { c.colSpan = 3; }));
+        window.addEventListener('afterprint', spans);
+    }
+
     function init() {
         initBilling();
         initDifferences();
+        initTabs();
         initFaq();
         initScrollSpy();
         initModal();
