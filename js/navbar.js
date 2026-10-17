@@ -653,7 +653,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       else if (e.target.closest('[data-pz-act]')) runAction();
       else if (e.target.closest('#pzBSearch')) openLayer('sov');
     });
-    window.addEventListener('pzg:login-nudge', (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); });
+    ['pzg:login-nudge', 'pzg:support-nudge'].forEach(n => window.addEventListener(n, (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); }));
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) setUser({ loggedIn: false }); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) closeAll(); });
     window.addEventListener('resize', () => { const w = window.innerWidth; if (w >= 1024 || (w >= 768 && layer === 'sheet')) closeAll(); }, { passive: true });
