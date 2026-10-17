@@ -114,7 +114,7 @@
       id: 'more', side: 'r', title: 'More', links: [
         { l: 'Verify Certificate', h: '/certificates/verify', ic: 'badge', d: 'Check a certificate is real', k: 'certificate authenticity' },
         { l: 'Membership & Pricing', h: '/membership', ic: 'crown', d: 'Plans and Pro features', k: 'pro plans price upgrade subscribe' },
-        { l: 'PhotoZone Transfer', h: '/transfer', ic: 'send', d: 'Send large files', k: 'share files pro' },
+        { l: 'PhotoZone Transfer', h: '/transfer/create', ic: 'send', d: 'Send large files', k: 'share files pro' },
         { l: 'PhotoZone Cloud', h: '/cloud', ic: 'cloud', d: 'Store your work', k: 'storage files pro' },
         { l: 'Our Story', h: '/about', ic: 'book', d: 'About PhotoZone Graphy', k: 'about' },
         { l: 'Contact Us', h: '/contact', ic: 'mail', d: 'Get in touch', k: 'support help email' },
@@ -844,7 +844,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
   const SB_AFTER = [
     {
       id: 'services', label: 'Services', items: [
-        { label: 'PhotoZone Transfer', href: '/transfer', tag: 'Pro' },
+        { label: 'PhotoZone Transfer', href: '/transfer/create', tag: 'Pro' },
         { label: 'PhotoZone Cloud', href: '/cloud', tag: 'Pro' }]
     },
     { id: 'membership', label: 'Membership & pricing', href: '/membership' }
