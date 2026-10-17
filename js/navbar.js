@@ -17,59 +17,59 @@
  */
 (function () {
   'use strict';
-/* ═══════════════════════════════════════════════════════════════════════════
-   NAVBAR v2: solid light top bar + hybrid mobile (bottom nav, explore sheet, drawer, search overlay)
-   Edit links in NAV below. (navData is kept only because the SIDEBAR still reads it.)
-   ═══════════════════════════════════════════════════════════════════════════ */
+  /* ═══════════════════════════════════════════════════════════════════════════
+     NAVBAR v2: solid light top bar + hybrid mobile (bottom nav, explore sheet, drawer, search overlay)
+     Edit links in NAV below. (navData is kept only because the SIDEBAR still reads it.)
+     ═══════════════════════════════════════════════════════════════════════════ */
 
-// Used by the SIDEBAR only. Unchanged.
-const navData = [
-  {
-    title: "Gallery", subLinks: [
-      { label: "Curated Gallery", href: "/curated_gallery" },
-      { label: "General Gallery", href: "/gallery" },
-      { label: "Initial Gallery", href: "/Gallery" },
-      { label: "Upload Image", href: "/upload_image" }]
-  },
-  {
-    title: "Contests", subLinks: [
-      { label: "Active Contests", href: "/contests" },
-      { label: "Contest Archives", href: "/archives" },
-      { label: "Contest Results", href: "/merit_list" },
-      { label: "Recent Merit List", href: "/merit-list/the-global-exposure" }]
-  },
-  {
-    title: "Community", subLinks: [
-      { label: "Search Photographers", href: "/photographers" },
-      { label: "Jury Panel", href: "/Juror" },
-      { label: "Staff Members", href: "/staff" },
-      { label: "Ambassadors", href: "/amb" },
-      { label: "Full Team", href: "/Team" }]
-  },
-  {
-    title: "Certificates", subLinks: [
-      { label: "Claim Certificate", href: "/certificates/claim" },
-      { label: "Verify Certificate", href: "/certificates/verify" },
-      { label: "Merit List", href: "/merit_list" }]
-  },
-  {
-    title: "Tools", subLinks: [
-      { label: "PDF to Image", href: "/tools/converter/pdf2img" },
-      { label: "Image to PDF", href: "/tools/converter/img2pdf" },
-      { label: "Image Compressor", href: "/tools/imagecompressor" },
-      { label: "AI Background Remover", href: "/tools/bg-remover" },
-      { label: "QR Code Generator", href: "/tools/qr-generator" },
-      { label: "EXIF Extractor", href: "/tools/exif-extractor" }]
-  },
-  {
-    title: "About", subLinks: [
-      { label: "Our Story", href: "/about" },
-      { label: "Our Team", href: "/Team" },
-      { label: "Contact Us", href: "/contact" },
-      { label: "Terms & Conditions", href: "/legal/terms" },
-      { label: "Privacy Policy", href: "/legal/privacy-policy" }]
-  }
-];
+  // Used by the SIDEBAR only. Unchanged.
+  const navData = [
+    {
+      title: "Gallery", subLinks: [
+        { label: "Curated Gallery", href: "/curated_gallery" },
+        { label: "General Gallery", href: "/gallery" },
+        { label: "Initial Gallery", href: "/Gallery" },
+        { label: "Upload Image", href: "/upload_image" }]
+    },
+    {
+      title: "Contests", subLinks: [
+        { label: "Active Contests", href: "/contests" },
+        { label: "Contest Archives", href: "/archives" },
+        { label: "Contest Results", href: "/merit_list" },
+        { label: "Recent Merit List", href: "/merit-list/the-global-exposure" }]
+    },
+    {
+      title: "Community", subLinks: [
+        { label: "Search Photographers", href: "/photographers" },
+        { label: "Jury Panel", href: "/Juror" },
+        { label: "Staff Members", href: "/staff" },
+        { label: "Ambassadors", href: "/amb" },
+        { label: "Full Team", href: "/Team" }]
+    },
+    {
+      title: "Certificates", subLinks: [
+        { label: "Claim Certificate", href: "/certificates/claim" },
+        { label: "Verify Certificate", href: "/certificates/verify" },
+        { label: "Merit List", href: "/merit_list" }]
+    },
+    {
+      title: "Tools", subLinks: [
+        { label: "PDF to Image", href: "/tools/converter/pdf2img" },
+        { label: "Image to PDF", href: "/tools/converter/img2pdf" },
+        { label: "Image Compressor", href: "/tools/imagecompressor" },
+        { label: "AI Background Remover", href: "/tools/bg-remover" },
+        { label: "QR Code Generator", href: "/tools/qr-generator" },
+        { label: "EXIF Extractor", href: "/tools/exif-extractor" }]
+    },
+    {
+      title: "About", subLinks: [
+        { label: "Our Story", href: "/about" },
+        { label: "Our Team", href: "/Team" },
+        { label: "Contact Us", href: "/contact" },
+        { label: "Terms & Conditions", href: "/legal/terms" },
+        { label: "Privacy Policy", href: "/legal/privacy-policy" }]
+    }
+  ];
 
   const API_USER = '/auth/sidebar-ajax.php';
   const API_SEARCH = '/auth/search-ajax.php';
@@ -219,6 +219,7 @@ html.pz-lock{overflow:hidden}
 :where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov) *{box-sizing:border-box}
 :where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov) :is(button,input){font-family:inherit}
 :where(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov) a{color:inherit;text-decoration:none}
+:is(.pz-header,.pz-bnav,.pz-drawer,.pz-sheet,.pz-sov,.pzsb) a:is(:link,:visited,:hover,:focus,:active,:focus-visible){text-decoration:none!important}
 @media(max-width:1023.98px){.pz-d-only{display:none!important}}
 @media(min-width:1024px){.pz-m-only{display:none!important}}
 @media(max-width:1199.98px){.pz-xl{display:none!important}}
@@ -497,7 +498,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       authEl.innerHTML =
         '<a class="pz-ic pz-d-only pz-xl' + (isCur('/cloud') ? ' is-on' : '') + '" href="/cloud" title="PhotoZone Cloud" aria-label="PhotoZone Cloud">' + ic('cloud', 21) + '</a>' +
         '<a class="pz-ic pz-d-only' + (isCur('/contact') ? ' is-on' : '') + '" href="/contact" title="Contact us" aria-label="Contact us">' + ic('mail', 21) + '</a>' +
-      actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
+        actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
         '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 48) + '<span><small>' + greet() + '</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></div>' +
         accountLinks().map(itemHtml).join('') +
@@ -824,7 +825,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       })
       .catch(() => { if (!U.ready) setUser({ loggedIn: false }); });
   };
-  
+
   /* ═══════════════════════════════════════════════════════════════════════════
      SIDEBAR  (tablets and larger; never on phones; never on /auth /checkout /buy-package /admin)
      Everything it needs is above (navData). The only server call is /auth/sidebar-ajax.php (name, photo, plan).
