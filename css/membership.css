@@ -272,3 +272,32 @@ th.pt-feat-name{font-weight:500;font-size:.9rem;color:var(--text)}
 }
 @media(max-width:380px){.bt-btn{padding-inline:10px;font-size:.8rem}.chip{white-space:normal}.price-num{font-size:2.3rem}}
 @media print{.subnav,.bill-toggle,.switch,.pt-cta,.cta-band,.modal,.pt-tabs,.ptabs{display:none!important}.pv-yearly,.pv-monthly{display:block!important}.pt-slim th{position:static}.faq-a[hidden]{display:block!important}}
+
+/* ---- /pricing hub ---- */
+.hub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
+.hub-card{display:flex;flex-direction:column;padding:24px;border:1px solid var(--line-strong);border-radius:var(--r-lg);background:#fff;min-width:0;transition:border-color .15s,box-shadow .15s}
+.hub-card:hover{border-color:var(--accent-line);box-shadow:0 14px 34px -22px rgba(11,110,92,.55)}
+.hub-card.is-main{border:2px solid var(--accent);background:linear-gradient(180deg,#f2faf8,#fff 55%)}
+.hub-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}.hub-top .ico{margin:0}
+.hub-kicker{font-size:.78rem;font-weight:600;color:var(--accent)}
+.hub-name{font-family:var(--head);font-size:1.35rem;font-weight:700;line-height:1.2;color:var(--ink)}
+.hub-desc{margin:8px 0 16px;font-size:.9rem}
+.hub-price{padding:12px 0;margin-bottom:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.hub-price strong{font-family:var(--head);font-size:1.9rem;font-weight:700;letter-spacing:-.03em;line-height:1.1;color:var(--ink)}
+.hub-price span{display:block;margin-top:3px;font-size:.8rem;color:var(--muted)}
+.hub-card .plan-list{margin:0 0 20px;padding:0;border:0}
+.hub-actions{margin-top:auto;display:grid;gap:10px}.hub-actions .pt-cta{max-width:none}
+.hub-link{font-size:.84rem;font-weight:600;text-align:center}
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px}
+.guide a{display:flex;flex-direction:column;gap:4px;padding:18px;border:1px solid var(--line);border-radius:var(--r-lg);color:var(--text);transition:border-color .15s,background .15s}
+.guide a:hover{border-color:var(--accent-line);background:var(--accent-tint);text-decoration:none}
+.guide small{font-size:.76rem;font-weight:600;color:var(--accent)}.guide strong{font-family:var(--head);font-size:1.02rem;color:var(--ink)}.guide span{font-size:.84rem;color:var(--muted)}
+.hub-table-wrap{border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.hub-table{width:100%;border-collapse:collapse}
+.hub-table th,.hub-table td{padding:13px 18px;text-align:left;border-bottom:1px solid var(--line);font-size:.9rem;vertical-align:top}
+.hub-table thead th{background:var(--soft);font-family:var(--head);font-weight:600;color:var(--ink)}
+.hub-table tbody th{font-weight:500;color:var(--text)}.hub-table td{color:var(--muted)}
+.hub-table td:last-child,.hub-table thead th:last-child{background:#f8fcfb}.hub-table td:last-child{color:var(--ink);font-weight:600}
+.hub-table tbody tr:last-child>*{border-bottom:0}
+@media(max-width:1000px){.hub{grid-template-columns:1fr}}
+@media(max-width:640px){.hub{gap:10px}.hub-card{padding:16px}.hub-name{font-size:1.15rem}.hub-desc{font-size:.84rem;margin-bottom:12px}.hub-price strong{font-size:1.5rem}.hub-price{padding:10px 0;margin-bottom:12px}.hub-card .plan-list{margin-bottom:16px}.guide a{padding:14px}.hub-table th,.hub-table td{padding:9px 12px;font-size:.78rem}}
