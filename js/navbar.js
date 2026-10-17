@@ -1379,6 +1379,20 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
 
   }, true);
 
+  /* ANALYTICS: loaded from here, so every page with the navbar is tracked */
+  const pzgLoadAnalytics = () => {
+    if (window.__pzgAnalytics || window.__pzgAnalyticsLoading) return;
+    if (document.querySelector('script[src*="/js/analytics.js"]')) return;   // the page already loads it itself
+    if (/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) return;   // don't track admin pages
+    window.__pzgAnalyticsLoading = true;
+    const s = document.createElement('script');
+    s.src = 'https://cdn.photozonegraphy.com/js/analytics.js';
+    s.async = true;
+    document.head.appendChild(s);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pzgLoadAnalytics);
+  else pzgLoadAnalytics();
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startAll);
   } else {
