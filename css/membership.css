@@ -1,6 +1,6 @@
 /* ==========================================================================
    PhotoZone Graphy: shared design system (membership.css)
-   Black type on white. The only loud element is the dark Pro card:
+   Black type on white. Flat editorial look: hairline rules, no glows, no tiles.
    the Pro card and the yearly price.
    ========================================================================== */
 :root{
@@ -275,16 +275,6 @@ th.pt-feat-name{font-weight:500;font-size:.9rem}
 .feat h4{margin-bottom:6px}
 .tier-card h4{font-size:1.15rem;margin-bottom:14px}
 
-/* Pro card: dark, translucent */
-.plan-pro .plan-name,.plan-pro .price-num,.plan-pro .price-cur,.plan-pro strong,.plan-pro a,.plan-pro .link-btn{color:#fff}
-.plan-pro a,.plan-pro .link-btn{text-decoration-color:#fff}
-.plan-pro .plan-tag,.plan-pro .price-per,.plan-pro .price-billed,.plan-pro .price-compare,.plan-pro .plan-fine,.plan-pro .pro-stats span{color:#ffffffb8}
-.plan-pro .chip{background:#ffffff1f;border-color:#ffffff40;color:#fff}
-.plan-pro .pro-stats div{background:#ffffff14;border-color:#ffffff2e}
-.plan-pro .plan-list li{color:#ffffffe6}
-.plan-pro .plan-list .ic{background:#fff;color:#000}
-.plan-pro .plan-list{border-top-color:#ffffff26}
-
 /* Phones: smaller type, tighter spacing, stacked compact cards */
 @media(max-width:640px){
  body{font-size:14px}
@@ -320,7 +310,70 @@ th.pt-feat-name{font-weight:500;font-size:.9rem}
  .subnav{margin-top:18px}
 }
 
-/* Pro card: lighter graphite, readable CTA */
-.plan-pro{background:linear-gradient(160deg,#575757f2,#3a3a3af5);border-color:#ffffff40}
-.plan-pro a.pt-cta{color:#000;text-decoration:none}
-.plan-pro .pro-stats div{background:#ffffff1f}
+
+/* ===== Editorial look: flat, hairline rules, type-led. No glows, no icon tiles, no dark cards ===== */
+:root{--r:6px;--r-lg:8px;--r-xl:8px}
+.pt-cta-gold{background:#000;border-color:#000;color:#fff;box-shadow:none}.pt-cta-gold:hover{background:#262626;transform:none;box-shadow:none}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.hero-actions .pt-cta{width:auto;max-width:none;min-width:190px}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(20px,5vw,64px);align-items:center}
+.hero.split{max-width:none}
+.big{border-top:2px solid #000}
+.big div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.big small{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3)}
+.big span{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.05em;line-height:1;color:var(--ink-4)}
+.big .pro span{font-size:clamp(3.8rem,9vw,6.6rem);color:#000}
+.big-note{margin-top:10px;font-size:.84rem;color:var(--ink-3)}
+
+/* plans */
+.plan-card{border:1px solid var(--line-strong);border-radius:8px;background:#fff}
+.plan-pro{border:2px solid #000;background:#fff;color:inherit;box-shadow:none}
+.plan-ribbon,.plan-pro .plan-ribbon{position:static;grid-column:1/-1;display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:0;background:none;color:#000;box-shadow:none;border-radius:0;font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.plan-ribbon .ic{color:#000}
+.plan-list .ic{background:none;color:#000;padding:0;width:1.05em;height:1.05em;stroke-width:2.4}
+.pro-stats{gap:0;border-top:1px solid #000;border-bottom:1px solid var(--line-strong)}
+.pro-stats div{background:none;border:0;border-left:1px solid var(--line);border-radius:0;text-align:left;padding:12px}
+.pro-stats div:first-child{border-left:0;padding-left:0}
+.pro-stats strong{font-size:1.4rem}.pro-stats span{color:var(--ink-3)}
+.plan-side .plan-list{margin-top:14px}
+.chip,.plan-pro .chip{border-radius:4px;background:#f0f0f0;border:0;color:#000}
+.value-note{background:none;border:0;border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);border-radius:0;padding:12px 0}
+.notice-box,.notice-box.warn,.notice-box.info{background:none;border:0;border-left:3px solid #000;border-radius:0;padding:2px 0 2px 14px}
+
+/* open columns instead of boxed tiles */
+.allowances,.stat-tiles{background:none;border:0;border-top:2px solid #000;border-radius:0;gap:0}
+.allowance,.stat-tile{background:none;padding:18px 24px 18px 0}
+.allowance+.allowance,.stat-tile+.stat-tile{padding-left:24px;border-left:1px solid var(--line)}
+.allowance-pro{background:none}
+
+/* feature rows, not cards */
+.ico,.quick-list .ico,.feat .ico{border:0;background:none;border-radius:0;width:auto;height:auto}
+.cards,.cards-sm{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:0 48px;margin-top:0}
+.feat{display:grid;grid-template-columns:26px 1fr;gap:2px 14px;padding:16px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.feat:hover{border-color:var(--line);box-shadow:none}
+.feat .ico{grid-row:1/3;margin:2px 0 0}.feat .ico .ic{width:22px;height:22px;stroke-width:1.6}
+.feat h4{margin:0;font-size:.98rem}
+.sub-title{margin-top:34px}
+
+/* tiers share hairlines */
+.tiers{gap:1px;background:var(--line-strong);border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;margin-top:12px}
+.tier-card{border:0;border-radius:0;background:#fff;box-shadow:none}
+.tier-card.is-featured{background:#fff;box-shadow:inset 0 3px 0 #000}
+.tier-flag{position:absolute;top:12px;right:14px;left:auto;padding:0;background:none;color:#000;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em}
+
+/* table, steps, quotes, cta */
+.price-table-wrap{border-radius:8px}
+.pt-yes{background:none;color:#000;width:auto;height:auto}.pt-yes .ic{width:18px;height:18px;stroke-width:2.4}
+.step-n{width:auto;height:auto;background:none;color:#000;border:0;font-size:1.7rem;font-weight:800;letter-spacing:-.03em;line-height:1}
+.test-card{border:0;border-top:1px solid #000;border-radius:0;padding:16px 0}
+.cta-band{background:none;color:inherit;border:0;border-top:2px solid #000;border-radius:0;padding:28px 0 0}
+.cta-band .pt-cta{border-color:#000;background:#fff;color:#000}.cta-band .pt-cta:hover{background:#f5f5f5}
+.cta-band .pt-cta-primary{background:#000;color:#fff}.cta-band .pt-cta-primary:hover{background:#262626}
+.disclaimer{border:0;border-top:1px solid var(--line-strong);border-radius:0;padding:16px 0}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+@media(max-width:640px){
+ .feat{padding:12px 0}.feat .ico .ic{width:20px;height:20px}
+ .allowance,.stat-tile{padding:12px 10px 12px 0}.allowance+.allowance,.stat-tile+.stat-tile{padding-left:10px}
+ .stat-tile+.stat-tile{border-left:0;border-top:1px solid var(--line)}
+ .pro-stats strong{font-size:1.1rem}.step-n{font-size:1.4rem}
+ .hero-actions .pt-cta{flex:1 1 100%;max-width:none}.big .pro span{font-size:3.6rem}
+}
