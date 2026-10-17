@@ -6,7 +6,7 @@
  *   var out  = await PZGJurorPipeline.buildFull(prep, {style, name, year}, onProgress);
  *        → { full:{blob,width,height}, watermarked, style, warning }   up to ~5 MB WebP
  *
- * style: 'none' | 'center' | 'corner_full' | 'corner_text' | 'corner_logo'
+ * style: 'none' | 'center' | 'center_corner' | 'corner_full' | 'corner_text' | 'corner_logo'
  * Logo: set window.PZG_WM_LOGO before this script to use another file (a light/white transparent PNG works best).
  */
 (function () {
@@ -63,8 +63,8 @@
     ctx.textBaseline = 'alphabetic';
     function shadow(a, b) { ctx.shadowColor = 'rgba(0,0,0,' + a + ')'; ctx.shadowBlur = b; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = Math.max(1, b * 0.2); }
     function noShadow() { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
-    function mark(x, y, lw, lh, alpha) {                  // x,y = top-left
-      ctx.globalAlpha = alpha; shadow(0.5, Math.max(3, lw * 0.03));
+    function mark(x, y, lw, lh, alpha, sh) {              // x,y = top-left
+      ctx.globalAlpha = alpha; shadow(sh == null ? 0.5 : sh, Math.max(3, lw * 0.03));
       if (logo) ctx.drawImage(logo, x, y, lw, lh);
       else { ctx.font = '700 ' + (lw * 0.1) + 'px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText('PHOTOZONE GRAPHY', x, y + lh * 0.82); }
       ctx.globalAlpha = 1; noShadow();
@@ -84,22 +84,13 @@
       g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
     }
-
-    if (style === 'center') {
+    function center(alpha) {                              // faint logo across the middle
       var lw = clamp(w * 0.19, 100, 600); lw = Math.min(lw, w * 0.38);
       var lh = lw / asp;
       if (lh > h * 0.22) { lh = h * 0.22; lw = lh * asp; }
-      mark((w - lw) / 2, (h - lh) / 2, lw, lh, 0.42);
-    } else if (style === 'corner_logo') {
-      var cw = clamp(ref * 0.15, 72, 340), ch = cw / asp;
-      scrim(cw, ch);
-      mark(w - m - cw, h - m - ch, cw, ch, 0.92);
-    } else if (style === 'corner_text') {
-      var f = fit(label, clamp(ref * 0.022, 12, 44), w * 0.5);
-      scrim(f.w, f.size);
-      ctx.font = FONT.replace('{s}', f.size); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.94)'; shadow(0.55, f.size * 0.35);
-      ctx.fillText(label, w - m, h - m - f.size * 0.18); noShadow();
-    } else {                                              // corner_full: logo with the name and year underneath, right-aligned
+      mark((w - lw) / 2, (h - lh) / 2, lw, lh, alpha, 0.22);
+    }
+    function cornerFull() {                               // logo with name and year underneath, right-aligned, bottom-right
       var bw0 = clamp(ref * 0.16, 80, 360), bh0 = bw0 / asp;
       var tf = fit(label, clamp(bw0 * 0.085, 11, 32), Math.min(w * 0.5, Math.max(bw0, bw0 * 1.5)));
       var gap = tf.size * 0.6, bw = Math.max(bw0, tf.w), bh = bh0 + gap + tf.size;
@@ -108,6 +99,19 @@
       ctx.font = FONT.replace('{s}', tf.size); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.94)'; shadow(0.55, tf.size * 0.35);
       ctx.fillText(label, w - m, h - m - tf.size * 0.18); noShadow();
     }
+
+    if (style === 'center') center(0.24);
+    else if (style === 'center_corner') { center(0.2); cornerFull(); }
+    else if (style === 'corner_logo') {
+      var cw = clamp(ref * 0.15, 72, 340), ch = cw / asp;
+      scrim(cw, ch);
+      mark(w - m - cw, h - m - ch, cw, ch, 0.92);
+    } else if (style === 'corner_text') {
+      var f = fit(label, clamp(ref * 0.022, 12, 44), w * 0.5);
+      scrim(f.w, f.size);
+      ctx.font = FONT.replace('{s}', f.size); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.94)'; shadow(0.55, f.size * 0.35);
+      ctx.fillText(label, w - m, h - m - f.size * 0.18); noShadow();
+    } else cornerFull();
     ctx.restore();
   }
 
@@ -175,7 +179,7 @@
   async function buildFull(prep, o, onProgress) {
     o = o || {}; onProgress = onProgress || function () { };
     var style = o.style || 'none', logo = null, warning = '';
-    if (style === 'center' || style === 'corner_full' || style === 'corner_logo') {
+    if (style === 'center' || style === 'center_corner' || style === 'corner_full' || style === 'corner_logo') {
       onProgress('Loading the logo…');
       logo = await loadLogo();
       if (!logo) warning = 'The logo file could not be loaded (the image host may need CORS enabled for it), so a text mark was used instead.';
@@ -186,5 +190,11 @@
     return { full: full, watermarked: style !== 'none', style: style, warning: warning };
   }
 
-  window.PZGJurorPipeline = { prepare: prepare, buildFull: buildFull };
+  /* a tiny copy (640 px, ~20 KB) used only for the AI description: fewest tokens, made on demand */
+  async function aiCopy(prep) {
+    if (!prep.ai) prep.ai = await fitWebp(prep.img, 28 * 1024, 640, 0.72, 0.3, null);
+    return prep.ai;
+  }
+
+  window.PZGJurorPipeline = { prepare: prepare, buildFull: buildFull, aiCopy: aiCopy };
 })();
