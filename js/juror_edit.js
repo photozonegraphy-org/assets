@@ -438,7 +438,8 @@
     /* watermark: five choices, each with a tiny diagram of where the mark goes */
     function mini(k) {
       var box = h('div', { class: 'pe-mini' });
-      if (k === 'center') box.appendChild(h('i', { class: 'c' }));
+      if (k === 'center' || k === 'center_corner') box.appendChild(h('i', { class: 'c' }));
+      if (k === 'center_corner') { box.appendChild(h('i', { class: 'logo' })); box.appendChild(h('i', { class: 'txt' })); }
       if (k === 'corner_full') { box.appendChild(h('i', { class: 'logo' })); box.appendChild(h('i', { class: 'txt' })); }
       if (k === 'corner_text') box.appendChild(h('i', { class: 'txt only' }));
       if (k === 'corner_logo') box.appendChild(h('i', { class: 'logo only' }));
