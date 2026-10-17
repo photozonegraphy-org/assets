@@ -1,8 +1,10 @@
 (function () {
+  if (window.__pzgAnalytics) return;   
+  window.__pzgAnalytics = true;
   try {
     var TRACK_URL = 'https://photozonegraphy.com/track';
     var EVENT_URL = 'https://photozonegraphy.com/track_event';
-    var SID_COOKIE_NAME = 'pzg_sid';
+    var SID_COOKIE_NAME = 'pzg_asid';
     var SID_COOKIE_DAYS = 1;
     var DID_COOKIE_NAME = 'pzg_did';
     var DID_COOKIE_DAYS = 365;
@@ -47,9 +49,9 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
             keepalive: true
-          }).catch(function () {});
+          }).catch(function () { });
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     function getUtmParams() {
@@ -60,7 +62,7 @@
           var v = params.get(k);
           if (v) out[k] = v.substring(0, 150);
         });
-      } catch (e) {}
+      } catch (e) { }
       return out;
     }
 
