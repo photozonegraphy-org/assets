@@ -2004,12 +2004,18 @@ body.pzg-nudge-lock{overflow:hidden;}
         withToken(
           function (token) {
 
+            if (!token && widgetId === null) {
+              showError('The security check could not load. Please refresh the page and try again.');
+              resetBtn();
+              return;
+            }
+
             submitBtn.textContent =
               'Signing in\u2026';
 
             var fd =
               new FormData(form);
-
+            
             if (token) {
               fd.set(
                 'cf-turnstile-response',
@@ -2343,7 +2349,7 @@ body.pzg-nudge-lock{overflow:hidden;}
     });
   }
 
-    function init() {
+  function init() {
     // Auto-show disabled: the nudge opens only via PZGLoginNudge.show()
     return;
   }
