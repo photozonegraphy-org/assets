@@ -353,6 +353,14 @@ html.pz-lock{overflow:hidden}
 html.pz-cloud .pz-search{display:none!important}
 html.pz-cloud .pz-header #pzSearchBtn{display:grid!important}
 html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
+html.pz-cloud .pzc-tabbar{display:none!important}
+html.pz-cloud body.pz-has-bnav{padding-bottom:0}
+@media(max-width:767.98px){
+html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h) - var(--pz-bn) - env(safe-area-inset-bottom))}
+html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env(safe-area-inset-bottom) + 10px)}
+}
+.pz-ic.is-on{background:var(--pz-tint);color:var(--pz-accent)}
+.pz-tile.is-on{background:var(--pz-tint);border-color:#cfdcf3;color:var(--pz-accent)}
 @media(prefers-reduced-motion:reduce){.pz-drawer,.pz-sheet,.pz-sov,.pz-scrim,.pz-pn{transition:none!important}}
 `;
 
@@ -421,6 +429,26 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
       store.set(PIN_KEY, list);
     };
 
+    /* ---------- page-aware main action (the Upload button) ---------- */
+    let ACTION = null, sheetMode = 'explore';
+    const cloudUpload = () => { const b = document.getElementById('pzcUploadBtn') || document.getElementById('pzcFileInput'); if (b) b.click(); };
+    const action = () => ACTION || (isCloudApp
+      ? { label: 'Upload to Cloud', short: 'Upload', ic: 'upload', fn: cloudUpload }
+      : { label: 'Upload', short: 'Upload', ic: 'upload', h: '/upload_image' });
+    const runAction = () => { const a = action(); if (a.fn) a.fn(); else if (a.h) location.assign(a.h); };
+    const actBtn = (cls, size, short) => {
+      const a = action(), inner = ic(a.ic, size) + esc(short ? a.short : a.label);
+      return a.h ? '<a class="' + cls + '" href="' + esc(a.h) + '">' + inner + '</a>' : '<button type="button" class="' + cls + '" data-pz-act>' + inner + '</button>';
+    };
+    const renderCloudSheet = () => {
+      const view = (location.hash.match(/^#\/(\w+)/) || [])[1] || 'photos';
+      const sl = document.getElementById('pzcStorageLabel'), stt = sl ? sl.textContent.trim() : '';
+      sheet.innerHTML = '<div class="pz-grab"></div><h3>Your Cloud</h3>' +
+        (stt && !/loading/i.test(stt) ? '<p class="pz-note" style="margin:-6px 2px 12px">' + esc(stt) + '</p>' : '') +
+        '<div class="pz-tiles">' + CLOUD_VIEWS.map(v => '<a class="pz-tile' + (v[0] === view ? ' is-on' : '') + '" href="#/' + v[0] + '"><span class="pz-it-ic">' + ic(v[2], 18) + '</span><span>' + v[1] + '</span></a>').join('') + '</div>' +
+        '<button type="button" class="pz-btn pz-btn-p" data-pz-act>' + ic('upload', 17) + 'Upload to Cloud</button>';
+    };
+
     /* ---------- DOM ---------- */
     const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'image'; pre.href = LOGO; document.head.appendChild(pre);
     const st = document.createElement('style'); st.textContent = navCss; document.head.appendChild(st);
@@ -452,7 +480,7 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
     document.body.append(scrim, drawer, sheet, sov);
 
     let bnav = null;
-    if (!NO_BNAV.test(location.pathname) && !ownTabbar) {   // Cloud has its own tab bar
+    if (!NO_BNAV.test(location.pathname)) {   // Cloud has its own tab bar
       bnav = document.createElement('nav'); bnav.className = 'pz-bnav'; bnav.setAttribute('aria-label', 'Quick navigation');
       document.body.appendChild(bnav); document.body.classList.add('pz-has-bnav');
     }
@@ -462,13 +490,14 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
     const renderAuth = () => {
       if (!U.ready) { authEl.innerHTML = ''; return; }
       if (!isIn()) {
-        authEl.innerHTML = '<a class="pz-btn pz-btn-l pz-d-only pz-xl" href="/membership">Pricing</a><a class="pz-btn pz-btn-l" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p pz-hide-sm" href="/auth/signup">Sign up</a>';
+        authEl.innerHTML = '<a class="pz-ic pz-d-only" href="/contact" title="Contact us" aria-label="Contact us">' + ic('mail', 21) + '</a><a class="pz-btn pz-btn-l pz-d-only pz-xl" href="/membership">Pricing</a><a class="pz-btn pz-btn-l" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p pz-hide-sm" href="/auth/signup">Sign up</a>';
         return;
       }
       const u = U.user, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro', rv = visits(3);
       authEl.innerHTML =
-        '<a class="pz-ic pz-d-only pz-xl" href="/cloud" title="PhotoZone Cloud" aria-label="PhotoZone Cloud">' + ic('cloud', 21) + '</a>' +
-        '<a class="pz-btn pz-btn-p pz-d-only" href="/upload_image">' + ic('upload', 17) + 'Upload</a>' +
+        '<a class="pz-ic pz-d-only pz-xl' + (isCur('/cloud') ? ' is-on' : '') + '" href="/cloud" title="PhotoZone Cloud" aria-label="PhotoZone Cloud">' + ic('cloud', 21) + '</a>' +
+        '<a class="pz-ic pz-d-only' + (isCur('/contact') ? ' is-on' : '') + '" href="/contact" title="Contact us" aria-label="Contact us">' + ic('mail', 21) + '</a>' +
+      actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
         '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 48) + '<span><small>' + greet() + '</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></div>' +
         accountLinks().map(itemHtml).join('') +
@@ -492,9 +521,12 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
       const k = bKey(), on = (n) => k === n ? ' is-on' : '';
       const A = (n, h, i, t) => '<a class="pz-bi' + on(n) + '" href="' + h + '"' + (k === n ? ' aria-current="page"' : '') + '>' + ic(i, 23) + '<span>' + t + '</span></a>';
       const B = (n, id, i, t) => '<button type="button" class="pz-bi' + on(n) + '" id="' + id + '">' + ic(i, 23) + '<span>' + t + '</span></button>';
-      const C = (h, t) => '<a class="pz-bi pz-bi-c" href="' + h + '"><span class="pz-bc">' + ic('plus', 24) + '</span><span>' + t + '</span></a>';
+      const CA = () => {
+        const a = action(), inner = '<span class="pz-bc">' + ic(a.ic, 24) + '</span><span>' + esc(a.short) + '</span>';
+        return a.h ? '<a class="pz-bi pz-bi-c" href="' + esc(a.h) + '">' + inner + '</a>' : '<button type="button" class="pz-bi pz-bi-c" data-pz-act>' + inner + '</button>';
+      };
       bnav.innerHTML = isIn()
-        ? A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + C('/upload_image', 'Upload') + A('cloud', '/cloud', 'cloud', 'Cloud') +
+        ? A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + CA() + (isCloudApp ? B('cloud', 'pzBCloud', 'cloud', 'Cloud') : A('cloud', '/cloud', 'cloud', 'Cloud')) +
         '<a class="pz-bi' + on('me') + '" href="' + esc(profileHref()) + '">' + avatar('pz-bav', 26) + '<span>Profile</span></a>'
         : A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + C('/auth/signup', 'Join') + B('search', 'pzBSearch', 'search', 'Search') + A('login', '/auth/login', 'user', 'Log in');
     };
@@ -507,7 +539,7 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
       let top = '';
       if (inn) {
         top = '<a class="pz-du" href="' + esc(profileHref()) + '">' + avatar('', 54) + '<span><small>' + greet() + '</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></a>' +
-          '<div class="pz-dq"><a class="pz-btn pz-btn-p" href="/upload_image">' + ic('upload', 17) + 'Upload</a><a class="pz-btn" href="/cloud">' + ic('cloud', 17) + 'Cloud</a></div>';
+          '<div class="pz-dq">' + actBtn('pz-btn pz-btn-p', 17, true) + '<a class="pz-btn" href="/cloud">' + ic('cloud', 17) + 'Cloud</a></div>';
       } else if (U.ready) {
         top = '<div class="pz-du pz-du-g"><b>Join PhotoZone Graphy</b><small>Upload, enter contests and get discovered.</small></div><div class="pz-dq"><a class="pz-btn" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p" href="/auth/signup">Sign up</a></div>';
       }
@@ -525,7 +557,7 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
       const groups = (inn ? [{ id: 'account', title: 'My account', links: accountLinks() }] : []).concat(NAV)
         .map(g => '<details class="pz-ag" name="pzag"' + (!isCloudApp && g.links.some(l => isCur(l.h)) ? ' open' : '') + '><summary>' + g.title + ic('chev', 16) + '</summary>' + g.links.map(dl).join('') + '</details>').join('');
       drawer.innerHTML =
-        '<div class="pz-dh"><img src="' + LOGO + '" alt="PhotoZone Graphy"><button type="button" class="pz-ic" data-pz-close aria-label="Close menu">' + ic('x', 21) + '</button></div>' +
+        '<div class="pz-dh"><img src="' + LOGO + '" alt="PhotoZone Graphy"><a class="pz-ic" href="/contact" aria-label="Contact us" style="margin-left:auto">' + ic('mail', 20) + '</a><button type="button" class="pz-ic" data-pz-close aria-label="Close menu">' + ic('x', 21) + '</button></div>' +
         '<div class="pz-dbody">' + top + '<button type="button" class="pz-dsearch" id="pzDSearch">' + ic('search', 18) + '<span>Find a page, person or contest</span></button>' +
         pro2 + pinHtml + recHtml + '<div class="pz-dl-h">Menu</div>' + cloudG + groups + '</div>' +
         '<div class="pz-df">' + (inn ? '<div class="pz-dfa"><a class="pz-btn" href="/user/settings">' + ic('sliders', 16) + 'Settings</a><button type="button" class="pz-btn" data-pz-logout>' + ic('logout', 16) + 'Sign out</button></div>' : '') +
@@ -535,6 +567,7 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
 
     const SHEET_TILES = ['/curated_gallery', '/gallery', '/contests', '/merit_list', '/photographers', '/Juror', '/certificates/verify', '/membership'];
     const renderSheet = () => {
+      if (sheetMode === 'cloud' && isCloudApp) { renderCloudSheet(); return; }
       const u = U.user || {}, last = visits(1)[0], first = String(u.fullName || u.username || '').trim().split(/\s+/)[0];
       sheet.innerHTML = '<div class="pz-grab"></div><h3>' + (isIn() && first ? greet() + ', ' + esc(first) : 'Explore PhotoZone') + '</h3>' +
         (last ? '<a class="pz-resume" href="' + esc(last.p) + '"><span class="pz-it-ic">' + ic('clock', 18) + '</span><span><small>Pick up where you left off</small><b>' + esc(last.t) + '</b></span>' + ic('arrowr', 18) + '</a>' : '') +
@@ -557,6 +590,7 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
       const b = e.target.closest('.pz-dd-btn');
       if (b) { const dd = b.parentNode; if (fine.matches || !dd.classList.contains('is-open')) openDd(dd); else closeDd(dd); return; }
       if (e.target.closest('.pz-pn a')) closeAllDd();
+      if (e.target.closest('[data-pz-act]')) { e.preventDefault(); runAction(); return; }
       const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); }
     });
 
@@ -602,13 +636,20 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
       if (e.target.closest('[data-pz-close]')) { closeAll(); return; }
       if (e.target.closest('#pzDSearch')) { openLayer('sov'); return; }
       if (e.target.closest('[data-pz-pin]')) { togglePin(); renderDrawer(); return; }
+      if (e.target.closest('[data-pz-act]')) { closeAll(); runAction(); return; }
       const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); return; }
       if (e.target.closest('a[href^="#"]')) closeAll();   // Cloud views
     });
-    sheet.addEventListener('click', (e) => { if (e.target.closest('[data-pz-more]')) openLayer('drawer'); });
+    sheet.addEventListener('click', (e) => {
+      if (e.target.closest('[data-pz-more]')) { openLayer('drawer'); return; }
+      if (e.target.closest('[data-pz-act]')) { closeAll(); runAction(); return; }
+      if (e.target.closest('a[href^="#"]')) closeAll();
+    });
     sov.addEventListener('click', (e) => { if (e.target.closest('[data-pz-close]')) closeAll(); });
     if (bnav) bnav.addEventListener('click', (e) => {
-      if (e.target.closest('#pzBExplore')) openLayer('sheet');
+      if (e.target.closest('#pzBExplore')) { sheetMode = 'explore'; openLayer('sheet'); }
+      else if (e.target.closest('#pzBCloud')) { sheetMode = 'cloud'; openLayer('sheet'); }
+      else if (e.target.closest('[data-pz-act]')) runAction();
       else if (e.target.closest('#pzBSearch')) openLayer('sov');
     });
     window.addEventListener('pzg:login-nudge', (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); });
@@ -766,6 +807,14 @@ html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
     }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
 
     renderAll();
+    window.PZGNavbar = {
+      setAction(c) {
+        if (!c || (typeof c.onClick !== 'function' && !/^\/(?!\/)/.test(c.href || ''))) return;
+        ACTION = { label: String(c.label || 'Action').slice(0, 24), short: String(c.short || c.label || 'Action').slice(0, 10), ic: P[c.icon] ? c.icon : 'plus', fn: typeof c.onClick === 'function' ? c.onClick : null, h: typeof c.onClick === 'function' ? '' : c.href };
+        renderAll();
+      },
+      clearAction() { ACTION = null; renderAll(); }
+    };
     fetch(API_USER, { credentials: 'same-origin', cache: 'no-store' })
       .then(r => r.ok ? r.json() : null)
       .then(d => {
