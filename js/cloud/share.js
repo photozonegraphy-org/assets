@@ -46,7 +46,7 @@ function draw() {
   const bar = h('div', { class: 'pzc-share-bar' }, h('div', null, h('h1', { text: meta.label || 'Shared with you' }), h('small', { text: sub })));
   if (meta.allow_download) {
     const tools = h('div', { class: 'pzc-row' });
-    tools.append(h('button', { class: 'pzc-btn', id: 'pzcShareSel', text: 'Select all', onclick: () => { const all = items.every((i) => sel.has(i.id)); items.forEach((i) => (all ? sel.delete(i.id) : sel.add(i.id))); sync(); } }),
+    tools.append(h('button', { class: 'pzc-btn', id: 'pzcShareSel', text: 'Select all', onclick: async () => { try { const all = await ensureIds(); const every = all.every((x) => sel.has(x.id)); all.forEach((x) => (every ? sel.delete(x.id) : sel.add(x.id))); sync(); } catch (e) { PZC.toast(e.message, 'err'); } } }),
       h('button', { class: 'pzc-btn pzc-btn-primary', id: 'pzcShareDl', onclick: downloadSelected }, PZC.icon('download', 16), 'Download'));
     bar.append(tools);
   }
@@ -68,7 +68,7 @@ function toggle(id) { if (sel.has(id)) sel.delete(id); else sel.add(id); sync();
 function sync() {
   document.querySelectorAll('#pzcShareGrid .pzc-tile').forEach((t) => t.classList.toggle('sel', sel.has(+t.dataset.id)));
   const grid = document.getElementById('pzcShareGrid'); if (grid) grid.classList.toggle('pzc-selecting', sel.size > 0);
-  const b = document.getElementById('pzcShareDl'); if (b) b.lastChild.textContent = sel.size ? 'Download ' + sel.size : 'Download all loaded';
+  const b = document.getElementById('pzcShareDl'); if (b) b.lastChild.textContent = sel.size ? 'Download ' + sel.size : 'Download all (' + meta.total + ')';
 }
 function more() {
   const box = document.getElementById('pzcShareMore'); if (!box) return;
@@ -95,7 +95,8 @@ async function getItems(ids) {
 async function downloadIds(ids, mode) {
   try {
     if (mode === 'each' || ids.length === 1) { const its = await getItems(ids); await D.downloadIndividually(its); return; }
-    const total = items.filter((i) => ids.includes(i.id)).reduce((a, i) => a + i.size_bytes, 0);
+    const size = Object.fromEntries((await ensureIds()).map((x) => [x.id, x.size])), total = ids.reduce((a, id) => a + (size[id] || 0), 0);
+    if (total > (PZC.config.zipMaxBytes || 3.5e9)) return PZC.toast('That is ' + PZC.fmtBytes(total) + ' — too large for one ZIP. Download as separate files instead.', 'err', 7000);
     const fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Choose where to save the file…' }), ctl = new AbortController();
     const m = PZC.modal({ title: 'Building your ZIP', body: h('div', null, h('div', { class: 'pzc-bar' }, fill), txt), onClose: () => ctl.abort(), actions: [{ label: 'Cancel' }] });
     try {
@@ -104,10 +105,16 @@ async function downloadIds(ids, mode) {
     } catch (e) { m.close(); if (!e.aborted) PZC.toast(e.message, 'err', 7000); }
   } catch (e) { if (!e.aborted) PZC.toast(e.message, 'err', 7000); }
 }
+let allIds = null;
+async function ensureIds() { if (!allIds) allIds = (await call({ action: 'ids' })).ids; return allIds; }
 async function downloadSelected() {
-  const ids = sel.size ? [...sel] : items.map((i) => i.id);
+  const btn = document.getElementById('pzcShareDl');
+  if (btn) btn.disabled = true;
+  let ids;
+  try { ids = sel.size ? [...sel] : (await ensureIds()).map((x) => x.id); } catch (e) { PZC.toast(e.message, 'err'); if (btn) btn.disabled = false; return; }
+  if (btn) btn.disabled = false;
   if (ids.length > 1) {
-    const choice = await new Promise((res) => { let d = false; PZC.modal({ title: 'Download ' + ids.length + ' files', body: 'Get them as one ZIP, or as separate files?', onClose: () => { if (!d) res(null); },
+    const choice = await new Promise((res) => { let d = false; PZC.modal({ title: 'Download ' + ids.length + ' files', body: 'One ZIP is the fastest. “Separate files” downloads them one after another — allow multiple downloads if your browser asks.', onClose: () => { if (!d) res(null); },
       actions: [{ label: 'Separate files', onClick: () => { d = true; res('each'); } }, { label: 'One ZIP', primary: true, onClick: () => { d = true; res('zip'); } }] }); });
     if (!choice) return;
     return downloadIds(ids, choice);
