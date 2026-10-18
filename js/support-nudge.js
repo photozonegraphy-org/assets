@@ -323,7 +323,7 @@
 /* left panel: Free vs Pro, drawn to scale */
 .pzs-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:22px;padding:24px;color:#fff;
   background:linear-gradient(180deg,rgba(14,32,70,.45) 0%,rgba(14,32,70,.55) 40%,rgba(20,44,92,.94) 100%),#1b3a73 url(https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp) center 15%/cover no-repeat;}
-.pzs-aperture{position:absolute;right:-170px;top:-150px;width:440px;height:440px;opacity:.55;pointer-events:none;}
+.pzs-aperture{display:none;}
 .pzs-vtop{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;}
 .pzs-logo{display:block;height:24px;width:auto;max-width:150px;box-sizing:content-box;background:#fff;padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.18);}
 .pzs-vpill{display:none;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);white-space:nowrap;}
