@@ -188,9 +188,36 @@ async function encodeSmart(info) {
  * @returns {Promise<null|{blob,mime,width,height,srcWidth,srcHeight,embeddedExif}>}
  * null just means "no preview"; the original always uploads regardless.
  */
+/** Code / text files get a real thumbnail: the first lines of the file, drawn like an editor. */
+async function textInfo(file) {
+  const text = await file.slice(0, 6000).text();
+  if (text.indexOf('\u0000') !== -1) return null;
+  const dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+  const W = 480, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = dark ? '#16181d' : '#fbfbfd'; x.fillRect(0, 0, W, H);
+  x.fillStyle = dark ? '#1f232a' : '#eef0f5'; x.fillRect(0, 0, W, 30);
+  x.fillStyle = dark ? '#8b93a3' : '#6b7280'; x.font = '600 13px system-ui,sans-serif'; x.fillText(file.name.slice(0, 48), 14, 20);
+  x.font = '13px ui-monospace,Menlo,Consolas,monospace';
+  const lines = text.split(/\r?\n/).slice(0, 17);
+  lines.forEach((ln, i) => {
+    const y = 56 + i * 17.5, t = ln.replace(/\t/g, '  ').slice(0, 56);
+    x.fillStyle = dark ? '#5b6270' : '#a3a9b8'; x.fillText(String(i + 1).padStart(2, ' '), 10, y);
+    x.fillStyle = /^\s*(\/\/|#|\/\*|\*|<!--)/.test(t) ? '#6a9955' : /["'`]/.test(t) ? (dark ? '#ce9178' : '#a31515') : /\b(function|const|let|var|return|import|class|def|if|else|for|while)\b|^\s*[<.#@]/.test(t) ? (dark ? '#569cd6' : '#0b5cad') : (dark ? '#d4d7de' : '#2b2f38');
+    x.fillText(t, 38, y);
+  });
+  return { src: c, w: W, h: H, o: 1, exif: null, close() {} };
+}
+
 async function generate(file, category, rawOrientation) {
   let info = null;
   try {
+    if (category === 'code' || category === 'document') {
+      info = await textInfo(file);
+      if (!info) return null;
+      const enc = await encodeSmart(info);
+      return enc ? { blob: enc.blob, mime: enc.mime, width: enc.width, height: enc.height, srcWidth: null, srcHeight: null, embeddedExif: null } : null;
+    }
     info = await loadSource(file, category, rawOrientation);
     if (!info) return null;
     const enc = await encodeSmart(info);
