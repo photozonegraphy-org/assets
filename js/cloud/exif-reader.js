@@ -162,6 +162,7 @@ function normalize(raw) {
     put('gps_lat', lat); put('gps_lng', lng);
     const alt = num(g[6]); if (isNum(alt)) put('gps_alt', Math.round((num(g[5]) === 1 ? -alt : alt) * 10) / 10);
   }
+  ['software', 'flash', 'exposure_bias', 'focal_35', 'gps_lat', 'gps_lng', 'gps_alt'].forEach((k) => { delete res[k]; });   // privacy: never collected
   return res;
 }
 
