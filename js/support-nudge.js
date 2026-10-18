@@ -79,10 +79,10 @@
   var FREE = { cloudMb: 200, transferGb: 3, transferMonthGb: 7, daily: 10, weekly: 40, total: 150, fileMb: 15 };
   var PRO = { cloudGb: 20, transferGb: 65, transferMonthGb: 250, fileMb: 60 };
   var TIERS = [
-    { name: '100 GB', gb: 100,  monthly: 4.99,  yearly: 39.99 },
-    { name: '250 GB', gb: 250,  monthly: 8.99,  yearly: 79.99, hot: true },
-    { name: '500 GB', gb: 500,  monthly: 13.99, yearly: 129.99 },
-    { name: '1 TB',   gb: 1000, monthly: 24.99, yearly: 229.99 }
+    { name: '100 GB', gb: 100, monthly: 4.99, yearly: 39.99 },
+    { name: '250 GB', gb: 250, monthly: 8.99, yearly: 79.99, hot: true },
+    { name: '500 GB', gb: 500, monthly: 13.99, yearly: 129.99 },
+    { name: '1 TB', gb: 1000, monthly: 24.99, yearly: 229.99 }
   ];
 
   // Derived numbers (never typed by hand, so they cannot drift from the prices above)
@@ -102,48 +102,56 @@
    * CONTENT
    * ------------------------------------------------------------------ */
   var PRO_FEATURES = [
-    ['cloud',   PRO.cloudGb + ' GB of Cloud', CLOUD_MULT + '\u00d7 the free amount, with every Cloud tool and client galleries.'],
-    ['send',    'Transfer up to ' + PRO.transferGb + ' GB', PRO.transferMonthGb + ' GB a month. Recipients download without an account.'],
-    ['image',   'No portfolio upload limits', 'Free stops at ' + FREE.daily + ' a day and ' + FREE.total + ' in total. Pro takes files up to ' + PRO.fileMb + ' MB.'],
-    ['sparkles','Higher AI allowance', 'More suggested captions, alt text, tags and categories.'],
-    ['star',    'Pro badge and priority', 'Priority in gallery and search, faster approvals and a golden profile highlight.'],
-    ['award',   'Featured eligibility', 'Eligible for Featured Photographer and Photograph of the Month.'],
-    ['chart',   'Analytics and themes', 'Advanced analytics, profile themes and pinned photos.'],
+    ['cloud', PRO.cloudGb + ' GB of Cloud', CLOUD_MULT + '\u00d7 the free amount, with every Cloud tool and client galleries.'],
+    ['send', 'Transfer up to ' + PRO.transferGb + ' GB', PRO.transferMonthGb + ' GB a month. Recipients download without an account.'],
+    ['image', 'No portfolio upload limits', 'Free stops at ' + FREE.daily + ' a day and ' + FREE.total + ' in total. Pro takes files up to ' + PRO.fileMb + ' MB.'],
+    ['sparkles', 'Higher AI allowance', 'More suggested captions, alt text, tags and categories.'],
+    ['star', 'Pro badge and priority', 'Priority in gallery and search, faster approvals and a golden profile highlight.'],
+    ['award', 'Featured eligibility', 'Eligible for Featured Photographer and Photograph of the Month.'],
+    ['chart', 'Analytics and themes', 'Advanced analytics, profile themes and pinned photos.'],
     ['palette', 'Branded Transfer portals', '3 templates, folders, passwords, QR codes and exportable analytics.']
   ];
 
   var CLOUD_GROUPS = [
-    { icon: 'upload', title: 'Upload and store', teaser: 'Big files, whole folders, original quality', items: [
-      ['upload',    'Big files and whole folders', 'Upload very large files in parts, or drop in a folder and Cloud recreates it with every file inside.'],
-      ['folderUp',  'Drag and drop', 'Drop files in or pick many at once. No daily or weekly upload limits; only your space counts.'],
-      ['image',     'Every file type, original quality', 'Photos, RAW (like CR2), 4K and 8K video, audio, documents and code, stored uncompressed.'],
-      ['drive',     'Storage at a glance', 'See what you have used and what is left, any time.'],
-      ['trash',     'Trash with a safety net', 'Deleted files stay 30 days, then go for good. Trash still counts toward your space.']
-    ]},
-    { icon: 'play', title: 'View and edit', teaser: 'Photos, video, code, crop and faces', items: [
-      ['image',     'Photo viewer', 'Zoom with a pinch or double-click, swipe between photos, swipe up for details.'],
-      ['play',      'Video player', 'Starts automatically, with loop, replay, auto-next and keyboard shortcuts.'],
-      ['code',      'Code editor and runner', 'Syntax colors for HTML, CSS and JavaScript, with live page previews.'],
-      ['crop',      'Crop and filters', 'Crop photos and apply filters without leaving Cloud.'],
-      ['smile',     'Faces and memories', 'Filter by face and revisit "remember this day" highlights.'],
-      ['search',    'Fast search', 'Find files by name, type, date or face. Recent files open instantly.']
-    ]},
-    { icon: 'link', title: 'Share and deliver', teaser: 'Links, member sharing and Transfer', items: [
-      ['link',      'Private or permanent links', 'Share with a private link, or keep a permanent one.'],
-      ['users',     'Share Cloud with a member', 'Give another PhotoZone member access to what you choose, secure on both sides.'],
-      ['download',  'Fast downloads', 'Download as a ZIP, or let files download one after another.'],
-      ['send',      'Transfer built in', 'Send big deliveries from Cloud, with no separate purchase.']
-    ]},
-    { icon: 'users', title: 'Client galleries', teaser: 'Proofing, favorites, chat and branding. On every plan.', items: [
-      ['layers',    'Built from your Cloud', 'Pick stored originals and reorder them. Nothing is copied or re-uploaded.'],
-      ['droplet',   'Preview or original', 'Show watermarked previews, or deliver full-resolution downloads.'],
-      ['heart',     'Favorites, reactions, comments', 'Clients favorite photos, react with emojis and comment on any image.'],
-      ['check',     'Selection and proofing', 'Clients choose within your limits and submit. You approve, reject or reopen.'],
-      ['message',   'Chat and live presence', 'Talk through choices and see who is online by profile picture.'],
-      ['key',       'Access control', 'Link, password or PIN, optional email check, expiry and instant revoke.'],
-      ['palette',   'Your branding', 'Cover, message, logo and brand colors on every gallery.'],
-      ['chart',     'Analytics and export', 'Views, downloads, favorites, comments and selections, with CSV or PDF export.']
-    ]}
+    {
+      icon: 'upload', title: 'Upload and store', teaser: 'Big files, whole folders, original quality', items: [
+        ['upload', 'Big files and whole folders', 'Upload very large files in parts, or drop in a folder and Cloud recreates it with every file inside.'],
+        ['folderUp', 'Drag and drop', 'Drop files in or pick many at once. No daily or weekly upload limits; only your space counts.'],
+        ['image', 'Every file type, original quality', 'Photos, RAW (like CR2), 4K and 8K video, audio, documents and code, stored uncompressed.'],
+        ['drive', 'Storage at a glance', 'See what you have used and what is left, any time.'],
+        ['trash', 'Trash with a safety net', 'Deleted files stay 30 days, then go for good. Trash still counts toward your space.']
+      ]
+    },
+    {
+      icon: 'play', title: 'View and edit', teaser: 'Photos, video, code, crop and faces', items: [
+        ['image', 'Photo viewer', 'Zoom with a pinch or double-click, swipe between photos, swipe up for details.'],
+        ['play', 'Video player', 'Starts automatically, with loop, replay, auto-next and keyboard shortcuts.'],
+        ['code', 'Code editor and runner', 'Syntax colors for HTML, CSS and JavaScript, with live page previews.'],
+        ['crop', 'Crop and filters', 'Crop photos and apply filters without leaving Cloud.'],
+        ['smile', 'Faces and memories', 'Filter by face and revisit "remember this day" highlights.'],
+        ['search', 'Fast search', 'Find files by name, type, date or face. Recent files open instantly.']
+      ]
+    },
+    {
+      icon: 'link', title: 'Share and deliver', teaser: 'Links, member sharing and Transfer', items: [
+        ['link', 'Private or permanent links', 'Share with a private link, or keep a permanent one.'],
+        ['users', 'Share Cloud with a member', 'Give another PhotoZone member access to what you choose, secure on both sides.'],
+        ['download', 'Fast downloads', 'Download as a ZIP, or let files download one after another.'],
+        ['send', 'Transfer built in', 'Send big deliveries from Cloud, with no separate purchase.']
+      ]
+    },
+    {
+      icon: 'users', title: 'Client galleries', teaser: 'Proofing, favorites, chat and branding. On every plan.', items: [
+        ['layers', 'Built from your Cloud', 'Pick stored originals and reorder them. Nothing is copied or re-uploaded.'],
+        ['droplet', 'Preview or original', 'Show watermarked previews, or deliver full-resolution downloads.'],
+        ['heart', 'Favorites, reactions, comments', 'Clients favorite photos, react with emojis and comment on any image.'],
+        ['check', 'Selection and proofing', 'Clients choose within your limits and submit. You approve, reject or reopen.'],
+        ['message', 'Chat and live presence', 'Talk through choices and see who is online by profile picture.'],
+        ['key', 'Access control', 'Link, password or PIN, optional email check, expiry and instant revoke.'],
+        ['palette', 'Your branding', 'Cover, message, logo and brand colors on every gallery.'],
+        ['chart', 'Analytics and export', 'Views, downloads, favorites, comments and selections, with CSV or PDF export.']
+      ]
+    }
   ];
 
   var CLOUD_COMPARE = [
@@ -314,7 +322,7 @@
 
 /* left panel: Free vs Pro, drawn to scale */
 .pzs-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:22px;padding:24px;color:#fff;
-  background:radial-gradient(120% 80% at 0% 0%,#3d73c9 0%,rgba(61,115,201,0) 60%),linear-gradient(165deg,#1b3a73 0%,#2855a0 60%,#2f63b8 100%);}
+  background:linear-gradient(180deg,rgba(14,32,70,.45) 0%,rgba(14,32,70,.55) 40%,rgba(20,44,92,.94) 100%),#1b3a73 url(https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp) center 15%/cover no-repeat;}
 .pzs-aperture{position:absolute;right:-170px;top:-150px;width:440px;height:440px;opacity:.55;pointer-events:none;}
 .pzs-vtop{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;}
 .pzs-logo{display:block;height:24px;width:auto;max-width:150px;box-sizing:content-box;background:#fff;padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.18);}
@@ -589,7 +597,7 @@ body.pzs-lock{overflow:hidden;}
       var day = Math.round((yr ? t.yearly : full) / 365 * 100);
       return '<li class="pzs-tier' + (t.hot ? ' hot' : '') + '">' +
         '<div class="pzs-tn"><b>' + t.name + '</b>' + (t.hot ? '<span class="pzs-pop">Most popular</span>' : '') +
-          '<small>' + gbText(PRO.cloudGb + t.gb) + ' in total with Pro</small></div>' +
+        '<small>' + gbText(PRO.cloudGb + t.gb) + ' in total with Pro</small></div>' +
         '<div class="pzs-tp"><b>' + price + '</b><small>' + per + ' · about ' + day + '\u00a2 a day</small></div></li>';
     }).join('');
   }
@@ -612,7 +620,7 @@ body.pzs-lock{overflow:hidden;}
     return base + '?' + CONFIG.utm + '&utm_content=' + tab + CONFIG.plansHash;
   }
   var TAB_COPY = {
-    pro:   { label: 'See Pro plans',   note: PRO_PRICE.trialDays + '-day free trial. Payment details required; cancel before day ' + PRO_PRICE.trialDays + ' and you pay nothing.' },
+    pro: { label: 'See Pro plans', note: PRO_PRICE.trialDays + '-day free trial. Payment details required; cancel before day ' + PRO_PRICE.trialDays + ' and you pay nothing.' },
     cloud: { label: 'See Cloud plans', note: 'Every account includes ' + FREE.cloudMb + ' MB of Cloud. Extra storage from ' + usd(CLOUD_LOW) + '/month.' }
   };
 
@@ -639,94 +647,94 @@ body.pzs-lock{overflow:hidden;}
       : '<p>Pro members never see this message. While you are signed in, you will see it at most twice a day.</p>';
 
     var html = '' +
-'<div class="pzs-overlay" role="presentation">' +
-  '<div class="pzs-card" role="dialog" aria-modal="true" aria-labelledby="pzsTitle" aria-describedby="pzsLede" tabindex="-1">' +
-    '<div class="pzs-grab" aria-hidden="true"></div>' +
-    '<button type="button" class="pzs-close" aria-label="Close">' + svg('x') + '</button>' +
+      '<div class="pzs-overlay" role="presentation">' +
+      '<div class="pzs-card" role="dialog" aria-modal="true" aria-labelledby="pzsTitle" aria-describedby="pzsLede" tabindex="-1">' +
+      '<div class="pzs-grab" aria-hidden="true"></div>' +
+      '<button type="button" class="pzs-close" aria-label="Close">' + svg('x') + '</button>' +
 
-    '<aside class="pzs-visual" aria-hidden="true">' + aperture() +
+      '<aside class="pzs-visual" aria-hidden="true">' + aperture() +
       '<div class="pzs-vtop"><img class="pzs-logo" src="' + CONFIG.logoUrl + '" alt="">' +
-        '<span class="pzs-vpill">Cloud <span>' + FREE.cloudMb + ' MB</span> \u2192 <b>' + PRO.cloudGb + ' GB</b></span></div>' +
+      '<span class="pzs-vpill">Cloud <span>' + FREE.cloudMb + ' MB</span> \u2192 <b>' + PRO.cloudGb + ' GB</b></span></div>' +
       '<div class="pzs-cmp">' +
-        '<p class="pzs-vh">Free vs Pro</p>' +
-        barsRow('PhotoZone Cloud', FREE.cloudMb / 1000, PRO.cloudGb, FREE.cloudMb + ' MB', PRO.cloudGb + ' GB') +
-        barsRow('Transfer, per delivery', FREE.transferGb, PRO.transferGb, FREE.transferGb + ' GB', PRO.transferGb + ' GB') +
-        barsRow('Transfer, per month', FREE.transferMonthGb, PRO.transferMonthGb, FREE.transferMonthGb + ' GB', PRO.transferMonthGb + ' GB') +
-        '<div class="pzs-g"><p class="pzs-gt">Portfolio uploads</p>' +
-          '<div class="pzs-txt"><span>Free</span><b>' + FREE.total + ' in total</b></div>' +
-          '<div class="pzs-txt pro"><span>Pro</span><b>No limits</b></div></div>' +
+      '<p class="pzs-vh">Free vs Pro</p>' +
+      barsRow('PhotoZone Cloud', FREE.cloudMb / 1000, PRO.cloudGb, FREE.cloudMb + ' MB', PRO.cloudGb + ' GB') +
+      barsRow('Transfer, per delivery', FREE.transferGb, PRO.transferGb, FREE.transferGb + ' GB', PRO.transferGb + ' GB') +
+      barsRow('Transfer, per month', FREE.transferMonthGb, PRO.transferMonthGb, FREE.transferMonthGb + ' GB', PRO.transferMonthGb + ' GB') +
+      '<div class="pzs-g"><p class="pzs-gt">Portfolio uploads</p>' +
+      '<div class="pzs-txt"><span>Free</span><b>' + FREE.total + ' in total</b></div>' +
+      '<div class="pzs-txt pro"><span>Pro</span><b>No limits</b></div></div>' +
       '</div>' +
       '<p class="pzs-vcap">Every membership helps us build more for photographers.<small>Bars are drawn to scale.</small></p>' +
-    '</aside>' +
+      '</aside>' +
 
-    '<div class="pzs-body">' +
+      '<div class="pzs-body">' +
       '<div class="pzs-scroll" id="pzsScroll">' +
-        '<h2 class="pzs-title" id="pzsTitle">Give your photography more room</h2>' +
-        '<p class="pzs-lede" id="pzsLede">Pro adds <strong>' + PRO.cloudGb + ' GB of PhotoZone Cloud</strong>, Transfers up to <strong>' + PRO.transferGb + ' GB</strong> and no limits on portfolio uploads. ' +
-          'It also helps us build the next tools. Try it free for ' + PRO_PRICE.trialDays + ' days.</p>' +
+      '<h2 class="pzs-title" id="pzsTitle">Give your photography more room</h2>' +
+      '<p class="pzs-lede" id="pzsLede">Pro adds <strong>' + PRO.cloudGb + ' GB of PhotoZone Cloud</strong>, Transfers up to <strong>' + PRO.transferGb + ' GB</strong> and no limits on portfolio uploads. ' +
+      'It also helps us build the next tools. Try it free for ' + PRO_PRICE.trialDays + ' days.</p>' +
 
-        '<div class="pzs-tabs" role="tablist" aria-label="What is included">' +
-          '<button type="button" role="tab" id="pzsTabPro" aria-controls="pzsPanePro" aria-selected="true" data-tab="pro">' + svg('star') + 'Pro membership</button>' +
-          '<button type="button" role="tab" id="pzsTabCloud" aria-controls="pzsPaneCloud" aria-selected="false" tabindex="-1" data-tab="cloud">' + svg('cloud') + 'PhotoZone Cloud</button>' +
-        '</div>' +
+      '<div class="pzs-tabs" role="tablist" aria-label="What is included">' +
+      '<button type="button" role="tab" id="pzsTabPro" aria-controls="pzsPanePro" aria-selected="true" data-tab="pro">' + svg('star') + 'Pro membership</button>' +
+      '<button type="button" role="tab" id="pzsTabCloud" aria-controls="pzsPaneCloud" aria-selected="false" tabindex="-1" data-tab="cloud">' + svg('cloud') + 'PhotoZone Cloud</button>' +
+      '</div>' +
 
-        /* ---------- Pro ---------- */
-        '<div class="pzs-pane" id="pzsPanePro" role="tabpanel" aria-labelledby="pzsTabPro">' +
-          '<div class="pzs-price-box"><div>' +
-            '<p class="pzs-from">Pro, with a ' + PRO_PRICE.trialDays + '-day free trial</p>' +
-            '<div class="pzs-price pzs-swap" id="pzsPrice">' + proPriceHtml('yearly') + '</div>' +
-            '<p class="pzs-sub pzs-swap" id="pzsPriceSub">' + proSubText('yearly') + '</p></div>' +
-            segHtml('Pro billing period', 'Save ' + PRO_PCT + '%') +
-          '</div>' +
-          '<p class="pzs-label">What Pro gives you</p>' +
-          '<ul class="pzs-grid">' + feats + '</ul>' +
-          '<button type="button" class="pzs-link" data-goto="cloud">See everything inside Cloud ' + svg('arrow') + '</button>' +
-        '</div>' +
+      /* ---------- Pro ---------- */
+      '<div class="pzs-pane" id="pzsPanePro" role="tabpanel" aria-labelledby="pzsTabPro">' +
+      '<div class="pzs-price-box"><div>' +
+      '<p class="pzs-from">Pro, with a ' + PRO_PRICE.trialDays + '-day free trial</p>' +
+      '<div class="pzs-price pzs-swap" id="pzsPrice">' + proPriceHtml('yearly') + '</div>' +
+      '<p class="pzs-sub pzs-swap" id="pzsPriceSub">' + proSubText('yearly') + '</p></div>' +
+      segHtml('Pro billing period', 'Save ' + PRO_PCT + '%') +
+      '</div>' +
+      '<p class="pzs-label">What Pro gives you</p>' +
+      '<ul class="pzs-grid">' + feats + '</ul>' +
+      '<button type="button" class="pzs-link" data-goto="cloud">See everything inside Cloud ' + svg('arrow') + '</button>' +
+      '</div>' +
 
-        /* ---------- Cloud ---------- */
-        '<div class="pzs-pane" id="pzsPaneCloud" role="tabpanel" aria-labelledby="pzsTabCloud" hidden>' +
-          '<p class="pzs-intro">Private storage for photos, RAW files, video and documents. Originals are never compressed, there are no daily upload limits, and client galleries and Transfer are built in. ' +
-            '<strong>Every plan gets every tool. Only the space changes.</strong></p>' +
-          '<div class="pzs-tiles">' +
-            '<div class="pzs-tile"><span>Free account</span><strong>' + FREE.cloudMb + ' MB</strong><p>Included with every account</p></div>' +
-            '<div class="pzs-tile pro"><span>Pro membership</span><strong>' + PRO.cloudGb + ' GB</strong><p>Included, ' + CLOUD_MULT + '\u00d7 more</p></div>' +
-            '<div class="pzs-tile"><span>Add storage</span><strong>+100 GB to 1 TB</strong><p>From ' + usd(CLOUD_LOW) + '/month</p></div>' +
-          '</div>' +
+      /* ---------- Cloud ---------- */
+      '<div class="pzs-pane" id="pzsPaneCloud" role="tabpanel" aria-labelledby="pzsTabCloud" hidden>' +
+      '<p class="pzs-intro">Private storage for photos, RAW files, video and documents. Originals are never compressed, there are no daily upload limits, and client galleries and Transfer are built in. ' +
+      '<strong>Every plan gets every tool. Only the space changes.</strong></p>' +
+      '<div class="pzs-tiles">' +
+      '<div class="pzs-tile"><span>Free account</span><strong>' + FREE.cloudMb + ' MB</strong><p>Included with every account</p></div>' +
+      '<div class="pzs-tile pro"><span>Pro membership</span><strong>' + PRO.cloudGb + ' GB</strong><p>Included, ' + CLOUD_MULT + '\u00d7 more</p></div>' +
+      '<div class="pzs-tile"><span>Add storage</span><strong>+100 GB to 1 TB</strong><p>From ' + usd(CLOUD_LOW) + '/month</p></div>' +
+      '</div>' +
 
-          '<div class="pzs-shr"><h3 class="pzs-sh">Need more space?</h3>' + segHtml('Cloud billing period', 'Best value') + '</div>' +
-          '<ul class="pzs-tiers" id="pzsTiers">' + tiersHtml('yearly') + '</ul>' +
-          '<p class="pzs-stack">' + svg('info') + '<span><strong>Storage adds up.</strong> Pro\u2019s ' + PRO.cloudGb + ' GB plus 100 GB is ' + (PRO.cloudGb + 100) + ' GB while both plans are active. It adds capacity but does not change the largest single file you can upload. If you stop paying, the added space ends.</span></p>' +
-          '<p class="pzs-fineline">Prices are in USD, before tax. Yearly plans are charged upfront. Daily prices are for comparison only; you are never billed daily.</p>' +
+      '<div class="pzs-shr"><h3 class="pzs-sh">Need more space?</h3>' + segHtml('Cloud billing period', 'Best value') + '</div>' +
+      '<ul class="pzs-tiers" id="pzsTiers">' + tiersHtml('yearly') + '</ul>' +
+      '<p class="pzs-stack">' + svg('info') + '<span><strong>Storage adds up.</strong> Pro\u2019s ' + PRO.cloudGb + ' GB plus 100 GB is ' + (PRO.cloudGb + 100) + ' GB while both plans are active. It adds capacity but does not change the largest single file you can upload. If you stop paying, the added space ends.</span></p>' +
+      '<p class="pzs-fineline">Prices are in USD, before tax. Yearly plans are charged upfront. Daily prices are for comparison only; you are never billed daily.</p>' +
 
-          '<h3 class="pzs-sh">Everything inside Cloud</h3>' +
-          '<div id="pzsGroups">' + groups + '</div>' +
+      '<h3 class="pzs-sh">Everything inside Cloud</h3>' +
+      '<div id="pzsGroups">' + groups + '</div>' +
 
-          '<h3 class="pzs-sh">Free vs Pro in Cloud</h3>' +
-          '<table class="pzs-tbl"><caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">PhotoZone Cloud on Free and Pro</caption>' +
-            '<thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<h3 class="pzs-sh">Free vs Pro in Cloud</h3>' +
+      '<table class="pzs-tbl"><caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">PhotoZone Cloud on Free and Pro</caption>' +
+      '<thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead><tbody>' + rows + '</tbody></table>' +
 
-          '<h3 class="pzs-sh">Good to know</h3>' +
-          '<p class="pzs-stack">' + svg('info') + '<span>Your profile gallery is for showing photographs, not for storing files. Uploading images you do not intend to show can get an account banned. Use Cloud to keep your files, and keep a separate backup of anything irreplaceable.</span></p>' +
-          '<button type="button" class="pzs-link" data-goto="pro">See what else Pro includes ' + svg('arrow') + '</button>' +
-        '</div>' +
+      '<h3 class="pzs-sh">Good to know</h3>' +
+      '<p class="pzs-stack">' + svg('info') + '<span>Your profile gallery is for showing photographs, not for storing files. Uploading images you do not intend to show can get an account banned. Use Cloud to keep your files, and keep a separate backup of anything irreplaceable.</span></p>' +
+      '<button type="button" class="pzs-link" data-goto="pro">See what else Pro includes ' + svg('arrow') + '</button>' +
+      '</div>' +
 
-        '<div class="pzs-fine">' +
-          '<p>Terms and conditions apply, see our <a href="' + CONFIG.termsUrl + '" target="_blank" rel="noopener">Terms</a> and <a href="' + CONFIG.refundUrl + '" target="_blank" rel="noopener">Refund &amp; Cancellation Policy</a>. ' +
-            'Payments are handled by Polar, which shows the total including any tax before you pay. Prices may change; a change never affects a period you have already paid for. Some features may be unstable while we are in beta.</p>' +
-          audienceNote +
-        '</div>' +
+      '<div class="pzs-fine">' +
+      '<p>Terms and conditions apply, see our <a href="' + CONFIG.termsUrl + '" target="_blank" rel="noopener">Terms</a> and <a href="' + CONFIG.refundUrl + '" target="_blank" rel="noopener">Refund &amp; Cancellation Policy</a>. ' +
+      'Payments are handled by Polar, which shows the total including any tax before you pay. Prices may change; a change never affects a period you have already paid for. Some features may be unstable while we are in beta.</p>' +
+      audienceNote +
+      '</div>' +
       '</div>' +
 
       '<div class="pzs-foot">' +
-        '<div class="pzs-actions">' +
-          '<a class="pzs-btn pzs-btn-primary" id="pzsCta" href="' + ctaHref('pro') + '">' + TAB_COPY.pro.label + '</a>' +
-          '<button type="button" class="pzs-btn pzs-btn-ghost" id="pzsLater">Maybe later</button>' +
-        '</div>' +
-        '<p class="pzs-note" id="pzsNote">' + TAB_COPY.pro.note + '</p>' +
+      '<div class="pzs-actions">' +
+      '<a class="pzs-btn pzs-btn-primary" id="pzsCta" href="' + ctaHref('pro') + '">' + TAB_COPY.pro.label + '</a>' +
+      '<button type="button" class="pzs-btn pzs-btn-ghost" id="pzsLater">Maybe later</button>' +
       '</div>' +
-    '</div>' +
-  '</div>' +
-'</div>';
+      '<p class="pzs-note" id="pzsNote">' + TAB_COPY.pro.note + '</p>' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+      '</div>';
 
     var wrap = document.createElement('div');
     wrap.innerHTML = html;
