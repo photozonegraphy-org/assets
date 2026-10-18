@@ -136,11 +136,11 @@ async function runPrep(item) {
     if (!item.prepared) {
       const meta = await window.PZCExif.read(item.file);
       item.exif = meta.exif; item.takenAt = meta.takenAt;
-      if (['image', 'raw', 'video'].includes(item.category)) {
+      if (['image', 'raw', 'video', 'code'].includes(item.category) || (item.category === 'document' && /\.(txt|md|csv)$/i.test(item.name))) {
         const p = await window.PZCPreview.generate(item.file, item.category, item.exif.orientation);
         if (p) {
           item.previewBlob = p.blob; item.previewMime = p.mime;
-          item.width = item.exif.width || p.srcWidth; item.height = item.exif.height || p.srcHeight;
+          item.width = item.exif.width || p.srcWidth || null; item.height = item.exif.height || p.srcHeight || null;
           item.exif = window.PZCExif.mergeNormalized(item.exif, p.embeddedExif);
           item.takenAt = item.exif.date_original || item.takenAt;
           item.thumbUrl = URL.createObjectURL(p.blob);
@@ -411,7 +411,7 @@ U.collectFromDataTransfer = async function (dt) {
   });
   async function walk(entry) {
     if (out.length >= 5000 || !entry) return;
-    if (entry.isFile) await new Promise((res) => entry.file((f) => { out.push(f); res(); }, () => res()));
+    if (entry.isFile) await new Promise((res) => entry.file((f) => { try { f._relPath = String(entry.fullPath || '').replace(/^\//, ''); } catch (_) {} out.push(f); res(); }, () => res()));
     else if (entry.isDirectory) for (const child of await readAll(entry.createReader())) await walk(child);
   }
   for (const e of entries) await walk(e);
