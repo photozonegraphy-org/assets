@@ -118,10 +118,14 @@ async function downloadZip(getItems, zipName, opts) {
   let doneBytes = 0;
   const skipped = [];
   try {
+    const ahead = new Map(), AHEAD = 4;                       // keep 4 downloads in flight while writing in order
+    const kick = (j) => { if (j < items.length && !ahead.has(j)) ahead.set(j, fetch(items[j].url, { signal: o.signal }).catch((e) => (e && e.name === 'AbortError' ? 'abort' : null))); };
+    for (let j = 0; j < AHEAD; j++) kick(j);
     for (let i = 0; i < items.length; i++) {
       if (o.signal && o.signal.aborted) throw Object.assign(new Error('Canceled'), { aborted: true });
-      let res;
-      try { res = await fetch(items[i].url, { signal: o.signal }); } catch (e) { if (e.name === 'AbortError') throw Object.assign(new Error('Canceled'), { aborted: true }); res = null; }
+      kick(i + AHEAD);
+      let res = await ahead.get(i); ahead.delete(i);
+      if (res === 'abort') throw Object.assign(new Error('Canceled'), { aborted: true });
       if (!res || !res.ok) { skipped.push(items[i].name); continue; }          // nothing written yet for this entry: safe to skip
       await zip.addFile(names[i], streamResponse(res, (n) => { doneBytes += n; if (o.onProgress) o.onProgress(doneBytes, total); }, o.signal));
     }
