@@ -53,8 +53,7 @@
                 lbImg.src = t.getAttribute('data-lb');
                 lbImg.alt = (t.getAttribute('data-cap') || '').split(' | ')[0];
                 lbCap.textContent = (t.getAttribute('data-cap') || '').replace(' | ', ', ');
-                var link = t.getAttribute('data-link');
-                if (link) { lbLink.href = link; lbLink.hidden = false; } else lbLink.hidden = true;
+                lbLink.hidden = true;
                 lb.showModal();
                 return;
             }
@@ -63,17 +62,61 @@
         lb.addEventListener('close', function () { lbImg.removeAttribute('src'); });
     }
 
-    /* ───── certificate strip arrows ───── */
+    /* ───── certificate marquee: runs on CSS alone; this only sets the speed and saves work off-screen ───── */
+    $$('[data-marquee]').forEach(function (box) {
+        var track = $('.cmarq-track', box);
+        if (!track) return;
+        var SPEED = 46;                                   /* pixels per second */
+        function setSpeed() {
+            var half = track.scrollWidth / 2;
+            if (half > 0) track.style.setProperty('--dur', Math.max(30, half / SPEED).toFixed(1) + 's');
+        }
+        setSpeed();
+        var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(setSpeed, 400); });
+        if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (en) { box.classList.toggle('is-off', !en[0].isIntersecting); }, { rootMargin: '120px 0px' }).observe(box);
+        }
+        /* touch screens have no hover: holding a finger on it pauses it */
+        var hold;
+        box.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') return; clearTimeout(hold); box.classList.add('is-held'); });
+        ['pointerup', 'pointercancel'].forEach(function (ev) {
+            box.addEventListener(ev, function (e) { if (e.pointerType === 'mouse') return; clearTimeout(hold); hold = setTimeout(function () { box.classList.remove('is-held'); }, 1800); });
+        });
+    });
+
+    /* ───── "Show another set" (featured, curated) and "Show more photos" (gallery) ───── */
+    function feed(kind, seed, offset) {
+        return fetch(location.pathname + '?feed=' + encodeURIComponent(kind) + '&seed=' + encodeURIComponent(seed) + '&offset=' + offset, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { if (!r.ok) throw new Error('feed'); return r.json(); });
+    }
+    function newSeed() { var a = new Uint8Array(4); (window.crypto || window.msCrypto).getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
     document.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-strip]'); if (!b) return;
-        var strip = $('.cstrip', b.parentNode); if (!strip) return;
-        strip.scrollBy({ left: parseInt(b.getAttribute('data-strip'), 10) * Math.max(240, strip.clientWidth * 0.8), behavior: 'smooth' });
+        var sh = e.target.closest('[data-shuffle]');
+        if (sh) {
+            var kind = sh.getAttribute('data-shuffle'), grid = $('[data-feed-grid="' + kind + '"]');
+            if (!grid || sh.disabled) return;
+            sh.disabled = true; grid.classList.add('busy');
+            feed(kind, newSeed(), 0).then(function (d) {
+                if (d.html) { grid.innerHTML = d.html; }
+            }).catch(function () {}).then(function () { sh.disabled = false; grid.classList.remove('busy'); });
+            return;
+        }
+        var more = e.target.closest('[data-gallery-more]');
+        if (more) {
+            var g = $('[data-feed-gallery]'); if (!g || more.disabled) return;
+            more.disabled = true; g.classList.add('is-loading');
+            feed('gallery', g.getAttribute('data-seed'), parseInt(g.getAttribute('data-next'), 10) || 0).then(function (d) {
+                if (d.html) g.insertAdjacentHTML('beforeend', d.html);
+                g.setAttribute('data-next', d.next);
+                if (!d.more || !d.html) more.hidden = true;
+            }).catch(function () {}).then(function () { more.disabled = false; g.classList.remove('is-loading'); });
+        }
     });
 
     /* ───── countdowns and the visitor's own time ───── */
     function tick() {
         var now = Date.now();
-        $$('.cdn[data-target]').forEach(function (el) {
+        $$('[data-target]').forEach(function (el) {
             var ms = Date.parse(el.getAttribute('data-target')) - now;
             if (isNaN(ms)) return;
             if (ms <= 0) { el.textContent = el.getAttribute('data-done') || ''; return; }
