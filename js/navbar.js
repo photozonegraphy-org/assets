@@ -287,6 +287,8 @@ html.pz-lock{overflow:hidden}
 .pz-ri em{font-style:normal;font-size:10.5px;font-weight:700;color:#98a1b1;text-transform:uppercase;letter-spacing:.05em;flex:none}
 .pz-ri mark{background:#fff2c2;color:inherit;border-radius:3px;padding:0 1px}
 .pz-rn{padding:22px 12px;text-align:center;font-size:13.5px;color:var(--pz-mute)}
+.pz-res,.pz-sov-body{scrollbar-width:none;-ms-overflow-style:none}
+.pz-res::-webkit-scrollbar,.pz-sov-body::-webkit-scrollbar{display:none;width:0;height:0}
 .pz-hit{animation:pzHit 1.6s ease;border-radius:4px}
 @keyframes pzHit{0%,100%{background:transparent}15%{background:rgba(40,85,160,.22)}}
 
@@ -707,7 +709,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
     const flash = (el) => { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('pz-hit'); void el.offsetWidth; el.classList.add('pz-hit'); setTimeout(() => el.classList.remove('pz-hit'), 1800); };
     const recents = () => store.get(RECENT_KEY, []).filter(x => typeof x === 'string').slice(0, 5);
     const saveRecent = (q) => { if (q.length < 2) return; store.set(RECENT_KEY, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
-    const REMOTE = { user: ['People', 'user', 'Person'], contest: ['Contests', 'trophy', 'Contest'], photo: ['Photos', 'image', 'Photo'] };
+    const REMOTE = { user: ['People', 'user', 'Person'], cert: ['Certificates', 'badge', 'Certificate'], contest: ['Contests', 'trophy', 'Contest'], photo: ['Photos', 'image', 'Photo'] };
     const cleanRemote = (r) => {
       if (!r || !REMOTE[r.t] || typeof r.l !== 'string' || !safeHref(r.h)) return null;
       return { t: r.t, l: r.l.slice(0, 80), s: typeof r.s === 'string' ? r.s.slice(0, 100) : '', h: r.h, ic: REMOTE[r.t][1], tag: REMOTE[r.t][2] };
