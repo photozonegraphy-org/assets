@@ -50,38 +50,41 @@
       : 'Portrait of ' + name + ', photographer on PhotoZone Graphy';
   }
 
-  // Card markup mirrors photographers.php's pzg_render_card() exactly:
-  // tier is a small corner mark on the banner (mk-pro / mk-lifetime),
-  // verified is a tag next to the name, follow button matches the same
-  // markup structure the server renders — this stays in sync deliberately
-  // since infinite-scroll cards and server-rendered cards must look and
-  // behave identically.
+  function fmtCount(n) {
+    n = +n || 0;
+    return n >= 1e6 ? (Math.round(n / 1e5) / 10) + 'M' : n >= 1e3 ? (Math.round(n / 100) / 10) + 'k' : String(n);
+  }
+
+  function initialOf(u) {
+    var s = String(u.full_name || u.username || '?').replace(/^@/, '').trim();
+    return (s.charAt(0) || '?').toUpperCase();
+  }
+
+  // Mirrors pzg_render_card() in photographers.php. Keep the two in sync:
+  // infinite-scroll cards and server-rendered cards must look identical.
   function cardHtml(u, source) {
     var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
 
     var verifiedTag = u.is_verified
-      ? '<span class="ph-tag ph-tag-verified" tabindex="0">' + ICON_CHECK +
-      '<span class="ph-tooltip">Verified photographer</span></span>'
+      ? '<span class="ph-tag ph-tag-verified" tabindex="0">' + ICON_CHECK + '<span class="ph-tooltip">Verified photographer</span></span>'
       : '';
 
     var tierMarkHtml = '';
-    if (tier === 'lifetime') {
-      tierMarkHtml = '<span class="ph-card-tiermark mk-lifetime">' + ICON_CHECK + ' Lifetime</span>';
-    } else if (tier === 'pro') {
-      tierMarkHtml = '<span class="ph-card-tiermark mk-pro">' + ICON_CROWN + ' Pro</span>';
+    if (tier === 'lifetime') tierMarkHtml = '<span class="ph-card-tiermark mk-lifetime">' + ICON_CHECK + ' Lifetime</span>';
+    else if (tier === 'pro') tierMarkHtml = '<span class="ph-card-tiermark mk-pro">' + ICON_CROWN + ' Pro</span>';
+
+    var photoHtml = '<span class="ph-card-initial" aria-hidden="true">' + escHtml(initialOf(u)) + '</span>' +
+      (u.profile_image
+        ? '<img src="' + escHtml(u.profile_image) + '" alt="' + escHtml(altText(u)) + '" loading="lazy" decoding="async" onerror="this.remove();">'
+        : '');
+
+    var countryHtml = u.country ? '<div class="ph-card-country">' + ICON_PIN + ' ' + escHtml(u.country) + '</div>' : '';
+
+    var statsHtml = '';
+    if ((+u.follower_count || 0) > 0 || (+u.photo_count || 0) > 0) {
+      statsHtml = '<div class="ph-card-stats"><b>' + fmtCount(u.follower_count) + '</b> followers' +
+        ((+u.photo_count || 0) > 0 ? ' · <b>' + fmtCount(u.photo_count) + '</b> photos' : '') + '</div>';
     }
-
-    var bannerHtml = u.banner_image
-      ? '<img src="' + escHtml(u.banner_image) + '" alt="' + escHtml((u.full_name || '') + "'s profile banner on PhotoZone Graphy") + '" loading="lazy" decoding="async">'
-      : '<div class="ph-card-banner-fallback"></div>';
-
-    var avatarHtml = u.profile_image
-      ? '<img src="' + escHtml(u.profile_image) + '" alt="' + escHtml(altText(u)) + '" loading="lazy" decoding="async" onerror="this.parentElement.classList.add(\'fallback\');this.remove();">'
-      : ICON_PERSON;
-
-    var countryHtml = u.country
-      ? '<div class="ph-card-country">' + ICON_PIN + ' ' + escHtml(u.country) + '</div>'
-      : '';
 
     var srText = escHtml(u.full_name || '') +
       (u.country ? ', photographer from ' + escHtml(u.country) : ', photographer') +
@@ -109,34 +112,23 @@
     }
 
     return (
-      '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') + '" data-uid="' + u.id + '" data-impression-source="' + escHtml(source || 'grid') + '" aria-label="' + cardLabel + '">' +
-      '<div class="ph-card-banner">' + bannerHtml + tierMarkHtml + '</div>' +
+      '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') +
+      '" style="--hue:' + ((u.id * 47) % 360) + '" data-uid="' + u.id + '" data-impression-source="' + escHtml(source || 'grid') +
+      '" aria-label="' + cardLabel + '">' +
+      '<div class="ph-card-photo">' + photoHtml + tierMarkHtml + '</div>' +
       '<div class="ph-card-body">' +
       '<span class="ph-sr-only">' + srText + '</span>' +
-      '<div class="ph-card-avatar">' + avatarHtml + '</div>' +
-      '<div class="ph-card-name-row">' +
-      '<span class="ph-card-name">' + escHtml(u.full_name) + '</span>' +
-      verifiedTag +
-      '</div>' +
-      countryHtml +
-      followBtnHtml +
-      '</div>' +
-      '</a>'
+      '<div class="ph-card-name-row"><span class="ph-card-name">' + escHtml(u.full_name) + '</span>' + verifiedTag + '</div>' +
+      countryHtml + statsHtml + followBtnHtml +
+      '</div></a>'
     );
   }
 
   function skeletonHtml(n) {
     var out = '';
     for (var i = 0; i < n; i++) {
-      out +=
-        '<div class="ph-skel ph-skel-shimmer">' +
-        '<div class="ph-skel-banner"></div>' +
-        '<div class="ph-skel-body">' +
-        '<div class="ph-skel-avatar"></div>' +
-        '<div class="ph-skel-line" style="width:60%;height:13px;"></div>' +
-        '<div class="ph-skel-line" style="width:40%;"></div>' +
-        '</div>' +
-        '</div>';
+      out += '<div class="ph-skel"><div class="ph-skel-photo"></div><div class="ph-skel-body">' +
+        '<div class="ph-skel-line" style="width:62%;height:13px"></div><div class="ph-skel-line" style="width:40%"></div></div></div>';
     }
     return out;
   }
@@ -173,7 +165,7 @@
         if (!data.users.length && !append) {
           grid.innerHTML =
             '<div class="ph-empty">' +
-            '<div class="ph-empty-icon">' + ICON_PERSON.replace('width="1.6"', 'width="1.5"') + '</div>' +
+            '<div class="ph-empty-icon">' + ICON_PERSON + '</div>' +
             '<p class="ph-empty-title">No photographers found</p>' +
             '<p class="ph-empty-sub">Try a different search or browse all photographers.</p>' +
             '</div>';
@@ -336,19 +328,14 @@
   }
 
   // ============================================================
-  // IMPRESSION TRACKING — batched, IntersectionObserver-driven,
-  // mirrors general_gallery's log_impressions pattern. A card is
-  // logged once it's been genuinely visible (50% in view), not
-  // merely rendered into the DOM — a card that's there but never
-  // scrolled to shouldn't count as an impression. Profile clicks
-  // are logged immediately on click (not batched with the delay),
-  // since a click reliably indicates real interest and the page is
-  // about to navigate away, so waiting for the batch timer would
-  // lose the event.
+  // IMPRESSION TRACKING: batched and IntersectionObserver-driven.
+  // A card is logged once it has been 50% visible, not merely
+  // rendered. Profile clicks are sent immediately via sendBeacon so
+  // they survive the page navigation.
   // ============================================================
   var impressionQueue = [];
   var impressionTimer = null;
-  var loggedImpressionUids = {}; // per-page-load de-dupe: same card never logged twice per load
+  var loggedImpressionUids = {};
 
   function queueImpression(uid, eventType, source) {
     impressionQueue.push({ user_id: uid, event_type: eventType, source: source });
@@ -375,7 +362,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: payload,
       keepalive: true
-    }).catch(function () { /* best-effort — a lost impression batch isn't worth retrying */ });
+    }).catch(function () { /* best-effort */ });
   }
 
   var impressionObserver = new IntersectionObserver(function (entries) {
@@ -390,7 +377,7 @@
 
       var eventType = source === 'search' ? 'search_impression' : 'card_impression';
       queueImpression(uid, eventType, source);
-      impressionObserver.unobserve(card); // seen once, no need to keep watching
+      impressionObserver.unobserve(card);
     });
   }, { threshold: 0.5 });
 
@@ -399,10 +386,6 @@
       card.setAttribute('data-impression-observed', '1');
       impressionObserver.observe(card);
 
-      // A click reliably means real interest, and the page navigates
-      // away immediately after — log it right away rather than
-      // waiting for the batch timer, using sendBeacon so it survives
-      // the navigation.
       card.addEventListener('click', function () {
         var uid = card.dataset.uid;
         var source = card.dataset.impressionSource || 'grid';
@@ -412,7 +395,7 @@
     });
   }
 
-  observeNewCards(); // cards already in the DOM on initial page load (grid + suggested row)
+  observeNewCards();
 
   window.addEventListener('pagehide', function () { flushImpressions(true); });
   document.addEventListener('visibilitychange', function () {
