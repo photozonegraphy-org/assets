@@ -14,12 +14,12 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem('pzc_prefs') || '{}') || {}; } catch (_) {}
 const prefs = Object.assign({ density: 'm', group: true, sort: 'taken', dir: 'desc', types: { photos: 'media' } }, saved);
 const savePrefs = () => { try { localStorage.setItem('pzc_prefs', JSON.stringify(prefs)); } catch (_) {} };
-prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true }, prefs.settings || {});
+prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true, theme: 'auto', accent: 'blue', round: 'soft', fit: 'cover', gap: 'normal', motion: 'full', showNames: false, confirmTrash: true }, prefs.settings || {});
 const settings = () => prefs.settings;
 const S = { view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
   loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {} };
-const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings' };
-const NOBROWSE = ['shares', 'galleries', 'settings'];
+const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos' };
+const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates'];
 const TYPE_CHIPS = [['', 'Everything'], ['media', 'Photos & videos'], ['image', 'Images'], ['raw', 'RAW'], ['video', 'Videos'], ['document', 'Documents'], ['code', 'Code'], ['archive', 'Archives'], ['audio', 'Audio']];
 const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : '');
 const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (!(e && e.aborted)) PZC.toast(e.message || 'Something went wrong.', 'err'); } };
@@ -28,7 +28,7 @@ const uploadFolder = () => (S.view === 'folders' ? S.folderId : null);
 
 /* =========================================================== routing */
 function parseHash() {
-  const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings)(?:\/(\d+))?/.exec(location.hash || '');
+  const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates)(?:\/(\d+))?/.exec(location.hash || '');
   return { view: m ? m[1] : 'photos', folderId: m && m[2] ? +m[2] : null };
 }
 function route() {
@@ -51,9 +51,9 @@ function reload() {
   S.token++; S.loading = false; S.files = []; S.byId = new Map(); S.folders = []; S.crumbs = []; S.cursor = null; S.hasMore = false;
   S.groups = new Map(); S.tiles = new Map(); S.pos = new Map(); S.dayCounts = {}; S.dayIds = {}; S.total = null; S.sel.clear(); S.anchor = -1; S.dirty = false;
   el.content.replaceChildren(); el.mem.replaceChildren(); updateSelUI();
-  el.content.className = 'd-' + prefs.density;
+  el.content.className = 'd-' + prefs.density + (settings().showNames ? ' names-on' : '');
   renderHead();
-  if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings })[S.view](); }
+  if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates })[S.view](); }
   el.sentinel.hidden = false;
   el.content.append(skeleton());
   loadMore(true);
@@ -483,7 +483,7 @@ const showStorage = act(async () => {
 $('pzcStoragePill').addEventListener('click', showStorage);
 
 const doTrash = act(async (ids) => {
-  if (!(await PZC.confirm('These ' + (ids.length > 1 ? plural(ids.length, 'file') : 'file') + ' will be moved to the trash. If you do not restore them within ' + C.trashDays + ' days they are deleted permanently. Files in the trash still count toward your storage.', { title: 'Move to trash?', ok: 'Move to trash', danger: true }))) return;
+  if (settings().confirmTrash !== false && !(await PZC.confirm('These ' + (ids.length > 1 ? plural(ids.length, 'file') : 'file') + ' will be moved to the trash. If you do not restore them within ' + C.trashDays + ' days they are deleted permanently. Files in the trash still count toward your storage.', { title: 'Move to trash?', ok: 'Move to trash', danger: true }))) return;
   await bulk('trash', ids); removeFromView(ids); refreshQuota();
   PZC.toast(plural(ids.length, 'item') + ' moved to trash', null, 8000, { label: 'Undo', onClick: act(async () => { await bulk('restore', ids); reload(); refreshQuota(); }) });
 });
@@ -556,7 +556,7 @@ const doTags = (ids) => {
 /* share */
 function doShare(ids, opts) {
   const label = h('input', { class: 'pzc-input', maxlength: '120', placeholder: 'Optional, e.g. “Client proofs”' });
-  const hours = h('select', { class: 'pzc-select', style: 'width:100%' }, [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days'], [720, '30 days']].map(([v, t]) => h('option', { value: v, text: t })));
+  const hours = h('select', { class: 'pzc-select', style: 'width:100%' }, [[1, '1 hour'], [6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days'], [720, '30 days'], [2160, '90 days'], [4320, '6 months'], [8760, '1 year']].map(([v, t]) => h('option', { value: v, text: t })));
   hours.value = '24';
   if (opts && opts.name) label.value = opts.name;
   const allow = h('input', { type: 'checkbox', checked: true });
@@ -589,8 +589,6 @@ async function doDownload(ids, mode) {
       PZC.toast(items.length > 1 ? 'Starting ' + items.length + ' downloads — allow multiple downloads if your browser asks.' : 'Download started');
       return D.downloadIndividually(items);
     }
-    const known = ids.reduce((a, id) => a + ((S.byId.get(id) || {}).size_bytes || 0), 0);
-    if (known > C.zipMaxBytes) return PZC.toast('That is ' + PZC.fmtBytes(known) + ' — too large for one ZIP (limit ' + PZC.fmtBytes(C.zipMaxBytes) + '). Select fewer files or download individually.', 'err', 7000);
     const ctl = new AbortController(), fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Choose where to save the file…' });
     const m = PZC.modal({ title: 'Building your ZIP', body: h('div', null, h('div', { class: 'pzc-bar' }, fill), txt, h('p', { class: 'pzc-hint', text: 'Files stream straight from storage into the ZIP on your device.' })),
       onClose: () => ctl.abort(), actions: [{ label: 'Cancel' }] });
@@ -719,8 +717,8 @@ async function openNotepad(file) {
     if (!res.ok) throw new Error('Could not open this file.');
     text = await res.text();
   }
-  let saved = text, curId = file ? file.id : null, listChanged = false;
-  const nameIn = h('input', { class: 'pzc-input pzc-np-name', value: file ? file.name : 'untitled.txt', maxlength: '150', readonly: !!file, 'aria-label': 'File name' });
+  let saved = text, curId = file ? file.id : null, listChanged = false, curName = file ? file.name : '';
+  const nameIn = h('input', { class: 'pzc-input pzc-np-name', value: file ? file.name : 'untitled.txt', maxlength: '150', 'aria-label': 'File name' });
   const ta = h('textarea', { class: 'pzc-notepad', spellcheck: 'false', wrap: 'off', 'aria-label': 'Text editor', autocapitalize: 'off', autocomplete: 'off' });
   ta.value = text;
   const codeEl = h('code'), pre = h('pre', { class: 'pzc-hl', 'aria-hidden': 'true' }, codeEl);
@@ -728,15 +726,20 @@ async function openNotepad(file) {
   const extNow = () => PZC.extOf(nameIn.value);
   const dirty = () => ta.value !== saved;
   let raf = 0;
-  const paint = () => { raf = 0; codeEl.innerHTML = highlight(ta.value, extNow()) + '\n'; pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; };
+  const paint = () => { raf = 0; try { codeEl.innerHTML = highlight(ta.value, extNow()) + '\n'; pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; } catch (_) { pre.parentNode.classList.add('plain'); } };
   const upd = () => { status.textContent = ta.value.split('\n').length + ' lines · ' + new Blob([ta.value]).size.toLocaleString() + ' bytes · ' + (dirty() ? 'unsaved changes' : 'saved'); if (!raf) raf = requestAnimationFrame(paint); };
   const save = async () => {
     const content = ta.value;
     if (new Blob([content]).size > C.textMax) throw new Error('This is larger than ' + PZC.fmtBytes(C.textMax) + '. Upload it as a file instead.');
+    if (curId && nameIn.value.trim() !== curName) {                                   // rename (same extension is enforced by the server)
+      const rn = await PZC.api('update-file.php', { body: { file_id: curId, name: nameIn.value.trim() } });
+      curName = rn.file.name; nameIn.value = curName; listChanged = true;
+      const f0 = S.byId.get(curId); if (f0) { f0.name = curName; const cap = S.tiles.get(curId) && S.tiles.get(curId).querySelector('.pzc-tile-cap'); if (cap) cap.textContent = f0.title || curName; }
+    }
     const body = curId ? { file_id: curId, content } : { name: nameIn.value.trim(), content, folder_id: uploadFolder(), local_time: PZC.localDateTime(new Date()) };
     const r = await PZC.api('save-text.php', { body });
     saved = content; upd();
-    if (!curId) { curId = r.id; nameIn.value = r.name; nameIn.readOnly = true; listChanged = true; }
+    if (!curId) { curId = r.id; curName = r.name; nameIn.value = r.name; listChanged = true; }
     const f = S.byId.get(curId); if (f) f.size_bytes = r.size;
     PZC.toast('Saved', 'ok'); refreshQuota();
   };
@@ -921,12 +924,102 @@ function drawPanel(d, f) {
     exifBlock || gps ? h('label', { class: 'pzc-label', text: 'Camera data' }) : null, exifBlock, gps ? kv([['Location', gps]]) : null);
 }
 
+/* =========================================================== appearance (themes) */
+const ACCENTS = [['blue', '#2855a0'], ['indigo', '#4f46e5'], ['teal', '#0f766e'], ['green', '#15803d'], ['rose', '#be123c'], ['amber', '#b45309'], ['graphite', '#374151']];
+const hexRgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+const mixHex = (a, b, t) => { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+function applyAppearance() {
+  const st = settings(), de = document.documentElement;
+  de.dataset.pzcTheme = st.theme || 'auto'; de.dataset.pzcRound = st.round || 'soft'; de.dataset.pzcFit = st.fit || 'cover'; de.dataset.pzcGap = st.gap || 'normal'; de.dataset.pzcMotion = st.motion || 'full';
+  const dark = st.theme === 'dark' || (st.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  let hex = (ACCENTS.find((a) => a[0] === st.accent) || ACCENTS[0])[1];
+  if (dark) hex = mixHex(hex, '#ffffff', 0.38);
+  const [r, g, b] = hexRgb(hex), set = (k, v) => de.style.setProperty(k, v);
+  set('--accent', hex); set('--accent-ink', dark ? mixHex(hex, '#ffffff', 0.2) : mixHex(hex, '#000000', 0.22)); set('--accent-tint', 'rgba(' + r + ',' + g + ',' + b + ',.09)'); set('--accent-tint-2', 'rgba(' + r + ',' + g + ',' + b + ',.18)');
+  if (el.content) el.content.classList.toggle('names-on', !!st.showNames);
+}
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyAppearance); } catch (_) {}
+
+function appearanceCard(row, toggle, select) {
+  const st = settings();
+  const sw = h('div', { class: 'pzc-swatches' }, ACCENTS.map(([k, hex]) => h('button', { type: 'button', class: 'pzc-sw' + ((st.accent || 'blue') === k ? ' on' : ''), style: 'background:' + hex, title: k, 'aria-label': k + ' accent', onclick: () => { st.accent = k; savePrefs(); applyAppearance(); renderSettings(); } })));
+  return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Appearance' }),
+    row('Theme', 'Auto follows your device.', select(st, 'theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])), row('Accent colour', '', sw),
+    row('Corners', '', select(st, 'round', [['soft', 'Soft'], ['square', 'Square'], ['round', 'Round']])), row('Thumbnails', 'Fill the tile, or show the whole photo.', select(st, 'fit', [['cover', 'Fill the tile'], ['contain', 'Show the whole photo']])),
+    row('Spacing', '', select(st, 'gap', [['tight', 'Tight'], ['normal', 'Normal'], ['airy', 'Airy']])), row('Show file names under thumbnails', '', toggle(st, 'showNames')),
+    row('Reduce motion', 'Turns off animations.', select(st, 'motion', [['full', 'Normal'], ['reduced', 'Reduced']])), row('Ask before moving to the trash', 'Shows the 30-day warning every time.', toggle(st, 'confirmTrash')));
+}
+function duplicatesCard(row) {
+  return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Duplicate photos' }),
+    row('Find look-alike photos', 'Compares tiny fingerprints made on your device from your previews. You always compare and choose what to remove.', h('a', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', href: '#/duplicates', text: 'Scan & review' })));
+}
+
+/* =========================================================== duplicates */
+async function scanHashes(progress) {
+  let after = 0, done = 0;
+  for (;;) {
+    const r = await PZC.api('duplicates.php', { method: 'GET', query: { mode: 'missing', after } });
+    if (!r.items.length) break;
+    const out = [];
+    for (let i = 0; i < r.items.length; i += 6) {
+      await Promise.all(r.items.slice(i, i + 6).map(async (it) => {
+        after = Math.max(after, it.id);
+        try { const res = await fetch(it.url); if (res.ok) { const hash = await PZCPreview.dhash(await res.blob()); if (hash) out.push({ id: it.id, phash: hash }); } } catch (_) {}
+        done++; progress(done, r.remaining);
+      }));
+    }
+    if (out.length) await PZC.api('duplicates.php', { body: { action: 'hashes', items: out } });
+    else if (r.items.length < 60) break;
+  }
+}
+function compareDialog(a, b) {
+  const col = (f, label) => h('div', { class: 'pzc-cmp-col' }, h('b', { text: label }), f.preview_url ? h('img', { src: f.preview_url, alt: f.name }) : h('div', { class: 'pzc-ext' }, 'No preview'),
+    h('dl', { class: 'pzc-kv' }, [['Name', f.name], ['Size', PZC.fmtBytes(f.size_bytes)], ['Dimensions', f.width ? f.width + ' × ' + f.height : '—'], ['Taken', PZC.fmtDateTime(f.sort_at)], ['Added', PZC.fmtTs(f.created_ts)]].map(([k, v]) => [h('dt', { text: k }), h('dd', null, v)])));
+  PZC.modal({ title: 'Compare', wide: true, body: h('div', { class: 'pzc-cmp' }, col(a, 'Best copy'), col(b, 'This copy')), actions: [{ label: 'Close', primary: true }] });
+}
+const renderDuplicates = act(async () => {
+  const tok = S.token, dist = Number(sessionStorage.getItem('pzc_dup_d') || 4);
+  const get = () => PZC.api('duplicates.php', { method: 'GET', query: { mode: 'groups', distance: dist } });
+  PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('p', { text: 'Looking for duplicates…' })));
+  let r = await get();
+  if (tok !== S.token) return;
+  if (r.unscanned > 0) {
+    const fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Starting…' }), total0 = r.unscanned;
+    PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Scanning your library' }), h('div', { class: 'pzc-bar', style: 'max-width:360px;margin:14px auto' }, fill), txt,
+      h('p', { class: 'pzc-hint', text: 'This runs on your device using the small previews. Only a short fingerprint of each photo is saved. You can leave this page; it continues next time.' })));
+    await scanHashes((done) => { if (tok !== S.token) throw Object.assign(new Error('left'), { aborted: true }); fill.style.width = Math.min(100, (done / total0) * 100) + '%'; txt.textContent = done + ' of ' + total0 + ' scanned'; });
+    if (tok !== S.token) return;
+    r = await get();
+  }
+  const level = h('select', { class: 'pzc-select', 'aria-label': 'How similar' }, [[0, 'Identical only'], [4, 'Very similar'], [8, 'Looser']].map(([v, t]) => h('option', { value: v, text: t })));
+  level.value = String(dist); level.addEventListener('change', () => { sessionStorage.setItem('pzc_dup_d', level.value); renderDuplicates(); });
+  const head = h('div', { class: 'pzc-gal-bar' }, h('p', { class: 'pzc-hint', text: r.total_groups ? plural(r.total_groups, 'group') + ' of look-alikes · removing the extra copies frees about ' + PZC.fmtBytes(r.reclaimable_bytes) : 'No look-alike photos found.' }), level);
+  if (!r.groups.length) return PZC.fill(el.content, head, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Nothing to clean up' }), h('p', { text: 'Try “Looser” to catch edited or resized copies.' })));
+  PZC.fill(el.content, head, r.groups.map((g) => {
+    const checks = new Map(g.map((f, i) => [f.id, i > 0]));
+    const card = h('section', { class: 'pzc-dupcard' });
+    const tiles = g.map((f, i) => { const cb = h('input', { type: 'checkbox' }); cb.checked = i > 0; cb.addEventListener('change', () => checks.set(f.id, cb.checked));
+      return h('figure', { class: 'pzc-dup' }, f.preview_url ? h('img', { src: f.preview_url, alt: '', loading: 'lazy' }) : h('div', { class: 'pzc-ext' }, 'No preview'),
+        h('figcaption', null, h('b', { text: f.name }), h('small', { text: PZC.fmtBytes(f.size_bytes) + (f.width ? ' · ' + f.width + '×' + f.height : '') + ' · ' + PZC.fmtDateTime(f.sort_at).split(',')[0] }),
+          h('label', { class: 'pzc-switch', style: 'margin:6px 0 0' }, cb, i === 0 ? 'Remove (best copy)' : 'Remove'), i > 0 ? h('button', { type: 'button', class: 'pzc-link-btn', text: 'Compare with best', onclick: () => compareDialog(g[0], f) }) : null)); });
+    const go = h('button', { type: 'button', class: 'pzc-btn pzc-btn-danger pzc-btn-sm', text: 'Move ticked copies to trash', onclick: act(async () => {
+      const ids = [...checks].filter(([, v]) => v).map(([id]) => id);
+      if (!ids.length) return PZC.toast('Tick the copies you want to remove.');
+      if (ids.length >= g.length) return PZC.toast('Keep at least one copy.', 'err');
+      if (settings().confirmTrash !== false && !(await PZC.confirm('These ' + plural(ids.length, 'file') + ' will be moved to the trash. If you do not restore them within ' + C.trashDays + ' days they are deleted permanently. Files in the trash still count toward your storage.', { title: 'Move to trash?', ok: 'Move to trash', danger: true }))) return;
+      await bulk('trash', ids); card.remove(); refreshQuota(); PZC.toast(plural(ids.length, 'copy') + ' moved to trash', 'ok');
+    }) });
+    card.append(h('div', { class: 'pzc-dupgrid' }, tiles), h('div', { class: 'pzc-row', style: 'margin-top:10px' }, go));
+    return card;
+  }));
+});
+
 /* =========================================================== settings page */
 function renderSettings() {
   const st = settings(), q = S.quota || {};
   const row = (label, hint, ctl) => h('div', { class: 'pzc-set-row' }, h('div', null, h('b', { text: label }), hint ? h('small', { text: hint }) : null), ctl);
-  const toggle = (obj, key) => { const i = h('input', { type: 'checkbox' }); i.checked = !!obj[key]; i.addEventListener('change', () => { obj[key] = i.checked; savePrefs(); }); return h('label', { class: 'pzc-tgl' }, i, h('span')); };
-  const select = (obj, key, opts) => { const sel = h('select', { class: 'pzc-select' }, opts.map(([v, t]) => h('option', { value: v, text: t }))); sel.value = String(obj[key]); sel.addEventListener('change', () => { obj[key] = typeof obj[key] === 'number' ? Number(sel.value) : sel.value; savePrefs(); }); return sel; };
+  const toggle = (obj, key) => { const i = h('input', { type: 'checkbox' }); i.checked = !!obj[key]; i.addEventListener('change', () => { obj[key] = i.checked; savePrefs(); applyAppearance(); }); return h('label', { class: 'pzc-tgl' }, i, h('span')); };
+  const select = (obj, key, opts) => { const sel = h('select', { class: 'pzc-select' }, opts.map(([v, t]) => h('option', { value: v, text: t }))); sel.value = String(obj[key]); sel.addEventListener('change', () => { obj[key] = typeof obj[key] === 'number' ? Number(sel.value) : sel.value; savePrefs(); applyAppearance(); }); return sel; };
   const sort = h('select', { class: 'pzc-select' }, [['taken:desc', 'Date taken · newest'], ['taken:asc', 'Date taken · oldest'], ['added:desc', 'Date added · newest'], ['name:asc', 'Name A–Z'], ['size:desc', 'Largest first']].map(([v, t]) => h('option', { value: v, text: t })));
   sort.value = prefs.sort + ':' + prefs.dir; sort.addEventListener('change', () => { [prefs.sort, prefs.dir] = sort.value.split(':'); savePrefs(); });
   const cacheLbl = h('small', { text: '' }), paintCache = () => { cacheLbl.textContent = 'Using ' + PZC.fmtBytes(PZCViewer.cache.size()) + ' on this device.'; };
@@ -936,11 +1029,13 @@ function renderSettings() {
   const shortcuts = [['Space / K', 'Play or pause'], ['J / L', 'Back / forward 10 s'], ['M', 'Mute'], ['F', 'Fullscreen'], ['< / >', 'Speed'], ['R', 'Change what happens when a video ends'], ['← / →', 'Previous / next'],
     ['+ / − / 0', 'Zoom in / out / reset'], ['I', 'Details'], ['Esc', 'Close'], ['Ctrl+A', 'Select everything in this view'], ['Ctrl+S', 'Save in the notepad'], ['Ctrl+Enter', 'Run in the notepad'], ['/', 'Search'], ['[', 'Hide / show the site sidebar']];
   PZC.fill(el.content, h('div', { class: 'pzc-set' },
+    appearanceCard(row, toggle, select),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Browsing' }), row('Default sort', '', sort), row('Thumbnail size', '', select(prefs, 'density', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])), row('Group photos by day', '', toggle(prefs, 'group'))),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Viewer & video' }), row('Play videos automatically', 'Videos start as soon as you open them.', toggle(st, 'autoplay')),
       row('When a video ends', '', select(st, 'endAction', [['loop', 'Replay it'], ['stop', 'Stop'], ['next', 'Play the next one']])), row('Start videos muted', '', toggle(st, 'muted')),
       row('Default speed', '', select(st, 'rate', [[0.5, '0.5×'], [0.75, '0.75×'], [1, 'Normal'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']]))),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Privacy' }), row('Show camera details', 'Camera, lens, ISO, aperture and shutter in the viewer. Your location is never collected or stored.', toggle(st, 'showCamera'))),
+    duplicatesCard(row),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Recently viewed images' }), row('Keep on this device', 'So photos you opened recently load instantly.', cacheLimit),
       row('Saved images', null, h('div', { class: 'pzc-row' }, cacheLbl, h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Clear', onclick: async () => { await PZCViewer.cache.clear(); paintCache(); PZC.toast('Cleared', 'ok'); } })))),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Your limits' }), row('Storage', q.total_bytes ? PZC.fmtBytes(q.used_bytes) + ' of ' + PZC.fmtBytes(q.total_bytes) + ' used' : '', h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Get more storage', onclick: buyStorage })),
@@ -1127,8 +1222,9 @@ document.addEventListener('keydown', (e) => {
 
 const moreBtn = document.querySelector('.pzc-tabbar [data-more]');
 if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Shared links', icon: 'link', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
-  { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
+  { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
 PZC.hydrateIcons();
+applyAppearance();
 refreshQuota();
 route();
 })();
