@@ -8,7 +8,7 @@
 (function () {
 'use strict';
 const PZC = window.PZC, C = PZC.config;
-const MAX_CONN = 6, PART_LANES = 4, SIGN_BATCH = 8, FIN_BATCH = 40, REG_DELAY = 120, MAX_INFLIGHT = 100;
+const MAX_CONN = 10, PART_LANES = 6, SIGN_BATCH = 16, FIN_BATCH = 100, REG_DELAY = 100, MAX_INFLIGHT = 200;
 const QUOTA_MSG = 'Not enough storage left. Free up space (empty the trash too) or add storage.';
 const ISSUES = {
   original_not_uploaded: 'The file did not arrive completely. Please retry.',
@@ -121,7 +121,7 @@ U.enqueue = enqueue;
 /* ---------- 2) prepare (EXIF + preview) ---------- */
 function pumpPrep() {
   for (const item of U.items) {
-    if (prepActive >= 2) break;
+    if (prepActive >= 3) break;
     if (item.status !== 'queued') continue;
     if (item.category === 'raw' && rawActive >= 1) continue;     // RAW files are read fully: one at a time
     runPrep(item);
@@ -143,6 +143,7 @@ async function runPrep(item) {
           item.width = item.exif.width || p.srcWidth || null; item.height = item.exif.height || p.srcHeight || null;
           item.exif = window.PZCExif.mergeNormalized(item.exif, p.embeddedExif);
           item.takenAt = item.exif.date_original || item.takenAt;
+          try { item.phash = await window.PZCPreview.dhash(p.blob); } catch (_) {}
           item.thumbUrl = URL.createObjectURL(p.blob);
         }
       }
@@ -188,7 +189,7 @@ async function register() {
       try {
         res = await PZC.api('create-upload.php', { body: { folder_id: folder, files: batch.map((i) => ({
           name: i.name, size: i.size, taken_at: i.takenAt, width: i.width || null, height: i.height || null, exif: i.exif || {},
-          preview_size: i.previewBlob ? i.previewBlob.size : 0, preview_mime: i.previewMime || null })) } });
+          preview_size: i.previewBlob ? i.previewBlob.size : 0, preview_mime: i.previewMime || null, phash: i.phash || null })) } });
       } catch (e) {
         if (e.status === 429 || e.network || (e.status && e.status >= 500)) {            // busy: wait a little and retry, never fail the files
           batch.forEach((i) => { i.status = 'ready'; });
