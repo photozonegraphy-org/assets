@@ -73,6 +73,7 @@
 
   const API_USER = '/auth/sidebar-ajax.php';
   const API_SEARCH = '/auth/search-ajax.php';
+  const API_NOTIF = '/get_notifications';
   const CACHE_KEY = 'pzg_sb_user';      // same cache the sidebar uses
   const RECENT_KEY = 'pzg_nb_recent';   // recent searches
   const VISIT_KEY = 'pzg_sb_recent';    // recently visited pages (shared with the sidebar)
@@ -179,7 +180,8 @@
     pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>'
   };
   const ic = (n, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -291,6 +293,23 @@ html.pz-lock{overflow:hidden}
 .pz-res::-webkit-scrollbar,.pz-sov-body::-webkit-scrollbar{display:none;width:0;height:0}
 .pz-rx{flex:none;width:28px;height:28px;margin-left:2px;border-radius:8px;display:grid;place-items:center;color:#98a1b1;cursor:pointer}
 .pz-rx:hover{background:#e4e8f0;color:var(--pz-ink)}
+.pz-bell{width:42px;height:42px;padding:0;justify-content:center;color:#344054;position:relative}
+.pz-bell svg{opacity:1!important;transform:none!important}
+.pz-badge{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#e0334c;color:#fff;border:2px solid #fff;font:700 10px/16px var(--pz-font);text-align:center;box-sizing:content-box}
+.pz-notif .pz-pn{width:380px;min-width:0;padding:0;overflow:hidden}
+.pz-nh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;font-size:15px;font-weight:800}
+.pz-nh button{border:0;background:none;color:var(--pz-accent);font:700 12.5px/1.2 var(--pz-font);cursor:pointer;padding:5px 7px;border-radius:7px}
+.pz-nh button:hover{background:var(--pz-soft)}
+.pz-nl{max-height:min(60vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:0 8px 8px;scrollbar-width:none}
+.pz-nl::-webkit-scrollbar{display:none}
+.pz-ni{display:flex;gap:11px;align-items:flex-start;padding:10px;border-radius:11px}
+.pz-ni:hover{background:var(--pz-soft)}
+.pz-ni.is-new{background:var(--pz-tint)}
+.pz-ni>span{min-width:0;flex:1}
+.pz-ni b{display:block;font-size:13.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.pz-ni small{display:block;margin-top:2px;font-size:12px;color:var(--pz-mute)}
+.pz-ni i{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--pz-accent)}
+@media(max-width:1023.98px){.pz-notif .pz-pn{position:fixed;top:calc(var(--pz-h) + 6px);left:10px;right:10px;width:auto}}
 .pz-hit{animation:pzHit 1.6s ease;border-radius:4px}
 @keyframes pzHit{0%,100%{background:transparent}15%{background:rgba(40,85,160,.22)}}
 
@@ -386,6 +405,40 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
     const U = { user: null, ready: false };
     try { const c = JSON.parse(sessionStorage.getItem(CACHE_KEY)); if (c && c.loggedIn) { U.user = c; U.ready = true; } } catch (e) { }
     const isIn = () => !!(U.user && U.user.loggedIn);
+
+    /* ---------- notifications (bell) ---------- */
+    const NT = { count: 0, list: [], t: 0, busy: false, loaded: false };
+    const ntTime = (s) => { const t = Date.parse(String(s || '').replace(' ', 'T') + 'Z'); return isNaN(t) ? '' : rel(t); };
+    const ntHref = (n) => {
+      const u = String(n.navigation_url || '');
+      if (/^\/(?!\/)/.test(u)) return u;
+      if (n.type === 'follow' || n.type === 'profile_view') return profileHref();
+      if (n.image_id) return profileHref() + '#image-' + (+n.image_id);
+      if (/^[a-z0-9_-]+$/i.test(u)) return '/' + u;
+      return profileHref();
+    };
+    const ntNew = (n) => n.type !== 'profile_view' && +n.is_read === 0;
+    const ntBadge = () => NT.count > 0 ? '<span class="pz-badge">' + (NT.count > 99 ? '99+' : NT.count) + '</span>' : '';
+    const ntHtml = () => NT.list.length
+      ? NT.list.map(n => '<a class="pz-ni' + (ntNew(n) ? ' is-new' : '') + '" href="' + esc(ntHref(n)) + '" data-nid="' + esc(String(n.id).split(',')[0]) + '" data-nt="' + esc(n.type) + '"><span><b>' + esc(n.message) + '</b><small>' + esc(ntTime(n.created_at)) + '</small></span>' + (ntNew(n) ? '<i></i>' : '') + '</a>').join('')
+      : '<div class="pz-rn">' + (NT.loaded ? 'You are all caught up' : 'Loading\u2026') + '</div>';
+    const ntPaint = () => {
+      const l = authEl.querySelector('.pz-nl'); if (l) l.innerHTML = ntHtml();
+      const b = authEl.querySelector('.pz-bell');
+      if (b) { const o = b.querySelector('.pz-badge'); if (o) o.remove(); b.insertAdjacentHTML('beforeend', ntBadge()); }
+    };
+    const ntPost = (body) => fetch(API_NOTIF, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { });
+    const ntLoad = (force) => {
+      if (!isIn() || NT.busy || (!force && Date.now() - NT.t < 10000)) return;
+      NT.busy = true;
+      fetch(API_NOTIF, { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && d.success && Array.isArray(d.notifications)) { NT.list = d.notifications.slice(0, 20); NT.count = +d.count || 0; NT.loaded = true; NT.t = Date.now(); ntPaint(); } })
+        .catch(() => { })
+        .then(() => { NT.busy = false; });
+    };
+    setInterval(() => { if (!document.hidden) ntLoad(true); }, 90000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ntLoad(); });
     const profileHref = () => '/profile/' + encodeURIComponent((U.user && U.user.username) || '');
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
@@ -501,7 +554,8 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       const u = U.user, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro', rv = visits(3);
       authEl.innerHTML =
         '<a class="pz-ic pz-d-only pz-xl' + (isCur('/cloud') ? ' is-on' : '') + '" href="/cloud" title="PhotoZone Cloud" aria-label="PhotoZone Cloud">' + ic('cloud', 21) + '</a>' +
-        '<a class="pz-ic pz-d-only' + (isCur('/contact') ? ' is-on' : '') + '" href="/contact" title="Contact us" aria-label="Contact us">' + ic('mail', 21) + '</a>' +
+      '<div class="pz-dd pz-notif"><button type="button" class="pz-dd-btn pz-bell" aria-expanded="false" aria-haspopup="true" aria-label="Notifications">' + ic('bell', 21) + ntBadge() + '</button>' +
+      '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span><button type="button" data-pz-nread>Mark all read</button></div><div class="pz-nl">' + ntHtml() + '</div></div></div>' +
         actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
         '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 48) + '<span><small>' + greet() + '</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></div>' +
@@ -582,11 +636,11 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 
     let pIdx = null;
     const renderAll = () => { pIdx = null; renderAuth(); renderBottom(); renderDrawer(); renderSheet(); };
-    const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; renderAll(); };
+    const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; renderAll(); ntLoad(true); };
 
     /* ---------- dropdowns ---------- */
     const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
-    const openDd = (dd) => { header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); };
+    const openDd = (dd) => { header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); if (dd.classList.contains('pz-notif')) ntLoad(); };
     const closeDd = (dd) => { dd.classList.remove('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); };
     const closeAllDd = () => header.querySelectorAll('.pz-dd.is-open').forEach(closeDd);
     header.addEventListener('mouseover', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'); if (dd) { clearTimeout(dd._t); openDd(dd); } });
@@ -594,6 +648,9 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
     header.addEventListener('click', (e) => {
       const b = e.target.closest('.pz-dd-btn');
       if (b) { const dd = b.parentNode; if (fine.matches || !dd.classList.contains('is-open')) openDd(dd); else closeDd(dd); return; }
+      const ni = e.target.closest('.pz-ni');
+      if (ni && ni.dataset.nt !== 'profile_view' && ni.classList.contains('is-new')) ntPost({ notif_id: +ni.dataset.nid });
+      if (e.target.closest('[data-pz-nread]')) { e.preventDefault(); NT.list.forEach(n => { n.is_read = 1; }); NT.count = 0; ntPaint(); fetch(API_NOTIF + '?mark_read=1', { credentials: 'same-origin', cache: 'no-store' }).catch(() => { }); return; }
       if (e.target.closest('.pz-pn a')) closeAllDd();
       if (e.target.closest('[data-pz-act]')) { e.preventDefault(); runAction(); return; }
       const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); }
