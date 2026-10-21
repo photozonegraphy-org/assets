@@ -236,7 +236,19 @@ async function generate(file, category, rawOrientation) {
   }
 }
 
-const api = { generate, jpegEnd, extractJpegCandidates, supportsWebP: webpSupported };
+/** 64-bit "difference hash" of a picture (16 hex chars). Look-alike photos produce hashes that differ by only a few bits. */
+async function dhash(blob) {
+  try {
+    const bmp = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = 9; c.height = 8;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, 9, 8); if (bmp.close) bmp.close();
+    const d = x.getImageData(0, 0, 9, 8).data, g = (px, py) => { const i = (py * 9 + px) * 4; return d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; };
+    let hex = '';
+    for (let row = 0; row < 8; row++) { let byte = 0; for (let col = 0; col < 8; col++) byte = (byte << 1) | (g(col, row) > g(col + 1, row) ? 1 : 0); hex += byte.toString(16).padStart(2, '0'); }
+    return hex;
+  } catch (_) { return null; }
+}
+
+const api = { dhash, generate, jpegEnd, extractJpegCandidates, supportsWebP: webpSupported };
 root.PZCPreview = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
