@@ -96,7 +96,6 @@ async function downloadIds(ids, mode) {
   try {
     if (mode === 'each' || ids.length === 1) { const its = await getItems(ids); await D.downloadIndividually(its); return; }
     const size = Object.fromEntries((await ensureIds()).map((x) => [x.id, x.size])), total = ids.reduce((a, id) => a + (size[id] || 0), 0);
-    if (total > (PZC.config.zipMaxBytes || 3.5e9)) return PZC.toast('That is ' + PZC.fmtBytes(total) + ' — too large for one ZIP. Download as separate files instead.', 'err', 7000);
     const fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Choose where to save the file…' }), ctl = new AbortController();
     const m = PZC.modal({ title: 'Building your ZIP', body: h('div', null, h('div', { class: 'pzc-bar' }, fill), txt), onClose: () => ctl.abort(), actions: [{ label: 'Cancel' }] });
     try {
