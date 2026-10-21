@@ -78,7 +78,8 @@
         ? '<img src="' + escHtml(u.profile_image) + '" alt="' + escHtml(altText(u)) + '" loading="lazy" decoding="async" onerror="this.remove();">'
         : '');
 
-    var countryHtml = u.country ? '<div class="ph-card-country">' + ICON_PIN + ' ' + escHtml(u.country) + '</div>' : '';
+    var loc = [u.city, u.country].filter(Boolean).join(', ');
+    var countryHtml = loc ? '<div class="ph-card-country">' + ICON_PIN + ' <span>' + escHtml(loc) + '</span></div>' : '';
 
     var statsHtml = '';
     if ((+u.follower_count || 0) > 0 || (+u.photo_count || 0) > 0) {
@@ -112,7 +113,7 @@
     }
 
     return (
-      '<a href="/profile/' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') +
+      '<a href="/@' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') +
       '" style="--hue:' + ((u.id * 47) % 360) + '" data-uid="' + u.id + '" data-impression-source="' + escHtml(source || 'grid') +
       '" aria-label="' + cardLabel + '">' +
       '<div class="ph-card-photo">' + photoHtml + tierMarkHtml + '</div>' +
@@ -400,5 +401,13 @@
   window.addEventListener('pagehide', function () { flushImpressions(true); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushImpressions(true);
+  });
+
+  // "Picked for you" arrow buttons (the row itself has no scrollbar).
+  var suggRow = document.getElementById('phSuggestedRow');
+  document.querySelectorAll('[data-sugg-nav]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (suggRow) suggRow.scrollBy({ left: (+b.getAttribute('data-sugg-nav')) * suggRow.clientWidth * 0.85, behavior: 'smooth' });
+    });
   });
 })();
