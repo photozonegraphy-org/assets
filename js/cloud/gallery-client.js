@@ -40,8 +40,8 @@ function draw() {
   grid = h('div', { class: 'pzc-flat-grid d-l' });
   PZC.fill(root, h('header', { class: 'pzc-ghead' }, h('div', { class: 'pzc-share-top' }, h('img', { src: 'https://img.photozonegraphy.com/assets/light_logo.png', alt: 'PhotoZone Graphy' })),
     h('h1', { text: meta.title }), meta.message ? h('p', { class: 'pzc-gmsg', text: meta.message }) : null,
-    h('p', { class: 'pzc-hint', text: plural(meta.total, 'photo') + (meta.expires_ts ? ' · available until ' + PZC.fmtTs(meta.expires_ts) : '') })),
-    h('div', { class: 'pzc-gbar' }, tools), meta.submitted ? h('div', { class: 'pzc-grace-warning', style: 'background:var(--accent-tint);color:var(--ink);border-color:var(--accent)' }, 'Your selection has been sent to your photographer. Thank you!') : null,
+    h('p', { class: 'pzc-hint', text: (meta.owner ? 'By ' + meta.owner + ' · ' : '') + plural(meta.total, 'photo') + (meta.expires_ts ? ' · available until ' + PZC.fmtTs(meta.expires_ts) : '') })),
+    h('div', { class: 'pzc-gbar' }, tools), meta.submitted ? h('div', { class: 'pzc-grace-warning', style: 'background:var(--accent-tint);color:var(--ink);border-color:var(--accent)' }, (meta.thank_you || 'Your selection has been sent to your photographer. Thank you!')) : null,
     grid, h('div', { id: 'pzcGMore', style: 'text-align:center;margin:22px 0' }));
   items.forEach((i) => grid.append(tile(i))); counts(); more();
 }
@@ -156,7 +156,6 @@ async function downloadIds(ids, mode) {
   if (mode === 'each') { const its = await getItems(ids, 'each'); PZC.toast('Downloading ' + plural(its.length, 'file') + '…'); return D.downloadIndividually(its); }
   const meters = (await allItems()), size = Object.fromEntries(meters.map((x) => [x.id, x.size]));
   const total = ids.reduce((a, id) => a + (size[id] || 0), 0);
-  if (total > (PZC.config.zipMaxBytes || 3.5e9)) return PZC.toast('That is ' + PZC.fmtBytes(total) + ' — too large for one ZIP. Download as separate files instead.', 'err', 7000);
   const fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Choose where to save the file…' }), ctlr = new AbortController();
   const m = PZC.modal({ title: 'Building your ZIP', body: h('div', null, h('div', { class: 'pzc-bar' }, fill), txt), onClose: () => ctlr.abort(), actions: [{ label: 'Cancel' }] });
   try { const r = await D.downloadZip(() => getItems(ids, 'zip'), (meta.title || 'gallery').replace(/[^\w -]+/g, '') + '.zip', { signal: ctlr.signal, onProgress: (d, t) => { fill.style.width = (t ? (d / t) * 100 : 0) + '%'; txt.textContent = PZC.fmtBytes(d) + ' of ' + PZC.fmtBytes(t || total); } }); m.close(true); PZC.toast('ZIP ready · ' + plural(r.count, 'file'), 'ok'); }
