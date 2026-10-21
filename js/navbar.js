@@ -289,6 +289,8 @@ html.pz-lock{overflow:hidden}
 .pz-rn{padding:22px 12px;text-align:center;font-size:13.5px;color:var(--pz-mute)}
 .pz-res,.pz-sov-body{scrollbar-width:none;-ms-overflow-style:none}
 .pz-res::-webkit-scrollbar,.pz-sov-body::-webkit-scrollbar{display:none;width:0;height:0}
+.pz-rx{flex:none;width:28px;height:28px;margin-left:2px;border-radius:8px;display:grid;place-items:center;color:#98a1b1;cursor:pointer}
+.pz-rx:hover{background:#e4e8f0;color:var(--pz-ink)}
 .pz-hit{animation:pzHit 1.6s ease;border-radius:4px}
 @keyframes pzHit{0%,100%{background:transparent}15%{background:rgba(40,85,160,.22)}}
 
@@ -655,7 +657,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       else if (e.target.closest('[data-pz-act]')) runAction();
       else if (e.target.closest('#pzBSearch')) openLayer('sov');
     });
-    ['pzg:login-nudge', 'pzg:support-nudge'].forEach(n => window.addEventListener(n, (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); }));
+    ['pzg:login-nudge', 'pzg:support-nudge', 'pzg:upload-wizard'].forEach(n => window.addEventListener(n, (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); }));
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) setUser({ loggedIn: false }); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) closeAll(); });
     window.addEventListener('resize', () => { const w = window.innerWidth; if (w >= 1024 || (w >= 768 && layer === 'sheet')) closeAll(); }, { passive: true });
@@ -709,7 +711,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
     const flash = (el) => { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('pz-hit'); void el.offsetWidth; el.classList.add('pz-hit'); setTimeout(() => el.classList.remove('pz-hit'), 1800); };
     const recents = () => store.get(RECENT_KEY, []).filter(x => typeof x === 'string').slice(0, 5);
     const saveRecent = (q) => { if (q.length < 2) return; store.set(RECENT_KEY, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
-    const REMOTE = { user: ['People', 'user', 'Person'], cert: ['Certificates', 'badge', 'Certificate'], contest: ['Contests', 'trophy', 'Contest'], photo: ['Photos', 'image', 'Photo'] };
+    const REMOTE = { user: ['People', 'user', 'Person'], juror: ['People', 'shield', 'Juror'], staff: ['People', 'users', 'Team'], amb: ['People', 'globe', 'Ambassador'], cert: ['Certificates', 'badge', 'Certificate'], contest: ['Contests', 'trophy', 'Contest'], photo: ['Photos', 'image', 'Photo'] };
     const cleanRemote = (r) => {
       if (!r || !REMOTE[r.t] || typeof r.l !== 'string' || !safeHref(r.h)) return null;
       return { t: r.t, l: r.l.slice(0, 80), s: typeof r.s === 'string' ? r.s.slice(0, 100) : '', h: r.h, ic: REMOTE[r.t][1], tag: REMOTE[r.t][2] };
@@ -725,7 +727,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
           if (!g.rows.length) return;
           h += '<div class="pz-rg">' + g.label + '</div>';
           g.rows.forEach(r => {
-            h += '<a class="pz-ri" role="option" href="' + esc(r.h || '#') + '" data-i="' + rows.length + '"><span class="pz-ri-ic">' + ic(r.ic, 17) + '</span><span class="pz-ri-t"><b>' + hl(r.l, toks) + '</b>' + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span>' + (r.tag ? '<em>' + esc(r.tag) + '</em>' : '') + '</a>';
+            h += '<a class="pz-ri" role="option" href="' + esc(r.h || '#') + '" data-i="' + rows.length + '"><span class="pz-ri-ic">' + ic(r.ic, 17) + '</span><span class="pz-ri-t"><b>' + hl(r.l, toks) + '</b>' + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span>' + (r.q ? '<span class="pz-rx" role="button" title="Remove" aria-label="Remove ' + esc(r.l) + ' from recent searches">' + ic('x', 14) + '</span>' : (r.tag ? '<em>' + esc(r.tag) + '</em>' : '')) + '</a>';
             rows.push(r);
           });
         });
@@ -742,7 +744,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
         if (!q) { idle(); return; }
         const toks = tokens(q), local = searchPages(toks), here2 = searchPage(toks);
         const groups = (remote) => [{ label: 'Pages', rows: local.slice(0, 5) }]
-          .concat(Object.keys(REMOTE).map(t => ({ label: REMOTE[t][0], rows: remote.filter(r => r.t === t).slice(0, 4) })))
+          .concat([...new Set(Object.keys(REMOTE).map(t => REMOTE[t][0]))].map(lab => ({ label: lab, rows: remote.filter(r => REMOTE[r.t][0] === lab).slice(0, 8) })))
           .concat([{ label: 'On this page', rows: here2.slice(0, 4) }]);
         const empty = 'No matches for \u201c' + esc(q) + '\u201d';
         const key = q.toLowerCase(), hit = cache.get(key);
@@ -757,7 +759,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
             .then(r => r.ok ? r.json() : null)
             .then(d => {
               if (!d || !Array.isArray(d.results)) return;
-              const rs = d.results.slice(0, 15).map(cleanRemote).filter(Boolean);
+              const rs = d.results.slice(0, 30).map(cleanRemote).filter(Boolean);
               cache.set(key, rs);
               if (my === seq && input.value.trim() === q) paint(groups(rs), toks, empty);
             }).catch(() => { });
@@ -779,6 +781,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       box.addEventListener('click', (e) => {
         const a = e.target.closest('.pz-ri'); if (!a) return;
         const r = rows[+a.dataset.i]; if (!r) return;
+        if (e.target.closest('.pz-rx')) { e.preventDefault(); e.stopPropagation(); store.set(RECENT_KEY, recents().filter(x => x !== r.q)); run(); input.focus(); return; }
         if (r.q) { e.preventDefault(); input.value = r.q; run(); input.focus(); return; }
         saveRecent(input.value.trim());
         if (r.el) { e.preventDefault(); closeAll(); hide(); flash(r.el); return; }
@@ -1381,7 +1384,18 @@ html.pzsb-shift body{padding-left:264px;overflow-x:clip}
 
   }, true);
 
-  /* ANALYTICS: loaded from here, so every page with the navbar is tracked */
+  /* UPLOAD WIZARD: loaded from here, so every Upload button opens the modal instead of the full page */
+(function () {
+  if (window.__pzgUploadWizardLoaded) return;
+  if (/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname)) return;
+  if (document.querySelector('script[src*="/js/upload-wizard.js"]')) return;
+  const s = document.createElement('script');
+  s.src = 'https://cdn.photozonegraphy.com/js/upload-wizard.js';
+  s.async = true;
+  document.head.appendChild(s);
+})();
+
+/* ANALYTICS: loaded from here, so every page with the navbar is tracked */
   const pzgLoadAnalytics = () => {
     if (window.__pzgAnalytics || window.__pzgAnalyticsLoading) return;
     if (document.querySelector('script[src*="/js/analytics.js"]')) return;   // the page already loads it itself
