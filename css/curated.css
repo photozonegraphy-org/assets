@@ -1,0 +1,8 @@
+/* curated.css: the few things that make /curated look like the curated gallery.
+   Everything else (grid, modal, chips, toolbar) comes from general_gallery.css. */
+.cx-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 4px 12px;
+    border-radius: 100px; background: #fbf3dc; color: #8a6410;
+    font-size: .78rem; font-weight: 650; letter-spacing: .02em;
+}
+.cx-eyebrow i { font-size: .7rem; color: #b8860b; }
