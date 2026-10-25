@@ -26,7 +26,7 @@
   const navData = [
     {
       title: "Gallery", subLinks: [
-        { label: "Curated Gallery", href: "/curated_gallery" },
+        { label: "Curated Gallery", href: "/curated" },
         { label: "General Gallery", href: "/gallery" },
         { label: "Initial Gallery", href: "/Gallery" },
         { label: "Upload Image", href: "/upload_image" }]
@@ -85,7 +85,7 @@
   const NAV = [
     {
       id: 'gallery', side: 'l', title: 'Gallery', links: [
-        { l: 'Curated Gallery', h: '/curated_gallery', ic: 'award', d: 'Hand-picked best work', k: 'featured best' },
+        { l: 'Curated Gallery', h: '/curated', ic: 'award', d: 'Hand-picked best work', k: 'featured best' },
         { l: 'General Gallery', h: '/gallery', ic: 'images', d: 'Browse every photo', k: 'photos browse all' },
         { l: 'Upload Image', h: '/upload_image', ic: 'upload', d: 'Share your photography', k: 'submit add post' }]
     },
@@ -624,7 +624,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       const nb = drawer.querySelector('.pz-dbody'); if (nb && y) nb.scrollTop = y;
     };
 
-    const SHEET_TILES = ['/curated_gallery', '/gallery', '/contests', '/merit_list', '/photographers', '/Juror', '/certificates/verify', '/membership'];
+    const SHEET_TILES = ['/curated', '/gallery', '/contests', '/merit_list', '/photographers', '/Juror', '/certificates/verify', '/membership'];
     const renderSheet = () => {
       if (sheetMode === 'cloud' && isCloudApp) { renderCloudSheet(); return; }
       const u = U.user || {}, last = visits(1)[0], first = String(u.fullName || u.username || '').trim().split(/\s+/)[0];
@@ -793,7 +793,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
         act = -1; if (floating) box.classList.add('is-open');
       };
       const idle = () => {
-        const quick = ['/curated_gallery', '/contests', '/photographers', '/membership'].map(h => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ l: i.l, h: i.h, ic: i.ic, s: i.g }));
+        const quick = ['/curated', '/contests', '/photographers', '/membership'].map(h => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ l: i.l, h: i.h, ic: i.ic, s: i.g }));
         const rv = visits(3).map(r => ({ l: r.t, h: r.p, ic: 'clock', s: rel(r.ts) }));
         paint([{ label: 'Recent searches', rows: recents().map(q => ({ l: q, ic: 'search', h: '#', q })) }, { label: 'Recently visited', rows: rv }, { label: 'Quick links', rows: quick }], [], '');
       };
