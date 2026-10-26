@@ -446,3 +446,18 @@ html.pz-cloud body .pzc-app{height:auto!important;min-height:calc(100dvh - var(-
   html.pz-cloud body .pzc-newchip{top:calc(var(--pz-h,56px) + var(--top) + 8px)}
 }
 @media (min-width:768px){html.pz-cloud body .pzc-main{padding-bottom:90px}}
+
+/* ===== notepad: the text box is ALWAYS visible; colours are an optional layer on top ===== */
+.pzc-code pre{display:none}
+.pzc-code textarea{color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;background:var(--bg-sunk)!important;caret-color:var(--ink)!important}
+.pzc-code.np-colored pre{display:block}
+.pzc-code.np-colored textarea{color:transparent!important;-webkit-text-fill-color:transparent!important;background:transparent!important}
+.pzc-code.np-colored textarea::selection{background:var(--accent-tint-2);-webkit-text-fill-color:transparent}
+
+/* ===== people & pets ===== */
+.pzc-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:18px 12px}
+.pzc-person{margin:0;display:grid;justify-items:center;gap:3px;text-align:center}.pzc-person small{color:var(--ink-4);font-size:.74rem}
+.pzc-pbtn{border:0;padding:0;background:none;cursor:pointer;border-radius:50%}.pzc-pbtn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.pzc-pimg{width:96px;height:96px;border-radius:50%;object-fit:cover;background:var(--bg-hover);display:block;box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--line-strong)}
+.pzc-pets{display:flex;flex-wrap:wrap;gap:10px}.pzc-pet{display:grid;gap:2px;min-width:130px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);text-align:left;cursor:pointer}
+.pzc-pet:hover{background:var(--bg-hover)}.pzc-pet b{color:var(--ink)}.pzc-pet small{color:var(--ink-4)}
