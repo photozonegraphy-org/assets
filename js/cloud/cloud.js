@@ -14,12 +14,12 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem('pzc_prefs') || '{}') || {}; } catch (_) {}
 const prefs = Object.assign({ density: 'm', group: true, sort: 'taken', dir: 'desc', types: { photos: 'media' } }, saved);
 const savePrefs = () => { try { localStorage.setItem('pzc_prefs', JSON.stringify(prefs)); } catch (_) {} };
-prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true, theme: 'auto', accent: 'blue', round: 'soft', fit: 'cover', gap: 'normal', motion: 'full', showNames: false, confirmTrash: true }, prefs.settings || {});
+prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true, theme: 'auto', accent: 'blue', round: 'soft', fit: 'cover', gap: 'normal', motion: 'full', showNames: false, confirmTrash: true, codeColors: true, vision: false, visionStrict: 'balanced', visionTag: true }, prefs.settings || {});
 const settings = () => prefs.settings;
 const S = { view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
-  loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {} };
-const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos' };
-const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates'];
+  loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {}, only: null, onlyNext: null };
+const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets' };
+const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates', 'people'];
 const TYPE_CHIPS = [['', 'Everything'], ['media', 'Photos & videos'], ['image', 'Images'], ['raw', 'RAW'], ['video', 'Videos'], ['document', 'Documents'], ['code', 'Code'], ['archive', 'Archives'], ['audio', 'Audio']];
 const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : '');
 const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (!(e && e.aborted)) PZC.toast(e.message || 'Something went wrong.', 'err'); } };
@@ -28,12 +28,12 @@ const uploadFolder = () => (S.view === 'folders' ? S.folderId : null);
 
 /* =========================================================== routing */
 function parseHash() {
-  const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates)(?:\/(\d+))?/.exec(location.hash || '');
+  const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates|people)(?:\/(\d+))?/.exec(location.hash || '');
   return { view: m ? m[1] : 'photos', folderId: m && m[2] ? +m[2] : null };
 }
 function route() {
   const r = parseHash();
-  S.view = r.view; S.folderId = r.view === 'folders' ? r.folderId : null; S.to = '';
+  S.view = r.view; S.folderId = r.view === 'folders' ? r.folderId : null; S.to = ''; S.only = r.view === 'photos' ? S.onlyNext : null; S.onlyNext = null;
   document.querySelectorAll('#pzcSide [data-view], .pzc-tabbar [data-view]').forEach((a) => a.classList.toggle('active', a.dataset.view === S.view));
   const more = document.querySelector('.pzc-tabbar [data-more]'); if (more) more.classList.toggle('active', ['shares', 'trash', 'settings'].includes(S.view));
   reload();
@@ -43,7 +43,7 @@ window.addEventListener('hashchange', route);
 /* =========================================================== loading */
 function browseQuery() {
   const scope = S.view === 'photos' ? 'all' : S.view === 'favorites' ? 'favorites' : S.view === 'trash' ? 'trash' : 'folder';
-  return { scope, folder_id: scope === 'folder' ? S.folderId : '', q: S.q, type: typeOf(), to: S.to, sort: prefs.sort, dir: prefs.dir, limit: C.browseLimit || 40, cursor: S.cursor || '', tz: new Date().getTimezoneOffset() };
+  return { scope, folder_id: scope === 'folder' ? S.folderId : '', q: S.q, type: typeOf(), to: S.to, sort: prefs.sort, dir: prefs.dir, limit: C.browseLimit || 40, cursor: S.cursor || '', tz: new Date().getTimezoneOffset(), only: S.only ? S.only.ids.slice(0, 500).join(',') : '' };
 }
 
 function reload() {
@@ -53,7 +53,7 @@ function reload() {
   el.content.replaceChildren(); el.mem.replaceChildren(); updateSelUI();
   el.content.className = 'd-' + prefs.density + (settings().showNames ? ' names-on' : '');
   renderHead();
-  if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates })[S.view](); }
+  if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates, people: renderPeople })[S.view](); }
   el.sentinel.hidden = false;
   el.content.append(skeleton());
   loadMore(true);
@@ -89,7 +89,8 @@ new IntersectionObserver((es) => { if (es[0].isIntersecting) loadMore(); }, { ro
 /* =========================================================== head, filters */
 function renderHead() {
   const left = h('div');
-  if (S.q) left.append(h('div', { class: 'pzc-title' }, 'Results for “' + S.q + '”', S.total != null ? h('small', { text: plural(S.total, 'item') }) : null));
+  if (S.only) left.append(h('div', { class: 'pzc-title' }, S.only.title, S.total != null ? h('small', { text: plural(S.total, 'item') }) : null, h('button', { type: 'button', class: 'pzc-chip', style: 'margin-left:12px', text: 'Show all photos', onclick: () => { S.only = null; reload(); } })));
+  else if (S.q) left.append(h('div', { class: 'pzc-title' }, 'Results for “' + S.q + '”', S.total != null ? h('small', { text: plural(S.total, 'item') }) : null));
   else if (S.view === 'folders') {
     const crumbs = h('div', { class: 'pzc-crumbs pzc-title' }, S.crumbs.length || S.folderId ? h('a', { href: '#/folders', text: 'Folders' }) : h('span', { class: 'cur', text: 'Folders' }));
     S.crumbs.forEach((c, i) => { crumbs.append(h('i', { text: '›' }), i === S.crumbs.length - 1 ? h('span', { class: 'cur', text: c.name }) : h('a', { href: '#/folders/' + c.id, text: c.name })); });
@@ -723,10 +724,37 @@ async function openNotepad(file) {
   ta.value = text;
   const codeEl = h('code'), pre = h('pre', { class: 'pzc-hl', 'aria-hidden': 'true' }, codeEl);
   const status = h('span', { class: 'pzc-np-status' });
+  const box = h('div', { class: 'pzc-code' }, pre, ta);
+  let colorsOn = settings().codeColors !== false, okCheck = null;
+  const colorBtn = h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Colours', title: 'Turn code colours on or off' });
   const extNow = () => PZC.extOf(nameIn.value);
   const dirty = () => ta.value !== saved;
   let raf = 0;
-  const paint = () => { raf = 0; try { codeEl.innerHTML = highlight(ta.value, extNow()) + '\n'; pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; } catch (_) { pre.parentNode.classList.add('plain'); } };
+  // The text box ALWAYS shows its own text. Colours are an extra layer that is only used after it is checked
+  // (enough contrast, same line height as the text box); if anything looks wrong it falls back to plain, visible text.
+  const contrastOk = () => {
+    const nums = (x) => (String(x).match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, bl]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(bl); };
+    const cs = getComputedStyle(pre), fg = nums(cs.color); let bg = nums(cs.backgroundColor);
+    if (bg.length < 3 || (bg.length > 3 && bg[3] === 0)) bg = nums(getComputedStyle(box.closest('.pzc-modal') || document.body).backgroundColor);
+    if (fg.length < 3 || bg.length < 3) return false;
+    const x = lum(fg), y = lum(bg);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) >= 3;
+  };
+  const paint = () => {
+    raf = 0;
+    let colored = false;
+    try {
+      if (colorsOn) {
+        box.classList.add('np-colored');
+        codeEl.innerHTML = highlight(ta.value, extNow()) + '\n'; pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft;
+        if (okCheck === null) okCheck = contrastOk();
+        colored = okCheck && Math.abs(pre.scrollHeight - ta.scrollHeight) <= 6;
+      }
+    } catch (_) { colored = false; }
+    box.classList.toggle('np-colored', colored);
+  };
+  colorBtn.addEventListener('click', () => { colorsOn = !colorsOn; settings().codeColors = colorsOn; savePrefs(); okCheck = null; paint(); PZC.toast(colorsOn ? 'Colours on' : 'Colours off'); });
   const upd = () => { status.textContent = ta.value.split('\n').length + ' lines · ' + new Blob([ta.value]).size.toLocaleString() + ' bytes · ' + (dirty() ? 'unsaved changes' : 'saved'); if (!raf) raf = requestAnimationFrame(paint); };
   const save = async () => {
     const content = ta.value;
@@ -760,7 +788,7 @@ async function openNotepad(file) {
   if (RUNNABLE.includes(extNow()) || !file) acts.push({ label: '▶ Run', onClick: async () => { await run(); return false; } });
   acts.push({ label: 'Save', primary: true, onClick: async () => { await save(); return false; } });
   PZC.modal({ title: file ? 'Edit file' : 'New text file', wide: true,
-    body: h('div', { class: 'pzc-np' }, h('div', { class: 'pzc-np-bar' }, nameIn, status), h('div', { class: 'pzc-code' }, pre, ta), h('p', { class: 'pzc-hint', text: 'Ctrl+S saves · Ctrl+Enter runs HTML / JS files' })),
+    body: h('div', { class: 'pzc-np' }, h('div', { class: 'pzc-np-bar' }, nameIn, status, colorBtn), box, h('p', { class: 'pzc-hint', text: 'Ctrl+S saves · Ctrl+Enter runs HTML / JS files' })),
     canClose: async () => !dirty() || PZC.confirm('You have unsaved changes. Close without saving?', { title: 'Discard changes?', ok: 'Discard', danger: true }),
     onClose: () => { if (listChanged && ['photos', 'folders'].includes(S.view)) reload(); }, actions: acts });
   upd(); setTimeout(() => (file ? ta : nameIn).focus(), 60);
@@ -1014,6 +1042,69 @@ const renderDuplicates = act(async () => {
   }));
 });
 
+/* =========================================================== people & pets (opt-in, on this device) */
+const PET_LABEL = { dog: 'Dogs', cat: 'Cats', bird: 'Birds', horse: 'Horses', sheep: 'Sheep', cow: 'Cows', elephant: 'Elephants', bear: 'Bears', zebra: 'Zebras', giraffe: 'Giraffes' };
+function showOnly(ids, title) { S.onlyNext = { ids, title }; if (location.hash === '#/photos') route(); else location.hash = '#/photos'; }
+async function enableVision() {
+  const ok = await PZC.confirm('Cloud will look for faces and pets in your photos using small open-source models that run on YOUR device. Face fingerprints stay on this device and are never uploaded. Pet names such as “dog” can be added to your photos as normal tags. You can switch this off and delete everything at any time.', { title: 'Turn on People & pets?', ok: 'Turn on' });
+  if (!ok) return false;
+  settings().vision = true; savePrefs(); return true;
+}
+function visionCard(row, toggle, select) {
+  const st = settings(), status = h('small', { text: 'Checking…' });
+  PZCVision.info().then((i) => { status.textContent = st.vision ? i.scanned + ' photos analysed' + (i.engine ? ' · model: ' + i.engine : '') : 'Off — nothing is downloaded or analysed.'; });
+  const sw = h('input', { type: 'checkbox' }); sw.checked = !!st.vision;
+  sw.addEventListener('change', async () => {
+    if (sw.checked) { if (!(await enableVision())) { sw.checked = false; return; } location.hash = '#/people'; }
+    else { st.vision = false; savePrefs(); PZCVision.stop(); renderSettings(); }
+  });
+  return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'People & pets (beta)' }),
+    row('Find faces and pets in my photos', 'Runs on your device. Face fingerprints never leave it.', h('label', { class: 'pzc-tgl' }, sw, h('span'))),
+    row('How strict is “same person”', 'Strict mixes people up less; loose merges more.', select(st, 'visionStrict', [['strict', 'Strict'], ['balanced', 'Balanced'], ['loose', 'Loose']])),
+    row('Add tags like “dog” to photos', 'Normal tags you can search (tag:dog) and remove.', toggle(st, 'visionTag')), row('Status', null, status),
+    row('Your face data', 'Deletes everything this feature saved on this device. Photos are not touched.', h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-danger', text: 'Delete', onclick: act(async () => {
+      if (!(await PZC.confirm('Delete all saved face and pet results from this device?', { title: 'Delete face data?', ok: 'Delete', danger: true }))) return;
+      await PZCVision.clearAll(); PZC.toast('Deleted', 'ok'); renderSettings(); }) })));
+}
+const renderPeople = act(async () => {
+  const tok = S.token, st = settings();
+  if (!PZCVision.supported()) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Not available here' }), h('p', { text: 'This browser cannot run face and pet detection.' })));
+  if (!st.vision) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'People & pets' }), h('p', { text: 'Group photos by who is in them and find your pets. It runs on your device and stays off until you turn it on.' }),
+    h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Turn on…', onclick: act(async () => { if (await enableVision()) renderPeople(); }) })));
+  const msg = h('p', { class: 'pzc-hint', style: 'margin:0' }), fill = h('div', { class: 'pzc-bar-fill' }), prog = h('div', { class: 'pzc-bar', style: 'max-width:340px;display:none;margin-top:8px' }, fill);
+  const btn = h('button', { class: 'pzc-btn pzc-btn-primary' });
+  const paintBtn = () => { btn.textContent = PZCVision.state.running ? 'Pause scanning' : 'Scan my photos'; };
+  btn.addEventListener('click', act(async () => {
+    if (PZCVision.state.running) { PZCVision.stop(); return; }
+    prog.style.display = ''; paintBtn();
+    try { await PZCVision.scanLibrary({ autoTag: st.visionTag !== false, onProgress: (d, t) => { fill.style.width = (t ? (d / t) * 100 : 0) + '%'; msg.textContent = 'Scanning… ' + d + ' of ' + t; paintBtn(); } }); }
+    catch (e) { PZC.toast(e.message, 'err', 10000); }
+    prog.style.display = 'none'; paintBtn(); if (tok === S.token) renderPeople();
+  }));
+  paintBtn();
+  const data = await PZCVision.buildPeople(st.visionStrict);
+  if (tok !== S.token) return;
+  msg.textContent = data.scanned ? data.scanned + ' photos analysed · ' + plural(data.people.length, 'person') + ' and ' + plural(data.pets.length, 'kind of pet') + ' found' : 'Nothing scanned yet. Press “Scan my photos” — the first scan takes a while; you can pause and carry on later.';
+  const people = h('div', { class: 'pzc-people' });
+  data.people.slice(0, 120).forEach((p) => {
+    const img = h('img', { alt: '', class: 'pzc-pimg' });
+    const cap = h('button', { type: 'button', class: 'pzc-link-btn', text: p.name || 'Add a name', onclick: act(async () => { const n = await PZC.prompt('Who is this?', p.name, { label: 'Name', ok: 'Save', maxlength: 60 }); if (n === null) return; await PZCVision.setName(p.key, n); renderPeople(); }) });
+    people.append(h('figure', { class: 'pzc-person' }, h('button', { type: 'button', class: 'pzc-pbtn', 'aria-label': 'Show photos of ' + (p.name || 'this person'), onclick: () => showOnly(p.photos, p.name || 'Photos of this person') }, img), cap, h('small', { text: plural(p.photos.length, 'photo') })));
+    p._img = img;
+  });
+  const pets = h('div', { class: 'pzc-pets' }, data.pets.map((p) => h('button', { type: 'button', class: 'pzc-pet', onclick: () => showOnly(p.photos, PET_LABEL[p.label] || p.label) }, h('b', { text: PET_LABEL[p.label] || p.label }), h('small', { text: plural(p.photos.length, 'photo') }))));
+  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, msg, prog), btn),
+    data.people.length ? [h('h4', { class: 'pzc-sec', text: 'People' }), people] : null, data.pets.length ? [h('h4', { class: 'pzc-sec', text: 'Pets & animals' }), pets] : null,
+    !data.people.length && !data.pets.length && data.scanned ? h('div', { class: 'pzc-empty' }, h('p', { text: 'No repeated faces or pets found yet. People appear once they show up in at least two photos.' })) : null);
+  // face thumbnails: previews are fetched in one batch and cropped lazily
+  const reps = data.people.slice(0, 120); const idsNeeded = [...new Set(reps.map((p) => p.rep.fid))];
+  for (let i = 0; i < idsNeeded.length; i += 100) {
+    let urls = {}; try { (await PZC.api('download.php', { body: { file_ids: idsNeeded.slice(i, i + 100), mode: 'preview' } })).items.forEach((x) => { urls[x.id] = x.url; }); } catch (_) {}
+    if (tok !== S.token) return;
+    reps.filter((p) => urls[p.rep.fid]).forEach((p) => { PZCVision.crop(urls[p.rep.fid], p.rep.b).then((d) => { p._img.src = d; }).catch(() => {}); });
+  }
+});
+
 /* =========================================================== settings page */
 function renderSettings() {
   const st = settings(), q = S.quota || {};
@@ -1035,6 +1126,7 @@ function renderSettings() {
       row('When a video ends', '', select(st, 'endAction', [['loop', 'Replay it'], ['stop', 'Stop'], ['next', 'Play the next one']])), row('Start videos muted', '', toggle(st, 'muted')),
       row('Default speed', '', select(st, 'rate', [[0.5, '0.5×'], [0.75, '0.75×'], [1, 'Normal'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']]))),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Privacy' }), row('Show camera details', 'Camera, lens, ISO, aperture and shutter in the viewer. Your location is never collected or stored.', toggle(st, 'showCamera'))),
+    visionCard(row, toggle, select),
     duplicatesCard(row),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Recently viewed images' }), row('Keep on this device', 'So photos you opened recently load instantly.', cacheLimit),
       row('Saved images', null, h('div', { class: 'pzc-row' }, cacheLbl, h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Clear', onclick: async () => { await PZCViewer.cache.clear(); paintCache(); PZC.toast('Cleared', 'ok'); } })))),
@@ -1222,7 +1314,7 @@ document.addEventListener('keydown', (e) => {
 
 const moreBtn = document.querySelector('.pzc-tabbar [data-more]');
 if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Shared links', icon: 'link', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
-  { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
+  { label: 'People & pets', icon: 'sparkle', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
 PZC.hydrateIcons();
 applyAppearance();
 refreshQuota();
