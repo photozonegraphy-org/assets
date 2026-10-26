@@ -302,6 +302,7 @@ html.pz-lock{overflow:hidden}
 .pz-nh button:hover{background:var(--pz-soft)}
 .pz-nl{max-height:min(60vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:0 8px 8px;scrollbar-width:none}
 .pz-nl::-webkit-scrollbar{display:none}
+.pz-nf{display:block;padding:12px 16px;border-top:1px solid var(--pz-line);text-align:center;font-size:13px;font-weight:700;color:var(--pz-accent)}.pz-nf:hover{background:var(--pz-soft)}
 .pz-ni{display:flex;gap:11px;align-items:flex-start;padding:10px;border-radius:11px}
 .pz-ni:hover{background:var(--pz-soft)}
 .pz-ni.is-new{background:var(--pz-tint)}
@@ -407,38 +408,34 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
     const isIn = () => !!(U.user && U.user.loggedIn);
 
     /* ---------- notifications (bell) ---------- */
-    const NT = { count: 0, list: [], t: 0, busy: false, loaded: false };
-    const ntTime = (s) => { const t = Date.parse(String(s || '').replace(' ', 'T') + 'Z'); return isNaN(t) ? '' : rel(t); };
-    const ntHref = (n) => {
-      const u = String(n.navigation_url || '');
-      if (/^\/(?!\/)/.test(u)) return u;
-      if (n.type === 'follow' || n.type === 'profile_view') return profileHref();
-      if (n.image_id) return profileHref() + '#image-' + (+n.image_id);
-      if (/^[a-z0-9_-]+$/i.test(u)) return '/' + u;
-      return profileHref();
-    };
-    const ntNew = (n) => n.type !== 'profile_view' && +n.is_read === 0;
+    const NT = { count: 0, list: [], t: 0, busy: false, loaded: false, ui: null };
+    const ntUi = () => NT.ui || (NT.ui = new Promise((res, rej) => {
+      if (window.PZGNotifUI) return PZGNotifUI.ready.then(() => res(window.PZGNotifUI));
+      const s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/notif-ui.js';
+      s.onload = () => window.PZGNotifUI ? PZGNotifUI.ready.then(() => res(window.PZGNotifUI)) : rej(); s.onerror = rej; document.head.appendChild(s);
+    }));
     const ntBadge = () => NT.count > 0 ? '<span class="pz-badge">' + (NT.count > 99 ? '99+' : NT.count) + '</span>' : '';
-    const ntHtml = () => NT.list.length
-      ? NT.list.map(n => '<a class="pz-ni' + (ntNew(n) ? ' is-new' : '') + '" href="' + esc(ntHref(n)) + '" data-nid="' + esc(String(n.id).split(',')[0]) + '" data-nt="' + esc(n.type) + '"><span><b>' + esc(n.message) + '</b><small>' + esc(ntTime(n.created_at)) + '</small></span>' + (ntNew(n) ? '<i></i>' : '') + '</a>').join('')
-      : '<div class="pz-rn">' + (NT.loaded ? 'You are all caught up' : 'Loading\u2026') + '</div>';
+    const ntHtml = () => NT.loaded && window.PZGNotifUI ? PZGNotifUI.listHtml(NT.list) : '<div class="pz-rn">Loading\u2026</div>';
     const ntPaint = () => {
       const l = authEl.querySelector('.pz-nl'); if (l) l.innerHTML = ntHtml();
       const b = authEl.querySelector('.pz-bell');
       if (b) { const o = b.querySelector('.pz-badge'); if (o) o.remove(); b.insertAdjacentHTML('beforeend', ntBadge()); }
     };
-    const ntPost = (body) => fetch(API_NOTIF, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { });
+    const ntCount = () => {
+      if (!isIn()) return;
+      fetch(API_NOTIF + '?action=count', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && d.success) { NT.count = +d.count || 0; ntPaint(); } }).catch(() => { });
+    };
     const ntLoad = (force) => {
       if (!isIn() || NT.busy || (!force && Date.now() - NT.t < 10000)) return;
       NT.busy = true;
-      fetch(API_NOTIF, { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
-        .then(r => r.ok ? r.json() : null)
-        .then(d => { if (d && d.success && Array.isArray(d.notifications)) { NT.list = d.notifications.slice(0, 20); NT.count = +d.count || 0; NT.loaded = true; NT.t = Date.now(); ntPaint(); } })
-        .catch(() => { })
-        .then(() => { NT.busy = false; });
+      Promise.all([ntUi(), fetch(API_NOTIF + '?action=list&lite=1', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null)])
+        .then(([, d]) => { if (d && d.success) { NT.list = d.items; NT.count = +d.count || 0; NT.loaded = true; NT.t = Date.now(); ntPaint(); } })
+        .catch(() => { }).then(() => { NT.busy = false; });
     };
-    setInterval(() => { if (!document.hidden) ntLoad(true); }, 90000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) ntLoad(); });
+    setInterval(() => { if (!document.hidden) ntCount(); }, 90000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ntCount(); });
+    document.addEventListener('pzn:count', (e) => { NT.count = +e.detail || 0; ntPaint(); });
     const profileHref = () => '/profile/' + encodeURIComponent((U.user && U.user.username) || '');
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
@@ -554,8 +551,8 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
       const u = U.user, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro', rv = visits(3);
       authEl.innerHTML =
         '<a class="pz-ic pz-d-only pz-xl' + (isCur('/cloud') ? ' is-on' : '') + '" href="/cloud" title="PhotoZone Cloud" aria-label="PhotoZone Cloud">' + ic('cloud', 21) + '</a>' +
-      '<div class="pz-dd pz-notif"><button type="button" class="pz-dd-btn pz-bell" aria-expanded="false" aria-haspopup="true" aria-label="Notifications">' + ic('bell', 21) + ntBadge() + '</button>' +
-      '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span><button type="button" data-pz-nread>Mark all read</button></div><div class="pz-nl">' + ntHtml() + '</div></div></div>' +
+        '<div class="pz-dd pz-notif"><button type="button" class="pz-dd-btn pz-bell" aria-expanded="false" aria-haspopup="true" aria-label="Notifications">' + ic('bell', 21) + ntBadge() + '</button>' +
+      '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span><button type="button" data-pz-nread>Mark all read</button></div><div class="pz-nl">' + ntHtml() + '</div><a class="pz-nf" href="/notifications">View all notifications</a></div></div>' +
         actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
         '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 48) + '<span><small>' + greet() + '</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></div>' +
@@ -636,7 +633,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 
     let pIdx = null;
     const renderAll = () => { pIdx = null; renderAuth(); renderBottom(); renderDrawer(); renderSheet(); };
-    const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; renderAll(); ntLoad(true); };
+    const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; renderAll(); ntCount(); };
 
     /* ---------- dropdowns ---------- */
     const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
@@ -648,10 +645,10 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
     header.addEventListener('click', (e) => {
       const b = e.target.closest('.pz-dd-btn');
       if (b) { const dd = b.parentNode; if (fine.matches || !dd.classList.contains('is-open')) openDd(dd); else closeDd(dd); return; }
-      const ni = e.target.closest('.pz-ni');
-      if (ni && ni.dataset.nt !== 'profile_view' && ni.classList.contains('is-new')) ntPost({ notif_id: +ni.dataset.nid });
-      if (e.target.closest('[data-pz-nread]')) { e.preventDefault(); NT.list.forEach(n => { n.is_read = 1; }); NT.count = 0; ntPaint(); fetch(API_NOTIF + '?mark_read=1', { credentials: 'same-origin', cache: 'no-store' }).catch(() => { }); return; }
-      if (e.target.closest('.pz-pn a')) closeAllDd();
+      const ni = e.target.closest('.pzn-item');
+      if (ni && ni.dataset.ids && ni.classList.contains('is-new') && window.PZGNotifUI) { PZGNotifUI.markRead(ni.dataset.ids); NT.count = Math.max(0, NT.count - ni.dataset.ids.split(',').length); }
+      if (ni && ni.hasAttribute('data-nolink')) e.preventDefault();
+      if (e.target.closest('[data-pz-nread]')) { e.preventDefault(); if (window.PZGNotifUI) PZGNotifUI.call('read_all', {}).then(() => { NT.list.forEach(n => { n.read = true; }); NT.count = 0; ntPaint(); }).catch(() => { }); return; }     if (e.target.closest('.pz-pn a')) closeAllDd();
       if (e.target.closest('[data-pz-act]')) { e.preventDefault(); runAction(); return; }
       const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); }
     });
