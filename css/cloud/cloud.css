@@ -461,3 +461,42 @@ html.pz-cloud body .pzc-app{height:auto!important;min-height:calc(100dvh - var(-
 .pzc-pimg{width:96px;height:96px;border-radius:50%;object-fit:cover;background:var(--bg-hover);display:block;box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--line-strong)}
 .pzc-pets{display:flex;flex-wrap:wrap;gap:10px}.pzc-pet{display:grid;gap:2px;min-width:130px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);text-align:left;cursor:pointer}
 .pzc-pet:hover{background:var(--bg-hover)}.pzc-pet b{color:var(--ink)}.pzc-pet small{color:var(--ink-4)}
+
+/* ===== share page: open / play / run files ===== */
+.pzs-v{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#0b0c10;color:#fff}
+.pzs-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+.pzs-t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pzs-c{color:#9aa0ae;font-size:.8rem;white-space:nowrap}
+.pzs-btn{min-height:38px;padding:0 14px;border:1px solid #ffffff38;border-radius:10px;background:#ffffff14;color:#fff;font:600 .85rem/1 inherit;cursor:pointer;white-space:nowrap}.pzs-btn[hidden]{display:none}
+.pzs-stage{flex:1;min-height:0;display:flex;overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+.pzs-stage>*{margin:auto}.pzs-img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}.pzs-img.zoom{max-width:none;max-height:none;cursor:zoom-out}
+.pzs-media{max-width:100%;max-height:100%}.pzs-pdf{width:min(980px,100%);height:100%;border:0;background:#fff;margin:0 auto}
+.pzs-code{margin:0!important;padding:16px;width:100%;min-height:100%;overflow:auto;color:#d7dae0;background:#12141a;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:2}
+.pzs-msg{padding:24px;color:#cfd3dd;text-align:center}
+.pzs-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:12px;background:#ffffff1c;color:#fff;font-size:30px;cursor:pointer;z-index:2}.pzs-prev{left:10px}.pzs-next{right:10px}
+.pzc-tile.pzs-open{cursor:zoom-in}
+.pzc-models{display:grid;gap:6px}
+/* ===== photo editor ===== */
+.pzed{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}.pzed-stage{display:flex;align-items:center;justify-content:center;min-height:300px;background:var(--bg-sunk);border-radius:var(--r-lg);padding:8px}
+.pzed-canvas{max-width:100%;max-height:60vh;border-radius:6px}.pzed-panel{display:grid;gap:10px;align-content:start}.pzed-row{display:grid;gap:4px;font-size:.8rem;color:var(--ink-3)}.pzed-row input[type=range]{width:100%}
+.pzed-sub{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-4);margin-top:4px}.pzed-presets{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ===== PHONES: one pass over everything ===== */
+@media (max-width:767.98px){
+  html,body{max-width:100%;overflow-x:hidden}
+  input,select,textarea{font-size:16px!important}                                       /* stops iOS zooming into fields */
+  .pzc-btn,.pzc-select,.pzc-input{min-height:42px}
+  .pzc-main{min-width:0;overflow-x:clip}
+  .pzc-modal-back{align-items:flex-end!important;padding:0!important}                    /* dialogs become bottom sheets */
+  .pzc-modal,.pzc-modal.wide{width:100%!important;max-width:100%!important;max-height:92dvh;border-radius:18px 18px 0 0!important;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  .pzc-modal-body{max-height:62dvh;overflow:auto}
+  .pzc-code{height:46dvh}
+  .pzed{grid-template-columns:1fr}.pzed-canvas{max-height:42vh}
+  .pzc-gal-bar,.pzc-share-bar,.pzc-row{flex-wrap:wrap;gap:8px}
+  .pzc-people{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 8px}.pzc-pimg{width:80px;height:80px}
+  .pzc-dupgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pzc-set-card{padding:14px}
+  .pzs-bar{flex-wrap:wrap}.pzs-nav{width:38px;height:54px;font-size:26px;opacity:.85}.pzs-code{font-size:12px;padding:12px}
+  .pzc-share,.pzc-share-card{padding-left:12px;padding-right:12px}
+}
+@media (hover:none){.pzc-tile-check{opacity:.9!important;transform:none!important}.pzc-tile{-webkit-tap-highlight-color:transparent}}
+@media (max-width:360px){.pzc-people{grid-template-columns:repeat(2,minmax(0,1fr))}}
