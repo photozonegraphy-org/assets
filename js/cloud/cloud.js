@@ -43,7 +43,7 @@ window.addEventListener('hashchange', route);
 /* =========================================================== loading */
 function browseQuery() {
   const scope = S.view === 'photos' ? 'all' : S.view === 'favorites' ? 'favorites' : S.view === 'trash' ? 'trash' : 'folder';
-  return { scope, folder_id: scope === 'folder' ? S.folderId : '', q: S.q, type: typeOf(), to: S.to, sort: prefs.sort, dir: prefs.dir, limit: C.browseLimit || 40, cursor: S.cursor || '', tz: new Date().getTimezoneOffset(), only: S.only ? S.only.ids.slice(0, 500).join(',') : '' };
+  return { scope, folder_id: scope === 'folder' ? S.folderId : '', q: S.q, type: typeOf(), to: S.to, sort: prefs.sort, dir: prefs.dir, limit: C.browseLimit || 40, cursor: S.cursor || '', tz: new Date().getTimezoneOffset(), only: S.only && S.only.ids ? S.only.ids.slice(0, 500).join(',') : '', person: (S.only && S.only.person) || '', pet: (S.only && S.only.pet) || '' };
 }
 
 function reload() {
@@ -817,7 +817,7 @@ function openLightbox(list, index, showInfo) {
     lb.media, h('button', { type: 'button', class: 'pzc-lb-nav next', 'aria-label': 'Next', onclick: () => lbGo(1) }, PZC.icon('chevR', 24)));
   lb.root = h('div', { class: 'pzc-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Viewer' },
     h('div', { class: 'pzc-lb-main' }, h('div', { class: 'pzc-lb-bar' }, btn('x', 'Close', () => closeLightbox()), lb.title, lb.favBtn, btn('share', 'Share link', () => doShare([lbFile().id])),
-      btn('download', 'Download', () => doDownload([lbFile().id], 'each')), btn('info', 'Details', () => toggleInfo()),
+      btn('download', 'Download', () => doDownload([lbFile().id], 'each')), btn('edit', 'Edit photo', () => editCurrent()), btn('info', 'Details', () => toggleInfo()),
       btn('trash', S.view === 'trash' ? 'Delete forever' : 'Move to trash', async () => { const f = lbFile(); await (S.view === 'trash' ? doDelete([f.id]) : doTrash([f.id])); afterLbRemoval(f.id); })), stage), lb.panel);
   if (isMobile()) { lb.panel.classList.add('sheet'); lb.panel.hidden = false; lb.sheet = false; } else lb.panel.hidden = !lb.info;
   document.body.append(lb.root); document.body.style.overflow = 'hidden';
@@ -1042,28 +1042,31 @@ const renderDuplicates = act(async () => {
   }));
 });
 
-/* =========================================================== people & pets (opt-in, on this device) */
+/* =========================================================== people & pets (opt-in; results are saved to your account so every device shows them) */
 const PET_LABEL = { dog: 'Dogs', cat: 'Cats', bird: 'Birds', horse: 'Horses', sheep: 'Sheep', cow: 'Cows', elephant: 'Elephants', bear: 'Bears', zebra: 'Zebras', giraffe: 'Giraffes' };
-function showOnly(ids, title) { S.onlyNext = { ids, title }; if (location.hash === '#/photos') route(); else location.hash = '#/photos'; }
+function showOnly(spec, title) { S.onlyNext = Object.assign({ title }, spec); if (location.hash === '#/photos') route(); else location.hash = '#/photos'; }
 async function enableVision() {
-  const ok = await PZC.confirm('Cloud will look for faces and pets in your photos using small open-source models that run on YOUR device. Face fingerprints stay on this device and are never uploaded. Pet names such as “dog” can be added to your photos as normal tags. You can switch this off and delete everything at any time.', { title: 'Turn on People & pets?', ok: 'Turn on' });
+  const ok = await PZC.confirm('Cloud will look for faces and pets in your photos using small open-source models that run on YOUR device. Face fingerprints stay on this device and are never uploaded. Your account keeps only the results (which photos each person is in, the names you give, and labels like “dog”) so all your devices match. You can switch this off and delete everything at any time.', { title: 'Turn on People & pets?', ok: 'Turn on' });
   if (!ok) return false;
   settings().vision = true; savePrefs(); return true;
 }
 function visionCard(row, toggle, select) {
   const st = settings(), status = h('small', { text: 'Checking…' });
-  PZCVision.info().then((i) => { status.textContent = st.vision ? i.scanned + ' photos analysed' + (i.engine ? ' · model: ' + i.engine : '') : 'Off — nothing is downloaded or analysed.'; });
+  st.visionModels = Object.assign({ centernet: true, nanodet: true, faceapi: true }, st.visionModels || {});
+  PZCVision.info().then((i) => { status.textContent = st.vision ? i.scanned + ' photos analysed on this device · ' + Object.entries(i.status).map(([k, v]) => k + ': ' + v).join(' · ') : 'Off — nothing is downloaded or analysed.'; });
   const sw = h('input', { type: 'checkbox' }); sw.checked = !!st.vision;
   sw.addEventListener('change', async () => {
     if (sw.checked) { if (!(await enableVision())) { sw.checked = false; return; } location.hash = '#/people'; }
     else { st.vision = false; savePrefs(); PZCVision.stop(); renderSettings(); }
   });
+  const models = h('div', { class: 'pzc-models' }, PZCVision.ORDER.map((n) => h('label', { class: 'pzc-switch' }, (() => { const i = h('input', { type: 'checkbox' }); i.checked = st.visionModels[n] !== false; i.addEventListener('change', () => { st.visionModels[n] = i.checked; savePrefs(); }); return i; })(), PZCVision.LABELS[n])));
   return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'People & pets (beta)' }),
     row('Find faces and pets in my photos', 'Runs on your device. Face fingerprints never leave it.', h('label', { class: 'pzc-tgl' }, sw, h('span'))),
-    row('How strict is “same person”', 'Strict mixes people up less; loose merges more.', select(st, 'visionStrict', [['strict', 'Strict'], ['balanced', 'Balanced'], ['loose', 'Loose']])),
+    row('Models to run', 'All three run by default and must agree, so results are double-checked. Turn some off to scan faster.', models),
+    row('How strict is “same person”', 'Strict mixes people up less; loose merges more. Press “Re-group” on the People page after changing it.', select(st, 'visionStrict', [['strict', 'Strict'], ['balanced', 'Balanced'], ['loose', 'Loose']])),
     row('Add tags like “dog” to photos', 'Normal tags you can search (tag:dog) and remove.', toggle(st, 'visionTag')), row('Status', null, status),
-    row('Your face data', 'Deletes everything this feature saved on this device. Photos are not touched.', h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-danger', text: 'Delete', onclick: act(async () => {
-      if (!(await PZC.confirm('Delete all saved face and pet results from this device?', { title: 'Delete face data?', ok: 'Delete', danger: true }))) return;
+    row('Your face data', 'Deletes the results on this device AND the saved results in your account. Photos are not touched.', h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-danger', text: 'Delete', onclick: act(async () => {
+      if (!(await PZC.confirm('Delete all saved face and pet results (this device and your account)?', { title: 'Delete face data?', ok: 'Delete', danger: true }))) return;
       await PZCVision.clearAll(); PZC.toast('Deleted', 'ok'); renderSettings(); }) })));
 }
 const renderPeople = act(async () => {
@@ -1072,38 +1075,40 @@ const renderPeople = act(async () => {
   if (!st.vision) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'People & pets' }), h('p', { text: 'Group photos by who is in them and find your pets. It runs on your device and stays off until you turn it on.' }),
     h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Turn on…', onclick: act(async () => { if (await enableVision()) renderPeople(); }) })));
   const msg = h('p', { class: 'pzc-hint', style: 'margin:0' }), fill = h('div', { class: 'pzc-bar-fill' }), prog = h('div', { class: 'pzc-bar', style: 'max-width:340px;display:none;margin-top:8px' }, fill);
-  const btn = h('button', { class: 'pzc-btn pzc-btn-primary' });
+  const btn = h('button', { class: 'pzc-btn pzc-btn-primary' }), regroup = h('button', { class: 'pzc-btn', text: 'Re-group' });
   const paintBtn = () => { btn.textContent = PZCVision.state.running ? 'Pause scanning' : 'Scan my photos'; };
   btn.addEventListener('click', act(async () => {
     if (PZCVision.state.running) { PZCVision.stop(); return; }
     prog.style.display = ''; paintBtn();
-    try { await PZCVision.scanLibrary({ autoTag: st.visionTag !== false, onProgress: (d, t) => { fill.style.width = (t ? (d / t) * 100 : 0) + '%'; msg.textContent = 'Scanning… ' + d + ' of ' + t; paintBtn(); } }); }
+    try { await PZCVision.scanLibrary({ autoTag: st.visionTag !== false, strict: st.visionStrict, models: st.visionModels, onProgress: (d, t) => { fill.style.width = (t ? (d / t) * 100 : 0) + '%'; msg.textContent = 'Scanning… ' + d + ' of ' + t; paintBtn(); } }); }
     catch (e) { PZC.toast(e.message, 'err', 10000); }
     prog.style.display = 'none'; paintBtn(); if (tok === S.token) renderPeople();
   }));
+  regroup.addEventListener('click', act(async () => { await PZCVision.syncPeople(st.visionStrict); PZC.toast('Re-grouped', 'ok'); renderPeople(); }));
   paintBtn();
-  const data = await PZCVision.buildPeople(st.visionStrict);
+  let sum = await PZCVision.summary();
+  if (!sum.people.length && (await PZCVision.info()).scanned) { try { await PZCVision.syncPeople(st.visionStrict); sum = await PZCVision.summary(); } catch (_) {} }
   if (tok !== S.token) return;
-  msg.textContent = data.scanned ? data.scanned + ' photos analysed · ' + plural(data.people.length, 'person') + ' and ' + plural(data.pets.length, 'kind of pet') + ' found' : 'Nothing scanned yet. Press “Scan my photos” — the first scan takes a while; you can pause and carry on later.';
+  msg.textContent = sum.scanned ? sum.scanned + ' photos analysed · ' + plural(sum.people.length, 'person') + ' and ' + plural(sum.pets.length, 'kind of pet') + ' found' : 'Nothing scanned yet. Press “Scan my photos” — the first scan takes a while; you can pause and carry on later.';
   const people = h('div', { class: 'pzc-people' });
-  data.people.slice(0, 120).forEach((p) => {
+  sum.people.forEach((p) => {
     const img = h('img', { alt: '', class: 'pzc-pimg' });
-    const cap = h('button', { type: 'button', class: 'pzc-link-btn', text: p.name || 'Add a name', onclick: act(async () => { const n = await PZC.prompt('Who is this?', p.name, { label: 'Name', ok: 'Save', maxlength: 60 }); if (n === null) return; await PZCVision.setName(p.key, n); renderPeople(); }) });
-    people.append(h('figure', { class: 'pzc-person' }, h('button', { type: 'button', class: 'pzc-pbtn', 'aria-label': 'Show photos of ' + (p.name || 'this person'), onclick: () => showOnly(p.photos, p.name || 'Photos of this person') }, img), cap, h('small', { text: plural(p.photos.length, 'photo') })));
-    p._img = img;
+    const cap = h('button', { type: 'button', class: 'pzc-link-btn', text: p.name || 'Add a name', onclick: act(async () => { const n = await PZC.prompt('Who is this?', p.name, { label: 'Name', ok: 'Save', maxlength: 60 }); if (n === null) return; await PZC.api('vision.php', { body: { action: 'rename', person_id: p.id, name: n } }); await PZCVision.setName(p.key, n); renderPeople(); }) });
+    people.append(h('figure', { class: 'pzc-person' }, h('button', { type: 'button', class: 'pzc-pbtn', 'aria-label': 'Show photos of ' + (p.name || 'this person'), onclick: () => showOnly({ person: p.id }, p.name || 'Photos of this person') }, img), cap, h('small', { text: plural(p.count, 'photo') })));
+    if (p.url) PZCVision.crop(p.url, p.box).then((d) => { img.src = d; }).catch(() => {});
   });
-  const pets = h('div', { class: 'pzc-pets' }, data.pets.map((p) => h('button', { type: 'button', class: 'pzc-pet', onclick: () => showOnly(p.photos, PET_LABEL[p.label] || p.label) }, h('b', { text: PET_LABEL[p.label] || p.label }), h('small', { text: plural(p.photos.length, 'photo') }))));
-  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, msg, prog), btn),
-    data.people.length ? [h('h4', { class: 'pzc-sec', text: 'People' }), people] : null, data.pets.length ? [h('h4', { class: 'pzc-sec', text: 'Pets & animals' }), pets] : null,
-    !data.people.length && !data.pets.length && data.scanned ? h('div', { class: 'pzc-empty' }, h('p', { text: 'No repeated faces or pets found yet. People appear once they show up in at least two photos.' })) : null);
-  // face thumbnails: previews are fetched in one batch and cropped lazily
-  const reps = data.people.slice(0, 120); const idsNeeded = [...new Set(reps.map((p) => p.rep.fid))];
-  for (let i = 0; i < idsNeeded.length; i += 100) {
-    let urls = {}; try { (await PZC.api('download.php', { body: { file_ids: idsNeeded.slice(i, i + 100), mode: 'preview' } })).items.forEach((x) => { urls[x.id] = x.url; }); } catch (_) {}
-    if (tok !== S.token) return;
-    reps.filter((p) => urls[p.rep.fid]).forEach((p) => { PZCVision.crop(urls[p.rep.fid], p.rep.b).then((d) => { p._img.src = d; }).catch(() => {}); });
-  }
+  const pets = h('div', { class: 'pzc-pets' }, sum.pets.map((p) => h('button', { type: 'button', class: 'pzc-pet', onclick: () => showOnly({ pet: p.label }, PET_LABEL[p.label] || p.label) }, h('b', { text: PET_LABEL[p.label] || p.label }), h('small', { text: plural(p.count, 'photo') }))));
+  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, msg, prog), h('div', { class: 'pzc-row' }, regroup, btn)),
+    sum.people.length ? [h('h4', { class: 'pzc-sec', text: 'People' }), people] : null, sum.pets.length ? [h('h4', { class: 'pzc-sec', text: 'Pets & animals' }), pets] : null,
+    !sum.people.length && !sum.pets.length && sum.scanned ? h('div', { class: 'pzc-empty' }, h('p', { text: 'No repeated faces or pets found yet. People appear once they show up in at least two photos.' })) : null);
 });
+
+/* =========================================================== photo editor hook */
+async function editCurrent() {
+  const f = lbFile();
+  if (!f || !/\.(jpe?g|png|webp)$/i.test(f.name)) return PZC.toast('Photos (JPG, PNG or WebP) can be edited.');
+  PZCEditor.open({ name: f.name, source: async () => { const r = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); const res = await fetch(r.url || (r.items && r.items[0].url)); if (!res.ok) throw new Error('Could not load the photo.'); return res.blob(); }, onSave: (file) => startUploads([file]) });
+}
 
 /* =========================================================== settings page */
 function renderSettings() {
@@ -1141,6 +1146,7 @@ const linkLine = (s) => s.url
   ? h('div', { class: 'pzc-linkline' }, h('input', { class: 'pzc-input', readonly: true, value: s.url, 'aria-label': 'Share link', onfocus: (e) => e.target.select() }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Copy', onclick: async (e) => { if (await PZC.copyText(s.url)) e.target.textContent = 'Copied ✓'; } }))
   : h('div', { class: 'pzc-hint', text: 'This link was made before links were stored.' });
 const renderShares = act(async () => {
+  const openMap = ((await PZC.api('share-options.php', { method: 'GET' }).catch(() => ({ open: {} }))).open) || {};
   const tok = S.token;
   const r = await PZC.api('shares.php', { method: 'GET' });
   if (tok !== S.token) return;
@@ -1151,7 +1157,7 @@ const renderShares = act(async () => {
     h('td', { text: s.download_count + (s.max_downloads ? ' / ' + s.max_downloads : '') }),
     h('td', { style: 'white-space:nowrap' },
       s.status === 'revoked' ? null : h('button', { class: 'pzc-btn pzc-btn-sm', text: '+24h', title: 'Extend by 24 hours', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'extend', share_id: s.id, hours: 24 } }); renderShares(); }) }),
-      ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Revoke', onclick: act(async () => { if (!(await PZC.confirm('Anyone with this link will lose access immediately.', { title: 'Revoke link?', ok: 'Revoke', danger: true }))) return; await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } }); renderShares(); }) }) : null,
+      ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', title: 'Let visitors open, play and run files in the page', text: openMap[s.id] === false ? 'Opening: off' : 'Opening: on', onclick: act(async (e) => { const on = !(openMap[s.id] === false); await PZC.api('share-options.php', { body: { share_id: s.id, allow_open: !on } }); openMap[s.id] = !on; e.target.textContent = !on ? 'Opening: on' : 'Opening: off'; }) }) : null, ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Revoke', onclick: act(async () => { if (!(await PZC.confirm('Anyone with this link will lose access immediately.', { title: 'Revoke link?', ok: 'Revoke', danger: true }))) return; await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } }); renderShares(); }) }) : null,
       ' ', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Remove', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'delete', share_id: s.id } }); renderShares(); }) })));
   el.content.replaceChildren(h('div', { class: 'pzc-table-wrap' }, h('table', { class: 'pzc-table' },
     h('thead', null, h('tr', null, ['Link', 'Status', 'Expires', 'Views', 'Downloads', ''].map((t) => h('th', { text: t })))), h('tbody', null, r.shares.map(row)))));
