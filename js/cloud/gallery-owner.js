@@ -87,6 +87,14 @@ function settingsDialog(g) {
 }
 
 /* ---- review ---- */
+function printReview(g, r) {
+  const w = window.open('', '_blank'); if (!w) return PZC.toast('Allow pop-ups to print or save as PDF.', 'err');
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = (r.selections || []).map((s, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(s.name) + '</td><td>' + esc(s.votes != null ? s.votes : '') + '</td></tr>').join('');
+  const com = (r.comments || []).map((c) => '<li><b>' + esc(c.name || c.file || '') + '</b> — ' + esc(c.text || c.body || '') + '</li>').join('');
+  w.document.write('<!doctype html><meta charset="utf-8"><title>' + esc(g.title) + ' — selection</title><style>body{font:14px system-ui;margin:32px;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left}h1{font-size:20px}</style><h1>' + esc(g.title) + '</h1><p>' + (r.selections || []).length + ' photos selected</p><table><tr><th>#</th><th>File</th><th>Votes</th></tr>' + rows + '</table>' + (com ? '<h2>Comments</h2><ul>' + com + '</ul>' : '') + '<script>window.onload=function(){print()}<\/script>');
+  w.document.close();
+}
 async function reviewDialog(g) {
   const r = await call({ action: 'review', id: g.id });
   const names = r.selections.map((s) => s.name);
@@ -100,6 +108,7 @@ async function reviewDialog(g) {
   PZC.modal({ title: g.title + (r.submitted_ts ? ' · submitted ' + PZC.fmtTs(r.submitted_ts) : ''), wide: true, body,
     actions: [{ label: 'Close' }, r.submitted_ts ? { label: 'Reopen selection', onClick: async () => { await call({ action: 'reopen', id: g.id }); PZC.toast('Clients can change their selection again', 'ok'); reload(); } } : null,
       { label: 'Copy file names', onClick: async () => { await PZC.copyText(names.join('\n')); PZC.toast('Copied ' + names.length + ' names', 'ok'); return false; } },
+      { label: 'Print / PDF', onClick: () => printReview(g, r) },
       { label: 'Download CSV', onClick: () => { download(g.title.replace(/[^\w-]+/g, '_') + '-selection.csv', 'file,votes\n' + r.selections.map((s) => '"' + s.name.replace(/"/g, '""') + '",' + s.votes).join('\n'), 'text/csv'); return false; } },
       { label: 'Move selected to a folder', primary: true, onClick: async () => {
         const name = await PZC.prompt('Folder for the selected photos', g.title + ' — selected', { label: 'New folder name', ok: 'Move' });
