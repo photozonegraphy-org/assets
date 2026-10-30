@@ -436,6 +436,7 @@ function tileMenu(id, anchor) {
     { label: 'Details & edit', icon: 'info', onClick: () => openLightbox(S.files, S.pos.get(id), true) }, '-',
     { label: f.is_favorite ? 'Remove favorite' : 'Add to favorites', icon: 'star', onClick: () => doFavorite(ids, !f.is_favorite) },
     { label: 'Move to…', icon: 'move', onClick: () => doMove(ids) }, { label: 'Copy to…', icon: 'copy', onClick: () => doCopy(ids) }, { label: 'Add tags…', icon: 'tag', onClick: () => doTags(ids) }, '-',
+    { label: S.only && S.only.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => doArchive(ids, !(S.only && S.only.archived)) },
     { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => doTrash(ids) }]);
 }
 
@@ -487,7 +488,7 @@ $('pzcStoragePill').addEventListener('click', showStorage);
 
 const doTrash = act(async (ids) => {
   if (settings().confirmTrash !== false && !(await PZC.confirm('These ' + (ids.length > 1 ? plural(ids.length, 'file') : 'file') + ' will be moved to the trash. If you do not restore them within ' + C.trashDays + ' days they are deleted permanently. Files in the trash still count toward your storage.', { title: 'Move to trash?', ok: 'Move to trash', danger: true }))) return;
-  await bulk('trash', ids); removeFromView(ids); refreshQuota();
+  await snapAway(ids); await bulk('trash', ids); removeFromView(ids); refreshQuota();
   PZC.toast(plural(ids.length, 'item') + ' moved to trash', null, 8000, { label: 'Undo', onClick: act(async () => { await bulk('restore', ids); reload(); refreshQuota(); }) });
 });
 const doRestore = act(async (ids) => { await bulk('restore', ids); removeFromView(ids); refreshQuota(); PZC.toast('Restored ' + plural(ids.length, 'item'), 'ok'); });
@@ -557,7 +558,8 @@ const doTags = (ids) => {
 };
 
 /* share */
-function doShare(ids, opts) { return PZCShare.open(ids, opts, { settings, save: savePrefs }); }
+const shareCtx = () => ({ settings, save: savePrefs, previews: (ids) => ids.map((id) => (S.byId.get(id) || {}).preview_url).filter(Boolean).slice(0, 6) });
+function doShare(ids, opts) { return PZCShare.open(ids, opts, shareCtx()); }
 
 /* downloads */
 async function fetchDownloadItems(ids) {
@@ -753,6 +755,19 @@ async function openNotepad(file) {
     const f = S.byId.get(curId); if (f) f.size_bytes = r.size;
     PZC.toast('Saved', 'ok'); refreshQuota();
   };
+  const livable = () => RUNNABLE.includes(extNow());
+  let liveOn = settings().livePreview !== false, liveHtml = '', frame = null, liveT = 0;
+  const pane = h('div', { class: 'pzc-live', hidden: true }), runUrl = (C.apiBase || '/cloud/api/').replace(/api\/$/, '') + 'run.php';
+  const msgH = (e) => { if (frame && e.source === frame.contentWindow && e.data && e.data.pzcRunReady) frame.contentWindow.postMessage({ html: liveHtml }, '*'); };
+  window.addEventListener('message', msgH);
+  const liveBtn = h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Live preview', onclick: () => { liveOn = !liveOn; settings().livePreview = liveOn; savePrefs(); syncLive(); } });
+  async function refreshLive() {
+    if (!liveOn || !livable()) return;
+    try { liveHtml = await buildRunDoc(extNow(), nameIn.value, ta.value, curId); } catch (e) { liveHtml = '<pre style="font:13px monospace;padding:12px">' + String(e.message).replace(/</g, '&lt;') + '</pre>'; }
+    if (!frame) { frame = h('iframe', { class: 'pzc-runframe', sandbox: 'allow-scripts allow-forms allow-modals allow-popups', src: runUrl, title: 'Live preview' }); pane.replaceChildren(frame); } else frame.src = runUrl;
+  }
+  function syncLive() { const on = liveOn && livable(); pane.hidden = !on; liveBtn.hidden = !livable(); const np = pane.closest('.pzc-np'); if (np) np.classList.toggle('split', on); if (on) refreshLive(); }
+  ta.addEventListener('input', () => { clearTimeout(liveT); liveT = setTimeout(() => { if (livable()) refreshLive(); }, 700); });
   const run = async () => {
     const ext = extNow();
     if (!RUNNABLE.includes(ext)) throw new Error('Run works for HTML, SVG and JavaScript files.');
@@ -767,12 +782,12 @@ async function openNotepad(file) {
     else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); act(run)(); }
   });
   const acts = [{ label: 'Close' }];
-  if (RUNNABLE.includes(extNow()) || !file) acts.push({ label: '▶ Run', onClick: async () => { await run(); return false; } });
   acts.push({ label: 'Save', primary: true, onClick: async () => { await save(); return false; } });
   PZC.modal({ title: file ? 'Edit file' : 'New text file', wide: true,
-    body: h('div', { class: 'pzc-np' }, h('div', { class: 'pzc-np-bar' }, nameIn, status, colorBtn), box, h('p', { class: 'pzc-hint', text: 'Ctrl+S saves · Ctrl+Enter runs HTML / JS files' })),
+    body: h('div', { class: 'pzc-np' }, h('div', { class: 'pzc-np-bar' }, nameIn, status, liveBtn, colorBtn), h('div', { class: 'pzc-np-split' }, box, pane), h('p', { class: 'pzc-hint', text: 'Ctrl+S saves' })),
     canClose: async () => !dirty() || PZC.confirm('You have unsaved changes. Close without saving?', { title: 'Discard changes?', ok: 'Discard', danger: true }),
-    onClose: () => { if (listChanged && ['photos', 'folders'].includes(S.view)) reload(); }, actions: acts });
+    onClose: () => { window.removeEventListener('message', msgH); if (listChanged && ['photos', 'folders'].includes(S.view)) reload(); }, actions: acts });
+  syncLive(); nameIn.addEventListener('input', syncLive);
   upd(); setTimeout(() => (file ? ta : nameIn).focus(), 60);
 }
 
@@ -1171,17 +1186,20 @@ function securityCard(row, select) {
   auto.addEventListener('change', act(async () => { await PZC.api('pin.php', { body: { action: 'autolock', minutes: +auto.value } }); PZC.toast('Saved', 'ok'); }));
   return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Lock' }), row('PIN lock', null, h('div', null, status, box)), row('Lock when idle', null, auto));
 }
-function reviewCard(row, select) { return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Quick review' }), row('Show a quick review', 'Duplicates and people to check when you open Cloud.', select(settings(), 'review', [['daily', 'Once a day'], ['weekly', 'Once a week'], ['off', 'Never']]))); }
+function reviewCard(row, select) { return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Quick review' }), row('How often', 'A short check for duplicates and people.', select(settings(), 'review', [['always', 'Every time I open Cloud'], ['twice_daily', 'Twice a day'], ['daily', 'Once a day'], ['twice_weekly', 'Twice a week'], ['weekly', 'Once a week'], ['monthly', 'Once a month'], ['off', 'Never']])), row('Show it now', null, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Open quick review', onclick: act(() => dailyReview(true)) }))); }
 
 /* =========================================================== quick review (duplicates + people), at most once a day */
-async function dailyReview() {
-  const st = settings(); if (st.review === 'off' || document.querySelector('.pzc-modal-back')) return;
-  const gap = st.review === 'weekly' ? 6 * 864e5 : 20 * 36e5; if (Date.now() - (+localStorage.getItem('pzc_review_ts') || 0) < gap) return;
+async function dailyReview(force) {
+  const st = settings();
+  if (!force) {
+    if (st.review === 'off' || document.querySelector('.pzc-modal-back')) return;
+    const gap = ({ always: 0, twice_daily: 12 * 36e5, daily: 20 * 36e5, twice_weekly: 84 * 36e5, weekly: 6 * 864e5, monthly: 28 * 864e5 })[st.review]; if (Date.now() - (+localStorage.getItem('pzc_review_ts') || 0) < (gap === undefined ? 20 * 36e5 : gap)) return;
+  }
   let dup = 0, pairs = [], unnamed = [];
   try { dup = (await PZC.api('duplicates.php', { method: 'GET', query: { mode: 'groups', distance: 4 } })).total_groups; } catch (_) {}
   if (st.vision && PZCVision.supported()) { try { pairs = await PZCVision.suggestMerges(st.visionStrict, 3); unnamed = (await PZCVision.summary()).people.filter((p) => !p.name).slice(0, 3); } catch (_) {} }
   localStorage.setItem('pzc_review_ts', String(Date.now()));
-  if (!dup && !pairs.length && !unnamed.length) return;
+  if (!dup && !pairs.length && !unnamed.length) { if (force) PZC.toast('Nothing to review right now.'); return; }
   const urls = {}, need = [...new Set(pairs.flatMap((x) => [x.a.rep.fid, x.b.rep.fid]))];
   if (need.length) { try { (await PZC.api('download.php', { body: { file_ids: need, mode: 'preview' } })).items.forEach((x) => { urls[x.id] = x.url; }); } catch (_) {} }
   const face = (url, box) => { const i = h('img', { class: 'pzc-pimg', alt: '' }); if (url && box) PZCVision.crop(url, box).then((d) => { i.src = d; }).catch(() => {}); return i; };
@@ -1224,6 +1242,38 @@ async function scanHashes(progress) {
     }
     if (out.length) await PZC.api('duplicates.php', { body: { action: 'hashes', items: out } });
   }
+}
+
+/* =========================================================== delete animation: the tile turns to dust and drifts away */
+function snapAway(ids) {
+  if (settings().motion === 'reduced' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return Promise.resolve();
+  const tiles = ids.map((id) => S.tiles.get(id)).filter((t) => t && t.isConnected).slice(0, 6), parts = [];
+  const cv = document.createElement('canvas'), W = (cv.width = innerWidth), H = (cv.height = innerHeight);
+  cv.style.cssText = 'position:fixed;inset:0;z-index:3000;pointer-events:none'; const x = cv.getContext('2d');
+  for (const t of tiles) {
+    const r = t.getBoundingClientRect(); if (r.bottom < 0 || r.top > H || r.width < 20) continue;
+    const src = document.createElement('canvas'); src.width = Math.round(r.width); src.height = Math.round(r.height); const sx = src.getContext('2d'), img = t.querySelector('img');
+    try { if (img && img.complete && img.naturalWidth) sx.drawImage(img, 0, 0, src.width, src.height); else { sx.fillStyle = '#9aa0ae'; sx.fillRect(0, 0, src.width, src.height); } } catch (_) { sx.fillStyle = '#9aa0ae'; sx.fillRect(0, 0, src.width, src.height); }
+    const cs = Math.max(6, Math.round(r.width / 22));
+    for (let py = 0; py < src.height; py += cs) for (let px = 0; px < src.width; px += cs) parts.push({ src, sx: px, sy: py, cs, x: r.left + px, y: r.top + py, delay: (px / src.width) * 380 + Math.random() * 220, vx: 30 + Math.random() * 90, vy: -50 - Math.random() * 120, rot: (Math.random() - 0.5) * 6 });
+    t.style.visibility = 'hidden';
+  }
+  if (!parts.length) return Promise.resolve();
+  document.body.append(cv);
+  return new Promise((done) => {
+    const t0 = performance.now(), life = 760;
+    const frame = (now) => {
+      const t = now - t0; x.clearRect(0, 0, W, H); let alive = false;
+      for (const p of parts) {
+        const k = (t - p.delay) / life; if (k >= 1) continue; alive = true;
+        if (k <= 0) { x.drawImage(p.src, p.sx, p.sy, p.cs, p.cs, p.x, p.y, p.cs, p.cs); continue; }
+        const e = k * k, s = p.cs * (1 - 0.5 * k);
+        x.save(); x.globalAlpha = 1 - e; x.translate(p.x + p.vx * e + s / 2, p.y + p.vy * e + s / 2); x.rotate(p.rot * k); x.drawImage(p.src, p.sx, p.sy, p.cs, p.cs, -s / 2, -s / 2, s, s); x.restore();
+      }
+      if (alive && t < 1500) requestAnimationFrame(frame); else { cv.remove(); done(); }
+    };
+    requestAnimationFrame(frame);
+  });
 }
 
 /* =========================================================== settings page */
@@ -1271,7 +1321,7 @@ const renderShares = act(async () => {
     h('td', null, h('span', { class: 'pzc-badge ' + s.status, text: s.status })), h('td', { text: PZC.fmtTs(s.expires_ts) }), h('td', { text: String(s.view_count) }),
     h('td', { text: s.download_count + (s.max_downloads ? ' / ' + s.max_downloads : '') }),
     h('td', { style: 'white-space:nowrap' },
-      s.status === 'revoked' ? null : h('button', { class: 'pzc-btn pzc-btn-sm', text: '+24h', title: 'Extend by 24 hours', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'extend', share_id: s.id, hours: 24 } }); renderShares(); }) }),
+      s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Share…', onclick: () => PZCShare.show({ id: s.id, url: s.url, expires_ts: s.expires_ts, item_count: s.item_count }, shareCtx()) }) : null,
       ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', title: 'Let visitors open, play and run files in the page', text: openMap[s.id] === false ? 'Opening: off' : 'Opening: on', onclick: act(async (e) => { const on = !(openMap[s.id] === false); await PZC.api('share-options.php', { body: { share_id: s.id, allow_open: !on } }); openMap[s.id] = !on; e.target.textContent = !on ? 'Opening: on' : 'Opening: off'; }) }) : null, ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Revoke', onclick: act(async () => { if (!(await PZC.confirm('Anyone with this link will lose access immediately.', { title: 'Revoke link?', ok: 'Revoke', danger: true }))) return; await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } }); renderShares(); }) }) : null,
       ' ', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Remove', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'delete', share_id: s.id } }); renderShares(); }) })));
   el.content.replaceChildren(h('div', { class: 'pzc-table-wrap' }, h('table', { class: 'pzc-table' },
