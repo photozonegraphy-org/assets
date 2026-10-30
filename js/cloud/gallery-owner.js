@@ -27,7 +27,7 @@ function stat(icon, n, title) { return h('span', { class: 'pzc-gstat', title }, 
 function card(g) {
   const cover = g.cover_url ? h('img', { src: g.cover_url, alt: '', loading: 'lazy' }) : h('div', { class: 'pzc-gcover-empty' }, PZC.icon('gallery', 30));
   const menu = (e) => PZC.menu(e.currentTarget, [
-    { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(g) }, { label: 'Review selections & comments', icon: 'check', onClick: () => reviewDialog(g) }, { label: 'Analytics', icon: 'clock', onClick: () => analyticsDialog(g) },
+    { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(g) }, { label: 'Arrange photos & cover', icon: 'image', onClick: () => arrangeDialog(g) }, { label: 'Review selections & comments', icon: 'check', onClick: () => reviewDialog(g) }, { label: 'Analytics', icon: 'clock', onClick: () => analyticsDialog(g) },
     { label: 'Preview as client', icon: 'image', onClick: () => window.open(g.url, '_blank', 'noopener') }, '-',
     g.status === 'published' || g.status === 'expired' ? { label: 'Unpublish (back to draft)', icon: 'lock', onClick: () => setStatus(g, 'draft') } : { label: 'Publish', icon: 'upload', onClick: () => setStatus(g, 'published') },
     { label: 'Extend expiry by 7 days', icon: 'clock', onClick: act(async () => { await call({ action: 'extend', id: g.id, days: 7 }); PZC.toast('Extended', 'ok'); reload(); }) },
@@ -95,6 +95,24 @@ function printReview(g, r) {
   w.document.write('<!doctype html><meta charset="utf-8"><title>' + esc(g.title) + ' — selection</title><style>body{font:14px system-ui;margin:32px;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left}h1{font-size:20px}</style><h1>' + esc(g.title) + '</h1><p>' + (r.selections || []).length + ' photos selected</p><table><tr><th>#</th><th>File</th><th>Votes</th></tr>' + rows + '</table>' + (com ? '<h2>Comments</h2><ul>' + com + '</ul>' : '') + '<script>window.onload=function(){print()}<\/script>');
   w.document.close();
 }
+async function arrangeDialog(g) {
+  const r = await PZC.api('gallery-order.php', { method: 'GET', query: { gallery_id: g.id } });
+  let order = r.items.slice(), from = null;
+  const grid = h('div', { class: 'pzc-arr' }), draw = () => {
+    grid.replaceChildren(...order.map((it, i) => {
+      const t = h('div', { class: 'pzc-arr-t' + (i === 0 ? ' cover' : ''), draggable: 'true', 'data-i': i }, it.preview ? h('img', { src: it.preview, alt: '', loading: 'lazy' }) : h('span', { text: it.name }),
+        i === 0 ? h('b', { class: 'pzc-arr-badge', text: 'Cover' }) : h('button', { type: 'button', class: 'pzc-arr-cov', text: 'Make cover', onclick: () => { order.unshift(order.splice(i, 1)[0]); draw(); } }),
+        h('span', { class: 'pzc-arr-mv' }, h('button', { type: 'button', 'aria-label': 'Move earlier', text: '‹', onclick: () => { if (i > 0) { order.splice(i - 1, 0, order.splice(i, 1)[0]); draw(); } } }), h('button', { type: 'button', 'aria-label': 'Move later', text: '›', onclick: () => { if (i < order.length - 1) { order.splice(i + 1, 0, order.splice(i, 1)[0]); draw(); } } })));
+      t.addEventListener('dragstart', () => { from = i; t.classList.add('drag'); }); t.addEventListener('dragend', () => t.classList.remove('drag'));
+      t.addEventListener('dragover', (e) => e.preventDefault()); t.addEventListener('drop', (e) => { e.preventDefault(); if (from === null || from === i) return; order.splice(i, 0, order.splice(from, 1)[0]); from = null; draw(); });
+      return t;
+    }));
+  };
+  draw();
+  PZC.modal({ title: 'Arrange photos', wide: true, body: h('div', null, h('p', { class: 'pzc-hint', text: 'Drag photos, or use the arrows. The first photo is the cover.' }), grid),
+    actions: [{ label: 'Cancel' }, { label: 'Save order', primary: true, onClick: async () => { await PZC.api('gallery-order.php', { body: { gallery_id: g.id, ids: order.map((x) => x.id) } }); PZC.toast('Order saved', 'ok'); } }] });
+}
+
 async function reviewDialog(g) {
   const r = await call({ action: 'review', id: g.id });
   const names = r.selections.map((s) => s.name);
