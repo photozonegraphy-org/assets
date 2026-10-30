@@ -86,9 +86,19 @@ async function loadFlags(list) {
   const need = list.map((i) => i.id).filter((id) => !(id in flags));
   for (let i = 0; i < need.length; i += 100) {
     const part = need.slice(i, i + 100);
-    try { const r = await callOpen({ action: 'meta', file_ids: part }); allowOpen = !!r.allow_open; part.forEach((id) => { flags[id] = r.flags[id] || {}; }); } catch (_) { /* older server: previews only */ }
+    try { const r = await callOpen({ action: 'meta', file_ids: part }); allowOpen = !!r.allow_open; if (!design) applyDesign(r); part.forEach((id) => { flags[id] = r.flags[id] || {}; }); } catch (_) { /* older server: previews only */ }
   }
   document.querySelectorAll('#pzcShareGrid .pzc-tile').forEach((t) => { const f = flags[+t.dataset.id]; t.classList.toggle('pzs-open', !!(allowOpen && f && (f.v || f.t))); });
+}
+let design = null;
+function applyDesign(r) {
+  design = r.design || { tpl: 1, accent: '#2855a0' };
+  document.body.dataset.tpl = String(design.tpl || 1); document.documentElement.style.setProperty('--accent', design.accent || '#2855a0');
+  const top = document.querySelector('.pzc-share-top');
+  if (top && +design.has_logo && !top.querySelector('.pzs-logo2')) { const i = h('img', { class: 'pzs-logo2', alt: '', src: (PZC.config.apiBase || '/cloud/api/').replace(/api\/$/, '') + 'og.php?t=' + encodeURIComponent(token) + '&logo=1' }); top.prepend(i); }
+  const root = document.getElementById('pzcShareRoot');
+  if (root && !root.querySelector('.pzs-by')) root.prepend(h('div', { class: 'pzs-by' }, h('b', { text: design.title || (r.owner_first ? r.owner_first + ' shared files with you' : 'Files shared with you') }), design.message ? h('p', { text: design.message }) : null));
+  const promo = document.getElementById('pzcPromo'); if (promo) promo.hidden = false;
 }
 async function textOf(id) { const r = await callOpen({ action: 'text', file_id: id }); const res = await fetch(r.url); if (!res.ok) throw new Error('Could not load the file.'); return res.text(); }
 async function runDoc(it, code) {
@@ -135,14 +145,19 @@ function go(d) { if (vi + d < 0 || vi + d >= items.length) return; vi += d; pain
 async function paint() {
   const it = items[vi], f = flags[it.id] || {}, my = ++vseq, ext = extOf(it.name), stage = vroot._s;
   vroot._t.textContent = it.title || it.name; vroot._c.textContent = (vi + 1) + ' / ' + items.length;
-  vroot._run.hidden = !(f.t && RUN_EXT.includes(ext)); vroot._dl.hidden = !meta.allow_download;
+  vroot._run.hidden = true; vroot._dl.hidden = !meta.allow_download;
   stage.replaceChildren(h('div', { class: 'pzs-msg', text: 'Loading…' }));
   try {
     if (f.v && (IMG.includes(ext) || it.file_type === 'image')) {
       const img = h('img', { class: 'pzs-img', alt: it.name, src: it.preview_url || '' }); stage.replaceChildren(img);
       img.addEventListener('click', () => img.classList.toggle('zoom'));
+      const key = new Request(location.origin + '/__pzs/' + token + '/' + it.id), cache = window.caches ? await caches.open('pzs-img').catch(() => null) : null;
+      const hit = cache ? await cache.match(key) : null;
+      if (hit) { img.src = URL.createObjectURL(await hit.blob()); return; }                      // seen before: instant
       const r = await callOpen({ action: 'view', file_id: it.id }); if (my !== vseq) return;
-      const full = new Image(); full.onload = () => { if (my === vseq) img.src = r.url; }; full.src = r.url;
+      const res = await fetch(r.url); if (!res.ok) throw new Error('Could not load the photo.');
+      if (cache) { cache.put(key, res.clone()).then(async () => { const ks = await cache.keys(); if (ks.length > 80) await cache.delete(ks[0]); }).catch(() => {}); }
+      const u = URL.createObjectURL(await res.blob()); if (my === vseq) img.src = u;
     } else if (f.v && (VID.includes(ext) || AUD.includes(ext))) {
       const r = await callOpen({ action: 'view', file_id: it.id }); if (my !== vseq) return;
       stage.replaceChildren(h(VID.includes(ext) ? 'video' : 'audio', { class: 'pzs-media', controls: '', autoplay: '', playsinline: '', src: r.url }));
@@ -151,7 +166,17 @@ async function paint() {
       stage.replaceChildren(h('iframe', { class: 'pzs-pdf', src: r.url, title: it.name }));
     } else if (f.t) {
       const code = await textOf(it.id); if (my !== vseq) return;
-      stage.replaceChildren(h('pre', { class: 'pzs-code' }, code.length > 400000 ? code.slice(0, 400000) + '\n… (shortened — download the file to see all of it)' : code));
+      const codeEl = h('pre', { class: 'pzs-code' }, code.length > 400000 ? code.slice(0, 400000) + '\n… (shortened — download the file to see all of it)' : code);
+      if (!RUN_EXT.includes(ext)) stage.replaceChildren(codeEl);
+      else {                                                                                     // pages, SVG and scripts show live — no Run button
+        const html = await runDoc(it, code); if (my !== vseq) return;
+        const frame = h('iframe', { class: 'pzs-live', sandbox: 'allow-scripts allow-forms allow-modals allow-popups', title: 'Preview', src: (PZC.config.apiBase || '/cloud/api/').replace(/api\/$/, '') + 'run.php' });
+        const onMsg = (e) => { if (!frame.isConnected) return window.removeEventListener('message', onMsg); if (e.source === frame.contentWindow && e.data && e.data.pzcRunReady) frame.contentWindow.postMessage({ html }, '*'); };
+        window.addEventListener('message', onMsg);
+        const bP = h('button', { type: 'button', class: 'on', text: 'Preview' }), bC = h('button', { type: 'button', text: 'Code' });
+        bP.onclick = () => { frame.hidden = false; codeEl.hidden = true; bP.className = 'on'; bC.className = ''; }; bC.onclick = () => { frame.hidden = true; codeEl.hidden = false; bC.className = 'on'; bP.className = ''; };
+        codeEl.hidden = true; stage.replaceChildren(h('div', { class: 'pzs-toggle' }, bP, bC), frame, codeEl);
+      }
     } else stage.replaceChildren(h('div', { class: 'pzs-msg', text: 'No in-page view for this file.' }));
   } catch (e) { if (my === vseq) stage.replaceChildren(h('div', { class: 'pzs-msg', text: e.message })); }
 }
