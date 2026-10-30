@@ -54,5 +54,21 @@ async function open(o) {
     } }] });
   redraw();
 }
-window.PZCEditor = { open };
+/** Text watermark on a photo; position: br | bl | tr | tl | center | tile. maxSide shrinks big photos (0 = keep size). Returns a JPEG blob. */
+async function watermark(blob, o) {
+  const bmp = await createImageBitmap(blob), sc = o.maxSide ? Math.min(1, o.maxSide / Math.max(bmp.width, bmp.height)) : 1;
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  const x = c.getContext('2d'); x.drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+  const fs = Math.max(14, Math.round(Math.min(c.width, c.height) * (o.size / 100)));
+  x.font = '600 ' + fs + 'px system-ui, -apple-system, Segoe UI, sans-serif'; x.textBaseline = 'middle'; x.globalAlpha = o.opacity; x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = fs / 6;
+  const tw = x.measureText(o.text).width, pad = fs * 0.9;
+  if (o.position === 'tile') {
+    x.save(); x.translate(c.width / 2, c.height / 2); x.rotate(-Math.PI / 6);
+    const sx = tw + fs * 3, sy = fs * 4.2; let row = 0;
+    for (let yy = -c.height; yy < c.height; yy += sy, row++) for (let xx = -c.width; xx < c.width; xx += sx) x.fillText(o.text, xx + (row % 2 ? sx / 2 : 0), yy);
+    x.restore();
+  } else { const p = { br: [c.width - tw - pad, c.height - pad], bl: [pad, c.height - pad], tr: [c.width - tw - pad, pad], tl: [pad, pad], center: [(c.width - tw) / 2, c.height / 2] }[o.position] || [pad, pad]; x.fillText(o.text, p[0], p[1]); }
+  return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.9));
+}
+window.PZCEditor = { open, watermark };
 })();
