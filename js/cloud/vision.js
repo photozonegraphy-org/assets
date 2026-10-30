@@ -14,7 +14,7 @@
 const PZC = window.PZC, C = PZC.config;
 const BASE = String(C.visionBase || '/js/cloud/vendor').replace(/\/$/, '');
 const ANIMALS = ['bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
-const DATA_V = 2, ORDER = ['centernet', 'nanodet', 'faceapi'];
+const DATA_V = 3, ORDER = ['centernet', 'nanodet', 'faceapi'];
 const LABELS = { centernet: 'Human + CenterNet (faces & animals)', nanodet: 'Human + NanoDet (animals)', faceapi: 'face-api (faces)' };
 
 /* ---------- device-only storage ---------- */
@@ -85,13 +85,14 @@ async function analyze(src, models) {
     catch (e) { console.warn('[PZC vision] ' + name + ' failed on a photo', e); if ((fails[name] = (fails[name] || 0) + 1) >= 2) { status[name] = 'failed: ' + e.message; delete live[name]; } }
   }
   if (!used.length) throw new Error('No face or animal model could run. Check that the vendor folder is uploaded to your CDN.');
+  const sure = (arr) => arr.filter((f) => f.s >= 0.6 && f.b[2] >= 0.035);        // ignore tiny, doubtful faces
   let faces = [], m = 'human';
   if (runs.centernet) { faces = runs.centernet.faces; if (runs.faceapi) faces = faces.filter((f) => f.s >= 0.75 || runs.faceapi.faces.some((g) => iou(f.b, g.b) >= 0.3)); }
   else if (runs.faceapi) { faces = runs.faceapi.faces; m = 'faceapi'; }
   const petRuns = ['centernet', 'nanodet'].filter((n) => runs[n]), agg = {};
   petRuns.forEach((n) => { const seen = {}; runs[n].pets.forEach((p) => { const a = agg[p.l] = agg[p.l] || { max: 0, votes: 0 }; a.max = Math.max(a.max, p.s); if (!seen[p.l]) { seen[p.l] = 1; a.votes++; } }); });
   const pets = Object.entries(agg).filter(([, a]) => (petRuns.length >= 2 ? a.votes >= 2 || a.max >= 0.75 : a.max >= 0.55)).map(([l, a]) => ({ l, s: a.max, n: a.votes }));
-  return { faces, pets, m, used };
+  return { faces: sure(faces), pets, m, used };
 }
 
 /* ---------- same-person test ---------- */
@@ -105,7 +106,13 @@ const THRESH = { strict: 0.7, balanced: 0.6, loose: 0.5 };
 const state = { running: false, stop: false, done: 0, total: 0, error: '' };
 let peopleCache = null;
 const api = (body) => PZC.api('vision.php', { body });
-async function previewBitmap(url) { const r = await fetch(url); if (!r.ok) throw new Error('preview'); return createImageBitmap(await r.blob()); }
+async function previewBitmap(url, maxSide) {                 // decoded and, if huge, shrunk to maxSide so big photos stay fast
+  const r = await fetch(url); if (!r.ok) throw new Error('image'); const bmp = await createImageBitmap(await r.blob());
+  const sc = maxSide ? Math.min(1, maxSide / Math.max(bmp.width, bmp.height)) : 1; if (sc >= 1) return bmp;
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
+  return createImageBitmap(c);
+}
+const canFull = (f) => /\.(jpe?g|png|webp)$/i.test(f.name || '') && (f.size_bytes || 0) <= 25 * 1048576;
 
 async function scanLibrary(opts) {
   const o = opts || {}, models = Object.assign({ centernet: true, nanodet: true, faceapi: true }, o.models || {});
@@ -125,14 +132,17 @@ async function scanLibrary(opts) {
       if (state.stop) break;
       const r = await PZC.api('browse.php', { method: 'GET', query: { scope: 'all', type: 'media', sort: 'added', dir: 'desc', limit: 60, cursor } });
       if (!cursor) state.total = r.total || 0;
+      const todo = new Set(), urls = {};
+      for (const f of r.files) { if (!f.preview_url) continue; const rec = await idb.get('scans', f.id); if (!(rec && rec.v === DATA_V && want.every((n) => (rec.eng || []).includes(n)))) todo.add(f.id); }
+      const ids = r.files.filter((f) => todo.has(f.id) && canFull(f)).map((f) => f.id);
+      for (let i = 0; i < ids.length; i += 50) { try { (await PZC.api('download.php', { body: { file_ids: ids.slice(i, i + 50), mode: 'download' } })).items.forEach((x) => { urls[x.id] = x.url; }); } catch (_) {} }
       for (const f of r.files) {
         if (state.stop) break;
         state.done++; if (o.onProgress) o.onProgress(state.done, state.total);
-        if (!f.preview_url) continue;
-        const rec = await idb.get('scans', f.id);
-        if (rec && rec.v === DATA_V && want.every((n) => (rec.eng || []).includes(n))) continue;
+        if (!todo.has(f.id)) continue;
         try {
-          const bmp = await previewBitmap(f.preview_url), res = await analyze(bmp, models); if (bmp.close) bmp.close();
+          let bmp; try { bmp = urls[f.id] ? await previewBitmap(urls[f.id], 1600) : await previewBitmap(f.preview_url); } catch (_) { bmp = await previewBitmap(f.preview_url); }
+          const res = await analyze(bmp, models); if (bmp.close) bmp.close();
           await idb.put('scans', { id: f.id, v: DATA_V, m: res.m, t: Date.now(), eng: res.used, faces: res.faces, pets: res.pets });
           pend.push({ id: f.id, f: res.faces.length, p: res.pets.map((p) => p.l) });
           res.pets.forEach((p) => { (petTags[p.l] = petTags[p.l] || []).push(f.id); });
@@ -152,25 +162,51 @@ async function scanLibrary(opts) {
 /* ---------- grouping ---------- */
 async function getNames() { const r = await idb.get('meta', 'names'); return (r && r.map) || {}; }
 async function setName(key, name) { const map = await getNames(); if (name) map[key] = name; else delete map[key]; await idb.put('meta', { k: 'names', map }); peopleCache = null; }
+const getFixes = async () => Object.assign({ merge: {}, move: {}, drop: {}, notsame: [] }, ((await idb.get('meta', 'fixes')) || {}).v || {});
+const saveFixes = async (v) => { await idb.put('meta', { k: 'fixes', v }); peopleCache = null; };
 async function buildPeople(strictness) {
   const key = strictness || 'balanced';
   if (peopleCache && peopleCache.key === key) return peopleCache.data;
-  const scans = (await idb.all('scans')).sort((a, b) => a.id - b.id), names = await getNames(), m = await matcher(), clusters = [];
+  const scans = (await idb.all('scans')).sort((a, b) => a.id - b.id), names = await getNames(), m = await matcher(), fx = await getFixes(), clusters = [];
   for (const sc of scans) {
     const sim = simFn(sc.m, m), thr = THRESH[key] - (sc.m === 'faceapi' ? 0.1 : 0);
     (sc.faces || []).forEach((f, i) => {
-      if (!f.e || f.s < 0.5) return;
+      if (!f.e || f.s < 0.6) return;
       let best = null, bs = -1;
       for (const c of clusters) { if (c.m !== sc.m) continue; const s = sim(f.e, c.c); if (s > bs) { bs = s; best = c; } }
       const mem = { fid: sc.id, i, b: f.b };
       if (best && bs >= thr) { best.members.push(mem); const n = best.members.length; for (let k = 0; k < best.c.length; k++) best.c[k] += (f.e[k] - best.c[k]) / n; }
-      else clusters.push({ m: sc.m, c: Float32Array.from(f.e), members: [mem] });
+      else clusters.push({ m: sc.m, c: Float32Array.from(f.e), members: [mem], key: sc.id + ':' + i });
     });
   }
-  const people = clusters.map((c) => { const rep = c.members.reduce((a, b) => (b.b[2] * b.b[3] > a.b[2] * a.b[3] ? b : a)), anchor = c.members[0].fid + ':' + c.members[0].i; return { key: anchor, name: names[anchor] || '', photos: [...new Set(c.members.map((x) => x.fid))], rep }; })
-    .filter((p) => p.photos.length >= 2).sort((a, b) => b.photos.length - a.photos.length);
+  const root = (k) => { let n = 0; while (fx.merge[k] && n++ < 25) k = fx.merge[k]; return k; };
+  const byRoot = new Map();
+  for (const c of clusters) {                                                      // apply "these are the same person"
+    const r = root(c.key), t = byRoot.get(r);
+    if (t && t.m === c.m) { const n1 = t.members.length, n2 = c.members.length; for (let k = 0; k < t.c.length; k++) t.c[k] = (t.c[k] * n1 + c.c[k] * n2) / (n1 + n2); t.members.push(...c.members); }
+    else byRoot.set(r + (t ? '~' + c.m : ''), t ? Object.assign(c, { key: r }) : Object.assign(c, { key: r }));
+  }
+  const list = [...byRoot.values()], moved = [];
+  for (const c of list) c.members = c.members.filter((x) => { const mk = x.fid + '|' + c.key; if (fx.drop[mk]) return false; if (fx.move[mk]) { moved.push({ x, to: root(fx.move[mk]) }); return false; } return true; });
+  for (const mv of moved) { const t = list.find((c) => c.key === mv.to); if (t) t.members.push(mv.x); }
+  const people = list.map((c) => { const rep = c.members.length ? c.members.reduce((a, b) => (b.b[2] * b.b[3] > a.b[2] * a.b[3] ? b : a)) : null; return { key: c.key, name: names[c.key] || '', photos: [...new Set(c.members.map((x) => x.fid))], rep, c: c.c, m: c.m }; })
+    .filter((p) => p.rep && p.photos.length >= 2).sort((a, b) => b.photos.length - a.photos.length);
   const data = { people, scanned: scans.length }; peopleCache = { key, data }; return data;
 }
+const mergePeople = async (from, to) => { const fx = await getFixes(); if (from !== to) fx.merge[from] = to; await saveFixes(fx); };
+const moveFiles = async (fids, from, to) => { const fx = await getFixes(); fids.forEach((id) => { fx.move[id + '|' + from] = to; }); await saveFixes(fx); };
+const dropFiles = async (fids, from) => { const fx = await getFixes(); fids.forEach((id) => { fx.drop[id + '|' + from] = 1; }); await saveFixes(fx); };
+/** Pairs that are close but not close enough to merge on their own: ask the person. */
+async function suggestMerges(strictness, limit) {
+  const d = await buildPeople(strictness), mt = await matcher(), fx = await getFixes(), thr = THRESH[strictness || 'balanced'], out = [];
+  for (let i = 0; i < d.people.length; i++) for (let j = i + 1; j < d.people.length; j++) {
+    const a = d.people[i], b = d.people[j]; if (a.m !== b.m) continue;
+    const sc = simFn(a.m, mt)(a.c, b.c);
+    if (sc < thr && sc >= thr - 0.14 && !fx.notsame.includes(a.key + '|' + b.key) && !fx.notsame.includes(b.key + '|' + a.key)) out.push({ a, b, s: sc });
+  }
+  return out.sort((x, y) => y.s - x.s).slice(0, limit || 3);
+}
+async function answerSame(a, b, same) { const fx = await getFixes(); if (same) fx.merge[a.key] = b.key; else fx.notsame.push(a.key + '|' + b.key); await saveFixes(fx); }
 async function syncPeople(strictness) {
   const d = await buildPeople(strictness);
   await api({ action: 'people', people: d.people.slice(0, 300).map((p) => ({ key: p.key, name: p.name, rep: { fid: p.rep.fid, b: p.rep.b }, photos: p.photos.slice(0, 2000) })) });
@@ -185,5 +221,5 @@ async function crop(url, box) {
 async function clearAll() { await idb.clear('scans'); await idb.clear('meta'); peopleCache = null; try { await api({ action: 'clear' }); } catch (_) {} }
 async function info() { let n = 0; try { n = await idb.count('scans'); } catch (_) {} return { scanned: n, status: Object.assign({}, status), running: state.running, error: state.error }; }
 
-window.PZCVision = { scanLibrary, buildPeople, syncPeople, summary, crop, setName, clearAll, info, stop: () => { state.stop = true; }, state, LABELS, ORDER, supported: () => !!(window.indexedDB && window.createImageBitmap) };
+window.PZCVision = { mergePeople, moveFiles, dropFiles, suggestMerges, answerSame, scanLibrary, buildPeople, syncPeople, summary, crop, setName, clearAll, info, stop: () => { state.stop = true; }, state, LABELS, ORDER, supported: () => !!(window.indexedDB && window.createImageBitmap) };
 })();
