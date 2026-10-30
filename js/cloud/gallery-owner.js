@@ -110,7 +110,7 @@ async function arrangeDialog(g) {
   };
   draw();
   PZC.modal({ title: 'Arrange photos', wide: true, body: h('div', null, h('p', { class: 'pzc-hint', text: 'Drag photos, or use the arrows. The first photo is the cover.' }), grid),
-    actions: [{ label: 'Cancel' }, { label: 'Save order', primary: true, onClick: async () => { await PZC.api('gallery-order.php', { body: { gallery_id: g.id, ids: order.map((x) => x.id) } }); PZC.toast('Order saved', 'ok'); } }] });
+    actions: [{ label: 'Cancel' }, { label: 'Save order', primary: true, onClick: async () => { await PZC.api('gallery-order.php', { body: { gallery_id: g.id, ids: order.map((x) => x.id) } }); PZC.toast('Order saved', 'ok'); reload(); } }] });
 }
 
 async function reviewDialog(g) {
