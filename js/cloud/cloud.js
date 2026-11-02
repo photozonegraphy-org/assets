@@ -12,14 +12,14 @@ const el = { content: $('pzcContent'), head: $('pzcHead'), sel: $('pzcSelBar'), 
 /* =========================================================== state */
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('pzc_prefs') || '{}') || {}; } catch (_) {}
-const prefs = Object.assign({ density: 'm', group: true, sort: 'taken', dir: 'desc', types: { photos: 'media' } }, saved);
+const prefs = Object.assign({ density: 'm', group: true, sort: 'added', dir: 'desc', types: { photos: 'media' } }, saved);
 const savePrefs = () => { try { localStorage.setItem('pzc_prefs', JSON.stringify(prefs)); } catch (_) {} };
 prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true, theme: 'auto', accent: 'blue', round: 'soft', fit: 'cover', gap: 'normal', motion: 'full', showNames: false, confirmTrash: true, codeColors: true, vision: false, visionStrict: 'balanced', visionTag: true, review: 'daily' }, prefs.settings || {});
 const settings = () => prefs.settings;
 const S = { view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
   loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {}, only: null, onlyNext: null };
-const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets' };
-const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates', 'people'];
+const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets', archive: 'Archive', codespace: 'Codespace' };
+const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates', 'people', 'codespace'];
 const TYPE_CHIPS = [['', 'Everything'], ['media', 'Photos & videos'], ['image', 'Images'], ['raw', 'RAW'], ['video', 'Videos'], ['document', 'Documents'], ['code', 'Code'], ['archive', 'Archives'], ['audio', 'Audio']];
 const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : '');
 const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (e && /Cloud is locked/.test(e.message || '')) return location.reload(); if (!(e && e.aborted)) PZC.toast(e.message || 'Something went wrong.', 'err'); } };
@@ -28,11 +28,12 @@ const uploadFolder = () => (S.view === 'folders' ? S.folderId : null);
 
 /* =========================================================== routing */
 function parseHash() {
-  const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates|people)(?:\/(\d+))?/.exec(location.hash || '');
+  const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates|people|archive|codespace)(?:\/(\d+))?/.exec(location.hash || '');
   return { view: m ? m[1] : 'photos', folderId: m && m[2] ? +m[2] : null };
 }
 function route() {
   const r = parseHash();
+  if (r.view === 'archive') { S.onlyNext = { archived: 1, title: 'Archive' }; r.view = 'photos'; history.replaceState(null, '', '#/photos'); }
   S.view = r.view; S.folderId = r.view === 'folders' ? r.folderId : null; S.to = ''; S.only = r.view === 'photos' ? S.onlyNext : null; S.onlyNext = null;
   document.querySelectorAll('#pzcSide [data-view], .pzc-tabbar [data-view]').forEach((a) => a.classList.toggle('active', a.dataset.view === S.view));
   const more = document.querySelector('.pzc-tabbar [data-more]'); if (more) more.classList.toggle('active', ['shares', 'trash', 'settings'].includes(S.view));
@@ -53,7 +54,7 @@ function reload() {
   el.content.replaceChildren(); el.mem.replaceChildren(); updateSelUI();
   el.content.className = 'd-' + prefs.density + (settings().showNames ? ' names-on' : '');
   renderHead();
-  if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates, people: renderPeople })[S.view](); }
+  if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates, people: renderPeople, codespace: renderCodespace })[S.view](); }
   el.sentinel.hidden = false;
   el.content.append(skeleton());
   loadMore(true);
@@ -436,6 +437,7 @@ function tileMenu(id, anchor) {
     { label: 'Details & edit', icon: 'info', onClick: () => openLightbox(S.files, S.pos.get(id), true) }, '-',
     { label: f.is_favorite ? 'Remove favorite' : 'Add to favorites', icon: 'star', onClick: () => doFavorite(ids, !f.is_favorite) },
     { label: 'Move to…', icon: 'move', onClick: () => doMove(ids) }, { label: 'Copy to…', icon: 'copy', onClick: () => doCopy(ids) }, { label: 'Add tags…', icon: 'tag', onClick: () => doTags(ids) }, '-',
+    ...(ids.length === 1 ? [{ label: 'Compress / convert…', icon: 'sliders', onClick: () => PZCTransform.open(S.byId.get(ids[0]), { getUrl: async (f) => { const x = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); }, upload: (files) => startUploads(files) }) }] : []),
     { label: S.only && S.only.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => doArchive(ids, !(S.only && S.only.archived)) },
     { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => doTrash(ids) }]);
 }
@@ -447,7 +449,8 @@ async function bulk(action, ids, extra) {
   for (const part of chunks(ids, action === 'copy' ? 20 : 200)) { last = await PZC.api('bulk.php', { body: Object.assign({ action, file_ids: part }, extra) }); affected += last.affected || 0; }
   return Object.assign({}, last, { affected });
 }
-function removeFromView(ids) {
+function removeFromView(ids) { flip(() => _removeFromView(ids)); }
+function _removeFromView(ids) {
   const set = new Set(ids);
   ids.forEach((id) => { const t = S.tiles.get(id); if (t) t.remove(); S.tiles.delete(id); S.sel.delete(id); S.byId.delete(id); });
   S.files = S.files.filter((f) => !set.has(f.id)); S.pos = new Map(S.files.map((f, i) => [f.id, i])); S.anchor = -1;
@@ -494,7 +497,7 @@ const doTrash = act(async (ids) => {
 const doRestore = act(async (ids) => { await bulk('restore', ids); removeFromView(ids); refreshQuota(); PZC.toast('Restored ' + plural(ids.length, 'item'), 'ok'); });
 const doDelete = act(async (ids) => {
   if (!(await PZC.confirm('Delete ' + plural(ids.length, 'item') + ' forever? This cannot be undone.', { title: 'Delete forever?', ok: 'Delete forever', danger: true }))) return;
-  await bulk('delete_permanently', ids); removeFromView(ids); refreshQuota(); PZC.toast('Deleted', 'ok');
+  await snapAway(ids); await bulk('delete_permanently', ids); removeFromView(ids); refreshQuota(); PZC.toast('Deleted', 'ok');
 });
 const emptyTrash = act(async () => {
   if (!(await PZC.confirm('Everything in the trash will be deleted forever.', { title: 'Empty trash?', ok: 'Empty trash', danger: true }))) return;
@@ -671,6 +674,7 @@ async function buildRunDoc(ext, name, code, fileId) {
       + '<\/script><script>' + code.replace(/<\/script/gi, '<\\/script') + '<\/script>';
   }
   const doc = new DOMParser().parseFromString(code, 'text/html');
+  if (window.PZCCode && window.PZCCode.base !== null) { await window.PZCCode.inline(doc); return '<!doctype html>' + doc.documentElement.outerHTML; }
   const local = (u) => u && !/^([a-z]+:)?\/\//i.test(u) && !u.startsWith('/') && !u.startsWith('data:') && !u.includes('/');
   const links = [...doc.querySelectorAll('link[rel~="stylesheet"][href]')].filter((n) => local(n.getAttribute('href')));
   const scripts = [...doc.querySelectorAll('script[src]')].filter((n) => local(n.getAttribute('src')));
@@ -695,6 +699,7 @@ function showRun(title, html) {
 }
 
 async function openNotepad(file) {
+  window.PZCCode.base = file && file._codeBase !== undefined ? file._codeBase : null;
   let text = '';
   if (file) {
     const r = await PZC.api('download.php', { body: { file_id: file.id, mode: 'text' } });
@@ -786,7 +791,7 @@ async function openNotepad(file) {
   PZC.modal({ title: file ? 'Edit file' : 'New text file', wide: true,
     body: h('div', { class: 'pzc-np' }, h('div', { class: 'pzc-np-bar' }, nameIn, status, liveBtn, colorBtn), h('div', { class: 'pzc-np-split' }, box, pane), h('p', { class: 'pzc-hint', text: 'Ctrl+S saves' })),
     canClose: async () => !dirty() || PZC.confirm('You have unsaved changes. Close without saving?', { title: 'Discard changes?', ok: 'Discard', danger: true }),
-    onClose: () => { window.removeEventListener('message', msgH); if (listChanged && ['photos', 'folders'].includes(S.view)) reload(); }, actions: acts });
+    onClose: () => { window.removeEventListener('message', msgH); if (listChanged && ['photos', 'folders', 'codespace'].includes(S.view)) { if (S.view === 'codespace') renderCodespace(); else reload(); } }, actions: acts });
   syncLive(); nameIn.addEventListener('input', syncLive);
   upd(); setTimeout(() => (file ? ta : nameIn).focus(), 60);
 }
@@ -1276,6 +1281,97 @@ function snapAway(ids) {
   });
 }
 
+/* =========================================================== PhotoZone Codespace (htdocs): files that link to each other, live preview */
+const CS_TEMPLATES = {
+  html: ['index.html', '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>My page</title>\n  <!-- A path starting with / begins at your htdocs folder -->\n  <link rel="stylesheet" href="/css/style.css">\n</head>\n<body>\n  <h1>Hello from Codespace</h1>\n  <p>Edit this file and watch the preview change.</p>\n  <script src="/js/app.js"></script>\n</body>\n</html>\n'],
+  css: ['style.css', 'body {\n  font-family: system-ui, sans-serif;\n  margin: 40px auto;\n  max-width: 640px;\n  line-height: 1.6;\n}\n\nh1 { color: #2855a0; }\n'],
+  js: ['app.js', "// Runs on the page that links to this file.\nconsole.log('app.js is running');\ndocument.querySelector('h1')?.addEventListener('click', () => alert('Hello!'));\n"],
+  md: ['notes.md', '# Notes\n\nWrite here.\n'], blank: ['untitled.txt', '']
+};
+window.PZCCode = {
+  base: null,                                   // folder (inside htdocs) of the file being edited; null = ordinary Cloud file
+  norm(u) {                                     // "/css/a.css" -> "css/a.css" · "../js/a.js" from "pages" -> "js/a.js" · web addresses stay as they are
+    const p = String(u || '').split(/[?#]/)[0]; if (!p || /^([a-z][a-z0-9+.-]*:)?\/\//i.test(p) || /^(data|blob|mailto|tel|javascript):/i.test(p) || p.startsWith('#')) return null;
+    const parts = (p.startsWith('/') ? p.replace(/^\/(htdocs\/)?/, '') : ((this.base ? this.base + '/' : '') + p)).split('/'), out = [];
+    for (const s of parts) { if (!s || s === '.') continue; if (s === '..') out.pop(); else out.push(s); }
+    return out.join('/');
+  },
+  async inline(doc) {                           // swaps local references for the real files from htdocs
+    const want = [];
+    const grab = (sel, attr, kind) => [...doc.querySelectorAll(sel)].forEach((n) => { const p = this.norm(n.getAttribute(attr)); if (p) want.push({ n, p, kind, attr }); });
+    grab('link[rel~="stylesheet"][href]', 'href', 'css'); grab('script[src]', 'src', 'js'); grab('img[src], source[src], video[src], audio[src]', 'src', 'media'); grab('link[rel~="icon"][href]', 'href', 'media');
+    if (!want.length) return;
+    const paths = [...new Set(want.map((w) => w.p))].slice(0, 40), missing = [], texts = {};
+    const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'resolve', paths: paths.join('|') } });
+    await Promise.all(paths.map(async (p) => { const it = r.items[p]; if (!it) { missing.push('/' + p); return; } if (/\.(css|js|mjs)$/i.test(p) && it.size < 2e6) { try { texts[p] = await (await fetch(it.url)).text(); } catch (_) {} } }));
+    for (const w of want) {
+      const it = r.items[w.p]; if (!it) continue;
+      if (w.kind === 'css' && texts[w.p] !== undefined) { const s = doc.createElement('style'); s.textContent = texts[w.p]; w.n.replaceWith(s); }
+      else if (w.kind === 'js' && texts[w.p] !== undefined) { const s = doc.createElement('script'); s.textContent = texts[w.p].replace(/<\/script/gi, '<\\/script'); w.n.replaceWith(s); }
+      else if (w.kind === 'media') w.n.setAttribute(w.attr, it.url);
+    }
+    if (missing.length && doc.body) { const d = doc.createElement('div'); d.setAttribute('style', 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;padding:8px 12px;border-radius:8px;background:#fff4f2;color:#9b1c1c;font:12px system-ui;box-shadow:0 2px 10px #0003'); d.textContent = 'Not found in your htdocs folder: ' + missing.join(', '); doc.body.append(d); }
+  }
+};
+const csCrumb = () => (S.csPath ? S.csPath.split('/') : []);
+const renderCodespace = act(async () => {
+  const tok = S.token, path = S.csPath || '';
+  const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'list', path } });
+  if (tok !== S.token) return;
+  const guide = h('details', { class: 'pzc-cs-guide' }, h('summary', { text: 'How Codespace works' }),
+    h('div', null, h('p', { text: 'Everything lives in a folder called htdocs. Files in it can link to each other, and the preview shows your page live as you type.' }),
+      h('p', null, 'Link a file with a path from the htdocs folder: ', h('code', { text: '/css/style.css' }), ' or ', h('code', { text: '/js/app.js' }), '. Or use a path from the current file: ', h('code', { text: 'style.css' }), ' or ', h('code', { text: '../js/app.js' }), '.'),
+      h('p', null, 'Full web addresses also work: ', h('code', { text: 'https://cdn.photozonegraphy.com/js/analytics.js' }), '. Files stay private to you unless you share them.')));
+  if (!r.exists) {
+    return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'PhotoZone Codespace' }), h('p', { text: 'Write HTML, CSS and JavaScript, keep them together, and preview them live.' }), guide,
+      h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Create my htdocs', onclick: act(async () => {
+        const ids = await PZC.api('codespace.php', { body: { action: 'init' } });
+        for (const [dir, key] of [[ids.root, 'html'], [ids.css, 'css'], [ids.js, 'js']]) await PZC.api('save-text.php', { body: { name: CS_TEMPLATES[key][0], content: CS_TEMPLATES[key][1], folder_id: dir } });
+        renderCodespace();
+      }) })));
+  }
+  const go = (p) => { S.csPath = p; renderCodespace(); };
+  const crumbs = h('div', { class: 'pzc-cs-crumbs' }, h('button', { type: 'button', text: 'htdocs', onclick: () => go('') }), ...csCrumb().map((seg, i, a) => [h('span', { text: '/' }), h('button', { type: 'button', text: seg, onclick: () => go(a.slice(0, i + 1).join('/')) })]).flat());
+  const newFile = () => {
+    const kind = h('select', { class: 'pzc-select', style: 'width:100%' }, [['html', 'HTML page'], ['css', 'CSS stylesheet'], ['js', 'JavaScript'], ['md', 'Markdown'], ['blank', 'Empty file']].map(([v, t]) => h('option', { value: v, text: t }))), name = h('input', { class: 'pzc-input', maxlength: '100', value: CS_TEMPLATES.html[0] });
+    kind.addEventListener('change', () => { name.value = CS_TEMPLATES[kind.value][0]; });
+    PZC.modal({ title: 'New file in ' + (path || 'htdocs'), body: h('div', null, h('label', { class: 'pzc-label', text: 'Type' }), kind, h('label', { class: 'pzc-label', text: 'Name' }), name),
+      actions: [{ label: 'Cancel' }, { label: 'Create', primary: true, onClick: async () => { await PZC.api('save-text.php', { body: { name: name.value.trim(), content: CS_TEMPLATES[kind.value][1], folder_id: r.folder_id } }); renderCodespace(); } }] });
+  };
+  const newFolder = async () => { const n = await PZC.prompt('New folder', '', { label: 'Folder name', ok: 'Create' }); if (!n) return; await PZC.api('folders.php', { body: { action: 'create', name: n, parent_id: r.folder_id } }); renderCodespace(); };
+  const row = (ic, label, sub, fn) => h('button', { type: 'button', class: 'pzc-cs-row', onclick: fn }, PZC.icon(ic, 18), h('span', { text: label }), h('small', { text: sub }));
+  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: 'Codespace' }), crumbs), h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn', text: 'New folder', onclick: act(newFolder) }), h('button', { class: 'pzc-btn pzc-btn-primary', text: 'New file', onclick: newFile }))),
+    guide, h('div', { class: 'pzc-cs-list' },
+      ...(path ? [row('folder', '..', 'up one level', () => go(csCrumb().slice(0, -1).join('/')))] : []),
+      ...r.folders.map((f) => row('folder', f.name, 'folder', () => go((path ? path + '/' : '') + f.name))),
+      ...r.files.map((f) => row('file', f.name, PZC.fmtBytes(f.size_bytes), () => openNotepad({ id: f.id, name: f.name, size_bytes: f.size_bytes, _codeBase: path }))),
+      !r.folders.length && !r.files.length ? h('p', { class: 'pzc-hint', text: 'This folder is empty. Create a file to start.' }) : null));
+});
+
+/* =========================================================== motion: files glide into place, uploads fly into the grid */
+function flip(change) {
+  if (settings().motion === 'reduced') return change();
+  const vh = innerHeight, tiles = [...document.querySelectorAll('.pzc-tile')].filter((t) => { const r = t.getBoundingClientRect(); return r.bottom > -200 && r.top < vh + 200; }).slice(0, 500);
+  const first = tiles.map((t) => [t, t.getBoundingClientRect()]);
+  change();
+  requestAnimationFrame(() => {
+    for (const [t, a] of first) {
+      if (!t.isConnected) continue; const b = t.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) t.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  });
+}
+let flying = 0;
+function flyThumb(from) {
+  if (settings().motion === 'reduced' || flying >= 8) return;
+  const img = from.querySelector('img'), a = from.getBoundingClientRect(); if (!img || !a.width || a.bottom < 0 || a.top > innerHeight) return;
+  const dest = (document.querySelector('.pzc-tile') || el.content).getBoundingClientRect(), c = document.createElement('img');
+  c.src = img.src; c.alt = ''; c.style.cssText = 'position:fixed;left:' + a.left + 'px;top:' + a.top + 'px;width:' + a.width + 'px;height:' + a.height + 'px;object-fit:cover;border-radius:10px;z-index:3000;pointer-events:none;box-shadow:0 10px 28px rgba(0,0,0,.28)';
+  document.body.append(c); flying++;
+  const dx = dest.left + 24 - a.left, dy = dest.top + 24 - a.top;
+  c.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - 50) + 'px) scale(1.12)', opacity: 1, offset: 0.45 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5)', opacity: 0 }], { duration: 620, easing: 'cubic-bezier(.3,.7,.2,1)' }).onfinish = () => { c.remove(); flying--; };
+}
+
 /* =========================================================== settings page */
 function renderSettings() {
   const st = settings(), q = S.quota || {};
@@ -1380,6 +1476,7 @@ function renderTray() {
     r.stateRow.classList.toggle('err', it.status === 'error');
     const t = it.size + (it.previewBlob ? it.previewBlob.size : 0);
     r.fill.style.width = (it.status === 'done' ? 100 : t ? Math.min(99, ((it.origLoaded + it.prevLoaded) / t) * 100) : 0) + '%';
+    if (it.status === 'done' && !it._flown && r.img) { it._flown = true; flyThumb(r.thumb); }
     r.fill.classList.toggle('done', it.status === 'done'); r.fill.classList.toggle('err', it.status === 'error');
     const showBtn = !['done', 'canceled'].includes(it.status) && !(it.status === 'error' && it.rejected);
     r.btn.hidden = !showBtn;
@@ -1485,8 +1582,9 @@ document.addEventListener('keydown', (e) => {
 
 const moreBtn = document.querySelector('.pzc-tabbar [data-more]');
 if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Shared links', icon: 'link', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
-  { label: 'Archive', icon: 'archive', onClick: () => showOnly({ archived: 1 }, 'Archive') }, { label: 'People & pets', icon: 'sparkle', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
+  { label: 'Archive', icon: 'archive', onClick: () => { location.hash = '#/archive'; } }, { label: 'Codespace', icon: 'file', onClick: () => { location.hash = '#/codespace'; } }, { label: 'People & pets', icon: 'sparkle', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
 PZC.hydrateIcons();
 applyAppearance();
+if (prefs.sortV !== 2) { prefs.sort = 'added'; prefs.dir = 'desc'; prefs.sortV = 2; savePrefs(); }
 lockGate().then(() => { refreshQuota(); route(); startIdleLock(); setTimeout(dailyReview, 3000); });
 })();
