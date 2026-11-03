@@ -477,7 +477,8 @@ async function loadQuota() {
   if (q.is_over_quota) el.grace.textContent = 'Your storage is over its limit. Newer files are hidden and uploads are paused' + (q.grace_days_remaining != null ? ' — free up space or add storage within ' + plural(q.grace_days_remaining, 'day') + ' to keep them.' : '.');
   return q;
 }
-const refreshQuota = PZC.debounce(act(loadQuota), 400);
+// the storage number is recounted from the files themselves first, so it can never drift
+const refreshQuota = PZC.debounce(act(async () => { try { await PZC.api('storage-recount.php', { body: {} }); } catch (_) {} return loadQuota(); }), 400);
 const showStorage = act(async () => {
   const q = await loadQuota(), types = Object.entries(q.by_type || {}).sort((a, b) => b[1].bytes - a[1].bytes), max = types.length ? types[0][1].bytes : 1;
   const rows = types.map(([k, v]) => h('div', { class: 'pzc-usage' }, h('span', { text: TYPE_LABELS[k] || k }), h('div', { class: 'pzc-bar' }, h('div', { class: 'pzc-bar-fill', style: 'width:' + Math.max(2, (v.bytes / max) * 100) + '%' })), h('small', { text: PZC.fmtBytes(v.bytes) + ' · ' + v.count })));
@@ -1191,6 +1192,14 @@ function securityCard(row, select) {
   auto.addEventListener('change', act(async () => { await PZC.api('pin.php', { body: { action: 'autolock', minutes: +auto.value } }); PZC.toast('Saved', 'ok'); }));
   return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Lock' }), row('PIN lock', null, h('div', null, status, box)), row('Lock when idle', null, auto));
 }
+function storageCard(row) {
+  return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Storage' }),
+    row('Recount my storage', 'Use this if the number in the sidebar looks wrong.', h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Recount', onclick: act(async () => {
+      const r = await PZC.api('storage-recount.php', { body: {} });
+      if (r.skipped) return PZC.toast('Please wait a minute and try again.');
+      await loadQuota(); PZC.toast(r.changed ? 'Fixed: ' + PZC.fmtBytes(r.before) + ' → ' + PZC.fmtBytes(r.used) : 'Your storage count is correct (' + PZC.fmtBytes(r.used) + ')', 'ok');
+    }) })));
+}
 function reviewCard(row, select) { return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Quick review' }), row('How often', 'A short check for duplicates and people.', select(settings(), 'review', [['always', 'Every time I open Cloud'], ['twice_daily', 'Twice a day'], ['daily', 'Once a day'], ['twice_weekly', 'Twice a week'], ['weekly', 'Once a week'], ['monthly', 'Once a month'], ['off', 'Never']])), row('Show it now', null, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Open quick review', onclick: act(() => dailyReview(true)) }))); }
 
 /* =========================================================== quick review (duplicates + people), at most once a day */
@@ -1393,6 +1402,7 @@ function renderSettings() {
       row('When a video ends', '', select(st, 'endAction', [['loop', 'Replay it'], ['stop', 'Stop'], ['next', 'Play the next one']])), row('Start videos muted', '', toggle(st, 'muted')),
       row('Default speed', '', select(st, 'rate', [[0.5, '0.5×'], [0.75, '0.75×'], [1, 'Normal'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×']]))),
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Privacy' }), row('Show camera details', 'Camera, lens, ISO, aperture and shutter in the viewer. Your location is never collected or stored.', toggle(st, 'showCamera'))),
+    storageCard(row),
     securityCard(row, select),
     reviewCard(row, select),
     visionCard(row, toggle, select),
