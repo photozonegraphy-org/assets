@@ -35,7 +35,7 @@
     uploadUrl: 'https://img.photozonegraphy.com/',
     updateAvatarUrl: '/update_avatar',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
-    imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
+    imageUrl: 'https://img.photozonegraphy.com/assets/bangladesh-map.webp',
 
     EXCLUDE: /^\/(auth|checkout|buy-package|membership|legal|admin|user\/settings)(\/|$)/i,
 
