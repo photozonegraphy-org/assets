@@ -25,6 +25,8 @@
     '.pzn-tx b{font-size:13.5px;font-weight:700;line-height:1.3}' +
     '.pzn-tx span{font-size:12.5px;line-height:1.45;color:#475467;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}' +
     '.pzn-tx small{font-size:11.5px;color:#98a1b1;margin-top:1px}' +
+    '.pzn-th{display:flex;gap:6px;margin:7px 0 3px}.pzn-th img{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eef1f6;border:1px solid #eef0f4;display:block}' +
+    '.pzn-th.one img{width:100%;max-width:280px;height:auto;aspect-ratio:16/9}.pzn-page .pzn-th img{width:92px;height:92px}.pzn-page .pzn-th.one img{width:100%;max-width:360px;height:auto}' +
     '.pzn-dot{width:8px;height:8px;border-radius:50%;background:#2855a0;flex:none;margin-top:7px}' +
     '.pzn-empty{padding:34px 16px;text-align:center;color:#667085;font-size:13.5px}.pzn-empty .pzn-ic{margin:0 auto 10px;width:46px;height:46px;border-radius:14px}' +
     '.pzn-acts{position:absolute;right:8px;top:8px;display:none;gap:4px}.pzn-row:hover .pzn-acts{display:flex}' +
@@ -93,12 +95,16 @@
     if (s < 86400 * 7) return Math.floor(s / 86400) + ' d ago';
     return new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: ts < Date.now() / 1000 - 86400 * 330 ? 'numeric' : undefined });
   }
+  function thumbsHtml(t) {
+    if (!t || !t.length) return '';
+    return '<span class="pzn-th' + (t.length === 1 ? ' one' : '') + '">' + t.map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.remove()">'; }).join('') + '</span>';
+  }
   function itemHtml(it, withActions) {
     var who = it.who && it.who[0], badge;
     if (who && who.a) badge = '<span class="pzn-av"><img src="' + esc(who.a) + '" alt="" loading="lazy" onerror="this.remove()"><i class="pzn-mini t-' + it.tone + '">' + icon(it.icon, 10) + '</i></span>';
     else badge = '<span class="pzn-ic t-' + it.tone + '">' + icon(it.icon, 18) + '</span>';
     var a = '<a class="pzn-item' + (it.read ? '' : ' is-new') + '" href="' + esc(it.link || '#') + '" data-ids="' + esc(it.id) + '"' + (it.link ? '' : ' data-nolink="1"') + '>' + badge +
-      '<span class="pzn-tx"><b>' + esc(it.title) + '</b><span>' + esc(it.message) + '</span><small>' + ago(it.ts) + '</small></span>' + (it.read ? '' : '<i class="pzn-dot"></i>') + '</a>';
+      '<span class="pzn-tx"><b>' + esc(it.title) + '</b><span>' + esc(it.message) + '</span>' + thumbsHtml(it.thumbs) + '<small>' + ago(it.ts) + '</small></span>' + (it.read ? '' : '<i class="pzn-dot"></i>') + '</a>';
     var acts = (withActions && it.id) ? '<div class="pzn-acts">' + (it.read ? '' : '<button type="button" data-act="read" title="Mark as read">' + icon('check', 14) + '</button>') + '<button type="button" data-act="del" title="Delete">' + icon('x-circle', 14) + '</button></div>' : '';
     return '<div class="pzn-row" data-ids="' + esc(it.id) + '">' + a + acts + '</div>';
   }
