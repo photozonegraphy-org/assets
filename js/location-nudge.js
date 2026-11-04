@@ -49,7 +49,7 @@
     privacyUrl: '/legal/privacy-policy',
     supportEmail: 'info@photozonegraphy.com',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
-    imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
+    imageUrl: 'https://img.photozonegraphy.com/assets/bangladesh-map.webp',
 
     EXCLUDE: /^\/(auth|checkout|buy-package|membership|legal|admin|user\/settings)(\/|$)/i,
 
