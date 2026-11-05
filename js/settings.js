@@ -1,602 +1,737 @@
-/* =========================================================================
-   PhotoZone Graphy — Settings Page Script
-   All logic here was moved from profile.js's edit-profile modal, plus the
-   theme picker and password form. IMPORTANT: this page lives at
-   /user/settings, a fixed path with no username segment (it always shows
-   the logged-in owner's own settings, read from session). It's one path
-   segment deep from webroot — same depth as profile.php — but every
-   fetch() call below still uses a root-relative absolute path
-   ("/update_profile") rather than a relative one ("update_profile"), to
-   stay correct regardless of exact routing/rewrite behavior, since the 5
-   backend endpoints (update_profile.php, update_social_privacy.php,
-   update_email_privacy.php, update_theme.php, change_password.php) live
-   at the webroot.
-   ========================================================================= */
+/* PhotoZone Graphy - Settings page script
+   Endpoints used (all root-relative, extension-free):
+   /update_profile /update_social_privacy /update_theme /update_avatar /update_badge_display
+   /update_profile_settings /update_certificate_order /get_archived_images /update_archive_status
+   /change_password /public_email /data_export /auth/passkey/{list,rename,delete}.php            */
+(function () {
+  'use strict';
 
-/* CFG is defined inline in settings.php:
-   window.CFG = { username, profileUid, avatarFolder, avatarSuffix,
-                   activeSection, profileUrl } */
+  var CFG = window.CFG || {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-let selectedSpecs = [];
-let isUploading = false;
-
-const TOAST_ICONS = { success: 'fa-circle-check', error: 'fa-circle-exclamation', info: 'fa-circle-info' };
-function toast(msg, type = 'info', dur = 3200) {
-  const c = document.getElementById('toast-container');
-  if (!c) return;
-  const d = document.createElement('div');
-  d.className = `toast ${type}`;
-  d.innerHTML = `<i class="fa-solid ${TOAST_ICONS[type] || TOAST_ICONS.info}"></i><span></span>`;
-  d.querySelector('span').textContent = msg;
-  c.appendChild(d);
-  setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity 0.3s'; setTimeout(() => d.remove(), 300); }, dur);
-}
-
-/* ---- Sidebar tab switching ------------------------------------------- */
-
-function switchSection(section, updateUrl = true) {
-  document.querySelectorAll('.settings-nav-item').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.section === section);
-  });
-  document.querySelectorAll('.settings-panel').forEach(panel => {
-    panel.classList.toggle('active', panel.dataset.panel === section);
-  });
-  if (updateUrl) {
-    const url = new URL(window.location.href);
-    url.searchParams.set('section', section);
-    window.history.replaceState({}, '', url);
-  }
-  if (section === 'tags') filterSpecTags('');
-  if (section === 'basic') updateBioCounter();
-  if (section === 'archive' && !window._pzgArchiveLoaded) loadMoreArchivedImages();
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  document.querySelectorAll('.settings-nav-item').forEach(btn => {
-    btn.addEventListener('click', () => switchSection(btn.dataset.section));
-  });
-  if (CFG.activeSection === 'archive') loadMoreArchivedImages();
-  updateBadgeSelectionCount();
-  initCertOrderDragDrop();
-
-  selectedSpecs = JSON.parse(document.getElementById('specsInput')?.value || '[]');
-  updateBioCounter();
-  filterSpecTags('');
-  validateMinimumPublicLink();
-});
-
-/* ---- Basic info: bio counter ------------------------------------------ */
-
-function updateBioCounter() {
-  const input = document.getElementById('bioInput');
-  const counter = document.getElementById('bioCounter');
-  if (!input || !counter) return;
-  const len = input.value.length;
-  counter.textContent = `${len} / 700`;
-  counter.classList.remove('warn', 'over');
-  if (len >= 700) counter.classList.add('over');
-  else if (len >= 620) counter.classList.add('warn');
-}
-
-/* ---- Specialization tags ----------------------------------------------- */
-
-function filterSpecTags(query) {
-  const q = query.trim().toLowerCase();
-  const buttons = document.querySelectorAll('#specGrid .spec-tag-btn');
-  let anyVisible = false;
-  buttons.forEach(btn => {
-    const name = btn.getAttribute('data-tag-name') || '';
-    const match = q === '' || name.includes(q);
-    btn.classList.toggle('hidden-by-search', !match);
-    if (match) anyVisible = true;
-  });
-  const emptyMsg = document.getElementById('specEmptyMsg');
-  if (emptyMsg) emptyMsg.style.display = anyVisible ? 'none' : 'block';
-}
-
-function toggleSpec(el, tag) {
-  const i = selectedSpecs.indexOf(tag);
-  if (i > -1) { selectedSpecs.splice(i, 1); el.classList.remove('active'); }
-  else { selectedSpecs.push(tag); el.classList.add('active'); }
-  document.getElementById('specsInput').value = JSON.stringify(selectedSpecs);
-}
-
-/* ---- Social link mode toggle (username vs full link) ------------------- */
-
-function toggleSocialMode(platformKey) {
-  const row = document.getElementById(`socialRow-${platformKey}`);
-  const wrap = document.getElementById(`socialInputWrap-${platformKey}`);
-  const input = document.getElementById(`socialInput-${platformKey}`);
-  const modeField = document.getElementById(`socialMode-${platformKey}`);
-  const toggleBtn = document.getElementById(`socialToggleBtn-${platformKey}`);
-  if (!row || !wrap || !input || !modeField || !toggleBtn) return;
-
-  const goingToLink = row.dataset.mode !== 'link';
-  row.dataset.mode = goingToLink ? 'link' : 'username';
-  modeField.value = goingToLink ? 'link' : 'username';
-
-  input.value = '';
-
-  if (goingToLink) {
-    wrap.classList.add('phone-mode');
-    input.type = 'url';
-    input.placeholder = 'https://…';
-    toggleBtn.innerHTML = '<i class="fa-solid fa-at"></i> Use username';
-  } else {
-    wrap.classList.remove('phone-mode');
-    input.type = 'text';
-    input.placeholder = 'username';
-    toggleBtn.innerHTML = '<i class="fa-solid fa-link"></i> Use full link';
-  }
-  input.focus();
-}
-
-/* ---- Social link / email privacy toggles ------------------------------- */
-/* The master switch is a VIEW toggle only — it shows/hides the per-link
-   controls, it never mutates their checked state. Whatever each per-link
-   toggle was last set to (loaded from the DB, or changed by the user) is
-   preserved no matter how many times master is flipped off and back on. */
-function onMasterPrivacyToggle(el) {
-  const panel = document.getElementById('perLinkPrivacyPanel');
-  const perLinkToggles = document.querySelectorAll('.per-link-privacy-toggle');
-  if (el.checked) {
-    perLinkToggles.forEach(t => { t.style.display = 'none'; });
-    if (panel) panel.style.display = 'none';
-  } else {
-    perLinkToggles.forEach(t => { t.style.display = 'inline-flex'; });
-    if (panel) panel.style.display = 'block';
-  }
-  validateMinimumPublicLink();
-}
-
-let privacySaveTimer = null;
-function onPerLinkPrivacyToggle() {
-  const ok = validateMinimumPublicLink();
-  clearTimeout(privacySaveTimer);
-  privacySaveTimer = setTimeout(saveSocialPrivacyNow, 250);
-  return ok;
-}
-
-async function saveSocialPrivacyNow() {
-  const fd = new FormData();
-  fd.set('csrf_token', document.querySelector('#editForm input[name=csrf_token]')?.value || '');
-  document.querySelectorAll('.per-link-privacy-toggle').forEach(t => {
-    const platform = t.getAttribute('data-platform');
-    const cb = t.querySelector('input[type=checkbox]');
-    if (platform && cb && cb.checked) fd.append('public[' + platform + ']', '1');
-  });
-  try {
-    const res = await fetch('/update_social_privacy', { method: 'POST', body: fd });
-    const r = await res.json();
-    if (!r.success) {
-      toast(r.error || 'Could not save privacy setting.', 'error');
-      validateMinimumPublicLink();
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    for (var k in (attrs || {})) {
+      var v = attrs[k];
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
     }
-  } catch (err) {
-    toast('Could not save privacy setting: ' + err.message, 'error');
-  }
-}
-
-function hasPortfolioValue() {
-  const input = document.querySelector('input[name="portfolio_link"]');
-  return !!(input && input.value.trim() !== '');
-}
-
-function validateMinimumPublicLink() {
-  const rows = Array.from(document.querySelectorAll('.social-input-card'));
-  let anyPublicWithValue = hasPortfolioValue();
-  rows.forEach(row => {
-    const input = row.querySelector('.social-input-wrap input');
-    const toggle = row.querySelector('.per-link-privacy-toggle input[type=checkbox]');
-    const hasValue = input && input.value.trim() !== '';
-    const isPublic = !toggle || toggle.checked;
-    if (hasValue && isPublic) anyPublicWithValue = true;
-  });
-  const submitBtns = document.querySelectorAll('#editForm .btn-primary');
-  submitBtns.forEach(b => { b.disabled = !anyPublicWithValue; });
-  const errEl = document.getElementById('privacyMinError');
-  if (errEl) errEl.style.display = anyPublicWithValue ? 'none' : 'block';
-  return anyPublicWithValue;
-}
-
-/* ---- Email privacy --------------------------------------------------- */
-
-async function onEmailPrivacyToggle(el) {
-  const csrf = document.querySelector('#editForm input[name=csrf_token]')?.value || '';
-  const fd = new FormData();
-  fd.set('csrf_token', csrf);
-  fd.set('is_public', el.checked ? '1' : '0');
-  try {
-    const res = await fetch('/update_email_privacy', { method: 'POST', body: fd });
-    const r = await res.json();
-    if (!r.success) {
-      toast(r.error || 'Could not save.', 'error');
-      el.checked = !el.checked;
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      el.append(c.nodeType ? c : document.createTextNode(c));
     }
-  } catch (err) {
-    toast('Could not save: ' + err.message, 'error');
-    el.checked = !el.checked;
+    return el;
   }
-}
 
-/* ---- Profile theme ------------------------------------------------------ */
+  /* ---------------------------------------------------------------- toast */
+  function toast(msg, type, dur) {
+    var box = $('#toastStack');
+    if (!box) return;
+    var t = h('div', { class: 'toast ' + (type || 'info') }, h('span', { class: 'toast-dot' }), h('span', { text: msg }));
+    box.append(t);
+    requestAnimationFrame(function () { t.classList.add('in'); });
+    setTimeout(function () { t.classList.remove('in'); setTimeout(function () { t.remove(); }, 320); }, dur || 3400);
+  }
 
-async function selectTheme(themeKey, el) {
-  document.querySelectorAll('#themeGrid .banner-option').forEach(opt => opt.classList.remove('selected'));
-  el.classList.add('selected');
-  try {
-    const res = await fetch('/update_theme', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ theme: themeKey })
+  /* -------------------------------------------------------------- network */
+  function postJSON(url, body) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(Object.assign({ csrf_token: CFG.csrf }, body || {}))
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (d) {
+        if (!d) throw new Error('Unexpected response (' + res.status + ')');
+        return d;
+      });
     });
-    const r = await res.json();
-    if (r.success) {
-      toast('Theme applied', 'success');
-    } else {
-      toast('Error: ' + r.error, 'error');
-    }
-  } catch (err) {
-    toast('Error: ' + err.message, 'error');
   }
-}
 
-/* ---- Avatar upload (moved here from profile.js) ------------------------- */
-
-const AVATAR_MAX_INPUT_BYTES = 30 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/heic', 'image/heif'];
-const ALLOWED_IMAGE_EXT = ['png', 'jpg', 'jpeg', 'heic', 'heif'];
-
-function isAllowedImageFile(file) {
-  const ext = (file.name.split('.').pop() || '').toLowerCase();
-  if (file.type && ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) return true;
-  return ALLOWED_IMAGE_EXT.includes(ext);
-}
-
-let cropperInstance = null;
-let cropCallback = null;
-
-function openCropModal(imageUrl, aspectRatio, kind, callback) {
-  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
-  cropCallback = callback;
-  const modal = document.getElementById('cropModal');
-  const img = document.getElementById('cropImg');
-
-  modal.style.display = 'flex'; modal.classList.add('open');
-  document.body.style.overflow = 'hidden';
-  img.src = '';
-  img.onload = function () {
-    setTimeout(() => {
-      if (cropperInstance) cropperInstance.destroy();
-      cropperInstance = new Cropper(img, {
-        aspectRatio: aspectRatio,
-        viewMode: 1,
-        dragMode: 'move',
-        autoCropArea: 0.95,
-        responsive: true,
-        checkCrossOrigin: false,
-        background: false,
-      });
-    }, 80);
-  };
-  img.src = imageUrl;
-}
-
-function closeCropModal() {
-  const modal = document.getElementById('cropModal');
-  modal.style.display = 'none'; modal.classList.remove('open');
-  document.body.style.overflow = '';
-  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
-  cropCallback = null;
-}
-
-function confirmCrop() {
-  if (!cropperInstance) { toast('Cropper not ready', 'error'); return; }
-  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 2400, maxHeight: 2400, imageSmoothingQuality: 'high' });
-  if (!canvas) { toast('Could not crop image', 'error'); return; }
-  const cb = cropCallback;
-  closeCropModal();
-  if (cb) cb(canvas);
-}
-
-async function canvasToWebPSized(canvas, maxBytes) {
-  let quality = 0.92;
-  const minQ = 0.5;
-  let blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-  let guard = 0;
-  while (blob.size > maxBytes && guard++ < 14) {
-    quality = Math.max(minQ, quality - 0.08);
-    blob = await new Promise(r => canvas.toBlob(r, 'image/webp', quality));
-    if (quality <= minQ) break;
+  /* --------------------------------------------------------------- modals */
+  var openStack = [];
+  function lockScroll() { document.documentElement.style.overflow = openStack.length ? 'hidden' : ''; }
+  function openModal(id) {
+    var m = document.getElementById(id);
+    if (!m) return;
+    m._prev = document.activeElement;
+    m.classList.add('open');
+    if (openStack.indexOf(m) < 0) openStack.push(m);
+    lockScroll();
+    var f = $('[autofocus]', m) || $('input:not([type=hidden]):not([type=file])', m);
+    if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 80);
   }
-  return blob;
-}
-
-async function handleAvatarUpload(input) {
-  const file = input.files[0];
-  if (!file) return;
-  if (!isAllowedImageFile(file)) { toast('Please choose a JPG, PNG, or HEIC/HEIF image', 'error'); input.value = ''; return; }
-  if (file.size > AVATAR_MAX_INPUT_BYTES) { toast('File too large — max 30 MB', 'error'); input.value = ''; return; }
-  const url = URL.createObjectURL(file);
-  input.value = '';
-  openCropModal(url, 1, 'avatar', async (canvas) => {
-    URL.revokeObjectURL(url);
-    if (isUploading) return;
-    isUploading = true;
-    const statusEl = document.getElementById('uploadStatus');
-    statusEl.style.display = 'block';
-    statusEl.innerHTML = '<i class="fa-solid fa-arrow-up-from-bracket fa-fade"></i> Uploading…';
-    const ap = document.getElementById('avatarPreview');
-    let prevImg = ap.querySelector('img');
-    if (!prevImg) { prevImg = document.createElement('img'); ap.innerHTML = ''; ap.appendChild(prevImg); }
-    prevImg.src = canvas.toDataURL('image/webp', 0.85); prevImg.id = 'avatarImg';
-    try {
-      const blob = await canvasToWebPSized(canvas, 1024 * 1024);
-      const key = `${CFG.avatarFolder}/${CFG.username}_picture_${CFG.avatarSuffix}.webp`;
-      const fd = new FormData(); fd.append('file', blob, 'avatar.webp'); fd.append('type', 'profile'); fd.append('key', key);
-      const res = await fetch('https://img.photozonegraphy.com/', { method: 'POST', body: fd });
-      if (!res.ok) throw new Error(`upload failed (${res.status})`);
-      const result = await res.json();
-      if (!result.url) throw new Error('no URL returned');
-      const versioned = result.url + '?v=' + Date.now();
-
-      statusEl.innerHTML = '<i class="fa-solid fa-cloud-arrow-up fa-fade"></i> Saving…';
-      const saveRes = await fetch('/update_avatar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ avatar_url: versioned })
-      });
-      const saveResult = await saveRes.json();
-      if (!saveResult.success) throw new Error(saveResult.error || 'Could not save photo');
-
-      document.getElementById('avatarUrl').value = versioned;
-      const img2 = document.getElementById('avatarImg');
-      if (img2) img2.src = versioned;
-      toast('Profile photo updated', 'success');
-    } catch (err) { toast('Upload failed: ' + err.message, 'error'); }
-    finally { statusEl.style.display = 'none'; isUploading = false; }
+  function closeModal(ref) {
+    var m = typeof ref === 'string' ? document.getElementById(ref) : ref;
+    if (!m || !m.classList.contains('open')) return;
+    m.classList.remove('open');
+    var i = openStack.indexOf(m);
+    if (i > -1) openStack.splice(i, 1);
+    lockScroll();
+    var cb = m._onclose; m._onclose = null;
+    if (cb) cb();
+    if (m._prev && m._prev.focus) { try { m._prev.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.classList && t.classList.contains('modal') && t.dataset.static !== '1') { closeModal(t); return; }
+    var c = t.closest ? t.closest('[data-close]') : null;
+    if (c) closeModal(c.closest('.modal'));
   });
-}
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && openStack.length) closeModal(openStack[openStack.length - 1]);
+  });
 
-/* ---- Save profile (basic info / tags / social / portfolio) ------------- */
-
-async function saveProfile() {
-  if (!validateMinimumPublicLink()) {
-    toast('At least one social link must stay public before saving.', 'error');
-    return;
+  function dialog(o) {
+    return new Promise(function (resolve) {
+      var m = $('#dialog'), ok = $('#dlgOk'), no = $('#dlgCancel'), inp = $('#dlgInput');
+      $('#dlgTitle').textContent = o.title || '';
+      $('#dlgText').textContent = o.text || '';
+      $('#dlgInputWrap').hidden = !o.input;
+      if (o.input) { $('#dlgInputLabel').textContent = o.input.label || ''; inp.value = o.input.value || ''; inp.maxLength = o.input.max || 100; }
+      ok.textContent = o.confirm || 'Confirm';
+      ok.className = 'btn ' + (o.danger ? 'btn-danger' : 'btn-primary');
+      function done(v) { m._onclose = null; ok.onclick = no.onclick = null; closeModal(m); resolve(v); }
+      ok.onclick = function () { done(o.input ? inp.value.trim() : true); };
+      no.onclick = function () { done(null); };
+      m._onclose = function () { ok.onclick = no.onclick = null; resolve(null); };
+      openModal('dialog');
+    });
   }
-  const form = document.getElementById('editForm');
-  const fd = new FormData(form);
-  fd.set('specialization_tags', JSON.stringify(selectedSpecs));
-  const newUser = fd.get('username');
-  const btns = document.querySelectorAll('#editForm .btn-primary');
-  const origHtml = [];
-  btns.forEach((b, i) => { origHtml[i] = b.innerHTML; b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…'; b.disabled = true; });
-  try {
-    const res = await fetch('/update_profile', { method: 'POST', body: fd });
-    const r = await res.json();
-    if (r.success) {
-      toast(r.message || 'Profile updated', 'success');
-      if (newUser !== CFG.username) {
-        // The settings URL is fixed (/user/settings, no username in it), so
-        // a username change doesn't need a redirect — just reload so the
-        // "back to profile" link and CFG.username pick up the new value.
-        setTimeout(() => location.reload(), 900);
-      } else {
-        btns.forEach((b, i) => { b.innerHTML = origHtml[i]; b.disabled = false; });
+
+  /* ------------------------------------------------------------- sections */
+  var archiveLoaded = false, notifMounted = false;
+
+  function showSection(name, push) {
+    if (!$('.st-panel[data-panel="' + name + '"]')) name = 'profile';
+    $$('.settings-nav-item').forEach(function (b) {
+      var on = b.dataset.section === name;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (on && b.scrollIntoView && getComputedStyle($('.st-nav')).flexDirection === 'row') {
+        try { b.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
       }
-    } else {
-      toast('Error: ' + r.error, 'error');
-      btns.forEach((b, i) => { b.innerHTML = origHtml[i]; b.disabled = false; });
+    });
+    $$('.st-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.panel === name); });
+    if (push !== false) {
+      var u = new URL(location.href);
+      u.searchParams.set('section', name);
+      history.replaceState({}, '', u);
+      var head = $('.st-head');
+      if (head && window.scrollY > 140) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  } catch (err) {
-    toast('Error: ' + err.message, 'error');
-    btns.forEach((b, i) => { b.innerHTML = origHtml[i]; b.disabled = false; });
+    if (name === 'profile') updateBio();
+    if (name === 'archive' && !archiveLoaded) loadArchive();
+    if (name === 'notifications') mountNotifications();
   }
-}
 
-/* ---- Change password ---------------------------------------------------- */
-
-async function changePassword(e) {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const np = fd.get('new_password'), cp = fd.get('confirm_password');
-  if (np !== cp) { toast('Passwords do not match', 'error'); return; }
-  if (np.length < 6) { toast('Minimum 6 characters required', 'error'); return; }
-  try {
-    const res = await fetch('/change_password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ current_password: fd.get('current_password'), new_password: np })
-    });
-    const r = await res.json();
-    if (r.success) { toast('Password changed', 'success'); e.target.reset(); }
-    else toast('Error: ' + r.error, 'error');
-  } catch (err) { toast('Error: ' + err.message, 'error'); }
-}
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeCropModal();
-});
-
-/* =========================================================================
-   PROFILE EXPANSION — badge selection, privacy toggles, certificate
-   drag-order, archive management.
-   ========================================================================= */
-
-/* ---- Badge display picker (max 5, pooled across tracks) --------------- */
-const MAX_DISPLAY_BADGES = 5;
-
-function toggleBadgeDisplay(el) {
-  const active = document.querySelectorAll('.badge-picker-item.active');
-  if (!el.classList.contains('active') && active.length >= MAX_DISPLAY_BADGES) {
-    toast(`You can display up to ${MAX_DISPLAY_BADGES} badges`, 'info');
-    return;
+  function mountNotifications() {
+    if (notifMounted || !window.PZGNotifUI) return;
+    var root = $('#pznPrefs');
+    if (!root) return;
+    notifMounted = true;
+    window.PZGNotifUI.mountPrefs(root);
   }
-  el.classList.toggle('active');
-  updateBadgeSelectionCount();
-}
 
-function updateBadgeSelectionCount() {
-  const el = document.getElementById('badgeSelectionCount');
-  if (!el) return;
-  const count = document.querySelectorAll('.badge-picker-item.active').length;
-  el.textContent = `${count} / ${MAX_DISPLAY_BADGES} selected`;
-}
+  /* ---------------------------------------------------------------- dirty */
+  var dirty = false;
+  function setDirty(v) { dirty = v; $('#saveBar').classList.toggle('show', v); }
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-async function saveBadgeDisplay() {
-  const tracks = Array.from(document.querySelectorAll('.badge-picker-item.active')).map(el => el.dataset.track);
-  try {
-    const res = await fetch('/update_badge_display', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', tracks })
-    });
-    const r = await res.json();
-    if (r.success) toast('Badge selection saved', 'success');
-    else toast(r.error || 'Could not save', 'error');
-  } catch (err) { toast('Error: ' + err.message, 'error'); }
-}
-
-/* ---- Privacy & display toggles (each saves immediately) --------------- */
-async function saveSettingToggle(key, value) {
-  try {
-    const res = await fetch('/update_profile_settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', [key]: value ? 1 : 0 })
-    });
-    const r = await res.json();
-    if (!r.success) toast('Could not save that setting', 'error');
-  } catch (err) {
-    toast('Error: ' + err.message, 'error');
+  /* ------------------------------------------------------------------ bio */
+  function updateBio() {
+    var i = $('#bioInput'), c = $('#bioCounter');
+    if (!i || !c) return;
+    var n = i.value.length;
+    c.textContent = n + ' / 700';
+    c.classList.toggle('over', n >= 700);
+    c.classList.toggle('warn', n >= 620 && n < 700);
   }
-}
 
-async function saveCityName() {
-  const city = document.getElementById('settingsCityInput')?.value.trim() || '';
-  try {
-    const res = await fetch('/update_profile_settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', city })
+  /* ----------------------------------------------------------------- tags */
+  var specs = [];
+  try { specs = JSON.parse($('#specsInput').value || '[]'); } catch (e) { specs = []; }
+  function updateSpecCount() { var el = $('#specCount'); if (el) el.textContent = specs.length ? specs.length + ' selected' : ''; }
+  function filterSpecs(q) {
+    q = q.trim().toLowerCase();
+    var any = false;
+    $$('#specGrid .chip').forEach(function (c) {
+      var m = !q || (c.dataset.tagName || '').indexOf(q) > -1;
+      c.classList.toggle('hidden-by-search', !m);
+      if (m) any = true;
     });
-    const r = await res.json();
-    if (r.success) toast('City saved', 'success');
-    else toast(r.error || 'Could not save city', 'error');
-  } catch (err) { toast('Error: ' + err.message, 'error'); }
-}
+    $('#specEmptyMsg').hidden = any;
+  }
 
-/* ---- Certificate drag-to-reorder --------------------------------------- */
-let _certDragEl = null;
-
-function initCertOrderDragDrop() {
-  const list = document.getElementById('certOrderList');
-  if (!list) return;
-
-  list.querySelectorAll('.cert-order-item').forEach(item => {
-    item.addEventListener('dragstart', () => {
-      _certDragEl = item;
-      item.classList.add('dragging');
+  /* ---------------------------------------------------------------- links */
+  function linkState() {
+    var p = $('#fPortfolio'), hasAny = !!(p && p.value.trim()), hasPublic = hasAny;
+    $$('.soc-row').forEach(function (r) {
+      if (!$('.soc-input', r).value.trim()) return;
+      hasAny = true;
+      var cb = $('.soc-pub-input', r);
+      if (!cb || cb.checked) hasPublic = true;
     });
-    item.addEventListener('dragend', () => {
-      item.classList.remove('dragging');
-      _certDragEl = null;
+    return { hasAny: hasAny, hasPublic: hasPublic };
+  }
+  function validateLinks() {
+    var s = linkState(), ok = !s.hasAny || s.hasPublic;
+    $('#linksError').hidden = ok;
+    return ok;
+  }
+  function setSocialMode(row, mode) {
+    if (row.dataset.mode === mode) return;
+    var key = row.dataset.key, input = $('.soc-input', row), field = $('.soc-field', row);
+    row.dataset.mode = mode;
+    $('#socialMode-' + key).value = mode;
+    $$('.seg button', row).forEach(function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
+    input.value = '';
+    row.classList.remove('has-value');
+    if (mode === 'link') { input.type = 'url'; input.placeholder = 'https://...'; field.classList.remove('has-at'); }
+    else { input.type = 'text'; input.placeholder = 'username'; field.classList.add('has-at'); }
+    input.focus();
+    setDirty(true); validateLinks();
+  }
+  var privTimer = null;
+  function saveSocialPrivacy() {
+    var fd = new FormData();
+    fd.set('csrf_token', CFG.csrf);
+    $$('.soc-row[data-saved="1"]').forEach(function (r) {
+      var cb = $('.soc-pub-input', r);
+      if (cb && cb.checked) fd.append('public[' + r.dataset.key + ']', '1');
     });
+    fetch('/update_social_privacy', { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.success) toast(r.error || 'Could not save that setting.', 'error'); })
+      .catch(function (e) { toast('Could not save: ' + e.message, 'error'); });
+  }
+
+  /* -------------------------------------------------------- save profile */
+  function saveProfile() {
+    if (!validateLinks()) { toast('Keep at least one link public.', 'error'); return; }
+    var fd = new FormData($('#editForm'));
+    fd.set('specialization_tags', JSON.stringify(specs));
+    var newUser = fd.get('username');
+    var btns = $$('[data-save-profile]'), orig = btns.map(function (b) { return b.textContent; });
+    btns.forEach(function (b) { b.textContent = 'Saving...'; b.disabled = true; });
+    function restore() { btns.forEach(function (b, i) { b.textContent = orig[i]; b.disabled = false; }); }
+    fetch('/update_profile', { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.success) {
+          toast(r.message || 'Changes saved', 'success');
+          setDirty(false);
+          if (newUser !== CFG.username) { setTimeout(function () { location.reload(); }, 900); return; }
+          $$('.soc-row').forEach(function (row) {
+            var has = !!$('.soc-input', row).value.trim();
+            row.dataset.saved = has ? '1' : '0';
+            row.classList.toggle('has-value', has);
+          });
+        } else toast(r.error || 'Could not save.', 'error');
+        restore();
+      })
+      .catch(function (e) { toast('Could not save: ' + e.message, 'error'); restore(); });
+  }
+
+  /* -------------------------------------------------------- avatar / crop */
+  var MAX_BYTES = 30 * 1024 * 1024, OK_EXT = ['png', 'jpg', 'jpeg', 'heic', 'heif'];
+  var cropper = null, cropCb = null, uploading = false;
+
+  function allowedImage(f) {
+    var ext = (f.name.split('.').pop() || '').toLowerCase();
+    return OK_EXT.indexOf(ext) > -1 || /^image\/(png|jpe?g|heic|heif)$/i.test(f.type || '');
+  }
+  function openCrop(url, ratio, cb) {
+    if (cropper) { cropper.destroy(); cropper = null; }
+    cropCb = cb;
+    var img = $('#cropImg');
+    var modal = $('#cropModal');
+    modal._onclose = function () { if (cropper) { cropper.destroy(); cropper = null; } cropCb = null; };
+    openModal('cropModal');
+    img.onload = function () {
+      setTimeout(function () {
+        if (cropper) cropper.destroy();
+        cropper = new Cropper(img, { aspectRatio: ratio, viewMode: 1, dragMode: 'move', autoCropArea: .95, responsive: true, checkCrossOrigin: false, background: false });
+      }, 80);
+    };
+    img.src = url;
+  }
+  function canvasToWebP(canvas, maxBytes) {
+    var q = .92, guard = 0;
+    function enc() { return new Promise(function (r) { canvas.toBlob(r, 'image/webp', q); }); }
+    function loop(blob) {
+      if (blob.size > maxBytes && guard++ < 14 && q > .5) { q = Math.max(.5, q - .08); return enc().then(loop); }
+      return blob;
+    }
+    return enc().then(loop);
+  }
+  function handleAvatar(input) {
+    var file = input.files[0];
+    if (!file) return;
+    if (!allowedImage(file)) { toast('Choose a JPG, PNG or HEIC image.', 'error'); input.value = ''; return; }
+    if (file.size > MAX_BYTES) { toast('That file is over 30 MB.', 'error'); input.value = ''; return; }
+    var url = URL.createObjectURL(file);
+    input.value = '';
+    openCrop(url, 1, function (canvas) {
+      URL.revokeObjectURL(url);
+      if (uploading) return;
+      uploading = true;
+      var st = $('#uploadStatus'), prev = $('#avatarPreview');
+      st.hidden = false; st.textContent = 'Uploading...';
+      var img = $('img', prev);
+      if (!img) { prev.textContent = ''; img = h('img', { alt: '', id: 'avatarImg' }); prev.append(img); }
+      img.src = canvas.toDataURL('image/webp', .85);
+      canvasToWebP(canvas, 1024 * 1024).then(function (blob) {
+        var fd = new FormData();
+        fd.append('file', blob, 'avatar.webp'); fd.append('type', 'profile');
+        fd.append('key', CFG.avatarFolder + '/' + CFG.username + '_picture_' + CFG.avatarSuffix + '.webp');
+        return fetch('https://img.photozonegraphy.com/', { method: 'POST', body: fd });
+      }).then(function (res) {
+        if (!res.ok) throw new Error('upload failed (' + res.status + ')');
+        return res.json();
+      }).then(function (r) {
+        if (!r.url) throw new Error('no URL returned');
+        var versioned = r.url + '?v=' + Date.now();
+        st.textContent = 'Saving...';
+        return postJSON('/update_avatar', { avatar_url: versioned }).then(function (s) {
+          if (!s.success) throw new Error(s.error || 'Could not save the picture');
+          $('#avatarUrl').value = versioned;
+          img.src = versioned;
+          toast('Profile picture updated', 'success');
+        });
+      }).catch(function (e) { toast('Upload failed: ' + e.message, 'error'); })
+        .then(function () { st.hidden = true; uploading = false; });
+    });
+  }
+
+  /* ---------------------------------------------------------------- theme */
+  function selectTheme(card) {
+    var prev = $('#themeGrid .theme-card.selected');
+    $$('#themeGrid .theme-card').forEach(function (c) { c.classList.remove('selected'); c.setAttribute('aria-pressed', 'false'); });
+    card.classList.add('selected'); card.setAttribute('aria-pressed', 'true');
+    postJSON('/update_theme', { theme: card.dataset.theme }).then(function (r) {
+      if (r.success) toast('Theme applied', 'success');
+      else throw new Error(r.error || 'Could not apply theme');
+    }).catch(function (e) {
+      toast(e.message, 'error');
+      card.classList.remove('selected'); card.setAttribute('aria-pressed', 'false');
+      if (prev) { prev.classList.add('selected'); prev.setAttribute('aria-pressed', 'true'); }
+    });
+  }
+
+  /* -------------------------------------------------------- privacy toggles */
+  function saveSetting(el) {
+    var body = {}; body[el.dataset.setting] = el.checked ? 1 : 0;
+    postJSON('/update_profile_settings', body).then(function (r) {
+      if (!r.success) throw new Error(r.error || 'Could not save that setting.');
+    }).catch(function (e) { toast(e.message, 'error'); el.checked = !el.checked; });
+  }
+  window.addEventListener('pzg:location-nudge', function (e) {
+    var d = e.detail || {};
+    if (d.action === 'saved' && d.city) {
+      $('#locCity').textContent = d.city;
+      $('#locDesc').textContent = 'Set by you.';
+    }
   });
 
-  list.addEventListener('dragover', e => {
-    e.preventDefault();
-    const afterEl = getCertDragAfterElement(list, e.clientY);
-    if (!_certDragEl) return;
-    if (afterEl == null) {
-      list.appendChild(_certDragEl);
-    } else {
-      list.insertBefore(_certDragEl, afterEl);
-    }
-  });
-}
+  /* --------------------------------------------------------------- badges */
+  var MAX_BADGES = 5;
+  function badgeCount() { var el = $('#badgeSelectionCount'); if (el) el.textContent = $$('.badge-item.active').length + ' of ' + MAX_BADGES; }
 
-function getCertDragAfterElement(container, y) {
-  const items = [...container.querySelectorAll('.cert-order-item:not(.dragging)')];
-  return items.reduce((closest, child) => {
-    const box = child.getBoundingClientRect();
-    const offset = y - box.top - box.height / 2;
-    if (offset < 0 && offset > closest.offset) {
-      return { offset, element: child };
-    }
-    return closest;
-  }, { offset: Number.NEGATIVE_INFINITY }).element;
-}
-
-async function saveCertificateOrder() {
-  const list = document.getElementById('certOrderList');
-  if (!list) return;
-  const certificate_ids = Array.from(list.querySelectorAll('.cert-order-item')).map(el => el.dataset.certId);
-  try {
-    const res = await fetch('/update_certificate_order', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', certificate_ids })
+  /* ---------------------------------------------------- certificate order */
+  var dragEl = null;
+  function certAfter(container, y) {
+    var items = $$('.cert-item:not(.dragging)', container), best = { offset: -Infinity, el: null };
+    items.forEach(function (c) {
+      var b = c.getBoundingClientRect(), off = y - b.top - b.height / 2;
+      if (off < 0 && off > best.offset) best = { offset: off, el: c };
     });
-    const r = await res.json();
-    if (r.success) toast('Certificate order saved', 'success');
-    else toast(r.error || 'Could not save order', 'error');
-  } catch (err) { toast('Error: ' + err.message, 'error'); }
-}
-
-/* ---- Archive management ------------------------------------------------- */
-let _archiveOffset = 0;
-
-function loadMoreArchivedImages() {
-  window._pzgArchiveLoaded = true;
-  fetch(`/get_archived_images?offset=${_archiveOffset}`)
-    .then(r => r.json())
-    .then(data => {
-      if (!data.success) throw new Error();
-      const grid = document.getElementById('archiveGrid');
-      if (_archiveOffset === 0 && !data.images.length) {
-        document.getElementById('archiveEmptyState').style.display = 'block';
-        return;
-      }
-      data.images.forEach(img => {
-        const div = document.createElement('div');
-        div.className = 'archive-item';
-        div.innerHTML = `
-          <img src="${escSettings(img.image_url)}" alt="${escSettings(img.title || '')}" loading="lazy">
-          <div class="archive-item-info">
-            <div class="archive-item-title">${escSettings(img.title || 'Untitled')}</div>
-            <button type="button" class="btn-upload" onclick="unarchiveImage(${img.id}, this)"><i class="fa-solid fa-box-open"></i> Unarchive</button>
-          </div>`;
-        grid.appendChild(div);
-      });
-      _archiveOffset += data.images.length;
-      document.getElementById('archiveLoadMoreWrap').style.display = data.has_more ? 'flex' : 'none';
-    })
-    .catch(() => toast('Could not load archived photos', 'error'));
-}
-
-async function unarchiveImage(imageId, btnEl) {
-  try {
-    const res = await fetch('/update_archive_status', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ csrf_token: document.querySelector('#editForm input[name=csrf_token]')?.value || '', image_id: imageId, archived: false })
+    return best.el;
+  }
+  function initCertOrder() {
+    var list = $('#certOrderList');
+    if (!list) return;
+    list.addEventListener('dragstart', function (e) { var it = e.target.closest('.cert-item'); if (!it) return; dragEl = it; it.classList.add('dragging'); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; });
+    list.addEventListener('dragend', function () { if (dragEl) dragEl.classList.remove('dragging'); dragEl = null; });
+    list.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      if (!dragEl) return;
+      var after = certAfter(list, e.clientY);
+      if (after == null) list.appendChild(dragEl); else list.insertBefore(dragEl, after);
     });
-    const r = await res.json();
-    if (r.success) {
-      btnEl.closest('.archive-item').remove();
+    list.addEventListener('click', function (e) {
+      var b = e.target.closest('.icon-btn[data-dir]');
+      if (!b) return;
+      var it = b.closest('.cert-item');
+      if (b.dataset.dir === 'up' && it.previousElementSibling) list.insertBefore(it, it.previousElementSibling);
+      if (b.dataset.dir === 'down' && it.nextElementSibling) list.insertBefore(it.nextElementSibling, it);
+    });
+  }
+
+  /* -------------------------------------------------------------- archive */
+  var archiveOffset = 0;
+  function loadArchive() {
+    archiveLoaded = true;
+    fetch('/get_archived_images?offset=' + archiveOffset, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.success) throw new Error();
+        var grid = $('#archiveGrid');
+        if (archiveOffset === 0 && !d.images.length) { $('#archiveEmptyState').hidden = false; return; }
+        d.images.forEach(function (img) {
+          grid.append(h('div', { class: 'archive-item' },
+            h('img', { src: img.image_url, alt: img.title || '', loading: 'lazy' }),
+            h('div', { class: 'archive-info' },
+              h('div', { class: 'archive-title', text: img.title || 'Untitled' }),
+              h('button', { type: 'button', class: 'btn btn-sm', text: 'Unarchive', onclick: function (e) { unarchive(img.id, e.currentTarget); } }))));
+        });
+        archiveOffset += d.images.length;
+        $('#archiveLoadMoreWrap').hidden = !d.has_more;
+      })
+      .catch(function () { toast('Could not load archived photos.', 'error'); });
+  }
+  function unarchive(id, btn) {
+    btn.disabled = true;
+    postJSON('/update_archive_status', { image_id: id, archived: false }).then(function (r) {
+      if (!r.success) throw new Error(r.error || 'Could not unarchive.');
+      btn.closest('.archive-item').remove();
       toast('Photo restored to your profile', 'success');
-    } else {
-      toast(r.error || 'Could not unarchive', 'error');
-    }
-  } catch (err) { toast('Error: ' + err.message, 'error'); }
-}
+      if (!$('#archiveGrid').children.length) $('#archiveEmptyState').hidden = false;
+    }).catch(function (e) { btn.disabled = false; toast(e.message, 'error'); });
+  }
 
-function escSettings(s) {
-  if (s == null) return '';
-  const d = document.createElement('div');
-  d.textContent = String(s);
-  return d.innerHTML;
-}
+  /* ------------------------------------------------------------- password */
+  function strength(v) {
+    var s = 0;
+    if (v.length >= 8) s++;
+    if (v.length >= 12) s++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
+    if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
+    return v ? Math.max(1, s) : 0;
+  }
+  function pwError(msg) { var e = $('#pwError'); e.textContent = msg || ''; e.hidden = !msg; }
+  function submitPassword(ev) {
+    ev.preventDefault();
+    var cur = $('#pwCur').value, nw = $('#pwNew').value, cf = $('#pwConf').value;
+    if (nw.length < 8) return pwError('Use at least 8 characters.');
+    if (nw !== cf) return pwError('The new passwords do not match.');
+    if (nw === cur) return pwError('Choose a password different from the current one.');
+    pwError('');
+    var btn = $('#pwSubmit'); btn.disabled = true; btn.textContent = 'Updating...';
+    postJSON('/change_password', { current_password: cur, new_password: nw }).then(function (r) {
+      if (!r.success) throw new Error(r.error || 'Could not change the password.');
+      closeModal('pwModal'); $('#pwForm').reset(); $('#pwMeter').dataset.s = 0; $('#pwStrength').textContent = '';
+      toast('Password changed', 'success');
+    }).catch(function (e) { pwError(e.message); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Update password'; });
+  }
 
+  /* --------------------------------------------------------- public email */
+  var peTimer = null, peEmail = '';
+  function peErr(n, msg) { var e = $('#peError' + n); e.textContent = msg || ''; e.hidden = !msg; }
+  function peStep(n) { $('#peStep1').hidden = n !== 1; $('#peStep2').hidden = n !== 2; }
+  function peCooldown(sec) {
+    var b = $('#peResend'); clearInterval(peTimer); b.disabled = true;
+    (function tick() {
+      if (sec <= 0) { b.disabled = false; b.textContent = 'Send a new code'; return; }
+      b.textContent = 'Send a new code in ' + sec + 's'; sec--; peTimer = setTimeout(tick, 1000);
+    })();
+  }
+  function peSend(isResend) {
+    var email = isResend ? peEmail : $('#peEmail').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return peErr(1, 'Enter a valid email address.');
+    peErr(1, ''); peErr(2, '');
+    var btn = $('#peSend'); btn.disabled = true; btn.textContent = 'Sending...';
+    postJSON('/public_email', { action: 'send', email: email }).then(function (r) {
+      if (!r.success) { if (isResend) peErr(2, r.error); else peErr(1, r.error); if (r.wait && isResend) peCooldown(r.wait); return; }
+      peEmail = email; $('#peSentTo').textContent = email; $('#peCode').value = ''; peStep(2); peCooldown(r.wait || 60);
+      setTimeout(function () { $('#peCode').focus(); }, 60);
+    }).catch(function (e) { (isResend ? peErr(2, e.message) : peErr(1, e.message)); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Send code'; });
+  }
+  function peVerify() {
+    var code = $('#peCode').value.replace(/\D/g, '');
+    if (code.length !== 6) return peErr(2, 'Enter the 6-digit code.');
+    peErr(2, '');
+    var btn = $('#peVerify'); btn.disabled = true; btn.textContent = 'Verifying...';
+    postJSON('/public_email', { action: 'verify', code: code }).then(function (r) {
+      if (!r.success) return peErr(2, r.error);
+      CFG.publicEmail = r.email; renderPublicEmail(); closeModal('pubEmailModal'); toast('Public email confirmed', 'success');
+    }).catch(function (e) { peErr(2, e.message); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Verify'; });
+  }
+  function renderPublicEmail() {
+    var has = !!CFG.publicEmail;
+    $('#pubEmailValue').textContent = has ? CFG.publicEmail : 'None';
+    $('#pubEmailBadge').hidden = !has;
+    $('#pubEmailRemove').hidden = !has;
+    $('#pubEmailOpen').textContent = has ? 'Change' : 'Add public email';
+  }
+  function removePublicEmail() {
+    dialog({ title: 'Remove public email?', text: 'It will no longer appear on your profile or certificates.', confirm: 'Remove', danger: true }).then(function (ok) {
+      if (!ok) return;
+      postJSON('/public_email', { action: 'remove' }).then(function (r) {
+        if (!r.success) throw new Error(r.error || 'Could not remove it.');
+        CFG.publicEmail = ''; renderPublicEmail(); toast('Public email removed', 'success');
+      }).catch(function (e) { toast(e.message, 'error'); });
+    });
+  }
+
+  /* ----------------------------------------------------------- data export */
+  function quotaText() {
+    if (!CFG.hasPassword) return '';
+    if (CFG.exportLeft > 0) return CFG.exportLeft + ' of ' + CFG.exportLimit + ' downloads left this week.';
+    var d = new Date(Date.now() + CFG.exportNextSecs * 1000);
+    return 'No downloads left. Available again ' + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '.';
+  }
+  function exErr(msg) { var e = $('#exError'); e.textContent = msg || ''; e.hidden = !msg; }
+  function submitExport(ev) {
+    ev.preventDefault();
+    var pw = $('#exPw').value;
+    if (!pw) return exErr('Enter your password.');
+    exErr('');
+    var btn = $('#exSubmit'); btn.disabled = true; btn.textContent = 'Preparing...';
+    var fd = new FormData(); fd.set('csrf_token', CFG.csrf); fd.set('password', pw);
+    fetch('/data_export', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (res) {
+      var ct = res.headers.get('Content-Type') || '';
+      if (ct.indexOf('application/json') > -1) {
+        return res.json().then(function (j) {
+          if (j.retryIn) { CFG.exportLeft = 0; CFG.exportNextSecs = j.retryIn; refreshQuota(); }
+          throw new Error(j.error || 'Could not prepare the download.');
+        });
+      }
+      if (!res.ok) throw new Error('Download failed (' + res.status + ').');
+      var cd = res.headers.get('Content-Disposition') || '', m = /filename="?([^";]+)"?/i.exec(cd);
+      return res.blob().then(function (blob) {
+        var a = h('a', { href: URL.createObjectURL(blob), download: m ? m[1] : 'photozone-data.zip' });
+        document.body.append(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        CFG.exportLeft = Math.max(0, CFG.exportLeft - 1);
+        if (CFG.exportLeft === 0) CFG.exportNextSecs = 7 * 86400;
+        refreshQuota(); $('#exportForm').reset(); closeModal('exportModal'); toast('Your download has started', 'success');
+      });
+    }).catch(function (e) { exErr(e.message); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Download ZIP'; });
+  }
+  function refreshQuota() {
+    $('#exportQuota').textContent = quotaText();
+    var b = $('#openExport'); if (b) b.disabled = !CFG.hasPassword || CFG.exportLeft < 1;
+  }
+
+  /* -------------------------------------------------------------- passkeys */
+  var pkCsrf = CFG.csrf;
+  function pkStatus(msg, bad) {
+    var s = $('#passkeyStatus'); if (!s) return;
+    s.hidden = !msg; s.textContent = msg || ''; s.className = 'status-line' + (bad ? ' err' : '');
+  }
+  function fmtDate(v) {
+    if (!v) return 'Never';
+    var d = new Date(String(v).replace(' ', 'T'));
+    return isNaN(d.getTime()) ? v : d.toLocaleString();
+  }
+  function renderPasskeys(list) {
+    var box = $('#passkeyList'); if (!box) return;
+    box.textContent = '';
+    if (!Array.isArray(list) || !list.length) { box.append(h('div', { class: 'plist-empty', text: 'No passkeys yet.' })); return; }
+    list.forEach(function (p) {
+      var sync = p.backedUp ? 'Synced' : (p.backupEligible ? 'Can sync' : 'This device only');
+      box.append(h('div', { class: 'pk' },
+        h('div', {},
+          h('div', { class: 'pk-name', text: p.name }),
+          h('div', { class: 'pk-meta', text: 'Added ' + fmtDate(p.createdAt) + '. Last used ' + fmtDate(p.lastUsedAt) + '. ' + sync + '.' })),
+        h('div', { class: 'pk-actions' },
+          h('button', { type: 'button', class: 'btn btn-sm', text: 'Rename', onclick: function () { renamePasskey(p); } }),
+          h('button', { type: 'button', class: 'btn btn-sm btn-danger-outline', text: 'Remove', onclick: function () { removePasskey(Number(p.id), p.name); } }))));
+    });
+  }
+  function loadPasskeys() {
+    return fetch('/auth/passkey/list.php', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { return { r: r, d: d }; }); })
+      .then(function (x) {
+        if (!x.r.ok || !x.d || x.d.success !== true) throw new Error((x.d && x.d.error) || 'Could not load passkeys.');
+        renderPasskeys(x.d.passkeys);
+      })
+      .catch(function (e) { $('#passkeyList').textContent = ''; pkStatus(e.message, true); });
+  }
+  function pkCall(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: pkCsrf }, body)) })
+      .then(function (r) { return r.json().then(function (d) { return { r: r, d: d }; }); });
+  }
+  function renamePasskey(p) {
+    dialog({ title: 'Rename passkey', confirm: 'Save', input: { label: 'Name', value: p.name, max: 60 } }).then(function (name) {
+      if (name === null) return;
+      if (!name) return pkStatus('Enter a passkey name.', true);
+      pkStatus('');
+      pkCall('/auth/passkey/rename.php', { passkey_id: Number(p.id), name: name }).then(function (x) {
+        if (!x.r.ok || !x.d || x.d.success !== true) throw new Error((x.d && x.d.error) || 'Could not rename passkey.');
+        toast('Passkey renamed', 'success'); return loadPasskeys();
+      }).catch(function (e) { pkStatus(e.message, true); });
+    });
+  }
+  function deletePasskey(id) {
+    return pkCall('/auth/passkey/delete.php', { passkey_id: id }).then(function (x) {
+      if (x.r.status === 403 && x.d && x.d.reauthRequired) { location.href = x.d.reauthUrl || '/auth/passkey/reauth.php'; return; }
+      if (!x.r.ok || !x.d || x.d.success !== true) throw new Error((x.d && x.d.error) || 'Could not remove passkey.');
+      if (x.d.csrf_token) pkCsrf = x.d.csrf_token;
+      toast('Passkey removed', 'success'); return loadPasskeys();
+    });
+  }
+  function removePasskey(id, name) {
+    dialog({ title: 'Remove passkey?', text: '"' + name + '" will no longer sign you in.', confirm: 'Remove', danger: true }).then(function (ok) {
+      if (!ok) return;
+      pkStatus('');
+      deletePasskey(id).catch(function (e) { pkStatus(e.message, true); });
+    });
+  }
+  function resumePasskeyDelete() {
+    var params = new URLSearchParams(location.search), pending = Number(params.get('passkey_delete'));
+    if (!Number.isInteger(pending) || pending < 1) return;
+    params.delete('passkey_delete');
+    var q = params.toString();
+    history.replaceState({}, document.title, location.pathname + (q ? '?' + q : '') + location.hash);
+    deletePasskey(pending).catch(function (e) { pkStatus(e.message, true); });
+  }
+
+  /* ----------------------------------------------------------------- init */
+  function init() {
+    /* navigation */
+    $$('.settings-nav-item').forEach(function (b) { b.addEventListener('click', function () { showSection(b.dataset.section); }); });
+    showSection(CFG.activeSection || 'profile', false);
+
+    /* form dirty tracking */
+    var form = $('#editForm');
+    form.addEventListener('input', function (e) {
+      if (e.target.matches('[data-no-dirty]')) return;
+      if (e.target.id === 'bioInput') updateBio();
+      if (e.target.classList.contains('soc-input')) e.target.closest('.soc-row').classList.toggle('has-value', !!e.target.value.trim());
+      setDirty(true); validateLinks();
+    });
+    form.addEventListener('change', function (e) {
+      if (!e.target.matches('.soc-pub-input')) return;
+      var row = e.target.closest('.soc-row');
+      validateLinks();
+      if (row.dataset.saved === '1') { clearTimeout(privTimer); privTimer = setTimeout(saveSocialPrivacy, 250); }
+      else setDirty(true);
+    });
+    $$('[data-save-profile]').forEach(function (b) { b.addEventListener('click', saveProfile); });
+    $('#discardBtn').addEventListener('click', function () { setDirty(false); location.reload(); });
+
+    /* tags */
+    updateBio(); updateSpecCount(); filterSpecs('');
+    $('#specSearchInput').addEventListener('input', function () { filterSpecs(this.value); });
+    $('#specGrid').addEventListener('click', function (e) {
+      var c = e.target.closest('.chip'); if (!c) return;
+      var t = c.dataset.tag, i = specs.indexOf(t);
+      if (i > -1) { specs.splice(i, 1); c.classList.remove('active'); } else { specs.push(t); c.classList.add('active'); }
+      $('#specsInput').value = JSON.stringify(specs); updateSpecCount(); setDirty(true);
+    });
+
+    /* links */
+    $('#socialList').addEventListener('click', function (e) {
+      var b = e.target.closest('.seg button'); if (b) setSocialMode(b.closest('.soc-row'), b.dataset.mode);
+    });
+    validateLinks();
+
+    /* avatar */
+    $('#avatarPick').addEventListener('click', function () { $('#avatarInput').click(); });
+    $('#avatarPreview').addEventListener('click', function () { $('#avatarInput').click(); });
+    $('#avatarInput').addEventListener('change', function () { handleAvatar(this); });
+    $('#cropConfirm').addEventListener('click', function () {
+      if (!cropper) return toast('The cropper is still loading.', 'error');
+      var canvas = cropper.getCroppedCanvas({ maxWidth: 2400, maxHeight: 2400, imageSmoothingQuality: 'high' });
+      if (!canvas) return toast('Could not crop the image.', 'error');
+      var cb = cropCb; closeModal('cropModal'); if (cb) cb(canvas);
+    });
+
+    /* theme */
+    var tg = $('#themeGrid');
+    if (tg) tg.addEventListener('click', function (e) { var c = e.target.closest('.theme-card'); if (c && !c.classList.contains('selected')) selectTheme(c); });
+
+    /* switches that save instantly */
+    document.addEventListener('change', function (e) { if (e.target.matches('[data-setting]')) saveSetting(e.target); });
+    $('#configureLocation').addEventListener('click', function () { if (window.PZGLocationNudge) window.PZGLocationNudge.open(); else toast('Location settings are still loading.', 'info'); });
+
+    /* badges + certificate order */
+    badgeCount();
+    var bg = $('#badgePickerGrid');
+    if (bg) bg.addEventListener('click', function (e) {
+      var b = e.target.closest('.badge-item'); if (!b) return;
+      if (!b.classList.contains('active') && $$('.badge-item.active').length >= MAX_BADGES) return toast('You can display up to ' + MAX_BADGES + ' badges.', 'info');
+      b.classList.toggle('active'); badgeCount();
+    });
+    var sb = $('#saveBadges');
+    if (sb) sb.addEventListener('click', function () {
+      postJSON('/update_badge_display', { tracks: $$('.badge-item.active').map(function (b) { return b.dataset.track; }) })
+        .then(function (r) { toast(r.success ? 'Badges saved' : (r.error || 'Could not save badges.'), r.success ? 'success' : 'error'); })
+        .catch(function (e) { toast(e.message, 'error'); });
+    });
+    initCertOrder();
+    var so = $('#saveCertOrder');
+    if (so) so.addEventListener('click', function () {
+      postJSON('/update_certificate_order', { certificate_ids: $$('#certOrderList .cert-item').map(function (i) { return i.dataset.certId; }) })
+        .then(function (r) { toast(r.success ? 'Certificate order saved' : (r.error || 'Could not save the order.'), r.success ? 'success' : 'error'); })
+        .catch(function (e) { toast(e.message, 'error'); });
+    });
+
+    /* archive */
+    $('#archiveLoadMoreBtn').addEventListener('click', loadArchive);
+
+    /* password */
+    var openPw = $('#openPw');
+    if (openPw) openPw.addEventListener('click', function () { pwError(''); openModal('pwModal'); });
+    $('#pwForm').addEventListener('submit', submitPassword);
+    $('#pwNew').addEventListener('input', function () {
+      var s = strength(this.value);
+      $('#pwMeter').dataset.s = s;
+      $('#pwStrength').textContent = ['', 'Weak', 'Fair', 'Good', 'Strong'][s];
+    });
+    document.addEventListener('click', function (e) {
+      var r = e.target.closest('[data-reveal]'); if (!r) return;
+      var i = document.getElementById(r.dataset.reveal), show = i.type === 'password';
+      i.type = show ? 'text' : 'password'; r.textContent = show ? 'Hide' : 'Show';
+    });
+
+    /* public email */
+    $('#pubEmailOpen').addEventListener('click', function () { peErr(1, ''); peErr(2, ''); peStep(1); $('#peEmail').value = ''; openModal('pubEmailModal'); });
+    $('#pubEmailRemove').addEventListener('click', removePublicEmail);
+    $('#peSend').addEventListener('click', function () { peSend(false); });
+    $('#peEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); peSend(false); } });
+    $('#peVerify').addEventListener('click', peVerify);
+    $('#peCode').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); if (this.value.length === 6) peVerify(); });
+    $('#peBack').addEventListener('click', function () { clearTimeout(peTimer); peStep(1); });
+    $('#peResend').addEventListener('click', function () { peSend(true); });
+
+    /* data export */
+    refreshQuota();
+    $('#openExport').addEventListener('click', function () { exErr(''); openModal('exportModal'); });
+    $('#exportForm').addEventListener('submit', submitExport);
+
+    /* sign-in times */
+    $$('time[data-ts]').forEach(function (t) {
+      var d = new Date(String(t.dataset.ts).replace(' ', 'T') + 'Z');
+      if (!isNaN(d.getTime())) t.textContent = d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    });
+
+    /* passkeys */
+    loadPasskeys().then(resumePasskeyDelete);
+  }
+
+  window.addEventListener('load', function () {
+    if (CFG.activeSection === 'notifications') mountNotifications();
+    var btn = $('#setupCardBtn');
+    if (btn) btn.addEventListener('click', function () { if (window.PZGProfileSetup) window.PZGProfileSetup.open({ reason: 'settings' }); });
+    if (!window.PZGProfileSetup || !window.PZGProfileSetup.summary) return;
+    window.PZGProfileSetup.summary().then(function (s) {
+      if (!s) return;
+      $('#setupCardText').textContent = s.pending
+        ? 'Still needed for contests: ' + s.missing.join(' and ') + '. ' + s.done + ' of ' + s.total + ' done.'
+        : 'Your basic info is complete. ' + s.done + ' of ' + s.total + ' done.';
+      btn.textContent = s.pending ? 'Finish setup' : 'Review';
+    });
+  });
+
+  init();
+})();
