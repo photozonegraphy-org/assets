@@ -446,11 +446,12 @@
     peErr(1, ''); peErr(2, '');
     var btn = $('#peSend'); btn.disabled = true; btn.textContent = 'Sending...';
     postJSON('/public_email', { action: 'send', email: email }).then(function (r) {
+      if (r.success && r.verified) { CFG.publicEmail = r.email; renderPublicEmail(); closeModal('pubEmailModal'); toast('Public email saved', 'success'); return; }
       if (!r.success) { if (isResend) peErr(2, r.error); else peErr(1, r.error); if (r.wait && isResend) peCooldown(r.wait); return; }
       peEmail = email; $('#peSentTo').textContent = email; $('#peCode').value = ''; peStep(2); peCooldown(r.wait || 60);
       setTimeout(function () { $('#peCode').focus(); }, 60);
     }).catch(function (e) { (isResend ? peErr(2, e.message) : peErr(1, e.message)); })
-      .then(function () { btn.disabled = false; btn.textContent = 'Send code'; });
+      .then(function () { btn.disabled = false; btn.textContent = 'Continue'; });
   }
   function peVerify() {
     var code = $('#peCode').value.replace(/\D/g, '');
@@ -487,6 +488,8 @@
     var d = new Date(Date.now() + CFG.exportNextSecs * 1000);
     return 'No downloads left. Available again ' + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '.';
   }
+  var exFmt = 'csv';
+  var EX_HINTS = { csv: 'One CSV per table. Best for spreadsheets.', pdf: 'Every table in a single document. Best for reading and printing.' };
   function exErr(msg) { var e = $('#exError'); e.textContent = msg || ''; e.hidden = !msg; }
   function submitExport(ev) {
     ev.preventDefault();
@@ -494,7 +497,7 @@
     if (!pw) return exErr('Enter your password.');
     exErr('');
     var btn = $('#exSubmit'); btn.disabled = true; btn.textContent = 'Preparing...';
-    var fd = new FormData(); fd.set('csrf_token', CFG.csrf); fd.set('password', pw);
+    var fd = new FormData(); fd.set('csrf_token', CFG.csrf); fd.set('password', pw); fd.set('format', exFmt);
     fetch('/data_export', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (res) {
       var ct = res.headers.get('Content-Type') || '';
       if (ct.indexOf('application/json') > -1) {
@@ -506,7 +509,7 @@
       if (!res.ok) throw new Error('Download failed (' + res.status + ').');
       var cd = res.headers.get('Content-Disposition') || '', m = /filename="?([^";]+)"?/i.exec(cd);
       return res.blob().then(function (blob) {
-        var a = h('a', { href: URL.createObjectURL(blob), download: m ? m[1] : 'photozone-data.zip' });
+        var a = h('a', { href: URL.createObjectURL(blob), download: m ? m[1] : 'photozone-data.' + (exFmt === 'pdf' ? 'pdf' : 'zip') });
         document.body.append(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         CFG.exportLeft = Math.max(0, CFG.exportLeft - 1);
@@ -514,7 +517,7 @@
         refreshQuota(); $('#exportForm').reset(); closeModal('exportModal'); toast('Your download has started', 'success');
       });
     }).catch(function (e) { exErr(e.message); })
-      .then(function () { btn.disabled = false; btn.textContent = 'Download ZIP'; });
+      .then(function () { btn.disabled = false; btn.textContent = 'Download'; });
   }
   function refreshQuota() {
     $('#exportQuota').textContent = quotaText();
@@ -714,6 +717,35 @@
       var d = new Date(String(t.dataset.ts).replace(' ', 'T') + 'Z');
       if (!isNaN(d.getTime())) t.textContent = d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     });
+
+    /* export format */
+    $('#exFormat').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-fmt]'); if (!b) return;
+      exFmt = b.dataset.fmt;
+      $$('#exFormat button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('#exFormatHint').textContent = EX_HINTS[exFmt];
+    });
+
+    /* copy profile link */
+    $('#copyProfileLink').addEventListener('click', function () {
+      var url = this.dataset.url;
+      function ok() { toast('Link copied', 'success'); }
+      function fallback() { var i = $('#profileLinkInput'); i.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Copy failed. Select the link and copy it.', 'error'); } }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback); else fallback();
+    });
+
+    /* sign out */
+    $('#signOutBtn').addEventListener('click', function () {
+      var b = this; b.disabled = true; b.textContent = 'Signing out...';
+      fetch('/auth/logout.php', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'X-PZG-Logout': '1', Accept: 'application/json' } })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (j) { if (!j.success) throw new Error(); try { sessionStorage.removeItem('pzg_sb_user'); } catch (e) {} location.href = '/'; })
+        .catch(function () { b.disabled = false; b.textContent = 'Sign out'; toast('Could not sign out. Please try again.', 'error'); });
+    });
+
+    /* drop the one-time billing message from the address bar */
+    var qs = new URLSearchParams(location.search);
+    if (qs.has('billing_err')) { qs.delete('billing_err'); var q2 = qs.toString(); history.replaceState({}, '', location.pathname + (q2 ? '?' + q2 : '')); }
 
     /* passkeys */
     loadPasskeys().then(resumePasskeyDelete);
