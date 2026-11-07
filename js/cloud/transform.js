@@ -6,11 +6,17 @@
 (function () {
 'use strict';
 const PZC = window.PZC, h = PZC.h, PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
-const FORMATS = [['image/webp', 'WebP', 'webp'], ['image/jpeg', 'JPEG', 'jpg'], ['image/png', 'PNG (lossless)', 'png'], ['image/avif', 'AVIF', 'avif'], ['application/pdf', 'PDF', 'pdf']];
+const FORMATS = [['image/webp', 'WebP', 'webp'], ['image/jpeg', 'JPEG', 'jpg'], ['image/png', 'PNG (lossless)', 'png'], ['image/avif', 'AVIF', 'avif'], ['image/svg+xml', 'SVG (traced vector)', 'svg'], ['application/pdf', 'PDF', 'pdf']];
 const SIDES = [[0, 'Original size'], [4096, 'Up to 4096 px'], [2560, 'Up to 2560 px'], [1920, 'Up to 1920 px'], [1280, 'Up to 1280 px'], [800, 'Up to 800 px']];
 const toBlob = (c, type, q) => new Promise((res) => c.toBlob(res, type, q));
 const sz = (n) => PZC.fmtBytes(n);
 const pct = (a, b) => (a ? Math.round((1 - b / a) * 100) : 0);
+let tracer = null;
+async function trace(canvas, q) {                         // logos, icons and drawings become real vectors; photos become stylised art
+  if (!tracer) { await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load the vector tool.')); document.head.append(s); }); tracer = window.ImageTracer; }
+  const k = Math.min(1, 900 / Math.max(canvas.width, canvas.height)), c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  return tracer.imagedataToSVG(c.getContext('2d').getImageData(0, 0, c.width, c.height), { numberofcolors: 2 + Math.round((q / 100) * 30), ltres: 1, qtres: 1, pathomit: 8, scale: 1 / k, viewbox: true });
+}
 let pdfLib = null;
 async function pdfjs() {
   if (pdfLib) return pdfLib;
@@ -61,6 +67,7 @@ async function open(file, ctx) {
     try {
       if (!canv || canv.side !== side.value) { canv = await bitmapCanvas(blob, +side.value); canv.side = side.value; }
       if (type() === 'application/pdf') { last = await jpgBytes(canv, q.value / 100); if (my === est) read.textContent = 'Original ' + sz(blob.size) + ' → about ' + sz(last.length + 900) + ' (' + canv.width + ' × ' + canv.height + ')'; return; }
+      if (type() === 'image/svg+xml') { const svg = await trace(canv, +q.value); if (my !== est) return; last = new Blob([svg], { type: 'image/svg+xml' }); read.replaceChildren(h('span', null, 'Original ' + sz(blob.size) + '  →  '), h('b', { text: sz(last.size) }), h('small', { text: '   best for logos, icons and drawings' })); prev.replaceChildren(h('img', { src: URL.createObjectURL(last), alt: '' })); return; }
       const b = await toBlob(canv, type(), type() === 'image/png' ? undefined : q.value / 100); if (my !== est) return;
       if (!b || b.type !== type()) { read.textContent = 'Your browser cannot make this format.'; last = null; return; }
       last = b; const pc = pct(blob.size, b.size);
