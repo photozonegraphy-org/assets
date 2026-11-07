@@ -84,7 +84,7 @@ async function analyze(src, models) {
     try { runs[name] = name === 'faceapi' ? await runFaceApi(eng, src) : await runHuman(eng, src, name === 'centernet'); used.push(name); fails[name] = 0; }
     catch (e) { console.warn('[PZC vision] ' + name + ' failed on a photo', e); if ((fails[name] = (fails[name] || 0) + 1) >= 2) { status[name] = 'failed: ' + e.message; delete live[name]; } }
   }
-  if (!used.length) throw new Error('No face or animal model could run. Check that the vendor folder is uploaded to your CDN.');
+  if (!used.length) throw new Error('PhotoZone models could not start. Please try again later.');
   const sure = (arr) => arr.filter((f) => f.s >= 0.6 && f.b[2] >= 0.035);        // ignore tiny, doubtful faces
   let faces = [], m = 'human';
   if (runs.centernet) { faces = runs.centernet.faces; if (runs.faceapi) faces = faces.filter((f) => f.s >= 0.75 || runs.faceapi.faces.some((g) => iou(f.b, g.b) >= 0.3)); }
@@ -126,7 +126,7 @@ async function scanLibrary(opts) {
   try {
     for (const n of ORDER) if (models[n]) await getEngine(n);                               // load everything first so we know which models are alive
     const want = ORDER.filter((n) => models[n] && live[n]);
-    if (!want.length) throw new Error('No face or animal model could be loaded. Check that the vendor folder is uploaded to your CDN. ' + ORDER.map((n) => n + ': ' + (status[n] || '—')).join(' · '));
+    if (!want.length) throw new Error('PhotoZone models could not start. Please try again later.');
     let cursor = '';
     for (;;) {
       if (state.stop) break;
@@ -146,7 +146,7 @@ async function scanLibrary(opts) {
           await idb.put('scans', { id: f.id, v: DATA_V, m: res.m, t: Date.now(), eng: res.used, faces: res.faces, pets: res.pets });
           pend.push({ id: f.id, f: res.faces.length, p: res.pets.map((p) => p.l) });
           res.pets.forEach((p) => { (petTags[p.l] = petTags[p.l] || []).push(f.id); });
-        } catch (e) { state.error = e.message; if (/No face or animal/.test(e.message)) throw e; }
+        } catch (e) { state.error = e.message; if (/PhotoZone models/.test(e.message)) throw e; }
         if (pend.length >= 100) await flush();
         await new Promise((res) => setTimeout(res, 0));
       }
