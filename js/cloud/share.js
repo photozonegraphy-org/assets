@@ -97,7 +97,7 @@ function applyDesign(r) {
   const top = document.querySelector('.pzc-share-top');
   if (top && +design.has_logo && !top.querySelector('.pzs-logo2')) { const i = h('img', { class: 'pzs-logo2', alt: '', src: (PZC.config.apiBase || '/cloud/api/').replace(/api\/$/, '') + 'og.php?t=' + encodeURIComponent(token) + '&logo=1' }); top.prepend(i); }
   const root = document.getElementById('pzcShareRoot');
-  if (root && !root.querySelector('.pzs-by')) root.prepend(h('div', { class: 'pzs-by' }, h('b', { text: design.title || (r.owner_first ? r.owner_first + ' shared files with you' : 'Files shared with you') }), design.message ? h('p', { text: design.message }) : null));
+  if (root && !root.querySelector('.pzs-by')) root.prepend(h('div', { class: 'pzs-by' }, h('span', { class: 'pzs-av2', text: (r.owner_first || '?').charAt(0).toUpperCase() }), h('b', { text: design.title || (r.owner_first ? r.owner_first + ' shared files with you' : 'Files shared with you') }), design.message ? h('p', { text: design.message }) : null));
   const promo = document.getElementById('pzcPromo'); if (promo) promo.hidden = false;
 }
 async function textOf(id) { const r = await callOpen({ action: 'text', file_id: id }); const res = await fetch(r.url); if (!res.ok) throw new Error('Could not load the file.'); return res.text(); }
@@ -149,21 +149,21 @@ async function paint() {
   stage.replaceChildren(h('div', { class: 'pzs-msg', text: 'Loading…' }));
   try {
     if (f.v && (IMG.includes(ext) || it.file_type === 'image')) {
-      const img = h('img', { class: 'pzs-img', alt: it.name, src: it.preview_url || '' }); stage.replaceChildren(img);
+      const img = h('img', { class: 'pzs-img', alt: it.name, src: it.preview_url || '' }); img.style.filter = 'blur(6px)'; img.style.transition = 'filter .3s'; stage.replaceChildren(img);
       img.addEventListener('click', () => img.classList.toggle('zoom'));
       const key = new Request(location.origin + '/__pzs/' + token + '/' + it.id), cache = window.caches ? await caches.open('pzs-img').catch(() => null) : null;
       const hit = cache ? await cache.match(key) : null;
-      if (hit) { img.src = URL.createObjectURL(await hit.blob()); return; }                      // seen before: instant
+      if (hit) { img.style.filter = ''; img.src = URL.createObjectURL(await hit.blob()); return; }                      // seen before: instant
       const r = await callOpen({ action: 'view', file_id: it.id }); if (my !== vseq) return;
       const res = await fetch(r.url); if (!res.ok) throw new Error('Could not load the photo.');
       if (cache) { cache.put(key, res.clone()).then(async () => { const ks = await cache.keys(); if (ks.length > 80) await cache.delete(ks[0]); }).catch(() => {}); }
-      const u = URL.createObjectURL(await res.blob()); if (my === vseq) img.src = u;
+      const u = URL.createObjectURL(await res.blob()); if (my === vseq) { img.onload = () => { img.style.filter = ''; }; img.src = u; }
     } else if (f.v && (VID.includes(ext) || AUD.includes(ext))) {
       const r = await callOpen({ action: 'view', file_id: it.id }); if (my !== vseq) return;
       stage.replaceChildren(h(VID.includes(ext) ? 'video' : 'audio', { class: 'pzs-media', controls: '', autoplay: '', playsinline: '', src: r.url }));
     } else if (f.v && ext === 'pdf') {
       const r = await callOpen({ action: 'view', file_id: it.id }); if (my !== vseq) return;
-      stage.replaceChildren(h('iframe', { class: 'pzs-pdf', src: r.url, title: it.name }));
+      if (window.PZCPdfView) PZCPdfView.mount(stage, r.url); else stage.replaceChildren(h('iframe', { class: 'pzs-pdf', src: r.url, title: it.name }));
     } else if (f.t) {
       const code = await textOf(it.id); if (my !== vseq) return;
       const codeEl = h('pre', { class: 'pzs-code' }, code.length > 400000 ? code.slice(0, 400000) + '\n… (shortened — download the file to see all of it)' : code);
@@ -226,3 +226,4 @@ async function downloadSelected() {
 PZC.hydrateIcons();
 if (token) open();
 })();
+(function () { document.addEventListener('contextmenu', (e) => e.preventDefault(), true); document.addEventListener('keydown', (e) => { const k = (e.key || '').toLowerCase(); if (e.key === 'F12' || (e.ctrlKey && (k === 'u' || (e.shiftKey && ['i', 'j', 'c'].includes(k))))) e.preventDefault(); }); })();
