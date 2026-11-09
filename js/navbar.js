@@ -128,7 +128,27 @@
     [/\b(enter|join|compete|participate)\b.*\bcontests?\b/, 'Active contests', '/contests', 'trophy'],
     [/\b(juror|jurors|jury|judges?)\b/, 'Jury Panel', '/Juror', 'shield'],
     [/\banalytics\b|\b(my|view)\b.*\b(stats|views|followers)\b/, 'Analytics', '/user/analytics', 'chart', 'a'],
-    [/\b(change|edit|update)\b.*\b(username|name|bio|picture|photo|avatar)\b/, 'Edit your profile', ST + 'profile', 'user', 'a']
+    [/\b(change|edit|update)\b.*\b(username|name|bio|picture|photo|avatar)\b/, 'Edit your profile', ST + 'profile', 'user', 'a'],
+    [/\b(change|update|new)\b.*\bpassword\b/, 'Change password', ST + 'security', 'lock', 'a'],
+    [/\b(2fa|two ?factor|authenticator|passkeys?)\b/, 'Security settings', ST + 'security', 'lock', 'a'],
+    [/\b(card|payment method|invoice|receipt|billing|payment)\b/, 'Billing and payment', ST + 'billing', 'card', 'a'],
+    [/\b(download|export|copy of)\b.*\b(data|photos|account)\b/, 'Download my data', ST + 'data', 'download', 'a'],
+    [/\bnotifications?\b|\balerts?\b/, 'Notification settings', ST + 'notifications', 'bell', 'a'],
+    [/\b(volunteer|apply|become)\b.*\b(juror|ambassador|team|staff|volunteer)\b|\bjoin (the )?team\b/, 'Apply to join the team', '/apply', 'plus'],
+    [/\b(merit|winners?|results?|ranking)\b/, 'Contest results', '/merit_list', 'medal'],
+    [/\b(past|previous|old)\b.*\bcontests?\b|\barchives?\b/, 'Contest archives', '/archives', 'archive'],
+    [/\b(compress|resize|reduce|shrink)\b.*\b(images?|photos?|pictures?)\b/, 'Image Compressor', '/tools/imagecompressor', 'minimize'],
+    [/\b(remove|delete|cut)\b.*\bbackground\b/, 'AI Background Remover', '/tools/bg-remover', 'wand'],
+    [/\bpdf\b.*\b(image|jpg|png)\b/, 'PDF to Image', '/tools/converter/pdf2img', 'swap'],
+    [/\b(images?|photos?|jpg|png)\b.*\bpdf\b/, 'Image to PDF', '/tools/converter/img2pdf', 'file'],
+    [/\bqr\b/, 'QR Code Generator', '/tools/qr-generator', 'qr'],
+    [/\b(exif|metadata|camera settings)\b/, 'EXIF Extractor', '/tools/exif-extractor', 'camera'],
+    [/\b(reviews?|rate us|feedback|testimonials?)\b/, 'Reviews', '/site/reviews', 'star'],
+    [/\b(photographers?|find people|follow)\b/, 'Photographers', '/photographers', 'users'],
+    [/\b(not working|bug|error|problem|issue|broken|report)\b/, 'Contact support', '/contact', 'mail'],
+    [/\b(get|become|apply)\b.*\bverified\b|\bverified badge\b/, 'Getting a Verified badge', '/help/?q=Verified+badge', 'badge'],
+    [/\b(about|our story|who (are|is))\b/, 'Our Story', '/about', 'book'],
+    [/\b(team|staff|ambassadors?)\b/, 'Our Team', '/Team', 'users']
   ];
   const HI = { dawn: ['Morning', 'Early light', 'Good morning', 'Rise and shoot'], day: ['Hey', 'Hi there', 'Welcome back', 'Good to see you'], eve: ['Evening', 'Golden hour', 'Hey there', 'Welcome back'], night: ['Still up', 'Night owl', 'Late night', 'Hey'] };
 
@@ -410,7 +430,8 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 
 /* ═════ sidebar ═════ */
 html.pzsb-open body{padding-left:268px;overflow-x:clip}
-html.pzsb-rail body{padding-left:64px;overflow-x:clip}
+html.pzsb-rail body{overflow-x:clip}
+@media(min-width:1024px) and (max-width:1499.98px){html.pzsb-rail body{padding-left:64px}}
 .pzsb{position:fixed;left:0;top:var(--pz-h);bottom:0;width:268px;z-index:90;display:flex;background:#ffffff;border-right:1px solid var(--pz-line);font-size:14px;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),width .22s ease}
 .pzsb.is-show{transform:none}.pzsb.is-rail{width:64px}
 .pzsb-panel{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -502,14 +523,32 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
 .pzsb-fly.is-on{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .18s,visibility 0s}
 .pzsb:not(.is-rail) .pzsb-fly{display:none}
 .pzsb-fh{padding:4px 8px 8px;font:700 16px var(--pz-disp);letter-spacing:-.01em}
+/* premium touches (cheap: transforms, opacity, small shadows only) */
+.pz-search.is-typing input,.pz-sov-in.is-typing input{border-color:#19c37d;background:#fff;animation:pzNeon 2.2s ease-in-out infinite}
+.pz-search:focus-within .pz-si{color:var(--pz-accent)}.pz-si{transition:color .2s}
+.pz-logo img{transition:transform .25s}.pz-logo:hover img{transform:scale(1.03)}
+.pz-btn-p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 14px -8px rgba(11,122,76,.7)}.pz-btn-p:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 20px -10px rgba(11,122,76,.8)}
+.pz-av{transition:box-shadow .2s}.pz-avbtn:hover .pz-av{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--pz-accent)}
+.pz-it{transition:background .15s,transform .15s}.pz-it:hover{transform:translateX(2px)}.pz-it-ic{transition:background .2s,color .2s,transform .2s}.pz-it:hover .pz-it-ic{background:var(--pz-accent);color:#fff;transform:scale(1.06)}
+.pz-ri{transition:background .12s,transform .12s}.pz-ri:hover,.pz-ri.is-act{transform:translateX(3px)}.pz-ri-ic{transition:transform .15s}.pz-ri:hover .pz-ri-ic{transform:scale(1.08)}
+.pz-ri::after{content:"";flex:none;width:6px;height:6px;margin-left:-4px;border-top:1.8px solid var(--tc);border-right:1.8px solid var(--tc);transform:rotate(45deg) translate(-4px,4px);opacity:0;transition:opacity .15s,transform .15s}.pz-ri:hover::after,.pz-ri.is-act::after{opacity:.8;transform:rotate(45deg)}
+.pzsb-rb{transition:background .15s,color .15s,transform .15s}.pzsb-rb:hover{transform:scale(1.08)}
+.pzsb-rb.is-active::before{content:"";position:absolute;left:-11px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--pz-accent)}
+.pzsb-gi0{transition:background .2s,color .2s,transform .2s}.pzsb-gh:hover .pzsb-gi0{transform:scale(1.08) rotate(-4deg)}
+.tr-i.is-open>.tr-c .tr-i::before{transform-origin:top;animation:pzGrow .38s both cubic-bezier(.22,1,.36,1)}.tr-i.is-open>.tr-c .tr-i::after{transform-origin:left;animation:pzTick .3s .08s both}
+.pz-tile{transition:transform .15s,border-color .15s}.pz-tile:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){.pz-search input,.pz-sov-in input,.tr-i::before,.tr-i::after,.pz-ri,.pz-it{animation:none!important;transition:none!important}}
 /* motion */
 @keyframes pzUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes pzPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes pzPopC{from{opacity:0;transform:translateX(-50%) translateY(-6px) scale(.97)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes pzGrow{from{transform:scaleY(0)}to{transform:none}}@keyframes pzTick{from{transform:scaleX(0)}to{transform:none}}
+@keyframes pzNeon{0%,100%{box-shadow:0 0 0 1px #19c37d,0 0 10px rgba(25,195,125,.5),0 0 24px rgba(25,195,125,.22)}50%{box-shadow:0 0 0 1px #3dffa6,0 0 16px rgba(61,255,166,.7),0 0 36px rgba(25,195,125,.34)}}
 .pz-drawer.is-on .pz-dbody>*{animation:pzUp .38s both cubic-bezier(.22,1,.36,1)}
 .pz-drawer.is-on .pz-dbody>:nth-child(1){animation-delay:.04s}.pz-drawer.is-on .pz-dbody>:nth-child(2){animation-delay:.08s}.pz-drawer.is-on .pz-dbody>:nth-child(3){animation-delay:.12s}.pz-drawer.is-on .pz-dbody>:nth-child(4){animation-delay:.16s}.pz-drawer.is-on .pz-dbody>:nth-child(n+5){animation-delay:.2s}
 .pz-sheet.is-on .pz-tile{animation:pzPop .3s both cubic-bezier(.22,1,.36,1)}
 .pz-sheet.is-on .pz-tile:nth-child(2){animation-delay:.04s}.pz-sheet.is-on .pz-tile:nth-child(3){animation-delay:.08s}.pz-sheet.is-on .pz-tile:nth-child(4){animation-delay:.12s}.pz-sheet.is-on .pz-tile:nth-child(n+5){animation-delay:.16s}
-.pz-res.pz-float.is-open{animation:pzPop .16s both}
+.pz-res.pz-float.is-open{animation:pzPopC .18s both cubic-bezier(.22,1,.36,1)}
 .pz-dd.is-open>.pz-pn .pz-it{animation:pzUp .24s both}.pz-dd.is-open>.pz-pn .pz-it:nth-child(2){animation-delay:.03s}.pz-dd.is-open>.pz-pn .pz-it:nth-child(3){animation-delay:.06s}.pz-dd.is-open>.pz-pn .pz-it:nth-child(n+4){animation-delay:.09s}
 .pz-bi.is-on .pz-bic{animation:pzPop .32s cubic-bezier(.34,1.56,.64,1)}
 .pz-bi:active .pz-bic,.pz-btn:active{transform:scale(.95)}.pz-btn{transition:background .15s,border-color .15s,transform .12s}
@@ -625,7 +664,7 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
     header.innerHTML =
       '<div class="pz-bar"><a href="/" class="pz-logo" aria-label="PhotoZone Graphy home"><img src="' + LOGO + '" alt="PhotoZone Graphy" fetchpriority="high" decoding="async"></a>' +
       '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.filter(g => g.side === 'l').map(ddHtml).join('') + '</nav>' +
-      '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, help, people and settings" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="listbox"></div></div>' +
+      '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="listbox"></div></div>' +
       '<div class="pz-actions"><nav class="pz-nav pz-d-only" aria-label="More">' + NAV.filter(g => g.side === 'r').map(ddHtml).join('') + '</nav><span class="pz-sep pz-d-only"></span>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><div class="pz-auth" id="pzAuth"></div>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzMenuBtn" aria-label="Open menu" aria-expanded="false">' + ic('menu', 23) + '</button></div></div>';
@@ -636,7 +675,7 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
     const drawer = document.createElement('aside'); drawer.className = 'pz-drawer'; drawer.setAttribute('aria-label', 'Menu');
     const sheet = document.createElement('div'); sheet.className = 'pz-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Explore');
     const sov = document.createElement('div'); sov.className = 'pz-sov'; sov.setAttribute('role', 'dialog'); sov.setAttribute('aria-label', 'Search');
-    sov.innerHTML = '<div class="pz-sov-top"><div class="pz-sov-in">' + ic('search', 18) + '<input id="pzSovI" type="search" placeholder="Search pages, help, people and settings" autocomplete="off" aria-label="Search"></div><button type="button" class="pz-sov-x" data-pz-close>Cancel</button></div><div class="pz-sov-body pz-res" id="pzSovR" role="listbox"></div>';
+    sov.innerHTML = '<div class="pz-sov-top"><div class="pz-sov-in">' + ic('search', 18) + '<input id="pzSovI" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"></div><button type="button" class="pz-sov-x" data-pz-close>Cancel</button></div><div class="pz-sov-body pz-res" id="pzSovR" role="listbox"></div>';
     document.body.append(scrim, drawer, sheet, sov);
     let bnav = null;
     if (!QUIET.test(location.pathname)) {
@@ -845,7 +884,7 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
         try {
           const r = await fetch(API + '?a=index', { credentials: 'same-origin' });
           const d = r.ok ? await r.json() : null;
-          if (d && Array.isArray(d.items)) { store.set(K.idx, { t: Date.now(), items: d.items.slice(0, 1500) }); setItems(d.items); renderAll(); }
+          if (d && Array.isArray(d.items)) { store.set(K.idx, { t: Date.now(), items: d.items.slice(0, 1500) }); setItems(d.items); renderDrawer(); if (Side) Side.refresh(); }
         } catch (e) { /* keep the cached copy */ }
       }
     })());
@@ -861,23 +900,26 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
       return (HC = roots);
     };
     const tkids = (n) => n.kk || (n.h === '/help/' ? helpTree() : (n.ch || []));
-    const exact = (h) => { const x = String(h || '').split('?'), a = (x[0].replace(/\/+$/, '') || '/').toLowerCase().replace(/_/g, '-'); return a === here().toLowerCase().replace(/_/g, '-') && (!x[1] || location.search.indexOf(x[1]) > -1); };
+    const HEREN = here().toLowerCase().replace(/_/g, '-'), TN = new Map();
+    const exact = (h) => { const x = String(h || '').split('?'), a = (x[0].replace(/\/+$/, '') || '/').toLowerCase().replace(/_/g, '-'); return a === HEREN && (!x[1] || location.search.indexOf(x[1]) > -1); };
     const hasCur = (nodes) => nodes.some(n => exact(n.h) || hasCur(tkids(n)));
     const openSet = () => new Set(sess.get('pzg_tree_open') || []);
     const treeHtml = (nodes, o, depth) => {
       if (!nodes.length) return '';
       return '<div class="tr' + (depth ? ' tr-sub' : '') + '">' + nodes.map(n => {
-        const kids = tkids(n), on = exact(n.h), open = kids.length && (o.force || o.os.has(n.h) || hasCur(kids)), pn = o.pin && o.pins && o.pins.has(n.h);
+        TN.set(n.h, n); const kids = tkids(n), on = exact(n.h), open = kids.length && (o.force || o.os.has(n.h) || hasCur(kids)), pn = o.pin && o.pins && o.pins.has(n.h);
         return (n.sep ? '<div class="tr-sep">' + esc(n.sep) + '</div>' : '') + '<div class="tr-i' + (kids.length ? ' has-k' : '') + (open ? ' is-open' : '') + '"><div class="tr-r"><a class="tr-a' + (on ? ' is-active' : '') + '" href="' + esc(n.h) + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(n.l) + '</a>' +
           (kids.length ? '<button type="button" class="tr-t" data-tk="' + esc(n.h) + '" aria-label="Show pages under ' + esc(n.l) + '"><i></i></button>' : '') +
           (o.pin ? '<button type="button" class="tr-pin' + (pn ? ' is-on' : '') + '" data-pin="' + esc(n.h) + '" data-t="' + esc(n.l) + '">' + (pn ? 'Unpin' : 'Pin') + '</button>' : '') + '</div>' +
-          (o.afterN === n ? o.afterHtml : '') + (kids.length ? '<div class="tr-c">' + treeHtml(kids, o, (depth || 0) + 1) + '</div>' : '') + '</div>';
+          (o.afterN === n ? o.afterHtml : '') + (kids.length ? '<div class="tr-c">' + (open ? treeHtml(kids, o, (depth || 0) + 1) : '') + '</div>' : '') + '</div>';
       }).join('') + '</div>';
     };
     document.addEventListener('click', (e) => {
       const t = e.target.closest('.tr-t'); if (!t) return;
       e.preventDefault(); const it = t.closest('.tr-i'), open = it.classList.toggle('is-open'), os = openSet(), k = t.getAttribute('data-tk');
       if (open) os.add(k); else os.delete(k); sess.set('pzg_tree_open', [...os].slice(-60));
+      const c = it.querySelector(':scope>.tr-c');   // children are built only when you open a branch
+      if (open && c && !c.firstElementChild) { const n = TN.get(k); if (n) c.innerHTML = treeHtml(tkids(n), { os, pin: !!it.closest('.pzsb-nav'), pins: new Set(pinned().map(x => x.p)) }, 1); }
     });
 
     const pagesIndex = () => {
@@ -979,7 +1021,8 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
 
       const build = (q, toks, remote) => {
         const nq = norm(q), by = { set: [], page: [], help: [], contest: [], team: [] }, groups = [], hits = new Set();
-        const best = INTENTS.filter(x => x[0].test(nq) && (x[4] !== 'g' || !isIn()) && (x[4] !== 'a' || isIn())).slice(0, 3);
+        const sh = new Set(), best = INTENTS.filter(x => x[0].test(nq) && (x[4] !== 'g' || !isIn()) && (x[4] !== 'a' || isIn()) && !sh.has(x[2]) && sh.add(x[2])).slice(0, 3), dg = q.replace(/[\s\-]/g, '');
+        if (/^\d{10}$/.test(dg)) { hits.add('/certificates/verify/' + dg); hits.add('/help/?q=Invalid+Certificate+ID'); groups.push({ t: 'cert', label: 'Looks like a certificate ID', sc: 97, rows: [{ t: 'cert', l: 'Verify certificate ' + dg, s: 'Open the verification page for this ID', h: '/certificates/verify/' + dg, ic: 'badge', tag: 'Verify', noHl: 1 }, { t: 'help', l: 'Certificate ID not working? Read the guide', s: 'Help Center article', h: '/help/?q=Invalid+Certificate+ID', ic: 'help', tag: 'Help', noHl: 1 }] }); }
         if (best.length) { best.forEach(x => hits.add(x[2])); groups.push({ t: 'page', label: 'Best match', sc: 90, rows: best.map(x => ({ t: 'page', l: x[1], s: 'Quick answer', h: x[2], ic: x[3], tag: 'Go', noHl: 1 })) }); }
         searchLocal(toks).sort((a, b) => b.s - a.s).forEach(x => { const g = by[x.it.t]; if (g && g.length < CAP[x.it.t] && !hits.has(x.it.h)) g.push({ t: x.it.t, l: x.it.l, s: x.it.s, h: x.it.h, ic: x.it.ic, tag: x.it.tag, _s: x.s }); });
         Object.keys(by).filter(k => by[k].length).forEach(k => groups.push({ t: k, label: TY[k].g, rows: by[k], sc: by[k][0]._s }));
@@ -1026,6 +1069,8 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
             }).catch(() => { });
         }, 140);
       };
+      const wrapEl = input.parentNode, neon = () => wrapEl.classList.toggle('is-typing', !!input.value.trim() && document.activeElement === input);
+      input.addEventListener('input', neon); input.addEventListener('focus', neon); input.addEventListener('blur', () => wrapEl.classList.remove('is-typing'));
       input.addEventListener('input', run);
       if (floating) input.addEventListener('focus', run);
       input.addEventListener('keydown', (e) => {
@@ -1057,6 +1102,8 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
     mS = makeSearch(sov.querySelector('#pzSovI'), sov.querySelector('#pzSovR'), false);
     dInput.addEventListener('focus', () => idle(loadIndex), { once: true });
     dInput.addEventListener('focus', () => idle(pageText));
+    const PH = ['Search pages, certificates, help, settings and people', 'Try \u201Ccancel subscription\u201D', 'Paste a certificate ID to verify it', 'Try \u201Cupload photo\u201D', 'Find a photographer by name']; let phi = 0;
+    setInterval(() => { if (document.hidden || document.activeElement === dInput || dInput.value) return; phi = (phi + 1) % PH.length; dInput.placeholder = PH[phi]; }, 4200);
     document.addEventListener('click', (e) => { if (!header.contains(e.target)) closeAllDd(); if (!dInput.parentNode.contains(e.target)) dS.hide(); });
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (window.innerWidth >= 1024 && !isCloudApp) { dInput.focus(); dInput.select(); } else openLayer('sov'); }
@@ -1202,7 +1249,7 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
         tab = document.createElement('button'); tab.type = 'button'; tab.className = 'pzsb-tab'; tab.textContent = 'Menu'; tab.setAttribute('aria-label', 'Open navigation');
         document.body.appendChild(root); document.body.appendChild(tab);
         tab.addEventListener('click', () => setFold(false));
-        root.querySelector('.pzsb-find').addEventListener('input', function () { query = this.value; render(true); });
+        let rq = 0; root.querySelector('.pzsb-find').addEventListener('input', function () { query = this.value; cancelAnimationFrame(rq); rq = requestAnimationFrame(() => render(true)); });
         root.querySelector('.pzsb-nav').addEventListener('scroll', function () { try { sessionStorage.setItem(K.scroll, this.scrollTop); } catch (e) { } }, { passive: true });
         root.addEventListener('mouseover', (e) => {
           if (!root.classList.contains('is-rail')) return;
