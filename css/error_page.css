@@ -22,8 +22,8 @@
   --err-accent: #0b7a4c;
   --err-accent-d: #086039;
   --err-tint: #e3f1e9;
-  --err-disp: "Bricolage Grotesque", "Manrope", system-ui, sans-serif;
-  --err-body: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --err-disp: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --err-body: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html {
@@ -43,6 +43,12 @@ body {
   font-family: var(--err-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+.err h1,
+.err-cloud h2,
+.err-code span {
+  font-optical-sizing: auto;
 }
 
 /* the injected "Back to top" bar and footer keep their natural height */
@@ -121,10 +127,10 @@ body > #pzg-footer-totop {
   font-family: var(--err-disp);
   font-size: clamp(4rem, 18vw, 9rem);
   font-size: 30cqw;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums;
 }
 
 .err-copy {
@@ -137,10 +143,10 @@ body > #pzg-footer-totop {
 .err h1 {
   margin: 0;
   font-family: var(--err-disp);
-  font-size: clamp(2rem, 1.1rem + 3.6vw, 3.6rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.25rem, 1.25rem + 3.8vw, 4rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   color: var(--err-ink);
 }
@@ -154,6 +160,28 @@ body > #pzg-footer-totop {
   text-wrap: pretty;
   color: var(--err-mute);
 }
+
+/* ---------- help line under the buttons ---------- */
+
+.err-help {
+  margin: clamp(20px, 3vw, 28px) auto 0;
+  max-width: 34rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.65;
+  color: var(--err-mute);
+}
+
+.err-help a {
+  color: var(--err-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--err-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.err-help a:hover { color: var(--err-accent); }
 
 /* ---------- buttons ---------- */
 
@@ -200,7 +228,8 @@ body > #pzg-footer-totop {
 }
 
 .err-btn:focus-visible,
-.err-link:focus-visible {
+.err-link:focus-visible,
+.err-help a:focus-visible {
   outline: 2px solid var(--err-accent);
   outline-offset: 3px;
 }
@@ -243,10 +272,10 @@ body > #pzg-footer-totop {
 .err-cloud h2 {
   margin: 0;
   font-family: var(--err-disp);
-  font-size: clamp(1.25rem, 1rem + 1vw, 1.65rem);
-  font-weight: 700;
+  font-size: clamp(1.4rem, 1.1rem + 1.1vw, 1.9rem);
+  font-weight: 600;
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 
 .err-cloud p {
@@ -312,6 +341,7 @@ body > #pzg-footer-totop {
 
   .err-art { width: min(100%, 720px); }
   .err-text { margin-left: 0; }
+  .err-help { margin-left: 0; }
   .err-actions { justify-content: flex-start; }
 
   .err-cloud {
