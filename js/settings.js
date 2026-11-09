@@ -598,6 +598,59 @@
     deletePasskey(pending).catch(function (e) { pkStatus(e.message, true); });
   }
 
+  /* ------------------------------------------------------- sign-in activity */
+  function fmtTime(v) {
+    if (!v) return 'Unknown time';
+    var d = new Date(String(v).replace(' ', 'T') + 'Z');
+    return isNaN(d.getTime()) ? v : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function fetchHistory(mode, offset) {
+    return fetch('/login_history?mode=' + mode + '&offset=' + offset, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (d) { if (!d || !d.success) throw new Error((d && d.error) || 'Could not load sign-in activity.'); return d; });
+  }
+  var devOffset = 0, hisOffset = 0, hisLoaded = false;
+  function deviceRow(d) {
+    var last = d.last || {};
+    var where = [last.method, last.ip].filter(Boolean).join(' / ');
+    return h('div', { class: 'row signin dev' },
+      h('div', { class: 'row-text' },
+        h('div', { class: 'row-title sm' }, d.label, d.current ? h('span', { class: 'pill ok', text: 'This device' }) : null),
+        h('div', { class: 'row-desc', text: 'Last sign-in ' + fmtTime(last.time) + (where ? ' / ' + where : '') }),
+        h('div', { class: 'row-desc', text: 'First signed in ' + fmtTime(d.first && d.first.time) + (d.count > 1 ? ' / ' + d.count + ' sign-ins' : '') })));
+  }
+  function loadDevices() {
+    var box = $('#deviceList'), more = $('#deviceMore');
+    more.disabled = true;
+    fetchHistory('devices', devOffset).then(function (d) {
+      if (devOffset === 0) box.textContent = '';
+      if (devOffset === 0 && !d.items.length) box.append(h('div', { class: 'plist-empty', text: 'No sign-ins recorded yet.' }));
+      d.items.forEach(function (it) { box.append(deviceRow(it)); });
+      devOffset = d.next_offset;
+      $('#deviceMoreWrap').hidden = !d.has_more;
+    }).catch(function (e) { if (devOffset === 0) { box.textContent = ''; box.append(h('div', { class: 'plist-empty', text: e.message })); } else toast(e.message, 'error'); })
+      .then(function () { more.disabled = false; });
+  }
+  function historyRow(it) {
+    var last = it.last || {};
+    var where = [last.method, last.ip].filter(Boolean).join(' / ');
+    return h('div', { class: 'row' },
+      h('div', { class: 'row-text' }, h('div', { class: 'row-title sm', text: it.label }), h('div', { class: 'row-desc', text: where })),
+      h('time', { class: 'history-time', text: fmtTime(last.time) }));
+  }
+  function loadHistory() {
+    var box = $('#historyList'), more = $('#historyMore');
+    more.disabled = true; more.textContent = 'Loading...';
+    fetchHistory('full', hisOffset).then(function (d) {
+      hisLoaded = true;
+      if (hisOffset === 0 && !d.items.length) box.append(h('div', { class: 'plist-empty', text: 'No sign-ins recorded yet.' }));
+      d.items.forEach(function (it) { box.append(historyRow(it)); });
+      hisOffset = d.next_offset;
+      $('#historyMoreWrap').hidden = !d.has_more;
+    }).catch(function (e) { toast(e.message, 'error'); })
+      .then(function () { more.disabled = false; more.textContent = 'Load more'; });
+  }
+
   /* ----------------------------------------------------------------- init */
   function init() {
     /* navigation */
@@ -712,7 +765,13 @@
     $('#openExport').addEventListener('click', function () { exErr(''); openModal('exportModal'); });
     $('#exportForm').addEventListener('submit', submitExport);
 
-    /* sign-in times */
+    /* sign-in activity */
+    $('#deviceMore').addEventListener('click', loadDevices);
+    $('#historyMore').addEventListener('click', loadHistory);
+    $('#openHistory').addEventListener('click', function () { openModal('historyModal'); if (!hisLoaded) loadHistory(); });
+    loadDevices();
+
+    /* leftover time tags */
     $$('time[data-ts]').forEach(function (t) {
       var d = new Date(String(t.dataset.ts).replace(' ', 'T') + 'Z');
       if (!isNaN(d.getTime())) t.textContent = d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -726,11 +785,16 @@
       $('#exFormatHint').textContent = EX_HINTS[exFmt];
     });
 
-    /* copy profile link */
-    $('#copyProfileLink').addEventListener('click', function () {
-      var url = this.dataset.url;
+    /* copy profile links */
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('.copy-btn'); if (!btn) return;
+      var url = btn.dataset.url;
       function ok() { toast('Link copied', 'success'); }
-      function fallback() { var i = $('#profileLinkInput'); i.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Copy failed. Select the link and copy it.', 'error'); } }
+      function fallback() {
+        var t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = url; document.body.append(t); t.select();
+        try { document.execCommand('copy'); ok(); } catch (err) { toast('Copy failed. Select the link and copy it.', 'error'); }
+        t.remove();
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback); else fallback();
     });
 
