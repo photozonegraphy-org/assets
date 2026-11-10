@@ -443,7 +443,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 
 /* ═════ sidebar ═════ */
 html.pzsb-open body{padding-left:268px;overflow-x:clip}
-@media(min-width:1024px) and (max-width:1499.98px){html.pzsb-rail body{padding-left:64px;overflow-x:clip}}
+html.pzsb-rail body{padding-left:64px;overflow-x:clip}
 .pzsb{position:fixed;left:0;top:var(--pz-h);bottom:0;width:268px;z-index:90;display:flex;background:#ffffff;border-right:1px solid var(--pz-line);font-size:14px;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),width .22s ease}
 .pzsb.is-show{transform:none}.pzsb.is-rail{width:64px}
 .pzsb-panel{flex:1;min-width:0;display:flex;flex-direction:column}
