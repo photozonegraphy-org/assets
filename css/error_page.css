@@ -46,8 +46,7 @@ body {
 }
 
 .err h1,
-.err-cloud h2,
-.err-code span {
+.err-cloud h2 {
   font-optical-sizing: auto;
 }
 
@@ -77,7 +76,7 @@ body > #pzg-footer-totop {
 
 .err-inner {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1320px;
   margin-inline: auto;
 }
 
@@ -94,7 +93,7 @@ body > #pzg-footer-totop {
 
 .err-art {
   grid-area: art;
-  width: min(100%, 600px);
+  width: min(100%, 720px);
   justify-self: center;
 }
 
@@ -103,34 +102,11 @@ body > #pzg-footer-totop {
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 3;
-  max-height: 58dvh;
+  max-height: 70dvh;
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
-}
-
-/* placeholder art for codes that don't have their own illustration yet */
-.err-code {
-  container-type: inline-size;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 58dvh;
-  border-radius: 28px;
-  background: var(--err-tint);
-  color: var(--err-accent);
-}
-
-.err-code span {
-  font-family: var(--err-disp);
-  font-size: clamp(4rem, 18vw, 9rem);
-  font-size: 30cqw;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: lining-nums;
 }
 
 .err-copy {
@@ -143,7 +119,7 @@ body > #pzg-footer-totop {
 .err h1 {
   margin: 0;
   font-family: var(--err-disp);
-  font-size: clamp(2.25rem, 1.25rem + 3.8vw, 4rem);
+  font-size: clamp(2.4rem, 1.3rem + 4vw, 4.5rem);
   font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.02em;
@@ -159,6 +135,49 @@ body > #pzg-footer-totop {
   line-height: 1.65;
   text-wrap: pretty;
   color: var(--err-mute);
+}
+
+/* ---------- what you can try ---------- */
+
+.err-tips {
+  margin: clamp(26px, 3.5vw, 40px) auto 0;
+  max-width: 34rem;
+  text-align: left;
+}
+
+.err-tips h2 {
+  margin: 0 0 14px;
+  font-family: var(--err-disp);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+}
+
+.err-tips ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.err-tips li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.9688rem;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--err-mute);
+}
+
+.err-tips li svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--err-accent);
 }
 
 /* ---------- help line under the buttons ---------- */
@@ -182,6 +201,22 @@ body > #pzg-footer-totop {
 }
 
 .err-help a:hover { color: var(--err-accent); }
+
+.err-ref {
+  margin: 20px auto 0;
+  max-width: 34rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--err-mute);
+  overflow-wrap: anywhere;
+}
+
+.err-ref strong,
+.err-ref #errPath {
+  color: var(--err-ink);
+  font-weight: 700;
+}
 
 /* ---------- buttons ---------- */
 
@@ -318,7 +353,6 @@ body > #pzg-footer-totop {
 
 @container err (max-width: 520px) {
   .err-btn { width: 100%; white-space: normal; }
-  .err-code { border-radius: 20px; }
 }
 
 /* ---------- medium: buttons side by side, Cloud strip in a row ---------- */
@@ -332,16 +366,18 @@ body > #pzg-footer-totop {
 
 @container err (min-width: 780px) {
   .err-hero {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
     grid-template-areas: "copy art";
     gap: clamp(24px, 4cqw, 64px);
     justify-items: start;
     text-align: left;
   }
 
-  .err-art { width: min(100%, 720px); }
+  .err-art { width: min(100%, 900px); }
   .err-text { margin-left: 0; }
   .err-help { margin-left: 0; }
+  .err-ref { margin-left: 0; }
+  .err-tips { margin-left: 0; }
   .err-actions { justify-content: flex-start; }
 
   .err-cloud {
