@@ -148,7 +148,18 @@
     [/\b(not working|bug|error|problem|issue|broken|report)\b/, 'Contact support', '/contact', 'mail'],
     [/\b(get|become|apply)\b.*\bverified\b|\bverified badge\b/, 'Getting a Verified badge', '/help/?q=Verified+badge', 'badge'],
     [/\b(about|our story|who (are|is))\b/, 'Our Story', '/about', 'book'],
-    [/\b(team|staff|ambassadors?)\b/, 'Our Team', '/Team', 'users']
+    [/\b(team|staff|ambassadors?)\b/, 'Our Team', '/Team', 'users'],
+    [/\b(delete|remove)\b.*\b(photos?|images?)\b/, 'Deleting a photo', '/help/?q=Delete+photo', 'trash'],
+    [/\b(how|when)\b.*\b(judged|scored|selected|chosen)\b|\bhow contests? work\b/, 'How contests work', '/help/?q=How+contests+work', 'trophy'],
+    [/\b(deadline|closing|closes|last date)\b/, 'Active contests', '/contests', 'trophy'],
+    [/\b(copyright|license|licence|ownership)\b/, 'Terms & Conditions', '/legal/terms', 'file'],
+    [/\b(cookies?|tracking)\b/, 'Cookie Policy', '/legal/privacy-policy#sec-cookies', 'file'],
+    [/\bbadges?\b/, 'Badges and certificates', ST + 'showcase', 'award', 'a'],
+    [/\b(theme|appearance|profile (look|style))\b/, 'Profile theme', ST + 'appearance', 'sliders', 'a'],
+    [/\b(location|city|hide my)\b/, 'Privacy and display', ST + 'privacy', 'sliders', 'a'],
+    [/\b(social links?|instagram|facebook|website link)\b/, 'Social links', ST + 'links', 'link', 'a'],
+    [/\b(sign out|log ?out)\b/, 'Sign out (Security)', ST + 'security', 'logout', 'a'],
+    [/\b(storage full|out of space|more storage|add storage)\b/, 'Add Cloud storage', ST + 'billing', 'cloud', 'a']
   ];
   const HI = { dawn: ['Morning', 'Early light', 'Good morning', 'Rise and shoot'], day: ['Hey', 'Hi there', 'Welcome back', 'Good to see you'], eve: ['Evening', 'Golden hour', 'Hey there', 'Welcome back'], night: ['Still up', 'Night owl', 'Late night', 'Hey'] };
 
@@ -268,7 +279,9 @@ html.pz-lock{overflow:hidden}
 .pz-header{position:fixed;top:0;left:0;right:0;height:var(--pz-h);z-index:100;background:#fff;border-bottom:1px solid var(--pz-line)}
 .pz-header.pz-scrolled{box-shadow:0 6px 20px -14px rgba(16,19,17,.35)}
 .pz-header.pz-behind,.pz-bnav.pz-behind{z-index:0!important}
-.pz-bar{height:100%;max-width:1680px;margin:0 auto;padding:0 clamp(12px,2.2vw,32px);display:flex;align-items:center;gap:8px}
+.pz-bar{height:100%;width:100%;padding:0 clamp(12px,2vw,32px);display:flex;align-items:center;gap:8px}
+.pz-l{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
+@media(min-width:1600px){.pz-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,460px) minmax(0,1fr);column-gap:20px}.pz-search{max-width:none;width:100%;margin:0}.pz-actions{justify-self:end;margin-left:0}}
 .pz-logo{display:flex;align-items:center;flex:none;margin-right:10px}.pz-logo img{height:28px;width:auto;display:block}
 .pz-nav{display:flex;align-items:center;gap:1px}
 .pz-dd{position:relative}
@@ -339,9 +352,9 @@ html.pz-lock{overflow:hidden}
 .pz-rn{padding:22px 12px;text-align:center;font-size:13.5px;color:var(--pz-mute)}
 .pz-rx{flex:none;width:28px;height:28px;margin-left:2px;border-radius:8px;display:grid;place-items:center;color:#8a8f8b;cursor:pointer}
 .pz-rx:hover{background:#e6e8e6;color:var(--pz-ink)}
-.ty-page{--tc:#0b7a4c;--tb:#e3f1e9}.ty-help{--tc:#a15c00;--tb:#fbf0da}.ty-set{--tc:#0f766e;--tb:#def2ef}
-.ty-contest{--tc:#c2410c;--tb:#fce9df}.ty-team{--tc:#7c5a2a;--tb:#f1ebe0}.ty-user{--tc:#1d4ed8;--tb:#e6edfb}
-.ty-cert{--tc:#475569;--tb:#e8ecf1}.ty-here{--tc:#c0392b;--tb:#fbe7e4}
+.ty-page,.ty-contest,.ty-team{--tc:#14161a;--tb:#eeeeee}
+.ty-user,.ty-cert,.ty-help{--tc:#1738a8;--tb:#e7ecfb}
+.ty-here,.ty-set{--tc:#a8201a;--tb:#fbe9e8}
 .pz-hit{animation:pzHit 5s ease;border-radius:4px}
 @keyframes pzHit{0%{background:transparent}6%,72%{background:rgba(255,205,70,.7);box-shadow:0 0 0 4px rgba(255,205,70,.7)}100%{background:transparent;box-shadow:0 0 0 4px transparent}}
 
@@ -430,8 +443,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 
 /* ═════ sidebar ═════ */
 html.pzsb-open body{padding-left:268px;overflow-x:clip}
-html.pzsb-rail body{overflow-x:clip}
-@media(min-width:1024px) and (max-width:1499.98px){html.pzsb-rail body{padding-left:64px}}
+@media(min-width:1024px) and (max-width:1499.98px){html.pzsb-rail body{padding-left:64px;overflow-x:clip}}
 .pzsb{position:fixed;left:0;top:var(--pz-h);bottom:0;width:268px;z-index:90;display:flex;background:#ffffff;border-right:1px solid var(--pz-line);font-size:14px;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),width .22s ease}
 .pzsb.is-show{transform:none}.pzsb.is-rail{width:64px}
 .pzsb-panel{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -525,6 +537,12 @@ html.pzsb-rail body{overflow-x:clip}
 .pzsb-fh{padding:4px 8px 8px;font:700 16px var(--pz-disp);letter-spacing:-.01em}
 /* premium touches (cheap: transforms, opacity, small shadows only) */
 .pz-search.is-typing input,.pz-sov-in.is-typing input{border-color:#19c37d;background:#fff;animation:pzNeon 2.2s ease-in-out infinite}
+@property --pzA{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes pzSpin{to{--pzA:360deg}}
+.pz-search::before,.pz-sov-in::before{content:"";position:absolute;inset:-3px;border-radius:14px;background:conic-gradient(from var(--pzA),#19c37d,#3dffa6,#22d3ee,#a3ff6b,#19c37d);filter:blur(8px);opacity:0;transition:opacity .3s,filter .12s;pointer-events:none}
+.pz-search.is-typing::before,.pz-sov-in.is-typing::before{opacity:.75;animation:pzSpin 3.2s linear infinite}
+.pz-search.pz-key::before,.pz-sov-in.pz-key::before{opacity:1;filter:blur(5px)}
+.pz-search input,.pz-sov-in input{position:relative;z-index:1}.pz-search .pz-si,.pz-sov-in>svg{z-index:2}
 .pz-search:focus-within .pz-si{color:var(--pz-accent)}.pz-si{transition:color .2s}
 .pz-logo img{transition:transform .25s}.pz-logo:hover img{transform:scale(1.03)}
 .pz-btn-p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 6px 14px -8px rgba(11,122,76,.7)}.pz-btn-p:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 20px -10px rgba(11,122,76,.8)}
@@ -537,7 +555,7 @@ html.pzsb-rail body{overflow-x:clip}
 .pzsb-gi0{transition:background .2s,color .2s,transform .2s}.pzsb-gh:hover .pzsb-gi0{transform:scale(1.08) rotate(-4deg)}
 .tr-i.is-open>.tr-c .tr-i::before{transform-origin:top;animation:pzGrow .38s both cubic-bezier(.22,1,.36,1)}.tr-i.is-open>.tr-c .tr-i::after{transform-origin:left;animation:pzTick .3s .08s both}
 .pz-tile{transition:transform .15s,border-color .15s}.pz-tile:active{transform:scale(.97)}
-@media(prefers-reduced-motion:reduce){.pz-search input,.pz-sov-in input,.tr-i::before,.tr-i::after,.pz-ri,.pz-it{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.pz-search::before,.pz-sov-in::before,.pz-search input,.pz-sov-in input,.tr-i::before,.tr-i::after,.pz-ri,.pz-it{animation:none!important;transition:none!important}}
 /* motion */
 @keyframes pzUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes pzPop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
@@ -662,8 +680,8 @@ html.pzsb-rail body{overflow-x:clip}
     const header = document.createElement('header');
     header.className = 'pz-header';
     header.innerHTML =
-      '<div class="pz-bar"><a href="/" class="pz-logo" aria-label="PhotoZone Graphy home"><img src="' + LOGO + '" alt="PhotoZone Graphy" fetchpriority="high" decoding="async"></a>' +
-      '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.filter(g => g.side === 'l').map(ddHtml).join('') + '</nav>' +
+      '<div class="pz-bar"><div class="pz-l"><a href="/" class="pz-logo" aria-label="PhotoZone Graphy home"><img src="' + LOGO + '" alt="PhotoZone Graphy" fetchpriority="high" decoding="async"></a>' +
+      '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.filter(g => g.side === 'l').map(ddHtml).join('') + '</nav></div>' +
       '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="listbox"></div></div>' +
       '<div class="pz-actions"><nav class="pz-nav pz-d-only" aria-label="More">' + NAV.filter(g => g.side === 'r').map(ddHtml).join('') + '</nav><span class="pz-sep pz-d-only"></span>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><div class="pz-auth" id="pzAuth"></div>' +
@@ -1012,11 +1030,13 @@ html.pzsb-rail body{overflow-x:clip}
         box.innerHTML = h || '<div class="pz-rn">' + empty + '</div>';
         act = -1; if (floating) box.classList.add('is-open');
       };
+      const SUG_M = ['cancel subscription', 'change password', 'download my data', 'update payment card', 'upload photo', 'verify certificate', 'find a photographer', 'start free trial', 'notification settings', 'edit my profile', 'delete photo', 'contest results'];
+      const SUG_G = ['create an account', 'start free trial', 'how to upload photos', 'verify certificate', 'contact support', 'refund policy', 'what is PhotoZone Cloud', 'become a juror', 'send large files', 'remove background'];
       const idle2 = () => {
-        const quick = [['/help/', 'Help Center'], ['/photographers', 'Photographers'], ['/contests', 'Active Contests'], ['/membership', 'Membership & Pricing']]
-          .map(([h]) => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ t: i.t, l: i.l, h: i.h, ic: i.ic, s: i.s, noHl: 1 }));
+        const quick = ['/help/', '/photographers', '/contests', '/certificates/verify', '/membership', '/site/reviews'].map(h => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ t: i.t, l: i.l, h: i.h, ic: i.ic, s: i.s, noHl: 1 }));
+        const sug = (isIn() ? SUG_M : SUG_G).slice().sort(() => Math.random() - .5).slice(0, 5).map(x => ({ t: 'help', l: x, ic: 'search', h: '#', sq: x, noHl: 1, tag: 'Try' }));
         const rv = visits(3).map(r => ({ t: 'page', l: r.t, h: r.p, ic: 'clock', s: rel(r.ts), noHl: 1 }));
-        paint([{ t: 'page', label: 'Recent searches', clear: recents().length, rows: recents().map(q => ({ t: 'page', l: q, ic: 'search', h: '#', q, noHl: 1, tag: null })) }, { t: 'help', label: 'Recently visited', rows: rv }, { t: 'page', label: 'Quick links', rows: quick }], [], '');
+        paint([{ t: 'page', label: 'Recent searches', clear: recents().length, rows: recents().map(q => ({ t: 'page', l: q, ic: 'search', h: '#', q, noHl: 1, tag: null })) }, { t: 'help', label: 'Try searching for', rows: sug }, { t: 'page', label: 'Recently visited', rows: rv }, { t: 'page', label: 'Quick links', rows: quick }], [], '');
       };
 
       const build = (q, toks, remote) => {
@@ -1069,7 +1089,7 @@ html.pzsb-rail body{overflow-x:clip}
             }).catch(() => { });
         }, 140);
       };
-      const wrapEl = input.parentNode, neon = () => wrapEl.classList.toggle('is-typing', !!input.value.trim() && document.activeElement === input);
+      let kt = 0; const wrapEl = input.parentNode, neon = () => { wrapEl.classList.toggle('is-typing', !!input.value.trim() && document.activeElement === input); wrapEl.classList.add('pz-key'); clearTimeout(kt); kt = setTimeout(() => wrapEl.classList.remove('pz-key'), 140); };
       input.addEventListener('input', neon); input.addEventListener('focus', neon); input.addEventListener('blur', () => wrapEl.classList.remove('is-typing'));
       input.addEventListener('input', run);
       if (floating) input.addEventListener('focus', run);
@@ -1089,6 +1109,7 @@ html.pzsb-rail body{overflow-x:clip}
         const a = e.target.closest('.pz-ri'); if (!a) return;
         const r = rows[+a.dataset.i]; if (!r) return;
         if (e.target.closest('.pz-rx')) { e.preventDefault(); e.stopPropagation(); store.set(K.recent, recents().filter(x => x !== r.q)); run(); input.focus(); return; }
+        if (r.sq) { e.preventDefault(); input.value = r.sq; input.dispatchEvent(new Event('input')); input.focus(); return; }
         if (r.q) { e.preventDefault(); input.value = r.q; run(); input.focus(); return; }
         saveRecent(input.value.trim());
         if (r.el) { e.preventDefault(); closeAll(); hide(); flash(r.el); return; }
@@ -1102,8 +1123,8 @@ html.pzsb-rail body{overflow-x:clip}
     mS = makeSearch(sov.querySelector('#pzSovI'), sov.querySelector('#pzSovR'), false);
     dInput.addEventListener('focus', () => idle(loadIndex), { once: true });
     dInput.addEventListener('focus', () => idle(pageText));
-    const PH = ['Search pages, certificates, help, settings and people', 'Try \u201Ccancel subscription\u201D', 'Paste a certificate ID to verify it', 'Try \u201Cupload photo\u201D', 'Find a photographer by name']; let phi = 0;
-    setInterval(() => { if (document.hidden || document.activeElement === dInput || dInput.value) return; phi = (phi + 1) % PH.length; dInput.placeholder = PH[phi]; }, 4200);
+    const PH = ['Search pages, certificates, help, settings and people', 'Try \u201Ccancel subscription\u201D', 'Paste a certificate ID to verify it', 'Try \u201Cupload photo\u201D', 'Find a photographer by name', 'Try \u201Cchange password\u201D', 'Ask \u201Chow do I create an account?\u201D', 'Try \u201Cfree trial\u201D', 'Search the Help Center', 'Try \u201Cdownload my data\u201D', 'Looking for a jury member?', 'Try \u201Cupdate payment card\u201D', 'Search contests and winners', 'Try \u201Ccontact support\u201D']; let phi = 0;
+    setInterval(() => { if (document.hidden || document.activeElement === dInput || dInput.value) return; phi = (phi + 1) % PH.length; dInput.placeholder = PH[phi]; }, 2800);
     document.addEventListener('click', (e) => { if (!header.contains(e.target)) closeAllDd(); if (!dInput.parentNode.contains(e.target)) dS.hide(); });
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (window.innerWidth >= 1024 && !isCloudApp) { dInput.focus(); dInput.select(); } else openLayer('sov'); }
@@ -1112,9 +1133,9 @@ html.pzsb-rail body{overflow-x:clip}
 
     /* ═════════ SIDEBAR (tablets and larger). Collapsed = icon rail; hover an icon to open that menu beside it ═════════ */
     Side = (function () {
-      let root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openId = sess.get(K.open), query = '';
+      let root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openG = new Set(Array.isArray(sess.get(K.open)) ? sess.get(K.open) : []), seeded = false, tOpen = false, query = '';
       const enough = () => window.innerWidth >= 768, wide = () => window.innerWidth >= 1024;
-      const folded = () => { const v = localStorage.getItem(K.fold); return v === null ? !wide() : v === '1'; };
+      const folded = () => wide() ? localStorage.getItem(K.fold) === '1' : !tOpen;   // desktop: open unless YOU closed it; tablet overlay: closed until opened
       const allowed = () => window.top === window.self && !QUIET.test(location.pathname) && !isCloudApp && enough() && !(U.user && U.user.enabled === false);
       const n2 = (h) => String(h || '').split('?')[0].replace(/\/+$/, '').toLowerCase().replace(/_/g, '-') || '/';
 
@@ -1164,7 +1185,7 @@ html.pzsb-rail body{overflow-x:clip}
       function render(keepScroll) {
         if (!root) return;
         const nv = root.querySelector('.pzsb-nav'), top = nv.scrollTop, q = query.trim().toLowerCase(), pinList = pinned(), pins = new Set(pinList.map(x => x.p)), os = openSet(), a = findActive();
-        if (openId === null || openId === undefined) openId = a && a.g.items ? a.g.id : '';
+        if (!seeded) { seeded = true; if (sess.get(K.open) === null) { if (groups.some(g => g.id === 'account')) openG.add('account'); if (a && a.g.items) openG.add(a.g.id); } }
         if (q) needHelp();
         const subHtml = subs.length ? '<div class="pzsb-sub">' + subs.map(s => '<a class="pzsb-s" href="#' + esc(s.key) + '" data-k="' + esc(s.key) + '">' + esc(s.label) + '</a>').join('') + '</div>' : '';
         let h = '';
@@ -1182,7 +1203,7 @@ html.pzsb-rail body{overflow-x:clip}
           }
           const items = q ? (g.label.toLowerCase().indexOf(q) > -1 ? g.items : filt(g.items, q)) : g.items;
           if (!items.length) return;
-          const open = q ? true : g.id === openId;
+          const open = q ? true : openG.has(g.id);
           h += '<div class="pzsb-g' + (open ? ' is-open' : '') + '" data-g="' + esc(g.id) + '"><button type="button" class="pzsb-gh" aria-expanded="' + open + '"><span class="pzsb-gi0">' + ic(g.ic, 16) + '</span><span class="t">' + esc(g.label) + '</span><span class="pzsb-n">' + g.items.length + '</span><i class="pzsb-caret" aria-hidden="true"></i></button><div class="pzsb-gc"><div class="pzsb-gi">' +
             treeHtml(items, { os, pin: true, pins, force: !!q, afterN: (!q && a && a.g === g) ? a.n : null, afterHtml: subHtml }) + '</div></div></div>';
         });
@@ -1239,7 +1260,7 @@ html.pzsb-rail body{overflow-x:clip}
         if (sbScrim) { sbScrim.remove(); sbScrim = null; }
         if (!wide() && !f) { sbScrim = document.createElement('div'); sbScrim.className = 'pzsb-scrim'; sbScrim.addEventListener('click', () => setFold(true)); document.body.appendChild(sbScrim); }
       }
-      const setFold = (v) => { try { localStorage.setItem(K.fold, v ? '1' : '0'); } catch (e) { } layout(); };
+      const setFold = (v) => { if (wide()) { try { localStorage.setItem(K.fold, v ? '1' : '0'); } catch (e) { } } else tOpen = !v; layout(); };
 
       function mount() {
         if (root || !allowed()) return;
@@ -1263,10 +1284,10 @@ html.pzsb-rail body{overflow-x:clip}
           if (rb) { if (fly.dataset.pin === '1' && fly.dataset.g === rb.getAttribute('data-rail')) { fly.dataset.pin = ''; hideFly(0); } else { showFly(rb); fly.dataset.pin = '1'; } return; }
           const gh = e.target.closest('.pzsb-gh');
           if (gh) {
-            const g = gh.parentNode, id = g.getAttribute('data-g'), was = g.classList.contains('is-open');
-            root.querySelectorAll('.pzsb-g.is-open').forEach(x => { x.classList.remove('is-open'); x.firstChild.setAttribute('aria-expanded', 'false'); });
-            if (!was) { g.classList.add('is-open'); gh.setAttribute('aria-expanded', 'true'); if (id === 'help') needHelp(); }
-            openId = was ? '' : id; sess.set(K.open, openId); return;
+            const g = gh.parentNode, id = g.getAttribute('data-g'), now = g.classList.toggle('is-open');
+            gh.setAttribute('aria-expanded', String(now));
+            if (now) { openG.add(id); if (id === 'help') needHelp(); } else openG.delete(id);
+            sess.set(K.open, [...openG]); return;
           }
           const pin = e.target.closest('.tr-pin'); if (pin) { togglePin(pin.getAttribute('data-pin'), pin.getAttribute('data-t')); render(true); renderDrawer(); return; }
           if (e.target.closest('[data-clear]')) { store.del(K.visits); render(true); return; }
