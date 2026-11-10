@@ -17,7 +17,7 @@
   const API = '/auth/nav-ajax.php';
   const API_NOTIF = '/get_notifications';
   const LOGO = 'https://img.photozonegraphy.com/assets/dark_logo.png';
-  const K = { user: 'pzg_sb_user', recent: 'pzg_nb_recent', visits: 'pzg_sb_recent', pins: 'pzg_sb_pins', idx: 'pzg_nb_idx3', fold: 'pzg_sb_collapsed', open: 'pzg_sb_open', scroll: 'pzg_sb_scroll' };
+  const K = { user: 'pzg_sb_user', recent: 'pzg_nb_recent', visits: 'pzg_sb_recent', pins: 'pzg_sb_pins', idx: 'pzg_nb_idx3', fold: 'pzg_sb_hidden', open: 'pzg_sb_open', scroll: 'pzg_sb_scroll' };
   const QUIET = /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i;   // no bottom bar, sidebar or visit log here
 
   // l label · h link · ic icon · d description · k hidden search words
@@ -442,6 +442,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 @media(prefers-reduced-motion:reduce){.pz-drawer,.pz-sheet,.pz-sov,.pz-scrim,.pz-pn,.pz-bnav,.pzsb{transition:none!important}}
 
 /* ═════ sidebar ═════ */
+.pzsb-tab{display:flex;align-items:center;gap:7px}
 html{--pzsb-w:0px;--pzsb-vw:calc(100vw - var(--pzsb-w))}
 html.pzsb-open{--pzsb-w:268px}
 html.pzsb-rail{--pzsb-w:64px}
@@ -1252,9 +1253,9 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
       };
       function layout() {
         if (!root) return;
-        const f = folded(), show = wide() ? true : !f, rail = wide() && f;
+        const f = folded(), show = !f, rail = false;
         root.classList.toggle('is-show', show); root.classList.toggle('is-rail', rail);
-        document.documentElement.classList.toggle('pzsb-open', wide());
+        document.documentElement.classList.toggle('pzsb-open', wide() && !f);
         document.documentElement.classList.toggle('pzsb-rail', rail);
         tab.style.display = show ? 'none' : '';
         if (fly && !rail) { fly.dataset.pin = ''; fly.classList.remove('is-on'); }
@@ -1268,7 +1269,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
         root = document.createElement('aside'); root.className = 'pzsb'; root.setAttribute('aria-label', 'Site navigation');
         root.innerHTML = '<div class="pzsb-rail"></div><div class="pzsb-panel"><div class="pzsb-head"><div class="pzsb-top"><div class="pzsb-hi"><span>Explore</span><b>PhotoZone</b></div><button type="button" class="pzsb-fold" data-fold="1" title="Collapse ( [ )" aria-label="Collapse sidebar">' + ic('arrowr', 15).replace('<svg ', '<svg style="transform:rotate(180deg)" ') + '</button></div><input class="pzsb-find" type="search" placeholder="Find a page   ( / )" aria-label="Find a page" autocomplete="off"></div><nav class="pzsb-nav" aria-label="Pages"></nav><div class="pzsb-foot"></div></div><div class="pzsb-fly" role="menu"></div>';
         fly = root.querySelector('.pzsb-fly');
-        tab = document.createElement('button'); tab.type = 'button'; tab.className = 'pzsb-tab'; tab.textContent = 'Menu'; tab.setAttribute('aria-label', 'Open navigation');
+        tab = document.createElement('button'); tab.type = 'button'; tab.className = 'pzsb-tab'; tab.innerHTML = ic('menu', 16) + 'Menu'; tab.setAttribute('aria-label', 'Open navigation');
         document.body.appendChild(root); document.body.appendChild(tab);
         tab.addEventListener('click', () => setFold(false));
         let rq = 0; root.querySelector('.pzsb-find').addEventListener('input', function () { query = this.value; cancelAnimationFrame(rq); rq = requestAnimationFrame(() => render(true)); });
@@ -1321,8 +1322,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
       let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!allowed()) unmount(); else if (!root) mount(); else layout(); }, 120); }, { passive: true });
       const redo = () => { if (!root) return; groups = build(); render(true); foot(); if (fly && fly.classList.contains('is-on')) { const b = root.querySelector('[data-rail="' + fly.dataset.g + '"]'); if (b) showFly(b); } };
       return {
-        init() { if (allowed()) { if (wide()) { document.documentElement.classList.add('pzsb-open'); if (folded()) document.documentElement.classList.add('pzsb-rail'); } mount(); } },   // reserve the space first: no page jump
-        sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
+        init() { if (allowed()) { if (wide() && !folded()) document.documentElement.classList.add('pzsb-open'); mount(); } },        sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
         refresh: redo
       };
     })();
