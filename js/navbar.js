@@ -442,9 +442,10 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 @media(prefers-reduced-motion:reduce){.pz-drawer,.pz-sheet,.pz-sov,.pz-scrim,.pz-pn,.pz-bnav,.pzsb{transition:none!important}}
 
 /* ═════ sidebar ═════ */
-html.pzsb-open body{padding-left:268px;overflow-x:clip}
-html.pzsb-rail body{padding-left:64px;overflow-x:clip}
-.pzsb{position:fixed;left:0;top:var(--pz-h);bottom:0;width:268px;z-index:90;display:flex;background:#ffffff;border-right:1px solid var(--pz-line);font-size:14px;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),width .22s ease}
+html{--pzsb-w:0px;--pzsb-vw:calc(100vw - var(--pzsb-w))}
+html.pzsb-open{--pzsb-w:268px}
+html.pzsb-open.pzsb-rail{--pzsb-w:64px}
+html.pzsb-open body{padding-left:var(--pzsb-w);overflow-x:clip}.pzsb{position:fixed;left:0;top:var(--pz-h);bottom:0;width:268px;z-index:90;display:flex;background:#ffffff;border-right:1px solid var(--pz-line);font-size:14px;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),width .22s ease}
 .pzsb.is-show{transform:none}.pzsb.is-rail{width:64px}
 .pzsb-panel{flex:1;min-width:0;display:flex;flex-direction:column}
 .pzsb.is-rail .pzsb-panel{display:none}.pzsb:not(.is-rail) .pzsb-rail{display:none}
@@ -1253,7 +1254,7 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
         if (!root) return;
         const f = folded(), show = wide() ? true : !f, rail = wide() && f;
         root.classList.toggle('is-show', show); root.classList.toggle('is-rail', rail);
-        document.documentElement.classList.toggle('pzsb-open', wide() && !f);
+        document.documentElement.classList.toggle('pzsb-open', wide());
         document.documentElement.classList.toggle('pzsb-rail', rail);
         tab.style.display = show ? 'none' : '';
         if (fly && !rail) { fly.dataset.pin = ''; fly.classList.remove('is-on'); }
@@ -1320,7 +1321,7 @@ html.pzsb-rail body{padding-left:64px;overflow-x:clip}
       let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!allowed()) unmount(); else if (!root) mount(); else layout(); }, 120); }, { passive: true });
       const redo = () => { if (!root) return; groups = build(); render(true); foot(); if (fly && fly.classList.contains('is-on')) { const b = root.querySelector('[data-rail="' + fly.dataset.g + '"]'); if (b) showFly(b); } };
       return {
-        init() { if (allowed()) { if (wide() && !folded()) document.documentElement.classList.add('pzsb-open'); else if (wide()) document.documentElement.classList.add('pzsb-rail'); mount(); } },   // reserve the space first: no page jump
+        init() { if (allowed()) { if (wide()) { document.documentElement.classList.add('pzsb-open'); if (folded()) document.documentElement.classList.add('pzsb-rail'); } mount(); } },   // reserve the space first: no page jump
         sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
         refresh: redo
       };
