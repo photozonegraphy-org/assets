@@ -623,3 +623,47 @@ html.pz-cloud .pzsb-tab{z-index:96}                                           /*
 .pzs-by b{font-size:clamp(1.2rem,3.4vw,1.7rem);letter-spacing:-.02em;color:var(--ink)}.pzs-by p{grid-column:2;margin:2px 0 0;color:var(--ink-3)}.pzs-av2{grid-row:span 2;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--accent);color:#fff;font:700 1.3rem inherit}
 #pzcShareGrid{gap:14px!important}#pzcShareGrid .pzc-tile{border-radius:20px;overflow:hidden;box-shadow:0 6px 22px rgba(15,23,42,.1);transition:box-shadow .2s}#pzcShareGrid .pzc-tile:hover{box-shadow:0 12px 32px rgba(15,23,42,.18)}#pzcShareGrid .pzc-tile img{transition:transform .5s cubic-bezier(.2,.8,.2,1)}#pzcShareGrid .pzc-tile:hover img{transform:scale(1.05)}
 .pzs-pdfv{display:grid;gap:10px;justify-items:center;padding:10px;width:100%}.pzs-pdfpage{background:#fff;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.35);max-width:100%}
+
+/* ===== every window now uses the solid nudge look ===== */
+.pzc-modal-back{background:rgba(16,22,34,.5)!important;-webkit-backdrop-filter:blur(6px)!important;backdrop-filter:blur(6px)!important}
+.pzc-modal{background:var(--bg-solid,#fff)!important;color:var(--ink,#121620)!important;border:0!important;border-radius:22px!important;box-shadow:0 0 0 1px rgba(18,22,32,.06),0 30px 70px -20px rgba(18,28,50,.4)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) .pzc-modal{background:#171a21!important}}
+@media (max-width:560px){.pzc-modal-back{align-items:flex-end!important;padding:0!important}.pzc-modal{width:100%!important;max-width:none!important;border-radius:22px 22px 0 0!important;max-height:92dvh}}
+/* ===== Import / Export window ===== */
+.pzn-overlay{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(16,22,34,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .25s}
+.pzn-overlay.in{opacity:1}
+.pzn-card{position:relative;display:grid;grid-template-columns:300px minmax(0,1fr);width:100%;max-width:880px;max-height:min(92vh,720px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;box-shadow:0 0 0 1px rgba(18,22,32,.06),0 30px 70px -20px rgba(18,28,50,.4);transform:translateY(14px) scale(.985);opacity:0;transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.pzn-overlay.in .pzn-card{transform:none;opacity:1}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) .pzn-card{background:#171a21;color:#eceff4}}
+.pzn-x{position:absolute;top:12px;right:14px;z-index:3;width:34px;height:34px;border:0;border-radius:50%;background:rgba(127,135,150,.16);color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.pzn-visual{display:flex;flex-direction:column;justify-content:space-between;padding:26px;color:#fff;background:linear-gradient(180deg,rgba(14,32,70,.35),rgba(14,32,70,.9)),#1b3a73 url(https://img.photozonegraphy.com/gallery-images/milk-waterfall_petredalea_landscape_20260626_373.webp) center top/cover}
+.pzn-logo{align-self:flex-start;padding:7px 13px;border-radius:99px;background:#fff;color:#0f1420;font:800 12px/1 inherit;letter-spacing:.02em}
+.pzn-perks p{margin:0 0 12px;font-size:16px;font-weight:800}.pzn-perks ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}.pzn-perks li{font-size:13px;line-height:1.45;font-weight:600;padding-left:18px;position:relative}.pzn-perks li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:50%;background:#ffe3a1}
+.pzn-main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:22px 26px 20px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pzn-tabs{display:flex;gap:4px;padding:4px;margin:0 36px 16px 0;border-radius:14px;background:rgba(127,135,150,.14)}
+.pzn-tabs button{flex:1;min-height:42px;border:0;border-radius:11px;background:transparent;color:inherit;opacity:.7;font:700 14px/1 inherit;cursor:pointer}
+.pzn-tabs button.on{background:var(--bg-solid,#fff);opacity:1;box-shadow:0 1px 2px rgba(18,28,50,.16)}
+@media (prefers-color-scheme:dark){html:not([data-theme="light"]) .pzn-tabs button.on{background:#262a33}}
+.pzn-sec{margin:0 0 16px}.pzn-sec h4{margin:0 0 8px;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.6}
+.pzn-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:0 0 8px;border:1px solid rgba(127,135,150,.28);border-radius:14px}
+.pzn-rname{display:grid;min-width:0}.pzn-rname b{font-size:14.5px}.pzn-rname small{opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pzn-racts{display:flex;gap:6px;flex:none}
+.pzn-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;font-size:14px;line-height:1.45;cursor:pointer}.pzn-opt input{margin-top:3px;flex:none;accent-color:var(--accent,#2855a0)}
+.pzn-treebox{max-height:220px;overflow:auto;margin:6px 0;border:1px solid rgba(127,135,150,.28);border-radius:12px;padding:4px}
+.pzn-tr{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;font-size:13.5px;cursor:pointer}.pzn-tr:hover{background:rgba(127,135,150,.12)}.pzn-tr small{margin-left:auto;opacity:.6}
+.pzn-foot{position:sticky;bottom:-20px;padding:12px 0 2px;background:inherit;display:flex;justify-content:flex-end}
+@media (max-width:760px){.pzn-card{grid-template-columns:1fr;max-width:480px;overflow-y:auto}.pzn-visual{display:none}.pzn-main{padding:20px 18px 18px;overflow:visible}}
+@media (max-width:560px){.pzn-overlay{align-items:flex-end;padding:0}.pzn-card{max-width:none;max-height:94dvh;border-radius:22px 22px 0 0}.pzn-row{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.pzn-overlay,.pzn-card{transition:none!important}}
+/* ===== Hosting dashboards ===== */
+.pzc-htabs{margin:6px 0 0;max-width:260px}.pzc-hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+.pzc-hnote{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin:10px 0;border-radius:12px;background:var(--accent-tint,#e8effa);flex-wrap:wrap}
+.pzc-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
+.pzc-kpi{display:grid;gap:2px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}.pzc-kpi small{color:var(--ink-4);font-weight:700}.pzc-kpi b{font-size:1.65rem;letter-spacing:-.02em;color:var(--ink)}.pzc-kpi span{font-size:.78rem;color:var(--ink-4)}.pzc-kpi em{font-style:normal;font-size:.78rem;font-weight:800}.pzc-kpi em.up{color:#1d8a52}.pzc-kpi em.down{color:#c0392b}
+.pzc-hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
+.pzc-hcard{padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--bg);min-width:0;display:grid;gap:10px;align-content:start}.pzc-hcard h4{margin:0;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-4)}
+.pzc-chart{width:100%;height:120px;display:block}.pzc-geo{width:100%;height:auto;color:var(--ink);background:var(--bg-sunk);border-radius:12px}
+.pzc-meter{display:grid;gap:4px;font-size:.86rem}.pzc-meter span{color:var(--ink-4)}.pzc-bar-fill.warn{background:#d6382f!important}
+.pzc-toplist{display:grid;gap:6px}.pzc-toplist div{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}.pzc-toplist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pzc-toplist b{flex:none}
+.pzc-stack{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--bg-sunk)}.pzc-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem;color:var(--ink-4);margin-top:6px}.pzc-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.pzc-big{font-size:2rem;letter-spacing:-.02em}
+@media (max-width:560px){.pzc-kpis{grid-template-columns:repeat(2,1fr)}.pzc-hgrid{grid-template-columns:1fr}.pzc-host{grid-template-columns:1fr}.pzc-gal-bar{flex-wrap:wrap;gap:10px}}
