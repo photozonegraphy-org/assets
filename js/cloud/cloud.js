@@ -437,9 +437,10 @@ function tileMenu(id, anchor) {
     { label: 'Details & edit', icon: 'info', onClick: () => openLightbox(S.files, S.pos.get(id), true) }, '-',
     { label: f.is_favorite ? 'Remove favorite' : 'Add to favorites', icon: 'star', onClick: () => doFavorite(ids, !f.is_favorite) },
     { label: 'Move to…', icon: 'move', onClick: () => doMove(ids) }, { label: 'Copy to…', icon: 'copy', onClick: () => doCopy(ids) }, { label: 'Add tags…', icon: 'tag', onClick: () => doTags(ids) }, '-',
-    { label: 'Send to…', icon: 'upload', onClick: () => PZCIntegrations.send(ids) },
+    { label: 'Export to…', icon: 'download', onClick: () => PZCIntegrations.hub('export', { ids }) },
     ...(settings().showHosting ? [{ label: 'Host publicly…', icon: 'link', onClick: () => hostSelected(ids) }] : []),
-    ...(ids.length === 1 ? [{ label: 'Compress / convert…', icon: 'sliders', onClick: () => PZCTransform.open(S.byId.get(ids[0]), { getUrl: async (f) => { const x = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); }, upload: (files) => startUploads(files) }) }] : []),
+    ...(ids.length === 1 && /\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/i.test((S.byId.get(ids[0]) || {}).name || '') ? [{ label: 'Set thumbnail…', icon: 'image', onClick: () => pickThumb(ids[0]) }] : []),
+    ...(ids.length === 1 && /\.(jpe?g|png|webp|gif|bmp|avif|heic|pdf)$/i.test((S.byId.get(ids[0]) || {}).name || '') ? [{ label: 'Compress / convert…', icon: 'sliders', onClick: () => PZCTransform.open(S.byId.get(ids[0]), { getUrl: async (f) => { const x = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); }, upload: (files) => startUploads(files) }) }] : []),
     { label: S.only && S.only.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => doArchive(ids, !(S.only && S.only.archived)) },
     { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => doTrash(ids) }]);
 }
@@ -447,6 +448,7 @@ function tileMenu(id, anchor) {
 /* =========================================================== actions */
 const chunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 async function bulk(action, ids, extra) {
+  if ((action === 'trash' || action === 'delete_permanently') && !(await hostedWarn(ids))) return;
   let affected = 0, last = null;
   for (const part of chunks(ids, action === 'copy' ? 20 : 200)) { last = await PZC.api('bulk.php', { body: Object.assign({ action, file_ids: part }, extra) }); affected += last.affected || 0; }
   return Object.assign({}, last, { affected });
@@ -480,7 +482,7 @@ async function loadQuota() {
   return q;
 }
 // the storage number is recounted from the files themselves first, so it can never drift
-const refreshQuota = PZC.debounce(act(async () => { try { await PZC.api('storage-recount.php', { body: {} }); } catch (_) {} return loadQuota(); }), 400);
+const refreshQuota = PZC.debounce(act(async () => { try { hubNudge(await PZC.api('storage-recount.php', { body: {} })); } catch (_) {} return loadQuota(); }), 400);
 const showStorage = act(async () => {
   const q = await loadQuota(), types = Object.entries(q.by_type || {}).sort((a, b) => b[1].bytes - a[1].bytes), max = types.length ? types[0][1].bytes : 1;
   const rows = types.map(([k, v]) => h('div', { class: 'pzc-usage' }, h('span', { text: TYPE_LABELS[k] || k }), h('div', { class: 'pzc-bar' }, h('div', { class: 'pzc-bar-fill', style: 'width:' + Math.max(2, (v.bytes / max) * 100) + '%' })), h('small', { text: PZC.fmtBytes(v.bytes) + ' · ' + v.count })));
@@ -1427,13 +1429,16 @@ function generalCard(row, select, toggle) {
   return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'General' }),
     row('Open Cloud on', null, select(st, 'startPage', [['photos', 'Photos'], ['folders', 'Folders'], ['favorites', 'Favorites'], ['shares', 'Shared'], ['codespace', 'Codespace']])),
     row('Show newest first', 'How new photos are ordered by default.', select(prefs, 'sort', [['added', 'Date added'], ['taken', 'Date taken'], ['name', 'Name'], ['size', 'Size']])),
-    row('Hosting section', 'Adds Hosting to the sidebar.', toggle(st, 'showHosting')),
+    row('Hosting', 'Public links for your files, with analytics.', st.showHosting
+      ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Turn off', onclick: act(async () => { if (await PZC.confirm('This turns off every public link and hides Hosting. You can turn it on again later.', { title: 'Turn off Hosting?', ok: 'Turn off' })) { await PZC.api('hosting.php', { body: { action: 'pause_all' } }); st.showHosting = false; savePrefs(); applyAppearance(); route(); } }) })
+      : h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Turn on', onclick: act(async () => { if (await hostEnsure()) { st.showHosting = true; savePrefs(); applyAppearance(); route(); } }) })),
     row('Archive', 'Items you moved out of your timeline.', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Open archive', onclick: () => { location.hash = '#/archive'; } })),
-    row('Import', 'Bring in photos and videos from this device or another service.', h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'This device', onclick: () => importDevice() }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Other services', onclick: () => window.PZCIntegrations && PZCIntegrations.open() }))));
+    row('Import and export', 'Move files in from, or out to, this device, Google Drive, Google Photos and Dropbox.', h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Import', onclick: () => PZCIntegrations.hub('import') }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Export', onclick: () => PZCIntegrations.hub('export') }))));
 }
 /* =========================================================== import everything from this device (photos, videos, whole folders) */
 const impDb = () => new Promise((res, rej) => { const r = indexedDB.open('pzc_import', 1); r.onupgradeneeded = () => r.result.createObjectStore('seen'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const fkey = (f) => (f._relPath || f.name) + '|' + f.size + '|' + f.lastModified;
+window.PZCImportDevice = () => importDevice();
 async function importDevice() {
   const known = new Set();
   try { const db = await impDb(); await new Promise((ok) => { const q = db.transaction('seen').objectStore('seen').getAllKeys(); q.onsuccess = () => { q.result.forEach((k) => known.add(k)); ok(); }; q.onerror = ok; }); } catch (_) {}
@@ -1456,25 +1461,139 @@ async function importDevice() {
 }
 const levelModels = (l) => l === 'fast' ? { centernet: true, nanodet: false, faceapi: false } : l === 'balanced' ? { centernet: true, nanodet: false, faceapi: true } : { centernet: true, nanodet: true, faceapi: true };
 
-/* =========================================================== hosting: public links with view tracking */
-async function hostSelected(ids) {
-  if (!(await PZC.confirm('Anyone who has the link can open these files, on any website. Every view is counted. You can turn a link off at any time.', { title: 'Host ' + plural(ids.length, 'file') + ' publicly?', ok: 'Host' }))) return;
-  const r = await PZC.api('hosting.php', { body: { action: 'create', file_ids: ids } });
-  PZC.toast(r.created ? plural(r.created, 'file') + ' hosted' : 'Only photos, videos, audio and PDFs can be hosted.', r.created ? 'ok' : 'err'); if (r.created) location.hash = '#/hosting';
+/* =========================================================== hosting: public links, optimization and analytics */
+const abbr = (n) => { n = +n || 0; if (n < 1000) return String(n); for (const [s, v] of [['B', 1e9], ['M', 1e6], ['k', 1e3]]) if (n >= v) { const x = n / v; return (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10) + s; } return String(n); };
+const chg = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
+const RN = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch (_) { return null; } })();
+const cname = (c) => { if (c === '--') return 'Unknown'; try { return RN ? RN.of(c) : c; } catch (_) { return c; } };
+const GEO = {}; 'US:39,-98;CA:56,-106;MX:23,-102;BR:-10,-52;AR:-34,-64;CL:-30,-71;CO:4,-72;PE:-9,-75;VE:7,-66;GB:54,-2;IE:53,-8;FR:46,2;DE:51,10;ES:40,-4;PT:39,-8;IT:42,12;NL:52,5;BE:50,4;CH:47,8;AT:47,14;SE:62,15;NO:61,9;DK:56,10;FI:64,26;PL:52,19;CZ:50,15;RO:46,25;HU:47,19;GR:39,22;TR:39,35;UA:49,32;RU:61,100;BY:53,28;EG:27,30;ZA:-29,24;NG:9,8;KE:0,38;ET:9,40;MA:32,-6;DZ:28,3;GH:8,-1;TZ:-6,35;SA:24,45;AE:24,54;IL:31,35;IR:32,53;IQ:33,44;PK:30,70;IN:21,78;BD:24,90;LK:8,81;NP:28,84;CN:35,104;JP:36,138;KR:36,128;TW:24,121;HK:22,114;TH:15,101;VN:16,108;MY:4,102;SG:1,104;ID:-2,118;PH:12,122;AU:-25,134;NZ:-41,174;KZ:48,67;UZ:41,64;AF:34,66;MM:21,96;KH:12,105'.split(';').forEach((x) => { const [c, p] = x.split(':'); GEO[c] = p.split(',').map(Number); });
+const box = (html, cls) => { const d = document.createElement('div'); d.className = cls || ''; d.innerHTML = html; return d; };
+const lineSvg = (v, color) => { const W = 600, H = 140, m = Math.max(1, ...v), p = v.map((x, i) => [(i / Math.max(1, v.length - 1)) * W, H - 6 - (x / m) * (H - 16)]), d = 'M' + p.map((q) => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L'); return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pzc-chart"><path d="' + d + ' L' + W + ',' + H + ' L0,' + H + ' Z" fill="' + color + '" opacity=".13"/><path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'; };
+const barSvg = (v, color) => { const W = 600, H = 100, m = Math.max(1, ...v), w = W / Math.max(1, v.length); return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="pzc-chart">' + v.map((x, i) => '<rect x="' + (i * w + 1) + '" y="' + (H - (x / m) * (H - 6)) + '" width="' + Math.max(1, w - 2) + '" height="' + (x / m) * (H - 6) + '" rx="2" fill="' + color + '" opacity=".85"/>').join('') + '</svg>'; };
+const stackBar = (parts) => '<div class="pzc-stack">' + parts.map(([l, v, c]) => '<i style="flex:' + (v || 0.0001) + ';background:' + c + '" title="' + l + ': ' + abbr(v) + '"></i>').join('') + '</div><div class="pzc-legend">' + parts.map(([l, v, c]) => '<span><i style="background:' + c + '"></i>' + l + ' ' + abbr(v) + '</span>').join('') + '</div>';
+const geoMap = (rows) => { const m = Math.max(1, ...rows.map((r) => +r.views)); let g = ''; for (let x = 0; x <= 360; x += 30) g += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="180"/>'; for (let y = 0; y <= 180; y += 30) g += '<line x1="0" y1="' + y + '" x2="360" y2="' + y + '"/>';
+  const dots = rows.filter((r) => GEO[r.cc]).map((r) => { const [la, lo] = GEO[r.cc], rad = 2.5 + Math.sqrt(r.views / m) * 11; return '<circle cx="' + (lo + 180) + '" cy="' + (90 - la) + '" r="' + rad.toFixed(1) + '" fill="var(--accent)" fill-opacity=".45" stroke="var(--accent)"><title>' + cname(r.cc) + ': ' + abbr(r.views) + ' views</title></circle>'; }).join('');
+  return '<svg viewBox="0 0 360 180" class="pzc-geo"><g stroke="currentColor" stroke-opacity=".1" stroke-width=".4">' + g + '</g>' + dots + '</svg>'; };
+const dayVals = (series, n, key) => { const map = {}; series.forEach((r) => { map[r.day] = +r[key]; }); const out = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); out.push(map[k] || 0); } return out; };
+const kpi = (label, value, sub, ch) => h('div', { class: 'pzc-kpi' }, h('small', { text: label }), h('b', { text: value }), sub ? h('span', { text: sub }) : null, ch != null ? h('em', { class: ch >= 0 ? 'up' : 'down', text: (ch >= 0 ? '+' : '') + ch + '%' }) : null);
+const meter = (label, used, max, fmt) => { const pc = Math.min(100, max ? (used / max) * 100 : 0); return h('div', { class: 'pzc-meter' }, h('span', { text: label }), h('b', { text: fmt(used) + ' of ' + fmt(max) }), h('div', { class: 'pzc-bar' }, h('div', { class: 'pzc-bar-fill' + (pc > 85 ? ' warn' : ''), style: 'width:' + pc + '%' }))); };
+const topList = (rows, label, val) => h('div', { class: 'pzc-toplist' }, rows.length ? rows.map((r) => h('div', null, h('span', { text: label(r) }), h('b', { text: val(r) }))) : h('small', { text: 'Nothing yet' }));
+const ago = (ts) => { if (!ts) return 'never'; const m = Math.round((Date.now() / 1000 - ts) / 60); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const card2 = (title, ...k) => h('section', { class: 'pzc-hcard' }, h('h4', { text: title }), ...k);
+const recentList = (rows) => topList(rows.map((r) => r), (r) => (r.name ? r.name + ' · ' : '') + cname(r.cc) + (r.ref ? ' · ' + r.ref : r.embed ? ' · embedded' : ' · direct'), (r) => (r.kind === 'fail' ? 'error ' + r.status : r.kind) + ' · ' + (r.ts || '').slice(11, 16));
+
+async function hostConsent() {
+  return new Promise((resolve) => { const cb = h('input', { type: 'checkbox' });
+    PZC.modal({ title: 'Hosting agreement', body: h('div', null, h('p', { class: 'pzc-hint', text: 'Before turning on PhotoZone Hosting, please confirm:' }), h('label', { class: 'pzn-opt' }, cb, h('span', null, 'I have read and agree to PhotoZone Graphy’s ', h('a', { href: '/legal/terms', target: '_blank', rel: 'noopener', text: 'Terms and Conditions' }), ' and ', h('a', { href: '/legal/privacy-policy', target: '_blank', rel: 'noopener', text: 'Privacy Policy' }),
+      '. I understand that I am responsible for the files I host, and that hosting illegal, adult, abusive or otherwise prohibited content will result in my account being banned and all my files being deleted, regardless of my membership status.'))),
+      actions: [{ label: 'Cancel', onClick: () => resolve(false) }, { label: 'Accept and continue', primary: true, onClick: async () => { if (!cb.checked) throw new Error('Please tick the box to continue.'); await PZC.api('hosting.php', { body: { action: 'consent', accept: 1 } }); S.hostOv = null; resolve(true); } }] }); });
 }
+async function hostEnsure() { const o = S.hostOv || (S.hostOv = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'overview', days: 7 } })); return o.consent ? true : hostConsent(); }
+async function webpUnder(blob, maxEdge, cap) {
+  const bmp = await createImageBitmap(blob); let edge = maxEdge;
+  for (let t = 0; t < 6; t++) { const s = Math.min(1, edge / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    for (const q of [0.82, 0.7, 0.58, 0.46, 0.36]) { const b = await new Promise((r) => c.toBlob(r, 'image/webp', q)); if (b && b.type === 'image/webp' && b.size <= cap) { if (bmp.close) bmp.close(); return b; } } edge = Math.round(edge * 0.78); }
+  if (bmp.close) bmp.close(); return null;
+}
+async function setPoster(fileId, webp) {
+  const p = await PZC.api('set-thumb.php', { body: { action: 'prepare', file_id: fileId, size: webp.size } });
+  const up = await fetch(p.upload_url, { method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: webp }); if (!up.ok) throw new Error('The thumbnail did not upload.');
+  await PZC.api('set-thumb.php', { body: { action: 'commit', file_id: fileId, key: p.key, token: p.token } });
+}
+async function pickThumb(fileId) {                                          // video: use any picture as its thumbnail (≈500 KB WebP, 1 MB at most)
+  const inp = h('input', { type: 'file', accept: 'image/*', hidden: true }); document.body.append(inp);
+  inp.addEventListener('change', act(async () => { const f = inp.files[0]; inp.remove(); if (!f) return; PZC.toast('Preparing the thumbnail…');
+    const w = (await webpUnder(f, 1600, 500000)) || (await webpUnder(f, 1600, 1000000)); if (!w) throw new Error('That picture could not be made small enough.');
+    await setPoster(fileId, w); PZC.toast('Thumbnail updated', 'ok'); refreshQuota(); reload(); })); inp.click();
+}
+async function optimizeForHosting(fileIds) {                                // a web-sized WebP copy (≤ 900 KB) so embeds load fast; the original stays untouched
+  const todo = fileIds.filter((id) => /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test((S.byId.get(id) || {}).name || '')); let i = 0, ok = 0;
+  const lane = async () => { while (i < todo.length) { const id = todo[i++]; try { const x = await PZC.api('download.php', { body: { file_id: id, mode: 'view' } }), blob = await (await fetch(x.url || (x.items && x.items[0].url))).blob(); const w = await webpUnder(blob, 2400, 900000); if (w) { await setPoster(id, w); ok++; } } catch (_) {} } };
+  await Promise.all([lane(), lane()]); if (ok) { await PZC.api('hosting.php', { body: { action: 'sync_opt', file_ids: todo } }); refreshQuota(); } return ok;
+}
+async function hostSelected(ids) {
+  if (!(await hostEnsure())) return;
+  const r = await PZC.api('hosting.php', { body: { action: 'create', file_ids: ids } });
+  if (r.limit_reached) PZC.toast('Hosting limit reached (' + abbr(r.limit) + ' files). Remove some or add storage.', 'err');
+  else if (!r.created) PZC.toast(r.refused.length ? 'Only photos, videos, audio and PDFs within your size limit can be hosted.' : 'Already hosted.', r.refused.length ? 'err' : '');
+  else { PZC.toast(plural(r.created, 'file') + ' hosted. Optimizing…', 'ok'); S.hostOv = null; location.hash = '#/hosting'; optimizeForHosting(r.file_ids).then((n) => { if (n && S.view === 'hosting') renderHosting(); }); }
+}
+async function uploadAndHost() {                                            // one button: upload to Cloud and prepare for hosting
+  if (!(await hostEnsure())) return;
+  const inp = h('input', { type: 'file', multiple: true, accept: 'image/*,video/*,audio/*,.pdf', hidden: true }); document.body.append(inp);
+  inp.addEventListener('change', async () => { const files = [...inp.files]; inp.remove(); if (!files.length) return; let fid = null; try { fid = (await PZC.api('folders.php', { body: { action: 'ensure_paths', paths: ['Hosting'] } })).map.Hosting; } catch (_) {}
+    const start = U.items.length; await U.enqueue(files, fid); const mine = U.items.slice(start); PZC.toast('Uploading ' + plural(files.length, 'file') + '…');
+    while (mine.some((i) => !['done', 'error', 'canceled'].includes(i.status))) await new Promise((r) => setTimeout(r, 700));
+    const ids = mine.filter((i) => i.status === 'done').map((i) => i.fileId); if (ids.length) hostSelected(ids); }); inp.click();
+}
+async function hostSite() {
+  if (!(await hostEnsure())) return;
+  try { const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'list', path: S.csPath || '' } }); if (!r.exists) return PZC.toast('Open Codespace and create your workspace first.');
+    const x = await PZC.api('hosting.php', { body: { action: 'create_site', folder_id: r.folder_id } }); PZC.toast(x.created ? 'Project hosted. Its address is in the list.' : 'This project is already hosted.', 'ok'); renderHosting(); } catch (e) { PZC.toast(e.message, 'err'); }
+}
+const itemSettings = (it) => { const exp = h('input', { class: 'pzc-input', type: 'datetime-local', value: it.exp_ts ? new Date(it.exp_ts * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '' }), doms = h('input', { class: 'pzc-input', placeholder: 'example.com, mysite.org (leave empty for any website)', value: it.domains || '' });
+  PZC.modal({ title: 'Settings · ' + it.name, body: h('div', null, h('label', { class: 'pzc-label', text: 'Link expires (optional)' }), exp, h('label', { class: 'pzc-label', text: 'Only these websites may embed it (optional)' }), doms), actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: async () => { await PZC.api('hosting.php', { body: { action: 'update', id: it.id, expires_at: exp.value ? new Date(exp.value).toISOString() : '', allowed_domains: doms.value } }); renderHosting(); } }] }); };
+const embedCode = (it) => it.type === 'video' ? '<video src="' + it.url + '" poster="' + it.url + '" controls preload="none"></video>' : it.type === 'image' || it.type === 'raw' ? '<img src="' + it.url + '" alt="" loading="lazy" decoding="async">' : it.type === 'site' ? '<iframe src="' + it.url + '" loading="lazy"></iframe>' : '<a href="' + it.url + '">' + it.name + '</a>';
 const renderHosting = act(async () => {
-  const r = await PZC.api('hosting.php', { method: 'GET' });
-  if (!r.items.length) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Hosting' }), h('p', { text: 'Give a photo, video or PDF a public link you can use on any website, and see how often it is opened.' }), h('p', { class: 'pzc-hint', text: 'Right-click a file and choose “Host publicly”.' })));
-  const spark = (d) => { const m = Math.max(1, ...d), pts = d.map((v, i) => (i * 10) + ',' + (28 - (v / m) * 26)).join(' '); const n = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); n.setAttribute('viewBox', '0 0 130 30'); n.setAttribute('class', 'pzc-spark'); n.innerHTML = '<polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + pts + '"/>'; return n; };
-  const snippet = (it) => it.type === 'video' ? '<video src="' + it.url + '" controls></video>' : it.type === 'image' || it.type === 'raw' ? '<img src="' + it.url + '" alt="">' : '<a href="' + it.url + '">' + it.name + '</a>';
-  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', { class: 'pzc-title', text: 'Hosting' }), h('p', { class: 'pzc-hint', style: 'margin:0', text: plural(r.items.length, 'hosted file') })),
-    h('div', { class: 'pzc-host' }, r.items.map((it) => {
-      const sw = h('input', { type: 'checkbox' }); sw.checked = it.enabled; sw.addEventListener('change', act(async () => { await PZC.api('hosting.php', { body: { action: 'toggle', id: it.id, enabled: sw.checked } }); PZC.toast(sw.checked ? 'Link is on' : 'Link is off', 'ok'); }));
-      return h('div', { class: 'pzc-host-card' }, h('div', { class: 'pzc-host-top' }, it.preview ? h('img', { src: it.preview, alt: '' }) : h('i', { class: 'pzc-cs-badge', text: 'FILE' }), h('div', { class: 'pzc-host-name' }, h('b', { text: it.name }), h('small', { text: plural(it.views, 'view') + ' · ' + PZC.fmtBytes(it.bytes) + ' served' + (it.last_ts ? ' · last ' + PZC.fmtTs(it.last_ts) : '') })), h('label', { class: 'pzc-tgl' }, sw, h('span'))),
-        h('div', { class: 'pzs-linkrow' }, h('input', { class: 'pzs-in', readonly: true, value: it.url }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Copy link', onclick: async () => { await PZC.copyText(it.url); PZC.toast('Copied', 'ok'); } }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Copy embed code', onclick: async () => { await PZC.copyText(snippet(it)); PZC.toast('Copied', 'ok'); } })),
-        h('div', { class: 'pzc-host-stats' }, spark(it.days), h('div', { class: 'pzc-host-sites' }, it.sites.length ? it.sites.map((s) => h('span', { text: s.host + ' · ' + s.views })) : h('small', { text: 'No views yet' })), h('button', { class: 'pzc-link-btn', text: 'Remove', onclick: act(async () => { if (await PZC.confirm('Remove this public link? Websites using it will stop showing the file.', { title: 'Remove link?', ok: 'Remove', danger: true })) { await PZC.api('hosting.php', { body: { action: 'delete', id: it.id } }); renderHosting(); } }) })));
+  const mFile = location.hash.match(/^#\/hosting\/(\d+)/); if (mFile) return renderHostFile(+mFile[1]);
+  const tab = S.hostTab || 'overview', days = S.hostDays || 30;
+  const tabs = h('div', { class: 'pzn-tabs pzc-htabs' }, [['overview', 'Overview'], ['files', 'Files']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', text: l, onclick: () => { S.hostTab = k; renderHosting(); } })));
+  const actions = h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Upload and host', onclick: act(uploadAndHost) }), h('button', { class: 'pzc-btn', text: 'Host a code project', onclick: act(hostSite) }));
+  const head = h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: 'Hosting' }), tabs), actions);
+  if (tab === 'files') {
+    const r = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'list' } });
+    if (!r.items.length) return PZC.fill(el.content, head, h('div', { class: 'pzc-empty' }, h('p', { text: 'Nothing hosted yet.' }), h('p', { class: 'pzc-hint', text: 'Use “Upload and host”, or right-click a photo, video or PDF and choose “Host publicly”.' })));
+    return PZC.fill(el.content, head, h('div', { class: 'pzc-host' }, r.items.map((it) => {
+      const sw = h('input', { type: 'checkbox' }); sw.checked = it.enabled; sw.addEventListener('change', act(async () => { if (sw.checked && !(await hostEnsure())) { sw.checked = false; return; } await PZC.api('hosting.php', { body: { action: 'toggle', id: it.id, enabled: sw.checked } }); PZC.toast(sw.checked ? 'Link is on' : 'Link is off', 'ok'); }));
+      const op = h('input', { type: 'checkbox' }); op.checked = it.optimize; op.addEventListener('change', act(async () => { await PZC.api('hosting.php', { body: { action: 'optimize', ids: [it.id], optimize: op.checked } }); }));
+      const sp = box((() => { const m = Math.max(1, ...it.days); return '<svg viewBox="0 0 130 30" class="pzc-spark"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + it.days.map((v, i) => i * 10 + ',' + (28 - (v / m) * 26)).join(' ') + '"/></svg>'; })());
+      return h('div', { class: 'pzc-host-card' }, h('div', { class: 'pzc-host-top' }, it.preview ? h('img', { src: it.preview, alt: '' }) : h('i', { class: 'pzc-cs-badge', text: it.kind === 'site' ? 'SITE' : 'FILE' }), h('div', { class: 'pzc-host-name' }, h('b', { text: it.name }), h('small', { text: abbr(it.views) + ' views · ' + PZC.fmtBytes(it.bytes) + ' served · last ' + ago(it.last_ts) })), h('label', { class: 'pzc-tgl' }, sw, h('span'))),
+        h('div', { class: 'pzs-linkrow' }, h('input', { class: 'pzs-in', readonly: true, value: it.url }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Copy link', onclick: async () => { await PZC.copyText(it.url); PZC.toast('Copied', 'ok'); } }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Embed code', onclick: async () => { await PZC.copyText(embedCode(it)); PZC.toast('Copied', 'ok'); } })),
+        it.kind === 'file' && /image|video|raw/.test(it.type) ? h('label', { class: 'pzn-opt' }, op, h('span', { text: 'Smart optimization' + (it.opt_bytes ? ' (' + PZC.fmtBytes(it.opt_bytes) + ' copy, original ' + PZC.fmtBytes(it.size) + ')' : ' (preparing…)') })) : null,
+        h('div', { class: 'pzc-host-stats' }, sp, h('div', { class: 'pzc-host-sites' }, h('small', { text: it.exp_ts ? 'Expires ' + new Date(it.exp_ts * 1000).toLocaleDateString() : 'No expiry' }), it.domains ? h('small', { text: 'Only: ' + it.domains }) : null)),
+        h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Analytics', onclick: () => { location.hash = '#/hosting/' + it.id; } }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Settings', onclick: () => itemSettings(it) }), h('button', { class: 'pzc-link-btn', text: 'Remove', onclick: act(async () => { if (await PZC.confirm('Remove this public link? Websites using it will stop showing the file. Your original stays in Cloud.', { title: 'Remove link?', ok: 'Remove', danger: true })) { await PZC.api('hosting.php', { body: { action: 'delete', id: it.id } }); renderHosting(); } }) })));
     })));
+  }
+  const o = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'overview', days } }); S.hostOv = o; const L = o.limits, N = o.now, B = o.before;
+  const per = h('select', { class: 'pzc-select', onchange: (e) => { S.hostDays = +e.target.value; renderHosting(); } }, [7, 30, 90].map((d) => h('option', { value: d, text: 'Last ' + d + ' days', selected: d === days })));
+  const warn = !o.consent ? h('div', { class: 'pzc-hnote' }, h('span', { text: 'Hosting is off until you accept the agreement.' }), h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Review and turn on', onclick: act(async () => { if (await hostConsent()) renderHosting(); }) })) : null;
+  const vals = (k) => dayVals(o.series, days, k), hrs = (() => { const m = {}; o.hours.forEach((x) => { m[x.hr.slice(0, 13)] = +x.v; }); return Array.from({ length: 24 }, (_, i) => { const d = new Date(Date.now() - (23 - i) * 36e5), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0'); return m[k] || 0; }); })();
+  PZC.fill(el.content, head, warn, h('div', { class: 'pzc-hrow' }, per, h('small', { class: 'pzc-hint', text: 'Plan: ' + L.tier + (L.addon_gb ? ' + ' + L.addon_gb + ' GB add-on' : '') + ' · numbers update every minute · bandwidth is an estimate' })),
+    h('div', { class: 'pzc-kpis' }, kpi('Views', abbr(N.views), PZC.fmtBytes(N.bytes) + ' served', chg(N.views, B.views)), kpi('Downloads', abbr(N.downloads), null, chg(N.downloads, B.downloads)), kpi('Visitors (7 days, est.)', abbr(o.uv7)), kpi('Requests', abbr(N.requests), null, chg(N.requests, B.requests)), kpi('Errors', abbr(N.fails), N.requests ? Math.round((N.fails / (N.requests + N.fails)) * 100) + '% of requests' : null), kpi('Hosted', abbr(o.files) + ' files', o.sites + ' code projects')),
+    h('div', { class: 'pzc-hgrid' },
+      card2('This month’s allowance', meter('Bandwidth', o.usage.bytes, L.bandwidth_bytes, PZC.fmtBytes), meter('Requests', o.usage.requests, L.requests, abbr), meter('Files', o.files, L.files, abbr), meter('Code projects', o.sites, L.sites, abbr), h('small', { class: 'pzc-hint', text: 'Projected this month: ' + PZC.fmtBytes(o.projected_bytes) + ' · biggest hosted file: ' + L.max_file_mb + ' MB' })),
+      card2('Views per day', box(lineSvg(vals('views'), 'var(--accent)')), h('small', { class: 'pzc-hint', text: 'Total this period: ' + abbr(N.views) + ' (before: ' + abbr(B.views) + ')' })),
+      card2('Bandwidth per day', box(barSvg(vals('bytes'), 'var(--accent)')), h('small', { class: 'pzc-hint', text: PZC.fmtBytes(N.bytes) + ' this period' })),
+      card2('Last 24 hours', box(barSvg(hrs, 'var(--accent)')), h('small', { class: 'pzc-hint', text: abbr(hrs.reduce((a, b) => a + b, 0)) + ' views' })),
+      card2('Where it is opened', box(geoMap(o.countries), 'pzc-geowrap'), topList(o.countries.slice(0, 8), (r) => cname(r.cc), (r) => abbr(r.views) + ' views')),
+      card2('Embedded or direct', box(stackBar([['Embedded', N.embeds, 'var(--accent)'], ['Direct', N.direct, 'var(--ink-4)']])), h('h4', { text: 'Photos, video, other', style: 'margin-top:14px' }), box(stackBar([['Images', N.v_image, '#2f7dd1'], ['Video', N.v_video, '#d1782f'], ['Other', N.v_doc, '#7a8494']]))),
+      card2('Top files', topList(o.top, (r) => r.name, (r) => abbr(r.views) + ' views')), card2('Top websites', topList(o.refs, (r) => r.host, (r) => abbr(r.v))),
+      card2('Smart optimization', h('b', { class: 'pzc-big', text: PZC.fmtBytes(o.saved_bytes) }), h('small', { class: 'pzc-hint', text: 'saved so far across ' + plural(o.optimized, 'optimized file') + ' (original size minus web copy, per view).' })),
+      card2('Delivery', h('small', { class: 'pzc-hint', text: 'Cache hit rate and exact delivered bytes need the edge worker, which is not connected yet. Views, downloads and requests are counted separately here, so a video fetched in many pieces is one view.' })),
+      card2('Recent activity', recentList(o.recent))));
 });
+const renderHostFile = async (id) => {
+  const d = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'file', id, days: S.hostDays || 30 } }), it = d.item, n = d.period, ser = (k) => dayVals(d.series, n, k);
+  const hrs = (() => { const m = {}; d.hours.forEach((x) => { m[x.hr.slice(0, 13)] = +x.v; }); return Array.from({ length: 48 }, (_, i) => { const t = new Date(Date.now() - (47 - i) * 36e5), k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') + ' ' + String(t.getHours()).padStart(2, '0'); return m[k] || 0; }); })();
+  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: it.name }), h('small', { class: 'pzc-hint', text: it.status === 'live' ? 'Live' : it.status === 'off' ? 'Turned off' : 'Expired' })), h('button', { class: 'pzc-btn', text: 'Back to Hosting', onclick: () => { location.hash = '#/hosting'; } })),
+    h('div', { class: 'pzc-kpis' }, kpi('Views', abbr(it.views)), kpi('Downloads', abbr(it.downloads)), kpi('Bandwidth served', PZC.fmtBytes(it.bytes)), kpi('Visitors (est.)', abbr(d.uv), 'last ' + n + ' days'), kpi('Countries', String(d.countries.length)), kpi('Last accessed', ago(it.last_ts)), kpi('Average delivery', PZC.fmtBytes(it.views + it.downloads ? it.bytes / (it.views + it.downloads) : 0)), kpi('Errors', abbr(d.fails))),
+    h('div', { class: 'pzc-hgrid' }, card2('Views per day', box(lineSvg(ser('views'), 'var(--accent)'))), card2('Bandwidth per day', box(barSvg(ser('bytes'), 'var(--accent)'))), card2('Last 48 hours', box(barSvg(hrs, 'var(--accent)'))),
+      card2('Where it is opened', box(geoMap(d.countries), 'pzc-geowrap'), topList(d.countries.slice(0, 10), (r) => cname(r.cc), (r) => abbr(r.views))), card2('Embedded or direct', box(stackBar([['Embedded', d.embeds, 'var(--accent)'], ['Direct', d.direct, 'var(--ink-4)']]))),
+      card2('Websites', topList(d.refs, (r) => r.host, (r) => abbr(r.v))), card2('File', h('small', { class: 'pzc-hint', text: 'Original ' + PZC.fmtBytes(it.size) + (it.opt_bytes ? ' · web copy ' + PZC.fmtBytes(it.opt_bytes) : '') + (it.optimize ? ' · smart optimization on' : '')}), h('div', { class: 'pzs-linkrow' }, h('input', { class: 'pzs-in', readonly: true, value: it.url }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Copy', onclick: async () => { await PZC.copyText(it.url); PZC.toast('Copied', 'ok'); } }))), card2('Recent activity', recentList(d.recent))));
+};
+
+async function hostedWarn(ids) {
+  try { const r = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'check', ids: ids.slice(0, 200).join(',') } }); if (!r.hosted) return true;
+    return await PZC.confirm((r.hosted === 1 ? 'This file is' : r.hosted + ' of these files are') + ' being hosted (' + r.names.slice(0, 3).join(', ') + '). Deleting ' + (r.hosted === 1 ? 'it' : 'them') + ' may make the public link stop working. Continue?', { title: 'Hosted file', ok: 'Delete anyway', danger: true }); } catch (_) { return true; }
+}
+let hubShown = false;
+function hubNudge(rc) {                                                    // once a day, when the Cloud holds less than 200 MB: offer Import
+  try { const day = new Date().toDateString(); if (hubShown || !rc || rc.skipped || rc.used >= 200 * 1048576 || localStorage.getItem('pzc_hub_day') === day || document.querySelector('.pzn-overlay,.pzc-modal-back')) return;
+    hubShown = true; localStorage.setItem('pzc_hub_day', day); setTimeout(() => window.PZCIntegrations && PZCIntegrations.hub('import'), 900); } catch (_) {}
+}
+function helpCard() {
+  return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Help' }), h('p', { class: 'pzc-hint', style: 'margin:6px 0 0' }, 'Having trouble? Visit our ', h('a', { href: '/help', target: '_blank', rel: 'noopener', text: 'Help Centre' }), ' or ', h('a', { href: '/contact', target: '_blank', rel: 'noopener', text: 'contact PhotoZone Graphy' }), '.'));
+}
 
 /* =========================================================== settings page */
 function renderSettings() {
@@ -1499,6 +1618,7 @@ function renderSettings() {
     h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Privacy' }), row('Show camera details', 'Camera, lens, ISO, aperture and shutter in the viewer. Your location is never collected or stored.', toggle(st, 'showCamera'))),
     generalCard(row, select, toggle),
     storageCard(row),
+    helpCard(),
     securityCard(row, select),
     reviewCard(row, select),
     visionCard(row, toggle, select),
