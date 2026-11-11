@@ -22,41 +22,53 @@
 
   // l label · h link · ic icon · d description · k hidden search words
   const NAV = [
-    { id: 'gallery', side: 'l', title: 'Gallery', links: [
-      { l: 'Curated Gallery', h: '/curated', ic: 'award', d: 'Hand-picked best work', k: 'featured best' },
-      { l: 'General Gallery', h: '/gallery', ic: 'images', d: 'Browse every photo', k: 'photos browse all' },
-      { l: 'Upload Image', h: '/upload_image', ic: 'upload', d: 'Share your photography', k: 'submit add post' }] },
-    { id: 'contests', side: 'l', title: 'Contests', links: [
-      { l: 'Active Contests', h: '/contests', ic: 'trophy', d: 'Enter an open contest', k: 'competition compete enter' },
-      { l: 'Contest Archives', h: '/archives', ic: 'archive', d: 'Past contests', k: 'previous old' },
-      { l: 'Contest Results', h: '/merit_list', ic: 'medal', d: 'Winners and merit lists', k: 'winners merit ranking' }] },
-    { id: 'community', side: 'l', title: 'Community', links: [
-      { l: 'Photographers', h: '/photographers', ic: 'users', d: 'Find people to follow', k: 'search people profiles members discover' },
-      { l: 'Jury Panel', h: '/Juror', ic: 'shield', d: 'Meet our jurors', k: 'jurors judges' },
-      { l: 'Ambassadors', h: '/amb', ic: 'globe', d: 'Our global ambassadors', k: 'ambassador' },
-      { l: 'Our Team', h: '/Team', ic: 'users', d: 'The people behind PhotoZone', k: 'staff team' },
-      { l: 'Reviews', h: '/site/reviews', ic: 'star', d: 'What photographers say about us', k: 'review rating feedback testimonials rate write' }] },
-    { id: 'tools', side: 'r', cols: true, title: 'Tools', links: [
-      { l: 'PDF to Image', h: '/tools/converter/pdf2img', ic: 'swap', d: 'Turn PDF pages into images', k: 'convert pdf2img' },
-      { l: 'Image to PDF', h: '/tools/converter/img2pdf', ic: 'file', d: 'Combine images into a PDF', k: 'convert img2pdf' },
-      { l: 'Image Compressor', h: '/tools/imagecompressor', ic: 'minimize', d: 'Shrink file size', k: 'compress reduce size' },
-      { l: 'AI Background Remover', h: '/tools/bg-remover', ic: 'wand', d: 'Cut out backgrounds', k: 'remove transparent cutout' },
-      { l: 'QR Code Generator', h: '/tools/qr-generator', ic: 'qr', d: 'Make a QR code', k: 'qr' },
-      { l: 'EXIF Extractor', h: '/tools/exif-extractor', ic: 'camera', d: 'Read photo metadata', k: 'metadata camera settings' }] },
-    { id: 'help', side: 'r', t: 'help', title: 'Help', links: [
-      { l: 'Help Center', h: '/help/', ic: 'help', d: 'Guides, fixes and answers', k: 'support faq how to guide troubleshooting' },
-      { l: 'Contact Us', h: '/contact', ic: 'mail', d: 'Write to the team', k: 'support help email message' },
-      { l: 'Terms & Conditions', h: '/legal/terms', ic: 'file', d: 'The rules of using PhotoZone', k: 'terms of service rules legal', sep: 'Legal' },
-      { l: 'Privacy Policy', h: '/legal/privacy-policy', ic: 'shield', d: 'How we handle your data', k: 'data personal information gdpr legal' },
-      { l: 'Refund Policy', h: '/legal/refund-policy', ic: 'card', d: 'Refunds and cancellations', k: 'refund money back legal' }] },
-    { id: 'more', side: 'r', title: 'More', links: [
-      { l: 'Verify Certificate', h: '/certificates/verify', ic: 'badge', d: 'Check a certificate is real', k: 'certificate authenticity' },
-      { l: 'Membership & Pricing', h: '/membership', ic: 'crown', d: 'Plans and Pro features', k: 'pro plans price upgrade subscribe trial' },
-      { l: 'PhotoZone Cloud', h: '/cloud', ic: 'cloud', d: 'Store your work', k: 'storage files pro' },
-      { l: 'PhotoZone Transfer', h: '/transfer/create', ic: 'send', d: 'Send large files', k: 'share files pro' },
-      { l: 'Our Story', h: '/about', ic: 'book', d: 'About PhotoZone Graphy', k: 'about' },
-      { l: 'Our Team', h: '/Team', ic: 'users', d: 'The people behind PhotoZone', k: 'staff team' },
-      { l: 'Apply', h: '/apply', ic: 'plus', d: 'Join the team', k: 'volunteer jury ambassador' }] }
+    {
+      id: 'gallery', side: 'l', title: 'Gallery', links: [
+        { l: 'Curated Gallery', h: '/curated', ic: 'award', d: 'Hand-picked best work', k: 'featured best' },
+        { l: 'General Gallery', h: '/gallery', ic: 'images', d: 'Browse every photo', k: 'photos browse all' },
+        { l: 'Upload Image', h: '/upload_image', ic: 'upload', d: 'Share your photography', k: 'submit add post' }]
+    },
+    {
+      id: 'contests', side: 'l', title: 'Contests', links: [
+        { l: 'Active Contests', h: '/contests', ic: 'trophy', d: 'Enter an open contest', k: 'competition compete enter' },
+        { l: 'Contest Archives', h: '/archives', ic: 'archive', d: 'Past contests', k: 'previous old' },
+        { l: 'Contest Results', h: '/merit_list', ic: 'medal', d: 'Winners and merit lists', k: 'winners merit ranking' }]
+    },
+    {
+      id: 'community', side: 'l', title: 'Community', links: [
+        { l: 'Photographers', h: '/photographers', ic: 'users', d: 'Find people to follow', k: 'search people profiles members discover' },
+        { l: 'Jury Panel', h: '/Juror', ic: 'shield', d: 'Meet our jurors', k: 'jurors judges' },
+        { l: 'Ambassadors', h: '/amb', ic: 'globe', d: 'Our global ambassadors', k: 'ambassador' },
+        { l: 'Our Team', h: '/Team', ic: 'users', d: 'The people behind PhotoZone', k: 'staff team' },
+        { l: 'Reviews', h: '/site/reviews', ic: 'star', d: 'What photographers say about us', k: 'review rating feedback testimonials rate write' }]
+    },
+    {
+      id: 'tools', side: 'r', cols: true, title: 'Tools', links: [
+        { l: 'PDF to Image', h: '/tools/converter/pdf2img', ic: 'swap', d: 'Turn PDF pages into images', k: 'convert pdf2img' },
+        { l: 'Image to PDF', h: '/tools/converter/img2pdf', ic: 'file', d: 'Combine images into a PDF', k: 'convert img2pdf' },
+        { l: 'Image Compressor', h: '/tools/imagecompressor', ic: 'minimize', d: 'Shrink file size', k: 'compress reduce size' },
+        { l: 'AI Background Remover', h: '/tools/bg-remover', ic: 'wand', d: 'Cut out backgrounds', k: 'remove transparent cutout' },
+        { l: 'QR Code Generator', h: '/tools/qr-generator', ic: 'qr', d: 'Make a QR code', k: 'qr' },
+        { l: 'EXIF Extractor', h: '/tools/exif-extractor', ic: 'camera', d: 'Read photo metadata', k: 'metadata camera settings' }]
+    },
+    {
+      id: 'help', side: 'r', t: 'help', title: 'Help', links: [
+        { l: 'Help Center', h: '/help/', ic: 'help', d: 'Guides, fixes and answers', k: 'support faq how to guide troubleshooting' },
+        { l: 'Contact Us', h: '/contact', ic: 'mail', d: 'Write to the team', k: 'support help email message' },
+        { l: 'Terms & Conditions', h: '/legal/terms', ic: 'file', d: 'The rules of using PhotoZone', k: 'terms of service rules legal', sep: 'Legal' },
+        { l: 'Privacy Policy', h: '/legal/privacy-policy', ic: 'shield', d: 'How we handle your data', k: 'data personal information gdpr legal' },
+        { l: 'Refund Policy', h: '/legal/refund-policy', ic: 'card', d: 'Refunds and cancellations', k: 'refund money back legal' }]
+    },
+    {
+      id: 'more', side: 'r', title: 'More', links: [
+        { l: 'Verify Certificate', h: '/certificates/verify', ic: 'badge', d: 'Check a certificate is real', k: 'certificate authenticity' },
+        { l: 'Membership & Pricing', h: '/membership', ic: 'crown', d: 'Plans and Pro features', k: 'pro plans price upgrade subscribe trial' },
+        { l: 'PhotoZone Cloud', h: '/cloud', ic: 'cloud', d: 'Store your work', k: 'storage files pro' },
+        { l: 'PhotoZone Transfer', h: '/transfer/create', ic: 'send', d: 'Send large files', k: 'share files pro' },
+        { l: 'Our Story', h: '/about', ic: 'book', d: 'About PhotoZone Graphy', k: 'about' },
+        { l: 'Our Team', h: '/Team', ic: 'users', d: 'The people behind PhotoZone', k: 'staff team' },
+        { l: 'Apply', h: '/apply', ic: 'plus', d: 'Join the team', k: 'volunteer jury ambassador' }]
+    }
   ];
 
   // Found by search only (t = result type, which decides the colour)
@@ -504,7 +516,29 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
 @media(max-width:1023.98px){.pzsb:not(.is-rail){box-shadow:8px 0 30px rgba(12,14,12,.16)}html.pzsb-open body,html.pzsb-rail body{padding-left:0}}
 @media(max-width:767.98px){.pzsb,.pzsb-tab,.pzsb-scrim{display:none!important}html.pzsb-open body,html.pzsb-rail body{padding-left:0!important}}
 @media print{.pzsb,.pzsb-tab{display:none!important}html.pzsb-open body,html.pzsb-rail body{padding-left:0!important}}
-/* drawer groups with icons */
+
+/* Menu button + opening effect */
+html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
+.pzsb-tab{display:flex;align-items:center;gap:7px;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .2s,visibility 0s}
+.pzsb-tab:hover{transform:translateX(3px)}
+.pzsb-tab:active{transform:scale(.96)}
+.pzsb-tab.is-gone{transform:translateX(-110%);opacity:0;visibility:hidden;pointer-events:none;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .2s,visibility 0s .3s}
+.pzsb.is-opening{will-change:transform}
+.pzsb.is-opening::before{content:"";position:absolute;left:0;top:0;right:0;height:2px;z-index:7;background:linear-gradient(90deg,var(--pz-accent),#3dffa6 60%,transparent);transform-origin:left;animation:pzSbBar .8s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+.pzsb.is-opening::after{content:"";position:absolute;inset:0;z-index:6;background:linear-gradient(105deg,transparent 35%,rgba(11,122,76,.10) 50%,transparent 65%);transform:translateX(-100%);animation:pzSbSweep .9s .12s cubic-bezier(.4,0,.2,1) forwards;pointer-events:none}
+.pzsb.is-opening .pzsb-head,.pzsb.is-opening .pzsb-foot{animation:pzSbIn .45s both cubic-bezier(.22,1,.36,1)}
+.pzsb.is-opening .pzsb-nav>*{animation:pzSbIn .5s both cubic-bezier(.22,1,.36,1)}
+.pzsb.is-opening .pzsb-nav>:nth-child(1){animation-delay:.10s}.pzsb.is-opening .pzsb-nav>:nth-child(2){animation-delay:.14s}.pzsb.is-opening .pzsb-nav>:nth-child(3){animation-delay:.18s}.pzsb.is-opening .pzsb-nav>:nth-child(4){animation-delay:.22s}.pzsb.is-opening .pzsb-nav>:nth-child(5){animation-delay:.26s}.pzsb.is-opening .pzsb-nav>:nth-child(6){animation-delay:.30s}.pzsb.is-opening .pzsb-nav>:nth-child(7){animation-delay:.34s}.pzsb.is-opening .pzsb-nav>:nth-child(8){animation-delay:.38s}.pzsb.is-opening .pzsb-nav>:nth-child(9){animation-delay:.42s}.pzsb.is-opening .pzsb-nav>:nth-child(n+10){animation-delay:.46s}
+@keyframes pzSbIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes pzSbBar{0%{transform:scaleX(0);opacity:1}70%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes pzSbSweep{to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.pzsb.is-opening::before,.pzsb.is-opening::after{display:none}.pzsb.is-opening .pzsb-head,.pzsb.is-opening .pzsb-foot,.pzsb.is-opening .pzsb-nav>*{animation:none}html.pzsb-anim body,.pzsb-tab{transition:none}}
+/* Pricing button (logged-out) */
+.pz-pricing{height:40px;padding:0 14px 0 12px;gap:7px;border:1px solid #b8dcc8;background:var(--pz-tint);color:var(--pz-accent-d);font-weight:700}
+.pz-pricing:hover,.pz-dd.is-open>.pz-pricing{background:#d3eadd;color:var(--pz-accent-d)}
+.pz-pricing::after{display:none!important}
+.pz-pricing>svg:first-child{opacity:1;color:var(--pz-accent)}
+.pz-dd.is-open>.pz-pricing>svg:first-child{transform:none}/* drawer groups with icons */
 .pz-ag summary{gap:12px}.pz-ag summary>span{flex:1}.pz-ag summary>svg:first-child{color:var(--pz-accent)}.pz-ag[open]>summary svg:first-child{transform:none}
 .pz-ag .tr{padding:0 0 6px 8px}.pz-drawer .tr-a{padding:10px 8px;font-size:14.5px}
 /* trees with connector lines */
@@ -679,6 +713,14 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
     const itemHtml = (l) => (l.sep ? '<div class="pz-sl">' + esc(l.sep) + '</div>' : '') + '<a class="pz-it' + (isCur(l.h) ? ' is-on' : '') + '" href="' + esc(l.h) + '"><span class="pz-it-ic">' + ic(l.ic, 18) + '</span><span><b>' + esc(l.l) + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span></a>';
     const ddHtml = (g) => '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.side === 'r' ? ' pz-r' : '') + (g.cols ? ' pz-cols' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
 
+    /* Pricing button, shown to logged-out visitors */
+    const PRICING = {
+      side: 'r', title: ic('crown', 16) + 'Pricing', links: [
+        { l: 'Membership', h: '/membership', ic: 'crown', d: 'Free vs Pro, with a 7-day free trial', sep: 'Plans and prices' },
+        { l: 'Cloud Pricing', h: '/pricing/cloud', ic: 'cloud', d: 'Extra storage from 100 GB to 1 TB' },
+        { l: 'PhotoZone Transfer Pricing', h: '/pricing/transfer', ic: 'send', d: 'Send big files, Free and Pro limits' }]
+    };
+    const pricingHtml = () => ddHtml(PRICING).replace('<div class="pz-dd', '<div class="pz-dd pz-d-only').replace('class="pz-dd-btn"', 'class="pz-dd-btn pz-pricing"');
     const header = document.createElement('header');
     header.className = 'pz-header';
     header.innerHTML =
@@ -707,7 +749,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
     const renderAuth = () => {
       if (!U.ready) { authEl.innerHTML = ''; return; }
       if (!isIn()) {
-        authEl.innerHTML = '<a class="pz-btn pz-btn-l" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p pz-hide-sm" href="/auth/signup">Sign up</a>';
+        authEl.innerHTML = pricingHtml() + '<a class="pz-btn pz-btn-l" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p pz-hide-sm" href="/auth/signup">Sign up</a>';
         return;
       }
       const u = U.user, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro', rv = visits(3);
@@ -747,8 +789,8 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
         : '<a class="pz-bi pz-bi-c" href="/auth/signup">' + inner('plus', 'Join') + '</a>';
       bnav.innerHTML = isIn()
         ? A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + center +
-          (isCloudApp ? B('cloud', 'pzBCloud', 'cloud', 'Cloud') : A('cloud', '/cloud', 'cloud', 'Cloud')) +
-          '<a class="pz-bi' + on('me') + '" href="' + esc(profileHref()) + '">' + inner('', 'Profile', avatar('pz-bav', 26)) + '</a>'
+        (isCloudApp ? B('cloud', 'pzBCloud', 'cloud', 'Cloud') : A('cloud', '/cloud', 'cloud', 'Cloud')) +
+        '<a class="pz-bi' + on('me') + '" href="' + esc(profileHref()) + '">' + inner('', 'Profile', avatar('pz-bav', 26)) + '</a>'
         : A('home', '/', 'home', 'Home') + B('explore', 'pzBExplore', 'compass', 'Explore') + center + A('help', '/help/', 'help', 'Help') + A('login', '/auth/login', 'user', 'Log in');
     };
 
@@ -761,7 +803,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
         top = '<a class="pz-du" href="' + esc(profileHref()) + '">' + avatar('', 52) + '<span><small>' + esc(hi()) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></a>' +
           '<div class="pz-dq">' + actBtn('pz-btn pz-btn-p', 17, true) + '<a class="pz-btn" href="/cloud">' + ic('cloud', 17) + 'Cloud</a></div>';
       } else if (U.ready) {
-        top = '<div class="pz-du pz-du-g"><b>Join PhotoZone Graphy</b><small>Upload, enter contests and get discovered.</small></div><div class="pz-dq"><a class="pz-btn" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p" href="/auth/signup">Sign up</a></div>';
+        top = '<div class="pz-du pz-du-g"><b>Join PhotoZone Graphy</b><small>Upload, enter contests and get discovered.</small></div><div class="pz-dq"><a class="pz-btn" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p" href="/auth/signup">Sign up</a></div><a class="pz-pro" href="/membership"><b>See pricing</b><span>Free and Pro plans, Cloud and Transfer. 7-day free trial.</span></a>';
       }
       const sl = document.getElementById('pzcStorageLabel'), stText = sl ? sl.textContent.trim() : '';
       const cloudG = isCloudApp ? '<details class="pz-ag" open><summary>' + ic('cloud', 17) + '<span>Your Cloud</span>' + ic('chev', 16) + '</summary>' + CLOUD_VIEWS.map(v => '<a class="pz-dl" href="#/' + v[0] + '">' + ic(v[2], 18) + '<span>' + v[1] + '</span></a>').join('') + (stText && !/loading/i.test(stText) ? '<p class="pz-note">' + esc(stText) + '</p>' : '') + '</details>' : '';
@@ -1084,8 +1126,10 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
             .then(r => r.ok ? r.json() : null)
             .then(d => {
               if (!d || !Array.isArray(d.users)) return;
-              const clean = { more: !!d.more, users: d.users.slice(0, 5).filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({ u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '', l: String(u.l || '').slice(0, 80), p: !!u.p, v: !!u.v })),
-                cert: d.cert && safeHref(d.cert.h) ? { l: String(d.cert.l).slice(0, 60), s: String(d.cert.s || '').slice(0, 100), h: d.cert.h } : null };
+              const clean = {
+                more: !!d.more, users: d.users.slice(0, 5).filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({ u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '', l: String(u.l || '').slice(0, 80), p: !!u.p, v: !!u.v })),
+                cert: d.cert && safeHref(d.cert.h) ? { l: String(d.cert.l).slice(0, 60), s: String(d.cert.s || '').slice(0, 100), h: d.cert.h } : null
+              };
               RC.set(key, clean);
               if (my === seq && input.value.trim() === q) paintFor(q, false);
             }).catch(() => { });
@@ -1135,7 +1179,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
 
     /* ═════════ SIDEBAR (tablets and larger). Collapsed = icon rail; hover an icon to open that menu beside it ═════════ */
     Side = (function () {
-      let root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openG = new Set(Array.isArray(sess.get(K.open)) ? sess.get(K.open) : []), seeded = false, tOpen = false, query = '';
+      let wasShown = false, openT = 0, animT = 0, root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openG = new Set(Array.isArray(sess.get(K.open)) ? sess.get(K.open) : []), seeded = false, tOpen = false, query = '';
       const enough = () => window.innerWidth >= 768, wide = () => window.innerWidth >= 1024;
       const folded = () => wide() ? localStorage.getItem(K.fold) === '1' : !tOpen;   // desktop: open unless YOU closed it; tablet overlay: closed until opened
       const allowed = () => window.top === window.self && !QUIET.test(location.pathname) && !isCloudApp && enough() && !(U.user && U.user.enabled === false);
@@ -1187,8 +1231,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
       function render(keepScroll) {
         if (!root) return;
         const nv = root.querySelector('.pzsb-nav'), top = nv.scrollTop, q = query.trim().toLowerCase(), pinList = pinned(), pins = new Set(pinList.map(x => x.p)), os = openSet(), a = findActive();
-        if (!seeded) { seeded = true; if (sess.get(K.open) === null) { if (groups.some(g => g.id === 'account')) openG.add('account'); if (a && a.g.items) openG.add(a.g.id); } }
-        if (q) needHelp();
+        if (!seeded && U.ready) { seeded = true; if (sess.get(K.open) === null) { openG.add(groups.some(g => g.id === 'account') ? 'account' : 'more'); if (a && a.g.items) openG.add(a.g.id); } }        if (q) needHelp();
         const subHtml = subs.length ? '<div class="pzsb-sub">' + subs.map(s => '<a class="pzsb-s" href="#' + esc(s.key) + '" data-k="' + esc(s.key) + '">' + esc(s.label) + '</a>').join('') + '</div>' : '';
         let h = '';
         if (!q && pinList.length) h += '<div class="pzsb-lbl">Pinned</div>' + pinList.map(x => '<div class="pzsb-row"><a class="pzsb-l is-pinned" href="' + esc(x.p) + '">' + esc(x.t) + '</a><button type="button" class="tr-pin is-on" data-pin="' + esc(x.p) + '" data-t="' + esc(x.t) + '">Unpin</button></div>').join('');
@@ -1257,7 +1300,12 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
         root.classList.toggle('is-show', show); root.classList.toggle('is-rail', rail);
         document.documentElement.classList.toggle('pzsb-open', wide() && !f);
         document.documentElement.classList.toggle('pzsb-rail', rail);
-        tab.style.display = show ? 'none' : '';
+        tab.classList.toggle('is-gone', show);
+        if (root.dataset.ready && show !== wasShown) {
+          document.documentElement.classList.add('pzsb-anim'); clearTimeout(animT); animT = setTimeout(() => document.documentElement.classList.remove('pzsb-anim'), 450);
+          if (show) { root.classList.add('is-opening'); clearTimeout(openT); openT = setTimeout(() => root.classList.remove('is-opening'), 950); }
+        }
+        wasShown = show; root.dataset.ready = '1';
         if (fly && !rail) { fly.dataset.pin = ''; fly.classList.remove('is-on'); }
         if (sbScrim) { sbScrim.remove(); sbScrim = null; }
         if (!wide() && !f) { sbScrim = document.createElement('div'); sbScrim.className = 'pzsb-scrim'; sbScrim.addEventListener('click', () => setFold(true)); document.body.appendChild(sbScrim); }
@@ -1322,7 +1370,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
       let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!allowed()) unmount(); else if (!root) mount(); else layout(); }, 120); }, { passive: true });
       const redo = () => { if (!root) return; groups = build(); render(true); foot(); if (fly && fly.classList.contains('is-on')) { const b = root.querySelector('[data-rail="' + fly.dataset.g + '"]'); if (b) showFly(b); } };
       return {
-        init() { if (allowed()) { if (wide() && !folded()) document.documentElement.classList.add('pzsb-open'); mount(); } },        sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
+        init() { if (allowed()) { if (wide() && !folded()) document.documentElement.classList.add('pzsb-open'); mount(); } }, sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
         refresh: redo
       };
     })();
