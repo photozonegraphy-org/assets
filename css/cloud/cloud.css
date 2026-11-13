@@ -667,3 +667,7 @@ html.pz-cloud .pzsb-tab{z-index:96}                                           /*
 .pzc-stack{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--bg-sunk)}.pzc-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem;color:var(--ink-4);margin-top:6px}.pzc-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 .pzc-big{font-size:2rem;letter-spacing:-.02em}
 @media (max-width:560px){.pzc-kpis{grid-template-columns:repeat(2,1fr)}.pzc-hgrid{grid-template-columns:1fr}.pzc-host{grid-template-columns:1fr}.pzc-gal-bar{flex-wrap:wrap;gap:10px}}
+
+.pzc-lb-pdf{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;display:block!important;max-width:100%}.pzc-lb-pdf .pzs-pdfv{padding:8px 4px 40px}
+
+.pzc-hmeters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:8px 0 12px}.pzc-hmeters .pzc-meter{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}.pzc-hmeters .pzc-meter b{font-size:.95rem;color:var(--ink)}
