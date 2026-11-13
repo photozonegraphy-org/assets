@@ -610,9 +610,10 @@
       .then(function (d) { if (!d || !d.success) throw new Error((d && d.error) || 'Could not load sign-in activity.'); return d; });
   }
   var devOffset = 0, hisOffset = 0, hisLoaded = false;
+  function place(e) { return [e.city, e.country].filter(Boolean).join(', ') || 'Unknown location'; }
   function deviceRow(d) {
     var last = d.last || {};
-    var where = [last.method, last.ip].filter(Boolean).join(' / ');
+    var where = [place(last), last.ip, last.method].filter(Boolean).join(' / ');
     return h('div', { class: 'row signin dev' },
       h('div', { class: 'row-text' },
         h('div', { class: 'row-title sm' }, d.label, d.current ? h('span', { class: 'pill ok', text: 'This device' }) : null),
@@ -633,7 +634,7 @@
   }
   function historyRow(it) {
     var last = it.last || {};
-    var where = [last.method, last.ip].filter(Boolean).join(' / ');
+    var where = [place(last), last.ip, last.method].filter(Boolean).join(' / ');
     return h('div', { class: 'row' },
       h('div', { class: 'row-text' }, h('div', { class: 'row-title sm', text: it.label }), h('div', { class: 'row-desc', text: where })),
       h('time', { class: 'history-time', text: fmtTime(last.time) }));
@@ -796,6 +797,15 @@
         t.remove();
       }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback); else fallback();
+    });
+
+    /* sign out other devices */
+    $('#signOutOthers').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      postJSON('/signout_others', {}).then(function (d) {
+        if (!d.success) throw new Error(d.error || 'Could not sign out other devices.');
+        toast('Other devices were signed out.', 'success');
+      }).catch(function (e) { toast(e.message, 'error'); }).then(function () { b.disabled = false; });
     });
 
     /* sign out */
