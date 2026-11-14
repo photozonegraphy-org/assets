@@ -620,3 +620,13 @@ html.pzsb-open .savebar, html.pzsb-rail .savebar { left: calc(50% + var(--pzsb-w
     .row:has(.copy-btn) .btn { margin-left: 0; }
     .list > .plist-empty, .plist-empty { padding: 14px 16px; }
 }
+
+/* sizing: one rule for everything on these pages, so width:100% plus padding can never overflow */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, svg, canvas, video { max-width: 100%; }
+
+/* The navbar's "Menu" button floats over the top-left corner when the sidebar is closed: keep the title clear of it */
+@media (min-width: 768px) {
+    html:not(.pzsb-open):not(.pzsb-rail) .st-head { padding-left: 84px; }
+}
