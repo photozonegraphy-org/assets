@@ -216,7 +216,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
   transform: rotate(-90deg);
   transition: transform .15s;
 }
-.toc-sidebar .hc-tg > summary::after:hover { background-color: var(--canvas-3); }
+.toc-sidebar .hc-tg > summary:hover::after { background-color: var(--canvas-3); }
 .toc-sidebar .hc-tg[open] > summary::after { transform: none; }
 
 .toc-sidebar .hc-kids { margin: 0 0 2px; padding: 0; border: 0; }
@@ -590,32 +590,68 @@ a, a:hover, a:focus, a:active { text-decoration: none !important; }
   :root { --sidebar-w: 236px; --gap: 28px; }
 }
 
-/* tablet and below: the sidebar moves above the content */
+/* tablet and below: the sidebar becomes a slide-in drawer opened by a "topics" button.
+   The button, backdrop and drawer header are created by doc-drawer.js, which also adds
+   the class .dd-ready on <html>. Without the script the sidebar simply stacks above the content. */
+.dd-toggle, .dd-backdrop, .dd-head { display: none; }
+
 @media (max-width: 1080px) {
   .content-grid { display: block; }
+  .related-policies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* fallback (no script) */
   .toc-sidebar { position: static; max-height: none; overflow: visible; gap: 12px; margin-bottom: 20px; }
 
-  /* the "On this page" list becomes one scrolling row of tabs, shown first */
-  .toc-card:has(#toc-body) { order: -1; }
-  #toc-body { display: flex; gap: 2px; overflow-x: auto; border: 0; border-bottom: 1px solid var(--border); -webkit-overflow-scrolling: touch; }
-  #toc-body .toc-link, #toc-body .toc-link.sub {
-    flex: none; margin: 0 0 -1px; padding: 10px 12px; white-space: nowrap; font-size: 14px;
-    border-left: 0; border-bottom: 2px solid transparent;
+  /* the drawer */
+  html.dd-open { overflow: hidden; }
+  .dd-ready .toc-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 100010;
+    width: min(88vw, 340px); max-height: none; margin: 0; padding: 0 16px 28px; gap: 20px;
+    background: var(--canvas); border-right: 1px solid var(--border);
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform .22s ease, visibility 0s linear .22s;
   }
-  #toc-body .toc-link:hover { border-left-color: transparent; border-bottom-color: var(--ink4); }
-  #toc-body .toc-link.active { border-left-color: transparent; border-bottom-color: var(--accent); }
-  #toc-body .toc-divider, #toc-body .toc-notice, #toc-body .toc-gdpr, #toc-body .toc-footer { display: none; }
+  .dd-ready.dd-open .toc-sidebar { transform: none; visibility: visible; transition: transform .22s ease, visibility 0s; }
 
-  /* legal pages: this tab row stays under the navbar while reading */
-  .toc-sidebar:has(> .toc-card:only-child) {
-    position: sticky; top: var(--pz-h, 64px); z-index: 40;
-    margin: 0 calc(var(--edge) * -1) 20px; padding: 0 var(--edge); background: var(--canvas);
+  .dd-ready .dd-head {
+    display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px;
+    position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px;
+    background: var(--canvas); border-bottom: 1px solid var(--border-soft);
   }
-  .toc-sidebar:has(> .toc-card:only-child) .toc-header { display: none; }
-  html { scroll-padding-top: calc(var(--pz-h, 64px) + 64px); }
+  .dd-title { font-size: 16px; font-weight: 600; color: var(--ink); }
+  .dd-close { padding: 6px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--canvas-2); color: var(--ink); font: 500 14px var(--font); cursor: pointer; }
+  .dd-close:hover { background: var(--canvas-3); }
 
-  .toc-card:not(:has(#toc-body)) > .toc-body { max-height: 280px; overflow-y: auto; }
-  .related-policies { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dd-ready .dd-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 100000;
+    background: rgba(31, 35, 40, .45); opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .dd-ready.dd-open .dd-backdrop { opacity: 1; pointer-events: auto; }
+
+  /* the button: bottom-left, easy for a thumb, never covers the header */
+  .dd-ready .dd-toggle {
+    display: inline-flex; align-items: center; gap: 9px;
+    position: fixed; left: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 900;
+    padding: 10px 16px; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--canvas); color: var(--ink); box-shadow: 0 2px 8px rgba(31, 35, 40, .16);
+    font: 600 14px/20px var(--font); cursor: pointer;
+  }
+  .dd-ready .dd-toggle::before {            /* three plain lines */
+    content: ""; width: 14px; height: 10px; flex: none;
+    background:
+      linear-gradient(currentColor, currentColor) 0 0 / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat,
+      linear-gradient(currentColor, currentColor) 0 100% / 100% 2px no-repeat;
+  }
+  .dd-ready .dd-toggle:hover { background: var(--canvas-2); }
+  .dd-ready.dd-open .dd-toggle { display: none; }
+
+  /* roomier touch rows inside the drawer */
+  .dd-ready .toc-sidebar .toc-link { padding-top: 9px; padding-bottom: 9px; font-size: 15px; }
+  .dd-ready .toc-sidebar .hc-kids .toc-link { font-size: 14.5px; }
+  .dd-ready #toc-body .toc-link { padding-top: 8px; padding-bottom: 8px; font-size: 14.5px; }
+  .dd-ready .toc-sidebar .hc-tg > summary::after { width: 40px; height: 38px; }
 }
 
 @media (max-width: 760px) {
@@ -676,7 +712,7 @@ a, a:hover, a:focus, a:active { text-decoration: none !important; }
 
 @media print {
   .read-progress, .toc-sidebar, .scroll-buttons, .search-container, .contact-card, .help-band,
-  .related-policies, .hc-pager, #hcFb, .hc-lightbox { display: none !important; }
+  .related-policies, .hc-pager, #hcFb, .hc-lightbox, .dd-toggle, .dd-backdrop, .dd-head { display: none !important; }
   .content-grid { display: block; }
   .term-section { break-inside: avoid-page; }
   body { color: #000; }
