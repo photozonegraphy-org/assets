@@ -65,6 +65,10 @@
      The sticky sidebar starts below it. Lower the +48px if you want it closer to the navbar. */
   --side-top: calc(var(--pz-h, 64px) + 48px);
 
+  /* Height of the external navbar's bottom button row on phones. The up/down buttons sit above it.
+     If they still touch the bar on some phone, raise this number. */
+  --mobile-bar: 68px;
+
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -601,6 +605,9 @@ a, a:hover, a:focus, a:active { text-decoration: none !important; }
 
   html.dd-open, html.dd-open body { overflow: hidden; }
 
+  /* keep the up/down buttons above the navbar's bottom row */
+  .scroll-buttons { bottom: calc(var(--mobile-bar) + 12px + env(safe-area-inset-bottom, 0px)); }
+
   /* the panel: anchored under the navbar, never full screen */
   .toc-sidebar {
     position: fixed; z-index: 100010;
@@ -702,7 +709,7 @@ a, a:hover, a:focus, a:active { text-decoration: none !important; }
   .hc-pager .next { grid-column: 1; }
   .hc-res b { font-size: 18px; }
 
-  .scroll-buttons { right: 10px; bottom: 14px; }
+  .scroll-buttons { right: 10px; bottom: calc(var(--mobile-bar) + 12px + env(safe-area-inset-bottom, 0px)); }
   .scroll-btn { width: 34px; height: 34px; }
 }
 
