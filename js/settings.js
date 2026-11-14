@@ -799,6 +799,34 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, fallback); else fallback();
     });
 
+    /* account email: masked until revealed */
+    var rv = $('#acctEmailReveal');
+    if (rv) rv.addEventListener('click', function () {
+      var el = $('#acctEmail'), open = rv.dataset.open === '1';
+      el.textContent = open ? el.dataset.masked : el.dataset.full;
+      rv.dataset.open = open ? '0' : '1';
+      rv.textContent = open ? 'Reveal email' : 'Hide email';
+    });
+
+    /* profile QR code */
+    var qr = $('#profileQr');
+    if (qr) {
+      var drawQr = function () {
+        if (!window.QRCode) { qr.parentNode.hidden = true; return; }
+        QRCode.toCanvas(qr, qr.dataset.url, { width: 180, margin: 2, errorCorrectionLevel: 'M' }, function (e) { if (e) qr.parentNode.hidden = true; });
+      };
+      if (window.QRCode) drawQr(); else window.addEventListener('load', drawQr);
+      $('#qrDownload').addEventListener('click', function () {
+        var big = document.createElement('canvas');
+        QRCode.toCanvas(big, qr.dataset.url, { width: 800, margin: 3, errorCorrectionLevel: 'M' }, function () {
+          big.toBlob(function (b) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'photozone-profile-qr.png';
+            document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+          });
+        });
+      });
+    }
+
     /* sign out other devices */
     $('#signOutOthers').addEventListener('click', function () {
       var b = this; b.disabled = true;
