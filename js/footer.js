@@ -687,7 +687,7 @@
       <div class="ft-col ft-col-brand">
         <div class="ft-brand-row">
           <a href="/" aria-label="PhotoZone Graphy home">
-            <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/dark_logo.png"
+            <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/photozonegraphy-logo.svg"
                  alt="PhotoZone Graphy" width="150" height="30"
                  loading="eager" fetchpriority="high" decoding="async" />
           </a>
