@@ -16,7 +16,7 @@
   /* ═══════════════════════════ CONFIG + DATA ═══════════════════════════ */
   const API = '/auth/nav-ajax.php';
   const API_NOTIF = '/get_notifications';
-  const LOGO = 'https://img.photozonegraphy.com/assets/dark_logo.png';
+  const LOGO = 'https://img.photozonegraphy.com/assets/photozonegraphy-logo.svg';
   const K = { user: 'pzg_sb_user', recent: 'pzg_nb_recent', visits: 'pzg_sb_recent', pins: 'pzg_sb_pins', idx: 'pzg_nb_idx3', fold: 'pzg_sb_hidden', open: 'pzg_sb_open', scroll: 'pzg_sb_scroll' };
   const QUIET = /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i;   // no bottom bar, sidebar or visit log here
 
