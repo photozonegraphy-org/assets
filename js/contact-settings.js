@@ -1,12 +1,10 @@
 /**
- * contact-settings.js  (PhotoZone Graphy)   v2
+ * contact-settings.js  (PhotoZone Graphy)   v3
  * Upload to: https://cdn.photozonegraphy.com/js/contact-settings.js
  * Draws the "Contact and booking" panel inside #pzbSettings on /user/settings.
- * Uses the existing settings.css classes (.group, .row, .field, .chip, .btn, .sw, .pill, .hint).
- * Needs window.CFG.csrf and window.CFG.username (already set by settings.php) and contact-nudge.js for Preview.
- *
- * Left-panel image: any image up to 50 MB is resized and compressed in the browser to a WebP of at most 5 MB,
- * uploaded to the image host (folder profile_contact_images), and only its URL is saved here.
+ * Uses the settings.css classes (.group, .row, .field, .chip, .btn, .sw, .pill, .hint). Its own few styles come from the CSS
+ * block in settings-contact.css (append it to settings.css). If that block is missing, the same styles are injected as a fallback.
+ * Needs window.CFG.csrf and window.CFG.username (set by settings.php) and contact-nudge.js for Preview.
  */
 (function () {
   'use strict';
@@ -19,67 +17,82 @@
   var DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']];
   var MTL = { online: 'Online meeting', call: 'Phone call', offline: 'In person' };
   var PRESET_DUR = [15, 20, 30, 45, 60, 90, 120];
-  var S = { cfg: null, enabled: true, eligible: false, saved: false, busy: false, msg: '', ok: true, avatar: '', img: { key: '', folder: '' },
-            opts: { platforms: [], templates: [], topic_presets: {} }, from: 'clients@photozonegraphy.com', support: 'info@photozonegraphy.com',
-            imgMsg: '', imgBusy: false, email: null, emailBusy: false };
+  var TABS = [['general', 'General'], ['form', 'Form'], ['avail', 'Availability'], ['meet', 'Meetings'], ['hire', 'Hiring'], ['mail', 'Email and safety']];
+  var S = { tab: 'general', cfg: null, hiring: null, enabled: true, eligible: false, saved: false, busy: false, msg: '', ok: true, avatar: '', img: { key: '', folder: '' },
+            opts: { platforms: [], templates: [], topic_presets: {} }, from: 'clients@photozonegraphy.com', support: 'info@photozonegraphy.com', loc: { city: '', country: '' },
+            received: { sent: 0, d7: 0 }, imgMsg: '', imgBusy: false, email: null, emailBusy: false, modal: '', tzRes: null, tzBusy: false, tzMsg: '' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function css() {
-    if (document.getElementById('pzb-set-css')) return;
-    var s = document.createElement('style'); s.id = 'pzb-set-css';
-    s.textContent = '.pzb-locked{opacity:.55;pointer-events:none;user-select:none}.pzb-lockbox{margin:0 0 20px;padding:16px 18px;border:1px solid #e5eaf2;border-radius:14px;background:#f7f9fc}' +
-      '.pzb-lockbox b{display:block;margin:0 0 4px}.pzb-lockbox p{margin:0 0 12px;font-size:13.5px;color:#4b5667}.pzb-set-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}' +
-      '.pzb-set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.pzb-set-grid .field{margin:0}' +
-      '.pzb-add{display:flex;gap:8px;margin-top:10px;max-width:420px}.pzb-add input{flex:1;min-width:0}.pzb-x{margin-left:6px;opacity:.6;font-weight:700}' +
-      '.pzb-status{margin:14px 0 0;font-size:13px}.pzb-status.ok{color:#1d6b43}.pzb-status.bad{color:#a13434}' +
-      '.pzb-img{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pzb-thumb{flex:none;width:96px;height:120px;border-radius:12px;background:#e6ebf3 center/cover no-repeat;border:1px solid #e5eaf2}' +
-      '.pzb-sub{margin:14px 0 6px;font-size:12.5px;font-weight:700;color:#4b5667}' +
-      '.pzb-mail{border:1px solid #e5eaf2;border-radius:12px;background:#fff;width:100%;height:640px;margin-top:12px}' +
-      '.pzb-box{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:13px;line-height:1.6;color:#4b5667}.pzb-box b{color:#121620}.pzb-box ul{margin:6px 0 0;padding-left:18px}';
-    document.head.appendChild(s);
+
+  var CSS = '.pzb-lockbox{margin:0 0 20px;padding:18px 20px;border:1px solid var(--line,#e4e7ec);border-radius:14px;background:var(--surface-2,#f6f8fa)}' +
+    '.pzb-lockbox b{display:block;margin:0 0 4px;font-size:1.02rem}.pzb-lockbox p{margin:0 0 10px;font-size:14px;color:var(--text-2,#4b5365)}.pzb-lockbox ul{margin:0 0 14px;padding-left:20px;font-size:14px;color:var(--text-2,#4b5365)}.pzb-lockbox li{margin:3px 0}' +
+    '.pzb-set-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}' +
+    '.pzb-tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 18px;padding-bottom:2px;scrollbar-width:none}.pzb-tabs::-webkit-scrollbar{display:none}' +
+    '.pzb-tabs button{flex:none;padding:8px 15px;border:1px solid var(--line,#e4e7ec);border-radius:99px;background:#fff;font-size:13.5px;font-weight:600;color:var(--text-2,#4b5365);cursor:pointer}' +
+    '.pzb-tabs button.on{background:var(--accent,#0b6e5c);border-color:var(--accent,#0b6e5c);color:#fff}' +
+    '.pzb-set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.pzb-set-grid .field{margin:0}' +
+    '.pzb-add{display:flex;gap:8px;margin-top:10px;max-width:440px}.pzb-add input{flex:1;min-width:0}.pzb-x{margin-left:6px;opacity:.6;font-weight:700}' +
+    '.pzb-status{margin:14px 0 0;font-size:13px}.pzb-status.ok{color:#1d6b43}.pzb-status.bad{color:#a13434}' +
+    '.pzb-img{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pzb-thumb{flex:none;width:96px;height:120px;border-radius:12px;background:#e6ebf3 center/cover no-repeat;border:1px solid var(--line,#e4e7ec)}' +
+    '.pzb-sub{margin:14px 0 6px;font-size:12.5px;font-weight:700;color:var(--text-2,#4b5365)}' +
+    '.pzb-mail{border:1px solid var(--line,#e4e7ec);border-radius:12px;background:#fff;width:100%;height:640px;margin-top:12px}' +
+    '.pzb-box{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--surface-2,#f6f8fa);border:1px solid var(--line,#e4e7ec);font-size:13.5px;line-height:1.6;color:var(--text-2,#4b5365)}.pzb-box b{color:var(--text,#1d2433)}.pzb-box ul{margin:6px 0 0;padding-left:18px}' +
+    '.pzb-link-card{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 18px;padding:14px 18px;border:1px solid var(--accent-line,#bfded7);border-radius:14px;background:linear-gradient(180deg,#f2faf8,#fff 80%)}' +
+    '.pzb-link-card b{font-size:1.05rem}.pzb-link-card span{display:block;font-size:13.5px;color:var(--text-2,#4b5365)}' +
+    '.pzb-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(14,18,30,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}' +
+    '.pzb-mcard{width:100%;max-width:460px;max-height:90vh;overflow-y:auto;padding:24px;border-radius:20px;background:#fff;box-shadow:0 30px 80px -20px rgba(20,24,38,.45);scrollbar-width:none}.pzb-mcard::-webkit-scrollbar{display:none}' +
+    '.pzb-mcard h3{margin:0 0 8px;font-size:1.2rem}.pzb-mcard p{margin:0 0 10px;font-size:14px;line-height:1.6;color:var(--text-2,#4b5365)}.pzb-mcard ul{margin:0 0 12px;padding-left:20px;font-size:14px;color:var(--text-2,#4b5365)}' +
+    '.pzb-mact{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}' +
+    '.pzb-rec{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;background:#eaf5f2;color:#095a4c;font-size:12px;font-weight:650}' +
+    '.pzb-tzres{margin:10px 0 0;display:grid;gap:6px}.pzb-tzres button{text-align:left;padding:9px 12px;border:1px solid var(--line,#e4e7ec);border-radius:10px;background:#fff;cursor:pointer;font-size:13.5px}.pzb-tzres button:hover{border-color:var(--accent,#0b6e5c)}' +
+    '@media(max-width:640px){.pzb-modal{align-items:flex-end;padding:0}.pzb-mcard{max-width:none;border-radius:20px 20px 0 0}}';
+  function ensureCss() {
+    if (getComputedStyle(document.documentElement).getPropertyValue('--pzb-css').trim()) return;
+    var s = document.createElement('style'); s.id = 'pzb-set-css'; s.textContent = CSS; document.head.appendChild(s);
   }
+
   function sw(k, on, label) { return '<label class="sw"><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(label) + '"><span class="sw-track"></span><span class="sw-thumb"></span></label>'; }
+  function hsw(k, on, label) { return '<label class="sw"><input type="checkbox" data-hk="' + k + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(label) + '"><span class="sw-track"></span><span class="sw-thumb"></span></label>'; }
   function row(title, desc, ctl) { return '<div class="row"><div class="row-text"><div class="row-title">' + title + '</div>' + (desc ? '<div class="row-desc">' + desc + '</div>' : '') + '</div>' + ctl + '</div>'; }
   function chips(arr, items, attr) {
     return '<div class="chips">' + items.map(function (it) { return '<button type="button" class="chip' + (S.cfg[arr].indexOf(it[0]) > -1 ? ' active' : '') + '" data-arr="' + arr + '" data-val="' + esc(it[0]) + '"' + (attr || '') + '>' + esc(it[1]) + '</button>'; }).join('') + '</div>';
   }
   function sel(k, vals, fmt) { return '<select data-k="' + k + '" data-num="1">' + vals.map(function (v) { return '<option value="' + v + '"' + (+S.cfg[k] === v ? ' selected' : '') + '>' + fmt(v) + '</option>'; }).join('') + '</select>'; }
-  function tzOptions() {
+  function zones() {
     var list = [];
     try { list = Intl.supportedValuesOf('timeZone'); } catch (e) { /* older browsers */ }
-    if (!list.length) list = ['UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney'];
+    if (!list.length) list = ['UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Australia/Sydney'];
     if (list.indexOf('UTC') < 0) list.unshift('UTC');
     if (list.indexOf(S.cfg.timezone) < 0) list.unshift(S.cfg.timezone);
-    return '<select data-k="timezone">' + list.map(function (z) { return '<option' + (z === S.cfg.timezone ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select>';
+    return list;
   }
+  function tzNow() { try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', weekday: 'short', timeZoneName: 'short', timeZone: S.cfg.timezone }).format(new Date()); } catch (e) { return ''; } }
 
-  function draw() {
-    var c = S.cfg, h = '', presetTopics = [];
-    if (!S.eligible) {
-      h += '<div class="pzb-lockbox"><b>Contact and booking is a Pro and Verified feature</b><p>Let clients and fellow photographers message you or book a meeting from your profile. You choose your hours, meeting types, topics and look. Messages reach your email from ' + esc(S.from) + ', and your own address stays private until you answer.</p>' +
-        '<div class="pzb-set-row"><a class="btn btn-sm btn-primary" href="/membership">View plans</a><button type="button" class="btn btn-sm" data-act="preview">Preview the form</button></div></div>';
-    } else {
-      h += '<p class="group-desc" style="margin:0 0 16px">Visitors who are signed in can contact you from your profile. Logged-out visitors see a log in or sign up prompt. Messages reach your account email from ' + esc(S.from) + ' with a reference number, and you get a notification here too. Your email is never shown to them.</p>';
-    }
-    h += '<div class="' + (S.eligible ? '' : 'pzb-locked') + '">';
-
+  /* ---------------- tabs ---------------- */
+  function tabGeneral() {
+    var c = S.cfg, h = '';
+    h += '<div class="pzb-link-card"><div><b>Client management</b><span>' + (S.received.sent ? S.received.sent + ' request' + (S.received.sent === 1 ? '' : 's') + ' delivered to you, ' + S.received.d7 + ' in the last 7 days.' : 'See everything delivered to you, analytics, upcoming meetings, and your own notes.') + '</span></div><a class="btn btn-primary btn-sm" href="/clients/">Open Clients</a></div>';
     h += '<div class="group"><div class="list">' +
       row('Accept contact requests', 'Turn this off to hide the Contact button on your profile.', sw('enabled', S.enabled, 'Accept contact requests')) +
       row('Meeting scheduling', 'Let visitors pick a day, time and meeting type.', sw('schedule_on', c.schedule_on, 'Meeting scheduling')) +
-      row('Custom messages', 'Allow written messages, or edited templates. Our team checks these before they reach you. Unedited templates are sent right away.', sw('custom_on', c.custom_on, 'Custom messages')) +
-      row('In-person meetings for people from other countries', 'Off by default: in-person meetings are offered only to visitors in your country. Turn on to allow everyone.', sw('offline_foreign', c.offline_foreign, 'In-person meetings for foreigners')) +
-      row('Ask for a budget', 'Adds an optional budget field.', sw('ask_budget', c.ask_budget, 'Ask for a budget')) + '</div></div>';
-
+      row('Custom messages', 'Allow written messages and edited templates. Unedited templates are always sent right away.', sw('custom_on', c.custom_on, 'Custom messages')) +
+      row('In-person meetings for people from other countries', 'Off by default: in-person meetings are offered only to visitors in your country.', sw('offline_foreign', c.offline_foreign, 'In-person meetings for foreigners')) + '</div></div>';
+    h += '<div class="group"><h3 class="group-title">How requests reach you</h3><div class="list">' +
+      row('Receive requests instantly <span class="pzb-rec">Recommended: off</span>', 'Off (recommended): custom messages and first messages from new accounts are checked by our moderation team before they reach your inbox, which keeps your mailbox safer. On: everything reaches you as soon as it is filled in, with no check.', sw('instant_on', c.instant_on, 'Receive requests instantly')) + '</div></div>';
     var thumb = c.image || S.avatar;
     h += '<div class="group"><h3 class="group-title">Form image</h3><p class="group-desc">Shown on the left of the form. By default it is your profile picture. Upload any image up to 50 MB: it is optimised to a WebP of at most 5 MB.</p>' +
       '<div class="pzb-img"><div class="pzb-thumb" style="' + (thumb ? 'background-image:url(\'' + esc(thumb) + '\')' : '') + '"></div><div><div class="pzb-set-row">' +
-      '<input type="file" id="pzbImgFile" accept="image/*" hidden><button type="button" class="btn btn-sm" data-act="img-pick"' + (S.imgBusy || !S.eligible ? ' disabled' : '') + '>' + (S.imgBusy ? 'Uploading...' : 'Upload image') + '</button>' +
+      '<input type="file" id="pzbImgFile" accept="image/*" hidden><button type="button" class="btn btn-sm" data-act="img-pick"' + (S.imgBusy ? ' disabled' : '') + '>' + (S.imgBusy ? 'Uploading...' : 'Upload image') + '</button>' +
       (c.image ? '<button type="button" class="btn btn-sm btn-danger-outline" data-act="img-clear"' + (S.imgBusy ? ' disabled' : '') + '>Use my profile picture</button>' : '') + '</div>' +
       (S.imgMsg ? '<p class="hint" style="margin-top:8px">' + esc(S.imgMsg) + '</p>' : '') + '</div></div></div>';
-
-    h += '<div class="group"><h3 class="group-title">Form text</h3><div class="fields"><div class="field full"><label for="pzbHead">Short note above the form</label>' +
-      '<input type="text" id="pzbHead" data-k="headline" maxlength="120" value="' + esc(c.headline) + '" placeholder="For example: I reply within two days."></div></div></div>';
-
+    h += '<div class="group"><h3 class="group-title">Texts</h3><div class="fields">' +
+      '<div class="field full"><label for="pzbHead">Short note above the form</label><input type="text" id="pzbHead" data-k="headline" maxlength="120" value="' + esc(c.headline) + '" placeholder="For example: I reply within two days."></div>' +
+      '<div class="field full"><label for="pzbThanks">Thank-you note after someone sends</label><input type="text" id="pzbThanks" data-k="thanks_text" maxlength="220" value="' + esc(c.thanks_text) + '" placeholder="For example: Thanks! I read every message and reply within 48 hours."></div>' +
+      '<div class="field full"><label for="pzbPrep">What to prepare for a meeting</label><input type="text" id="pzbPrep" data-k="prep_note" maxlength="220" value="' + esc(c.prep_note) + '" placeholder="For example: Please share reference photos and your budget before we meet."></div></div></div>';
+    return h;
+  }
+  function tabForm() {
+    var c = S.cfg, h = '', presetTopics = [];
     h += '<div class="group"><h3 class="group-title">Topics <span class="hint" style="margin-left:6px">' + c.topics.length + ' / 12</span></h3><p class="group-desc">Visitors pick one. Tap to add or remove, or add your own.</p>';
     Object.keys(S.opts.topic_presets).forEach(function (g) {
       h += '<div class="pzb-sub">' + esc(g) + '</div><div class="chips">' + S.opts.topic_presets[g].map(function (t) {
@@ -88,10 +101,27 @@
     var mine = c.topics.filter(function (t) { return presetTopics.indexOf(t) < 0; });
     if (mine.length) h += '<div class="pzb-sub">Your own topics</div><div class="chips">' + mine.map(function (t) { return '<button type="button" class="chip active" data-topic="' + esc(t) + '">' + esc(t) + '<span class="pzb-x">&times;</span></button>'; }).join('') + '</div>';
     h += '<div class="pzb-add"><input type="text" id="pzbTopicIn" maxlength="40" placeholder="Add your own topic"><button type="button" class="btn btn-sm" data-act="addtopic">Add</button></div></div>';
-
-    var customDur = c.durations.filter(function (m) { return PRESET_DUR.indexOf(m) < 0; });
-    h += '<div class="group"><h3 class="group-title">Availability</h3><p class="group-desc">Times are shown to visitors in their own timezone.</p>' +
-      '<div class="pzb-set-grid"><div class="field"><label>Timezone</label>' + tzOptions() + '</div>' +
+    h += '<div class="group"><h3 class="group-title">Quick templates</h3><p class="group-desc">Visitors can send these instantly. If they change the wording it becomes a custom message. Pick the ones you want to offer.</p>' +
+      chips('templates', S.opts.templates.map(function (t) { return [t.key, t.label]; })) + '</div>';
+    h += '<div class="group"><h3 class="group-title">What you ask for</h3><div class="list">' +
+      row('Ask for a budget', 'Adds a budget field to the form.', sw('ask_budget', c.ask_budget, 'Ask for a budget')) +
+      row('Budget is required', 'Visitors must fill in a budget.', sw('require_budget', c.require_budget, 'Budget is required')) +
+      row('Phone number is required', 'Otherwise it stays optional.', sw('require_phone', c.require_phone, 'Phone number is required')) + '</div></div>';
+    h += '<div class="group"><h3 class="group-title">Who can write to you</h3><div class="list">' +
+      row('Only Pro and Verified members', 'Free members will see that they cannot contact you.', sw('only_privileged_senders', c.only_privileged_senders, 'Only Pro and Verified members')) +
+      row('Accept accounts less than 24 hours old', 'Their first messages are always checked by our team. Turn off to ignore brand-new accounts.', sw('accept_new_accounts', c.accept_new_accounts, 'Accept new accounts')) +
+      row('New requests I accept per day', 'A ceiling for the last 24 hours.', '<div class="row-actions">' + sel('daily_cap', [3, 5, 8, 10, 15], function (v) { return v + ' per day'; }) + '</div>') + '</div></div>';
+    return h;
+  }
+  function tabAvail() {
+    var c = S.cfg, customDur = c.durations.filter(function (m) { return PRESET_DUR.indexOf(m) < 0; });
+    var h = '<div class="group"><h3 class="group-title">Timezone</h3><p class="group-desc">Every time on the form is converted exactly between your timezone and the visitor\'s, with daylight saving handled. Pick the timezone of the city where you work.</p>' +
+      '<div class="pzb-set-grid" style="max-width:520px"><div class="field"><label>Your timezone</label><select data-k="timezone">' + zones().map(function (z) { return '<option' + (z === c.timezone ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select></div></div>' +
+      '<p class="hint" style="margin-top:8px">Right now there: <b id="pzbTzNow">' + esc(tzNow()) + '</b></p>' +
+      '<div class="pzb-set-row" style="margin-top:10px"><button type="button" class="btn btn-sm" data-act="tzfind"' + (S.tzBusy ? ' disabled' : '') + '>' + (S.tzBusy ? 'Looking up...' : 'Detect from my city' + (S.loc.city ? ' (' + esc(S.loc.city) + ')' : '')) + '</button></div>' +
+      (S.tzMsg ? '<p class="hint" style="margin-top:8px">' + esc(S.tzMsg) + '</p>' : '') +
+      (S.tzRes && S.tzRes.length ? '<div class="pzb-tzres">' + S.tzRes.map(function (r, i) { return '<button type="button" data-tzuse="' + i + '">Use <b>' + esc(r.tz.replace(/_/g, ' ')) + '</b> &middot; ' + esc(r.place) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    h += '<div class="group"><h3 class="group-title">Availability</h3><div class="pzb-set-grid">' +
       '<div class="field"><label for="pzbStart">From</label><input type="time" id="pzbStart" data-k="start" value="' + esc(c.start) + '"></div>' +
       '<div class="field"><label for="pzbEnd">Until</label><input type="time" id="pzbEnd" data-k="end" value="' + esc(c.end) + '"></div>' +
       '<div class="field"><label>Slot spacing</label>' + sel('slot_min', [10, 15, 20, 30, 45, 60], function (v) { return v + ' min'; }) + '</div>' +
@@ -100,7 +130,6 @@
       '<div class="field" style="margin-top:14px"><label>Days</label>' + chips('days', DAYS, ' data-num="1"') + '</div>' +
       '<div class="pzb-set-grid" style="margin-top:14px;max-width:460px"><div class="field"><label for="pzbDF">Take bookings from <span class="hint">optional</span></label><input type="date" id="pzbDF" data-k="date_from" value="' + esc(c.date_from) + '"></div>' +
       '<div class="field"><label for="pzbDT">Until <span class="hint">optional</span></label><input type="date" id="pzbDT" data-k="date_to" value="' + esc(c.date_to) + '"></div></div>' +
-      '<p class="hint" style="margin-top:6px">Leave both empty to take bookings any time inside the booking window. Dates use your timezone.</p>' +
       '<div class="field" style="margin-top:14px"><label>Meeting lengths <span class="hint">up to 8</span></label><div class="chips">' +
       PRESET_DUR.map(function (m) { return '<button type="button" class="chip' + (c.durations.indexOf(m) > -1 ? ' active' : '') + '" data-dur="' + m + '">' + m + ' min</button>'; }).join('') +
       customDur.map(function (m) { return '<button type="button" class="chip active" data-dur="' + m + '">' + m + ' min<span class="pzb-x">&times;</span></button>'; }).join('') +
@@ -108,26 +137,64 @@
       '<div class="field" style="margin-top:14px"><label>Days off</label><div class="chips">' +
       c.blocked_dates.map(function (d, i) { return '<button type="button" class="chip active" data-rm-date="' + i + '">' + esc(d) + '<span class="pzb-x">&times;</span></button>'; }).join('') +
       '</div><div class="pzb-add"><input type="date" id="pzbDateIn"><button type="button" class="btn btn-sm" data-act="adddate">Add day off</button></div></div></div>';
-
-    h += '<div class="group"><h3 class="group-title">Meetings</h3><div class="field"><label>Meeting types</label>' + chips('meeting_types', [['online', MTL.online], ['call', MTL.call], ['offline', MTL.offline]]) + '</div>' +
+    return h;
+  }
+  function tabMeet() {
+    var c = S.cfg;
+    return '<div class="group"><h3 class="group-title">Meetings</h3><div class="field"><label>Meeting types</label>' + chips('meeting_types', [['online', MTL.online], ['call', MTL.call], ['offline', MTL.offline]]) + '</div>' +
       '<div class="field" style="margin-top:14px"><label>Online platforms</label>' + chips('platforms', S.opts.platforms.map(function (p) { return [p, p]; })) + '</div>' +
-      '<div class="field" style="margin-top:14px;max-width:420px"><label for="pzbArea2">Where you meet in person (shown to visitors)</label><input type="text" id="pzbArea2" data-k="offline_area" maxlength="120" value="' + esc(c.offline_area) + '" placeholder="For example: Sylhet city"></div></div>';
-
-    h += '<div class="group"><h3 class="group-title">Quick templates</h3><p class="group-desc">Visitors can send these instantly. If they change the wording it becomes a custom message and is checked first. Pick the ones you want to offer.</p>' +
-      chips('templates', S.opts.templates.map(function (t) { return [t.key, t.label]; })) + '</div>';
-    h += '</div>';
-
-    h += '<div class="group"><h3 class="group-title">The email you receive</h3><p class="group-desc">See what a request looks like in your inbox, and which address to use.</p>' +
-      '<div class="pzb-box"><b>Which address to write to</b><ul>' +
-      '<li><b>Do not reply to the email itself.</b> It comes from ' + esc(S.from) + ', a mailbox nobody reads.</li>' +
+      '<div class="field" style="margin-top:14px;max-width:440px"><label for="pzbArea2">Where you meet in person (shown to visitors)</label><input type="text" id="pzbArea2" data-k="offline_area" maxlength="120" value="' + esc(c.offline_area) + '" placeholder="For example: Sylhet city, public places only"></div>' +
+      '<p class="hint" style="margin-top:8px">Visitors who ask for an in-person meeting must give the city and the exact place or address.</p></div>';
+  }
+  function tabHire() {
+    var h = S.hiring, presets = [], all = [];
+    Object.keys(S.opts.topic_presets).forEach(function (g) { S.opts.topic_presets[g].forEach(function (t) { all.push(t); }); });
+    var out = '<div class="group"><div class="list">' + row('Open for hiring', 'Shows an "Open for hiring" badge on your profile and lists you on the photographers page, nearest to the visitor first: same city, then same country, then overseas. Visitors get a Hire option in your form.', hsw('open', h.open, 'Open for hiring')) + '</div></div>';
+    out += '<div class="group"><h3 class="group-title">Services you take on <span class="hint" style="margin-left:6px">' + h.services.length + ' / 10</span></h3><p class="group-desc">Visitors pick one when they hire you.</p><div class="chips">' +
+      all.filter(function (t, i) { return all.indexOf(t) === i; }).map(function (t) { presets.push(t); return '<button type="button" class="chip' + (h.services.indexOf(t) > -1 ? ' active' : '') + '" data-svc="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+    var mine = h.services.filter(function (t) { return presets.indexOf(t) < 0; });
+    if (mine.length) out += '<div class="pzb-sub">Your own services</div><div class="chips">' + mine.map(function (t) { return '<button type="button" class="chip active" data-svc="' + esc(t) + '">' + esc(t) + '<span class="pzb-x">&times;</span></button>'; }).join('') + '</div>';
+    out += '<div class="pzb-add"><input type="text" id="pzbSvcIn" maxlength="40" placeholder="Add your own service"><button type="button" class="btn btn-sm" data-act="addsvc">Add</button></div></div>';
+    out += '<div class="group"><h3 class="group-title">Hiring details</h3><div class="fields">' +
+      '<div class="field full"><label for="pzbHH">Headline</label><input type="text" id="pzbHH" data-hk="headline" maxlength="160" value="' + esc(h.headline) + '" placeholder="For example: Weddings and portraits across Sylhet, booking for 2027."></div>' +
+      '<div class="field"><label for="pzbHR">Starting rate <span class="hint">optional</span></label><input type="text" id="pzbHR" data-hk="rate" maxlength="80" value="' + esc(h.rate) + '" placeholder="For example: From 150 USD per session"></div>' +
+      '<div class="field"><label for="pzbHA">Availability <span class="hint">optional</span></label><input type="text" id="pzbHA" data-hk="avail" maxlength="120" value="' + esc(h.avail) + '" placeholder="For example: Available from March"></div></div></div>' +
+      '<div class="group"><div class="list">' + row('Work can be done remotely', 'For editing, retouching or consulting.', hsw('remote', h.remote, 'Remote work')) + row('Willing to travel', 'Visitors do not need to name a local place.', hsw('travel', h.travel, 'Willing to travel')) + '</div></div>';
+    return out;
+  }
+  function tabMail() {
+    var h = '<div class="group"><h3 class="group-title">Which address to use</h3><div class="pzb-box"><ul>' +
+      '<li><b>Do not reply to the email itself.</b> It is sent automatically from ' + esc(S.from) + '.</li>' +
       '<li><b>To answer the person</b>, write to the address shown inside the email under &ldquo;Email (use this to reply)&rdquo;.</li>' +
-      '<li><b>If something is wrong</b> (spam, abuse, a message that should not have been sent), write to <b>' + esc(S.support) + '</b> and include the reference number (PZC-XXXX-XXXX) from the email.</li></ul></div>' +
-      '<div class="pzb-set-row" style="margin-top:12px"><button type="button" class="btn btn-sm" data-act="mail"' + (S.emailBusy ? ' disabled' : '') + '>' + (S.email ? 'Refresh email preview' : 'Show email preview') + '</button></div>' +
+      '<li><b>If something is wrong</b> (spam, abuse, a message that should not have been sent), write to <b>' + esc(S.support) + '</b> and include the reference number (PZC-XXXX-XXXX).</li></ul></div></div>';
+    h += '<div class="group"><h3 class="group-title">How we keep your inbox safe</h3><div class="pzb-box"><ul><li>Unedited templates are sent right away.</li><li>Custom messages and first messages from new accounts are checked by our moderation team (unless you chose to receive requests instantly), and are sent within ' + 5 + ' hours at most.</li><li>Links are checked. Only trusted links are clickable in the email.</li><li>Members who abuse the form are restricted, and your own limits (daily cap, members only) apply.</li><li>What you do after receiving a message is your own decision and responsibility.</li></ul></div></div>';
+    h += '<div class="group"><h3 class="group-title">Email preview</h3><p class="group-desc">This is how a request looks in your inbox. The sender in this sample is made up.</p><div class="pzb-set-row"><button type="button" class="btn btn-sm" data-act="mail"' + (S.emailBusy ? ' disabled' : '') + '>' + (S.email ? 'Refresh preview' : 'Show email preview') + '</button></div>' +
       (S.email ? '<p class="hint" style="margin-top:10px">Subject: <b>' + esc(S.email.subject) + '</b></p><iframe class="pzb-mail" sandbox="" title="Email preview" srcdoc="' + esc(S.email.html) + '"></iframe>' : '') + '</div>';
+    return h;
+  }
 
-    h += '<div class="panel-actions"><button type="button" class="btn btn-sm" data-act="preview">Preview form</button>' +
-      '<button type="button" class="btn btn-primary" data-act="save"' + (S.eligible && !S.busy ? '' : ' disabled') + '>' + (S.busy ? 'Saving...' : 'Save changes') + '</button></div>' +
+  function lockedView() {
+    return '<div class="pzb-lockbox"><b>Contact, booking and hiring are for Pro and Verified members</b><p>With them you get:</p><ul>' +
+      '<li>A contact form on your profile where visitors can message you, book a meeting or hire you</li>' +
+      '<li>Your own hours, timezone, meeting types, platforms, topics, quick templates and limits</li>' +
+      '<li>An Open for hiring badge on your profile and a place on the photographers page, nearest visitors first</li>' +
+      '<li>Moderated delivery that keeps spam out of your inbox, with link checks</li>' +
+      '<li>A Clients page with every request, analytics, upcoming meetings and your private notes</li></ul>' +
+      '<div class="pzb-set-row"><a class="btn btn-sm btn-primary" href="/membership">View plans</a><button type="button" class="btn btn-sm" data-act="preview">Preview the form</button></div></div>';
+  }
+
+  function draw() {
+    var h = '';
+    if (!S.eligible) { root.innerHTML = lockedView(); return; }
+    h += '<div class="pzb-tabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    h += ({ general: tabGeneral, form: tabForm, avail: tabAvail, meet: tabMeet, hire: tabHire, mail: tabMail })[S.tab]();
+    h += '<div class="panel-actions"><button type="button" class="btn btn-sm" data-act="preview" style="margin-right:8px">Preview form</button>' +
+      '<button type="button" class="btn btn-primary" data-act="save"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Saving...' : 'Save changes') + '</button></div>' +
       (S.msg ? '<p class="pzb-status ' + (S.ok ? 'ok' : 'bad') + '" role="status">' + esc(S.msg) + '</p>' : '');
+    if (S.modal === 'instant') h += '<div class="pzb-modal" role="dialog" aria-modal="true" aria-labelledby="pzbMt"><div class="pzb-mcard"><h3 id="pzbMt">Receive requests instantly?</h3>' +
+      '<p>Turning this on sends every request to your email the moment it is filled in, <b>without a safety check</b>.</p><ul><li>You may receive spam, phishing, promotions and other unwanted emails.</li><li>Links in unchecked messages stay unclickable unless they are on our trusted list.</li><li>You can turn it off at any time.</li></ul>' +
+      '<p>If you keep it off, custom messages and first messages from new accounts go to our moderation team first, and only safe ones reach your inbox. <b>That is the recommended setting.</b></p>' +
+      '<div class="pzb-mact"><button type="button" class="btn btn-primary" data-act="inst-off">Keep it off (recommended)</button><button type="button" class="btn btn-danger-outline" data-act="inst-on">Turn on anyway</button></div></div></div>';
     root.innerHTML = h;
   }
 
@@ -137,7 +204,7 @@
     return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); });
   }
 
-  /* ---- image: resize + compress in the browser, upload to the image host, save only the URL ---- */
+  /* ---------------- image: resize + compress in the browser, upload to the image host, save only the URL ---------------- */
   function encodeImage(img) {
     var scales = [1, 0.8, 0.65, 0.5, 0.4], si = 0;
     return new Promise(function (resolve, reject) {
@@ -186,35 +253,43 @@
     img.src = url;
   }
 
+  /* ---------------- events ---------------- */
+  function toggleIn(list, v, max, min) { var i = list.indexOf(v); if (i > -1) { if (list.length > (min || 0)) list.splice(i, 1); } else if (list.length < max) list.push(v); }
   root.addEventListener('click', function (e) {
     var t = e.target.closest('button,a'); if (!t) return;
     var c = S.cfg, arr = t.getAttribute('data-arr');
+    if (t.hasAttribute('data-tab')) { S.tab = t.getAttribute('data-tab'); S.msg = ''; draw(); return; }
     if (arr) {
       var raw = t.getAttribute('data-val'), v = t.getAttribute('data-num') ? +raw : raw, i = c[arr].indexOf(v);
       if (i > -1) c[arr].splice(i, 1); else c[arr].push(v);
       draw(); return;
     }
-    if (t.hasAttribute('data-topic')) {
-      var tp = t.getAttribute('data-topic'), ti = c.topics.indexOf(tp);
-      if (ti > -1) { if (c.topics.length > 1) c.topics.splice(ti, 1); } else if (c.topics.length < 12) c.topics.push(tp);
-      draw(); return;
-    }
-    if (t.hasAttribute('data-dur')) {
-      var dm = +t.getAttribute('data-dur'), di = c.durations.indexOf(dm);
-      if (di > -1) { if (c.durations.length > 1) c.durations.splice(di, 1); } else if (c.durations.length < 8) { c.durations.push(dm); c.durations.sort(function (a, b) { return a - b; }); }
-      draw(); return;
-    }
+    if (t.hasAttribute('data-topic')) { toggleIn(c.topics, t.getAttribute('data-topic'), 12, 1); draw(); return; }
+    if (t.hasAttribute('data-svc')) { toggleIn(S.hiring.services, t.getAttribute('data-svc'), 10, 0); draw(); return; }
+    if (t.hasAttribute('data-dur')) { toggleIn(c.durations, +t.getAttribute('data-dur'), 8, 1); c.durations.sort(function (a, b) { return a - b; }); draw(); return; }
     if (t.hasAttribute('data-rm-date')) { c.blocked_dates.splice(+t.getAttribute('data-rm-date'), 1); draw(); return; }
+    if (t.hasAttribute('data-tzuse')) { c.timezone = S.tzRes[+t.getAttribute('data-tzuse')].tz; S.tzMsg = 'Timezone set to ' + c.timezone.replace(/_/g, ' ') + '. Save to keep it.'; S.tzRes = null; draw(); return; }
     var a = t.getAttribute('data-act');
     if (a === 'addtopic') {
       var el = root.querySelector('#pzbTopicIn'), val = el.value.trim().slice(0, 40);
       if (val && c.topics.length < 12 && c.topics.indexOf(val) < 0) { c.topics.push(val); draw(); }
+    } else if (a === 'addsvc') {
+      var sv = root.querySelector('#pzbSvcIn').value.trim().slice(0, 40);
+      if (sv && S.hiring.services.length < 10 && S.hiring.services.indexOf(sv) < 0) { S.hiring.services.push(sv); draw(); }
     } else if (a === 'adddur') {
       var m = parseInt(root.querySelector('#pzbDurIn').value, 10);
       if (m >= 5 && m <= 480 && c.durations.indexOf(m) < 0 && c.durations.length < 8) { c.durations.push(m); c.durations.sort(function (x, y) { return x - y; }); draw(); }
     } else if (a === 'adddate') {
       var dv = root.querySelector('#pzbDateIn').value;
       if (dv && c.blocked_dates.indexOf(dv) < 0) { c.blocked_dates.push(dv); c.blocked_dates.sort(); draw(); }
+    } else if (a === 'tzfind') {
+      S.tzBusy = true; S.tzMsg = ''; draw();
+      fetch(API + '?action=tz_suggest', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
+        S.tzBusy = false;
+        if (r.success && r.results && r.results.length) { S.tzRes = r.results; S.tzMsg = 'Pick the one that matches your city:'; }
+        else { S.tzRes = null; S.tzMsg = r.success ? 'No timezone found for "' + (r.city || 'your city') + '". Choose it from the list instead.' : (r.error || 'Could not look it up.'); }
+        draw();
+      }).catch(function () { S.tzBusy = false; S.tzMsg = 'Network error. Choose your timezone from the list.'; draw(); });
     } else if (a === 'img-pick') {
       root.querySelector('#pzbImgFile').click();
     } else if (a === 'img-clear') {
@@ -226,14 +301,16 @@
       fetch(API + '?action=email_preview', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
         S.emailBusy = false; if (r.success) S.email = { subject: r.subject, html: r.html }; draw();
       }).catch(function () { S.emailBusy = false; draw(); });
+    } else if (a === 'inst-on') { c.instant_on = true; S.modal = ''; draw();
+    } else if (a === 'inst-off') { c.instant_on = false; S.modal = ''; draw();
     } else if (a === 'preview') {
       if (window.PZBContact) window.PZBContact.open(USER, { preview: true });
     } else if (a === 'save') {
       if (S.busy || !S.eligible) return;
       S.busy = true; S.msg = ''; draw();
-      post('settings_save', { config: JSON.stringify(c), enabled: S.enabled ? '1' : '' }).then(function (r) {
+      post('settings_save', { config: JSON.stringify(c), hiring: JSON.stringify(S.hiring), enabled: S.enabled ? '1' : '' }).then(function (r) {
         S.busy = false;
-        if (r.success) { S.cfg = r.config; S.enabled = r.enabled; S.saved = true; S.ok = true; S.msg = 'Saved. Your form is live on your profile.'; }
+        if (r.success) { S.cfg = r.config; S.enabled = r.enabled; if (r.hiring) S.hiring = r.hiring; S.saved = true; S.ok = true; S.msg = 'Saved. Your form is live on your profile.'; }
         else { S.ok = false; S.msg = r.error || 'Could not save.'; }
         draw();
       }).catch(function () { S.busy = false; S.ok = false; S.msg = 'Network error. Please try again.'; draw(); });
@@ -241,24 +318,30 @@
   });
   root.addEventListener('change', function (e) {
     if (e.target.id === 'pzbImgFile') { var f = e.target.files && e.target.files[0]; e.target.value = ''; handleImage(f); return; }
+    var hk = e.target.getAttribute('data-hk');
+    if (hk) { S.hiring[hk] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; return; }
     var k = e.target.getAttribute('data-k'); if (!k) return;
     var v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     if (e.target.getAttribute('data-num')) v = +v;
+    if (k === 'instant_on' && v === true) { e.target.checked = false; S.modal = 'instant'; draw(); return; }   // asks first
     if (k === 'enabled') S.enabled = v; else S.cfg[k] = v;
-    if (k === 'schedule_on' || k === 'custom_on') draw();
+    if (k === 'timezone') { var n = root.querySelector('#pzbTzNow'); if (n) n.textContent = tzNow(); }
+    if (k === 'schedule_on' || k === 'custom_on' || k === 'require_budget' || k === 'ask_budget') { if (k === 'require_budget' && v) S.cfg.ask_budget = true; draw(); }
   });
   root.addEventListener('input', function (e) {
-    var k = e.target.getAttribute('data-k');
-    if (k && (k === 'headline' || k === 'offline_area')) S.cfg[k] = e.target.value;
+    var k = e.target.getAttribute('data-k'), hk = e.target.getAttribute('data-hk');
+    if (hk && e.target.type !== 'checkbox') S.hiring[hk] = e.target.value;
+    else if (k && ['headline', 'offline_area', 'thanks_text', 'prep_note'].indexOf(k) > -1) S.cfg[k] = e.target.value;
   });
 
-  css();
+  ensureCss();
   root.innerHTML = '<p class="hint">Loading...</p>';
   fetch(API + '?action=settings_get', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
     if (!r.success) { root.innerHTML = '<p class="hint">Could not load your settings.</p>'; return; }
-    S.cfg = r.config; S.enabled = r.enabled; S.eligible = r.eligible; S.saved = r.saved; S.opts = r.options; S.avatar = r.avatar || '';
-    S.img = r.image; S.from = r.from; S.support = r.support;
+    S.cfg = r.config; S.hiring = r.hiring; S.enabled = r.enabled; S.eligible = r.eligible; S.saved = r.saved; S.opts = r.options; S.avatar = r.avatar || '';
+    S.img = r.image; S.from = r.from; S.support = r.support; S.loc = r.loc || S.loc; S.received = r.received || S.received;
     if (r.eligible && !r.saved) { try { var tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) S.cfg.timezone = tz; } catch (e) { /* keep UTC */ } }
     draw();
+    setInterval(function () { var n = root.querySelector('#pzbTzNow'); if (n && S.cfg) n.textContent = tzNow(); }, 30000);
   }).catch(function () { root.innerHTML = '<p class="hint">Could not load your settings.</p>'; });
 })();
