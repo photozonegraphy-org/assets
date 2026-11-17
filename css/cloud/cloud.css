@@ -671,3 +671,12 @@ html.pz-cloud .pzsb-tab{z-index:96}                                           /*
 .pzc-lb-pdf{overflow-y:auto!important;-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom;display:block!important;max-width:100%}.pzc-lb-pdf .pzs-pdfv{padding:8px 4px 40px}
 
 .pzc-hmeters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:8px 0 12px}.pzc-hmeters .pzc-meter{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}.pzc-hmeters .pzc-meter b{font-size:.95rem;color:var(--ink)}
+
+.pzc-rt-wrap{border:1px solid var(--line);border-radius:14px;overflow:auto;background:var(--bg);margin-top:8px}.pzc-rt{width:100%;border-collapse:collapse;font-size:.88rem}
+.pzc-rt th{text-align:left;padding:10px 12px;font-weight:600;color:var(--ink-4);border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none;background:var(--bg-sunk)}.pzc-rt td{padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+.pzc-rt tbody tr:hover td{background:var(--bg-hover)}.pzc-rt tbody tr:last-child td{border-bottom:0}.pzc-rt .nm{display:flex;align-items:center;gap:10px;min-width:170px}.pzc-rt .nm button{color:var(--ink);text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+.pzc-rt .th{width:30px;height:30px;border-radius:6px;object-fit:cover;flex:none}.pzc-rt-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.pzc-ok{color:#1d8a52;font-weight:600}
+.pzc-pop{position:fixed;z-index:9200;min-width:210px;padding:6px;border-radius:12px;background:var(--bg-solid,#fff);border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.28)}.pzc-pop button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;cursor:pointer}.pzc-pop button:hover{background:var(--bg-hover)}.pzc-pop button.danger{color:#d6382f}.pzc-pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.pzc-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;margin:8px 0;border-radius:12px;background:var(--accent-tint,#e8effa)}
+.pzc-geo-live{height:340px;border-radius:12px;overflow:hidden;position:relative}.pzc-htabs{max-width:380px}
+@media (max-width:720px){.pzc-rt .hide-m{display:none}.pzc-rt td,.pzc-rt th{padding:8px}}
