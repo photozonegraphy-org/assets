@@ -336,8 +336,10 @@
     });
   }
 
-  /* ---------- take over the existing controls (capture phase runs before settings.js) ---------- */
-  document.addEventListener('click', function (e) {
+  /* ---------- take over the existing controls ----------
+     Listening on window in the capture phase means this runs before ANY other script's listener, whatever the load order,
+     and whether that script listens on the button, the input, or the whole document. */
+  window.addEventListener('click', function (e) {
     var t = e.target;
     var pick = t && t.closest ? t.closest('#avatarPick') : null;
     if (!pick) return;
@@ -347,14 +349,21 @@
     if (!busy && input) input.click();
   }, true);
 
-  document.addEventListener('change', function (e) {
+  function takeFile(e) {
     var t = e.target;
     if (!t || t.id !== 'avatarInput') return;
     e.stopImmediatePropagation();
+    if (e.type !== 'change') return;            /* the file is handled once, on "change" */
     var file = t.files && t.files[0];
     t.value = '';
     if (file) handleFile(file);
-  }, true);
+  }
+  window.addEventListener('change', takeFile, true);
+  window.addEventListener('input', takeFile, true);
+
+  /* a visible sign that this script is running: type  document.documentElement.dataset.pfp  in the browser console */
+  document.documentElement.setAttribute('data-pfp', '1');
+  if (window.console && console.info) console.info('[pfp] new profile picture uploader is active');
 
   function prepareInput() {
     var input = $('avatarInput');
