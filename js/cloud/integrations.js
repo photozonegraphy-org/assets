@@ -123,7 +123,7 @@ async function browse(p, name) {
     items.forEach((it) => { if (it.dir) list.append(h('button', { type: 'button', class: 'pzc-cs-row', onclick: () => { stack.push({ id: it.id, name: it.name }); load(); } }, h('i', { class: 'pzc-cs-badge', text: 'DIR' }), h('span', { text: it.name })));
       else if (PZC.categoryOf(it.name)) { const cb = h('input', { type: 'checkbox', 'data-f': '1' }); cb.checked = sel.has(it.id); cb.addEventListener('change', () => { cb.checked ? sel.set(it.id, it) : sel.delete(it.id); count.textContent = plural(sel.size, 'file') + ' selected'; }); list.append(h('label', { class: 'pzc-cs-row' }, cb, h('span', { text: it.name }), h('small', { text: PZC.fmtBytes(it.size) }))); } });
     if (!list.children.length) list.append(h('p', { class: 'pzc-hint', text: 'Nothing to import here.' })); };
-  async function load(m) { if (!m) { cursor = ''; crumb.replaceChildren(...stack.map((s, i) => h('button', { type: 'button', text: s.name, onclick: () => { stack.length = i + 1; load(); } }))); } try { const r = await api(p, 'import.php', { action: 'list', folder: stack[stack.length - 1].id, cursor }); cursor = r.next; more.hidden = !cursor; draw(r.items, m); } catch (e) { PZC.toast(e.message, 'err'); } }
+  async function load(m) { if (!m) { cursor = ''; crumb.replaceChildren(...(stack.length > 1 ? [h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: '← Back', onclick: () => { stack.pop(); load(); } })] : []), ...stack.map((s, i) => h('button', { type: 'button', text: s.name, onclick: () => { stack.length = i + 1; load(); } }))); } try { const r = await api(p, 'import.php', { action: 'list', folder: stack[stack.length - 1].id, cursor }); cursor = r.next; more.hidden = !cursor; draw(r.items, m); } catch (e) { PZC.toast(e.message, 'err'); } }
   more.addEventListener('click', () => load(true));
   PZC.modal({ title: 'Import from ' + name, wide: true, body: h('div', null, crumb, list, more, count), actions: [{ label: 'Cancel' },
     { label: 'Import this folder', onClick: () => scanFolder(p, name, stack[stack.length - 1].id) },
@@ -132,27 +132,27 @@ async function browse(p, name) {
 }
 async function scanFolder(p, name, folder) {                                   // the server walks the whole folder tree in short slices; the browser only shows progress
   const txt = h('p', { class: 'pzc-hint', text: 'Scanning…' }); PZC.modal({ title: 'Scanning ' + name, body: txt, actions: [{ label: 'Hide', primary: true }] });
-  let jobId = 0, stack = null, found = 0, skipped = 0; const jobs = [];
-  for (;;) { const r = await api(p, 'import.php', { action: 'queue_folder', folder, stack, job_id: jobId }); jobId = r.job_id; stack = r.stack; found += r.queued; skipped += r.already_imported + r.duplicates; txt.textContent = found + ' files found' + (skipped ? ' · ' + skipped + ' already in Cloud' : '') + (r.done ? '' : ' · still scanning…'); if (r.done) break; }
-  if (!found) { txt.textContent = skipped ? 'Everything here is already in your Cloud.' : 'No supported files in this folder.'; return; }
-  await transfer(p, name, jobId, found);
+  let jobId = 0, stack = null, found = 0, skipped = 0, unsup = 0; const jobs = [];
+  for (;;) { const r = await api(p, 'import.php', { action: 'queue_folder', folder, stack, job_id: jobId }); jobId = r.job_id; stack = r.stack; found += r.queued; skipped += r.already_imported + r.duplicates; unsup += r.unsupported || 0; txt.textContent = found + ' to import' + (skipped ? ' · ' + skipped + ' already in your Cloud' : '') + (unsup ? ' · ' + unsup + ' unsupported file types skipped' : '') + (r.done ? '' : ' · still scanning…'); if (r.done) break; }
+  if (!found) { txt.textContent = skipped ? 'Nothing new: ' + skipped + ' file' + (skipped === 1 ? ' is' : 's are') + ' already in your Cloud.' + (unsup ? ' ' + unsup + ' unsupported types skipped.' : '') : unsup ? 'This folder only has file types Cloud does not accept (' + unsup + ').' : 'This folder has no files.'; return; }
+  await transfer(p, name, jobId, found, (skipped ? skipped + ' already in your Cloud' : '') + (skipped && unsup ? ' · ' : '') + (unsup ? unsup + ' unsupported skipped' : ''));
 }
 async function start(p, name, items) {
   let jobId = 0, found = 0; for (let i = 0; i < items.length; i += 500) { const r = await api(p, 'import.php', { action: 'queue', job_id: jobId, items: items.slice(i, i + 500).map((x) => ({ id: x.id, name: x.name, size: x.size })) }); jobId = r.job_id; found += r.queued; }
-  if (!found) return PZC.toast('Everything was already in your Cloud.'); await transfer(p, name, jobId, found);
+  if (!found) return PZC.toast(items.length ? 'Nothing new to import (already in your Cloud, or file types Cloud does not accept).' : 'Nothing selected.'); await transfer(p, name, jobId, found);
 }
-async function transfer(p, name, jobId, total) {
+async function transfer(p, name, jobId, total, note) {
   let dest = null; try { const n = 'Imported from ' + name; dest = (await PZC.api('folders.php', { body: { action: 'ensure_paths', paths: [n] } })).map[n]; } catch (_) {}
   const fill = h('div', { class: 'pzc-bar-fill' }), txt = h('p', { class: 'pzc-hint', text: 'Starting…' }), bad = h('div', { class: 'pzs-out' }); PZC.modal({ title: 'Importing from ' + name, body: h('div', null, h('div', { class: 'pzc-bar' }, fill), txt, bad), actions: [{ label: 'Hide', primary: true }] });
   let done = 0, failed = 0, tok = (await api(p, 'import.php', { action: 'token' })).access, tokAt = Date.now();
-  const paint = () => { fill.style.width = ((done + failed) / total) * 100 + '%'; txt.textContent = done + ' of ' + total + ' imported' + (failed ? ' · ' + failed + ' failed' : ''); };
+  const paint = () => { fill.style.width = ((done + failed) / total) * 100 + '%'; txt.textContent = done + ' of ' + total + ' imported' + (failed ? ' · ' + failed + ' failed' : '') + (note ? ' · ' + note : ''); };
   const fetchBlob = async (it) => { const r = p === 'google' ? await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(it.provider_file_id) + '?alt=media', { headers: { Authorization: 'Bearer ' + tok } })
     : await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Dropbox-API-Arg': JSON.stringify({ path: it.provider_file_id }) } }); if (!r.ok) throw new Error('The service refused the download (' + r.status + ').'); return r.blob(); };
   const one = async (it) => { try { const blob = await fetchBlob(it), file = new File([blob], it.name, { type: blob.type }); const rej = (await U.enqueue([file], dest)).rejected, item = U.items[U.items.length - 1]; if (rej) throw new Error(item.error || 'This file type is not allowed.');
       while (!['done', 'error', 'canceled'].includes(item.status)) await sleep(500); if (item.status !== 'done') throw new Error(item.error || 'Upload failed.'); await api(p, 'import.php', { action: 'mark', job_id: jobId, item_id: it.id, status: 'done', cloud_file_id: item.fileId }); done++; }
     catch (e) { failed++; bad.append(h('div', { class: 'pzs-bad', text: it.name + ' — ' + e.message })); try { await api(p, 'import.php', { action: 'mark', job_id: jobId, item_id: it.id, status: 'failed', error: e.message }); } catch (_) {} } paint(); };
   for (;;) { if (Date.now() - tokAt > 40 * 60000) { tok = (await api(p, 'import.php', { action: 'token' })).access; tokAt = Date.now(); } const r = await api(p, 'import.php', { action: 'next', job_id: jobId, n: 4 }); if (!r.items.length) break; await Promise.all(r.items.map(one)); }
-  PZC.toast('Import finished: ' + done + ' imported' + (failed ? ', ' + failed + ' failed' : ''), failed ? 'err' : 'ok'); paint();
+  PZC.toast('Import finished: ' + done + ' of ' + total + ' imported' + (failed ? ', ' + failed + ' failed' : ''), failed ? 'err' : 'ok'); if (window.PZCLog) PZCLog('import', done + ' of ' + total + ' files imported from ' + name); paint();
 }
 async function importPhotos() {                                                  // Google Photos: pick inside Google's own screen, then the pictures come across
   const s = await api('gphotos', 'import.php', { action: 'picker_start' }); window.open(s.uri, '_blank', 'noopener');
