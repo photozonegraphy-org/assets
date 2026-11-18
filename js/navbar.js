@@ -7,6 +7,8 @@
  * SEARCH       pages, help articles, contests, jury, staff and ambassadors are searched in the browser (instant, typo tolerant).
  *              Only member names and certificate IDs ask the server (auth/nav-ajax.php). Account settings are searchable
  *              too: edit SETTINGS below. Pages can add their own main button with PZGNavbar.setAction({label,short,icon,href|onClick}).
+ * SMART SEARCH rules, dictionary, typo repair, recording and popular searches come from js/navbar-search.js,
+ *              loaded the first time someone focuses the search box (see needSX and PZGNavbar.sx below).
  */
 (function () {
   'use strict';
@@ -16,7 +18,7 @@
   /* ═══════════════════════════ CONFIG + DATA ═══════════════════════════ */
   const API = '/auth/nav-ajax.php';
   const API_NOTIF = '/get_notifications';
-  const LOGO = 'https://img.photozonegraphy.com/assets/photozonegraphy-logo.svg';
+  const LOGO = 'https://img.photozonegraphy.com/assets/dark_logo.png';
   const K = { user: 'pzg_sb_user', recent: 'pzg_nb_recent', visits: 'pzg_sb_recent', pins: 'pzg_sb_pins', idx: 'pzg_nb_idx3', fold: 'pzg_sb_hidden', open: 'pzg_sb_open', scroll: 'pzg_sb_scroll' };
   const QUIET = /^\/(auth|checkout|buy-package|admin)(\/|$)|\/admin_[a-z_]+/i;   // no bottom bar, sidebar or visit log here
 
@@ -538,7 +540,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 .pz-pricing:hover,.pz-dd.is-open>.pz-pricing{background:#d3eadd;color:var(--pz-accent-d)}
 .pz-pricing::after{display:none!important}
 .pz-pricing>svg:first-child{opacity:1;color:var(--pz-accent)}
-.pz-dd.is-open>.pz-pricing>svg:first-child{transform:none}/* drawer groups with icons */
+.pz-dd.is-open>.pz-pricing>svg:first-child{transform:none}
+/* drawer groups with icons */
 .pz-ag summary{gap:12px}.pz-ag summary>span{flex:1}.pz-ag summary>svg:first-child{color:var(--pz-accent)}.pz-ag[open]>summary svg:first-child{transform:none}
 .pz-ag .tr{padding:0 0 6px 8px}.pz-drawer .tr-a{padding:10px 8px;font-size:14.5px}
 /* trees with connector lines */
@@ -896,7 +899,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       document.documentElement.classList.add('pz-lock');
       menuBtn.setAttribute('aria-expanded', String(name === 'drawer'));
       tawk(false);
-      if (name === 'sov') { sov.querySelector('#pzSovI').focus(); mS.run(); }
+      if (name === 'sov') { sov.querySelector('#pzSovI').focus(); needSX(); mS.run(); }
     };
     menuBtn.addEventListener('click', () => layer === 'drawer' ? closeAll() : openLayer('drawer'));
     header.querySelector('#pzSearchBtn').addEventListener('click', () => openLayer('sov'));
@@ -934,7 +937,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 
     /* ═════════ SEARCH ═════════
        local (instant): pages, settings, help articles, contests, jury, staff, ambassadors, text on this page
-       server (only 2+ letters): member names (5, Pro/Verified first) and an exact certificate ID                */
+       server (only 2+ letters): member names (5, Pro/Verified first) and an exact certificate ID
+       smart layer (js/navbar-search.js, loaded on first focus): rules, dictionary, typo repair, recording */
     const IDX = { items: [], p: null };
     const mapIdx = (r) => ({ t: r.k === 'help' ? 'help' : r.k === 'contest' ? 'contest' : 'team', l: r.l, s: r.s || '', h: r.h, ic: r.k === 'help' ? 'help' : r.k === 'contest' ? 'trophy' : 'user', w: r.w || '', tag: TAG[r.k] });
     let HC = null, hp = false;
@@ -952,6 +956,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     })());
     { const c = store.get(K.idx, null); if (c && Array.isArray(c.items)) setItems(c.items); }
     const needHelp = () => { if (IDX.items.length || hp) return; hp = true; loadIndex(); };
+    let sxP = null;   // smart search layer: rules, dictionary, typo repair, recording (loaded the first time the search box is used)
+    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=1').catch(() => { }));
 
     /* ---------- trees with connector lines (sidebar, flyout, phone menu). Help Center children come from the help pages ---------- */
     const helpTree = () => {
@@ -1078,12 +1084,12 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const SUG_G = ['create an account', 'start free trial', 'how to upload photos', 'verify certificate', 'contact support', 'refund policy', 'what is PhotoZone Cloud', 'become a juror', 'send large files', 'remove background'];
       const idle2 = () => {
         const quick = ['/help/', '/photographers', '/contests', '/certificates/verify', '/membership', '/site/reviews'].map(h => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ t: i.t, l: i.l, h: i.h, ic: i.ic, s: i.s, noHl: 1 }));
-        const sug = (isIn() ? SUG_M : SUG_G).slice().sort(() => Math.random() - .5).slice(0, 5).map(x => ({ t: 'help', l: x, ic: 'search', h: '#', sq: x, noHl: 1, tag: 'Try' }));
+        const sug = (window.PZGSX && PZGSX.sugRows && PZGSX.sugRows()) || (isIn() ? SUG_M : SUG_G).slice().sort(() => Math.random() - .5).slice(0, 5).map(x => ({ t: 'help', l: x, ic: 'search', h: '#', sq: x, noHl: 1, tag: 'Try' }));
         const rv = visits(3).map(r => ({ t: 'page', l: r.t, h: r.p, ic: 'clock', s: rel(r.ts), noHl: 1 }));
         paint([{ t: 'page', label: 'Recent searches', clear: recents().length, rows: recents().map(q => ({ t: 'page', l: q, ic: 'search', h: '#', q, noHl: 1, tag: null })) }, { t: 'help', label: 'Try searching for', rows: sug }, { t: 'page', label: 'Recently visited', rows: rv }, { t: 'page', label: 'Quick links', rows: quick }], [], '');
       };
 
-      const build = (q, toks, remote) => {
+      const buildBase = (q, toks, remote) => {
         const nq = norm(q), by = { set: [], page: [], help: [], contest: [], team: [] }, groups = [], hits = new Set();
         const sh = new Set(), best = INTENTS.filter(x => x[0].test(nq) && (x[4] !== 'g' || !isIn()) && (x[4] !== 'a' || isIn()) && !sh.has(x[2]) && sh.add(x[2])).slice(0, 3), dg = q.replace(/[\s\-]/g, '');
         if (/^\d{10}$/.test(dg)) { hits.add('/certificates/verify/' + dg); hits.add('/help/?q=Invalid+Certificate+ID'); groups.push({ t: 'cert', label: 'Looks like a certificate ID', sc: 97, rows: [{ t: 'cert', l: 'Verify certificate ' + dg, s: 'Open the verification page for this ID', h: '/certificates/verify/' + dg, ic: 'badge', tag: 'Verify', noHl: 1 }, { t: 'help', l: 'Certificate ID not working? Read the guide', s: 'Help Center article', h: '/help/?q=Invalid+Certificate+ID', ic: 'help', tag: 'Help', noHl: 1 }] }); }
@@ -1104,6 +1110,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         groups.push({ t: 'help', label: 'Keep looking', rows: [{ t: 'help', l: 'Search the Help Center for \u201C' + q + '\u201D', h: '/help/?q=' + encodeURIComponent(q), ic: 'help', noHl: 1, tag: 'Help', cls: 'pz-act' }] });
         return groups;
       };
+      // the smart layer (rules, dictionary, typo repair) wraps the base search once navbar-search.js has loaded
+      const build = (q, toks, remote) => (window.PZGSX && window.PZGSX.build) ? window.PZGSX.build(q, toks, remote, buildBase) : buildBase(q, toks, remote);
 
       const run = () => {
         const q = input.value.trim();
@@ -1167,7 +1175,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const dInput = header.querySelector('#pzSi'), dBox = header.querySelector('#pzSr');
     const dS = makeSearch(dInput, dBox, true);
     mS = makeSearch(sov.querySelector('#pzSovI'), sov.querySelector('#pzSovR'), false);
-    dInput.addEventListener('focus', () => idle(loadIndex), { once: true });
+    dInput.addEventListener('focus', () => { idle(loadIndex); needSX(); }, { once: true });
     dInput.addEventListener('focus', () => idle(pageText));
     const PH = ['Search pages, certificates, help, settings and people', 'Try \u201Ccancel subscription\u201D', 'Paste a certificate ID to verify it', 'Try \u201Cupload photo\u201D', 'Find a photographer by name', 'Try \u201Cchange password\u201D', 'Ask \u201Chow do I create an account?\u201D', 'Try \u201Cfree trial\u201D', 'Search the Help Center', 'Try \u201Cdownload my data\u201D', 'Looking for a jury member?', 'Try \u201Cupdate payment card\u201D', 'Search contests and winners', 'Try \u201Ccontact support\u201D']; let phi = 0;
     setInterval(() => { if (document.hidden || document.activeElement === dInput || dInput.value) return; phi = (phi + 1) % PH.length; dInput.placeholder = PH[phi]; }, 2800);
@@ -1177,7 +1185,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       else if (e.key === 'Escape') { closeAll(); closeAllDd(); dS.hide(); }
     });
 
-    /* ═════════ SIDEBAR (tablets and larger). Collapsed = icon rail; hover an icon to open that menu beside it ═════════ */
+    /* ═════════ SIDEBAR (tablets and larger). Open by default; the arrow hides it completely and a "Menu" button brings it back ═════════ */
     Side = (function () {
       let wasShown = false, openT = 0, animT = 0, root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openG = new Set(Array.isArray(sess.get(K.open)) ? sess.get(K.open) : []), seeded = false, tOpen = false, query = '';
       const enough = () => window.innerWidth >= 768, wide = () => window.innerWidth >= 1024;
@@ -1231,7 +1239,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       function render(keepScroll) {
         if (!root) return;
         const nv = root.querySelector('.pzsb-nav'), top = nv.scrollTop, q = query.trim().toLowerCase(), pinList = pinned(), pins = new Set(pinList.map(x => x.p)), os = openSet(), a = findActive();
-        if (!seeded && U.ready) { seeded = true; if (sess.get(K.open) === null) { openG.add(groups.some(g => g.id === 'account') ? 'account' : 'more'); if (a && a.g.items) openG.add(a.g.id); } }        if (q) needHelp();
+        if (!seeded && U.ready) { seeded = true; if (sess.get(K.open) === null) { openG.add(groups.some(g => g.id === 'account') ? 'account' : 'more'); if (a && a.g.items) openG.add(a.g.id); } }
+        if (q) needHelp();
         const subHtml = subs.length ? '<div class="pzsb-sub">' + subs.map(s => '<a class="pzsb-s" href="#' + esc(s.key) + '" data-k="' + esc(s.key) + '">' + esc(s.label) + '</a>').join('') + '</div>' : '';
         let h = '';
         if (!q && pinList.length) h += '<div class="pzsb-lbl">Pinned</div>' + pinList.map(x => '<div class="pzsb-row"><a class="pzsb-l is-pinned" href="' + esc(x.p) + '">' + esc(x.t) + '</a><button type="button" class="tr-pin is-on" data-pin="' + esc(x.p) + '" data-t="' + esc(x.t) + '">Unpin</button></div>').join('');
@@ -1370,7 +1379,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!allowed()) unmount(); else if (!root) mount(); else layout(); }, 120); }, { passive: true });
       const redo = () => { if (!root) return; groups = build(); render(true); foot(); if (fly && fly.classList.contains('is-on')) { const b = root.querySelector('[data-rail="' + fly.dataset.g + '"]'); if (b) showFly(b); } };
       return {
-        init() { if (allowed()) { if (wide() && !folded()) document.documentElement.classList.add('pzsb-open'); mount(); } }, sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
+        init() { if (allowed()) { if (wide() && !folded()) document.documentElement.classList.add('pzsb-open'); mount(); } },   // reserve the space first: no page jump
+        sync() { if (!allowed()) unmount(); else if (!root) mount(); else redo(); },
         refresh: redo
       };
     })();
@@ -1388,7 +1398,12 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         ACTION = { label: String(c.label || 'Action').slice(0, 24), short: String(c.short || c.label || 'Action').slice(0, 10), ic: P[c.icon] ? c.icon : 'plus', fn: typeof c.onClick === 'function' ? c.onClick : null, h: typeof c.onClick === 'function' ? '' : c.href };
         renderAll();
       },
-      clearAction() { ACTION = null; renderAll(); }
+      clearAction() { ACTION = null; renderAll(); },
+      sx: {   // what js/navbar-search.js needs from the navbar
+        norm, tokens, searchLocal, INTENTS, hasIcon: (n) => !!P[n], isIn: () => isIn(), user: () => U.user,
+        items: () => pagesIndex().concat(IDX.items),
+        inputs: () => ({ d: dInput, dBox, m: sov.querySelector('#pzSovI'), mBox: sov.querySelector('#pzSovR') })
+      }
     };
     fetch(API + '?a=me', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null)
       .then(d => { if (d) setUser(d); else if (!U.ready) setUser({ loggedIn: false }); })
