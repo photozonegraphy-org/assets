@@ -368,6 +368,7 @@ function toggleGridLike(btn, imageId) {
     .then(function (data) {
       if (!data.success) { showToast(data.error === 'csrf' ? 'Please refresh the page and try again' : (data.error || 'Could not update like')); return; }
       const liked = action === 'like';
+      trackAct(action, imageId);
       document.querySelectorAll('.gal-item[data-id="' + imageId + '"] [data-action="like"]').forEach(function (b) {
         b.classList.toggle('liked', liked);
         const ic = b.querySelector('i');
@@ -504,6 +505,12 @@ const mImg = document.getElementById('mImg');
 const mbody = document.getElementById('mbody');
 const gmFrame = document.getElementById('gmFrame');
 const detailCache = {};
+const DETAIL_TTL = 90000;   // cached photo details are re-fetched after 90 s so the counts never look stale
+function detailFresh(id) { const d = detailCache[id]; return !!d && (Date.now() - (d._t || 0)) < DETAIL_TTL; }
+function trackAct(name, id) {
+  if (window.ImgTrack && typeof ImgTrack.act === 'function' && id > 0) ImgTrack.act(name, id, { surface: (isModalOpen() ? 'curated_modal' : 'curated') });
+}
+function fmtSecs(s) { s = Number(s); if (!(s > 0)) return '-'; return s >= 60 ? Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's' : (Math.round(s * 10) / 10) + 's'; }
 const detailInflight = {};
 let modalToken = 0;
 let viewTimer = null;
@@ -511,16 +518,26 @@ let lastFocus = null;
 const viewedThisVisit = {};
 let trackView = null, lastTrackIndex = -1, prevImgId = 0;   // universal tracker: current modal view handle
 
+function paintStats() {
+  if (!isModalOpen()) return;
+  const cur = allImages[currentModalIndex], d = cur && detailCache[cur.id];
+  if (!d) return;
+  const set = function (k, v) { const el = document.querySelector('.gm-stats [data-stat="' + k + '"]'); if (el) el.textContent = v; };
+  set('views', fmtCount(d.view_count)); set('impressions', fmtCount(d.impressions_count)); set('likes', fmtNum(d.like_count));
+  set('avg', fmtSecs(d.avg_view_s)); set('acts', fmtCount(d.interactions));
+}
+
 function isModalOpen() { return !!(modal && modal.classList.contains('open')); }
 
 // Everything for 1-6 photos in ONE request; neighbours ride along so the next click is instant.
 function ensureDetails(ids) {
-  ids = ids.filter(function (id) { return id && !detailCache[id] && !detailInflight[id]; }).slice(0, 6);
+  ids = ids.filter(function (id) { return id && !detailFresh(id) && !detailInflight[id]; }).slice(0, 6);
   if (!ids.length) return null;
   const p = fetch(API + '?action=detail&ids=' + ids.join(','))
     .then(function (r) { return r.json(); })
     .then(function (data) {
-      if (data && data.items) Object.keys(data.items).forEach(function (k) { detailCache[k] = data.items[k]; });
+      if (data && data.items) Object.keys(data.items).forEach(function (k) { data.items[k]._t = Date.now(); detailCache[k] = data.items[k]; });
+      paintStats();
     })
     .catch(function () {})
     .then(function () { ids.forEach(function (id) { delete detailInflight[id]; }); });
@@ -528,7 +545,7 @@ function ensureDetails(ids) {
   return p;
 }
 function whenDetail(id) {
-  if (detailCache[id]) return Promise.resolve(detailCache[id]);
+  if (detailFresh(id)) return Promise.resolve(detailCache[id]);
   const p = detailInflight[id] || ensureDetails([id]);
   return Promise.resolve(p).then(function () { return detailCache[id] || null; });
 }
@@ -666,6 +683,10 @@ function panelHtml(d, full) {
   h += '<dl class="gm-stats"><div><dt>Views</dt><dd data-stat="views">' + fmtCount(d.view_count) + '</dd></div>' +
        '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +
        '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + eh(d.created_label || getTimeAgo(ts)) + '<small style="display:block;font-size:.74rem;font-weight:500;color:var(--ink-4)">' + eh(getTimeAgo(ts)) + '</small></dd></div></dl>';
+  if (full) h += '<dl class="gm-stats gm-stats2"><div><dt>Impressions</dt><dd data-stat="impressions">' + fmtCount(d.impressions_count) + '</dd></div>' +
+       '<div><dt>Avg. view time</dt><dd data-stat="avg">' + fmtSecs(d.avg_view_s) + '</dd></div>' +
+       '<div><dt>Interactions</dt><dd data-stat="acts">' + fmtCount(d.interactions) + '</dd></div></dl>' +
+       '<p class="gm-fine" style="margin:-4px 0 10px;font-size:.74rem;color:var(--ink-4)">Counts update a few minutes after activity. Repeat visits within 30 minutes count once.</p>';
 
   if (!full) {
     h += '<div class="gm-skel" style="height:84px"></div><div class="gm-skel" style="height:150px"></div>';
@@ -733,7 +754,7 @@ function onPanelClick(e) {
 function shareTo(kind, img) {
   const url = imageUrl(img), text = (img.title || 'A photo') + ' by ' + img.full_name;
   if (kind === 'native') {
-    if (navigator.share) navigator.share({ title: text, text: text, url: url }).catch(function () {});
+    if (navigator.share) { trackAct('share', img.id); navigator.share({ title: text, text: text, url: url }).catch(function () {}); }
     else copyImageLink(img);
     return;
   }
@@ -742,7 +763,7 @@ function shareTo(kind, img) {
     whatsapp: 'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url),
     twitter: 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(url)
   };
-  if (links[kind]) window.open(links[kind], '_blank', 'noopener');
+  if (links[kind]) { trackAct('share', img.id); window.open(links[kind], '_blank', 'noopener'); }
 }
 
 function toggleFollow(btn, userId) {
@@ -854,6 +875,7 @@ function prevModal() { if (currentModalIndex - 1 >= 0) openModalByIndex(currentM
 
 function copyImageLink(img) {
   const url = imageUrl(img);
+  trackAct('copy_link', img.id);
   if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { showToast('Link copied!', 'ok'); }).catch(function () { fallbackCopy(url); });
   else fallbackCopy(url);
 }
@@ -992,6 +1014,7 @@ async function openDeepLink() {
     const url = code ? API + '?code=' + encodeURIComponent(code) : API + '?single_id=' + imgId;
     const data = await (await fetch(url)).json();
     if (data.success && data.images && data.images.length) {
+      data.images[0]._t = Date.now();
       detailCache[data.images[0].id] = data.images[0];
       allImages.unshift(data.images[0]);
       openModalByIndex(0, 'root');
