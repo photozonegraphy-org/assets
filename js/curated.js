@@ -102,6 +102,7 @@ function getTimeAgo(ts) {
   return y + 'y ago';
 }
 function fmtNum(n) { return Number(n || 0).toLocaleString(); }
+function fmtCount(n) { return (window.ImgTrack && ImgTrack.fmt) ? ImgTrack.fmt(n) : fmtNum(n); }   // 1259 -> 1.25k
 function fmtBytes(n) {
   n = Number(n) || 0;
   return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
@@ -190,14 +191,18 @@ function flushImpressions() {
 }
 window.addEventListener('beforeunload', flushImpressions);
 document.addEventListener('visibilitychange', function () { if (document.hidden) flushImpressions(); });
-const impressionObs = new IntersectionObserver(function (entries) {
-  entries.forEach(function (e) {
-    if (!e.isIntersecting) return;
-    const id = parseInt(e.target.dataset.id, 10);
-    if (id) queueImpression(id);
-    impressionObs.unobserve(e.target);
+/* Counting (impressions / views) is done by the universal tracker (cdn js/img_track.js).
+ * The hooks below only feed the signed-in "for you" learning, after the tracker's own 50% / 1 s / de-dup rules. */
+if (window.ImgTrack && typeof ImgTrack.on === 'function') {
+  ImgTrack.on('impression', function (ev) {
+    if (currentUserId && ev && ev.sf === 'curated' && ev.id > 0) queueImpression(ev.id);
   });
-}, { rootMargin: '150px' });
+  ImgTrack.on('view', function (ev) {
+    if (currentUserId && ev && ev.sf === 'curated_modal' && ev.id > 0) {
+      fetch(API + '?' + 'action=view&id=' + ev.id, { method: 'POST', keepalive: true }).catch(function () {});
+    }
+  });
+}
 
 /* =========================================================================
  * FEED FETCH / RENDER
@@ -302,6 +307,7 @@ function placeItem(img, idx) {
   const item = document.createElement('div');
   item.className = 'gal-item';
   item.dataset.id = img.id;
+  item.dataset.imgtId = img.id; item.dataset.imgtVariant = 'main'; item.dataset.imgtSurface = 'curated'; item.dataset.imgtSrc = feedMode; item.dataset.imgtPos = idx;
   item.style.aspectRatio = ratio;
 
   const likeBtnHtml = isOwner ? '' :
@@ -352,7 +358,6 @@ function placeItem(img, idx) {
     }
   }, { rootMargin: '400px' });
   obs.observe(imgEl);
-  impressionObs.observe(item);
   setTimeout(function () { item.classList.add('vis'); }, Math.min(idx % 12, 11) * 40);
 }
 
@@ -504,6 +509,7 @@ let modalToken = 0;
 let viewTimer = null;
 let lastFocus = null;
 const viewedThisVisit = {};
+let trackView = null, lastTrackIndex = -1, prevImgId = 0;   // universal tracker: current modal view handle
 
 function isModalOpen() { return !!(modal && modal.classList.contains('open')); }
 
@@ -592,19 +598,23 @@ function openModalByIndex(index, mode) {
     loadExtras(img.id, my);
   }
 
-  clearTimeout(viewTimer);
-  if (!viewedThisVisit[img.id]) {
-    viewTimer = setTimeout(function () {
-      if (my !== modalToken) return;
-      viewedThisVisit[img.id] = 1;
-      fetch(API + '?action=view&id=' + img.id, { method: 'POST' }).catch(function () {});
-    }, 1200);
+  // Universal tracker: one view per opened photo (counted once the main image is loaded + visible for 1 s,
+  // active viewing time is sent by heartbeat until the photo changes or the modal closes).
+  if (window.ImgTrack && typeof ImgTrack.view === 'function') {
+    if (trackView) { try { trackView.end(); } catch (e) {} trackView = null; }
+    const tnav = mode === 'root' ? 'deeplink' : mode === 'none' ? 'history'
+      : (!wasOpen || lastTrackIndex < 0) ? 'open'
+      : (index === lastTrackIndex + 1 ? 'next' : (index === lastTrackIndex - 1 ? 'prev' : 'similar'));
+    trackView = ImgTrack.view({ id: img.id, el: mImg, surface: 'curated_modal', src: feedMode, nav: tnav, from: prevImgId });
+    lastTrackIndex = index; prevImgId = img.id;
   }
 }
 
 function hideModal() {
   clearTimeout(viewTimer);
   modalToken++;
+  if (trackView) { try { trackView.end(); } catch (e) {} trackView = null; }
+  lastTrackIndex = -1; prevImgId = 0;
   if (modal) { modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); }
   document.body.style.overflow = '';
   document.title = BASE_TITLE;
@@ -653,7 +663,7 @@ function panelHtml(d, full) {
 
   if (a && a.summary) h += '<p class="gm-lede">' + eh(a.summary) + '</p>';
 
-  h += '<dl class="gm-stats"><div><dt>Views</dt><dd data-stat="views">' + fmtNum(d.view_count) + '</dd></div>' +
+  h += '<dl class="gm-stats"><div><dt>Views</dt><dd data-stat="views">' + fmtCount(d.view_count) + '</dd></div>' +
        '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +
        '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + eh(d.created_label || getTimeAgo(ts)) + '<small style="display:block;font-size:.74rem;font-weight:500;color:var(--ink-4)">' + eh(getTimeAgo(ts)) + '</small></dd></div></dl>';
 
@@ -767,7 +777,7 @@ function loadExtras(imageId, my) {
       const box = document.getElementById('gmBy'), rowEl = document.getElementById('gmByRow');
       if (!box || !rowEl) return;
       rowEl.innerHTML = data.images.map(function (im) {
-        return '<div class="gm-rc" role="button" tabindex="0" data-open="' + im.id + '"><div class="gm-rc-ph"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.title || '') + '" loading="lazy" draggable="false"></div></div>';
+        return '<div class="gm-rc" role="button" tabindex="0" data-open="' + im.id + '" data-imgt-id="' + im.id + '" data-imgt-variant="thumb" data-imgt-surface="curated_similar_more"><div class="gm-rc-ph"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.title || '') + '" loading="lazy" draggable="false"></div></div>';
       }).join('');
       box.hidden = false;
     }).catch(function () {});
@@ -813,6 +823,7 @@ function buildSimilarCard(im) {
   el.setAttribute('role', 'button');
   el.setAttribute('tabindex', '0');
   el.dataset.open = im.id;
+  el.dataset.imgtId = im.id; el.dataset.imgtVariant = 'thumb'; el.dataset.imgtSurface = 'curated_similar';
   el.innerHTML = '<div class="pzg-modal-card-img-w"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.title || '') + '" loading="lazy" draggable="false"></div>' +
     (im.full_name ? '<div class="pzg-modal-card-name">' + eh(im.full_name) + '</div>' : '');
   return el;
