@@ -1,5 +1,5 @@
 /*!
- * img_track.js v1.0  -  PhotoZone Graphy universal image tracker   (host on https://cdn.photozonegraphy.com/js/img_track.js)
+ * img_track.js v1.0.1  -  PhotoZone Graphy universal image tracker   (host on https://cdn.photozonegraphy.com/js/img_track.js)
  *
  * ONE tracker for every page. A page never writes its own tracking: it only labels its images.
  *
@@ -33,7 +33,7 @@
   if (W.ImgTrack) return;
 
   var N = navigator, L = location;
-  var CFG = { endpoint: '/img_track_collect.php', impMs: 1000, viewMs: 1000, hbMs: 3500, flushMs: 5000, maxQ: 20, idleMs: 60000, ratio: 0.5, dedupMs: 1800000 };
+  var CFG = { endpoint: '/img_track_collect', impMs: 1000, viewMs: 1000, hbMs: 3500, flushMs: 5000, maxQ: 20, idleMs: 60000, ratio: 0.5, dedupMs: 1800000 };
   if (W.IMG_TRACK_CONFIG) for (var ck in W.IMG_TRACK_CONFIG) if (Object.prototype.hasOwnProperty.call(W.IMG_TRACK_CONFIG, ck)) CFG[ck] = W.IMG_TRACK_CONFIG[ck];
 
   /* ----------------------------------------------------------------------------------------- number format */
@@ -60,7 +60,7 @@
   try { if (W.localStorage.getItem('pzg_notrack') === '1') off = true; } catch (e) { }
   var NOH = { id: 0, end: function () { } };
   if (off || !('IntersectionObserver' in W) || !W.JSON) {
-    W.ImgTrack = { version: '1.0', off: true, fmt: fmt, applyCounts: applyCounts, on: function () { }, view: function () { return NOH; }, endView: function () { }, act: function () { }, scan: function () { }, flush: function () { } };
+    W.ImgTrack = { version: '1.0.1', off: true, fmt: fmt, applyCounts: applyCounts, on: function () { }, view: function () { return NOH; }, endView: function () { }, act: function () { }, scan: function () { }, flush: function () { } };
     return;
   }
 
@@ -314,7 +314,7 @@
   W.addEventListener('pagehide', leaving);
 
   W.ImgTrack = {
-    version: '1.0', did: did, fmt: fmt, applyCounts: applyCounts, on: on,
+    version: '1.0.1', did: did, fmt: fmt, applyCounts: applyCounts, on: on,
     view: startView, endView: function (h) { if (h && h.end) h.end(); }, act: act, scan: scan, flush: function () { flush(); }
   };
 })(window, document);
