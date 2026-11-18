@@ -1,231 +1,517 @@
-/*! img_analytics_admin.js v1.0 - admin image analytics UI (host on https://cdn.photozonegraphy.com/js/img_analytics_admin.js) */
+/* img_analytics_admin.js v2 - PhotoZone Graphy image analytics console.
+   host on https://cdn.photozonegraphy.com/js/img_analytics_admin.js
+   Same look and behaviour as admin_analytics.js. Every section is fetched only when opened. No libraries. */
 (function () {
   'use strict';
-  var CFG = window.IMGA || {}, VIEW = document.getElementById('view'), TABS = document.getElementById('tabs');
-  var S = { tab: 'overview', sort: 'views', imageQ: '', visitor: '', topItems: [], topOff: 0 };
-  var NF = new Intl.NumberFormat('en-US');
-
-  /* ------------------------------------------------------------------------------------------ helpers */
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function n(v) { return NF.format(+v || 0); }
-  function pct(v) { return v == null ? '-' : v + '%'; }
-  function sec(v) { return v == null ? '-' : (v >= 60 ? Math.floor(v / 60) + 'm ' + Math.round(v % 60) + 's' : v + 's'); }
-  /* the public abbreviation (same rule as img_track.js / img_track_fmt in PHP): rounds down, 1259 -> 1.25k, 52823 -> 52.8k */
-  function fmtPub(v) {
-    v = Math.floor(Math.max(0, +v || 0)); if (v < 1000) return String(v);
-    var U = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']];
-    for (var i = 0; i < U.length; i++) {
-      var u = U[i][0]; if (v < u) continue;
-      var whole = Math.floor(v / u), dec = whole < 10 ? 2 : (whole < 100 ? 1 : 0), p = Math.pow(10, dec), sc = Math.floor(v * p / u), s = String(Math.floor(sc / p));
-      if (dec) { var f = String(sc % p); while (f.length < dec) f = '0' + f; f = f.replace(/0+$/, ''); if (f) s += '.' + f; }
-      return s + U[i][1];
+  const CFG = window.IMGA || {};
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const N = n => Number(n || 0).toLocaleString('en-US');
+  /* public number style: 1259 -> 1.25k, 52823 -> 52.8k (always rounded down, same rule as the site) */
+  function F(n) {
+    n = Math.max(0, Math.floor(Number(n) || 0));
+    if (n < 1000) return String(n);
+    for (const [u, s] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']]) {
+      if (n < u) continue;
+      const whole = Math.floor(n / u), dec = whole < 10 ? 2 : (whole < 100 ? 1 : 0), p = Math.pow(10, dec), sc = Math.floor(n * p / u);
+      let r = String(Math.floor(sc / p));
+      if (dec) { const f = String(sc % p).padStart(dec, '0').replace(/0+$/, ''); if (f) r += '.' + f; }
+      return r + s;
     }
-    return String(v);
+    return String(n);
   }
-  function $(id) { return document.getElementById(id); }
-  function params(extra) {
-    var q = new URLSearchParams(extra || {});
-    var d = $('days').value;
-    if (d === 'custom') { if ($('dFrom').value && $('dTo').value) { q.set('from', $('dFrom').value); q.set('to', $('dTo').value); } }
-    else q.set('days', d);
-    var e = $('ent').value; if (e !== 'all') q.set('ent', e);
-    return q;
-  }
-  function get(a, extra) {
-    return fetch('?a=' + a + '&' + params(extra).toString(), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
-  }
-  function post(data) {
-    var b = new URLSearchParams(data); b.set('csrf', CFG.csrf);
-    return fetch('', { method: 'POST', credentials: 'same-origin', body: b }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
-  }
-  function loading() { VIEW.innerHTML = '<div class="ia-load">Loading&hellip;</div>'; }
-  function fail(e) { VIEW.innerHTML = '<div class="ia-err">' + esc(e.message || e) + '</div>'; }
+  const PCT = v => v == null ? '-' : (Math.round(v * 10) / 10) + '%';
+  const SEC = v => v == null ? '-' : (v >= 60 ? Math.floor(v / 60) + 'm ' + Math.round(v % 60) + 's' : (Math.round(v * 10) / 10) + 's');
+  const AGO = s => { s = Math.max(0, Math.round(s)); return s < 60 ? s + 's ago' : (s < 3600 ? Math.floor(s / 60) + 'm ago' : (s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago')); };
+  const FLAG = cc => (cc && cc.length === 2 && /^[A-Za-z]{2}$/.test(cc)) ? String.fromCodePoint.apply(null, cc.toUpperCase().split('').map(c => 127397 + c.charCodeAt(0))) : '🌐';
+  const hexRgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)).join(',');
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayLbl = s => { const p = String(s).split('-'); return (+p[2]) + ' ' + MON[+p[1] - 1]; };
+  const KIND = { 1: 'Impression', 2: 'View', 3: 'Interaction' };
+  const KICON = { 1: 'I', 2: 'V', 3: 'A' };
 
-  /* ------------------------------------------------------------------------------------------ pieces */
-  function kpi(label, value, sub, tip) { return '<div class="ia-kpi"' + (tip ? ' title="' + esc(tip) + '"' : '') + '><span>' + esc(label) + '</span><b>' + value + '</b><small>' + (sub || '') + '</small></div>'; }
-  function kpis(t, shown) {
-    return '<div class="ia-kpis">' +
-      kpi('Impressions', n(t.imp_valid), 'total ' + n(t.imp_total) + ' &middot; qualified ' + n(t.imp_qual) + '<br>public shows <i>' + fmtPub(t.imp_valid) + '</i>', 'Valid = not a bot, not a repeat inside 30 minutes, quality score 40+. Qualified = valid + score 70+ + not the owner or team.') +
-      kpi('Views', n(t.view_valid), 'total ' + n(t.view_total) + ' &middot; qualified ' + n(t.view_qual) + '<br>public shows <i>' + fmtPub(t.view_valid) + '</i>', 'Qualified views also need 3 seconds of active viewing.') +
-      kpi('View rate', pct(t.ctr), 'views per 100 impressions') +
-      kpi('Avg view time', sec(t.avg_s), 'active viewing only') +
-      kpi('Interactions', n(t.act_n), pct(t.eng) + ' of views') +
-      kpi('Flagged', pct(t.susp_pct), n(t.susp_n) + ' events not counted as valid') + '</div>';
-  }
-  function chart(tr) {
-    var L = tr.labels || [], W = 860, H = 190, P = { l: 38, r: 8, t: 10, b: 22 };
-    if (!L.length) return '';
-    var max = 1, i; for (i = 0; i < L.length; i++) max = Math.max(max, tr.imp[i], tr.view[i]);
-    var step = Math.pow(10, Math.floor(Math.log10(max))); max = Math.ceil(max / step) * step;
-    var bw = (W - P.l - P.r) / L.length;
-    function y(v) { return P.t + (H - P.t - P.b) * (1 - v / max); }
-    function line(a, cls) { var d = ''; for (var k = 0; k < a.length; k++) d += (k ? 'L' : 'M') + (P.l + bw * (k + .5)).toFixed(1) + ' ' + y(a[k]).toFixed(1); return '<path class="' + cls + '" d="' + d + '"/>'; }
-    var grid = '', g; for (g = 0; g <= 4; g++) { var gv = max * g / 4; grid += '<line x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y(gv) + '" y2="' + y(gv) + '"/><text x="' + (P.l - 6) + '" y="' + (y(gv) + 3) + '" text-anchor="end">' + fmtPub(gv) + '</text>'; }
-    var xs = '', every = Math.ceil(L.length / 8); for (i = 0; i < L.length; i += every) xs += '<text x="' + (P.l + bw * (i + .5)) + '" y="' + (H - 6) + '" text-anchor="middle">' + L[i].slice(5) + '</text>';
-    var hits = ''; for (i = 0; i < L.length; i++) hits += '<rect x="' + (P.l + bw * i) + '" y="0" width="' + bw + '" height="' + H + '" fill="transparent"><title>' + L[i] + ' | impressions ' + n(tr.imp[i]) + ' | views ' + n(tr.view[i]) + ' | flagged ' + n(tr.susp[i]) + '</title></rect>';
-    return '<div class="ia-card"><h3>Trend <span class="ia-leg"><i class="a"></i>Impressions <i class="b"></i>Views (valid)</span></h3><svg class="ia-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Daily impressions and views">' + '<g class="grid">' + grid + '</g><g class="x">' + xs + '</g>' + line(tr.imp, 'la') + line(tr.view, 'lb') + hits + '</svg></div>';
-  }
-  function table(head, rows, cls) {
-    if (!rows.length) return '<div class="ia-empty">Nothing yet for this period.</div>';
-    return '<div class="ia-tw"><table class="ia-t ' + (cls || '') + '"><thead><tr>' + head.map(function (h) { return '<th' + (h[1] ? ' class="r"' : '') + '>' + esc(h[0]) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
-  }
-  var DIMN = { country: 'Country', dev: 'Device', browser: 'Browser', os: 'Operating system', channel: 'Channel', src: 'Discovery source', vis: 'New vs returning', ref: 'Referrer', nav: 'How views started', act: 'Interactions' };
-  function dims(d) {
-    var out = '';
-    Object.keys(DIMN).forEach(function (k) {
-      var rows = (d[k] || []).map(function (r) { return '<tr><td>' + esc(r.val) + '</td><td class="r">' + n(r.imp) + '</td><td class="r">' + n(r.view) + '</td>' + (k === 'act' ? '<td class="r">' + n(r.act) + '</td>' : '') + '</tr>'; });
-      var head = k === 'act' ? [['', 0], ['Imp', 1], ['Views', 1], ['Count', 1]] : [['', 0], ['Impressions', 1], ['Views', 1]];
-      if (k === 'nav') head = [['', 0], ['Imp', 1], ['Views', 1]];
-      out += '<div class="ia-card"><h3>' + DIMN[k] + '</h3>' + table(head, rows, 'sm') + '</div>';
-    });
-    return '<div class="ia-grid">' + out + '</div>';
-  }
-  function surfaces(rows) {
-    return '<div class="ia-card"><h3>Where images were shown</h3>' + table([['Surface', 0], ['Image', 0], ['Impressions', 1], ['Views', 1], ['Avg view time', 1]], rows.map(function (r) {
-      return '<tr><td>' + esc(r.surface || '(none)') + '</td><td>' + esc(r.variant) + '</td><td class="r">' + n(r.imp_valid) + '</td><td class="r">' + n(r.view_valid) + '</td><td class="r">' + (+r.dur_n ? sec(Math.round(r.dur_ms / r.dur_n / 100) / 10) : '-') + '</td></tr>';
-    }), 'sm') + '<p class="ia-note">thumb = list thumbnail, main = full image.</p></div>';
-  }
-  function csvLink(type, q) { return '?a=csv&type=' + type + '&' + params(q ? { q: q } : {}).toString(); }
-  function thumb(info) { return info && info.thumb ? '<img class="ia-th" loading="lazy" referrerpolicy="no-referrer" src="' + esc(info.thumb) + '" alt="">' : '<span class="ia-th none"></span>'; }
-  function imgLabel(it) {
-    var i = it.info || {};
-    return '<div class="ia-il">' + thumb(i) + '<div><a href="#image=' + it.id + (it.ent ? '&e=' + it.ent : '') + '" data-open="' + (it.ent ? 'j:' : '') + it.id + '">' + esc(i.title || ('Image #' + it.id)) + '</a><small>' + (CFG.ents && CFG.ents[it.ent] ? esc(CFG.ents[it.ent]) + ' ' : '') + '#' + it.id + (i.code ? ' &middot; ' + esc(i.code) : '') + (i.status && i.status !== 'approved' ? ' &middot; ' + esc(i.status) : '') + '</small></div></div>';
-  }
+  const IC = {
+    chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',
+    focus: '<circle cx="12" cy="12" r="3"/><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>', cursor: '<path d="M5 3l14 7-6 2-2 6z"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.4 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
+  };
+  const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
+  const SECS = [['overview', 'Overview', 'chart'], ['live', 'Live feed', 'pulse'], ['images', 'Images', 'image'], ['detail', 'Image detail', 'focus'], ['owners', 'Photographers', 'camera'],
+    ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['visitor', 'Visitor lookup', 'users'], ['settings', 'Health & cron', 'cog']];
 
-  /* -------------------------------------------------------------------------------------------- tabs */
-  function overview() {
-    loading();
-    get('overview').then(function (d) {
-      var t = d.totals;
-      VIEW.innerHTML = '<div class="ia-bar"><span>' + esc(d.win.from) + ' to ' + esc(d.win.to) + '</span><a class="ia-btn" href="' + csvLink('daily') + '">Download CSV</a></div>' + kpis(t) +
-        (d.pending ? '<p class="ia-note">' + n(d.pending) + ' recent events are waiting to be counted (they are counted a few minutes after they happen). ' + n(d.raw_rows) + ' raw events stored.</p>' : '') +
-        chart(d.trend) + surfaces(d.surfaces) + dims(d.dims);
-    }).catch(fail);
+  /* ------------------------------------------------------------ state */
+  const S = { days: '30', from: '', to: '', ent: 'all' };
+  try {
+    const sv = JSON.parse(localStorage.getItem('pzg_ia_f') || '{}');
+    if (['1', '7', '14', '30', '90', '180', '365', 'custom'].includes(sv.days)) S.days = sv.days;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sv.from || '')) S.from = sv.from;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sv.to || '')) S.to = sv.to;
+    if (/^\d$/.test(sv.ent || '')) S.ent = sv.ent;
+  } catch (e) { /* ignore */ }
+  const saveS = () => { try { localStorage.setItem('pzg_ia_f', JSON.stringify(S)); } catch (e) { /* ignore */ } };
+  const IF = { q: '', owner: 0, ownerName: '', cat: '', sort: 'views' };       // Images-tab filters
+  const D = { e: 0, id: 0 };                                                    // image on the detail tab
+  let cur = 'overview', timers = [], redraw = [], sigCtl = null, toastT = null;
+
+  function qs(x) {
+    const p = new URLSearchParams();
+    if (S.days === 'custom' && S.from && S.to) { p.set('from', S.from); p.set('to', S.to); } else p.set('days', S.days === 'custom' ? '30' : S.days);
+    if (S.ent !== 'all') p.set('ent', S.ent);
+    Object.keys(x || {}).forEach(k => { if (x[k] !== '' && x[k] != null) p.set(k, x[k]); });
+    return p.toString();
   }
-  function images(more) {
-    if (!more) { S.topItems = []; S.topOff = 0; loading(); }
-    get('top', { sort: S.sort, off: S.topOff }).then(function (d) {
-      S.topItems = S.topItems.concat(d.items); S.topOff += d.items.length;
-      var opts = [['views', 'Most views'], ['imps', 'Most impressions'], ['ctr', 'Best view rate (20+ impressions)'], ['dur', 'Longest view time (3+ views)'], ['qual', 'Most qualified views'], ['susp', 'Most flagged']];
-      var rows = S.topItems.map(function (it, i) {
-        return '<tr><td class="r mut">' + (i + 1) + '</td><td>' + imgLabel(it) + '</td><td class="r">' + n(it.imp_valid) + '<small>' + n(it.imp_total) + ' total</small></td><td class="r">' + n(it.view_valid) + '<small>' + n(it.view_qual) + ' qualified</small></td><td class="r">' + pct(it.ctr) + '</td><td class="r">' + sec(it.avg_s) + '</td><td class="r">' + n(it.act_n) + '</td><td class="r' + (it.susp_pct >= 30 ? ' warn' : '') + '">' + pct(it.susp_pct) + '</td></tr>';
-      });
-      VIEW.innerHTML = '<div class="ia-bar"><select id="sortSel">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === S.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><a class="ia-btn" href="' + csvLink('top') + '">Download CSV (top 5000)</a></div>' +
-        table([['#', 1], ['Image', 0], ['Impressions', 1], ['Views', 1], ['View rate', 1], ['Avg time', 1], ['Actions', 1], ['Flagged', 1]], rows, 'top') + (d.more ? '<div class="ia-more"><button class="ia-btn" id="moreBtn" type="button">Show more</button></div>' : '');
-      $('sortSel').onchange = function () { S.sort = this.value; images(false); };
-      if ($('moreBtn')) $('moreBtn').onclick = function () { images(true); };
-    }).catch(fail);
+  const api = (a, x, sig) => fetch(location.pathname + '?a=' + a + '&' + qs(x), { credentials: 'same-origin', cache: 'no-store', signal: sig }).then(async r => {
+    let j = null; try { j = await r.json(); } catch (e) { /* not json */ }
+    if (!r.ok || !j || j.error) throw new Error((j && j.error) || 'Request failed (' + r.status + ')');
+    return j;
+  });
+  const post = o => fetch(location.pathname, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(Object.assign({ csrf: CFG.csrf }, o)) }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j; });
+  const csvUrl = (type, x) => location.pathname + '?a=csv&type=' + type + '&' + qs(x);
+
+  /* ------------------------------------------------------------ building blocks */
+  const empty = m => '<div class="empty">' + esc(m || 'Nothing here yet.') + '</div>';
+  const head = (t, sub, actions) => '<div class="head"><div><h2>' + t + '</h2>' + (sub ? '<p>' + sub + '</p>' : '') + '</div><div class="head-a">' + (actions || '') + '</div></div>';
+  const card = (t, body, note, cls) => '<div class="card ' + (cls || '') + '"><div class="card-h"><h3>' + t + '</h3>' + (note ? '<span>' + note + '</span>' : '') + '</div>' + body + '</div>';
+  const skeleton = () => '<div class="grid g4">' + '<div class="skel" style="height:98px"></div>'.repeat(4) + '</div><div class="skel" style="height:300px;margin-bottom:14px"></div><div class="grid g2"><div class="skel" style="height:220px"></div><div class="skel" style="height:220px"></div></div>';
+  function delta(c, p) {
+    c = +c || 0; p = +p || 0;
+    if (!p && !c) return '<span class="k-d">no change</span>';
+    if (!p) return '<span class="k-d up">new activity</span>';
+    const d = (c - p) / p * 100;
+    return '<span class="k-d ' + (d >= 0 ? 'up' : 'down') + '">' + (d >= 0 ? '+' : '') + (Math.abs(d) >= 100 ? Math.round(d) : d.toFixed(1)) + '% vs previous period</span>';
   }
-  function imageTab() {
-    VIEW.innerHTML = '<form class="ia-bar" id="imgForm"><input id="imgQ" type="search" placeholder="Image id, short code, /gallery/CODE link, image URL, or j:12 for a juror image" value="' + esc(S.imageQ) + '" autocomplete="off"><button class="ia-btn pri" type="submit">Show</button></form><div id="imgOut"></div>';
-    $('imgForm').onsubmit = function (e) { e.preventDefault(); S.imageQ = $('imgQ').value.trim(); loadImage(); };
-    if (S.imageQ) loadImage();
+  const kpi = (l, v, sub, d, cls) => '<div class="card kpi ' + (cls || '') + '"><div class="k-l">' + l + '</div><div class="k-v">' + v + '</div>' + (sub ? '<div class="k-s">' + sub + '</div>' : '') + (d || '') + '</div>';
+  const badge = (t, c) => '<span class="badge ' + (c || '') + '">' + esc(t) + '</span>';
+  function table(cols, rows, cls) {
+    if (!rows || !rows.length) return empty();
+    let h = '<div class="tw"><table class="t ' + (cls || 'stack') + '"><thead><tr>' + cols.map(c => '<th class="' + (c.r ? 'r' : '') + '">' + c.h + '</th>').join('') + '</tr></thead><tbody>';
+    rows.forEach(r => { h += '<tr>' + cols.map(c => '<td class="' + (c.r ? 'r ' : '') + (c.c || '') + '" data-l="' + esc(c.h) + '">' + c.f(r) + '</td>').join('') + '</tr>'; });
+    return h + '</tbody></table></div>';
   }
-  function loadImage() {
-    var out = $('imgOut'); out.innerHTML = '<div class="ia-load">Loading&hellip;</div>';
-    get('image', { q: S.imageQ }).then(function (d) {
-      var i = d.info || {}, w = d.sums, L = d.life;
-      var nav = function (list) { return list.length ? table([['Image', 0], ['Views', 1]], list.map(function (r) { return '<tr><td><a href="#image=' + r.id + '" data-open="' + r.id + '">' + esc(r.title || ('#' + r.id)) + '</a></td><td class="r">' + n(r.n) + '</td></tr>'; }), 'sm') : '<div class="ia-empty">No data yet.</div>'; };
-      out.innerHTML = '<div class="ia-card head"><div class="ia-il big">' + thumb(i) + '<div><b>' + esc(i.title || ('Image #' + d.id)) + '</b><small>' + (CFG.ents[d.ent] || '') + ' #' + d.id + (i.code ? ' &middot; ' + esc(i.code) : '') + (i.status ? ' &middot; ' + esc(i.status) : '') + (i.owner ? ' &middot; owner user #' + i.owner : '') + '</small></div></div><a class="ia-btn" href="' + csvLink('image', S.imageQ) + '">Download CSV</a></div>' +
-        '<h4 class="ia-h">Selected period <small>' + esc(d.win.from) + ' to ' + esc(d.win.to) + '</small></h4>' + kpis(w) +
-        '<h4 class="ia-h">Lifetime <small>since tracking started</small></h4>' + kpis(L) +
-        '<p class="ia-note">Unique visitors in the last ' + d.uniq.days + ' days: <b>' + n(d.uniq.imp) + '</b> saw it in a list, <b>' + n(d.uniq.view) + '</b> opened it (valid events only).</p>' +
-        chart(d.trend) + surfaces(d.surfaces) +
-        '<div class="ia-grid"><div class="ia-card"><h3>Viewed right after</h3>' + nav(d.came_from) + '</div><div class="ia-card"><h3>Visitors went on to</h3>' + nav(d.went_to) + '</div></div>' + dims(d.dims) +
-        (d.flags.length ? '<div class="ia-card"><h3>Fraud findings</h3>' + flagTable(d.flags, false) + '</div>' : '') +
-        '<div class="ia-card"><h3>Latest 40 events</h3>' + eventsTable(d.events) + '</div>';
-    }).catch(function (e) { out.innerHTML = '<div class="ia-err">' + esc(e.message) + '</div>'; });
+  function bl(items, o) {
+    o = o || {};
+    if (!items || !items.length) return empty('No data yet');
+    const val = it => +(o.n ? o.n(it) : it.c) || 0, max = Math.max.apply(null, items.map(val).concat([1]));
+    return '<div class="bl">' + items.map(it => '<div class="bl-r"><span class="l">' + (o.l ? o.l(it) : esc(it.k)) + '</span><span class="v">' + (o.v ? o.v(it) : N(val(it))) + '</span><span class="bar"><i style="width:' + Math.max(2, val(it) / max * 100).toFixed(1) + '%"></i></span></div>').join('') + '</div>';
   }
-  var KIND = { 1: 'impression', 2: 'view', 3: 'interaction' };
-  function eventsTable(ev) {
-    return table([['Time (BD)', 0], ['Type', 0], ['Image', 0], ['Where', 0], ['Time on image', 1], ['Score', 1], ['Visitor', 0], ['Notes', 0]], ev.map(function (r) {
-      var bad = (+r.is_bot || +r.is_dup || r.score < 40);
-      return '<tr class="' + (bad ? 'bad' : '') + '"><td>' + esc(r.time) + '</td><td>' + (KIND[r.kind] || r.kind) + (r.act ? ' (' + esc(r.act) + ')' : '') + '</td><td>' + esc(r.variant) + '</td><td>' + esc([r.surface, r.src, r.nav].filter(Boolean).join(' / ')) + '</td><td class="r">' + (+r.kind === 2 ? sec(Math.round(r.dur_ms / 100) / 10) : '-') + '</td><td class="r">' + r.score + '</td><td><a href="#visitor=' + esc(r.pid) + '" data-visitor="' + esc(r.pid) + '">' + esc(r.pid) + '</a> <small>' + esc((r.country || '') + ' ' + (r.dev_type || '') + ' ' + (r.browser || '')) + '</small></td><td>' + (+r.is_bot ? 'bot ' : '') + (+r.is_dup ? 'repeat ' : '') + (+r.is_owner ? 'owner ' : '') + (+r.is_int ? 'team ' : '') + esc(r.flags || '') + '</td></tr>';
-    }), 'sm');
+  const PAL = ['var(--ac)', '#5aa9ff', '#a78bfa', '#3ecf8e', '#e9b44c', '#f472b6', '#94a3b8', '#fb7185', '#22d3ee'];
+  function donut(items, label) {
+    const tot = (items || []).reduce((a, b) => a + (+b.c || 0), 0);
+    if (!tot) return empty('No data yet');
+    let off = 0, segs = '';
+    items.forEach((it, i) => { const p = it.c / tot * 100; segs += '<circle cx="21" cy="21" r="15.9155" fill="none" stroke-width="5" style="stroke:' + PAL[i % PAL.length] + '" stroke-dasharray="' + p + ' ' + (100 - p) + '" stroke-dashoffset="' + (25 - off) + '"/>'; off += p; });
+    return '<div class="donut"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc(label || 'Share') + '"><circle cx="21" cy="21" r="15.9155" fill="none" stroke-width="5" style="stroke:var(--card2)"/>' + segs +
+      '<text x="21" y="22.6" text-anchor="middle" style="fill:var(--tx);font-size:6px;font-weight:600">' + F(tot) + '</text></svg><div class="dl">' +
+      items.map((it, i) => '<div><i style="background:' + PAL[i % PAL.length] + '"></i><span style="margin:0;color:var(--tx)">' + esc(it.k) + '</span><span>' + Math.round(it.c / tot * 100) + '%</span></div>').join('') + '</div></div>';
   }
-  var FLAGWHY = {
+  /* dim rows from the API -> {k,c} for donut / bars. key = which number to use */
+  const dimItems = (rows, key, nameFn) => (rows || []).map(r => ({ k: nameFn ? nameFn(r.val) : (r.val === '' || r.val == null ? 'unknown' : r.val), c: +r[key] || 0 })).filter(x => x.c > 0);
+  const dimBoth = rows => (rows || []).map(r => ({ k: r.val === '' || r.val == null ? 'unknown' : r.val, c: (+r.imp || 0) + (+r.view || 0) })).filter(x => x.c > 0);
+  const COUNTRY = cc => (cc && cc !== '--' ? FLAG(cc) + ' ' + cc : 'Unknown');
+  const NICE = { src: { personalized: 'For you', following: 'Following', popular: 'Popular', recommended: 'Recommended', latest: 'Latest', search: 'Search', direct: 'Direct link', profile: 'Profile' } };
+  const nice = (dim, v) => (NICE[dim] && NICE[dim][v]) || (v === '' || v == null ? 'unknown' : v);
+  const lowerRound = v => Math.floor(v);
+
+  const ith = i => i && i.thumb ? '<img class="ith" loading="lazy" alt="" src="' + esc(i.thumb) + '">' : '<span class="ith none"></span>';
+  const hrefD = (e, id) => '#detail:' + (e || 0) + ':' + id;
+  const imgCell = r => {
+    const i = r.info || {}, who = i.owner_name || i.username || '';
+    return '<div class="il">' + ith(i) + '<div class="tx"><a href="' + hrefD(r.ent, r.id) + '">' + esc(i.title || ('Image #' + r.id)) + '</a><small>' + esc((who ? who + ' · ' : '') + (r.ent ? 'Juror #' : '#') + r.id + (i.code ? ' · ' + i.code : '')) + '</small></div></div>';
+  };
+
+  /* ------------------------------------------------------------ chrome helpers */
+  function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.style.borderColor = bad ? 'var(--bad)' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); }
+  function modal(html) {
+    const el = document.createElement('div'); el.className = 'modal';
+    el.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true">' + html + '</div>';
+    document.body.appendChild(el);
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
+    document.addEventListener('keydown', onKey); el.addEventListener('mousedown', e => { if (e.target === el) close(); });
+    return { el, box: $('.modal-box', el), close };
+  }
+  const tipEl = $('#tip');
+  function showTip(html, x, y) {
+    tipEl.innerHTML = html; tipEl.classList.add('on');
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight; let l = x + 14, t = y - h - 10;
+    if (l + w > innerWidth - 8) l = x - w - 14; if (l < 8) l = 8; if (t < 8) t = y + 16;
+    tipEl.style.left = l + 'px'; tipEl.style.top = t + 'px';
+  }
+  const hideTip = () => tipEl.classList.remove('on');
+  document.addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) { const p = t.dataset.tip.split('|'); showTip('<b>' + esc(p[0]) + '</b>' + esc(p[1] || ''), e.clientX, e.clientY); } });
+  document.addEventListener('pointerout', e => { if (e.target.closest && e.target.closest('[data-tip]')) hideTip(); });
+
+  /* line chart (same as the page analytics charts) */
+  function scale(max) {
+    if (max <= 0) return { top: 4, step: 1 };
+    const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p, step = Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p);
+    return { top: Math.ceil(max / step) * step, step };
+  }
+  let gid = 0;
+  function lineChart(host, o) {
+    const W = Math.max(300, host.clientWidth || 600), H = o.h || 250, pl = 44, pr = 12, pt = 12, pb = 26, n = o.labels.length;
+    if (!n) { host.innerHTML = empty(); return; }
+    let mx = 0; o.series.forEach(s => s.data.forEach(v => { if (v > mx) mx = v; }));
+    const sc = scale(mx), iw = W - pl - pr, ih = H - pt - pb, X = i => pl + (n < 2 ? iw / 2 : i * iw / (n - 1)), Y = v => pt + ih * (1 - v / sc.top), id = 'ia' + (++gid);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(o.aria || 'Chart') + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + o.series[0].color + ';stop-opacity:.28"/><stop offset="1" style="stop-color:' + o.series[0].color + ';stop-opacity:0"/></linearGradient></defs>';
+    for (let v = 0; v <= sc.top + 1e-9; v += sc.step) { const y = Y(v); s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--grid)"/><text x="' + (pl - 8) + '" y="' + (y + 4) + '" text-anchor="end" style="fill:var(--mu);font-size:11px">' + F(v) + '</text>'; }
+    const per = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 72))));
+    for (let i = 0; i < n; i += per) s += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="middle" style="fill:var(--mu);font-size:11px">' + esc(dayLbl(o.labels[i])) + '</text>';
+    const path = data => {
+      const pts = data.map((v, i) => [X(i), Y(v)]); let d = 'M' + pts[0][0] + ',' + pts[0][1];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, t = 0.18;
+        const c1y = Math.min(Math.max(p1[1] + (p2[1] - p0[1]) * t, pt), pt + ih), c2y = Math.min(Math.max(p2[1] - (p3[1] - p1[1]) * t, pt), pt + ih);
+        d += ' C' + (p1[0] + (p2[0] - p0[0]) * t) + ',' + c1y + ' ' + (p2[0] - (p3[0] - p1[0]) * t) + ',' + c2y + ' ' + p2[0] + ',' + p2[1];
+      }
+      return d;
+    };
+    if (n > 1) s += '<path d="' + path(o.series[0].data) + ' L' + X(n - 1) + ',' + (pt + ih) + ' L' + X(0) + ',' + (pt + ih) + ' Z" fill="url(#' + id + ')"/>';
+    o.series.forEach(se => { s += n > 1 ? '<path d="' + path(se.data) + '" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:' + se.color + '"/>' : '<circle cx="' + X(0) + '" cy="' + Y(se.data[0]) + '" r="4" style="fill:' + se.color + '"/>'; });
+    s += '<g class="hv" style="display:none;pointer-events:none"><line class="vl" y1="' + pt + '" y2="' + (pt + ih) + '" style="stroke:var(--bd2)"/>' + o.series.map(se => '<circle r="4" stroke-width="2" style="fill:var(--card);stroke:' + se.color + '"/>').join('') + '</g></svg>';
+    host.innerHTML = '<div class="legend">' + o.series.map(se => '<span><i style="background:' + se.color + '"></i>' + esc(se.name) + '</span>').join('') + '</div>' + s;
+    const svg = $('svg', host), hv = $('.hv', svg), vl = $('.vl', svg), dots = $$('circle', hv);
+    const move = ev => {
+      const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * (W / r.width), i = Math.max(0, Math.min(n - 1, n < 2 ? 0 : Math.round((x - pl) / (iw / (n - 1)))));
+      hv.style.display = ''; vl.setAttribute('x1', X(i)); vl.setAttribute('x2', X(i));
+      o.series.forEach((se, k) => { dots[k].setAttribute('cx', X(i)); dots[k].setAttribute('cy', Y(se.data[i])); });
+      showTip('<b>' + esc(dayLbl(o.labels[i])) + ' ' + esc(String(o.labels[i]).slice(0, 4)) + '</b>' + o.series.map(se => '<div><i style="background:' + se.color + '"></i>' + esc(se.name) + ': ' + N(se.data[i]) + '</div>').join(''), ev.clientX, ev.clientY);
+    };
+    svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', () => { hv.style.display = 'none'; hideTip(); });
+  }
+  function chart(host, o) { const draw = () => lineChart(host, o); draw(); redraw.push(draw); }
+  let rzT = null; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => redraw.forEach(f => f()), 150); });
+
+  /* ============================================================ sections */
+  const V = {};
+  const trendChart = (t, h) => '<div class="chart" data-trend></div>';
+  function mountTrend(host, t) { chart($('[data-trend]', host), { labels: t.labels, h: 250, aria: 'Impressions and views per day', series: [{ name: 'Impressions (valid)', color: 'var(--mu)', data: t.imp }, { name: 'Views (valid)', color: 'var(--ac)', data: t.view }] }); }
+
+  function healthBanner(h) {
+    const bad = h.checks.filter(c => c.status === 'bad'), warn = h.checks.filter(c => c.status === 'warn');
+    const cls = bad.length ? 'bad' : (warn.length ? 'warn' : '');
+    const msg = bad.length ? 'Needs attention: ' + bad.map(c => c.label).join(', ') : (warn.length ? 'Working, with a note: ' + warn[0].label + ' - ' + warn[0].detail : 'Everything is working.');
+    return '<div class="banner ' + cls + '"><div><b>' + (bad.length ? 'Something is not working' : (warn.length ? 'Mostly working' : 'All systems working')) + '</b><span>' + esc(msg) + '</span></div><div class="btnrow"><span class="badge">' + N(h.rate.m10) + ' events in 10 min</span><a class="btn sm" href="#settings">Health details</a></div></div>';
+  }
+  V.overview = (v, d) => {
+    const t = d.totals, p = d.prev;
+    let h = '<div id="hbanner"></div>';
+    h += '<div class="grid g3 stack">' +
+      kpi('Impressions', F(t.imp_valid), 'total <b>' + N(t.imp_total) + '</b> · qualified <b>' + N(t.imp_qual) + '</b>', delta(t.imp_valid, p.imp_valid)) +
+      kpi('Views', F(t.view_valid), 'total <b>' + N(t.view_total) + '</b> · qualified <b>' + N(t.view_qual) + '</b>', delta(t.view_valid, p.view_valid)) +
+      kpi('View rate', PCT(t.ctr), 'views per 100 impressions', t.ctr != null && p.ctr != null ? '<span class="k-d ' + (t.ctr >= p.ctr ? 'up' : 'down') + '">' + (t.ctr >= p.ctr ? '+' : '') + (t.ctr - p.ctr).toFixed(1) + ' pts vs previous</span>' : '') + '</div>';
+    h += '<div class="grid g3 stack">' +
+      kpi('Avg view time', SEC(t.avg_s), 'active viewing only', t.avg_s != null && p.avg_s != null ? '<span class="k-d ' + (t.avg_s >= p.avg_s ? 'up' : 'down') + '">' + (t.avg_s >= p.avg_s ? '+' : '') + (t.avg_s - p.avg_s).toFixed(1) + ' s vs previous</span>' : '') +
+      kpi('Interactions', N(t.act_n), 'likes, shares and more · ' + PCT(t.eng) + ' of views', delta(t.act_n, p.act_n)) +
+      kpi('Flagged', PCT(t.susp_pct), N(t.susp_n) + ' events kept apart, never counted as valid') + '</div>';
+    h += '<p class="muted" style="margin:-4px 2px 14px">' + (d.pending ? N(d.pending) + ' recent events are waiting to be counted (they count a few minutes after they happen). ' : '') + N(d.raw_rows) + ' raw events stored. Public pages show the <b>valid</b> numbers, shortened like 1.25k.</p>';
+    h += card('Trend', trendChart(), 'valid impressions and views per day');
+    h += '<div class="grid g2">' +
+      card('Top images', table([{ h: 'Image', f: r => imgCell(r) }, { h: 'Impr.', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }, { h: 'Rate', r: 1, f: r => PCT(r.ctr) }], d.top), '<a href="#images">All images</a>', 'flush') +
+      card('Top photographers', table([{ h: 'Photographer', f: r => '<div class="il"><div class="tx"><a href="#images" data-owner="' + r.uid + '" data-oname="' + esc(r.name || r.username) + '">' + esc(r.name || r.username || ('User #' + r.uid)) + '</a><small>@' + esc(r.username) + ' · ' + r.imgs + ' image' + (r.imgs === 1 ? '' : 's') + '</small></div></div>' }, { h: 'Impr.', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }, { h: 'Rate', r: 1, f: r => PCT(r.ctr) }], d.owners), '<a href="#owners">All photographers</a>', 'flush') + '</div>';
+    h += '<div class="grid g2">' +
+      card('Where images were shown', table([{ h: 'Page / surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), 'thumbnail vs main image', 'flush') +
+      card('How people found the images', donut(dimItems(d.dims.src, 'imp', v => nice('src', v)), 'Discovery source'), 'by impressions') + '</div>';
+    h += '<div class="grid g3 stack">' + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8).map(x => ({ k: x.k, c: x.c })), { l: x => esc(COUNTRY(x.k)) })) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 8))) + '</div>';
+    v.innerHTML = h; mountTrend(v, d.trend);
+    api('health').then(hh => { const b = $('#hbanner'); if (b) b.innerHTML = healthBanner(hh); }).catch(() => { });
+  };
+
+  /* ---------- live feed ---------- */
+  function statusBadges(r) {
+    const b = [];
+    if (+r.is_bot) b.push(badge('Bot', 'b-bad')); else if (+r.is_dup) b.push(badge('Repeat', 'b-warn')); else if (+r.score < 40) b.push(badge('Low quality ' + r.score, 'b-warn'));
+    else if (+r.rolled === 0) b.push(badge('Waiting', 'b-info')); else b.push(badge('Counted', 'b-good'));
+    if (+r.is_int) b.push(badge('Team')); if (+r.is_owner) b.push(badge('Owner'));
+    return b.join('');
+  }
+  function feedRow(r, isNew) {
+    const what = KIND[r.kind] + (r.act ? ': ' + r.act : '') + (+r.kind === 2 && r.dur_ms ? ' · ' + SEC(r.dur_ms / 1000) : '');
+    const ctx = [r.variant, r.surface, r.src, r.nav].filter(Boolean).join(' / ');
+    return '<div class="fe ' + (isNew ? 'new' : '') + '"><span class="tm">' + esc(r.time.slice(11, 19)) + '</span><span class="ki" title="' + esc(KIND[r.kind]) + '">' + KICON[r.kind] + '</span><div class="mt"><b>' + esc(what) + ' · <a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></b><small>' + esc(ctx) + ' · ' + FLAG(r.country) + ' ' + esc(r.country || '') + ' · ' + esc([r.dev_type, r.browser, r.os].filter(Boolean).join(' ')) + ' · visitor ' + esc(r.pid) + '</small></div><div class="st">' + statusBadges(r) + '</div></div>';
+  }
+  V.live = v => {
+    v.innerHTML = head('Live feed', 'Every event the tracker receives, as it arrives. Use it to check that a page is reporting.') +
+      '<div class="grid g4" id="liveK"></div>' + card('Latest events', '<div class="feed" id="feed">' + empty('Waiting for events...') + '</div>', '<span class="live"></span>updates every 5 s');
+    let since = 0, first = true;
+    const tick = () => {
+      if (document.hidden) return;
+      api('live', { since }).then(d => {
+        const c = d.cnt || {};
+        $('#liveK').innerHTML = kpi('Last minute', N(c.m1), 'events') + kpi('Last 10 min: impressions', N(c.i10), '') + kpi('Last 10 min: views', N(c.v10), 'interactions ' + N(c.a10)) + kpi('People (10 min)', N(c.p10), 'distinct visitors');
+        if (d.rows.length) {
+          const feed = $('#feed'); if (first) feed.innerHTML = '';
+          const html = d.rows.map(r => feedRow(r, !first)).join('');
+          feed.insertAdjacentHTML('afterbegin', html);
+          while (feed.children.length > 120) feed.lastChild.remove();
+        } else if (first) $('#feed').innerHTML = empty('No events yet. Open the gallery in another tab and scroll.');
+        since = d.max_id || since; first = false;
+      }).catch(() => { });
+    };
+    tick(); timers.push(setInterval(tick, 5000));
+  };
+
+  /* ---------- images list ---------- */
+  const SORTS = [['views', 'Most views'], ['imps', 'Most impressions'], ['ctr', 'Best view rate'], ['dur', 'Longest view time'], ['acts', 'Most interactions'], ['qual', 'Most qualified views'], ['susp', 'Most flagged']];
+  function imgRows(items, start) {
+    return items.map((r, i) => '<tr><td class="muted r" data-l="#">' + (start + i + 1) + '</td><td data-l="Image">' + imgCell(r) + '</td><td class="r" data-l="Impressions">' + F(r.imp_valid) + '<small>' + N(r.imp_total) + ' total</small></td><td class="r" data-l="Views">' + F(r.view_valid) + '<small>' + N(r.view_qual) + ' qualified</small></td><td class="r" data-l="View rate">' + PCT(r.ctr) + '</td><td class="r" data-l="Avg time">' + SEC(r.avg_s) + '</td><td class="r" data-l="Interactions">' + N(r.act_n) + '</td><td class="r ' + (r.susp_pct >= 30 ? 'warn' : '') + '" data-l="Flagged">' + PCT(r.susp_pct) + '</td></tr>').join('');
+  }
+  V.images = v => {
+    let off = 0, seq = 0, cats = null;
+    const bar = () => '<div class="fbar"><input type="search" id="fq" class="grow" placeholder="Filter by title, photographer, tag, category, AI description..." value="' + esc(IF.q) + '"><select id="fcat" aria-label="Category"><option value="">All categories</option>' + (cats || []).map(c => '<option' + (c === IF.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
+      '<select id="fsort" aria-label="Sort">' + SORTS.map(s => '<option value="' + s[0] + '"' + (s[0] === IF.sort ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select>' +
+      (IF.owner ? '<button type="button" class="btn sm" id="fown">Photographer: ' + esc(IF.ownerName || IF.owner) + ' ×</button>' : '') + '<a class="btn sm" href="' + csvUrl('top', { q: IF.q, owner: IF.owner || '', cat: IF.cat }) + '">Export CSV</a></div>';
+    v.innerHTML = head('Images', 'Every image with tracked activity in this period. Search works on title, photographer name, tags, categories and the AI description. Use @name for a photographer or #tag for a tag.') + '<div id="fbarBox">' + bar() + '</div><div class="card flush"><div id="tbl">' + skeleton() + '</div></div><div class="pager" id="pg"></div>';
+    const draw = more => {
+      const my = ++seq; if (!more) { off = 0; $('#tbl').innerHTML = '<div class="skel" style="height:240px;margin:12px"></div>'; }
+      api('top', { sort: IF.sort, off, q: IF.q, owner: IF.owner || '', cat: IF.cat }).then(d => {
+        if (my !== seq) return;
+        const head = '<div class="tw"><table class="t stack"><thead><tr><th class="r">#</th><th>Image</th><th class="r">Impressions</th><th class="r">Views</th><th class="r">View rate</th><th class="r">Avg time</th><th class="r">Interactions</th><th class="r">Flagged</th></tr></thead><tbody id="tb"></tbody></table></div>';
+        if (!more) $('#tbl').innerHTML = d.items.length ? head : empty(d.filtered ? 'No image matches this filter, or none of them has activity in this period.' : 'No tracked activity in this period yet.');
+        if (d.items.length) $('#tb').insertAdjacentHTML('beforeend', imgRows(d.items, off));
+        off += d.items.length; $('#pg').innerHTML = d.more ? '<button type="button" class="btn" id="more">Load more</button>' : (d.filtered && d.matched != null ? '<span class="muted">' + N(d.matched) + ' image(s) match the filter</span>' : '');
+        const mb = $('#more'); if (mb) mb.onclick = () => draw(true);
+      }).catch(e => { if (my === seq) $('#tbl').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+    };
+    let ft = null;
+    v.addEventListener('input', e => { if (e.target.id === 'fq') { clearTimeout(ft); ft = setTimeout(() => { IF.q = e.target.value.trim(); draw(false); }, 350); } });
+    v.addEventListener('change', e => { if (e.target.id === 'fsort') { IF.sort = e.target.value; draw(false); } if (e.target.id === 'fcat') { IF.cat = e.target.value; draw(false); } });
+    v.addEventListener('click', e => { if (e.target.id === 'fown') { IF.owner = 0; IF.ownerName = ''; $('#fbarBox').innerHTML = bar(); draw(false); } });
+    draw(false);
+    api('cats').then(d => { cats = d.cats; const s = $('#fcat'); if (s) s.innerHTML = '<option value="">All categories</option>' + cats.map(c => '<option' + (c === IF.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join(''); }).catch(() => { });
+  };
+
+  /* ---------- image detail ---------- */
+  const FLAGWHY = {
     bot: 'Known bot or automation (browser signals, user agent, data-center network)', susp_ua: 'Suspicious browser signals (not clearly a bot)', burst: 'Far too many events per minute from one visitor',
     no_input: 'Image opened with no real mouse, touch or keyboard activity', dup: 'Same person, same image, inside the 30 minute window (counted in total, not in valid)', owner: 'The photographer looking at their own image',
     team: 'Admin or team traffic', ip_cluster: 'Many different visitors viewing one image from one network address', view_burst: 'One visitor opened dozens of images within 10 minutes', same_dur: 'Many visitors with an identical viewing time (scripted)'
   };
+  function cmp(a, b, unit) {
+    if (a == null || b == null) return '';
+    const d = a - b; if (Math.abs(d) < 0.05) return '<small>about the same as the site average (' + b + unit + ')</small>';
+    return '<small class="' + (d > 0 ? 'vs-up' : 'vs-down') + '">' + (d > 0 ? 'above' : 'below') + ' the site average (' + b + unit + ')</small>';
+  }
+  const kpiRow = (t, site) => '<div class="grid g3 stack">' +
+    kpi('Impressions', F(t.imp_valid), 'total ' + N(t.imp_total) + ' · qualified ' + N(t.imp_qual), '', 'sm') + kpi('Views', F(t.view_valid), 'total ' + N(t.view_total) + ' · qualified ' + N(t.view_qual), '', 'sm') +
+    kpi('View rate', PCT(t.ctr), 'views per 100 impressions', site ? cmp(t.ctr, site.ctr, '%') : '', 'sm') + kpi('Avg view time', SEC(t.avg_s), 'active viewing only', site ? cmp(t.avg_s, site.avg_s, 's') : '', 'sm') +
+    kpi('Interactions', N(t.act_n), PCT(t.eng) + ' of views', '', 'sm') + kpi('Flagged', PCT(t.susp_pct), N(t.susp_n) + ' kept apart', '', 'sm') + '</div>';
+  V.detail = v => {
+    const my = D.id;
+    if (!my) {
+      v.innerHTML = head('Image detail', 'Pick an image from the list below, or use the search box at the top (id, short code, link, title, photographer, tag, category).') + '<div class="card flush"><div id="pick">' + skeleton() + '</div></div>';
+      api('top', { sort: 'views' }).then(d => { $('#pick').innerHTML = table([{ h: 'Image', f: r => imgCell(r) }, { h: 'Impressions', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }], d.items.slice(0, 10)); }).catch(e => { $('#pick').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+      return;
+    }
+    v.innerHTML = skeleton();
+    api('image', { id: D.id, e: D.e }).then(d => {
+      const i = d.info || {}, pub = i.code ? (i.curated ? '/curated/' : '/gallery/') + i.code : '';
+      let h = '<div class="card"><div class="dh">' + (i.thumb ? '<img class="ith lg" alt="" src="' + esc(i.thumb) + '">' : '<span class="ith lg none"></span>') +
+        '<div class="meta"><h2>' + esc(i.title || ('Image #' + d.id)) + '</h2><div class="muted">' + (d.ent ? 'Juror image' : 'Gallery image') + ' #' + d.id + (i.code ? ' · ' + esc(i.code) : '') + (i.status ? ' · ' + esc(i.status) : '') + (i.created ? ' · uploaded ' + esc(String(i.created).slice(0, 10)) : '') + '</div>' +
+        (i.owner ? '<div style="margin-top:4px">By <a href="#images" data-owner="' + i.owner + '" data-oname="' + esc(i.owner_name || i.username) + '">' + esc(i.owner_name || i.username || ('user #' + i.owner)) + '</a>' + (i.username ? ' <span class="muted">@' + esc(i.username) + '</span>' : '') + '</div>' : '') +
+        '<div class="chips tags">' + (i.cats ? i.cats.split(',').map(x => x.trim()).filter(Boolean).slice(0, 6).map(x => '<span class="chip ac">' + esc(x) + '</span>').join('') : '') + (i.tags ? i.tags.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => '<span class="chip">#' + esc(x) + '</span>').join('') : '') + '</div>' +
+        (i.ai ? '<p class="muted" style="margin:8px 0 0;font-size:13px">' + esc(i.ai) + '</p>' : '') + '</div>' +
+        '<div class="btnrow">' + (pub ? '<a class="btn sm" href="' + esc(pub) + '" target="_blank" rel="noopener">Open page</a><button type="button" class="btn sm" data-copy="' + esc(location.origin + pub) + '">Copy link</button>' : '') + '<a class="btn sm" href="' + csvUrl('image', { q: d.id }) + '">Export CSV</a></div></div></div>';
+      h += '<h3 class="ia-h" style="margin:18px 2px 10px">Selected period <small class="muted" style="display:inline;margin-left:8px">' + esc(d.win.from) + ' to ' + esc(d.win.to) + '</small></h3>' + kpiRow(d.sums, d.site);
+      h += '<h3 class="ia-h" style="margin:18px 2px 10px">Lifetime <small class="muted" style="display:inline;margin-left:8px">since tracking started</small></h3>' + kpiRow(d.life, null);
+      h += '<p class="muted" style="margin:0 2px 14px">Unique visitors in the last ' + d.uniq.days + ' days: <b>' + N(d.uniq.imp) + '</b> saw it in a list, <b>' + N(d.uniq.view) + '</b> opened it (valid events only).</p>';
+      h += card('Trend', trendChart(), 'valid impressions and views per day');
+      h += '<div class="grid g2">' + card('Where it was shown', table([{ h: 'Surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), '', 'flush') +
+        card('How people found it', donut(dimItems(d.dims.src, 'imp', x => nice('src', x)), 'Discovery source'), 'by impressions') + '</div>';
+      h += '<div class="grid g3 stack">' + card('What people did', bl(dimItems(d.dims.act, 'act'), { l: x => esc(x.k) })) + card('How they opened it', bl(dimItems(d.dims.nav, 'view'), { l: x => esc(nice('nav', x.k)) })) + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + '</div>';
+      h += '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8), { l: x => esc(COUNTRY(x.k)) })) + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 8))) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 8))) + '</div>';
+      const near = (l, t) => l.length ? bl(l.map(x => ({ k: x.title || ('#' + x.id), c: x.n, id: x.id })), { l: x => '<a href="' + hrefD(d.ent, x.id) + '">' + esc(x.k) + '</a>' }) : empty('No data yet');
+      h += '<div class="grid g2">' + card('Came from (previous image)', near(d.came_from)) + card('Went on to (next image)', near(d.went_to)) + '</div>';
+      if (d.flags && d.flags.length) h += card('Fraud findings for this image', flagTable(d.flags, false), '', 'flush');
+      h += card('Latest events', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => esc(r.variant) }, { h: 'Where', f: r => esc([r.surface, r.src, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Visitor', f: r => '<a href="#visitor" data-pid="' + esc(r.pid) + '">' + esc(r.pid) + '</a> ' + esc(FLAG(r.country)) }, { h: 'Status', f: r => statusBadges({ is_bot: r.is_bot, is_dup: r.is_dup, score: r.score, rolled: 1, is_int: r.is_int, is_owner: r.is_owner }) }], d.events), 'last 40, flagged ones stay visible here for review', 'flush');
+      v.innerHTML = h; mountTrend(v, d.trend);
+    }).catch(e => { v.innerHTML = head('Image detail') + '<div class="card err">' + esc(e.message) + '</div>'; });
+  };
+
+  /* ---------- photographers ---------- */
+  V.owners = (v, d) => {
+    v.innerHTML = head('Photographers', 'Who earns the impressions and views in this period. Click a name to see their images.') +
+      '<div class="card flush">' + table([{ h: '#', r: 1, f: (r) => '' }, { h: 'Photographer', f: r => '<div class="il"><div class="tx"><a href="#images" data-owner="' + r.uid + '" data-oname="' + esc(r.name || r.username) + '">' + esc(r.name || r.username || ('User #' + r.uid)) + '</a><small>@' + esc(r.username) + (r.country ? ' · ' + esc(r.country) : '') + '</small></div></div>' }, { h: 'Images', r: 1, f: r => N(r.imgs) },
+        { h: 'Impressions', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) + '<small>' + N(r.view_qual) + ' qualified</small>' }, { h: 'View rate', r: 1, f: r => PCT(r.ctr) }, { h: 'Avg time', r: 1, f: r => SEC(r.avg_s) }, { h: 'Interactions', r: 1, f: r => N(r.act_n) }, { h: 'Flagged', r: 1, c: '', f: r => PCT(r.susp_pct) }].map((c, k) => k === 0 ? { h: '#', r: 1, c: 'muted', f: r => d.rows.indexOf(r) + 1 } : c), d.rows) + '</div>';
+  };
+
+  /* ---------- audience ---------- */
+  V.audience = (v, d) => {
+    const D7 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    let max = 1; d.heat.forEach(r => r.forEach(x => { if (x > max) max = x; }));
+    let hm = '<div class="hm-wrap"><div class="heat-s"><span></span>'; for (let i = 0; i < 24; i++) hm += '<span class="h">' + (i % 3 === 0 ? i : '') + '</span>';
+    d.heat.forEach((r, k) => { hm += '<span>' + D7[k] + '</span>'; r.forEach((x, i) => { hm += '<span class="c" data-tip="' + D7[k] + ' ' + ('0' + i).slice(-2) + ':00|' + N(x) + ' impressions and views" style="background:rgba(var(--ac-rgb),' + (x ? (0.14 + 0.86 * x / max).toFixed(2) : 0.06) + ')"></span>'; }); });
+    hm += '</div></div>';
+    const pe = d.people || {}, tot = +pe.people || 0, nw = +pe.new_people || 0;
+    v.innerHTML = head('Audience', 'Who is looking at the images: places, devices, browsers, where they came from.') +
+      '<div class="grid g2">' + card('When people look', hm, 'last ' + d.days + ' days, Bangladesh time') + card('New and returning visitors', tot ? donut([{ k: 'New (first 30 min)', c: nw }, { k: 'Returning', c: Math.max(0, tot - nw) }], 'New vs returning') + '<p class="muted" style="margin:12px 0 0">' + N(tot) + ' distinct visitors in the last ' + d.days + ' days.</p>' : empty('No data yet')) + '</div>' +
+      '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 10), { l: x => esc(COUNTRY(x.k)) })) + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 10))) + '</div>' +
+      '<div class="grid g3 stack">' + card('Operating systems', bl(dimBoth(d.dims.os).slice(0, 10))) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 10))) + card('Referring sites', bl(dimBoth(d.dims.ref).slice(0, 10))) + '</div>' +
+      '<div class="grid g3 stack">' + card('Discovery source', donut(dimItems(d.dims.src, 'imp', x => nice('src', x)), 'Discovery')) + card('How views were opened', bl(dimItems(d.dims.nav, 'view'), { l: x => esc(x.k) })) + card('What people did', bl(dimItems(d.dims.act, 'act'), { l: x => esc(x.k) })) + '</div>';
+  };
+
+  /* ---------- fraud ---------- */
   function flagTable(fl, withImg) {
-    return table([['When', 0], ['What', 0], ['Severity', 1], ['Events', 1], ['Detail', 0], ['Status', 0]], fl.map(function (f) {
-      return '<tr><td>' + esc(f.time) + '</td><td>' + esc(f.kind) + (withImg && f.image_id > 0 ? '<br><a href="#image=' + f.image_id + '" data-open="' + (f.ent ? 'j:' : '') + f.image_id + '">' + esc(f.title || '#' + f.image_id) + '</a>' : '') + '</td><td class="r">' + ['', 'low', 'medium', 'high'][f.severity] + '</td><td class="r">' + n(f.ev_count) + '</td><td>' + esc(f.detail) + (f.ip_h ? ' <small>ip ' + esc(f.ip_h.slice(0, 8)) + '</small>' : '') + '</td><td><select data-flag="' + f.id + '">' + ['open', 'reviewed', 'dismissed'].map(function (s) { return '<option' + (s === f.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td></tr>';
-    }), 'sm');
+    return table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(r.kind) + (withImg && r.image_id > 0 ? '<small><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a></small>' : '') }, { h: 'Severity', r: 1, f: r => ['', 'low', 'medium', 'high'][r.severity] || '' }, { h: 'Events', r: 1, f: r => N(r.ev_count) },
+      { h: 'Detail', f: r => esc(r.detail) + (r.ip_h ? ' <small>network ' + esc(String(r.ip_h).slice(0, 10)) + '</small>' : '') }, { h: 'Status', f: r => r.status === 'open' ? '<button type="button" class="btn sm" data-flag="' + r.id + '" data-st="reviewed">Reviewed</button> <button type="button" class="btn sm" data-flag="' + r.id + '" data-st="dismissed">Dismiss</button>' : badge(r.status) }], fl);
   }
-  function fraud() {
-    loading();
-    get('fraud').then(function (d) {
-      var s = d.sum || {}, tot = +s.total || 0, bands = ['0-19', '20-39', '40-59', '60-79', '80-100'], bmax = 1, bm = {};
-      (d.bands || []).forEach(function (b) { bm[b.b] = +b.n; bmax = Math.max(bmax, +b.n); });
-      var codes = Object.keys(d.codes || {});
-      VIEW.innerHTML = '<p class="ia-note">Last 7 days. Nothing here is deleted: suspicious events are kept, marked, and simply not counted as valid.</p><div class="ia-kpis">' +
-        kpi('Events received', n(tot), 'all kinds') + kpi('Bots', n(s.bots), tot ? Math.round(s.bots / tot * 1000) / 10 + '%' : '') + kpi('Repeats', n(s.dups), 'inside 30 min window') +
-        kpi('Low quality', n(s.low), 'score under 40') + kpi('Owner views', n(s.owner), 'excluded from qualified') + kpi('Team traffic', n(s.team), 'excluded from qualified') + '</div>' +
-        '<div class="ia-grid"><div class="ia-card"><h3>Quality score (people only)</h3>' + bands.map(function (b, i) { var v = bm[i] || 0; return '<div class="ia-bandrow"><span>' + b + '</span><div><i class="s' + i + '" style="width:' + Math.round(v / bmax * 100) + '%"></i></div><b>' + n(v) + '</b></div>'; }).join('') + '<p class="ia-note">40+ = valid, 70+ = can be qualified.</p></div>' +
-        '<div class="ia-card"><h3>Why events lost points</h3>' + (codes.length ? table([['Reason', 0], ['Events', 1]], codes.map(function (k) { return '<tr><td><b>' + esc(k) + '</b><small>' + esc(FLAGWHY[k] || '') + '</small></td><td class="r">' + n(d.codes[k]) + '</td></tr>'; }), 'sm') : '<div class="ia-empty">No flagged events.</div>') + '</div></div>' +
-        '<div class="ia-card"><h3>Findings to review</h3>' + (d.flags.length ? flagTable(d.flags, true) : '<div class="ia-empty">No findings. The fraud scan runs with every cron tick.</div>') + '</div>' +
-        '<div class="ia-card"><h3>Busiest networks, last 24 hours</h3>' + table([['Network (hashed)', 0], ['People', 1], ['Events', 1], ['Views', 1], ['Lowest score', 1]], d.ips.map(function (r) { return '<tr><td><code>' + esc(r.ip_h.slice(0, 10)) + '</code></td><td class="r">' + n(r.people) + '</td><td class="r">' + n(r.events) + '</td><td class="r">' + n(r.views) + '</td><td class="r">' + r.min_score + '</td></tr>'; }), 'sm') + '<p class="ia-note">Many people on one address is normal for schools, offices and mobile carriers; it only matters when they all open the same image. VPNs are not penalised.</p></div>';
-      VIEW.querySelectorAll('select[data-flag]').forEach(function (sel) { sel.onchange = function () { post({ do: 'flag', id: sel.getAttribute('data-flag'), status: sel.value }).catch(function (e) { alert(e.message); }); }; });
-    }).catch(fail);
-  }
-  function visitorTab() {
-    VIEW.innerHTML = '<form class="ia-bar" id="vForm"><input id="vQ" type="search" placeholder="Visitor id (first 8 or more characters, shown in the event lists)" value="' + esc(S.visitor) + '" autocomplete="off"><button class="ia-btn pri" type="submit">Show</button></form><div id="vOut"></div>';
-    $('vForm').onsubmit = function (e) { e.preventDefault(); S.visitor = $('vQ').value.trim(); loadVisitor(); };
-    if (S.visitor) loadVisitor();
-  }
-  function loadVisitor() {
-    var out = $('vOut'); out.innerHTML = '<div class="ia-load">Loading&hellip;</div>';
-    get('visitor', { pid: S.visitor }).then(function (d) {
-      out.innerHTML = '<div class="ia-card"><h3>Devices linked to this person</h3>' + (d.devices.length ? table([['Device id', 0], ['Person id', 0], ['Link', 0], ['Confidence', 1], ['First seen', 0], ['Last seen', 0], ['Country', 0], ['Device', 0], ['Images seen', 1], ['Views', 1], ['Flagged', 1], ['Bot score', 1]], d.devices.map(function (r) {
-        return '<tr><td><code>' + esc(r.did.slice(0, 10)) + '</code></td><td><code>' + esc(r.pid.slice(0, 10)) + '</code></td><td>' + esc(r.link_basis || '') + '</td><td class="r">' + r.conf + '%</td><td>' + esc(r.first) + '</td><td>' + esc(r.last) + '</td><td>' + esc(r.country || '') + '</td><td>' + esc(r.dev_type + ' ' + r.browser + ' ' + r.os) + '</td><td class="r">' + n(r.imps) + '</td><td class="r">' + n(r.views) + '</td><td class="r">' + n(r.susp) + '</td><td class="r">' + r.bot_score + '</td></tr>';
-      }), 'sm') : '<div class="ia-empty">No visitor found.</div>') + '<p class="ia-note">Confidence: 100 = this device id; 95 = same signed-in account; 75 = same network + same device details as one earlier person; 30 = several different people share that network and device model, so they are kept apart.</p></div>' +
-        (d.events.length ? '<div class="ia-card"><h3>Latest events of this person</h3>' + table([['Time (BD)', 0], ['Type', 0], ['Image', 0], ['Where', 0], ['Time', 1], ['Score', 1], ['Notes', 0]], d.events.map(function (r) { return '<tr><td>' + esc(r.time) + '</td><td>' + (KIND[r.kind] || r.kind) + '</td><td><a href="#image=' + r.image_id + '" data-open="' + (r.ent ? 'j:' : '') + r.image_id + '">#' + r.image_id + '</a> ' + esc(r.variant) + '</td><td>' + esc([r.surface, r.nav].filter(Boolean).join(' / ')) + '</td><td class="r">' + (+r.kind === 2 ? sec(Math.round(r.dur_ms / 100) / 10) : '-') + '</td><td class="r">' + r.score + '</td><td>' + esc(r.flags || '') + '</td></tr>'; }), 'sm') + '</div>' : '');
-    }).catch(function (e) { out.innerHTML = '<div class="ia-err">' + esc(e.message) + '</div>'; });
-  }
-  function settings() {
-    loading();
-    get('settings').then(function (d) {
-      var st = function (k, label) { var s = d.state[k]; return '<tr><td>' + label + '</td><td>' + (s ? esc(s.at) + ' <small>' + Math.round(s.ago / 60) + ' min ago</small>' : '<span class="warn">never</span>') + '</td></tr>'; };
-      var copy = function (id, v) { return '<div class="ia-copy"><input id="' + id + '" readonly value="' + esc(v) + '"><button class="ia-btn" type="button" data-copy="' + id + '">Copy</button></div>'; };
-      VIEW.innerHTML = '<div class="ia-grid"><div class="ia-card"><h3>Background jobs</h3><table class="ia-t sm"><tbody>' + st('last_scan', 'Fraud scan') + st('last_rollup', 'Rollup (counts)') + st('last_purge', 'Purge') +
-        '<tr><td>Events waiting to be counted</td><td>' + n(d.waiting) + '</td></tr><tr><td>Raw events stored</td><td>' + n(d.total) + (d.oldest ? ' <small>oldest ' + esc(d.oldest) + '</small>' : '') + '</td></tr><tr><td>Last collector error</td><td>' + (d.last_err ? '<span class="warn">' + esc(d.last_err) + '</span>' : 'none') + '</td></tr></tbody></table>' +
-        '<div class="ia-bar"><button class="ia-btn pri" type="button" data-run="all">Run everything now</button><button class="ia-btn" type="button" data-run="rollup">Rollup</button><button class="ia-btn" type="button" data-run="scan">Fraud scan</button><button class="ia-btn" type="button" data-run="purge">Purge</button></div><pre class="ia-pre" id="runOut" hidden></pre></div>' +
-        '<div class="ia-card"><h3>Counting rules</h3><table class="ia-t sm"><tbody><tr><td>Repeat window</td><td>' + d.cfg.dedup_min + ' minutes</td></tr><tr><td>Counted into totals after</td><td>' + d.cfg.settle_min + ' minutes</td></tr><tr><td>Raw events kept</td><td>' + d.cfg.retention_days + ' days <small>counted events</small></td></tr><tr><td>Flagged events kept</td><td>' + d.cfg.flagged_hours + ' hours <small>never counted, then deleted</small></td></tr><tr><td>Valid needs score</td><td>' + d.cfg.valid_min + '+</td></tr><tr><td>Qualified needs score</td><td>' + d.cfg.qual_min + '+ and, for views, ' + d.cfg.qual_dur_s + ' s active time</td></tr></tbody></table></div></div>' +
-        '<div class="ia-card"><h3>Cron: three ways, use any or all</h3>' +
-        '<h5>1. Direct (hosting cron, command)</h5>' + copy('c1', d.cli) +
-        '<h5>2. API key (hosting cron URL job / pinger)</h5>' + copy('c2', d.urls.key) + '<p class="ia-note">' + (d.key_in_secrets ? 'The key comes from <code>IMG_TRACK_CRON_KEY</code> in private_config/secrets.php.' : 'This key was generated automatically and is stored in the database. Add <code>define(\'IMG_TRACK_CRON_KEY\', \'...\');</code> to private_config/secrets.php to manage it yourself.') + (d.key_in_secrets ? '' : ' <button class="ia-btn" type="button" id="rotate">Generate a new key</button>') + '</p>' +
-        '<h5>3. Browser / lazy (no key)</h5>' + copy('c3', d.urls.lazy) + '<p class="ia-note">Also runs by itself on about 1 in 30 batches that visitors send. It only does work that is due.</p>' +
-        '<p class="ia-note">Suggested: one cron job every 5 minutes (way 1 or 2). Keep way 3 as a safety net.</p></div>' +
-        '<div class="ia-card"><h3>Tables</h3>' + table([['Table', 0], ['Rows (approx.)', 1]], d.tables.map(function (t) { return '<tr><td><code>' + esc(t.n) + '</code></td><td class="r">' + n(t.r) + '</td></tr>'; }), 'sm') + '</div>';
-      VIEW.querySelectorAll('[data-run]').forEach(function (b) { b.onclick = function () { b.disabled = true; var o = $('runOut'); o.hidden = false; o.textContent = 'Running...'; post({ do: 'run', job: b.getAttribute('data-run') }).then(function (r) { o.textContent = JSON.stringify(r.ran, null, 2); }).catch(function (e) { o.textContent = e.message; }).then(function () { b.disabled = false; }); }; });
-      VIEW.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { var i = $(b.getAttribute('data-copy')); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand('copy'); } b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); }; });
-      if ($('rotate')) $('rotate').onclick = function () { if (confirm('Existing cron jobs that use the old key will stop working until you update them. Continue?')) post({ do: 'rotate_key' }).then(settings).catch(function (e) { alert(e.message); }); };
-    }).catch(fail);
-  }
+  V.fraud = (v, d) => {
+    const s = d.sum || {}, tot = +s.total || 0, bm = {}, bn = ['0-19', '20-39', '40-59', '60-79', '80-100']; let bmax = 1;
+    (d.bands || []).forEach(b => { bm[b.b] = +b.n; bmax = Math.max(bmax, +b.n); });
+    const codes = Object.keys(d.codes || {}), pc = x => tot ? PCT(x / tot * 100) : '0%';
+    v.innerHTML = head('Fraud & quality', 'Nothing is deleted when it is flagged: suspicious events are kept apart, marked, and simply not counted as valid. Flagged events are removed after ' + d.flagged_hours + ' hours.') +
+      '<div class="grid g3 stack">' + kpi('Events received', N(tot), 'last 7 days, all kinds', '', 'sm') + kpi('Bots', N(s.bots), pc(+s.bots), '', 'sm') + kpi('Repeats', N(s.dups), 'inside the 30 min window', '', 'sm') + kpi('Low quality', N(s.low), 'score under 40', '', 'sm') + kpi('Owner views', N(s.owner), 'excluded from qualified', '', 'sm') + kpi('Team traffic', N(s.team), 'excluded from qualified', '', 'sm') + '</div>' +
+      '<div class="grid g2">' + card('Quality score (people only)', '<div class="bands">' + bn.map((l, k) => '<div class="b"><span>' + l + '</span><div><i style="width:' + ((bm[k] || 0) / bmax * 100) + '%"></i></div><b>' + N(bm[k] || 0) + '</b></div>').join('') + '</div><p class="muted" style="margin:10px 0 0">40+ = valid, 70+ = can be qualified.</p>') +
+      card('Why events lost points', codes.length ? table([{ h: 'Reason', f: c => '<b>' + esc(c) + '</b><small>' + esc(FLAGWHY[c] || '') + '</small>' }, { h: 'Events', r: 1, f: c => N(d.codes[c]) }], codes, 'stack') : empty('Nothing flagged in the last 7 days.')) + '</div>' +
+      card('Findings to review', d.flags && d.flags.length ? flagTable(d.flags, true) : empty('No findings. The fraud scan runs with every cron tick.'), '', 'flush') +
+      card('Busiest networks, last 24 hours', table([{ h: 'Network (hashed)', f: r => '<span class="mono">' + esc(String(r.ip_h).slice(0, 10)) + '</span>' }, { h: 'People', r: 1, f: r => N(r.people) }, { h: 'Events', r: 1, f: r => N(r.events) }, { h: 'Views', r: 1, f: r => N(r.views) }, { h: 'Lowest score', r: 1, f: r => r.min_score }], d.ips), 'many people on one address is normal for schools, offices and mobile carriers; VPNs are not penalised', 'flush') +
+      card('Flagged events kept apart', '<p class="muted" style="margin:0 0 10px">' + N(d.isolated_n) + ' stored right now. They are never added to views or impressions and are deleted ' + d.flagged_hours + ' hours after they happen.</p>' +
+        table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind]) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a>' }, { h: 'Why', f: r => esc(r.flags || (+r.is_dup ? 'dup' : (+r.is_bot ? 'bot' : 'low score'))) }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Visitor', f: r => '<a href="#visitor" data-pid="' + esc(r.pid) + '">' + esc(r.pid) + '</a> ' + FLAG(r.country) }], d.isolated), '', 'flush');
+  };
 
-  /* ------------------------------------------------------------------------------------------ routing */
-  var TAB = { overview: overview, images: function () { images(false); }, image: imageTab, fraud: fraud, visitor: visitorTab, settings: settings };
-  function show(t) {
-    S.tab = t;
-    TABS.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); });
-    (TAB[t] || overview)();
+  /* ---------- visitor lookup ---------- */
+  V.visitor = v => {
+    v.innerHTML = head('Visitor lookup', 'Paste a visitor id (the 8 characters shown in event lists, or the full 32).') + '<div class="fbar"><input type="search" id="vq" class="grow" placeholder="Visitor id" value="' + esc(V._pid || '') + '"><button type="button" class="btn pri" id="vgo">Look up</button></div><div id="vout"></div>';
+    const go = () => {
+      const q = $('#vq').value.trim(); if (!q) return; V._pid = q; $('#vout').innerHTML = skeleton();
+      api('visitor', { pid: q }).then(d => {
+        const keys = [['first', 'First seen'], ['last', 'Last seen'], ['user_id', 'Signed-in user'], ['country', 'Country'], ['dev_type', 'Device'], ['browser', 'Browser'], ['os', 'OS'], ['ip_h', 'Network (hashed)'], ['dev_h', 'Device fingerprint (hashed)'], ['score', 'Quality score'], ['events', 'Events'], ['views', 'Views'], ['is_bot', 'Bot'], ['conf', 'Identity match %']];
+        const devs = (d.devices || []).map(r => '<div class="ks"><h4>' + esc(String(r.pid).slice(0, 8)) + ' ' + FLAG(r.country) + '</h4><dl class="kv">' + keys.filter(k => r[k[0]] != null && r[k[0]] !== '').map(k => '<dt>' + k[1] + '</dt><dd>' + esc(r[k[0]]) + '</dd>').join('') + '</dl></div>').join('');
+        $('#vout').innerHTML = (devs ? '<div class="kvs">' + devs + '</div>' : empty('No visitor found.')) + (d.events && d.events.length ? card('Recent activity', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind]) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">#' + r.image_id + '</a>' }, { h: 'Where', f: r => esc([r.surface, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Flags', f: r => esc(r.flags) }], d.events), '', 'flush') : '');
+      }).catch(e => { $('#vout').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
+    };
+    $('#vgo').onclick = go; $('#vq').onkeydown = e => { if (e.key === 'Enter') go(); };
+    if (V._pid) go();
+  };
+
+  /* ---------- health & cron ---------- */
+  V.settings = (v, d) => {
+    const st = (k, label) => { const s = d.state[k]; return '<tr><td>' + label + '</td><td>' + (s ? esc(s.at) + ' <small>' + Math.round(s.ago / 60) + ' min ago</small>' : '<span class="warn">never</span>') + '</td></tr>'; };
+    const copy = (id, t) => '<div class="copy"><input id="' + id + '" readonly value="' + esc(t) + '"><button class="btn sm" type="button" data-copy="' + esc(t) + '">Copy</button></div>';
+    v.innerHTML = head('Health & cron', 'Is everything working, and how the background counting is triggered.') +
+      '<div class="grid g2">' + card('Health checks', '<div id="hc">' + empty('Checking...') + '</div>') +
+      card('Background jobs', '<table class="t"><tbody>' + st('last_scan', 'Fraud scan') + st('last_rollup', 'Rollup (counts)') + st('last_purge', 'Purge') + '<tr><td>Events waiting to be counted</td><td>' + N(d.waiting) + '</td></tr><tr><td>Raw events stored</td><td>' + N(d.total) + (d.oldest ? ' <small>oldest ' + esc(d.oldest) + '</small>' : '') + '</td></tr><tr><td>Last collector error</td><td>' + (d.last_err ? '<span class="warn">' + esc(d.last_err) + '</span> <button type="button" class="btn sm" id="clrErr">Clear</button>' : 'none') + '</td></tr></tbody></table>' +
+        '<div class="btnrow" style="margin-top:12px"><button class="btn pri" type="button" data-run="all">Run everything now</button><button class="btn" type="button" data-run="rollup">Rollup</button><button class="btn" type="button" data-run="scan">Fraud scan</button><button class="btn" type="button" data-run="purge">Purge</button></div><pre class="mono" id="runOut" style="margin:10px 0 0;white-space:pre-wrap"></pre>') + '</div>' +
+      '<div class="grid g2">' + card('Pages sending data (24 hours)', '<div id="surfs">' + empty('Checking...') + '</div>', 'if a page is missing here, it is not using the tracker') +
+      card('Counting rules', '<table class="t"><tbody><tr><td>Repeat window</td><td>' + d.cfg.dedup_min + ' minutes</td></tr><tr><td>Counted into totals after</td><td>' + d.cfg.settle_min + ' minutes</td></tr><tr><td>Counted raw events kept</td><td>' + d.cfg.retention_days + ' days</td></tr><tr><td>Flagged events kept</td><td>' + d.cfg.flagged_hours + ' hours, never counted</td></tr><tr><td>Valid needs score</td><td>' + d.cfg.valid_min + '+</td></tr><tr><td>Qualified needs score</td><td>' + d.cfg.qual_min + '+ and, for views, ' + d.cfg.qual_dur_s + ' s active time</td></tr></tbody></table>') + '</div>' +
+      card('Cron: three ways, use any or all', '<h5 style="margin:0 0 6px">1. Direct (hosting cron, command)</h5>' + copy('c1', d.cli) + '<h5 style="margin:14px 0 6px">2. API key (hosting cron URL job / pinger)</h5>' + copy('c2', d.urls.key) + '<small style="margin-top:6px">' + (d.key_in_secrets ? 'The key comes from IMG_TRACK_CRON_KEY in private_config/secrets.php.' : 'The key is stored in the database. Add IMG_TRACK_CRON_KEY to private_config/secrets.php to fix it.') + '</small>' + '<h5 style="margin:14px 0 6px">3. Browser / lazy (no key)</h5>' + copy('c3', d.urls.lazy) + '<small style="margin-top:6px">Also runs by itself on about 1 in 30 batches that visitors send. It only does work that is due.</small><p class="muted" style="margin:12px 0 0">Suggested: one cron job every minute or every 5 minutes (way 1 or 2). Keep way 3 as a safety net.</p>') +
+      card('Tables', table([{ h: 'Table', f: r => '<span class="mono">' + esc(r.n) + '</span>' }, { h: 'Rows (approx.)', r: 1, f: r => N(r.r) }], d.tables), '', 'flush');
+    api('health').then(h => {
+      $('#hc').innerHTML = h.checks.map(c => '<div class="hc"><i class="hd ' + c.status + '"></i><div><b>' + esc(c.label) + '</b><span>' + esc(c.detail) + '</span></div></div>').join('');
+      $('#surfs').innerHTML = h.surfaces.length ? table([{ h: 'Surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp) }, { h: 'Views', r: 1, f: r => N(r.view) }, { h: 'Actions', r: 1, f: r => N(r.act) }, { h: 'Last', r: 1, f: r => AGO(r.ago) }], h.surfaces, 'sm stack') : empty('No events in the last 24 hours.');
+    }).catch(() => { });
+  };
+
+  /* ============================================================ routing */
+  const clearTimers = () => { timers.forEach(clearInterval); timers = []; redraw = []; };
+  function markNav() {
+    $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.s === cur));
+    const s = SECS.find(x => x[0] === cur); $('#pageTitle').textContent = s ? s[1] : 'Image analytics'; document.title = (s ? s[1] + ' | ' : '') + 'Image analytics | PhotoZone Graphy Admin';
   }
-  TABS.onclick = function (e) { var b = e.target.closest('button[data-t]'); if (b) { history.replaceState(null, '', '#' + b.getAttribute('data-t')); show(b.getAttribute('data-t')); } };
-  VIEW.addEventListener('click', function (e) {
-    var a = e.target.closest('[data-open]'); if (a) { e.preventDefault(); S.imageQ = a.getAttribute('data-open'); history.replaceState(null, '', '#image=' + S.imageQ); show('image'); window.scrollTo(0, 0); return; }
-    var v = e.target.closest('[data-visitor]'); if (v) { e.preventDefault(); S.visitor = v.getAttribute('data-visitor'); history.replaceState(null, '', '#visitor=' + S.visitor); show('visitor'); window.scrollTo(0, 0); }
+  const NEEDS = { overview: 'overview', owners: 'owners', audience: 'audience', fraud: 'fraud', settings: 'settings' };
+  function load(sec) {
+    clearTimers(); cur = sec; markNav(); hideTip();
+    if (sigCtl) sigCtl.abort(); sigCtl = new AbortController();
+    const v = $('#view'), sig = sigCtl.signal;
+    if (!NEEDS[sec]) { v.innerHTML = ''; V[sec](v); return; }
+    v.innerHTML = skeleton();
+    api(NEEDS[sec], sec === 'owners' ? { sort: 'views' } : {}, sig).then(d => { if (!sig.aborted) V[sec](v, d); }).catch(e => { if (e.name === 'AbortError') return; v.innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
+  }
+  function route() {
+    const h = (location.hash || '#overview').slice(1).split(':'); let sec = h[0];
+    if (!V[sec]) sec = 'overview';
+    if (sec === 'detail' && h[2]) { D.e = +h[1] === 1 ? 1 : 0; D.id = +h[2] || 0; }
+    $('#side').classList.remove('on'); $('#scrim').classList.remove('on'); load(sec); window.scrollTo(0, 0);
+  }
+  const goImage = (e, id) => { D.e = e; D.id = id; const h = hrefD(e, id); if (location.hash === h) route(); else location.hash = h; };
+
+  /* ---- chrome ---- */
+  $('#nav').innerHTML = SECS.map(s => '<a href="#' + s[0] + '" data-s="' + s[0] + '">' + ic(s[2]) + '<span>' + s[1] + '</span></a>').join('');
+  const tab = document.createElement('nav'); tab.id = 'tabbar'; tab.className = 'tabbar'; tab.setAttribute('aria-label', 'Quick navigation');
+  tab.innerHTML = ['overview', 'live', 'images', 'fraud'].map(id => { const s = SECS.find(x => x[0] === id); return '<a href="#' + id + '" data-s="' + id + '">' + ic(s[2]) + '<span>' + (id === 'fraud' ? 'Fraud' : s[1]) + '</span></a>'; }).join('') + '<button type="button" id="tabMore">' + ic('menu') + '<span>More</span></button>';
+  document.body.appendChild(tab);
+  $('#menuBtn').innerHTML = ic('menu'); $('#refreshBtn').innerHTML = ic('refresh'); $('#themeBtn').innerHTML = ic('palette'); $('#popX').innerHTML = ic('x');
+  const openSide = () => { $('#side').classList.add('on'); $('#scrim').classList.add('on'); };
+  $('#menuBtn').addEventListener('click', openSide); $('#tabMore').addEventListener('click', openSide);
+  $('#scrim').addEventListener('click', () => { $('#side').classList.remove('on'); $('#scrim').classList.remove('on'); });
+  $('#refreshBtn').addEventListener('click', () => { const b = $('#refreshBtn'); b.classList.add('spin'); setTimeout(() => b.classList.remove('spin'), 900); load(cur); });
+
+  const entSel = $('#entSel'), rangeSel = $('#rangeSel'), cust = $('#cust'), dFrom = $('#dFrom'), dTo = $('#dTo');
+  Object.keys(CFG.ents || {}).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = CFG.ents[k]; entSel.appendChild(o); });
+  function syncCtl() {
+    entSel.value = S.ent; rangeSel.value = S.days; cust.hidden = S.days !== 'custom';
+    if (S.days === 'custom') { if (!S.to) S.to = CFG.today; if (!S.from) { const d = new Date(S.to + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 29); S.from = d.toISOString().slice(0, 10); } dFrom.value = S.from; dTo.value = S.to; }
+  }
+  const changed = () => { saveS(); syncCtl(); load(cur); };
+  entSel.addEventListener('change', () => { S.ent = entSel.value; changed(); });
+  rangeSel.addEventListener('change', () => { S.days = rangeSel.value; changed(); });
+  dFrom.addEventListener('change', () => { if (dFrom.value) { S.from = dFrom.value; if (S.to < S.from) S.to = S.from; changed(); } });
+  dTo.addEventListener('change', () => { if (dTo.value) { S.to = dTo.value; if (S.from > S.to) S.from = S.to; changed(); } });
+  syncCtl();
+
+  /* ---- clicks from any section ---- */
+  document.addEventListener('click', e => {
+    const ow = e.target.closest('[data-owner]');
+    if (ow) { IF.owner = +ow.dataset.owner; IF.ownerName = ow.dataset.oname || ''; IF.q = ''; IF.cat = ''; if (location.hash === '#images') route(); return; }
+    const pid = e.target.closest('[data-pid]'); if (pid) { V._pid = pid.dataset.pid; if (location.hash === '#visitor') route(); return; }
+    const cp = e.target.closest('[data-copy]'); if (cp) { const t = cp.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied.')).catch(() => { prompt('Copy this:', t); }); return; }
+    const run = e.target.closest('[data-run]');
+    if (run) { run.disabled = true; post({ do: 'run', job: run.dataset.run }).then(j => { const o = $('#runOut'); if (o) o.textContent = JSON.stringify(j.ran, null, 2); toast('Done.'); }).catch(x => toast(x.message, true)).finally(() => { run.disabled = false; setTimeout(() => load(cur), 600); }); return; }
+    const fl = e.target.closest('[data-flag]'); if (fl) { fl.disabled = true; post({ do: 'flag', id: fl.dataset.flag, status: fl.dataset.st }).then(() => { toast('Updated.'); load(cur); }).catch(x => toast(x.message, true)); return; }
+    if (e.target.id === 'clrErr') post({ do: 'clear_err' }).then(() => { toast('Cleared.'); load(cur); }).catch(x => toast(x.message, true));
   });
-  (CFG.ents ? Object.keys(CFG.ents) : []).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = CFG.ents[k] + 's'; $('ent').appendChild(o); });
-  $('days').onchange = function () { $('cust').hidden = this.value !== 'custom'; if (this.value !== 'custom') show(S.tab); };
-  $('dFrom').max = $('dTo').max = CFG.today; $('dTo').value = CFG.today;
-  $('dFrom').onchange = $('dTo').onchange = function () { if ($('dFrom').value && $('dTo').value) show(S.tab); };
-  $('ent').onchange = function () { show(S.tab); };
-  $('refresh').onclick = function () { show(S.tab); };
 
-  var h = location.hash.replace(/^#/, ''), t0 = 'overview';
-  if (/^image=/.test(h)) { S.imageQ = decodeURIComponent(h.slice(6).split('&')[0]); t0 = 'image'; }
-  else if (/^visitor=/.test(h)) { S.visitor = decodeURIComponent(h.slice(8)); t0 = 'visitor'; }
-  else if (TAB[h]) t0 = h;
-  show(t0);
+  /* ---- global search: id, short code, link, title, photographer, tags, categories, AI text ---- */
+  const gs = $('#gs'), gr = $('#gsRes'); let gt = null, gSeq = 0;
+  const hit = (r) => { const i = r.info || {}, who = i.owner_name || i.username || ''; return '<button type="button" class="res" data-e="' + r.ent + '" data-id="' + r.id + '">' + ith(i) + '<span class="tx"><b>' + esc(i.title || ('Image #' + r.id)) + '</b><small>' + esc((who ? who + ' · ' : '') + (r.ent ? 'Juror #' : '#') + r.id + (i.code ? ' · ' + i.code : '') + (i.status && i.status !== 'approved' ? ' · ' + i.status : '')) + '</small>' + (r.exact ? '<span class="chips"><span class="chip ac">exact match</span></span>' : (r.chips && r.chips.length ? '<span class="chips">' + r.chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('') + '</span>' : '')) + '</span><span class="nums">' + F(r.views) + ' views<br>' + F(r.imp) + ' impr.</span></button>'; };
+  gs.addEventListener('input', () => {
+    clearTimeout(gt); const q = gs.value.trim();
+    if (q.length < 2) { gr.hidden = true; return; }
+    gt = setTimeout(() => {
+      const my = ++gSeq;
+      api('search', { q }).then(j => {
+        if (my !== gSeq) return;
+        gr.innerHTML = j.rows.length ? '<div class="rhead">' + j.rows.length + ' image' + (j.rows.length === 1 ? '' : 's') + '</div>' + j.rows.map(hit).join('') + '<button type="button" class="res" data-all="1"><span class="tx"><b>Show all matches in Images</b><small>filter the Images tab by "' + esc(q) + '"</small></span></button>' : '<div class="empty">No image matches "' + esc(q) + '".</div>';
+        gr.hidden = false;
+      }).catch(() => { });
+    }, 260);
+  });
+  gs.addEventListener('keydown', e => { if (e.key === 'Escape') gr.hidden = true; if (e.key === 'Enter') { const f = $('.res[data-id]', gr); if (f && !gr.hidden) f.click(); } });
+  gr.addEventListener('click', e => {
+    const b = e.target.closest('.res'); if (!b) return; gr.hidden = true;
+    if (b.dataset.all) { IF.q = gs.value.trim(); IF.owner = 0; IF.cat = ''; if (location.hash === '#images') route(); else location.hash = '#images'; }
+    else goImage(+b.dataset.e, +b.dataset.id);
+  });
+  document.addEventListener('click', e => { if (!$('#searchBox').contains(e.target)) gr.hidden = true; });
+
+  /* ---- appearance: same theme + accent as the page analytics ---- */
+  const pop = $('#pop'), ACC = ['#f6821f', '#3b82f6', '#22c55e', '#a78bfa', '#ec4899', '#14b8a6', '#ef4444'];
+  $('#accSw').innerHTML = ACC.map(c => '<button type="button" data-c="' + c + '" style="background:' + c + '" aria-label="Accent ' + c + '"></button>').join('');
+  function applyTheme() {
+    const t = localStorage.getItem('pzg_an_theme') || 'system', a = localStorage.getItem('pzg_an_accent') || '#f6821f';
+    const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches), r = document.documentElement;
+    r.setAttribute('data-theme', dark ? 'dark' : 'light'); r.style.setProperty('--ac', a); r.style.setProperty('--ac-rgb', hexRgb(a));
+    const lum = (parseInt(a.substr(1, 2), 16) * 299 + parseInt(a.substr(3, 2), 16) * 587 + parseInt(a.substr(5, 2), 16) * 114) / 1000; r.style.setProperty('--onac', lum > 150 ? '#111' : '#fff');
+    $$('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('#accSw button').forEach(b => b.classList.toggle('on', b.dataset.c === a)); $('#accIn').value = a;
+    redraw.forEach(f => f());
+  }
+  $('#themeBtn').addEventListener('click', () => { pop.hidden = !pop.hidden; });
+  $('#popX').addEventListener('click', () => { pop.hidden = true; });
+  $('#themeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { try { localStorage.setItem('pzg_an_theme', b.dataset.t); } catch (x) { /* ignore */ } applyTheme(); } });
+  $('#accSw').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { try { localStorage.setItem('pzg_an_accent', b.dataset.c); } catch (x) { /* ignore */ } applyTheme(); } });
+  $('#accIn').addEventListener('input', e => { try { localStorage.setItem('pzg_an_accent', e.target.value); } catch (x) { /* ignore */ } applyTheme(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { pop.hidden = true; gr.hidden = true; } });
+  applyTheme();
+
+  addEventListener('hashchange', route);
+  route();
 })();
