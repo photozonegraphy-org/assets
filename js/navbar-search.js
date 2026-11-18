@@ -145,7 +145,12 @@
       if (r.s && ctx.now < r.s * 1000) return false;
       if (r.e && ctx.now > r.e * 1000) return false;
       const a = r.aud || 'all';
-      return a === 'all' || (a === 'guest' && !ctx.loggedIn) || (a === 'member' && ctx.loggedIn) || (a === 'pro' && ctx.pro) || (a === 'free' && ctx.loggedIn && !ctx.pro);
+      if (!(a === 'all' || (a === 'guest' && !ctx.loggedIn) || (a === 'member' && ctx.loggedIn) || (a === 'pro' && ctx.pro) || (a === 'free' && ctx.loggedIn && !ctx.pro))) return false;
+      if (r.ci && r.ci.length && !(ctx.cc && r.ci.indexOf(ctx.cc) > -1)) return false;   // only for these countries
+      if (r.co && r.co.length && ctx.cc && r.co.indexOf(ctx.cc) > -1) return false;       // not for these countries
+      if (r.lg && r.lg.length && !(ctx.lang && r.lg.indexOf(ctx.lang) > -1)) return false;
+      if (r.dv && ctx.dev && r.dv !== ctx.dev) return false;
+      return true;
     });
     if (!live.length) return [];
     const test = (s) => { const nq = norm(s), toks = nq.split(' ').filter(Boolean), st = toks.map(stem); return live.filter(r => ruleHit(r, nq, st, toks)); };
@@ -169,16 +174,17 @@
   const LSK = { cfg: 'pzg_sx_cfg', blk: 'pzg_sx_block', sid: 'pzg_sx_sid' };
   const now = () => performance.now();
   const S = { cfg: null, D: null, vocab: null, vsig: '', meta: { q: '', via: '', dw: '', rid: 0 }, lastIn: 0, burst0: 0, p1: 0, p2: 0, capT: 0, lastN: '', lastEvt: null, clicked: false,
-    evq: [], upq: [], flushT: 0, caps: [], pause: 0, block: 0, enter: 0, autoT: 0, autoDone: 0, seq: 0, abSent: {} };
+    evq: [], upq: [], flushT: 0, caps: [], pause: 0, block: 0, man: 0, enter: 0, autoT: 0, autoDone: 0, seq: 0, abSent: {}, cc: '', city: '' };
   const J = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const rid = n => { const a = new Uint8Array(n / 2); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => a[i] = Math.random() * 256); return Array.prototype.map.call(a, b => b.toString(16).padStart(2, '0')).join(''); };
   const S_ = () => (S.cfg && S.cfg.s) || {};
+  const LANG = String(navigator.language || 'en').toLowerCase().split('-')[0];
+  const dev = () => (window.matchMedia && matchMedia('(max-width:767.98px)').matches) ? 'mobile' : 'desktop';
 
   /* ---- config ---- */
   function applyCfg(c) {
     if (!c || typeof c !== 'object') return;
     S.cfg = c; S.D = buildDict(c.d || []);
-    S.ready = true;
     repaintIdle();
   }
   function loadCfg() {
@@ -202,6 +208,29 @@
   }
   const vctx = () => ({ D: S.D, dc: S_().dict !== 0, fz: S_().fuzzy !== 0, vocab: (S_().fuzzy !== 0 || S_().dict !== 0) ? vocab() : null, max: S_().maxv || 16 });
 
+  /* ---- photo results (asked from the server, so they arrive a moment after the other results) ---- */
+  const IMGC = new Map(); let imgT = 0, imgCtl = null;
+  function queueImg(q, nq) {
+    if (S.block > Date.now()) return;
+    clearTimeout(imgT);
+    imgT = setTimeout(() => {
+      if (imgCtl) imgCtl.abort();
+      imgCtl = new AbortController();
+      fetch(URL_EP + '?a=img&q=' + encodeURIComponent(q.slice(0, 80)), { credentials: 'same-origin', signal: imgCtl.signal })
+        .then(r => r.ok ? r.json() : null).then(j => {
+          if (!j || !Array.isArray(j.items)) return;
+          IMGC.set(nq, j.items.slice(0, 10)); if (IMGC.size > 40) IMGC.delete(IMGC.keys().next().value);
+          const I = NB.inputs(), cur = [I.d, I.m].find(i => i === document.activeElement);
+          if (cur && norm(cur.value) === nq && j.items.length) NB.repaint();
+        }).catch(() => { });
+    }, 450);
+  }
+  const photoGroup = items => ({ t: 'photo', label: 'Photos', sc: 3.5, rows: items.map(x => ({ t: 'photo', l: x.t || 'Untitled photo', s: 'by ' + x.by + (x.cat ? ' \u00B7 ' + x.cat : ''), h: x.h, th: x.th, ic: 'image', tag: 'Photo' })) });
+  function insertGroup(groups, g) {
+    let i = groups.findIndex(x => x.t === 'here'); if (i < 0) i = groups.length - 1; if (i < 0) i = 0;
+    groups.splice(i, 0, g);
+  }
+
   /* ---- search wrapper (called by navbar.js instead of its own build) ---- */
   const meaningful = gs => gs.some(g => g.t !== 'here' && g.rows.some(r => !/\bpz-act\b/.test(r.cls || '')));
   const hasBest = gs => gs.some(g => g.label === 'Best match');
@@ -219,7 +248,7 @@
     const nq = norm(q), M = { q: nq, via: '', dw: '', rid: 0 }; S.meta = M;
     clearAuto();
     const C = S.cfg || {}, loggedIn = NB.isIn(), pro = user().plan === 'pro';
-    const hits = C.r ? rulesFor(q, { rules: C.r, now: Date.now(), loggedIn, pro, D: S.D, dc: S_().dict !== 0 }) : [];
+    const hits = C.r ? rulesFor(q, { rules: C.r, now: Date.now(), loggedIn, pro, D: S.D, dc: S_().dict !== 0, cc: S.cc, lang: LANG, dev: dev() }) : [];
     const rw = hits.find(h => h.a === 'rewrite' && h.t && h.t.q);
     let groups = base(q, rw ? NB.tokens(rw.t.q) : toks, remote);
     if (rw) { M.via = 'rule'; M.rid = rw.id; }
@@ -242,6 +271,12 @@
       }
     }
     groups.forEach(g => { if (g.label === 'Best match') g.rows.forEach(r => { if (!/sx-in/.test(r.cls || '')) r.cls = ((r.cls || '') + ' sx-in').trim(); }); });
+
+    // photos from the gallery (tags, categories, AI description, photographer): switchable in the admin panel
+    if (S_().img === 1 && S.block <= Date.now() && nq.length >= (S_().imgmin || 3)) {
+      const it = IMGC.get(nq);
+      if (it) { if (it.length) insertGroup(groups, photoGroup(it)); } else queueImg(q, nq);
+    }
 
     // pinned results and redirects from the admin
     const rows = []; let red = null;
@@ -291,7 +326,7 @@
     s.t = Date.now(); s.n = S.seq; try { sessionStorage.setItem(LSK.sid, JSON.stringify(s)); } catch (e) { }
     return s.id;
   }
-  const SRC = { page: 'pages', help: 'help', set: 'settings', contest: 'contests', team: 'team', user: 'members', cert: 'cert', here: 'onpage' };
+  const SRC = { page: 'pages', help: 'help', set: 'settings', contest: 'contests', team: 'team', user: 'members', cert: 'cert', here: 'onpage', photo: 'photos' };
   function rateOk() {
     const t = Date.now(); S.caps = S.caps.filter(x => t - x < 60000);
     if (S.pause > t) return false;
@@ -331,7 +366,7 @@
     const body = JSON.stringify(b);
     try {
       fetch(URL_EP + '?a=ev', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', keepalive: true })
-        .then(r => r.json().catch(() => null)).then(j => { if (j && j.b > 0) setBlock(Date.now() + j.b * 1000); }).catch(() => { });
+        .then(r => r.json().catch(() => null)).then(j => { if (j && j.b > 0) setBlock(Date.now() + j.b * 1000, 0); }).catch(() => { });
     } catch (e) { }
   }
   addEventListener('pagehide', () => {
@@ -339,24 +374,35 @@
     try { navigator.sendBeacon(URL_EP + '?a=ev', new Blob([JSON.stringify({ e: S.evq.splice(0, 6), u: S.upq.splice(0, 6) })], { type: 'application/json' })); } catch (e) { }
   });
 
-  /* ---- pause when the server says "too many searches" ---- */
+  /* ---- pause: automatic ("you searched very fast") or by an admin ("search is unavailable") ---- */
   const wraps = [];
-  function setBlock(until) { S.block = until; J.set(LSK.blk, until); applyBlock(); }
+  function setBlock(until, man) { S.block = until; S.man = man ? 1 : 0; J.set(LSK.blk, { u: until, m: S.man }); applyBlock(); }
+  function clearBlock() { S.block = 0; S.man = 0; J.set(LSK.blk, null); applyBlock(); }
+  const blockText = () => { const left = S.block - Date.now(), mins = Math.max(1, Math.ceil(left / 60000)); return S.man ? 'Search is not available right now.' : 'Search paused for ' + mins + ' min. You searched very fast.'; };
   function applyBlock() {
     const left = S.block - Date.now();
     wraps.forEach(w => {
-      const on = left > 0, mins = Math.max(1, Math.ceil(left / 60000));
+      const on = left > 0;
       w.wrap.classList.toggle('sx-paused', on);
-      if (on) w.wrap.setAttribute('data-sx', 'Search paused for ' + mins + ' min. You searched very fast.'); else w.wrap.removeAttribute('data-sx');
+      if (on) w.wrap.setAttribute('data-sx', blockText()); else w.wrap.removeAttribute('data-sx');
       w.inp.readOnly = on;
     });
     clearTimeout(S.blkT);
     if (left > 0) S.blkT = setTimeout(applyBlock, Math.min(left, 20000));
   }
   function blockMsg(box) {
-    const mins = Math.max(1, Math.ceil((S.block - Date.now()) / 60000));
-    box.innerHTML = '<div class="pz-rn"><b>Search is paused for ' + mins + ' min.</b><br>Lots of searches came from this device in a short time. Browsing the menus still works.</div>';
+    box.innerHTML = '<div class="pz-rn"><b>' + (S.man ? 'Search is not available right now.' : 'Search is paused for ' + Math.max(1, Math.ceil((S.block - Date.now()) / 60000)) + ' min.') + '</b><br>' + (S.man ? 'Browsing the menus still works. Contact support if you think this is a mistake.' : 'Lots of searches came from this device in a short time. Browsing the menus still works.') + '</div>';
     box.classList.add('is-open');
+  }
+  /* what does the server say about this visitor right now? (country for rules, and whether an admin paused them) */
+  function loadSt() {
+    fetch(URL_EP + '?a=st', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+      if (!j) return;
+      S.cc = j.cc || ''; S.city = j.city || '';
+      if (j.b > 0) setBlock(Date.now() + j.b * 1000, j.man); else if (S.block > Date.now()) clearBlock();
+      const I = NB.inputs(), cur = [I.d, I.m].find(i => i === document.activeElement);
+      if (cur && cur.value.trim() && S.cc) NB.repaint();
+    }).catch(() => { });
   }
 
   /* ---- wire up the two search boxes ---- */
@@ -403,9 +449,10 @@
 
   window.PZGSX = { ready: true, build, sugRows, core };
   css();
-  const b = J.get(LSK.blk); if (b && b > Date.now()) S.block = b;
+  const b = J.get(LSK.blk); if (b) { const u = typeof b === 'number' ? b : b.u; if (u > Date.now()) { S.block = u; S.man = (b && b.m) ? 1 : 0; } }
   const I = NB.inputs();
   attach(I.d, I.dBox, 0); attach(I.m, I.mBox, 1);
   applyBlock();
   loadCfg();
+  loadSt();
 })(typeof window !== 'undefined' ? window : this);
