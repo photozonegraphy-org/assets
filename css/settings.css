@@ -631,7 +631,6 @@ img, svg, canvas, video { max-width: 100%; }
     html:not(.pzsb-open):not(.pzsb-rail) .st-head { padding-left: 84px; }
 }
 
-
 /* PhotoZone Graphy - Contact and booking panel (js/contact-settings.js)
    APPEND THIS BLOCK TO settings.css. It uses the same variables as the rest of settings.css.
    (The script injects the same rules itself if this block is missing.) */
