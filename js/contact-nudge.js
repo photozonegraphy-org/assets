@@ -1,21 +1,22 @@
 /**
- * contact-nudge.js  (PhotoZone Graphy)  "Contact / book a meeting"   v2
+ * contact-nudge.js  (PhotoZone Graphy)  "Contact, book a meeting or hire"   v3
  *
  * Upload to:  https://cdn.photozonegraphy.com/js/contact-nudge.js
  *   <script src="https://cdn.photozonegraphy.com/js/contact-nudge.js" defer></script>
- * Include on profile pages and on /user/settings (preview button). Purge the Cloudflare cache or add ?v=2.
+ * Include on profile pages and on /user/settings (preview button). Purge the Cloudflare cache or add ?v=3.
  *
- * UI only. Every rule (who may contact whom, limits, review of custom messages, email, notifications)
- * is enforced by /auth/contact-ajax.php.
+ * UI only. Every rule (who may contact whom, limits, review, email, notifications) is enforced by /auth/contact-ajax.php.
  *
- * STEPS     details > meeting type > date and time > message > review   (type and time only for meetings)
- * LEFT      the photographer's picture (or the image they uploaded), their local time now, their availability,
- *           and a live summary of what the visitor has chosen, in both timezones
+ * STEPS     details > (hiring details | meeting type > date and time) > message > review
+ * LEFT      the photographer's picture or uploaded image (always shown, also when the visitor is blocked), their local time,
+ *           availability, open-for-hiring badge, and a live summary of the visitor's choices in both timezones
+ * TIME      every time is an exact instant. The visitor's timezone is detected from their device and can be changed, and typed
+ *           times are converted from that zone with daylight saving handled by the browser's own timezone database.
  * LOGGED OUT  the button still shows; the nudge asks the visitor to log in or sign up, then returns to the profile
  *
- * ENTRY     window.CFG.pzbContact true  -> a "Contact" button is added to .profile-action-row
- *           [data-pzb-open="username"]  -> opens on click          ?contact=1 on the profile -> opens after login
- *           PZBContact.open('username', {preview:true})   preview for the owner (or a locked preview for free members)
+ * ENTRY     window.CFG.pzbContact true -> a "Contact" (or "Hire") button is added to .profile-action-row
+ *           [data-pzb-open="username"] -> opens on click        ?contact=1 on the profile -> opens after login
+ *           PZBContact.open('username', {preview:true})
  * EVENTS    window 'pzg:contact-nudge' -> shown | sent | queued | closed
  */
 (function () {
@@ -42,12 +43,27 @@
   }
   function myTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
   function tzName(z) { return String(z || '').replace(/_/g, ' '); }
+  function parts(ts, tz, opt) { try { var o = {}; new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: tz }, opt)).formatToParts(new Date(ts * 1000)).forEach(function (p) { o[p.type] = p.value; }); return o; } catch (e) { return {}; } }
   function fmtT(ts, tz) { try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: tz || undefined }).format(new Date(ts * 1000)); } catch (e) { return new Date(ts * 1000).toLocaleTimeString(); } }
   function fmtD(ts, tz, long) {
     try { return new Intl.DateTimeFormat(undefined, long ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz || undefined } : { day: 'numeric', month: 'short', timeZone: tz || undefined }).format(new Date(ts * 1000)); }
     catch (e) { return ''; }
   }
+  function abbr(ts, tz) { var p = parts(ts, tz, { timeZoneName: 'short' }); return p.timeZoneName || ''; }
   function dkey(ts, tz) { try { return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz || undefined }).format(new Date(ts * 1000)); } catch (e) { return ''; } }
+  function hm(ts, tz) { var p = parts(ts, tz, { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }); return (p.hour === '24' ? '00' : p.hour) + ':' + p.minute; }
+  /** Wall-clock date + time in a named timezone -> exact unix seconds (0 when that time does not exist, e.g. skipped by a clock change). */
+  function zonedTs(date, time, tz) {
+    var p = date.split('-'), t = time.split(':'), guess = Date.UTC(+p[0], +p[1] - 1, +p[2], +t[0], +t[1], 0);
+    if (isNaN(guess)) return 0;
+    function off(ms) {
+      var o = parts(Math.floor(ms / 1000), tz, { hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+      return Date.UTC(+o.year, +o.month - 1, +o.day, +(o.hour === '24' ? 0 : o.hour), +o.minute, +o.second) - ms;
+    }
+    var ts = guess - off(guess); ts = guess - off(ts);
+    var sec = Math.floor(ts / 1000);
+    return (dkey(sec, tz) === date && hm(sec, tz) === ('0' + t[0]).slice(-2) + ':' + ('0' + t[1]).slice(-2)) ? sec : 0;
+  }
   function monthName(y, m) { try { return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date(y, m, 1)); } catch (e) { return (m + 1) + '/' + y; } }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -62,31 +78,43 @@
     u = String(u || '').trim().replace(/^https?;\/\//i, 'https://');
     return /^https:\/\/(www\.)?photozonegraphy\.com\/s\/[A-Za-z0-9_-]{3,64}\/?$/.test(u) || /^https:\/\/(www\.)?photozonegraphy\.com\/cloud\/share\/[A-Za-z0-9_-]{8,160}\/?$/.test(u) || /^https:\/\/(drive|docs)\.google\.com\/\S{4,450}$/.test(u);
   }
+  function allZones(cur) {
+    var l = []; try { l = Intl.supportedValuesOf('timeZone'); } catch (e) { /* older browsers */ }
+    if (!l.length) l = ['UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Australia/Sydney'];
+    if (l.indexOf('UTC') < 0) l.unshift('UTC');
+    if (l.indexOf(cur) < 0) l.unshift(cur);
+    return l;
+  }
 
   var ICON = {
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', check: '<path d="M20 6 9 17l-5-5"/>',
     alert: '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>'
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'
   };
   function svg(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>'; }
 
   /* ---------------- styles ---------------- */
   var CSS = `
 .pzb-overlay{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(16,22,34,.46);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-.pzb-overlay *,.pzb-overlay *::before,.pzb-overlay *::after{box-sizing:border-box}
+.pzb-overlay *,.pzb-overlay *::before,.pzb-overlay *::after{box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}
+.pzb-overlay *::-webkit-scrollbar{display:none;width:0;height:0}
 .pzb-overlay [hidden]{display:none!important}
 .pzb-overlay.pzb-in{opacity:1}
-.pzb-card{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:920px;min-height:min(580px,92vh);max-height:min(94vh,760px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:0;box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.4);transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+.pzb-card{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:920px;min-height:min(600px,92vh);max-height:min(94vh,780px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:0;box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.4);transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
 .pzb-overlay.pzb-in .pzb-card{transform:none;opacity:1}
 .pzb-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f1f4f9;color:#566072;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease}
 .pzb-close:hover{background:#e6ebf3;color:#121620}
 .pzb-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-.pzb-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;background:#cfd9ea center/cover no-repeat}
+.pzb-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;background-color:#b9c7e0;background-image:linear-gradient(160deg,#9fb4dc 0%,#5f7fb8 55%,#33538c 100%);background-size:cover;background-position:center;background-repeat:no-repeat}
+.pzb-bgi{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat}
+.pzb-ini{position:absolute;z-index:0;left:50%;top:30%;transform:translate(-50%,-50%);font-size:110px;font-weight:800;color:rgba(255,255,255,.35)}
 .pzb-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(10,16,30,.18) 0%,rgba(10,16,30,0) 22%,rgba(10,16,30,.5) 52%,rgba(10,16,30,.92) 100%)}
 .pzb-logo{position:relative;z-index:2;display:block;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;padding:7px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(10,16,30,.2)}
 .pzb-side{position:relative;z-index:2;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.55)}
 .pzb-who{margin:0 0 10px}.pzb-who b{display:block;font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-.01em}.pzb-who span{font-size:12.5px;font-weight:600;opacity:.92}
+.pzb-hirebadge{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:4px 11px;border-radius:99px;background:#2fb36b;color:#fff;font-size:12px;font-weight:800;text-shadow:none}
 .pzb-sl{display:flex;gap:9px;align-items:flex-start;margin:0 0 7px;font-size:12.5px;line-height:1.4;font-weight:600}
 .pzb-sl svg{flex:none;width:15px;height:15px;margin-top:1px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .pzb-live{margin:12px 0 0;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-shadow:none}
@@ -95,7 +123,7 @@
 .pzb-live div span{opacity:.8;flex:none}.pzb-live div b{text-align:right;font-weight:700}
 .pzb-live p{margin:0;font-size:12.5px;opacity:.85}
 
-.pzb-body{position:relative;display:flex;min-height:0;padding:30px 38px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.pzb-body{position:relative;display:flex;min-height:0;padding:30px 38px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .pzb-inner{width:100%;max-width:440px;margin:auto}
 .pzb-strip{display:none;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#f1f6ff;border:1px solid #dbe6f8;font-size:12.5px;line-height:1.5;color:#1d3f78}
 .pzb-strip b{color:#0f1420}
@@ -112,11 +140,13 @@
 .pzb-link{border:0;background:none;padding:0;font:600 13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .pzb-note{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.5;color:#4b5667}
 .pzb-note.w{background:#fff8ec;border-color:#f3dfb8;color:#7a5410}.pzb-note.g{background:#f1f7f3;border-color:#d9eadf;color:#14402b}
+.pzb-share{margin:0 0 12px;padding:12px 13px;border-radius:12px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.55;color:#4b5667}
+.pzb-share b{color:#121620}.pzb-share p{margin:0 0 6px}.pzb-share p:last-child{margin:0}
 .pzb-me{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px;padding:10px 13px;border:1px solid #e5eaf2;border-radius:12px;background:#f7f9fc;font-size:13px;color:#4b5667}
 .pzb-me b{color:#121620}
 .pzb-label{margin:14px 0 7px;font-size:12.5px;font-weight:700;color:#121620}.pzb-label small{font-weight:600;color:#7a8494}
-.pzb-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:#f1f4f9;margin:0 0 4px}
-.pzb-seg button{border:0;border-radius:9px;background:transparent;padding:9px 8px;font:600 13.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#566072;cursor:pointer}
+.pzb-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:12px;background:#f1f4f9;margin:0 0 4px}
+.pzb-seg button{border:0;border-radius:9px;background:transparent;padding:9px 8px;font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#566072;cursor:pointer}
 .pzb-seg button.on{background:#fff;color:#0f1420;box-shadow:0 1px 3px rgba(18,22,32,.14)}
 .pzb-chips{display:flex;flex-wrap:wrap;gap:7px}
 .pzb-chip{border:1px solid #d9dfe9;border-radius:999px;background:#fff;padding:7px 13px;font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#2d3748;cursor:pointer}
@@ -136,13 +166,14 @@
 .pzb-time{border:1px solid #d9dfe9;border-radius:10px;background:#fff;padding:9px 6px;font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#2d3748;cursor:pointer}
 .pzb-time small{display:block;font-weight:500;font-size:11px;color:#7a8494}.pzb-time:hover{border-color:#b8c4d8}.pzb-time.on{border-color:#2855a0;background:#2855a0;color:#fff}.pzb-time.on small{color:#dbe6f8}
 .pzb-tz{margin:8px 0 0;font-size:12px;color:#6b7686}
+.pzb-tzrow{margin:0 0 10px;font-size:12.5px;color:#4b5667}.pzb-tzrow b{color:#121620}
 .pzb-field{margin:0 0 12px}.pzb-field label{display:flex;justify-content:space-between;margin:0 0 6px;font-size:12.5px;font-weight:700}.pzb-field label small{font-weight:600;color:#7a8494}
 .pzb-field input,.pzb-field textarea,.pzb-field select{display:block;width:100%;border:1px solid #d9dfe9;border-radius:12px;background:#fff;color:#121620;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;transition:border-color .15s ease,box-shadow .15s ease}
 .pzb-field input,.pzb-field select{height:44px;padding:0 14px}.pzb-field textarea{padding:11px 14px;resize:vertical;min-height:150px}
-.pzb-field input:focus,.pzb-field textarea:focus{outline:0;border-color:#2855a0;box-shadow:0 0 0 3px rgba(40,85,160,.14)}
+.pzb-field input:focus,.pzb-field textarea:focus,.pzb-field select:focus{outline:0;border-color:#2855a0;box-shadow:0 0 0 3px rgba(40,85,160,.14)}
 .pzb-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pzb-count{margin:4px 0 0;font-size:12px;color:#7a8494}.pzb-count.good{color:#1d6b43}
 .pzb-help{margin:5px 0 0;font-size:12px;line-height:1.5;color:#6b7686}.pzb-help.bad{color:#a13434}
+.pzb-chk2{display:flex;gap:9px;align-items:center;margin:8px 0;font-size:13.5px;color:#2d3748}.pzb-chk2 input{width:16px;height:16px;accent-color:#2855a0}
 .pzb-sum{margin:0 0 12px;border:1px solid #e5eaf2;border-radius:12px;overflow:hidden}
 .pzb-sum div{display:flex;gap:12px;justify-content:space-between;padding:9px 13px;font-size:13.5px}.pzb-sum div+div{border-top:1px solid #edf0f5}
 .pzb-sum span{color:#6b7686;flex:none}.pzb-sum b{text-align:right;overflow-wrap:anywhere;font-weight:700}
@@ -165,7 +196,7 @@ body.pzb-lock{overflow:hidden}
 @media (min-width:861px) and (max-height:760px){.pzb-body{padding:22px 38px}.pzb-title{font-size:21px}}
 @media (max-width:860px){
   .pzb-card{grid-template-columns:1fr;grid-template-rows:auto;max-width:540px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-  .pzb-visual{height:76px;padding:14px 20px;justify-content:flex-start}.pzb-side{display:none}
+  .pzb-visual{height:76px;padding:14px 20px;justify-content:flex-start}.pzb-side,.pzb-ini{display:none}
   .pzb-body{padding:18px 22px calc(18px + env(safe-area-inset-bottom));overflow:visible}.pzb-strip{display:block}
   .pzb-field input,.pzb-field textarea,.pzb-field select{font-size:16px}
 }
@@ -188,9 +219,9 @@ body.pzb-lock{overflow:hidden}
     var wrap = document.createElement('div');
     wrap.innerHTML = '<div class="pzb-overlay pzg-nudge-overlay" role="presentation"><div class="pzb-card" role="dialog" aria-modal="true" aria-labelledby="pzbTitle" tabindex="-1">' +
       '<button type="button" class="pzb-close" data-act="close" aria-label="Close">' + svg('x') + '</button>' +
-      '<aside class="pzb-visual" aria-hidden="true"><img class="pzb-logo" src="' + CONFIG.logoUrl + '" alt=""><div class="pzb-side" id="pzbSide"></div></aside>' +
+      '<aside class="pzb-visual" aria-hidden="true"><div class="pzb-bgi" id="pzbBgi"></div><div class="pzb-ini" id="pzbIni"></div><img class="pzb-logo" src="' + CONFIG.logoUrl + '" alt=""><div class="pzb-side" id="pzbSide"></div></aside>' +
       '<div class="pzb-body"><div class="pzb-inner"><div class="pzb-main" aria-live="polite"><div class="pzb-spin"></div></div></div></div></div></div>';
-    var ov = wrap.firstChild, card = ov.firstChild, visual = card.querySelector('.pzb-visual'), side = card.querySelector('#pzbSide'),
+    var ov = wrap.firstChild, card = ov.firstChild, side = card.querySelector('#pzbSide'), bgi = card.querySelector('#pzbBgi'), ini = card.querySelector('#pzbIni'),
         body = card.querySelector('.pzb-body'), main = card.querySelector('.pzb-main');
     var logo = card.querySelector('.pzb-logo'); logo.addEventListener('error', function () { logo.style.display = 'none'; });
     var sb = window.innerWidth - document.documentElement.clientWidth, prevPad = document.body.style.paddingRight;
@@ -200,8 +231,8 @@ body.pzb-lock{overflow:hidden}
     requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('pzb-in'); try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); } }); });
     emit('shown', { preview: !!opts.preview });
 
-    var S = { api: null, cfg: null, mode: 'load', stepI: 0, reached: 0, err: '', busy: false, result: null, cal: null, sent: false, blocked: null, pub: null,
-      d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, area: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', phone: '', budget: '', attach: '', consent: false } };
+    var S = { api: null, cfg: null, hire: null, ph: null, mode: 'load', stepI: 0, reached: 0, err: '', busy: false, result: null, cal: null, sent: false, blocked: null, pub: null, tz: myTz(), tzOpen: false,
+      d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, cDate: '', cTime: '', area: '', lcity: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', phone: '', budget: '', attach: '', consent: false, deadline: '', hloc: '', remote: true } };
     var clockTimer = null, closed = false;
 
     function close() {
@@ -217,7 +248,7 @@ body.pzb-lock{overflow:hidden}
       emit('closed', { sent: S.sent });
     }
     function onKey(e) {
-      if (window.__pzgLocationNudgeOpen) return;            // the location nudge on top owns Escape and Tab while it is open
+      if (window.__pzgLocationNudgeOpen) return;
       if (e.key === 'Escape') { e.preventDefault(); if (!S.busy) close(); return; }
       if (e.key !== 'Tab') return;
       var f = card.querySelectorAll('a[href],button:not([disabled]):not([hidden]),input:not([disabled]):not(.pzb-hp):not([hidden]),textarea,select');
@@ -229,7 +260,6 @@ body.pzb-lock{overflow:hidden}
     document.addEventListener('keydown', onKey, true);
     ov.addEventListener('mousedown', function (e) { if (e.target === ov && !S.busy) close(); });
 
-    /* ---- location: reuse the existing Configure-location nudge ---- */
     function onLoc(e) {
       var a = e.detail && e.detail.action;
       if ((a === 'saved' || a === 'trimmed') && e.detail.city && S.api) { S.api.me.city = e.detail.city; render(false); }
@@ -241,15 +271,28 @@ body.pzb-lock{overflow:hidden}
       var s = document.createElement('script'); s.src = CONFIG.locationScriptUrl; s.onload = function () { setTimeout(go, 50); }; document.head.appendChild(s);
     }
 
+    /* ---- the photographer's picture: always set, from every kind of response ---- */
+    function setVisual(p) {
+      if (!p) return;
+      S.ph = p;
+      var layers = [];
+      if (p.image) layers.push('url("' + String(p.image).replace(/"/g, '%22') + '")');
+      if (p.avatar) layers.push('url("' + String(p.avatar).replace(/"/g, '%22') + '")');   // sits underneath: shows if the uploaded image fails to load
+      bgi.style.backgroundImage = layers.join(',');
+      ini.textContent = (p.image || p.avatar) ? '' : (p.name || '?').trim().charAt(0).toUpperCase();
+    }
+
     /* ---- load ---- */
     function getJson(url) { return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return { success: false, error: 'Unexpected server response.' }; }); }); }
     getJson(CONFIG.api + '?action=form&u=' + encodeURIComponent(username) + (opts.preview ? '&preview=1' : '')).then(function (r) {
       if (closed) return;
+      if (r.photographer) setVisual(r.photographer);
       if (r.success) { init(r); return; }
-      if (r.code === 'auth') {                                   // logged out: show the login / signup prompt
+      if (r.code === 'auth') {
         return getJson(CONFIG.api + '?action=public&u=' + encodeURIComponent(username)).then(function (q) {
           if (closed) return;
-          if (q.success) { S.mode = 'auth'; S.pub = q.photographer; setVisual(q.photographer); render(true); }
+          if (q.photographer) setVisual(q.photographer);
+          if (q.success) { S.mode = 'auth'; S.pub = q.photographer; S.pubHire = q.hiring; render(true); }
           else { S.mode = 'blocked'; S.blocked = q; render(true); }
         });
       }
@@ -257,36 +300,43 @@ body.pzb-lock{overflow:hidden}
     }).catch(function () { if (closed) return; S.mode = 'blocked'; S.blocked = { error: 'Network error. Please check your connection and try again.' }; render(true); });
 
     function init(r) {
-      S.api = r; S.cfg = r.cfg; S.csrf = r.csrf; S.preview = r.preview; S.locked = r.locked; S.mode = 'form';
+      S.api = r; S.cfg = r.cfg; S.hire = r.hire && r.hire.open ? r.hire : null; S.csrf = r.csrf; S.preview = r.preview; S.locked = r.locked; S.mode = 'form';
       S.d.kind = r.cfg.schedule_on ? 'meeting' : 'message';
       S.d.mode = r.templates.length ? 'template' : 'custom';
       if (r.cfg.durations.length) S.d.dur = r.cfg.durations.indexOf(30) > -1 ? 30 : r.cfg.durations[0];
       var keys = Object.keys(r.slots || {}).sort();
       if (keys.length) { var p = keys[0].split('-'); S.cal = { y: +p[0], m: +p[1] - 1 }; S.first = keys[0]; S.last = keys[keys.length - 1]; }
-      setVisual(r.photographer);
       render(true);
       clockTimer = setInterval(tick, 30000);
     }
-    function setVisual(p) { var img = p.image || p.avatar; if (img) visual.style.backgroundImage = 'url("' + String(img).replace(/"/g, '%22') + '")'; }
 
     /* ---- steps ---- */
-    function flow() { var f = ['basics']; if (S.d.kind === 'meeting') f.push('type', 'time'); f.push('message', 'review'); return f; }
-    var TITLES = { basics: 'Your details', type: 'How would you like to meet?', time: 'Pick a date and time', message: 'Your message', review: 'Review and send' };
+    function flow() {
+      var f = ['basics'];
+      if (S.d.kind === 'meeting') f.push('type', 'time'); else if (S.d.kind === 'hire') f.push('hire');
+      f.push('message', 'review');
+      return f;
+    }
+    var TITLES = { basics: 'Your details', type: 'How would you like to meet?', time: 'Pick a date and time', hire: 'About the job', message: 'Your message', review: 'Review and send' };
     function cur() { return flow()[Math.min(S.stepI, flow().length - 1)]; }
+    function tzFirst() { return S.ph ? S.ph.name.split(' ')[0] : 'Their'; }
 
     /* ---- left panel + mobile strip ---- */
     function liveRows() {
       var d = S.d, c = S.cfg, rows = [];
-      if (d.topic) rows.push(['Topic', d.topic]);
+      if (d.topic) rows.push([d.kind === 'hire' ? 'Service' : 'Topic', d.topic]);
       if (d.kind === 'message') rows.push(['Request', 'Message only']);
+      else if (d.kind === 'hire') { rows.push(['Request', 'Hiring']); if (d.deadline) rows.push(['Needed by', d.deadline]); }
       else {
         if (d.mtype) rows.push(['Meeting', MT[d.mtype][0] + (d.plat ? ' \u00b7 ' + d.plat : '')]);
         if (d.dur) rows.push(['Length', d.dur + ' min']);
-        if (d.ts) { rows.push(['Your time', fmtD(d.ts, undefined, true) + ', ' + fmtT(d.ts)]); rows.push([tzFirst() + '\u2019s time', fmtD(d.ts, c.timezone, true) + ', ' + fmtT(d.ts, c.timezone)]); }
+        if (d.ts) {
+          rows.push(['Your time', fmtD(d.ts, S.tz, true) + ', ' + fmtT(d.ts, S.tz) + ' ' + abbr(d.ts, S.tz)]);
+          rows.push([tzFirst() + '\u2019s time', fmtD(d.ts, c.timezone, true) + ', ' + fmtT(d.ts, c.timezone) + ' ' + abbr(d.ts, c.timezone)]);
+        }
       }
       return rows;
     }
-    function tzFirst() { return S.api ? S.api.photographer.name.split(' ')[0] : 'Their'; }
     function availLines() {
       var c = S.cfg, out = [];
       if (c.schedule_on) {
@@ -300,12 +350,14 @@ body.pzb-lock{overflow:hidden}
       return out;
     }
     function drawSide() {
-      if (S.mode === 'auth') { side.innerHTML = '<div class="pzb-who"><b>' + esc(S.pub.name) + '</b><span>@' + esc(S.pub.username) + (S.pub.country ? ' \u00b7 ' + esc(S.pub.country) : '') + '</span></div>'; return; }
-      if (S.mode !== 'form') { side.innerHTML = ''; return; }
-      var p = S.api.photographer, h = '<div class="pzb-who"><b>' + esc(p.name) + '</b><span>@' + esc(p.username) + (p.country ? ' \u00b7 ' + esc(p.country) : '') + '</span></div>';
-      availLines().forEach(function (l) { h += '<div class="pzb-sl">' + svg(l[0]) + '<span>' + l[1] + '</span></div>'; });
-      var rows = liveRows();
-      h += '<div class="pzb-live"><h4>Your request</h4>' + (rows.length ? rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('') : '<p>Your choices will show up here.</p>') + '</div>';
+      var p = S.ph; if (!p) { side.innerHTML = ''; return; }
+      var h = '<div class="pzb-who"><b>' + esc(p.name) + '</b><span>@' + esc(p.username) + (p.country ? ' \u00b7 ' + esc(p.country) : '') + '</span></div>';
+      if (S.mode === 'form') {
+        if (S.hire) h += '<div class="pzb-hirebadge">&#10003; Open for hiring</div>';
+        availLines().forEach(function (l) { h += '<div class="pzb-sl">' + svg(l[0]) + '<span>' + l[1] + '</span></div>'; });
+        var rows = liveRows();
+        h += '<div class="pzb-live"><h4>Your request</h4>' + (rows.length ? rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('') : '<p>Your choices will show up here.</p>') + '</div>';
+      } else if (S.mode === 'auth' && S.pubHire) h += '<div class="pzb-hirebadge">&#10003; Open for hiring</div>';
       side.innerHTML = h;
     }
     function stripHtml() {
@@ -320,6 +372,7 @@ body.pzb-lock{overflow:hidden}
       var t = fmtT(nowTs(), S.cfg.timezone);
       var a = card.querySelector('#pzbClock'); if (a) a.textContent = t;
       card.querySelectorAll('.pzbClock2').forEach(function (e) { e.textContent = t; });
+      var m = card.querySelector('#pzbMyNow'); if (m) m.textContent = fmtT(nowTs(), S.tz);
     }
 
     /* ---- render ---- */
@@ -329,7 +382,7 @@ body.pzb-lock{overflow:hidden}
       else if (S.mode === 'auth') h = viewAuth();
       else if (S.mode === 'blocked') h = viewBlocked();
       else if (S.mode === 'done') h = viewDone();
-      else { var k = cur(); h = head(k) + stripHtml() + banner() + ({ basics: vBasics, type: vType, time: vTime, message: vMessage, review: vReview })[k](); }
+      else { var k = cur(); h = head(k) + stripHtml() + banner() + ({ basics: vBasics, type: vType, time: vTime, hire: vHire, message: vMessage, review: vReview })[k](); }
       var st = body.scrollTop;
       main.innerHTML = h;
       body.scrollTop = focusTitle ? 0 : st;
@@ -359,8 +412,8 @@ body.pzb-lock{overflow:hidden}
 
     function viewAuth() {
       var first = S.pub.name.split(' ')[0];
-      return '<div class="pzb-badge">' + svg('cal') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">Log in or sign up to contact ' + esc(first) + '</h2>' +
-        '<p class="pzb-lede">Only signed-in members can message photographers or book a meeting. It keeps spam away, so replies are worth your while. After you sign in you come straight back to ' + esc(S.pub.name) + '\u2019s profile.</p>' +
+      return '<div class="pzb-badge">' + svg(S.pubHire ? 'brief' : 'cal') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">Log in or sign up to ' + (S.pubHire ? 'contact or hire ' : 'contact ') + esc(first) + '</h2>' +
+        '<p class="pzb-lede">Only signed-in members can message photographers, book a meeting or send a hiring request. It keeps spam away, so replies are worth your while. After you sign in you come straight back to ' + esc(S.pub.name) + '\u2019s profile.</p>' +
         '<div class="pzb-nav"><a class="pzb-btn pzb-pri" href="' + CONFIG.loginUrl + '">Log in</a><a class="pzb-btn pzb-out" href="' + CONFIG.signupUrl + '">Create a free account</a></div>' +
         '<p class="pzb-fine">Free accounts can contact up to 3 photographers a day. Verified and Pro members get higher limits.</p>';
     }
@@ -369,45 +422,77 @@ body.pzb-lock{overflow:hidden}
       var msg = b.error || 'This form is not available right now.';
       return '<div class="pzb-badge w">' + svg('alert') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">' + (b.code === 'unavailable' ? 'Not available' : 'You can\u2019t send this right now') + '</h2>' +
         '<p class="pzb-lede">' + esc(msg) + '</p>' +
-        (['pair_limit', 'day_limit'].indexOf(b.code) > -1 ? '<p class="pzb-note">Verified and Pro members get higher limits. <a href="' + CONFIG.membershipUrl + '">View plans</a></p>' : '') +
+        (['pair_limit', 'day_limit', 'members_only'].indexOf(b.code) > -1 ? '<p class="pzb-note">Verified and Pro members get higher limits and can contact every photographer. <a href="' + CONFIG.membershipUrl + '">View plans</a></p>' : '') +
         '<div class="pzb-nav"><button type="button" class="pzb-btn pzb-pri" data-act="close">Close</button></div>';
     }
 
     /* step: details */
+    function topicList() { return S.d.kind === 'hire' ? ((S.hire && S.hire.services && S.hire.services.length) ? S.hire.services : S.cfg.topics) : S.cfg.topics; }
     function vBasics() {
       var c = S.cfg, d = S.d, h = '';
       if (c.headline) h += '<p class="pzb-lede">' + esc(c.headline) + '</p>';
       h += meBar();
-      h += '<div class="pzb-field"><label for="pzbPhone">Phone number <small>optional</small></label><input id="pzbPhone" type="tel" inputmode="tel" maxlength="20" placeholder="+880 1XXX XXXXXX" value="' + esc(d.phone) + '"></div>';
-      h += '<div class="pzb-label" style="margin-top:2px">What is it about?</div><div class="pzb-chips">' + c.topics.map(function (t, i) { return '<button type="button" class="pzb-chip' + (d.topic === t ? ' on' : '') + '" data-act="topic" data-i="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>';
-      if (c.schedule_on) h += '<div class="pzb-label">What would you like to do?</div><div class="pzb-seg"><button type="button" data-act="kind" data-v="meeting" class="' + (d.kind === 'meeting' ? 'on' : '') + '">Schedule a meeting</button><button type="button" data-act="kind" data-v="message" class="' + (d.kind === 'message' ? 'on' : '') + '">Just send a message</button></div>';
-      h += '<p class="pzb-note" style="margin-top:12px">Your name, profile and account email (' + esc(S.api.me.email_masked) + ') are shared with ' + esc(S.api.photographer.name) + ' when you send.</p>';
+      h += '<div class="pzb-field"><label for="pzbPhone">Phone number <small>' + (c.require_phone ? 'required' : 'optional') + '</small></label><input id="pzbPhone" type="tel" inputmode="tel" maxlength="20" placeholder="+880 1XXX XXXXXX" value="' + esc(d.phone) + '"></div>';
+      var kinds = [];
+      if (c.schedule_on) kinds.push(['meeting', 'Schedule a meeting']);
+      kinds.push(['message', 'Send a message']);
+      if (S.hire) kinds.push(['hire', 'Hire']);
+      if (kinds.length > 1) h += '<div class="pzb-label" style="margin-top:2px">What would you like to do?</div><div class="pzb-seg">' + kinds.map(function (k) { return '<button type="button" data-act="kind" data-v="' + k[0] + '" class="' + (d.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
+      if (d.kind !== 'hire') h += '<div class="pzb-label">What is it about?</div><div class="pzb-chips">' + c.topics.map(function (t, i) { return '<button type="button" class="pzb-chip' + (d.topic === t ? ' on' : '') + '" data-act="topic" data-i="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+      else h += '<div class="pzb-note g" style="margin-top:12px"><b>' + esc(S.ph.name.split(' ')[0]) + ' is open for hiring.</b>' + (S.hire.headline ? ' ' + esc(S.hire.headline) : '') + (S.hire.rate ? '<br>Rates: ' + esc(S.hire.rate) : '') + (S.hire.avail ? '<br>Availability: ' + esc(S.hire.avail) : '') + '</div>';
       return h + errBox() + nav('Next', 'next', false);
+    }
+
+    /* step: hiring details */
+    function vHire() {
+      var d = S.d, hr = S.hire, list = topicList(), h = '<div class="pzb-label" style="margin-top:0">Which service do you need?</div><div class="pzb-chips">' +
+        list.map(function (t, i) { return '<button type="button" class="pzb-chip' + (d.topic === t ? ' on' : '') + '" data-act="topic" data-i="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+      h += '<div class="pzb-row2" style="margin-top:12px"><div class="pzb-field"><label for="pzbDead">Needed by <small>optional</small></label><input type="date" id="pzbDead" value="' + esc(d.deadline) + '"></div>' +
+        '<div class="pzb-field"><label for="pzbBud">Budget <small>optional</small></label><input id="pzbBud" maxlength="60" placeholder="e.g. $300 to $500" value="' + esc(d.budget) + '"></div></div>';
+      if (hr.remote) h += '<label class="pzb-chk2"><input type="checkbox" id="pzbRemote"' + (d.remote ? ' checked' : '') + '> The work can be done remotely</label>';
+      h += '<div class="pzb-field"><label for="pzbHloc">Where would the work take place? <small>' + (d.remote || hr.travel ? 'optional' : 'required') + '</small></label><input id="pzbHloc" maxlength="120" placeholder="City, venue or area" value="' + esc(d.hloc) + '">' +
+        (hr.travel ? '<p class="pzb-help">' + esc(S.ph.name.split(' ')[0]) + ' is willing to travel.</p>' : '') + '</div>';
+      return h + errBox() + nav('Next', 'next', true);
     }
 
     /* step: meeting type */
     function vType() {
-      var c = S.cfg, d = S.d, h = '<div class="pzb-cards">' + c.meeting_types.map(function (t) {
+      var c = S.cfg, d = S.d, h = '';
+      if (c.prep_note) h += '<p class="pzb-note">' + esc(c.prep_note) + '</p>';
+      h += '<div class="pzb-cards">' + c.meeting_types.map(function (t) {
         var off = t === 'offline' && !S.api.offline.allowed;
         return '<button type="button" class="pzb-opt' + (d.mtype === t ? ' on' : '') + '" data-act="mtype" data-v="' + t + '"' + (off ? ' disabled' : '') + '><b>' + MT[t][0] + '</b><small>' + (t === 'offline' && c.offline_area ? esc(c.offline_area) : MT[t][1]) + '</small></button>';
       }).join('') + '</div>';
       if (c.meeting_types.indexOf('offline') > -1 && !S.api.offline.allowed) h += '<p class="pzb-note w" style="margin-top:8px">' + esc(S.api.offline.reason) + ' <a href="' + CONFIG.membershipUrl + '">View plans</a></p>';
       if (d.mtype === 'online' && c.platforms.length) h += '<div class="pzb-label">Preferred platform</div><div class="pzb-chips">' + c.platforms.map(function (p, i) { return '<button type="button" class="pzb-chip' + (d.plat === p ? ' on' : '') + '" data-act="plat" data-i="' + i + '">' + esc(p) + '</button>'; }).join('') + '</div>';
-      if (d.mtype === 'offline') h += '<div class="pzb-field" style="margin-top:12px"><label for="pzbArea">Where would you like to meet?</label><input id="pzbArea" maxlength="160" placeholder="Area, cafe or venue" value="' + esc(d.area) + '"></div>';
+      if (d.mtype === 'offline') h += '<div class="pzb-label">Where would you like to meet?</div><div class="pzb-field"><label for="pzbLcity">City <small>required</small></label><input id="pzbLcity" maxlength="80" placeholder="For example: Sylhet" value="' + esc(d.lcity) + '"></div>' +
+        '<div class="pzb-field"><label for="pzbArea">Exact place or address <small>required</small></label><input id="pzbArea" maxlength="255" placeholder="Cafe or venue name, street, landmark" value="' + esc(d.area) + '"><p class="pzb-help">Be as exact as you can: venue name, street or area, and a nearby landmark. Meet in a public place for a first meeting.</p></div>';
       h += '<div class="pzb-label">Length</div><div class="pzb-chips">' + c.durations.map(function (m) { return '<button type="button" class="pzb-chip' + (d.dur === m ? ' on' : '') + '" data-act="dur" data-v="' + m + '">' + m + ' min</button>'; }).join('') + '</div>';
       return h + errBox() + nav('Next', 'next', true);
     }
 
     /* step: date and time */
+    function tzBar() {
+      var h = '<p class="pzb-tzrow">Your timezone: <b>' + esc(tzName(S.tz)) + '</b> (now <span id="pzbMyNow"></span>) <button type="button" class="pzb-link" data-act="tzchange">' + (S.tzOpen ? 'Done' : 'Change') + '</button></p>';
+      if (S.tzOpen) h += '<div class="pzb-field"><select id="pzbTz" aria-label="Your timezone">' + allZones(S.tz).map(function (z) { return '<option value="' + esc(z) + '"' + (z === S.tz ? ' selected' : '') + '>' + esc(tzName(z)) + '</option>'; }).join('') + '</select><p class="pzb-help">Detected from your device. Change it only if it is wrong, for example when you use a VPN. Every time here is shown in this zone and converted exactly for ' + esc(tzFirst()) + '.</p></div>';
+      return h;
+    }
     function vTime() {
-      var d = S.d, c = S.cfg, h = '';
+      var d = S.d, c = S.cfg, h = tzBar();
       if (!d.custom) h += calendar();
       else {
-        h += '<p class="pzb-note">Suggest the time that suits you. ' + esc(S.api.photographer.name.split(' ')[0]) + ' can accept or propose another. It must be at least ' + (c.min_notice_h >= 24 ? (c.min_notice_h / 24) + ' day(s)' : c.min_notice_h + ' hour(s)') + ' from now and within ' + c.max_days + ' days. Times are in your timezone (' + esc(tzName(myTz())) + ').</p>' +
-          '<div class="pzb-row2"><div class="pzb-field"><label for="pzbCDate">Date</label><input type="date" id="pzbCDate" value="' + esc(d.cDate || '') + '"></div><div class="pzb-field"><label for="pzbCTime">Time</label><input type="time" id="pzbCTime" value="' + esc(d.cTime || '') + '"></div></div>';
+        h += '<p class="pzb-note">Suggest the time that suits you. ' + esc(tzFirst()) + ' can accept or propose another. It must be at least ' + (c.min_notice_h >= 24 ? (c.min_notice_h / 24) + ' day(s)' : c.min_notice_h + ' hour(s)') + ' from now and within ' + c.max_days + ' days. Enter the time in your timezone (' + esc(tzName(S.tz)) + ').</p>' +
+          '<div class="pzb-row2"><div class="pzb-field"><label for="pzbCDate">Date</label><input type="date" id="pzbCDate" value="' + esc(d.cDate) + '"></div><div class="pzb-field"><label for="pzbCTime">Time</label><input type="time" id="pzbCTime" value="' + esc(d.cTime) + '"></div></div>';
+        h += '<div id="pzbCNote">' + customNote() + '</div>';
       }
       h += '<p style="margin:10px 0 0"><button type="button" class="pzb-link" data-act="customtime">' + (d.custom ? 'Pick from available times instead' : 'None of these work? Suggest your own time') + '</button></p>';
       return h + errBox() + nav('Next', 'next', true);
+    }
+    function customNote() {
+      var d = S.d, c = S.cfg;
+      if (!d.cDate || !d.cTime) return '';
+      if (!d.ts) return '<p class="pzb-note w">That time does not exist in your timezone (a clock change skips it). Please choose another.</p>';
+      return '<p class="pzb-note g">' + esc(fmtD(d.ts, S.tz, true) + ', ' + fmtT(d.ts, S.tz) + ' ' + abbr(d.ts, S.tz)) + ' for you is <b>' + esc(fmtD(d.ts, c.timezone, true) + ', ' + fmtT(d.ts, c.timezone) + ' ' + abbr(d.ts, c.timezone)) + '</b> for ' + esc(tzFirst()) + '.</p>';
     }
     function calendar() {
       var d = S.d, sl = S.api.slots || {}, keys = Object.keys(sl);
@@ -426,23 +511,19 @@ body.pzb-lock{overflow:hidden}
       if (d.day && sl[d.day]) {
         var info = sl[d.day], list = info.s.filter(function (t) { return t + d.dur * 60 <= info.e; });
         h += list.length ? '<div class="pzb-times">' + list.map(function (t) {
-          var other = dkey(t, myTz()) !== d.day;
-          return '<button type="button" class="pzb-time' + (d.ts === t ? ' on' : '') + '" data-act="time" data-v="' + t + '">' + esc(fmtT(t)) + (other ? '<small>' + esc(fmtD(t)) + '</small>' : '') + '</button>';
+          var other = dkey(t, S.tz) !== d.day;
+          return '<button type="button" class="pzb-time' + (d.ts === t ? ' on' : '') + '" data-act="time" data-v="' + t + '">' + esc(fmtT(t, S.tz)) + (other ? '<small>' + esc(fmtD(t, S.tz)) + '</small>' : '') + '</button>';
         }).join('') + '</div>' : '<p class="pzb-tz">No times fit a ' + d.dur + ' minute meeting on this day.</p>';
+        if (d.ts) h += '<p class="pzb-tz"><b>' + esc(fmtT(d.ts, S.tz) + ' ' + abbr(d.ts, S.tz)) + '</b> for you is <b>' + esc(fmtT(d.ts, S.cfg.timezone) + ' ' + abbr(d.ts, S.cfg.timezone)) + '</b> for ' + esc(tzFirst()) + '.</p>';
       }
-      return h + '<p class="pzb-tz">Times are in your timezone (' + esc(tzName(myTz())) + '). ' + esc(tzFirst()) + ' is in ' + esc(tzName(S.cfg.timezone)) + '.</p></div>';
+      return h + '<p class="pzb-tz">Days are in ' + esc(tzFirst()) + '\u2019s calendar (' + esc(tzName(S.cfg.timezone)) + '). Times are shown in your timezone.</p></div>';
     }
-    function customTs() {
-      var d = S.d; if (!d.cDate || !d.cTime) return 0;
-      var p = d.cDate.split('-'), t = d.cTime.split(':');
-      var ms = new Date(+p[0], +p[1] - 1, +p[2], +t[0], +t[1], 0).getTime();
-      return isNaN(ms) ? 0 : Math.floor(ms / 1000);
-    }
+    function customTs() { var d = S.d; return (d.cDate && d.cTime) ? zonedTs(d.cDate, d.cTime, S.tz) : 0; }
 
     /* step: message */
     function tplList() { return S.api.templates.filter(function (t) { return !t.meeting || S.d.kind === 'meeting'; }); }
     function renderTpl(t) {
-      var m = S.api.me, first = S.api.photographer.name.split(' ')[0], from = m.name + (m.country ? ' from ' + m.country : '');
+      var m = S.api.me, first = S.ph.name.split(' ')[0], from = m.name + (m.country ? ' from ' + m.country : '');
       return t.text.replace('{to}', first).replace('{from}', from).replace('{topic}', (S.d.topic || 'something').toLowerCase());
     }
     function curTpl() { return tplList().filter(function (t) { return t.key === S.d.tpl; })[0] || null; }
@@ -460,18 +541,18 @@ body.pzb-lock{overflow:hidden}
         }
       } else {
         h += '<div class="pzb-field" style="margin-top:12px"><label for="pzbMsg">Your message <small id="pzbCount"></small></label><textarea id="pzbMsg" maxlength="' + S.api.max_msg + '" style="min-height:190px" placeholder="Say who you are and what you need.">' + esc(d.msg) + '</textarea>' +
-          '<p class="pzb-help">Short, clear messages get more replies, but you can write as much as you need. Custom messages are checked by our team first, so delivery can take up to ' + S.api.review_hours + ' hours.</p></div>';
+          '<p class="pzb-help">Short, clear messages get more replies, but you can write as much as you need.' + (c.instant ? '' : ' Custom messages may be checked by our team first, so delivery can take up to ' + S.api.review_hours + ' hours.') + '</p></div>';
       }
       h += '<div class="pzb-field"><label for="pzbAttach">Share link for files <small>optional</small></label><input id="pzbAttach" type="url" inputmode="url" placeholder="https://photozonegraphy.com/s/..." value="' + esc(d.attach) + '"><p class="pzb-help" id="pzbAttachHelp">Want to send photos or documents? Upload them to <a href="' + CONFIG.cloudUrl + '" target="_blank" rel="noopener">PhotoZone Cloud</a>, create a share link and paste it here. Google Drive and Google Docs links work too. Other links are not accepted here.</p></div>';
-      if (c.ask_budget) h += '<div class="pzb-field"><label for="pzbBudget">Budget <small>optional</small></label><input id="pzbBudget" maxlength="60" value="' + esc(d.budget) + '"></div>';
+      if (c.ask_budget && d.kind !== 'hire') h += '<div class="pzb-field"><label for="pzbBudget">Budget <small>' + (c.require_budget ? 'required' : 'optional') + '</small></label><input id="pzbBudget" maxlength="60" value="' + esc(d.budget) + '"></div>';
       return h + errBox() + nav('Review', 'next', true);
     }
     function updMsgUi() {
       var d = S.d, a = main.querySelector('#pzbAttach'), ah = main.querySelector('#pzbAttachHelp');
       if (a && ah) { var bad = a.value.trim() !== '' && !attachOk(a.value); ah.classList.toggle('bad', bad); if (bad) ah.textContent = 'This link is not accepted. Use a PhotoZone Cloud share link (photozonegraphy.com/s/... or /cloud/share/...), Google Drive or Google Docs.'; }
-      var c = main.querySelector('#pzbCount'); if (c) { var n = d.msg.length; c.textContent = n + ' / ' + S.api.max_msg; }
+      var c = main.querySelector('#pzbCount'); if (c && S.api) c.textContent = d.msg.length + ' / ' + S.api.max_msg;
       var st = main.querySelector('#pzbTplState');
-      if (st) { st.className = 'pzb-help' + (d.tplEdited ? ' bad' : ''); st.textContent = d.tplEdited ? 'You changed the template, so this is sent as a custom message and checked by our team first (up to ' + S.api.review_hours + ' hours).' : 'Sent right away, unless your account is new.'; }
+      if (st && S.api) { st.className = 'pzb-help' + (d.tplEdited && !S.cfg.instant ? ' bad' : ''); st.textContent = d.tplEdited ? (S.cfg.instant ? 'You changed the template, so this is sent as your own message.' : 'You changed the template, so this is sent as a custom message and may be checked by our team first (up to ' + S.api.review_hours + ' hours).') : 'Sent right away' + (S.api.me.new_account ? ', after a quick check because your account is new.' : '.'); }
     }
     function isCustomSend() { var d = S.d; return d.mode === 'custom' || d.tplEdited; }
 
@@ -479,21 +560,24 @@ body.pzb-lock{overflow:hidden}
     function vReview() {
       var d = S.d, a = S.api, rows = '';
       function row(k, v) { rows += '<div><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
-      row('To', a.photographer.name); row('About', d.topic);
+      row('To', S.ph.name); row(d.kind === 'hire' ? 'Service' : 'About', d.topic);
+      if (d.kind === 'hire') { if (d.deadline) row('Needed by', d.deadline); if (d.budget) row('Budget', d.budget); row('Remote', d.remote ? 'Yes' : 'No'); if (d.hloc) row('Where', d.hloc); }
       if (d.kind === 'meeting') {
         row('Meeting', MT[d.mtype][0] + (d.mtype === 'online' && d.plat ? ' (' + d.plat + ')' : ''));
-        row('Your time', fmtD(d.ts, undefined, true) + ', ' + fmtT(d.ts) + (d.custom ? ' (your suggestion)' : ''));
-        row(tzFirst() + '\u2019s time', fmtD(d.ts, S.cfg.timezone, true) + ', ' + fmtT(d.ts, S.cfg.timezone));
-        row('Length', d.dur + ' min'); if (d.mtype === 'offline') row('Where', d.area);
+        row('Your time', fmtD(d.ts, S.tz, true) + ', ' + fmtT(d.ts, S.tz) + ' ' + abbr(d.ts, S.tz) + (d.custom ? ' (your suggestion)' : ''));
+        row(tzFirst() + '\u2019s time', fmtD(d.ts, S.cfg.timezone, true) + ', ' + fmtT(d.ts, S.cfg.timezone) + ' ' + abbr(d.ts, S.cfg.timezone));
+        row('Length', d.dur + ' min'); if (d.mtype === 'offline') { row('City', d.lcity); row('Exact place', d.area); }
       }
-      var cu = curTpl();
-      row('Message', d.mode === 'template' && !d.tplEdited ? (cu ? cu.label + ' template' : '') : ((d.mode === 'custom' ? d.msg : d.tplText).slice(0, 90) + ((d.mode === 'custom' ? d.msg : d.tplText).length > 90 ? '\u2026' : '')));
-      if (d.attach) row('Files', d.attach); if (d.phone) row('Phone', d.phone); if (d.budget) row('Budget', d.budget);
-      var l = a.limits, review = isCustomSend() || a.me.new_account;
-      return '<p class="pzb-lede">Check everything, then send.</p><div class="pzb-sum">' + rows + '</div>' + meBar() +
-        '<label class="pzb-check"><input type="checkbox" id="pzbConsent"' + (d.consent ? ' checked' : '') + '><span>I agree to share my name, profile picture, country, city, public links' + (d.phone ? ', phone number' : '') + ' and my account email (' + esc(a.me.email_masked) + ') with ' + esc(a.photographer.name) + '.</span></label>' +
-        '<p class="pzb-note ' + (review ? 'w' : 'g') + '">' + (a.me.new_account ? 'Your account is less than 24 hours old, so our team checks your first messages before they are sent. ' : (isCustomSend() ? 'Our team checks custom messages before they are sent (up to ' + a.review_hours + ' hours). ' : 'This is sent right away. ')) +
-        'You will get an email and a notification with a reference number. You can send ' + l.pair_max + ' message' + (l.pair_max > 1 ? 's' : '') + ' to one photographer' + (l.priv ? '' : ' and contact 3 photographers a day') + '.</p>' +
+      var cu = curTpl(), txt = d.mode === 'custom' ? d.msg : d.tplText;
+      row('Message', d.mode === 'template' && !d.tplEdited ? (cu ? cu.label + ' template' : '') : (txt.slice(0, 90) + (txt.length > 90 ? '\u2026' : '')));
+      if (d.attach) row('Files', d.attach); if (d.phone) row('Phone', d.phone); if (d.budget && d.kind !== 'hire') row('Budget', d.budget);
+      var l = a.limits, review = !S.cfg.instant && (isCustomSend() || a.me.new_account), first = S.ph.name.split(' ')[0];
+      return '<div class="pzb-sum">' + rows + '</div>' + meBar() +
+        '<div class="pzb-share"><p><b>What ' + esc(first) + ' receives:</b> your name, username, profile picture, city and country, public links' + (d.phone ? ', phone number' : '') + ' and your account email (' + esc(a.me.email_masked) + ').</p>' +
+        '<p><b>You are responsible</b> for the information you share and for what you agree with ' + esc(first) + '. Your email address is saved in our database. ' + (S.cfg.instant ? '' : 'Some messages are checked by our team before they are sent.') + '</p></div>' +
+        '<label class="pzb-check"><input type="checkbox" id="pzbConsent"' + (d.consent ? ' checked' : '') + '><span>I understand and agree to share these details with ' + esc(first) + '.</span></label>' +
+        '<p class="pzb-note ' + (review ? 'w' : 'g') + '">' + (review ? (a.me.new_account ? 'Your account is less than 24 hours old, so our team checks your first messages (up to ' + a.review_hours + ' hours). ' : 'Our team checks this message before it is sent (up to ' + a.review_hours + ' hours). ') : 'This is sent right away. ') +
+        'You get an email and a notification with a reference number. You can send ' + l.pair_max + ' message' + (l.pair_max > 1 ? 's' : '') + ' to one photographer' + (l.priv ? '' : ' and contact 3 photographers a day') + '.</p>' +
         '<input class="pzb-hp" id="pzbHp" tabindex="-1" autocomplete="off" aria-hidden="true">' + errBox() +
         '<div class="pzb-nav"><button type="button" class="pzb-btn pzb-ghost" data-act="back">Back</button>' +
         (S.preview ? '<button type="button" class="pzb-btn pzb-pri" data-act="close">Close preview</button>' : '<button type="button" class="pzb-btn pzb-pri" data-act="send"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending\u2026' : 'Send') + '</button>') + '</div>';
@@ -503,20 +587,25 @@ body.pzb-lock{overflow:hidden}
     function validate(k) {
       var d = S.d, c = S.cfg;
       if (k === 'basics') {
-        if (!d.topic) return 'Please choose what this is about.';
+        if (d.kind !== 'hire' && !d.topic) return 'Please choose what this is about.';
         if (d.phone && !/^\+?[0-9 ()\-]{7,20}$/.test(d.phone)) return 'That phone number does not look right.';
+        if (c.require_phone && !d.phone) return S.ph.name + ' asks for a phone number.';
+      } else if (k === 'hire') {
+        if (!d.topic) return 'Please choose the service you need.';
+        if (!d.remote && !S.hire.travel && d.hloc.trim().length < 2) return 'Please tell us where the work would take place.';
       } else if (k === 'type') {
         if (!d.mtype) return 'Please choose a meeting type.';
         if (d.mtype === 'online' && c.platforms.length && !d.plat) return 'Please choose a platform.';
-        if (d.mtype === 'offline' && d.area.trim().length < 3) return 'Please tell us where you would like to meet.';
+        if (d.mtype === 'offline') { if (d.lcity.trim().length < 2) return 'Please enter the city where you would like to meet.'; if (d.area.trim().length < 5) return 'Please enter the exact place or address.'; }
         if (!d.dur) return 'Please choose a meeting length.';
       } else if (k === 'time') {
         if (d.custom) {
-          var ts = customTs(); if (!ts) return 'Please choose a date and a time.';
+          if (!d.cDate || !d.cTime) return 'Please choose a date and a time.';
+          var ts = customTs(); if (!ts) return 'That time does not exist in your timezone (a clock change skips it). Please choose another.';
           var n = nowTs();
           if (ts < n + c.min_notice_h * 3600 || ts > n + c.max_days * 86400) return 'Please choose a time at least ' + (c.min_notice_h >= 24 ? (c.min_notice_h / 24) + ' day(s)' : c.min_notice_h + ' hour(s)') + ' from now and within ' + c.max_days + ' days.';
           var key = dkey(ts, c.timezone);
-          if ((c.date_from && key < c.date_from) || (c.date_to && key > c.date_to)) return 'That date is outside the dates ' + S.api.photographer.name + ' is taking bookings.';
+          if ((c.date_from && key < c.date_from) || (c.date_to && key > c.date_to)) return 'That date is outside the dates ' + S.ph.name + ' is taking bookings.';
           d.ts = ts;
         } else if (!d.ts) return 'Please pick a day and a time.';
       } else if (k === 'message') {
@@ -525,6 +614,7 @@ body.pzb-lock{overflow:hidden}
           if (d.tplEdited && d.tplText.trim().length < 20) return 'Your message is a bit short. Add a few more words.';
         } else if (d.msg.trim().length < 20) return 'Your message is a bit short. Add a few more words.';
         if (d.attach && !attachOk(d.attach)) return 'The share link is not accepted. Use PhotoZone Cloud, Google Drive or Google Docs.';
+        if (c.require_budget && d.kind !== 'hire' && !d.budget.trim()) return S.ph.name + ' asks for a budget.';
       }
       return '';
     }
@@ -537,9 +627,10 @@ body.pzb-lock{overflow:hidden}
       S.busy = true; S.err = ''; render(false);
       var hp = main.querySelector('#pzbHp'), fd = new FormData();
       fd.append('action', 'submit'); fd.append('csrf_token', S.csrf); fd.append('u', username);
-      fd.append('topic', d.topic); fd.append('meeting_type', d.kind === 'meeting' ? d.mtype : 'none');
-      fd.append('sender_tz', myTz()); fd.append('consent', '1'); fd.append('pzg_guard_field', hp ? hp.value : '');
-      if (d.kind === 'meeting') { fd.append('meeting_ts', d.ts); fd.append('duration', d.dur); fd.append('platform', d.plat); fd.append('location_note', d.area); if (d.custom) fd.append('custom_time', '1'); }
+      fd.append('kind', d.kind); fd.append('topic', d.topic); fd.append('meeting_type', d.kind === 'meeting' ? d.mtype : 'none');
+      fd.append('sender_tz', S.tz); fd.append('consent', '1'); fd.append('pzg_guard_field', hp ? hp.value : '');
+      if (d.kind === 'meeting') { fd.append('meeting_ts', d.ts); fd.append('duration', d.dur); fd.append('platform', d.plat); fd.append('location_city', d.lcity); fd.append('location_note', d.area); if (d.custom) fd.append('custom_time', '1'); }
+      if (d.kind === 'hire') { fd.append('hire_deadline', d.deadline); fd.append('hire_location', d.hloc); if (d.remote) fd.append('hire_remote', '1'); }
       if (d.mode === 'template') { fd.append('template_key', d.tpl); if (d.tplEdited) fd.append('message', d.tplText); } else fd.append('message', d.msg);
       fd.append('attach_url', d.attach); fd.append('phone', d.phone); fd.append('budget', d.budget);
       fetch(CONFIG.api, { method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store' })
@@ -547,15 +638,16 @@ body.pzb-lock{overflow:hidden}
         .then(function (r) {
           if (closed) return; S.busy = false;
           if (r.success) { S.result = r; S.sent = true; S.mode = 'done'; emit(r.status === 'queued' ? 'sent' : 'queued', { ref: r.ref }); render(true); return; }
-          if (['pair_limit', 'day_limit', 'blocked', 'busy', 'unavailable', 'expired', 'auth'].indexOf(r.code) > -1) { S.mode = 'blocked'; S.blocked = r; render(true); return; }
+          if (['pair_limit', 'day_limit', 'blocked', 'busy', 'unavailable', 'expired', 'auth', 'members_only', 'new_not_accepted'].indexOf(r.code) > -1) { S.mode = 'blocked'; S.blocked = r; if (r.photographer) setVisual(r.photographer); render(true); return; }
           S.err = r.error || 'Something went wrong. Please try again.'; render(false);
         })
         .catch(function () { if (closed) return; S.busy = false; S.err = 'Network error. Please check your connection and try again.'; render(false); });
     }
     function viewDone() {
-      var r = S.result, name = S.api.photographer.name, instant = r.status === 'queued';
-      return '<div class="pzb-badge">' + svg('check') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">' + (instant ? 'Message sent' : 'Message received') + '</h2>' +
+      var r = S.result, name = S.ph.name, instant = r.status === 'queued';
+      return '<div class="pzb-badge">' + svg('check') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">' + (instant ? (r.kind === 'hire' ? 'Hiring request sent' : 'Message sent') : 'Message received') + '</h2>' +
         '<div class="pzb-ref">' + esc(r.ref) + '</div>' +
+        (r.thanks ? '<p class="pzb-note g">' + esc(r.thanks) + '</p>' : '') +
         '<p class="pzb-lede">' + (instant ? esc(name) + ' will get your message by email now, with a notification on PhotoZone Graphy. They will answer you directly at your account email.'
           : (r.held ? 'Our team will check your message first, because your account is new or the message needs a closer look. ' : 'Our team will check your message and pass it on to ' + esc(name) + ', usually within ' + r.review_hours + ' hours. ') + 'You will get an email and a notification as soon as it is sent, or if it cannot be sent.') + '</p>' +
         '<p class="pzb-note">Keep your reference number. We sent a copy to your account email.</p>' +
@@ -579,14 +671,20 @@ body.pzb-lock{overflow:hidden}
       if (a === 'back') { S.stepI = Math.max(0, S.stepI - 1); render(true); return; }
       if (a === 'goto') { if (i <= S.reached) { S.stepI = i; render(true); } return; }
       if (a === 'send') { send(); return; }
-      if (a === 'kind') { d.kind = v; if (v === 'message') { d.mtype = ''; d.ts = 0; d.day = ''; } S.reached = Math.min(S.reached, S.stepI); }
-      else if (a === 'topic') d.topic = S.cfg.topics[i];
+      if (a === 'kind') {
+        d.kind = v; S.stepI = 0; S.reached = 0;
+        if (v !== 'meeting') { d.mtype = ''; d.ts = 0; d.day = ''; d.custom = false; }
+        if (d.topic && topicList().indexOf(d.topic) < 0) d.topic = '';
+        if (v === 'hire') d.tpl = d.tpl === 'meeting' ? '' : d.tpl;
+      }
+      else if (a === 'topic') d.topic = topicList()[i];
       else if (a === 'mtype') { d.mtype = v; if (v !== 'online') d.plat = ''; }
       else if (a === 'plat') d.plat = S.cfg.platforms[i];
       else if (a === 'dur') { d.dur = +v; var inf = S.api.slots[d.day]; if (!d.custom && d.ts && (!inf || d.ts + d.dur * 60 > inf.e)) d.ts = 0; }
       else if (a === 'day') { d.day = v; d.ts = 0; }
       else if (a === 'time') d.ts = +v;
       else if (a === 'customtime') { d.custom = !d.custom; d.ts = 0; d.day = ''; }
+      else if (a === 'tzchange') { S.tzOpen = !S.tzOpen; }
       else if (a === 'calprev') { S.cal.m--; if (S.cal.m < 0) { S.cal.m = 11; S.cal.y--; } }
       else if (a === 'calnext') { S.cal.m++; if (S.cal.m > 11) { S.cal.m = 0; S.cal.y++; } }
       else if (a === 'mode') { d.mode = v; }
@@ -596,16 +694,23 @@ body.pzb-lock{overflow:hidden}
     card.addEventListener('input', function (e) {
       var id = e.target.id, d = S.d;
       if (id === 'pzbArea') d.area = e.target.value;
+      else if (id === 'pzbLcity') d.lcity = e.target.value;
       else if (id === 'pzbMsg') d.msg = e.target.value;
       else if (id === 'pzbTpl') { var cu = curTpl(); d.tplText = e.target.value; d.tplEdited = !!cu && norm(e.target.value) !== norm(renderTpl(cu)); }
       else if (id === 'pzbPhone') d.phone = e.target.value.trim();
-      else if (id === 'pzbBudget') d.budget = e.target.value;
+      else if (id === 'pzbBudget' || id === 'pzbBud') d.budget = e.target.value;
       else if (id === 'pzbAttach') d.attach = e.target.value.trim();
-      else if (id === 'pzbCDate') { d.cDate = e.target.value; d.ts = customTs(); drawSide(); return; }
-      else if (id === 'pzbCTime') { d.cTime = e.target.value; d.ts = customTs(); drawSide(); return; }
+      else if (id === 'pzbHloc') d.hloc = e.target.value;
+      else if (id === 'pzbDead') d.deadline = e.target.value;
+      else if (id === 'pzbCDate' || id === 'pzbCTime') { if (id === 'pzbCDate') d.cDate = e.target.value; else d.cTime = e.target.value; d.ts = customTs(); var nb = main.querySelector('#pzbCNote'); if (nb) nb.innerHTML = customNote(); drawSide(); return; }
       updMsgUi();
     });
-    card.addEventListener('change', function (e) { if (e.target.id === 'pzbConsent') S.d.consent = e.target.checked; });
+    card.addEventListener('change', function (e) {
+      var id = e.target.id;
+      if (id === 'pzbConsent') S.d.consent = e.target.checked;
+      else if (id === 'pzbRemote') { S.d.remote = e.target.checked; render(false); }
+      else if (id === 'pzbTz') { S.tz = e.target.value; S.tzOpen = true; S.d.ts = S.d.custom ? customTs() : S.d.ts; render(false); }
+    });
   }
 
   /* ---------------- entry points ---------------- */
@@ -623,10 +728,9 @@ body.pzb-lock{overflow:hidden}
     if (row && !row.querySelector('[data-pzb-open]')) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'btn-edit'; b.setAttribute('data-pzb-open', c.username);
-      b.innerHTML = '<i class="fa-solid fa-calendar-check"></i><span class="btn-txt"> Contact</span>';
+      b.innerHTML = '<i class="fa-solid ' + (c.pzbHire ? 'fa-briefcase' : 'fa-calendar-check') + '"></i><span class="btn-txt"> ' + (c.pzbHire ? 'Hire or contact' : 'Contact') + '</span>';
       row.appendChild(b);
     }
-    // back from login or signup: open the form on its own
     if (/[?&]contact=1(&|$)/.test(window.location.search) && c.currentUid > 0) {
       try { var u = new URL(window.location.href); u.searchParams.delete('contact'); window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) { /* ignore */ }
       setTimeout(function () { start(c.username, {}); }, 600);
