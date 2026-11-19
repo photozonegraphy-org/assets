@@ -44,8 +44,8 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
   };
   const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
-  const SECS = [['overview', 'Overview', 'chart'], ['live', 'Live feed', 'pulse'], ['images', 'Images', 'image'], ['detail', 'Image detail', 'focus'], ['owners', 'Photographers', 'camera'],
-    ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['visitor', 'Visitor lookup', 'users'], ['settings', 'Health & cron', 'cog']];
+  const SECS = [['overview', 'Overview', 'chart'], ['live', 'Live feed', 'pulse'], ['images', 'Images', 'image'], ['detail', 'Image detail', 'focus'], ['owners', 'Photographers', 'camera'], ['people', 'People', 'users'],
+    ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['visitor', 'Visitor lookup', 'cursor'], ['settings', 'Health & cron', 'cog']];
 
   /* ------------------------------------------------------------ state */
   const S = { days: '30', from: '', to: '', ent: 'all' };
@@ -116,6 +116,11 @@
   const dimItems = (rows, key, nameFn) => (rows || []).map(r => ({ k: nameFn ? nameFn(r.val) : (r.val === '' || r.val == null ? 'unknown' : r.val), c: +r[key] || 0 })).filter(x => x.c > 0);
   const dimBoth = rows => (rows || []).map(r => ({ k: r.val === '' || r.val == null ? 'unknown' : r.val, c: (+r.imp || 0) + (+r.view || 0) })).filter(x => x.c > 0);
   const COUNTRY = cc => (cc && cc !== '--' ? FLAG(cc) + ' ' + cc : 'Unknown');
+  /* "Dhaka, BD" -> flag + text */
+  const CITY = v => { const m = /, ([A-Z]{2})$/.exec(String(v || '')); return v && v !== 'unknown' ? (m ? FLAG(m[1]) + ' ' : '') + esc(v) : 'Unknown'; };
+  const place = r => { const c = r.city ? esc(r.city) + (r.country ? ', ' + esc(r.country) : '') : esc(r.country || ''); return (r.country ? FLAG(r.country) + ' ' : '') + (c || 'unknown place'); };
+  /* who: the signed-in username when there is one, otherwise a guest with a short id */
+  const who = r => r.username ? '<a href="#visitor" data-pid="' + esc(r.username) + '" class="wh"><span class="wn">@' + esc(r.username) + '</span></a>' + (r.uname ? ' <span class="muted">' + esc(r.uname) + '</span>' : '') : '<a href="#visitor" data-pid="' + esc(r.pid) + '" class="muted">Guest ' + esc(r.pid) + '</a>';
   const NICE = { src: { personalized: 'For you', following: 'Following', popular: 'Popular', recommended: 'Recommended', latest: 'Latest', search: 'Search', direct: 'Direct link', profile: 'Profile' } };
   const nice = (dim, v) => (NICE[dim] && NICE[dim][v]) || (v === '' || v == null ? 'unknown' : v);
   const lowerRound = v => Math.floor(v);
@@ -175,7 +180,7 @@
       return d;
     };
     if (n > 1) s += '<path d="' + path(o.series[0].data) + ' L' + X(n - 1) + ',' + (pt + ih) + ' L' + X(0) + ',' + (pt + ih) + ' Z" fill="url(#' + id + ')"/>';
-    o.series.forEach(se => { s += n > 1 ? '<path d="' + path(se.data) + '" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:' + se.color + '"/>' : '<circle cx="' + X(0) + '" cy="' + Y(se.data[0]) + '" r="4" style="fill:' + se.color + '"/>'; });
+    o.series.forEach(se => { s += n > 1 ? '<path d="' + path(se.data) + '" fill="none" stroke-width="' + (se.dash ? 1.5 : 2) + '" stroke-linejoin="round" stroke-linecap="round"' + (se.dash ? ' stroke-dasharray="5 4" opacity=".75"' : '') + ' style="stroke:' + se.color + '"/>' : '<circle cx="' + X(0) + '" cy="' + Y(se.data[0]) + '" r="4" style="fill:' + se.color + '"/>'; });
     s += '<g class="hv" style="display:none;pointer-events:none"><line class="vl" y1="' + pt + '" y2="' + (pt + ih) + '" style="stroke:var(--bd2)"/>' + o.series.map(se => '<circle r="4" stroke-width="2" style="fill:var(--card);stroke:' + se.color + '"/>').join('') + '</g></svg>';
     host.innerHTML = '<div class="legend">' + o.series.map(se => '<span><i style="background:' + se.color + '"></i>' + esc(se.name) + '</span>').join('') + '</div>' + s;
     const svg = $('svg', host), hv = $('.hv', svg), vl = $('.vl', svg), dots = $$('circle', hv);
@@ -193,13 +198,22 @@
   /* ============================================================ sections */
   const V = {};
   const trendChart = (t, h) => '<div class="chart" data-trend></div>';
-  function mountTrend(host, t) { chart($('[data-trend]', host), { labels: t.labels, h: 250, aria: 'Impressions and views per day', series: [{ name: 'Impressions (valid)', color: 'var(--mu)', data: t.imp }, { name: 'Views (valid)', color: 'var(--ac)', data: t.view }] }); }
+  function mountTrend(host, t) {
+    const s = [{ name: 'Impressions (valid)', color: 'var(--mu)', data: t.imp }, { name: 'Views (valid)', color: 'var(--ac)', data: t.view }];
+    if (t.prev) s.push({ name: 'Views, previous period', color: 'var(--ac)', data: t.prev.view, dash: 1 });
+    chart($('[data-trend]', host), { labels: t.labels, h: 250, aria: 'Impressions and views per day', series: s });
+  }
 
   function healthBanner(h) {
     const bad = h.checks.filter(c => c.status === 'bad'), warn = h.checks.filter(c => c.status === 'warn');
     const cls = bad.length ? 'bad' : (warn.length ? 'warn' : '');
     const msg = bad.length ? 'Needs attention: ' + bad.map(c => c.label).join(', ') : (warn.length ? 'Working, with a note: ' + warn[0].label + ' - ' + warn[0].detail : 'Everything is working.');
     return '<div class="banner ' + cls + '"><div><b>' + (bad.length ? 'Something is not working' : (warn.length ? 'Mostly working' : 'All systems working')) + '</b><span>' + esc(msg) + '</span></div><div class="btnrow"><span class="badge">' + N(h.rate.m10) + ' events in 10 min</span><a class="btn sm" href="#settings">Health details</a></div></div>';
+  }
+  function insightsHtml(items) {
+    if (!items || !items.length) return '';
+    return '<h3 class="ia-h" style="margin:4px 2px 10px">What stands out <small class="muted" style="display:inline;margin-left:8px">compared with the previous period</small></h3><div class="grid g2">' + items.map(it => '<div class="ins ' + esc(it.tone) + '"><div style="min-width:0;flex:1"><h3>' + esc(it.title) + '</h3><p>' + esc(it.text) + '</p>' +
+      (it.items && it.items.length ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">' + it.items.map(x => '<div class="il">' + ith(x) + '<div class="tx"><a href="' + hrefD(x.ent, x.id) + '">' + esc(x.title || ('#' + x.id)) + '</a><small>' + esc(x.note) + '</small></div></div>').join('') + '</div>' : '') + '</div></div>').join('') + '</div>';
   }
   V.overview = (v, d) => {
     const t = d.totals, p = d.prev;
@@ -213,15 +227,21 @@
       kpi('Interactions', N(t.act_n), 'likes, shares and more · ' + PCT(t.eng) + ' of views', delta(t.act_n, p.act_n)) +
       kpi('Flagged', PCT(t.susp_pct), N(t.susp_n) + ' events kept apart, never counted as valid') + '</div>';
     h += '<p class="muted" style="margin:-4px 2px 14px">' + (d.pending ? N(d.pending) + ' recent events are waiting to be counted (they count a few minutes after they happen). ' : '') + N(d.raw_rows) + ' raw events stored. Public pages show the <b>valid</b> numbers, shortened like 1.25k.</p>';
-    h += card('Trend', trendChart(), 'valid impressions and views per day');
+    h += card('Trend', trendChart(), 'valid impressions and views per day, dashed = previous period');
+    const fun = [['Shown in a list', t.imp_valid, 'valid impressions'], ['Opened', t.view_valid, PCT(t.ctr) + ' of impressions'], ['Qualified views', t.view_qual, t.view_valid ? PCT(t.view_qual / t.view_valid * 100) + ' of views' : '-'], ['Interactions', t.act_n, PCT(t.eng) + ' of views']];
+    const mx = d.mix || {}, vt = (mx.v_in || 0) + (mx.v_guest || 0);
+    h += '<div class="grid g2">' + card('From impression to action', bl(fun.map(f => ({ k: f[0], c: f[1], s: f[2] })), { l: x => esc(x.k) + ' <small class="muted">' + esc(x.s) + '</small>', v: x => N(x.c) }), 'how far people go') +
+      card('Members and guests', vt ? donut([{ k: 'Signed-in members', c: mx.v_in }, { k: 'Guests', c: mx.v_guest }], 'Views by members and guests') + '<p class="muted" style="margin:12px 0 0">Last ' + mx.days + ' days, valid views: ' + N(mx.users) + ' members and ' + N(mx.guests) + ' guests. Members made ' + N(mx.a_in) + ' interactions, guests ' + N(mx.a_guest) + '.</p>' : empty('No views in the last ' + (mx.days || 7) + ' days.'), 'valid views') + '</div>';
+    h += '<div id="insights"></div>';
     h += '<div class="grid g2">' +
       card('Top images', table([{ h: 'Image', f: r => imgCell(r) }, { h: 'Impr.', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }, { h: 'Rate', r: 1, f: r => PCT(r.ctr) }], d.top), '<a href="#images">All images</a>', 'flush') +
       card('Top photographers', table([{ h: 'Photographer', f: r => '<div class="il"><div class="tx"><a href="#images" data-owner="' + r.uid + '" data-oname="' + esc(r.name || r.username) + '">' + esc(r.name || r.username || ('User #' + r.uid)) + '</a><small>@' + esc(r.username) + ' · ' + r.imgs + ' image' + (r.imgs === 1 ? '' : 's') + '</small></div></div>' }, { h: 'Impr.', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }, { h: 'Rate', r: 1, f: r => PCT(r.ctr) }], d.owners), '<a href="#owners">All photographers</a>', 'flush') + '</div>';
     h += '<div class="grid g2">' +
       card('Where images were shown', table([{ h: 'Page / surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), 'thumbnail vs main image', 'flush') +
       card('How people found the images', donut(dimItems(d.dims.src, 'imp', v => nice('src', v)), 'Discovery source'), 'by impressions') + '</div>';
-    h += '<div class="grid g3 stack">' + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8).map(x => ({ k: x.k, c: x.c })), { l: x => esc(COUNTRY(x.k)) })) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 8))) + '</div>';
+    h += '<div class="grid g3 stack">' + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8), { l: x => esc(COUNTRY(x.k)) })) + card('Cities', bl(dimBoth(d.dims.city).filter(x => x.k !== 'unknown').slice(0, 8), { l: x => CITY(x.k) }), 'needs Cloudflare location headers') + '</div>';
     v.innerHTML = h; mountTrend(v, d.trend);
+    api('insights').then(j => { const b = $('#insights'); if (b) b.innerHTML = insightsHtml(j.items); }).catch(() => { });
     api('health').then(hh => { const b = $('#hbanner'); if (b) b.innerHTML = healthBanner(hh); }).catch(() => { });
   };
 
@@ -234,9 +254,9 @@
     return b.join('');
   }
   function feedRow(r, isNew) {
-    const what = KIND[r.kind] + (r.act ? ': ' + r.act : '') + (+r.kind === 2 && r.dur_ms ? ' · ' + SEC(r.dur_ms / 1000) : '');
+    const what = KIND[r.kind] + (r.act ? ': ' + r.act : '') + (+r.kind === 2 && r.dur_ms ? ' \u00b7 ' + SEC(r.dur_ms / 1000) : '');
     const ctx = [r.variant, r.surface, r.src, r.nav].filter(Boolean).join(' / ');
-    return '<div class="fe ' + (isNew ? 'new' : '') + '"><span class="tm">' + esc(r.time.slice(11, 19)) + '</span><span class="ki" title="' + esc(KIND[r.kind]) + '">' + KICON[r.kind] + '</span><div class="mt"><b>' + esc(what) + ' · <a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></b><small>' + esc(ctx) + ' · ' + FLAG(r.country) + ' ' + esc(r.country || '') + ' · ' + esc([r.dev_type, r.browser, r.os].filter(Boolean).join(' ')) + ' · visitor ' + esc(r.pid) + '</small></div><div class="st">' + statusBadges(r) + '</div></div>';
+    return '<div class="fe ' + (isNew ? 'new' : '') + '"><span class="tm">' + esc(r.time.slice(11, 19)) + '</span><span class="ki" title="' + esc(KIND[r.kind]) + '">' + KICON[r.kind] + '</span><div class="mt"><b>' + who(r) + ' \u00b7 ' + esc(what) + ' \u00b7 <a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></b><small>' + place(r) + ' \u00b7 ' + esc([r.dev_type, r.browser, r.os].filter(Boolean).join(' ')) + ' \u00b7 ' + esc(ctx) + '</small></div><div class="st">' + statusBadges(r) + '</div></div>';
   }
   V.live = v => {
     v.innerHTML = head('Live feed', 'Every event the tracker receives, as it arrives. Use it to check that a page is reporting.') +
@@ -246,7 +266,7 @@
       if (document.hidden) return;
       api('live', { since }).then(d => {
         const c = d.cnt || {};
-        $('#liveK').innerHTML = kpi('Last minute', N(c.m1), 'events') + kpi('Last 10 min: impressions', N(c.i10), '') + kpi('Last 10 min: views', N(c.v10), 'interactions ' + N(c.a10)) + kpi('People (10 min)', N(c.p10), 'distinct visitors');
+        $('#liveK').innerHTML = kpi('Active now', N(c.p5), 'people in the last 5 minutes') + kpi('Signed in', N(c.u10), 'members in the last 10 minutes') + kpi('Impressions / views', N(c.i10) + ' / ' + N(c.v10), 'last 10 minutes, ' + N(c.a10) + ' interactions') + kpi('Events', N(c.m1), 'in the last minute');
         if (d.rows.length) {
           const feed = $('#feed'); if (first) feed.innerHTML = '';
           const html = d.rows.map(r => feedRow(r, !first)).join('');
@@ -327,11 +347,14 @@
       h += '<div class="grid g2">' + card('Where it was shown', table([{ h: 'Surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), '', 'flush') +
         card('How people found it', donut(dimItems(d.dims.src, 'imp', x => nice('src', x)), 'Discovery source'), 'by impressions') + '</div>';
       h += '<div class="grid g3 stack">' + card('What people did', bl(dimItems(d.dims.act, 'act'), { l: x => esc(x.k) })) + card('How they opened it', bl(dimItems(d.dims.nav, 'view'), { l: x => esc(nice('nav', x.k)) })) + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + '</div>';
-      h += '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8), { l: x => esc(COUNTRY(x.k)) })) + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 8))) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 8))) + '</div>';
+      h += '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8), { l: x => esc(COUNTRY(x.k)) })) + card('Cities', bl(dimBoth(d.dims.city).filter(x => x.k !== 'unknown').slice(0, 8), { l: x => CITY(x.k) })) + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 8))) + '</div>';
+      const mx = d.mix || {};
+      h += '<div class="grid g2">' + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 8))) + card('Members and guests', (mx.v_in || 0) + (mx.v_guest || 0) + (mx.i_in || 0) + (mx.i_guest || 0) ? donut([{ k: 'Members', c: (mx.v_in || 0) + (mx.i_in || 0) }, { k: 'Guests', c: (mx.v_guest || 0) + (mx.i_guest || 0) }], 'Members and guests') + '<p class="muted" style="margin:12px 0 0">Last ' + mx.days + ' days: ' + N(mx.users) + ' signed-in members and ' + N(mx.guests) + ' guests looked at this image.</p>' : empty('No activity in the last ' + (mx.days || 7) + ' days.')) + '</div>';
+      if (d.viewers && d.viewers.length) h += card('Members who looked at it', table([{ h: 'Member', f: r => '<a href="#visitor" data-pid="' + esc(r.username) + '"><b>@' + esc(r.username || ('user ' + r.user_id)) + '</b></a> <span class="muted">' + esc(r.name) + '</span>' }, { h: 'Seen in lists', r: 1, f: r => N(r.imps) }, { h: 'Opened', r: 1, f: r => N(r.views) }, { h: 'Interactions', r: 1, f: r => N(r.acts) }, { h: 'Last', r: 1, f: r => AGO(r.ago) }], d.viewers), 'last ' + (d.mix ? d.mix.days : 7) + ' days, most recent first', 'flush');
       const near = (l, t) => l.length ? bl(l.map(x => ({ k: x.title || ('#' + x.id), c: x.n, id: x.id })), { l: x => '<a href="' + hrefD(d.ent, x.id) + '">' + esc(x.k) + '</a>' }) : empty('No data yet');
       h += '<div class="grid g2">' + card('Came from (previous image)', near(d.came_from)) + card('Went on to (next image)', near(d.went_to)) + '</div>';
       if (d.flags && d.flags.length) h += card('Fraud findings for this image', flagTable(d.flags, false), '', 'flush');
-      h += card('Latest events', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => esc(r.variant) }, { h: 'Where', f: r => esc([r.surface, r.src, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Visitor', f: r => '<a href="#visitor" data-pid="' + esc(r.pid) + '">' + esc(r.pid) + '</a> ' + esc(FLAG(r.country)) }, { h: 'Status', f: r => statusBadges({ is_bot: r.is_bot, is_dup: r.is_dup, score: r.score, rolled: 1, is_int: r.is_int, is_owner: r.is_owner }) }], d.events), 'last 40, flagged ones stay visible here for review', 'flush');
+      h += card('Latest events', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => esc(r.variant) }, { h: 'Where', f: r => esc([r.surface, r.src, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Who', f: r => who(r) + '<small>' + place(r) + '</small>' }, { h: 'Status', f: r => statusBadges({ is_bot: r.is_bot, is_dup: r.is_dup, score: r.score, rolled: 1, is_int: r.is_int, is_owner: r.is_owner }) }], d.events), 'last 40, flagged ones stay visible here for review', 'flush');
       v.innerHTML = h; mountTrend(v, d.trend);
     }).catch(e => { v.innerHTML = head('Image detail') + '<div class="card err">' + esc(e.message) + '</div>'; });
   };
@@ -353,8 +376,8 @@
     const pe = d.people || {}, tot = +pe.people || 0, nw = +pe.new_people || 0;
     v.innerHTML = head('Audience', 'Who is looking at the images: places, devices, browsers, where they came from.') +
       '<div class="grid g2">' + card('When people look', hm, 'last ' + d.days + ' days, Bangladesh time') + card('New and returning visitors', tot ? donut([{ k: 'New (first 30 min)', c: nw }, { k: 'Returning', c: Math.max(0, tot - nw) }], 'New vs returning') + '<p class="muted" style="margin:12px 0 0">' + N(tot) + ' distinct visitors in the last ' + d.days + ' days.</p>' : empty('No data yet')) + '</div>' +
-      '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 10), { l: x => esc(COUNTRY(x.k)) })) + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 10))) + '</div>' +
-      '<div class="grid g3 stack">' + card('Operating systems', bl(dimBoth(d.dims.os).slice(0, 10))) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 10))) + card('Referring sites', bl(dimBoth(d.dims.ref).slice(0, 10))) + '</div>' +
+      '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 10), { l: x => esc(COUNTRY(x.k)) })) + card('Cities', bl(dimBoth(d.dims.city).filter(x => x.k !== 'unknown').slice(0, 12), { l: x => CITY(x.k) }), 'needs Cloudflare location headers') + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + '</div><div class="grid g3 stack">' + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 10))) + card('Visitor type', bl(dimItems(d.dims.vis, 'imp'), { l: x => esc(x.k) })) + card('Referrers', bl(dimBoth(d.dims.ref).slice(0, 10))) + '</div>' +
+      '<div class="grid g2">' + card('Operating systems', bl(dimBoth(d.dims.os).slice(0, 10))) + card('Referral / channel', bl(dimBoth(d.dims.channel).slice(0, 10))) + '</div>' +
       '<div class="grid g3 stack">' + card('Discovery source', donut(dimItems(d.dims.src, 'imp', x => nice('src', x)), 'Discovery')) + card('How views were opened', bl(dimItems(d.dims.nav, 'view'), { l: x => esc(x.k) })) + card('What people did', bl(dimItems(d.dims.act, 'act'), { l: x => esc(x.k) })) + '</div>';
   };
 
@@ -374,18 +397,33 @@
       card('Findings to review', d.flags && d.flags.length ? flagTable(d.flags, true) : empty('No findings. The fraud scan runs with every cron tick.'), '', 'flush') +
       card('Busiest networks, last 24 hours', table([{ h: 'Network (hashed)', f: r => '<span class="mono">' + esc(String(r.ip_h).slice(0, 10)) + '</span>' }, { h: 'People', r: 1, f: r => N(r.people) }, { h: 'Events', r: 1, f: r => N(r.events) }, { h: 'Views', r: 1, f: r => N(r.views) }, { h: 'Lowest score', r: 1, f: r => r.min_score }], d.ips), 'many people on one address is normal for schools, offices and mobile carriers; VPNs are not penalised', 'flush') +
       card('Flagged events kept apart', '<p class="muted" style="margin:0 0 10px">' + N(d.isolated_n) + ' stored right now. They are never added to views or impressions and are deleted ' + d.flagged_hours + ' hours after they happen.</p>' +
-        table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind]) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a>' }, { h: 'Why', f: r => esc(r.flags || (+r.is_dup ? 'dup' : (+r.is_bot ? 'bot' : 'low score'))) }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Visitor', f: r => '<a href="#visitor" data-pid="' + esc(r.pid) + '">' + esc(r.pid) + '</a> ' + FLAG(r.country) }], d.isolated), '', 'flush');
+        table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind]) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a>' }, { h: 'Why', f: r => esc(r.flags || (+r.is_dup ? 'dup' : (+r.is_bot ? 'bot' : 'low score'))) }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Who', f: r => who(r) + '<small>' + place(r) + '</small>' }], d.isolated), '', 'flush');
+  };
+
+  /* ---------- people (signed-in members) ---------- */
+  V.people = (v, d) => {
+    const mx = d.mix || {};
+    v.innerHTML = head('People', 'Signed-in members who looked at images in the last ' + d.days + ' days, from the raw events still stored. Click a name for their full activity.') +
+      '<div class="grid g4">' + kpi('Members', N(mx.users), 'distinct signed-in people') + kpi('Guests', N(mx.guests), 'not signed in') + kpi('Views by members', N(mx.v_in), mx.v_in + mx.v_guest ? PCT(mx.v_in / (mx.v_in + mx.v_guest) * 100) + ' of all views' : '') + kpi('Interactions by members', N(mx.a_in), 'likes, shares and more') + '</div>' +
+      '<div class="fbar"><select id="psort" aria-label="Sort"><option value="views">Most views</option><option value="imps">Most impressions</option><option value="acts">Most interactions</option><option value="recent">Most recent</option></select></div>' +
+      '<div class="card flush">' + table([{ h: 'Member', f: r => who(r) + '<small>' + (r.joined ? 'joined ' + esc(r.joined) : '') + '</small>' }, { h: 'Where', f: r => place(r) }, { h: 'Images', r: 1, f: r => N(r.imgs) }, { h: 'Impressions', r: 1, f: r => N(r.imps) }, { h: 'Views', r: 1, f: r => N(r.views) }, { h: 'Interactions', r: 1, f: r => N(r.acts) }, { h: 'Avg time', r: 1, f: r => SEC(r.avg_s) }, { h: 'Flagged', r: 1, f: r => r.flagged ? '<span class="warn">' + N(r.flagged) + '</span>' : '0' }, { h: 'Last seen', r: 1, f: r => AGO(r.ago) }], d.rows) + '</div>';
+    const s = $('#psort'); s.value = V._psort || 'views';
+    s.onchange = () => { V._psort = s.value; api('people', { sort: s.value }).then(j => V.people(v, j)); };
   };
 
   /* ---------- visitor lookup ---------- */
   V.visitor = v => {
-    v.innerHTML = head('Visitor lookup', 'Paste a visitor id (the 8 characters shown in event lists, or the full 32).') + '<div class="fbar"><input type="search" id="vq" class="grow" placeholder="Visitor id" value="' + esc(V._pid || '') + '"><button type="button" class="btn pri" id="vgo">Look up</button></div><div id="vout"></div>';
+    v.innerHTML = head('Visitor lookup', 'Look up a member by username (or user id), or a guest by the visitor id shown in the lists.') + '<div class="fbar"><input type="search" id="vq" class="grow" placeholder="Username, user id or visitor id" value="' + esc(V._pid || '') + '"><button type="button" class="btn pri" id="vgo">Look up</button></div><div id="vout"></div>';
     const go = () => {
       const q = $('#vq').value.trim(); if (!q) return; V._pid = q; $('#vout').innerHTML = skeleton();
       api('visitor', { pid: q }).then(d => {
-        const keys = [['first', 'First seen'], ['last', 'Last seen'], ['user_id', 'Signed-in user'], ['country', 'Country'], ['dev_type', 'Device'], ['browser', 'Browser'], ['os', 'OS'], ['ip_h', 'Network (hashed)'], ['dev_h', 'Device fingerprint (hashed)'], ['score', 'Quality score'], ['events', 'Events'], ['views', 'Views'], ['is_bot', 'Bot'], ['conf', 'Identity match %']];
-        const devs = (d.devices || []).map(r => '<div class="ks"><h4>' + esc(String(r.pid).slice(0, 8)) + ' ' + FLAG(r.country) + '</h4><dl class="kv">' + keys.filter(k => r[k[0]] != null && r[k[0]] !== '').map(k => '<dt>' + k[1] + '</dt><dd>' + esc(r[k[0]]) + '</dd>').join('') + '</dl></div>').join('');
-        $('#vout').innerHTML = (devs ? '<div class="kvs">' + devs + '</div>' : empty('No visitor found.')) + (d.events && d.events.length ? card('Recent activity', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind]) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">#' + r.image_id + '</a>' }, { h: 'Where', f: r => esc([r.surface, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Flags', f: r => esc(r.flags) }], d.events), '', 'flush') : '');
+        const keys = [['first', 'First seen'], ['last', 'Last seen'], ['city', 'City'], ['country', 'Country'], ['dev_type', 'Device'], ['browser', 'Browser'], ['os', 'OS'], ['events', 'Events'], ['views', 'Views'], ['imps', 'Impressions'], ['susp', 'Flagged'], ['score', 'Quality score'], ['is_bot', 'Bot'], ['conf', 'Identity match %']];
+        const u = d.user;
+        const head1 = u ? '<div class="card"><div class="dh"><div class="meta"><h2>@' + esc(u.username) + '</h2><div class="muted">' + esc(u.name || '') + (u.country ? ' \u00b7 ' + FLAG(u.country) + ' ' + esc(u.country) : '') + ' \u00b7 member since ' + esc(u.joined) + ' \u00b7 user #' + u.id + '</div></div></div></div>' : '';
+        const devs = (d.devices || []).map(r => '<div class="ks"><h4>' + (r.user_id ? 'Device' : 'Guest ' + esc(String(r.pid).slice(0, 8))) + ' ' + FLAG(r.country) + '</h4><dl class="kv">' + keys.filter(k => r[k[0]] != null && r[k[0]] !== '').map(k => '<dt>' + k[1] + '</dt><dd>' + esc(r[k[0]]) + '</dd>').join('') + '</dl></div>').join('');
+        const top = d.top && d.top.length ? card('Images they looked at most', table([{ h: 'Image', f: r => '<div class="il">' + ith(r) + '<div class="tx"><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></div></div>' }, { h: 'Opened', r: 1, f: r => N(r.views) }, { h: 'Seen in lists', r: 1, f: r => N(r.imps) }, { h: 'Interactions', r: 1, f: r => N(r.acts) }], d.top), 'stored events only', 'flush') : '';
+        $('#vout').innerHTML = head1 + (devs ? '<div class="kvs">' + devs + '</div>' : (u ? empty('No tracked devices for this member yet.') : empty('No visitor found.'))) + top +
+          (d.events && d.events.length ? card('Recent activity', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a>' }, { h: 'Where', f: r => place(r) + '<small>' + esc([r.surface, r.nav].filter(Boolean).join(' / ')) + '</small>' }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Flags', f: r => esc(r.flags) }], d.events), '', 'flush') : '');
       }).catch(e => { $('#vout').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
     };
     $('#vgo').onclick = go; $('#vq').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -416,14 +454,14 @@
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.s === cur));
     const s = SECS.find(x => x[0] === cur); $('#pageTitle').textContent = s ? s[1] : 'Image analytics'; document.title = (s ? s[1] + ' | ' : '') + 'Image analytics | PhotoZone Graphy Admin';
   }
-  const NEEDS = { overview: 'overview', owners: 'owners', audience: 'audience', fraud: 'fraud', settings: 'settings' };
+  const NEEDS = { overview: 'overview', owners: 'owners', people: 'people', audience: 'audience', fraud: 'fraud', settings: 'settings' };
   function load(sec) {
     clearTimers(); cur = sec; markNav(); hideTip();
     if (sigCtl) sigCtl.abort(); sigCtl = new AbortController();
     const v = $('#view'), sig = sigCtl.signal;
     if (!NEEDS[sec]) { v.innerHTML = ''; V[sec](v); return; }
     v.innerHTML = skeleton();
-    api(NEEDS[sec], sec === 'owners' ? { sort: 'views' } : {}, sig).then(d => { if (!sig.aborted) V[sec](v, d); }).catch(e => { if (e.name === 'AbortError') return; v.innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
+    api(NEEDS[sec], sec === 'owners' ? { sort: 'views' } : (sec === 'people' ? { sort: V._psort || 'views' } : {}), sig).then(d => { if (!sig.aborted) V[sec](v, d); }).catch(e => { if (e.name === 'AbortError') return; v.innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
   }
   function route() {
     const h = (location.hash || '#overview').slice(1).split(':'); let sec = h[0];
