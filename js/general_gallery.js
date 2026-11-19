@@ -680,8 +680,7 @@ function panelHtml(d, full) {
        '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + eh(d.created_label || getTimeAgo(ts)) + '<small style="display:block;font-size:.74rem;font-weight:500;color:var(--ink-4)">' + eh(getTimeAgo(ts)) + '</small></dd></div></dl>';
   if (full) h += '<dl class="gm-stats gm-stats2"><div><dt>Impressions</dt><dd data-stat="impressions">' + fmtCount(d.impressions_count) + '</dd></div>' +
        '<div><dt>Avg. view time</dt><dd data-stat="avg">' + fmtSecs(d.avg_view_s) + '</dd></div>' +
-       '<div><dt>Interactions</dt><dd data-stat="acts">' + fmtCount(d.interactions) + '</dd></div></dl>' +
-       '<p class="gm-fine" style="margin:-4px 0 10px;font-size:.74rem;color:var(--ink-4)">Counts update a few minutes after activity. Repeat visits within 30 minutes count once.</p>';
+       '<div><dt>Interactions</dt><dd data-stat="acts">' + fmtCount(d.interactions) + '</dd></div></dl>';
 
   if (!full) {
     h += '<div class="gm-skel" style="height:84px"></div><div class="gm-skel" style="height:150px"></div>';
