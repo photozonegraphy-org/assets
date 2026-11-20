@@ -41,11 +41,12 @@
     cog: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
     palette: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.4 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>', camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
   };
   const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
   const SECS = [['overview', 'Overview', 'chart'], ['live', 'Live feed', 'pulse'], ['images', 'Images', 'image'], ['detail', 'Image detail', 'focus'], ['owners', 'Photographers', 'camera'], ['people', 'People', 'users'],
-    ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['visitor', 'Visitor lookup', 'cursor'], ['settings', 'Health & cron', 'cog']];
+    ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['rules', 'Counting rules', 'sliders'], ['visitor', 'Visitor lookup', 'cursor'], ['settings', 'Health & cron', 'cog']];
 
   /* ------------------------------------------------------------ state */
   const S = { days: '30', from: '', to: '', ent: 'all' };
@@ -200,6 +201,7 @@
   const trendChart = (t, h) => '<div class="chart" data-trend></div>';
   function mountTrend(host, t) {
     const s = [{ name: 'Impressions (valid)', color: 'var(--mu)', data: t.imp }, { name: 'Views (valid)', color: 'var(--ac)', data: t.view }];
+    if (t.rep && t.rep.some(x => x > 0)) s.push({ name: 'Repeat views (included in views)', color: 'var(--info)', data: t.rep });
     if (t.prev) s.push({ name: 'Views, previous period', color: 'var(--ac)', data: t.prev.view, dash: 1 });
     chart($('[data-trend]', host), { labels: t.labels, h: 250, aria: 'Impressions and views per day', series: s });
   }
@@ -220,7 +222,7 @@
     let h = '<div id="hbanner"></div>';
     h += '<div class="grid g3 stack">' +
       kpi('Impressions', F(t.imp_valid), 'total <b>' + N(t.imp_total) + '</b> · qualified <b>' + N(t.imp_qual) + '</b>', delta(t.imp_valid, p.imp_valid)) +
-      kpi('Views', F(t.view_valid), 'total <b>' + N(t.view_total) + '</b> · qualified <b>' + N(t.view_qual) + '</b>', delta(t.view_valid, p.view_valid)) +
+      kpi('Views', F(t.view_valid), 'total <b>' + N(t.view_total) + '</b> · qualified <b>' + N(t.view_qual) + '</b> · repeat <b>' + N(t.view_rep) + '</b>', delta(t.view_valid, p.view_valid)) +
       kpi('View rate', PCT(t.ctr), 'views per 100 impressions', t.ctr != null && p.ctr != null ? '<span class="k-d ' + (t.ctr >= p.ctr ? 'up' : 'down') + '">' + (t.ctr >= p.ctr ? '+' : '') + (t.ctr - p.ctr).toFixed(1) + ' pts vs previous</span>' : '') + '</div>';
     h += '<div class="grid g3 stack">' +
       kpi('Avg view time', SEC(t.avg_s), 'active viewing only', t.avg_s != null && p.avg_s != null ? '<span class="k-d ' + (t.avg_s >= p.avg_s ? 'up' : 'down') + '">' + (t.avg_s >= p.avg_s ? '+' : '') + (t.avg_s - p.avg_s).toFixed(1) + ' s vs previous</span>' : '') +
@@ -228,6 +230,7 @@
       kpi('Flagged', PCT(t.susp_pct), N(t.susp_n) + ' events kept apart, never counted as valid') + '</div>';
     h += '<p class="muted" style="margin:-4px 2px 14px">' + (d.pending ? N(d.pending) + ' recent events are waiting to be counted (they count a few minutes after they happen). ' : '') + N(d.raw_rows) + ' raw events stored. Public pages show the <b>valid</b> numbers, shortened like 1.25k.</p>';
     h += card('Trend', trendChart(), 'valid impressions and views per day, dashed = previous period');
+    h += protectCard(d.protect);
     const fun = [['Shown in a list', t.imp_valid, 'valid impressions'], ['Opened', t.view_valid, PCT(t.ctr) + ' of impressions'], ['Qualified views', t.view_qual, t.view_valid ? PCT(t.view_qual / t.view_valid * 100) + ' of views' : '-'], ['Interactions', t.act_n, PCT(t.eng) + ' of views']];
     const mx = d.mix || {}, vt = (mx.v_in || 0) + (mx.v_guest || 0);
     h += '<div class="grid g2">' + card('From impression to action', bl(fun.map(f => ({ k: f[0], c: f[1], s: f[2] })), { l: x => esc(x.k) + ' <small class="muted">' + esc(x.s) + '</small>', v: x => N(x.c) }), 'how far people go') +
@@ -245,11 +248,32 @@
     api('health').then(hh => { const b = $('#hbanner'); if (b) b.innerHTML = healthBanner(hh); }).catch(() => { });
   };
 
+  /* ---------- protection (findings, repeat views, block list, layers) ---------- */
+  const LAYER = ['', 'Live', 'Scan', 'Hourly', 'Daily'];
+  function protectCard(p) {
+    if (!p) return '';
+    const rp = p.view_total ? PCT(p.rep_total / p.view_total * 100) : '-';
+    const dp = p.deep ? AGO(Math.max(0, Date.now() / 1000 - p.deep.t)) : 'not yet';
+    return card('Protection', '<div class="grid g4 stack">' + kpi('Waiting for review', N(p.open), N(p.open_hi) + ' high severity', '', 'sm') + kpi('Removed (30 days)', N(p.removed_30d), p.auto ? 'automatic removal is ON' : 'by you or by the rules', '', 'sm') +
+      kpi('Blocked', N(p.blocked), 'people, addresses, networks', '', 'sm') + kpi('Repeat views', rp, N(p.rep_total) + ' of ' + N(p.view_total) + ' valid views (all time)', '', 'sm') + '</div><p class="muted" style="margin:10px 0 0">Daily deep scan last ran: ' + esc(dp) + '. ' + (p.open ? (cur === 'fraud' ? 'Findings are listed below.' : '<a href="#fraud">Review findings</a>') : 'Nothing needs review.') + '</p>', cur === 'fraud' ? '' : 'four detection layers, see Fraud &amp; quality');
+  }
+  function layersCard(ls) {
+    return card('Detection layers', table([{ h: 'Layer', f: r => '<b>' + esc(r.label) + '</b><small>' + esc(r.text) + '</small>' }, { h: 'Runs', f: r => r.every ? (r.every >= 86400 ? 'daily' : (r.every >= 3600 ? 'hourly' : 'every ' + Math.round(r.every / 60) + ' min')) : 'always' }, { h: 'Last run', f: r => r.layer === 1 ? '<span class="badge b-good">live</span>' : (r.at ? esc(r.at) + '<small>' + AGO(r.ago) + '</small>' : '<span class="warn">never</span>') }], ls), 'every layer only writes findings or lowers scores; you decide what gets removed unless automatic removal is on', 'flush');
+  }
+  function blockCard(bl_) {
+    const KB = { pid: 'Person (everything)', rep: 'Person (repeat views only)', ip: 'Address', net: 'Network' };
+    return card('Block list', '<p class="muted" style="margin:0 0 10px">Blocked people, addresses and networks keep browsing normally; their events are just never counted. IDs are the short hashed codes shown in the lists, never real addresses.</p>' +
+      (bl_ && bl_.length ? table([{ h: 'Type', f: r => esc(KB[r.kind] || r.kind) }, { h: 'ID', f: r => '<span class="mono">' + esc(String(r.val).slice(0, 16)) + '</span>' }, { h: 'Reason', f: r => esc(r.reason) }, { h: 'Since', f: r => esc(r.time) + (r.until ? '<small>until ' + esc(r.until) + '</small>' : '') }, { h: '', r: 1, f: r => '<button type="button" class="btn sm" data-bdel="' + esc(r.val) + '" data-bkind="' + esc(r.kind) + '">Unblock</button>' }], bl_) : empty('Nobody is blocked.')) +
+      '<div class="fbar" style="margin-top:12px"><select id="bkind"><option value="pid">Person (everything)</option><option value="rep">Person (repeat views only)</option><option value="ip">Address</option><option value="net">Network</option></select><input type="text" id="bval" class="grow" placeholder="Visitor / network id (8-32 letters a-f, digits)" autocomplete="off"><input type="text" id="brsn" placeholder="Reason" maxlength="100"><select id="bdays"><option value="0">Forever</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select><button type="button" class="btn pri" id="badd">Block</button></div>', '', '');
+  }
+  const confirmRemove = (n, what) => confirm('Remove ' + N(n) + ' view(s) ' + what + '?\n\nThey stop counting as valid and qualified everywhere, immediately. This cannot be undone.');
+
   /* ---------- live feed ---------- */
   function statusBadges(r) {
     const b = [];
-    if (+r.is_bot) b.push(badge('Bot', 'b-bad')); else if (+r.is_dup) b.push(badge('Repeat', 'b-warn')); else if (+r.score < 40) b.push(badge('Low quality ' + r.score, 'b-warn'));
+    if (+r.is_bot) b.push(badge('Bot', 'b-bad')); else if (+r.is_dup) b.push(badge('Duplicate', 'b-warn')); else if (+r.score < 40) b.push(badge('Low quality ' + r.score, 'b-warn'));
     else if (+r.rolled === 0) b.push(badge('Waiting', 'b-info')); else b.push(badge('Counted', 'b-good'));
+    if (+r.is_rep && !+r.is_dup && !+r.is_bot) b.push(badge('Repeat view', 'b-info'));
     if (+r.is_int) b.push(badge('Team')); if (+r.is_owner) b.push(badge('Owner'));
     return b.join('');
   }
@@ -312,7 +336,8 @@
   /* ---------- image detail ---------- */
   const FLAGWHY = {
     bot: 'Known bot or automation (browser signals, user agent, data-center network)', susp_ua: 'Suspicious browser signals (not clearly a bot)', burst: 'Far too many events per minute from one visitor',
-    no_input: 'Image opened with no real mouse, touch or keyboard activity', dup: 'Same person, same image, inside the 30 minute window (counted in total, not in valid)', owner: 'The photographer looking at their own image',
+    no_input: 'Image opened with no real mouse, touch or keyboard activity', dup: 'Same person, same image, too soon after the last view (counted in total, not in valid)', repeat: 'A returning person: counted as a repeat view', rep_gap: 'Came back before the repeat gap was over', rep_cap: 'Too many repeat views of one image from one person', rep_block: 'Repeat views blocked for this person', repeat_off: 'Repeat views are switched off', blocked: 'On the block list', admin: 'Removed by an admin',
+    rep_flood: 'One person made far too many repeat views in a day', quick_exit: 'Most people leave this image almost at once', one_network: 'Most of this image\'s views come from one network', spike: 'Far more views than this image normally gets', rep_heavy: 'A large share of this image\'s views are repeats', metronome: 'One visitor returned at clock-like intervals', heavy_user: 'One visitor opened an unusual number of images', owner: 'The photographer looking at their own image',
     team: 'Admin or team traffic', ip_cluster: 'Many different visitors viewing one image from one network address', view_burst: 'One visitor opened dozens of images within 10 minutes', same_dur: 'Many visitors with an identical viewing time (scripted)'
   };
   function cmp(a, b, unit) {
@@ -321,7 +346,7 @@
     return '<small class="' + (d > 0 ? 'vs-up' : 'vs-down') + '">' + (d > 0 ? 'above' : 'below') + ' the site average (' + b + unit + ')</small>';
   }
   const kpiRow = (t, site) => '<div class="grid g3 stack">' +
-    kpi('Impressions', F(t.imp_valid), 'total ' + N(t.imp_total) + ' · qualified ' + N(t.imp_qual), '', 'sm') + kpi('Views', F(t.view_valid), 'total ' + N(t.view_total) + ' · qualified ' + N(t.view_qual), '', 'sm') +
+    kpi('Impressions', F(t.imp_valid), 'total ' + N(t.imp_total) + ' · qualified ' + N(t.imp_qual), '', 'sm') + kpi('Views', F(t.view_valid), 'total ' + N(t.view_total) + ' · qualified ' + N(t.view_qual) + ' · repeat ' + N(t.view_rep), '', 'sm') +
     kpi('View rate', PCT(t.ctr), 'views per 100 impressions', site ? cmp(t.ctr, site.ctr, '%') : '', 'sm') + kpi('Avg view time', SEC(t.avg_s), 'active viewing only', site ? cmp(t.avg_s, site.avg_s, 's') : '', 'sm') +
     kpi('Interactions', N(t.act_n), PCT(t.eng) + ' of views', '', 'sm') + kpi('Flagged', PCT(t.susp_pct), N(t.susp_n) + ' kept apart', '', 'sm') + '</div>';
   V.detail = v => {
@@ -344,6 +369,7 @@
       h += '<h3 class="ia-h" style="margin:18px 2px 10px">Lifetime <small class="muted" style="display:inline;margin-left:8px">since tracking started</small></h3>' + kpiRow(d.life, null);
       h += '<p class="muted" style="margin:0 2px 14px">Unique visitors in the last ' + d.uniq.days + ' days: <b>' + N(d.uniq.imp) + '</b> saw it in a list, <b>' + N(d.uniq.view) + '</b> opened it (valid events only).</p>';
       h += card('Trend', trendChart(), 'valid impressions and views per day');
+      h += repeatCard(d);
       h += '<div class="grid g2">' + card('Where it was shown', table([{ h: 'Surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), '', 'flush') +
         card('How people found it', donut(dimItems(d.dims.src, 'imp', x => nice('src', x)), 'Discovery source'), 'by impressions') + '</div>';
       h += '<div class="grid g3 stack">' + card('What people did', bl(dimItems(d.dims.act, 'act'), { l: x => esc(x.k) })) + card('How they opened it', bl(dimItems(d.dims.nav, 'view'), { l: x => esc(nice('nav', x.k)) })) + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + '</div>';
@@ -382,19 +408,35 @@
   };
 
   /* ---------- fraud ---------- */
+  function repeatCard(d) {
+    const r = d.repeat || {}, t = d.sums;
+    const top = r.top && r.top.length ? table([{ h: 'Visitor', f: x => '<a href="#visitor" data-pid="' + esc(String(x.pid)) + '"><span class="mono">' + esc(String(x.pid).slice(0, 8)) + '</span></a>' }, { h: 'Views', r: 1, f: x => N(x.n) }, { h: 'Repeats', r: 1, f: x => N(x.rep_n) }, { h: 'Last 7 days', r: 1, f: x => N(x.win_n) }, { h: 'First / last', f: x => esc(x.first.slice(0, 10)) + ' / ' + esc(x.last.slice(0, 10)) },
+      { h: '', r: 1, f: x => '<button type="button" class="btn sm" data-rmv-pid="' + esc(String(x.pid)) + '" data-rmv-e="' + d.ent + '" data-rmv-id="' + d.id + '">Remove their views</button>' }], r.top) : empty('Nobody has come back to this image yet.');
+    return card('Repeat views', '<div class="grid g3 stack">' + kpi('Repeat views in period', N(t.view_rep), t.view_valid ? PCT(t.rep_pct) + ' of valid views' : '', '', 'sm') + kpi('People who came back', N(r.back), 'of ' + N(r.people) + ' who opened it (remembered)', '', 'sm') + kpi('Most by one person', N(r.max), 'repeat views', '', 'sm') + '</div>' + top +
+      '<div class="btnrow" style="margin-top:12px"><button type="button" class="btn" data-rmv-all="1" data-rmv-e="' + d.ent + '" data-rmv-id="' + d.id + '">Remove all repeat views of this image</button></div>', 'a repeat view is a returning person after the repeat gap; it counts, but is labelled');
+  }
   function flagTable(fl, withImg) {
-    return table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(r.kind) + (withImg && r.image_id > 0 ? '<small><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a></small>' : '') }, { h: 'Severity', r: 1, f: r => ['', 'low', 'medium', 'high'][r.severity] || '' }, { h: 'Events', r: 1, f: r => N(r.ev_count) },
-      { h: 'Detail', f: r => esc(r.detail) + (r.ip_h ? ' <small>network ' + esc(String(r.ip_h).slice(0, 10)) + '</small>' : '') }, { h: 'Status', f: r => r.status === 'open' ? '<button type="button" class="btn sm" data-flag="' + r.id + '" data-st="reviewed">Reviewed</button> <button type="button" class="btn sm" data-flag="' + r.id + '" data-st="dismissed">Dismiss</button>' : badge(r.status) }], fl);
+    return table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => '<b>' + esc(r.kind) + '</b> <span class="badge">' + esc(LAYER[r.layer] || '') + '</span>' + (withImg && r.image_id > 0 ? '<small><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a></small>' : '') }, { h: 'Severity', r: 1, f: r => ['', 'low', 'medium', 'high'][r.severity] || '' }, { h: 'Events', r: 1, f: r => N(r.ev_count) },
+      { h: 'Detail', f: r => esc(r.detail) + (r.ip ? ' <small>network ' + esc(String(r.ip).slice(0, 10)) + '</small>' : '') },
+      { h: 'Action', f: r => {
+        if (r.status !== 'open') return badge(r.status) + (r.removed ? '<small>' + N(r.removed) + ' views removed</small>' : '');
+        let a = '';
+        if (r.can && r.views > 0) a += '<button type="button" class="btn sm pri" data-frm="' + r.id + '" data-n="' + r.views + '">Remove ' + N(r.views) + ' views</button> ';
+        else if (r.can) a += '<small>nothing left to remove</small> ';
+        if (r.pid) a += '<button type="button" class="btn sm" data-blk="pid" data-val="' + esc(r.pid) + '">Block person</button> ';
+        else if (r.ip) a += '<button type="button" class="btn sm" data-blk="ip" data-val="' + esc(r.ip) + '">Block address</button> ';
+        return a + '<button type="button" class="btn sm" data-flag="' + r.id + '" data-st="reviewed">Reviewed</button> <button type="button" class="btn sm" data-flag="' + r.id + '" data-st="dismissed">Dismiss</button>';
+      } }], fl);
   }
   V.fraud = (v, d) => {
     const s = d.sum || {}, tot = +s.total || 0, bm = {}, bn = ['0-19', '20-39', '40-59', '60-79', '80-100']; let bmax = 1;
     (d.bands || []).forEach(b => { bm[b.b] = +b.n; bmax = Math.max(bmax, +b.n); });
     const codes = Object.keys(d.codes || {}), pc = x => tot ? PCT(x / tot * 100) : '0%';
-    v.innerHTML = head('Fraud & quality', 'Nothing is deleted when it is flagged: suspicious events are kept apart, marked, and simply not counted as valid. Flagged events are removed after ' + d.flagged_hours + ' hours.') +
-      '<div class="grid g3 stack">' + kpi('Events received', N(tot), 'last 7 days, all kinds', '', 'sm') + kpi('Bots', N(s.bots), pc(+s.bots), '', 'sm') + kpi('Repeats', N(s.dups), 'inside the 30 min window', '', 'sm') + kpi('Low quality', N(s.low), 'score under 40', '', 'sm') + kpi('Owner views', N(s.owner), 'excluded from qualified', '', 'sm') + kpi('Team traffic', N(s.team), 'excluded from qualified', '', 'sm') + '</div>' +
-      '<div class="grid g2">' + card('Quality score (people only)', '<div class="bands">' + bn.map((l, k) => '<div class="b"><span>' + l + '</span><div><i style="width:' + ((bm[k] || 0) / bmax * 100) + '%"></i></div><b>' + N(bm[k] || 0) + '</b></div>').join('') + '</div><p class="muted" style="margin:10px 0 0">40+ = valid, 70+ = can be qualified.</p>') +
+    v.innerHTML = head('Fraud & quality', 'Suspicious events are kept apart, marked, and not counted as valid. Findings from the four layers wait here: you can remove their views, block the source, or dismiss them. Flagged raw events are deleted after ' + d.flagged_hours + ' hours.') +
+      protectCard(d.protect) + layersCard(d.layers) + '<div class="grid g3 stack">' + kpi('Events received', N(tot), 'last 7 days, all kinds', '', 'sm') + kpi('Bots', N(s.bots), pc(+s.bots), '', 'sm') + kpi('Duplicates', N(s.dups), 'too soon after the last view, not counted', '', 'sm') + kpi('Repeat views', N(s.reps), 'returning people, counted and labelled', '', 'sm') + kpi('Low quality', N(s.low), 'score under the valid minimum', '', 'sm') + kpi('Owner views', N(s.owner), 'excluded from qualified', '', 'sm') + kpi('Team traffic', N(s.team), 'excluded from qualified', '', 'sm') + '</div>' +
+      '<div class="grid g2">' + card('Quality score (people only)', '<div class="bands">' + bn.map((l, k) => '<div class="b"><span>' + l + '</span><div><i style="width:' + ((bm[k] || 0) / bmax * 100) + '%"></i></div><b>' + N(bm[k] || 0) + '</b></div>').join('') + '</div><p class="muted" style="margin:10px 0 0">Valid and qualified score limits are set on the Counting rules tab.</p>') +
       card('Why events lost points', codes.length ? table([{ h: 'Reason', f: c => '<b>' + esc(c) + '</b><small>' + esc(FLAGWHY[c] || '') + '</small>' }, { h: 'Events', r: 1, f: c => N(d.codes[c]) }], codes, 'stack') : empty('Nothing flagged in the last 7 days.')) + '</div>' +
-      card('Findings to review', d.flags && d.flags.length ? flagTable(d.flags, true) : empty('No findings. The fraud scan runs with every cron tick.'), '', 'flush') +
+      card('Findings to review', d.flags && d.flags.length ? flagTable(d.flags, true) : empty('No findings. The detection layers run with the cron job.'), 'Remove takes the views out of every count at once; the findings keep the record', 'flush') + blockCard(d.block) +
       card('Busiest networks, last 24 hours', table([{ h: 'Network (hashed)', f: r => '<span class="mono">' + esc(String(r.ip_h).slice(0, 10)) + '</span>' }, { h: 'People', r: 1, f: r => N(r.people) }, { h: 'Events', r: 1, f: r => N(r.events) }, { h: 'Views', r: 1, f: r => N(r.views) }, { h: 'Lowest score', r: 1, f: r => r.min_score }], d.ips), 'many people on one address is normal for schools, offices and mobile carriers; VPNs are not penalised', 'flush') +
       card('Flagged events kept apart', '<p class="muted" style="margin:0 0 10px">' + N(d.isolated_n) + ' stored right now. They are never added to views or impressions and are deleted ' + d.flagged_hours + ' hours after they happen.</p>' +
         table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind]) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a>' }, { h: 'Why', f: r => esc(r.flags || (+r.is_dup ? 'dup' : (+r.is_bot ? 'bot' : 'low score'))) }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Who', f: r => who(r) + '<small>' + place(r) + '</small>' }], d.isolated), '', 'flush');
@@ -412,6 +454,12 @@
   };
 
   /* ---------- visitor lookup ---------- */
+  function visitorCtl(d) {
+    if (!d.people || !d.people.length) return '';
+    return card('Controls', d.people.map(p => '<div class="ks"><h4>Visitor <span class="mono">' + esc(String(p.pid).slice(0, 12)) + '</span></h4><p class="muted" style="margin:0 0 8px">' + N(p.valid_views) + ' valid views kept · ' + N(p.repeats) + ' repeat views over ' + N(p.images) + ' images' + (p.blocked.length ? ' · <span class="badge b-bad">blocked: ' + esc(p.blocked.join(', ')) + '</span>' : '') + '</p><div class="btnrow">' +
+      '<button type="button" class="btn sm" data-rmv-pid="' + esc(p.pid) + '" data-rmv-e="0" data-rmv-id="0">Remove all their views</button><button type="button" class="btn sm" data-rmv-pid="' + esc(p.pid) + '" data-rmv-e="0" data-rmv-id="0" data-rmv-rep="1">Remove their repeat views</button>' +
+      (p.blocked.length ? p.blocked.map(k => '<button type="button" class="btn sm" data-bdel="' + esc(p.pid) + '" data-bkind="' + esc(k) + '">Unblock (' + esc(k) + ')</button>').join('') : '<button type="button" class="btn sm" data-blk="pid" data-val="' + esc(p.pid) + '">Block person</button><button type="button" class="btn sm" data-blk="rep" data-val="' + esc(p.pid) + '">Block repeat views only</button>') + '</div></div>').join(''), 'views removed here leave all counts at once');
+  }
   V.visitor = v => {
     v.innerHTML = head('Visitor lookup', 'Look up a member by username (or user id), or a guest by the visitor id shown in the lists.') + '<div class="fbar"><input type="search" id="vq" class="grow" placeholder="Username, user id or visitor id" value="' + esc(V._pid || '') + '"><button type="button" class="btn pri" id="vgo">Look up</button></div><div id="vout"></div>';
     const go = () => {
@@ -422,12 +470,28 @@
         const head1 = u ? '<div class="card"><div class="dh"><div class="meta"><h2>@' + esc(u.username) + '</h2><div class="muted">' + esc(u.name || '') + (u.country ? ' \u00b7 ' + FLAG(u.country) + ' ' + esc(u.country) : '') + ' \u00b7 member since ' + esc(u.joined) + ' \u00b7 user #' + u.id + '</div></div></div></div>' : '';
         const devs = (d.devices || []).map(r => '<div class="ks"><h4>' + (r.user_id ? 'Device' : 'Guest ' + esc(String(r.pid).slice(0, 8))) + ' ' + FLAG(r.country) + '</h4><dl class="kv">' + keys.filter(k => r[k[0]] != null && r[k[0]] !== '').map(k => '<dt>' + k[1] + '</dt><dd>' + esc(r[k[0]]) + '</dd>').join('') + '</dl></div>').join('');
         const top = d.top && d.top.length ? card('Images they looked at most', table([{ h: 'Image', f: r => '<div class="il">' + ith(r) + '<div class="tx"><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></div></div>' }, { h: 'Opened', r: 1, f: r => N(r.views) }, { h: 'Seen in lists', r: 1, f: r => N(r.imps) }, { h: 'Interactions', r: 1, f: r => N(r.acts) }], d.top), 'stored events only', 'flush') : '';
-        $('#vout').innerHTML = head1 + (devs ? '<div class="kvs">' + devs + '</div>' : (u ? empty('No tracked devices for this member yet.') : empty('No visitor found.'))) + top +
+        $('#vout').innerHTML = head1 + visitorCtl(d) + (devs ? '<div class="kvs">' + devs + '</div>' : (u ? empty('No tracked devices for this member yet.') : empty('No visitor found.'))) + top +
           (d.events && d.events.length ? card('Recent activity', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a>' }, { h: 'Where', f: r => place(r) + '<small>' + esc([r.surface, r.nav].filter(Boolean).join(' / ')) + '</small>' }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Flags', f: r => esc(r.flags) }], d.events), '', 'flush') : '');
       }).catch(e => { $('#vout').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
     };
     $('#vgo').onclick = go; $('#vq').onkeydown = e => { if (e.key === 'Enter') go(); };
     if (V._pid) go();
+  };
+
+  /* ---------- counting rules (settings form) ---------- */
+  V.rules = (v, d) => {
+    const G = [['count', 'What counts', 'These decide which events become valid and qualified numbers.'], ['repeat', 'Repeat views', 'A returning person is counted again, labelled as a repeat view, and watched for abuse.'], ['protect', 'Protection', 'How strict the detection layers are and what they may do on their own.'], ['store', 'Storage', 'How long raw events are kept. Totals are permanent.']];
+    const field = f => '<label class="rf"><span class="rl"><b>' + esc(f.label) + '</b><small>' + esc(f.help) + '</small></span>' + (f.bool ?
+      '<span class="sw2"><input type="checkbox" data-cfg="' + f.name + '"' + (f.value ? ' checked' : '') + '><i></i></span>' :
+      '<span class="rn"><input type="number" data-cfg="' + f.name + '" value="' + f.value + '" min="' + f.min + '" max="' + f.max + '" step="1"><small>default ' + f.def + ' · ' + f.min + '-' + f.max + '</small></span>') + '</label>';
+    v.innerHTML = head('Counting rules', 'Change how the system counts and protects. A change applies to events that arrive from now on; numbers already counted are never rewritten (use Remove views for that).', '<button type="button" class="btn" id="cfgReset">Back to defaults</button><button type="button" class="btn pri" id="cfgSave">Save changes</button>') +
+      G.map(g => card(g[1], '<p class="muted" style="margin:0 0 6px">' + esc(g[2]) + '</p><div class="rfs">' + d.set.filter(f => f.group === g[0]).map(field).join('') + '</div>')).join('') +
+      '<p class="muted" style="margin:0 2px">Tip: for "once per 24 hours per person per image" set the gap between repeat views to 1440. Automatic removal is off at first so you can watch what the layers find before trusting them.</p>';
+    $('#cfgSave').onclick = () => {
+      const o = {}; $$('[data-cfg]', v).forEach(i => { o[i.dataset.cfg] = i.type === 'checkbox' ? (i.checked ? 1 : 0) : i.value; });
+      post({ do: 'cfg_save', cfg: JSON.stringify(o) }).then(() => { toast('Saved. New events use these rules.'); load('rules'); }).catch(x => toast(x.message, true));
+    };
+    $('#cfgReset').onclick = () => { if (confirm('Reset every rule to its default?')) post({ do: 'cfg_reset' }).then(() => { toast('Defaults restored.'); load('rules'); }).catch(x => toast(x.message, true)); };
   };
 
   /* ---------- health & cron ---------- */
@@ -436,10 +500,10 @@
     const copy = (id, t) => '<div class="copy"><input id="' + id + '" readonly value="' + esc(t) + '"><button class="btn sm" type="button" data-copy="' + esc(t) + '">Copy</button></div>';
     v.innerHTML = head('Health & cron', 'Is everything working, and how the background counting is triggered.') +
       '<div class="grid g2">' + card('Health checks', '<div id="hc">' + empty('Checking...') + '</div>') +
-      card('Background jobs', '<table class="t"><tbody>' + st('last_scan', 'Fraud scan') + st('last_rollup', 'Rollup (counts)') + st('last_purge', 'Purge') + '<tr><td>Events waiting to be counted</td><td>' + N(d.waiting) + '</td></tr><tr><td>Raw events stored</td><td>' + N(d.total) + (d.oldest ? ' <small>oldest ' + esc(d.oldest) + '</small>' : '') + '</td></tr><tr><td>Last collector error</td><td>' + (d.last_err ? '<span class="warn">' + esc(d.last_err) + '</span> <button type="button" class="btn sm" id="clrErr">Clear</button>' : 'none') + '</td></tr></tbody></table>' +
-        '<div class="btnrow" style="margin-top:12px"><button class="btn pri" type="button" data-run="all">Run everything now</button><button class="btn" type="button" data-run="rollup">Rollup</button><button class="btn" type="button" data-run="scan">Fraud scan</button><button class="btn" type="button" data-run="purge">Purge</button></div><pre class="mono" id="runOut" style="margin:10px 0 0;white-space:pre-wrap"></pre>') + '</div>' +
+      card('Background jobs', '<table class="t"><tbody>' + st('last_scan', 'Quick scan (layer 2)') + st('last_patterns', 'Hourly patterns (layer 3)') + st('last_deep', 'Daily deep scan (layer 4)') + st('last_rollup', 'Rollup (counts)') + st('last_purge', 'Purge') + '<tr><td>Events waiting to be counted</td><td>' + N(d.waiting) + '</td></tr><tr><td>Raw events stored</td><td>' + N(d.total) + (d.oldest ? ' <small>oldest ' + esc(d.oldest) + '</small>' : '') + '</td></tr><tr><td>Last collector error</td><td>' + (d.last_err ? '<span class="warn">' + esc(d.last_err) + '</span> <button type="button" class="btn sm" id="clrErr">Clear</button>' : 'none') + '</td></tr></tbody></table>' +
+        '<div class="btnrow" style="margin-top:12px"><button class="btn pri" type="button" data-run="all">Run everything now</button><button class="btn" type="button" data-run="rollup">Rollup</button><button class="btn" type="button" data-run="scan">Quick scan</button><button class="btn" type="button" data-run="patterns">Patterns</button><button class="btn" type="button" data-run="deep">Deep scan</button><button class="btn" type="button" data-run="purge">Purge</button></div><pre class="mono" id="runOut" style="margin:10px 0 0;white-space:pre-wrap"></pre>') + '</div>' +
       '<div class="grid g2">' + card('Pages sending data (24 hours)', '<div id="surfs">' + empty('Checking...') + '</div>', 'if a page is missing here, it is not using the tracker') +
-      card('Counting rules', '<table class="t"><tbody><tr><td>Repeat window</td><td>' + d.cfg.dedup_min + ' minutes</td></tr><tr><td>Counted into totals after</td><td>' + d.cfg.settle_min + ' minutes</td></tr><tr><td>Counted raw events kept</td><td>' + d.cfg.retention_days + ' days</td></tr><tr><td>Flagged events kept</td><td>' + d.cfg.flagged_hours + ' hours, never counted</td></tr><tr><td>Valid needs score</td><td>' + d.cfg.valid_min + '+</td></tr><tr><td>Qualified needs score</td><td>' + d.cfg.qual_min + '+ and, for views, ' + d.cfg.qual_dur_s + ' s active time</td></tr></tbody></table>') + '</div>' +
+      card('Counting rules', '<p class="muted" style="margin:0 0 10px">What counts, how repeat views work, how strict the protection is: all of it can be changed on the <a href="#rules">Counting rules</a> tab. Currently: valid needs score ' + esc(String((d.set.find(x => x.name === 'valid_min') || {}).value)) + '+, repeat views ' + ((d.set.find(x => x.name === 'rep_on') || {}).value ? 'count' : 'are off') + ', automatic removal ' + ((d.set.find(x => x.name === 'auto_remove') || {}).value ? 'ON' : 'off') + '.</p><table class="t"><tbody><tr><td>Counted into totals after</td><td>' + d.cfg.settle_min + ' minutes</td></tr></tbody></table>') + layersCard(d.layers) + '</div>' +
       card('Cron: three ways, use any or all', '<h5 style="margin:0 0 6px">1. Direct (hosting cron, command)</h5>' + copy('c1', d.cli) + '<h5 style="margin:14px 0 6px">2. API key (hosting cron URL job / pinger)</h5>' + copy('c2', d.urls.key) + '<small style="margin-top:6px">' + (d.key_in_secrets ? 'The key comes from IMG_TRACK_CRON_KEY in private_config/secrets.php.' : 'The key is stored in the database. Add IMG_TRACK_CRON_KEY to private_config/secrets.php to fix it.') + '</small>' + '<h5 style="margin:14px 0 6px">3. Browser / lazy (no key)</h5>' + copy('c3', d.urls.lazy) + '<small style="margin-top:6px">Also runs by itself on about 1 in 30 batches that visitors send. It only does work that is due.</small><p class="muted" style="margin:12px 0 0">Suggested: one cron job every minute or every 5 minutes (way 1 or 2). Keep way 3 as a safety net.</p>') +
       card('Location providers (country and city)', '<div id="geoBox">' + empty('Checking...') + '</div>', 'tried in order; a failing one is skipped and retried later') +
       card('Tables', table([{ h: 'Table', f: r => '<span class="mono">' + esc(r.n) + '</span>' }, { h: 'Rows (approx.)', r: 1, f: r => N(r.r) }], d.tables), '', 'flush');
@@ -466,7 +530,7 @@
     $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.s === cur));
     const s = SECS.find(x => x[0] === cur); $('#pageTitle').textContent = s ? s[1] : 'Image analytics'; document.title = (s ? s[1] + ' | ' : '') + 'Image analytics | PhotoZone Graphy Admin';
   }
-  const NEEDS = { overview: 'overview', owners: 'owners', people: 'people', audience: 'audience', fraud: 'fraud', settings: 'settings' };
+  const NEEDS = { overview: 'overview', owners: 'owners', people: 'people', audience: 'audience', fraud: 'fraud', rules: 'settings', settings: 'settings' };
   function load(sec) {
     clearTimers(); cur = sec; markNav(); hideTip();
     if (sigCtl) sigCtl.abort(); sigCtl = new AbortController();
@@ -516,6 +580,19 @@
     const run = e.target.closest('[data-run]');
     if (run) { run.disabled = true; post({ do: 'run', job: run.dataset.run }).then(j => { const o = $('#runOut'); if (o) o.textContent = JSON.stringify(j.ran, null, 2); toast('Done.'); }).catch(x => toast(x.message, true)).finally(() => { run.disabled = false; setTimeout(() => load(cur), 600); }); return; }
     const fl = e.target.closest('[data-flag]'); if (fl) { fl.disabled = true; post({ do: 'flag', id: fl.dataset.flag, status: fl.dataset.st }).then(() => { toast('Updated.'); load(cur); }).catch(x => toast(x.message, true)); return; }
+    const fr = e.target.closest('[data-frm]');
+    if (fr) { if (!confirmRemove(fr.dataset.n, 'this finding is about')) return; fr.disabled = true; post({ do: 'find_remove', id: fr.dataset.frm }).then(j => { toast(N(j.removed) + ' views removed.'); load(cur); }).catch(x => { toast(x.message, true); fr.disabled = false; }); return; }
+    const bk = e.target.closest('[data-blk]');
+    if (bk) { if (!confirm('Block this ' + (bk.dataset.blk === 'rep' ? 'person\'s repeat views' : (bk.dataset.blk === 'pid' ? 'person' : 'address')) + '? Their events stop counting. They can still browse normally.')) return; post({ do: 'block_add', kind: bk.dataset.blk, val: bk.dataset.val, reason: 'blocked by admin', days: 0 }).then(() => { toast('Blocked.'); load(cur); }).catch(x => toast(x.message, true)); return; }
+    const bd = e.target.closest('[data-bdel]');
+    if (bd) { post({ do: 'block_del', kind: bd.dataset.bkind, val: bd.dataset.bdel }).then(() => { toast('Unblocked.'); load(cur); }).catch(x => toast(x.message, true)); return; }
+    if (e.target.id === 'badd') { post({ do: 'block_add', kind: $('#bkind').value, val: $('#bval').value.trim(), reason: $('#brsn').value.trim() || 'added by admin', days: $('#bdays').value }).then(() => { toast('Blocked.'); load(cur); }).catch(x => toast(x.message, true)); return; }
+    const rm = e.target.closest('[data-rmv-pid],[data-rmv-all]');
+    if (rm) {
+      const o = { do: 'remove_views', ent: rm.dataset.rmvE || 0, image_id: rm.dataset.rmvId || 0 };
+      if (rm.dataset.rmvPid) o.pid = rm.dataset.rmvPid; if (rm.dataset.rmvAll || rm.dataset.rmvRep) o.rep = 1;
+      post(o).then(j => { if (!j.would) { toast('Nothing to remove.'); return; } if (!confirmRemove(j.would, rm.dataset.rmvAll ? 'of repeat visits to this image' : (rm.dataset.rmvRep ? 'that are repeat views by this visitor' : 'by this visitor'))) return; return post(Object.assign({ go: 1 }, o)).then(k => { toast(N(k.removed) + ' views removed.'); load(cur); }); }).catch(x => toast(x.message, true)); return;
+    }
     if (e.target.id === 'clrErr') post({ do: 'clear_err' }).then(() => { toast('Cleared.'); load(cur); }).catch(x => toast(x.message, true));
   });
 
