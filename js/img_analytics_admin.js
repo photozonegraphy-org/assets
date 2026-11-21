@@ -72,6 +72,7 @@
   const api = (a, x, sig) => fetch(location.pathname + '?a=' + a + '&' + qs(x), { credentials: 'same-origin', cache: 'no-store', signal: sig }).then(async r => {
     let j = null; try { j = await r.json(); } catch (e) { /* not json */ }
     if (!r.ok || !j || j.error) throw new Error((j && j.error) || 'Request failed (' + r.status + ')');
+    if (j._r) RULES = j._r;
     return j;
   });
   const post = o => fetch(location.pathname, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(Object.assign({ csrf: CFG.csrf }, o)) }).then(r => r.json()).then(j => { if (j.error) throw new Error(j.error); return j; });
@@ -122,6 +123,12 @@
   const place = r => { const c = r.city ? esc(r.city) + (r.country ? ', ' + esc(r.country) : '') : esc(r.country || ''); return (r.country ? FLAG(r.country) + ' ' : '') + (c || 'unknown place'); };
   /* who: the signed-in username when there is one, otherwise a guest with a short id */
   const who = r => r.username ? '<a href="#visitor" data-pid="' + esc(r.username) + '" class="wh"><span class="wn">@' + esc(r.username) + '</span></a>' + (r.uname ? ' <span class="muted">' + esc(r.uname) + '</span>' : '') : '<a href="#visitor" data-pid="' + esc(r.pid) + '" class="muted">Guest ' + esc(r.pid) + '</a>';
+  let RULES = { bot_count: 0, valid_min: 40, qual_min: 70 };
+  /* page / lane names: surface "about", src "about_mq_pro" -> "About page, marquee (pro and verified)" */
+  const SURF = { home: 'Home page', gallery: 'Gallery', curated: 'Curated gallery', about: 'About page', team: 'Team page', contests: 'Contests page', profile: 'Profile page', juror: 'Juror page', search: 'Search', image: 'Image page', lightbox: 'Image viewer' };
+  const LANE = { pro: 'pro and verified', gal: 'gallery', cur: 'curated', mix: 'mixed' };
+  const surf = v => { v = String(v || ''); if (!v) return 'unknown'; if (SURF[v]) return SURF[v]; let m = /^contests_(.+)$/.exec(v); if (m) return 'Contests page, ' + m[1].replace(/_/g, ' '); return v.replace(/_/g, ' '); };
+  const lane = v => { const m = /^(\w+?)_mq_(\w+)$/.exec(String(v || '')); return m ? (SURF[m[1]] || m[1]) + ' marquee (' + (LANE[m[2]] || m[2]) + ')' : null; };
   const NICE = { src: { personalized: 'For you', following: 'Following', popular: 'Popular', recommended: 'Recommended', latest: 'Latest', search: 'Search', direct: 'Direct link', profile: 'Profile' } };
   const nice = (dim, v) => (NICE[dim] && NICE[dim][v]) || (v === '' || v == null ? 'unknown' : v);
   const lowerRound = v => Math.floor(v);
@@ -240,7 +247,7 @@
       card('Top images', table([{ h: 'Image', f: r => imgCell(r) }, { h: 'Impr.', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }, { h: 'Rate', r: 1, f: r => PCT(r.ctr) }], d.top), '<a href="#images">All images</a>', 'flush') +
       card('Top photographers', table([{ h: 'Photographer', f: r => '<div class="il"><div class="tx"><a href="#images" data-owner="' + r.uid + '" data-oname="' + esc(r.name || r.username) + '">' + esc(r.name || r.username || ('User #' + r.uid)) + '</a><small>@' + esc(r.username) + ' · ' + r.imgs + ' image' + (r.imgs === 1 ? '' : 's') + '</small></div></div>' }, { h: 'Impr.', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) }, { h: 'Rate', r: 1, f: r => PCT(r.ctr) }], d.owners), '<a href="#owners">All photographers</a>', 'flush') + '</div>';
     h += '<div class="grid g2">' +
-      card('Where images were shown', table([{ h: 'Page / surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), 'thumbnail vs main image', 'flush') +
+      card('Where images were shown', table([{ h: 'Page / surface', f: r => esc(surf(r.surface)) }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), 'thumbnail vs main image', 'flush') +
       card('How people found the images', donut(dimItems(d.dims.src, 'imp', v => nice('src', v)), 'Discovery source'), 'by impressions') + '</div>';
     h += '<div class="grid g3 stack">' + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8), { l: x => esc(COUNTRY(x.k)) })) + card('Cities', bl(dimBoth(d.dims.city).filter(x => x.k !== 'unknown').slice(0, 8), { l: x => CITY(x.k) })) + '</div>';
     v.innerHTML = h; mountTrend(v, d.trend);
@@ -271,7 +278,7 @@
   /* ---------- live feed ---------- */
   function statusBadges(r) {
     const b = [];
-    if (+r.is_bot) b.push(badge('Bot', 'b-bad')); else if (+r.is_dup) b.push(badge('Duplicate', 'b-warn')); else if (+r.score < 40) b.push(badge('Low quality ' + r.score, 'b-warn'));
+    if (+r.is_bot) b.push(RULES.bot_count && +r.score >= RULES.valid_min && !+r.is_dup ? badge('Bot \u00b7 counted', 'b-warn') : badge('Bot', 'b-bad')); else if (+r.is_dup) b.push(badge('Duplicate', 'b-warn')); else if (+r.score < 40) b.push(badge('Low quality ' + r.score, 'b-warn'));
     else if (+r.rolled === 0) b.push(badge('Waiting', 'b-info')); else b.push(badge('Counted', 'b-good'));
     if (+r.is_rep && !+r.is_dup && !+r.is_bot) b.push(badge('Repeat view', 'b-info'));
     if (+r.is_int) b.push(badge('Team')); if (+r.is_owner) b.push(badge('Owner'));
@@ -279,7 +286,7 @@
   }
   function feedRow(r, isNew) {
     const what = KIND[r.kind] + (r.act ? ': ' + r.act : '') + (+r.kind === 2 && r.dur_ms ? ' \u00b7 ' + SEC(r.dur_ms / 1000) : '');
-    const ctx = [r.variant, r.surface, r.src, r.nav].filter(Boolean).join(' / ');
+    const ctx = [r.variant, surf(r.surface), lane(r.src) || r.src, r.nav].filter(Boolean).join(' / ');
     return '<div class="fe ' + (isNew ? 'new' : '') + '"><span class="tm">' + esc(r.time.slice(11, 19)) + '</span><span class="ki" title="' + esc(KIND[r.kind]) + '">' + KICON[r.kind] + '</span><div class="mt"><b>' + who(r) + ' \u00b7 ' + esc(what) + ' \u00b7 <a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></b><small>' + place(r) + ' \u00b7 ' + esc([r.dev_type, r.browser, r.os].filter(Boolean).join(' ')) + ' \u00b7 ' + esc(ctx) + '</small></div><div class="st">' + statusBadges(r) + '</div></div>';
   }
   V.live = v => {
@@ -335,7 +342,7 @@
 
   /* ---------- image detail ---------- */
   const FLAGWHY = {
-    bot: 'Known bot or automation (browser signals, user agent, data-center network)', susp_ua: 'Suspicious browser signals (not clearly a bot)', burst: 'Far too many events per minute from one visitor',
+    bot: 'Looks automated (browser signals, user agent, data-center network). Counted as valid only while "count bots" is on, never as qualified', likes_over_views: 'More likes than counted views', bot_heavy: 'Most of this image\'s traffic comes from bots', susp_ua: 'Suspicious browser signals (not clearly a bot)', burst: 'Far too many events per minute from one visitor',
     no_input: 'Image opened with no real mouse, touch or keyboard activity', dup: 'Same person, same image, too soon after the last view (counted in total, not in valid)', repeat: 'A returning person: counted as a repeat view', rep_gap: 'Came back before the repeat gap was over', rep_cap: 'Too many repeat views of one image from one person', rep_block: 'Repeat views blocked for this person', repeat_off: 'Repeat views are switched off', blocked: 'On the block list', admin: 'Removed by an admin',
     rep_flood: 'One person made far too many repeat views in a day', quick_exit: 'Most people leave this image almost at once', one_network: 'Most of this image\'s views come from one network', spike: 'Far more views than this image normally gets', rep_heavy: 'A large share of this image\'s views are repeats', metronome: 'One visitor returned at clock-like intervals', heavy_user: 'One visitor opened an unusual number of images', owner: 'The photographer looking at their own image',
     team: 'Admin or team traffic', ip_cluster: 'Many different visitors viewing one image from one network address', view_burst: 'One visitor opened dozens of images within 10 minutes', same_dur: 'Many visitors with an identical viewing time (scripted)'
@@ -370,7 +377,7 @@
       h += '<p class="muted" style="margin:0 2px 14px">Unique visitors in the last ' + d.uniq.days + ' days: <b>' + N(d.uniq.imp) + '</b> saw it in a list, <b>' + N(d.uniq.view) + '</b> opened it (valid events only).</p>';
       h += card('Trend', trendChart(), 'valid impressions and views per day');
       h += repeatCard(d);
-      h += '<div class="grid g2">' + card('Where it was shown', table([{ h: 'Surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), '', 'flush') +
+      h += '<div class="grid g2">' + card('Where it was shown', table([{ h: 'Surface', f: r => esc(surf(r.surface)) }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp_valid) }, { h: 'Views', r: 1, f: r => N(r.view_valid) }, { h: 'Avg time', r: 1, f: r => r.dur_n > 0 ? SEC(r.dur_ms / r.dur_n / 1000) : '-' }], d.surfaces), '', 'flush') +
         card('How people found it', donut(dimItems(d.dims.src, 'imp', x => nice('src', x)), 'Discovery source'), 'by impressions') + '</div>';
       h += '<div class="grid g3 stack">' + card('What people did', bl(dimItems(d.dims.act, 'act'), { l: x => esc(x.k) })) + card('How they opened it', bl(dimItems(d.dims.nav, 'view'), { l: x => esc(nice('nav', x.k)) })) + card('Devices', donut(dimBoth(d.dims.dev), 'Devices')) + '</div>';
       h += '<div class="grid g3 stack">' + card('Countries', bl(dimBoth(d.dims.country).slice(0, 8), { l: x => esc(COUNTRY(x.k)) })) + card('Cities', bl(dimBoth(d.dims.city).filter(x => x.k !== 'unknown').slice(0, 8), { l: x => CITY(x.k) })) + card('Browsers', bl(dimBoth(d.dims.browser).slice(0, 8))) + '</div>';
@@ -380,7 +387,7 @@
       const near = (l, t) => l.length ? bl(l.map(x => ({ k: x.title || ('#' + x.id), c: x.n, id: x.id })), { l: x => '<a href="' + hrefD(d.ent, x.id) + '">' + esc(x.k) + '</a>' }) : empty('No data yet');
       h += '<div class="grid g2">' + card('Came from (previous image)', near(d.came_from)) + card('Went on to (next image)', near(d.went_to)) + '</div>';
       if (d.flags && d.flags.length) h += card('Fraud findings for this image', flagTable(d.flags, false), '', 'flush');
-      h += card('Latest events', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => esc(r.variant) }, { h: 'Where', f: r => esc([r.surface, r.src, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Who', f: r => who(r) + '<small>' + place(r) + '</small>' }, { h: 'Status', f: r => statusBadges({ is_bot: r.is_bot, is_dup: r.is_dup, score: r.score, rolled: 1, is_int: r.is_int, is_owner: r.is_owner }) }], d.events), 'last 40, flagged ones stay visible here for review', 'flush');
+      h += card('Latest events', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => esc(r.variant) }, { h: 'Where', f: r => esc([surf(r.surface), lane(r.src) || r.src, r.nav].filter(Boolean).join(' / ')) }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Who', f: r => who(r) + '<small>' + place(r) + '</small>' }, { h: 'Status', f: r => statusBadges({ is_bot: r.is_bot, is_dup: r.is_dup, score: r.score, rolled: 1, is_int: r.is_int, is_owner: r.is_owner }) }], d.events), 'last 40, flagged ones stay visible here for review', 'flush');
       v.innerHTML = h; mountTrend(v, d.trend);
     }).catch(e => { v.innerHTML = head('Image detail') + '<div class="card err">' + esc(e.message) + '</div>'; });
   };
@@ -471,7 +478,7 @@
         const devs = (d.devices || []).map(r => '<div class="ks"><h4>' + (r.user_id ? 'Device' : 'Guest ' + esc(String(r.pid).slice(0, 8))) + ' ' + FLAG(r.country) + '</h4><dl class="kv">' + keys.filter(k => r[k[0]] != null && r[k[0]] !== '').map(k => '<dt>' + k[1] + '</dt><dd>' + esc(r[k[0]]) + '</dd>').join('') + '</dl></div>').join('');
         const top = d.top && d.top.length ? card('Images they looked at most', table([{ h: 'Image', f: r => '<div class="il">' + ith(r) + '<div class="tx"><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a></div></div>' }, { h: 'Opened', r: 1, f: r => N(r.views) }, { h: 'Seen in lists', r: 1, f: r => N(r.imps) }, { h: 'Interactions', r: 1, f: r => N(r.acts) }], d.top), 'stored events only', 'flush') : '';
         $('#vout').innerHTML = head1 + visitorCtl(d) + (devs ? '<div class="kvs">' + devs + '</div>' : (u ? empty('No tracked devices for this member yet.') : empty('No visitor found.'))) + top +
-          (d.events && d.events.length ? card('Recent activity', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a>' }, { h: 'Where', f: r => place(r) + '<small>' + esc([r.surface, r.nav].filter(Boolean).join(' / ')) + '</small>' }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Flags', f: r => esc(r.flags) }], d.events), '', 'flush') : '');
+          (d.events && d.events.length ? card('Recent activity', table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => esc(KIND[r.kind] + (r.act ? ' (' + r.act + ')' : '')) }, { h: 'Image', f: r => '<a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || ('#' + r.image_id)) + '</a>' }, { h: 'Where', f: r => place(r) + '<small>' + esc([surf(r.surface), r.nav].filter(Boolean).join(' / ')) + '</small>' }, { h: 'Time', r: 1, f: r => +r.kind === 2 ? SEC(r.dur_ms / 1000) : '-' }, { h: 'Score', r: 1, f: r => r.score }, { h: 'Flags', f: r => esc(r.flags) }], d.events), '', 'flush') : '');
       }).catch(e => { $('#vout').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
     };
     $('#vgo').onclick = go; $('#vq').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -480,18 +487,35 @@
 
   /* ---------- counting rules (settings form) ---------- */
   V.rules = (v, d) => {
-    const G = [['count', 'What counts', 'These decide which events become valid and qualified numbers.'], ['repeat', 'Repeat views', 'A returning person is counted again, labelled as a repeat view, and watched for abuse.'], ['protect', 'Protection', 'How strict the detection layers are and what they may do on their own.'], ['store', 'Storage', 'How long raw events are kept. Totals are permanent.']];
+    const G = [['count', 'What counts', 'These decide which events become valid and qualified numbers. Valid is the number people see; qualified is the cleaner tier behind the quality figures.'],
+      ['score', 'How the quality score is built', 'Every impression or view starts at 100 points and loses points for warning signs. If it still has at least the "valid score" it counts. Set a penalty to 0 to ignore that warning sign.'],
+      ['repeat', 'Repeat views', 'A returning person is counted again, labelled as a repeat view, and watched for abuse.'],
+      ['protect', 'Protection', 'How strict the detection layers are and what they may do on their own.'],
+      ['store', 'Storage', 'How long raw events are kept. Totals are permanent.']];
     const field = f => '<label class="rf"><span class="rl"><b>' + esc(f.label) + '</b><small>' + esc(f.help) + '</small></span>' + (f.bool ?
       '<span class="sw2"><input type="checkbox" data-cfg="' + f.name + '"' + (f.value ? ' checked' : '') + '><i></i></span>' :
       '<span class="rn"><input type="number" data-cfg="' + f.name + '" value="' + f.value + '" min="' + f.min + '" max="' + f.max + '" step="1"><small>default ' + f.def + ' · ' + f.min + '-' + f.max + '</small></span>') + '</label>';
+    const val = n => { const f = d.set.find(x => x.name === n); return f ? +f.value : 0; };
+    const presets = (d.presets || []).map(p => '<button type="button" class="preset" data-preset="' + esc(p.key) + '"><b>' + esc(p.label) + '</b><small>' + esc(p.text) + '</small></button>').join('');
+    const how = '<ol class="how"><li><b>Start at 100.</b> Every impression or view begins with a full score.</li>' +
+      '<li><b>Lose points</b> for warning signs: odd browser (-' + val('susp_ua_pen') + '), too many events too fast (-' + val('burst_pen') + '), a view with no real input (-' + val('input_pen') + '). A duplicate inside the ' + val('dedup_min') + ' minute window is not counted at all.</li>' +
+      '<li><b>Valid</b> = score of ' + val('valid_min') + ' or more' + (val('bot_count') ? ' (bots included while "count bots" is on, always labelled)' : ' and not a bot') + '. This is the public number.</li>' +
+      '<li><b>Qualified</b> = valid, a human, score of ' + val('qual_min') + ' or more, and for views at least ' + (val('qual_dur_ms') / 1000) + ' s of real viewing.</li></ol>';
     v.innerHTML = head('Counting rules', 'Change how the system counts and protects. A change applies to events that arrive from now on; numbers already counted are never rewritten (use Remove views for that).', '<button type="button" class="btn" id="cfgReset">Back to defaults</button><button type="button" class="btn pri" id="cfgSave">Save changes</button>') +
+      card('Quick setups', '<p class="muted" style="margin:0 0 10px">Pick one to fill the form below, check it, then press Save. Start loose to show more activity while the site is young, tighten later.</p><div class="presets">' + presets + '</div>') +
+      card('How a view is judged', how) +
       G.map(g => card(g[1], '<p class="muted" style="margin:0 0 6px">' + esc(g[2]) + '</p><div class="rfs">' + d.set.filter(f => f.group === g[0]).map(field).join('') + '</div>')).join('') +
       '<p class="muted" style="margin:0 2px">Tip: for "once per 24 hours per person per image" set the gap between repeat views to 1440. Automatic removal is off at first so you can watch what the layers find before trusting them.</p>';
+    $$('[data-preset]', v).forEach(b => b.onclick = () => {
+      const p = (d.presets || []).find(x => x.key === b.dataset.preset); if (!p) return;
+      Object.keys(p.v).forEach(k => { const i = v.querySelector('[data-cfg="' + k + '"]'); if (i) { if (i.type === 'checkbox') i.checked = !!+p.v[k]; else i.value = p.v[k]; } });
+      $$('.preset', v).forEach(x => x.classList.toggle('on', x === b)); toast('"' + p.label + '" filled in. Press Save to apply it.');
+    });
     $('#cfgSave').onclick = () => {
       const o = {}; $$('[data-cfg]', v).forEach(i => { o[i.dataset.cfg] = i.type === 'checkbox' ? (i.checked ? 1 : 0) : i.value; });
       post({ do: 'cfg_save', cfg: JSON.stringify(o) }).then(() => { toast('Saved. New events use these rules.'); load('rules'); }).catch(x => toast(x.message, true));
     };
-    $('#cfgReset').onclick = () => { if (confirm('Reset every rule to its default?')) post({ do: 'cfg_reset' }).then(() => { toast('Defaults restored.'); load('rules'); }).catch(x => toast(x.message, true)); };
+    $('#cfgReset').onclick = () => { if (confirm('Reset every rule to its default (the loose Starter setup)?')) post({ do: 'cfg_reset' }).then(() => { toast('Defaults restored.'); load('rules'); }).catch(x => toast(x.message, true)); };
   };
 
   /* ---------- health & cron ---------- */
@@ -520,7 +544,7 @@
     drawGeo();
     api('health').then(h => {
       $('#hc').innerHTML = h.checks.map(c => '<div class="hc"><i class="hd ' + c.status + '"></i><div><b>' + esc(c.label) + '</b><span>' + esc(c.detail) + '</span></div></div>').join('');
-      $('#surfs').innerHTML = h.surfaces.length ? table([{ h: 'Surface', f: r => esc(r.surface || 'unknown') }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp) }, { h: 'Views', r: 1, f: r => N(r.view) }, { h: 'Actions', r: 1, f: r => N(r.act) }, { h: 'Last', r: 1, f: r => AGO(r.ago) }], h.surfaces, 'sm stack') : empty('No events in the last 24 hours.');
+      $('#surfs').innerHTML = h.surfaces.length ? table([{ h: 'Surface', f: r => esc(surf(r.surface)) }, { h: 'Image', f: r => badge(r.variant) }, { h: 'Impr.', r: 1, f: r => N(r.imp) }, { h: 'Views', r: 1, f: r => N(r.view) }, { h: 'Actions', r: 1, f: r => N(r.act) }, { h: 'Last', r: 1, f: r => AGO(r.ago) }], h.surfaces, 'sm stack') : empty('No events in the last 24 hours.');
     }).catch(() => { });
   };
 
