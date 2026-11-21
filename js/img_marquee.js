@@ -9,9 +9,12 @@
     if (!track) return;
     function setSpeed() {
       var half = track.scrollWidth / 2;
-      if (half > 0) track.style.setProperty('--dur', Math.max(30, half / SPEED).toFixed(1) + 's');
+      if (half > 0) { var keep = parseFloat(track.style.getPropertyValue('--dur')) || 0, nd = Math.max(30, half / SPEED); track.style.setProperty('--dur', nd.toFixed(1) + 's'); if (keep > 0 && track.style.animationDelay) track.style.animationDelay = '-' + (parseFloat(track.style.animationDelay.replace('-', '')) * nd / keep).toFixed(1) + 's'; }
     }
     setSpeed();
+    /* every visitor starts at a different place in the row, so the first photographs seen are not always the same ones */
+    var d0 = parseFloat(track.style.getPropertyValue('--dur')) || 60;
+    track.style.animationDelay = '-' + (Math.random() * d0).toFixed(1) + 's';
     window.addEventListener('load', setSpeed);              /* images change widths once they have loaded */
     var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(setSpeed, 400); });
     if ('IntersectionObserver' in window) {
