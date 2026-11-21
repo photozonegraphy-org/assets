@@ -1,20 +1,37 @@
-/* img_marquee.css - endless row(s) of community photographs (About, Team). Pairs with img_marquee.js and includes/img_marquee.php */
-.imq { display: flex; flex-direction: column; gap: clamp(10px, 1.6vw, 20px); padding: 8px 0 6px }
-.imq-row { overflow: hidden; padding: 10px 0 14px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) }
+/* img_marquee.css - endless rows of community photographs with photographer details (About, Team). Pairs with img_marquee.js and includes/img_marquee.php */
+.imq { display: flex; flex-direction: column; gap: clamp(6px, 1vw, 14px); padding: 6px 0 4px }
+.imq-row { overflow: hidden; padding: 12px 0 22px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent) }
 .pzh ul.imq-track { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-start; width: max-content; animation: imq var(--dur, 80s) linear infinite; will-change: transform; backface-visibility: hidden }
 .imq-row[data-dir="rev"] .imq-track { animation-direction: reverse }
 @keyframes imq { to { transform: translate3d(-50%, 0, 0) } }
 .imq-row:hover .imq-track, .imq-row.is-held .imq-track, .imq-row.is-off .imq-track, .imq-row:has(a:focus-visible) .imq-track { animation-play-state: paused }
-.imq-i { --h: clamp(150px, 19vw, 250px); flex: 0 0 auto; width: min(calc(var(--r) * var(--h)), 80vw); margin: 0 clamp(12px, 1.8vw, 24px) 0 0 }
-.imq-2 .imq-i { --h: clamp(130px, 15vw, 200px) }
-.imq-i a { display: block; color: inherit; text-decoration: none }
-.imq-i img { display: block; width: 100%; height: auto; aspect-ratio: var(--r); object-fit: cover; background: var(--fog, #eef1ef); border-radius: 8px; box-shadow: 0 16px 30px -16px rgba(15, 26, 23, .55); transition: transform .35s var(--ease, ease), box-shadow .35s var(--ease, ease) }
-.imq-i a:hover img, .imq-i a:focus-visible img { transform: translateY(-5px); box-shadow: 0 24px 38px -18px rgba(15, 26, 23, .6) }
-.imq-i a:focus-visible { outline: 2px solid var(--teal-d, #0f766e); outline-offset: 4px; border-radius: 8px }
-.imq-t { display: block; margin-top: 10px; line-height: 1.3; overflow-wrap: anywhere }
-.imq-t b { display: block; font: 600 .95rem/1.25 var(--f-d, inherit); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical }
-.imq-t small { display: block; margin-top: 2px; color: var(--mute, #5b6b66); font-size: .86rem }
-.imq-note { margin-top: 4px }
+
+.imq-i { --h: clamp(170px, 20vw, 270px); flex: 0 0 auto; width: clamp(210px, calc(var(--r) * var(--h)), 82vw); margin: 0 clamp(12px, 1.6vw, 22px) 0 0 }
+.imq-2 .imq-i { --h: clamp(140px, 15vw, 210px) }
+.imq-c { background: var(--card, #fff); border: 1px solid var(--line, rgba(15, 26, 23, .09)); border-radius: 16px; overflow: hidden; box-shadow: 0 14px 30px -18px rgba(15, 26, 23, .5); transition: transform .35s var(--ease, ease), box-shadow .35s var(--ease, ease) }
+.imq-c:hover { transform: translateY(-4px); box-shadow: 0 22px 36px -18px rgba(15, 26, 23, .55) }
+.imq-img { position: relative; display: block; height: var(--h); background: var(--fog, #eef1ef); color: inherit; text-decoration: none }
+.imq-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease, ease) }
+.imq-c:hover .imq-img img { transform: scale(1.04) }
+.imq-img:focus-visible { outline: 2px solid var(--teal-d, #0f766e); outline-offset: -2px }
+.imq-tag { position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: 999px; font: 600 .7rem/1.5 var(--f-b, inherit); letter-spacing: .02em; color: #fff; background: rgba(15, 26, 23, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px) }
+.imq-tag-ver { background: rgba(15, 118, 110, .9) }
+.imq-tag-pro { background: rgba(124, 58, 237, .9) }
+.imq-tag-cur { background: rgba(180, 120, 20, .92) }
+
+.imq-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px 12px }
+.imq-who { display: flex; align-items: center; gap: 9px; min-width: 0; color: inherit; text-decoration: none }
+.imq-who:hover .imq-wt b { text-decoration: underline; text-underline-offset: 3px }
+.imq-av { position: relative; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--teal-d, #0f766e); color: #fff; font: 700 .85rem/1 var(--f-d, inherit) }
+.imq-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.imq-wt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25 }
+.imq-wt b { font: 600 .9rem/1.25 var(--f-d, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.imq-wt small { color: var(--mute, #5b6b66); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.imq-st { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; color: var(--mute, #5b6b66); font-size: .76rem; font-variant-numeric: tabular-nums }
+.imq-s { display: inline-flex; align-items: center; gap: 4px }
+.imq-s svg { opacity: .8 }
+.imq-note { margin-top: 2px }
+@media (max-width: 520px) { .imq-i { width: clamp(200px, calc(var(--r) * var(--h)), 78vw) } .imq-st { display: none } }
 @media (prefers-reduced-motion: reduce) {
   .imq-row { overflow-x: auto; -webkit-mask-image: none; mask-image: none }
   .pzh ul.imq-track { animation: none; width: auto }
