@@ -1,5 +1,5 @@
 /*!
- * img_track.js v1.0.1  -  PhotoZone Graphy universal image tracker   (host on https://cdn.photozonegraphy.com/js/img_track.js)
+ * img_track.js v1.0.2  -  PhotoZone Graphy universal image tracker   (host on https://cdn.photozonegraphy.com/js/img_track.js)
  *
  * ONE tracker for every page. A page never writes its own tracking: it only labels its images.
  *
@@ -60,7 +60,7 @@
   try { if (W.localStorage.getItem('pzg_notrack') === '1') off = true; } catch (e) { }
   var NOH = { id: 0, end: function () { } };
   if (off || !('IntersectionObserver' in W) || !W.JSON) {
-    W.ImgTrack = { version: '1.0.1', off: true, fmt: fmt, applyCounts: applyCounts, on: function () { }, view: function () { return NOH; }, endView: function () { }, act: function () { }, scan: function () { }, flush: function () { } };
+    W.ImgTrack = { version: '1.0.2', off: true, fmt: fmt, applyCounts: applyCounts, on: function () { }, view: function () { return NOH; }, endView: function () { }, act: function () { }, scan: function () { }, flush: function () { } };
     return;
   }
 
@@ -110,6 +110,11 @@
   function on(type, fn) { if (typeof fn === 'function') (LIS[type] = LIS[type] || []).push(fn); }
   function emit(type, ev) { var a = LIS[type]; if (a) for (var i = 0; i < a.length; i++) { try { a[i](ev); } catch (e) { } } }
 
+  /* troubleshooting: run  localStorage.setItem('pzg_imgt_debug','1')  in the browser console, reload, and every decision is logged. Remove with removeItem. */
+  var DBG = false; try { DBG = W.localStorage.getItem('pzg_imgt_debug') === '1'; } catch (e) { }
+  function dbg() { if (DBG && W.console) { var a = ['[imgt]'].concat([].slice.call(arguments)); try { W.console.log.apply(W.console, a); } catch (e) { } } }
+  var STAT = { tracked: 0, impressions: 0, views: 0, skipped: 0, sent: 0 };
+
   /* ------------------------------------------------------------------------------------------------ sending */
   var Q = [], flushTimer = null;
   function send(body, beacon) {
@@ -122,6 +127,7 @@
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
     while (Q.length) {
       var batch = Q.splice(0, 40);
+      STAT.sent += batch.length; dbg('send', batch.length, 'events', batch.map(function (b) { return b.t + ':' + b.id + (b.sf ? '@' + b.sf : '') + (b.sc ? '/' + b.sc : ''); }).join(' '));
       send(JSON.stringify({ v: 1, did: did, c: CTX, bf: BF, it: it, ref: D.referrer ? D.referrer.slice(0, 300) : '', q: batch }), beacon);
     }
   }
@@ -148,6 +154,27 @@
     return !!(im.complete && im.naturalWidth > 0);
   }
   function isSeen(r) { var big = r.rootBounds && r.intersectionRect.height >= 0.5 * r.rootBounds.height; return r.intersectionRatio >= CFG.ratio || !!big; }
+
+  /* A click on a tracked image remembers where it came from (page + lane) for two minutes, so the view on the next page is credited to it. */
+  var OKEY = 'imgt_origin';
+  function onLinkClick(e) {
+    try {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a || a.hasAttribute('data-imgt-noorigin')) return;
+      var host = a.closest('[data-imgt-id]'); if (!host) return;
+      var id = parseInt(host.getAttribute('data-imgt-id'), 10); if (!(id > 0)) return;
+      var c = ctxOf(host);
+      W.localStorage.setItem(OKEY, JSON.stringify({ id: id, e: c.ent, sf: c.sf, sc: c.sc, t: Date.now() }));
+    } catch (er) { }
+  }
+  D.addEventListener('click', onLinkClick, true); D.addEventListener('auxclick', onLinkClick, true);
+  function takeOrigin(id, ent) {
+    try {
+      var o = JSON.parse(W.localStorage.getItem(OKEY) || 'null');
+      if (o && o.id === id && o.e === ent && Date.now() - o.t < 120000) { W.localStorage.removeItem(OKEY); return o; }
+    } catch (er) { }
+    return null;
+  }
 
   /* ------------------------------------------------------------------------ impressions (de-duplicated) */
   var SEEN = {}, SKEY = 'imgt_seen';
@@ -183,8 +210,8 @@
     if (!st.on || !pageVisible() || !isLoaded(st.el) || !st.el.isConnected) return;
     var id = parseInt(st.el.getAttribute('data-imgt-id'), 10); if (!(id > 0)) return;
     var c = ctxOf(st.el), key = c.ent + ':' + id + ':' + c.variant;
-    if (seenRecently(key)) return;
-    markSeen(key);
+    if (seenRecently(key)) { STAT.skipped++; dbg('skip (already counted for this browser in the last 30 min)', key, c.sf); return; }
+    markSeen(key); STAT.impressions++;
     var ev = { t: 'i', id: id, e: c.ent, vr: c.variant, sf: c.sf, sc: c.sc };
     if (c.ps >= 0) ev.ps = c.ps;
     push(ev); emit('impression', ev);
@@ -192,7 +219,7 @@
   function track(el) {
     if (ST.has(el)) { var o = ST.get(el); if (o.id === el.getAttribute('data-imgt-id')) return; untrack(el); }
     var st = { el: el, id: el.getAttribute('data-imgt-id'), on: false, timer: 0, waiting: false };
-    ST.set(el, st); io.observe(el);
+    ST.set(el, st); io.observe(el); STAT.tracked++;
   }
   function untrack(el) {
     var st = ST.get(el); if (!st) return;
@@ -211,6 +238,10 @@
 
   function startView(o) {
     if (!o || !(+o.id > 0)) return NOH;
+    if (String(o.nav || '') === 'deeplink') {                                            // opened by address: credit the page whose photo was clicked
+      var og = takeOrigin(+o.id, o.ent || 'img');
+      if (og) { o = Object.assign({}, o, { src: og.sc && og.sc.indexOf(og.sf) === 0 ? og.sc : (og.sf + (og.sc ? '_' + og.sc : '')), nav: 'link' }); dbg('view credited to', o.src); }
+    }
     var sf = String(o.surface || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24);
     for (var i = VIEWS.length - 1; i >= 0; i--) if (VIEWS[i].sf === sf && VIEWS[i].id !== +o.id) finishView(VIEWS[i]);      // one main image per surface at a time
     for (var k = 0; k < VIEWS.length; k++) if (VIEWS[k].sf === sf && VIEWS[k].id === +o.id && VIEWS[k].el === (o.el || null)) return VIEWS[k].handle;
@@ -239,7 +270,7 @@
       var v = VIEWS[i], dt = Math.min(now - v.last, 1500); v.last = now;
       if (v.el && !v.loaded) v.loaded = isLoaded(v.el);
       if (vis && v.loaded && v.inView && (now - lastInput) < CFG.idleMs) v.act += dt;
-      if (!v.counted) { if (v.act >= CFG.viewMs) { v.counted = true; v.lastHb = now; v.sentAct = v.act; var ve = viewEv(v); push(ve); emit('view', ve); } }
+      if (!v.counted) { if (v.act >= CFG.viewMs) { v.counted = true; v.lastHb = now; v.sentAct = v.act; var ve = viewEv(v); STAT.views++; dbg('view counted', ve.id, ve.sf, ve.sc, ve.n); push(ve); emit('view', ve); } }
       else if (now - v.lastHb >= CFG.hbMs) { v.lastHb = now; if (v.act > v.sentAct) { sendHb(v); flush(); } }
       if (v.auto && !v.inView) { if (!v.out) v.out = now; else if (now - v.out > 2000) finishView(v); } else v.out = 0;
     }
@@ -255,7 +286,10 @@
     if (h) h.end();
     if (!(id > 0) || !AVIS.get(el)) return;
     var c = ctxOf(el), recent = lastEnd && (Date.now() - lastEnd.t) < 5000 && lastEnd.sf === c.sf && lastEnd.id !== id;
-    var hd = startView({ id: id, ent: c.ent, el: el, surface: c.sf, src: c.sc, nav: el.getAttribute('data-imgt-nav') || (recent ? 'next' : 'open'), from: recent ? lastEnd.id : 0, auto: true });
+    var nv = el.getAttribute('data-imgt-nav'), src = c.sc, og = null;
+    if (!recent && (!nv || nv === 'deeplink') && !c.sc) og = takeOrigin(id, c.ent);
+    if (og) { src = og.sc && og.sc.indexOf(og.sf) === 0 ? og.sc : (og.sf + (og.sc ? '_' + og.sc : '')); nv = 'link'; dbg('view credited to', src); }
+    var hd = startView({ id: id, ent: c.ent, el: el, surface: c.sf, src: src, nav: nv || (recent ? 'next' : 'open'), from: recent ? lastEnd.id : 0, auto: true });
     AUTO.set(el, hd);
   }
   function autoWatch(el) { if (!el.__imgtAuto) { el.__imgtAuto = 1; aio.observe(el); } else autoStart(el); }
@@ -314,7 +348,7 @@
   W.addEventListener('pagehide', leaving);
 
   W.ImgTrack = {
-    version: '1.0.1', did: did, fmt: fmt, applyCounts: applyCounts, on: on,
+    version: '1.0.2', stats: function () { return STAT; }, did: did, fmt: fmt, applyCounts: applyCounts, on: on,
     view: startView, endView: function (h) { if (h && h.end) h.end(); }, act: act, scan: scan, flush: function () { flush(); }
   };
 })(window, document);
