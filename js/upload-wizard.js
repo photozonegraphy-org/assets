@@ -1,5 +1,5 @@
 /**
- * upload-wizard.js  (PhotoZone Graphy)  "Upload a photo, step by step"   v1
+ * upload-wizard.js  (PhotoZone Graphy)  "Upload a photo, step by step"   v2  (complete replacement)
  *
  * Upload to:  https://cdn.photozonegraphy.com/js/upload-wizard.js
  *   <script src="https://cdn.photozonegraphy.com/js/upload-wizard.js" defer></script>
@@ -7,13 +7,12 @@
  *
  * It NEVER opens by itself. It opens only when someone clicks a link to /upload_image (or any element with
  * data-pzg-upload), or when code calls PZGUploadWizard.open(). Ctrl/Cmd/Shift/middle-click and target=_blank still
- * go to the full page, and the wizard always offers "Open the full upload page". On /upload_image itself it does nothing.
+ * go to the full page, and the wizard always offers "Use the full page". On /upload_image itself it does nothing.
  *
  * Steps: Photo > Title (+PhotoZone AI) > Categories > Tags > Details (location, camera, monthly awards) > Review
- * It reuses your existing endpoints and rules: get_upload_quota, get_token_status, check_can_upload, check_duplicate,
- * check_content_safety (fail-open, once, at submit), generate_ai_content, get_tags_categories, search_location,
- * recent_locations, get_monthly_themes, save_image, and the image worker. Drafts use the same localStorage key as
- * the upload page, so a draft started in either place can be resumed in the other.
+ * Same rules as the upload page: limits and sizes come from get_upload_quota (nothing hardcoded here), a 38 KB
+ * thumbnail is made on the device, the safety check runs once at submit (the server decides if this account needs one),
+ * PhotoZone AI reads the optimized main photo. Drafts use the same localStorage key as the upload page.
  *
  * API     PZGUploadWizard.open()
  * EVENTS  window 'pzg:upload-wizard' -> shown | submitted | dismissed
@@ -25,6 +24,7 @@
   window.__pzgUploadWizardLoaded = true;
   if (window.top !== window.self) return;
 
+  var MB = 1048576;
   var CONFIG = {
     initUrl: '/auth/upload-wizard-ajax.php',
     uploadPage: '/upload_image',
@@ -38,11 +38,12 @@
       exifr: 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js',
       piexif: 'https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js'
     },
-    maxBytes: 30 * 1024 * 1024,
+    defaultMaxBytes: 20 * MB,
     maxDimension: 4000,
+    thumbMax: 38 * 1024,
     draftKey: 'pzg_upload_drafts',
     maxDrafts: 3,
-    PhotoZone AIKey: 'pzg_PhotoZone AI_settings',
+    aiKey: 'pzg_gensoki_settings',
     catCacheKey: 'pzg_tags_categories_cache',
     catCacheTtl: 4 * 60 * 60 * 1000
   };
@@ -51,7 +52,7 @@
     { k: 'photo', label: 'Photo' }, { k: 'title', label: 'Title' }, { k: 'cats', label: 'Categories' },
     { k: 'tags', label: 'Tags' }, { k: 'extras', label: 'Details' }, { k: 'review', label: 'Review' }
   ];
-  var PHASES = ['Checking your limits', 'Checking for duplicates', 'Running the safety check', 'Uploading your photo', 'Saving the details'];
+  var PHASES = ['Checking your limits', 'Checking for duplicates', 'Checking your photo', 'Uploading your photo', 'Saving the details'];
 
   // Same descriptions as the upload page's "Which category?" guide.
   var CAT_HELP = {
@@ -106,7 +107,10 @@
   function slugify(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').substring(0, 50);
   }
-  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function fmtSize(b) {
+    b = Number(b) || 0;
+    return b >= 1024 * MB ? (b / (1024 * MB)).toFixed(1) + ' GB' : (b >= MB ? (b / MB).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+  }
   function todayStamp() { var d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
   function humanDate() { return new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }); }
   function levenshtein(a, b) {
@@ -150,9 +154,8 @@
     }
     return loadScript(CONFIG.libs.cropperJs, function () { return !!window.Cropper; });
   }
-  function otherNudgeBusy() { return !!window.__pzgLocationNudgeOpen; }
 
-  /* ---------------- image helpers (ported from upload_image.js) ---------------- */
+  /* ---------------- image helpers (same rules as upload_image.js) ---------------- */
   function loadImage(file) {
     return new Promise(function (resolve, reject) {
       var img = new Image(), url = URL.createObjectURL(file);
@@ -178,6 +181,29 @@
           }, 'image/webp', q);
         })();
       });
+    });
+  }
+  // Thumbnail: under ~38 KB, never watermarked. Also what the safety check looks at.
+  function makeThumb(file) {
+    return loadImage(file).then(function (img) {
+      var sides = [640, 576, 512, 448, 384, 320, 256, 192], i = 0;
+      function attempt() {
+        var sc = Math.min(1, sides[i] / Math.max(img.naturalWidth, img.naturalHeight));
+        var w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+        return new Promise(function (resolve, reject) {
+          var q = 0.82;
+          (function step() {
+            c.toBlob(function (b) {
+              if (!b) { reject(new Error('Thumbnail failed')); return; }
+              if (b.size > CONFIG.thumbMax && q > 0.45) { q = Math.max(0.45, q - 0.08); step(); return; }
+              resolve({ blob: b, w: w, h: h });
+            }, 'image/webp', q);
+          })();
+        }).then(function (r) { if (r.blob.size > CONFIG.thumbMax && i < sides.length - 1) { i++; return attempt(); } return r; });
+      }
+      return attempt();
     });
   }
   function stripExifViaCanvas(file) {
@@ -243,9 +269,10 @@
   /* ---------------- drafts (same key + shape as the upload page) ---------------- */
   function getDrafts() { try { var r = localStorage.getItem(CONFIG.draftKey); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
   function setDrafts(d) { try { localStorage.setItem(CONFIG.draftKey, JSON.stringify(d)); } catch (e) { /* full or blocked */ } }
-  function loadPhotoZone AISettings() {
-    try { var r = localStorage.getItem(CONFIG.PhotoZone AIKey); if (r) return JSON.parse(r); } catch (e) { /* defaults */ }
-    return { altText: true, captions: true, tags: true, categories: true };
+  function loadAiSettings() {
+    var d = { altText: true, captions: true, tags: true, categories: true };
+    try { var r = localStorage.getItem(CONFIG.aiKey); if (r) return Object.assign(d, JSON.parse(r)); } catch (e) { /* defaults */ }
+    return d;
   }
 
   /* ---------------- styles ---------------- */
@@ -370,13 +397,9 @@
 
 .pzu-ai{margin:0 0 14px;padding:14px;border-radius:16px;background:linear-gradient(180deg,#f4f8ff,#eef4fd);border:1px solid #d8e4f6;}
 .pzu-ai h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-size:13px;font-weight:800;color:#1d3f78;}
-.pzu-models{display:flex;gap:8px;margin:0 0 10px;}
-.pzu-model{flex:1;padding:8px 10px;border:1px solid #cdd9ee;border-radius:10px;background:#fff;color:#1d3f78;cursor:pointer;font:700 12.5px/1.2 "Manrope",system-ui,sans-serif;}
-.pzu-model[aria-pressed="true"]{background:#2855a0;border-color:#2855a0;color:#fff;}
 .pzu-ai-set{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #d8e4f6;display:grid;gap:8px;}
 .pzu-ai-set label{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#4b5667;cursor:pointer;}
 .pzu-ai-set input{width:16px;height:16px;margin:0;accent-color:#2855a0;}
-.pzu-ai-set label.pzu-off{opacity:.5;}
 .pzu-status{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#4b5667;}
 .pzu-status.pzu-ok{color:#1d6b43;font-weight:600;}
 .pzu-status.pzu-bad{color:#a13434;}
@@ -461,16 +484,17 @@ body.pzu-lock{overflow:hidden;}
   function svg(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[n] + '</svg>'; }
 
   /* ---------------- shared data (survives "Upload another" and re-opening) ---------------- */
-  var M = { quota: null, tokens: null, cats: [], tags: [], themes: null };
+  var M = { quota: null, cats: [], tags: [], themes: null };
 
+  function maxUpload() { return (M.quota && M.quota.clientMax) || CONFIG.defaultMaxBytes; }
   function fetchQuota() {
     return getJson('/get_upload_quota').then(function (d) {
-      if (d && d.success) M.quota = { isUnlimited: false, dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit, usedToday: d.used_today, usedWeek: d.used_this_week, target: d.compress_target_bytes || 1048576 };
-    }).catch(function () { /* non-critical */ });
-  }
-  function fetchTokens() {
-    return getJson('/get_token_status').then(function (d) {
-      if (d && d.success) M.tokens = { balance: d.balance, limit: d.cycle_limit, used: d.used };
+      if (d && d.success) M.quota = {
+        dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit, usedToday: d.used_today, usedWeek: d.used_this_week,
+        storageUsed: d.storage_used || 0, storageLimit: d.storage_limit || 0,
+        clientMax: d.client_max_upload_bytes || CONFIG.defaultMaxBytes,
+        ceiling: d.main_ceiling_bytes || d.compress_target_bytes || 3 * MB
+      };
     }).catch(function () { /* non-critical */ });
   }
   function fetchCats() {
@@ -506,15 +530,15 @@ body.pzu-lock{overflow:hidden;}
     function freshW() {
       return {
         user: user, csrf: user.csrfToken, step: 0, mode: 'step',
-        original: null, file: null, previewUrl: null, dims: null, cropped: false, cropper: null, cropUrl: null,
+        original: null, file: null, previewUrl: null, dims: null, cropped: false, cropper: null, cropUrl: null, aiBlob: null,
         exif: { camera: '', lens: '', detected: false, scanning: false }, strip: false, manualCam: '', manualLens: '',
         title: '', alt: '', altSource: 'manual', altAiOriginal: null, altEdit: false, captionOptions: [], captionAi: false, captionPick: -1,
         cats: [], tags: [], catQ: '', tagQ: '', catHint: '',
         loc: null, locQ: '', locResults: null, locRecent: null,
         monthlyOn: false, themeId: '',
-        ai: { model: 'PhotoZone AI_yleinen', settings: loadPhotoZone AISettings(), showSet: false, busy: false, status: '', statusType: '' },
+        ai: { settings: loadAiSettings(), showSet: false, busy: false, status: '', statusType: '' },
         sub: { busy: false, idx: 0, dup: null, dupResolve: null, dupReject: null },
-        nsfwAllowed: true, nsfwVerdict: null, nsfwSurety: null,
+        nsfwAllowed: true, nsfwVerdict: null, nsfwSurety: null, safetyToken: null,
         draftId: null, draftSaved: false, info: '', quotaHit: false, result: null
       };
     }
@@ -550,7 +574,7 @@ body.pzu-lock{overflow:hidden;}
     function has(arr, v) { return arr.indexOf(v) > -1; }
     function quotaBlocked() {
       var q = M.quota;
-      return W.quotaHit || !!(q && !q.isUnlimited && (q.usedToday >= q.dailyLimit || q.usedWeek >= q.weeklyLimit));
+      return W.quotaHit || !!(q && ((q.dailyLimit > 0 && q.usedToday >= q.dailyLimit) || (q.weeklyLimit > 0 && q.usedWeek >= q.weeklyLimit) || (q.storageLimit > 0 && q.storageUsed >= q.storageLimit)));
     }
     function themeLimitHit() { return !!(M.themes && M.themes.used >= M.themes.limit); }
     function canStep(i) {
@@ -678,17 +702,23 @@ body.pzu-lock{overflow:hidden;}
 
     /* ---- STEP 1: photo ---- */
     function limitNote() {
-      return '<div class="pzu-note pzu-warn">You\u2019ve reached your upload limit for today or this week. <a href="/membership" target="_blank" rel="noopener">Go Pro or get Verified for unlimited uploads</a>.</div>';
+      var q = M.quota, m = 'You\u2019ve reached your upload limit.';
+      if (q) {
+        if (q.storageLimit > 0 && q.storageUsed >= q.storageLimit) m = 'You\u2019ve used all of your photo storage.';
+        else if (q.weeklyLimit > 0 && q.usedWeek >= q.weeklyLimit) m = 'You\u2019ve reached your weekly upload limit (' + q.weeklyLimit + ').';
+        else if (q.dailyLimit > 0 && q.usedToday >= q.dailyLimit) m = 'You\u2019ve reached your daily upload limit (' + q.dailyLimit + ').';
+      }
+      return '<div class="pzu-note pzu-warn">' + m + '</div>';
     }
     function quotaBars() {
       var q = M.quota;
       if (!q) return '';
-      if (q.isUnlimited) return '<div class="pzu-bars"><div class="pzu-bar-top"><span>Verified / Pro</span><span>Unlimited uploads</span></div></div>';
       function bar(u, l, t) {
         var p = l > 0 ? Math.min(100, Math.round(u / l * 100)) : 0;
         return '<div><div class="pzu-bar-top"><span>' + u + ' / ' + l + ' ' + t + '</span><span>' + Math.max(0, l - u) + ' left</span></div><div class="pzu-bar"><i class="' + (u >= l ? 'pzu-full' : '') + '" style="width:' + p + '%"></i></div></div>';
       }
-      return '<div class="pzu-bars">' + bar(q.usedToday, q.dailyLimit, 'today') + bar(q.usedWeek, q.weeklyLimit, 'this week') + '<a class="pzu-link" href="/membership" target="_blank" rel="noopener">Want higher limits? Go Pro</a></div>';
+      var st = q.storageLimit ? '<div class="pzu-bar-top"><span>Storage ' + fmtSize(q.storageUsed) + ' / ' + fmtSize(q.storageLimit) + '</span></div>' : '';
+      return '<div class="pzu-bars">' + bar(q.usedToday, q.dailyLimit, 'today') + bar(q.usedWeek, q.weeklyLimit, 'this week') + st + '</div>';
     }
     function viewPhoto() {
       var blocked = quotaBlocked(), h = h2(W.file ? 'Your photo' : 'Choose your photo') + errBox();
@@ -696,7 +726,7 @@ body.pzu-lock{overflow:hidden;}
       if (!W.file) {
         h += '<p class="pzu-lede">Share only your finest captures. Photos go to our moderation team before they appear in the gallery.</p>' + (blocked ? limitNote() : '') +
           '<div class="pzu-drop' + (blocked ? ' pzu-disabled' : '') + '" id="pzuDrop" data-act="pick" role="button" tabindex="0"><div class="pzu-drop-ic">' + svg('upload') + '</div><b>Drop your photo here</b><span>or click to browse your captures</span>' +
-          '<div class="pzu-badges"><i>JPEG</i><i>PNG</i><i>WEBP</i><i>HEIC</i><i>30 MB max</i></div></div>' + quotaBars() + draftsHtml();
+          '<div class="pzu-badges"><i>JPEG</i><i>PNG</i><i>WEBP</i><i>HEIC</i><i>' + fmtSize(maxUpload()) + ' max</i></div></div>' + quotaBars() + draftsHtml();
         return h;
       }
       h += '<p class="pzu-lede">Crop it, swap it, or carry on. Nothing is uploaded until you submit at the end.</p>' +
@@ -713,15 +743,15 @@ body.pzu-lock{overflow:hidden;}
       if (!f) return;
       var bad = function (m) { if (W.step !== 0) { W.step = 0; render(); } showErr(m); };
       if (f.type.indexOf('image/') !== 0 && !/\.(heic|heif)$/i.test(f.name)) { bad('Please choose a JPEG, PNG or WEBP image.'); return; }
-      if (f.size > CONFIG.maxBytes) { bad('That file is too large. The maximum is 30 MB.'); return; }
+      if (f.size > maxUpload()) { bad('That file is too large. The maximum is ' + fmtSize(maxUpload()) + '.'); return; }
       loadImage(f).then(function (img) {
         if (closed) return;
         if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
-        W.original = f; W.file = f; W.cropped = false; W.dims = { w: img.naturalWidth, h: img.naturalHeight };
+        W.original = f; W.file = f; W.cropped = false; W.aiBlob = null; W.dims = { w: img.naturalWidth, h: img.naturalHeight };
         W.previewUrl = URL.createObjectURL(f);
         if (W.altAiOriginal !== null) W.alt = '';
         W.altAiOriginal = null; W.altSource = 'manual'; W.altEdit = false; W.captionOptions = []; W.captionAi = false; W.captionPick = -1;
-        W.ai.status = ''; W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.quotaHit = false;
+        W.ai.status = ''; W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.safetyToken = null; W.quotaHit = false;
         W.exif = { camera: '', lens: '', detected: false, scanning: true };
         W.step = 0; render();
         readExif(f).then(function (r) {
@@ -733,9 +763,9 @@ body.pzu-lock{overflow:hidden;}
     }
     function removeFile() {
       if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
-      W.original = null; W.file = null; W.previewUrl = null; W.dims = null; W.cropped = false; W.strip = false;
+      W.original = null; W.file = null; W.previewUrl = null; W.dims = null; W.cropped = false; W.strip = false; W.aiBlob = null;
       W.exif = { camera: '', lens: '', detected: false, scanning: false };
-      W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.quotaHit = false;
+      W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.safetyToken = null; W.quotaHit = false;
       W.mode = 'step'; W.step = 0; render();
     }
 
@@ -776,7 +806,7 @@ body.pzu-lock{overflow:hidden;}
         loadImage(f).then(function (img) { W.dims = { w: img.naturalWidth, h: img.naturalHeight }; }).catch(function () { /* keep old dims */ }).then(function () {
           if (closed) return;
           if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
-          W.file = f; W.cropped = true; W.previewUrl = URL.createObjectURL(f);
+          W.file = f; W.cropped = true; W.aiBlob = null; W.previewUrl = URL.createObjectURL(f);
           closeCrop(); render(false);
         });
       }, 'image/webp', 0.97);
@@ -784,26 +814,21 @@ body.pzu-lock{overflow:hidden;}
 
     /* ---- STEP 2: title + PhotoZone AI + alt text ---- */
     function aiHtml() {
-      var a = W.ai, poetro = a.model === 'PhotoZone AI_poetro', s = a.settings, t = M.tokens;
-      var opt = function (id, key, label, off) { return '<label class="' + (off ? 'pzu-off' : '') + '"><input type="checkbox" data-gs="' + key + '"' + (s[key] && !off ? ' checked' : '') + (off ? ' disabled' : '') + '>' + label + '</label>'; };
-      var tok = '';
-      if (false) {
-        var p = Math.min(100, Math.round(t.used / t.limit * 100));
-        tok = '<div style="margin-top:10px"><div class="pzu-bar-top"><span>' + Number(t.used).toLocaleString() + ' / ' + Number(t.limit).toLocaleString() + ' AI tokens used this cycle</span><span>' + Number(t.balance).toLocaleString() + ' left</span></div><div class="pzu-bar"><i class="' + (p >= 100 ? 'pzu-full' : '') + '" style="width:' + p + '%"></i></div></div>';
-      }
-      return '<div class="pzu-ai" id="pzuAi"><h3><span>\u2726 PhotoZone AI AI</span><button type="button" class="pzu-link" data-act="ai-opts">' + (a.showSet ? 'Hide options' : 'Options') + '</button></h3>' +
-        '<div class="pzu-models"><button type="button" class="pzu-model" data-act="ai-model" data-v="PhotoZone AI_yleinen" aria-pressed="' + (!poetro) + '">PhotoZone AI Yleinen</button><button type="button" class="pzu-model" data-act="ai-model" data-v="PhotoZone AI_poetro" aria-pressed="' + poetro + '">PhotoZone AI Poetro</button></div>' +
-        (a.showSet ? '<div class="pzu-ai-set">' + opt('a', 'altText', 'Alt text') + opt('c', 'captions', 'Caption suggestions (5 options)') + opt('t', 'tags', 'Suggested tags', poetro) + opt('k', 'categories', 'Suggested categories', poetro) + '<span class="pzu-fine" style="margin:0">Saved on this device.</span></div>' : '') +
+      if (user.aiOff) return '';
+      var a = W.ai, s = a.settings;
+      var opt = function (key, label) { return '<label><input type="checkbox" data-gs="' + key + '"' + (s[key] ? ' checked' : '') + '>' + label + '</label>'; };
+      return '<div class="pzu-ai" id="pzuAi"><h3><span>\u2726 PhotoZone AI</span><button type="button" class="pzu-link" data-act="ai-opts">' + (a.showSet ? 'Hide options' : 'Options') + '</button></h3>' +
+        (a.showSet ? '<div class="pzu-ai-set">' + opt('altText', 'Alt text') + opt('captions', 'Title suggestions (5 options)') + opt('tags', 'Suggested tags') + opt('categories', 'Suggested categories') + '<span class="pzu-fine" style="margin:0">Saved on this device. You can turn AI off in Settings.</span></div>' : '') +
         '<button type="button" class="pzu-btn pzu-primary" style="width:100%" data-act="ai-gen"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? '<span class="pzu-spin"></span> Generating\u2026' : 'Generate with PhotoZone AI') + '</button>' +
         (a.status ? '<div class="pzu-status ' + (a.statusType === 'ok' ? 'pzu-ok' : (a.statusType === 'bad' ? 'pzu-bad' : '')) + '">' + esc(a.status) + '</div>' : '') +
-        (W.captionOptions.length ? '<div class="pzu-sub" style="margin:12px 0 0">Choose a caption</div><div class="pzu-caps">' + W.captionOptions.map(function (c, i) { return '<button type="button" class="pzu-cap" data-act="caption" data-i="' + i + '" aria-pressed="' + (W.captionPick === i) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
-        tok + '<p class="pzu-fine">By using this feature you agree to <a href="/terms#PhotoZone AI-ai" target="_blank" rel="noopener">PhotoZone AI\u2019s terms of use</a>.</p></div>';
+        (W.captionOptions.length ? '<div class="pzu-sub" style="margin:12px 0 0">Choose a title</div><div class="pzu-caps">' + W.captionOptions.map(function (c, i) { return '<button type="button" class="pzu-cap" data-act="caption" data-i="' + i + '" aria-pressed="' + (W.captionPick === i) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
+        '<p class="pzu-fine">By using this feature you agree to <a href="/terms#photozone-ai" target="_blank" rel="noopener">PhotoZone AI\u2019s terms of use</a>.</p></div>';
     }
     function renderAi() { var el = main.querySelector('#pzuAi'); if (el) el.outerHTML = aiHtml(); }
     function viewTitle() {
       var aiLocked = W.altAiOriginal !== null && !W.altEdit;
       return h2('Name your photo') + errBox() +
-        '<p class="pzu-lede">A clear title is your caption and what search engines show. Need ideas? Let PhotoZone AI suggest some.</p>' +
+        '<p class="pzu-lede">A clear title is your caption and what search engines show.' + (user.aiOff ? '' : ' Need ideas? Let PhotoZone AI suggest some.') + '</p>' +
         '<div class="pzu-field"><label for="pzuTitleIn">Title <small id="pzuTitleCount">0 / 100</small></label><input type="text" class="pzu-input" id="pzuTitleIn" maxlength="100" placeholder="Give your photo a clear, meaningful title" value="' + esc(W.title) + '"></div>' +
         aiHtml() +
         '<div class="pzu-field"><label for="pzuAltIn">Alt text <small>optional \u00b7 <span id="pzuAltCount">0 / 1000</span></small></label>' +
@@ -821,28 +846,35 @@ body.pzu-lock{overflow:hidden;}
     }
     function genAi() {
       var a = W.ai;
-      if (a.busy) return;
+      if (a.busy || user.aiOff) return;
       if (!W.file) { a.status = 'Choose a photo first.'; a.statusType = 'bad'; renderAi(); return; }
-      var poetro = a.model === 'PhotoZone AI_poetro', s = a.settings, comps = [];
+      var s = a.settings, comps = [];
       if (s.altText) comps.push('alt_text');
       if (s.captions) comps.push('captions');
-      if (s.tags && !poetro) comps.push('tags');
-      if (s.categories && !poetro) comps.push('categories');
+      if (s.tags) comps.push('tags');
+      if (s.categories) comps.push('categories');
       if (!comps.length) { a.status = 'Nothing is switched on in Options. Enable at least one.'; a.statusType = 'bad'; renderAi(); return; }
       a.busy = true; a.status = 'PhotoZone AI is looking at your photo\u2026'; a.statusType = ''; renderAi();
-      compressToWebP(W.file, 1048576).then(function (blob) {
+      var getBlob = W.aiBlob ? Promise.resolve(W.aiBlob) : compressToWebP(W.file, (M.quota && M.quota.ceiling) || 3 * MB).then(function (b) { W.aiBlob = b; return b; });
+      getBlob.then(function (blob) {
         var fd = new FormData();
-        fd.append('file', blob, 'analyze.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(',')); fd.append('model_key', a.model);
+        fd.append('file', blob, 'photo.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(','));
         if (camVal()) fd.append('camera_model', camVal());
         if (lensVal()) fd.append('lens_model', lensVal());
         if (W.loc) fd.append('location_name', W.loc.display_name);
-        if (!poetro) { fd.append('available_categories', JSON.stringify(M.cats)); fd.append('available_tags', JSON.stringify(M.tags)); }
-        return postForm('/generate_ai_content', fd).then(function (r) { return r.json(); });
+        return postForm('/generate_ai_content', fd).then(function (r) {
+          return r.text().then(function (t) {
+            try { return JSON.parse(t); }
+            catch (e) { console.error('[PhotoZone AI] not JSON (HTTP ' + r.status + '):', t.slice(0, 300)); return { success: false, error: 'PhotoZone AI hit a server problem (HTTP ' + r.status + '). Please try again in a moment.' }; }
+          });
+        });
       }).then(function (d) {
         if (closed) return;
         a.busy = false;
         if (!d.success) {
-          a.status = d.error === 'INSUFFICIENT_TOKENS' ? ("You've used your " + (d.scope || '') + ' PhotoZone AI allowance.') : (d.error || 'Could not generate right now.');
+          a.status = (d.error === 'INSUFFICIENT_TOKENS' || d.code === 'LIMIT_REACHED')
+            ? ("You've used your " + (d.scope || '') + ' PhotoZone AI allowance.')
+            : ((d.error || 'Could not generate right now.') + (d.debug ? '  [admin: ' + d.debug + ']' : ''));
           a.statusType = 'bad'; renderAi(); return;
         }
         var r = d.result || {}, addedT = 0, addedC = 0;
@@ -850,14 +882,14 @@ body.pzu-lock{overflow:hidden;}
         if (r.captions && r.captions.length) { W.captionOptions = r.captions; W.captionPick = -1; }
         (r.tags || []).forEach(function (t) { if (!has(W.tags, t)) { W.tags.push(t); addedT++; } });
         (r.categories || []).forEach(function (c) { if (!has(W.cats, c)) { W.cats.push(c); addedC++; } });
-        a.status = 'Done!' + (addedC || addedT ? ' Added ' + addedC + ' categories and ' + addedT + ' tags; you can review them in the next steps.' : '');
+        a.status = 'Done!' + (addedC || addedT ? ' Added ' + addedC + ' categories and ' + addedT + ' tags; you can review them in the next steps.' : '') + (d.usage && d.usage.notice ? ' ' + d.usage.notice : '');
         a.statusType = 'ok';
-        fetchTokens().then(function () { if (!closed && W.mode === 'step' && W.step === 1) renderAi(); });
-        scheduleDraft(); renderIfIdle(); if (W.step === 1) { renderAi(); updateAltCount(); var al = main.querySelector('#pzuAltIn'); if (al) { al.value = W.alt; al.readOnly = W.altAiOriginal !== null && !W.altEdit; } }
+        scheduleDraft();
+        if (W.mode === 'step' && W.step === 1) { renderAi(); updateAltCount(); var al = main.querySelector('#pzuAltIn'); if (al) { al.value = W.alt; al.readOnly = W.altAiOriginal !== null && !W.altEdit; } }
         refreshNav();
       }).catch(function () {
         if (closed) return;
-        a.busy = false; a.status = 'Could not reach PhotoZone AI. Please try again.'; a.statusType = 'bad'; renderAi();
+        a.busy = false; a.status = 'Could not reach PhotoZone AI. Please check your connection and try again.'; a.statusType = 'bad'; renderAi();
       });
     }
 
@@ -994,7 +1026,7 @@ body.pzu-lock{overflow:hidden;}
       else if (r.monthly === 'MONTHLY_INVALID_THEME') warn = 'Your photo was uploaded, but that theme is no longer open. Pick another next time.';
       else if (r.monthly === 'MONTHLY_ERROR') warn = 'Your photo was uploaded, but entering the awards failed. Contact support if this repeats.';
       return '<div class="pzu-big">' + svg('check') + '</div>' + h2('Uploaded!') + '<p class="pzu-lede">' + msg + '</p>' + (warn ? '<div class="pzu-note pzu-warn">' + esc(warn) + '</div>' : '') +
-        '<div class="pzu-row"><button type="button" class="pzu-btn pzu-primary" style="flex:1" data-act="another">Upload another photo</button><a class="pzu-btn pzu-soft" href="/profile/' + encodeURIComponent(user.username) + '">View my profile</a><button type="button" class="pzu-btn pzu-ghost" data-act="close-now">Close</button></div>';
+        '<div class="pzu-row"><button type="button" class="pzu-btn pzu-primary" style="flex:1" data-act="another">Upload another photo</button><a class="pzu-btn pzu-soft" href="/@' + encodeURIComponent(user.username) + '">View my profile</a><button type="button" class="pzu-btn pzu-ghost" data-act="close-now">Close</button></div>';
     }
     function viewDiscard() {
       return '<div class="pzu-big pzu-warn">' + svg('alert') + '</div>' + h2('Leave without uploading?') +
@@ -1002,7 +1034,7 @@ body.pzu-lock{overflow:hidden;}
         '<div class="pzu-row"><button type="button" class="pzu-btn pzu-primary" style="flex:1" data-act="keep">Keep editing</button><button type="button" class="pzu-btn pzu-danger" data-act="discard">Leave</button></div>';
     }
 
-    /* ---- submit pipeline (order matches upload_image.js) ---- */
+    /* ---- submit pipeline (same order as upload_image.js) ---- */
     function setPhase(i) { W.sub.idx = i; if (W.mode === 'submitting') main.innerHTML = viewSubmitting(); }
     function checkDuplicate(blob) {
       var fd = new FormData(); fd.append('file', blob, 'check.webp'); fd.append('csrf_token', W.csrf);
@@ -1011,12 +1043,10 @@ body.pzu-lock{overflow:hidden;}
     function waitDup(dup) {
       return new Promise(function (res, rej) { W.sub.dup = dup; W.sub.dupResolve = res; W.sub.dupReject = rej; main.innerHTML = viewSubmitting(); scrollEl.scrollTop = 0; });
     }
-    function safetyCheck(file) {
-      W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null;
-      return compressToWebP(file, 700 * 1024).then(function (blob) {
-        var fd = new FormData(); fd.append('file', blob, 'safety_check.webp'); fd.append('csrf_token', W.csrf);
-        return postForm('/check_content_safety', fd).then(function (r) { return r.text(); });
-      }).then(function (raw) {
+    function safetyCheck(thumbBlob) {      // runs on the small thumbnail; the server decides if this account needs a check at all
+      W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.safetyToken = null;
+      var fd = new FormData(); fd.append('file', thumbBlob, 'safety_check.webp'); fd.append('csrf_token', W.csrf);
+      return postForm('/check_content_safety', fd).then(function (r) { return r.text(); }).then(function (raw) {
         var d; try { d = JSON.parse(raw); } catch (e) { W.nsfwVerdict = 'check_failed'; return; }   // fail open
         if (!d.success) { W.nsfwVerdict = 'check_failed'; return; }
         W.nsfwSurety = d.surety_percent; W.nsfwVerdict = d.verdict;
@@ -1024,11 +1054,19 @@ body.pzu-lock{overflow:hidden;}
         if (d.verdict === 'blocked') W.nsfwAllowed = false;
       }).catch(function () { W.nsfwVerdict = 'check_failed'; W.nsfwAllowed = true; });
     }
+    function uploadOne(blob, key) {
+      var fd = new FormData();
+      fd.append('file', blob, key.split('/').pop()); fd.append('type', 'gallery'); fd.append('key', key);
+      return fetch(CONFIG.workerUrl, { method: 'POST', body: fd, mode: 'cors' }).then(function (r) {
+        if (!r.ok) throw new Error('Worker ' + r.status);
+        return r.json();
+      }).then(function (j) { if (!j.url) throw new Error('Worker returned no URL'); return j; });
+    }
     function runSubmit() {
       if (W.sub.busy || !canStep(0)) return;
       W.sub = { busy: true, idx: 0, dup: null, dupResolve: null, dupReject: null };
       W.mode = 'submitting'; render();
-      var title = W.title.trim(), firstCat = W.cats[0] || '', exactHash = null, phash = null, uploaded, dims = {}, blob, savedRes;
+      var title = W.title.trim(), firstCat = W.cats[0] || '', exactHash = null, phash = null, dims = {}, blob, thumb, savedRes, ups;
       return (async function () {
         var pre = await getJson('/check_can_upload').catch(function () { return null; });
         if (pre && pre.success && pre.can_upload === false) throw new Error('QUOTA_BLOCKED');
@@ -1038,16 +1076,13 @@ body.pzu-lock{overflow:hidden;}
         var dup = await checkDuplicate(source);
         if (dup) { exactHash = dup.exact_hash || null; phash = dup.phash || null; if (dup.is_exact_duplicate || dup.is_similar) { await waitDup(dup); W.sub.dup = null; } }
         setPhase(2);
-        await safetyCheck(source);
+        thumb = await makeThumb(source);
+        await safetyCheck(thumb.blob);
         if (!W.nsfwAllowed) throw new Error('NSFW_BLOCKED');
         setPhase(3);
-        blob = await compressToWebP(source, M.quota ? M.quota.target : 1048576, dims);
-        var key = buildKey(title, firstCat), fd = new FormData();
-        fd.append('file', blob, key.split('/').pop()); fd.append('type', 'gallery'); fd.append('key', key);
-        var up = await fetch(CONFIG.workerUrl, { method: 'POST', body: fd, mode: 'cors' });
-        if (!up.ok) throw new Error('Worker ' + up.status);
-        uploaded = await up.json();
-        if (!uploaded.url) throw new Error('Worker returned no URL');
+        blob = W.strip ? await compressToWebP(source, (M.quota && M.quota.ceiling) || 3 * MB, dims) : await compressToWebP(source, (M.quota && M.quota.ceiling) || 3 * MB, dims);
+        var key = buildKey(title, firstCat), tkey = key.replace(/\.webp$/, '_thumb.webp');
+        ups = await Promise.all([uploadOne(blob, key), uploadOne(thumb.blob, tkey)]);
         setPhase(4);
         var altInput = W.alt.trim(), altText = (altInput || buildAlt(title)).substring(0, 1000);
         var cam = camVal(), lens = lensVal();
@@ -1056,7 +1091,9 @@ body.pzu-lock{overflow:hidden;}
         var res = await fetch('/save_image', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify({
-            image_url: uploaded.url, file_key: uploaded.key || key, alt_text: altText, alt_text_source: W.altSource, alt_text_ai_original: W.altAiOriginal,
+            image_url: ups[0].url, file_key: ups[0].key || key,
+            thumb_url: ups[1].url, thumb_width: thumb.w, thumb_height: thumb.h, thumb_file_size_bytes: thumb.blob.size,
+            alt_text: altText, alt_text_source: W.altSource, alt_text_ai_original: W.altAiOriginal,
             caption_source: capAi ? 'ai_generated' : 'manual', caption_ai_options: (capAi && W.captionOptions.length) ? JSON.stringify(W.captionOptions) : null,
             location_id: W.loc ? W.loc.id : null, title: title, categories: W.cats, tags: W.tags, camera_model: cam, lens_model: lens,
             metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, exact_hash: exactHash, phash: phash,
@@ -1066,13 +1103,14 @@ body.pzu-lock{overflow:hidden;}
           })
         });
         var lines = (await res.text()).trim().split('\n').map(function (l) { return l.trim(); });
-        if (lines[0] === 'DAILY_LIMIT_REACHED' || lines[0] === 'WEEKLY_LIMIT_REACHED') throw new Error('QUOTA_BLOCKED');
+        if (lines[0] === 'DAILY_LIMIT_REACHED' || lines[0] === 'WEEKLY_LIMIT_REACHED' || lines[0] === 'STORAGE_LIMIT_REACHED') throw new Error('QUOTA_BLOCKED');
+        if (lines[0] === 'NSFW_BLOCKED') throw new Error('NSFW_BLOCKED');
         if (lines[0] !== 'SUCCESS') throw new Error(lines[0] || 'Unknown server error');
         savedRes = { monthly: lines[1] || null };
       })().then(function () {
         if (closed) return;
         W.sub.busy = false; W.result = savedRes; W.mode = 'done';
-        if (M.quota) { M.quota.usedToday++; M.quota.usedWeek++; }
+        if (M.quota) { M.quota.usedToday++; M.quota.usedWeek++; M.quota.storageUsed += (blob ? blob.size : 0) + (thumb ? thumb.blob.size : 0); }
         if (savedRes.monthly === 'MONTHLY_ENTERED' && M.themes) M.themes.used++;
         if (W.draftId) { setDrafts(getDrafts().filter(function (d) { return d.id !== W.draftId; })); W.draftId = null; }
         window.removeEventListener('beforeunload', onBeforeUnload);
@@ -1168,7 +1206,6 @@ body.pzu-lock{overflow:hidden;}
         case 'draft-resume': resumeDraft(t.getAttribute('data-id')); break;
         case 'draft-del': setDrafts(getDrafts().filter(function (d) { return d.id !== t.getAttribute('data-id'); })); render(false); break;
         case 'ai-opts': W.ai.showSet = !W.ai.showSet; renderAi(); break;
-        case 'ai-model': W.ai.model = v; renderAi(); break;
         case 'ai-gen': genAi(); break;
         case 'caption':
           W.title = W.captionOptions[i] || W.title; W.captionAi = true; W.captionPick = i;
@@ -1186,7 +1223,7 @@ body.pzu-lock{overflow:hidden;}
         case 'another':
           if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
           window.removeEventListener('beforeunload', onBeforeUnload); window.addEventListener('beforeunload', onBeforeUnload);
-          W = freshW(); fetchQuota().then(function () { if (!closed) renderIfIdle(); }); fetchTokens(); render(); break;
+          W = freshW(); fetchQuota().then(function () { if (!closed) renderIfIdle(); }); render(); break;
       }
     });
     card.addEventListener('change', function (e) {
@@ -1197,7 +1234,7 @@ body.pzu-lock{overflow:hidden;}
         W.altEdit = t.checked; var al = main.querySelector('#pzuAltIn'); if (al) { al.readOnly = !t.checked; if (t.checked) al.focus(); }
         if (t.checked && W.altAiOriginal !== null) W.altSource = 'ai_edited'; else if (!t.checked && W.altAiOriginal !== null && W.alt === W.altAiOriginal) W.altSource = 'ai_generated';
       }
-      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.PhotoZone AIKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ } }
+      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.aiKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ } }
       else if (id === 'pzuMonthly') { W.monthlyOn = t.checked; if (!t.checked) W.themeId = ''; var b = main.querySelector('#pzuMonthlyBox'); if (b) b.innerHTML = monthlyHtml(); refreshNav(); }
       else if (id === 'pzuTheme') { W.themeId = t.value; refreshNav(); }
     });
@@ -1239,7 +1276,7 @@ body.pzu-lock{overflow:hidden;}
         try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); }
       });
     });
-    Promise.all([fetchQuota(), fetchTokens(), fetchCats(), fetchThemes()]).then(function () { if (!closed) renderIfIdle(); });
+    Promise.all([fetchQuota(), fetchCats(), fetchThemes()]).then(function () { if (!closed) renderIfIdle(); });
   }
 
   /* ---------------- entry points ---------------- */
