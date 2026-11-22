@@ -62,7 +62,7 @@
     if (openStack.indexOf(m) < 0) openStack.push(m);
     lockScroll();
     var f = $('[autofocus]', m) || $('input:not([type=hidden]):not([type=file])', m);
-    if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 80);
+    if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, 80);
   }
   function closeModal(ref) {
     var m = typeof ref === 'string' ? document.getElementById(ref) : ref;
@@ -73,7 +73,7 @@
     lockScroll();
     var cb = m._onclose; m._onclose = null;
     if (cb) cb();
-    if (m._prev && m._prev.focus) { try { m._prev.focus({ preventScroll: true }); } catch (e) {} }
+    if (m._prev && m._prev.focus) { try { m._prev.focus({ preventScroll: true }); } catch (e) { } }
   }
   document.addEventListener('click', function (e) {
     var t = e.target;
@@ -112,7 +112,7 @@
       b.classList.toggle('active', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       if (on && b.scrollIntoView && getComputedStyle($('.st-nav')).flexDirection === 'row') {
-        try { b.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
+        try { b.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { }
       }
     });
     $$('.st-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.panel === name); });
@@ -711,6 +711,18 @@
     document.addEventListener('change', function (e) { if (e.target.matches('[data-setting]')) saveSetting(e.target); });
     $('#configureLocation').addEventListener('click', function () { if (window.PZGLocationNudge) window.PZGLocationNudge.open(); else toast('Location settings are still loading.', 'info'); });
 
+    function bindPref(id, key, onMsg, offMsg) {
+      var el = $(id); if (!el) return;
+      el.addEventListener('change', function () {
+        var body = {}; body[key] = el.checked ? 1 : 0;
+        postJSON('/update_ai_preference', body).then(function (r) {
+          if (!r.success) throw new Error(r.error || 'Could not save that setting.');
+          toast(el.checked ? onMsg : offMsg, 'success');
+        }).catch(function (e) { toast(e.message, 'error'); el.checked = !el.checked; });
+      });
+    }
+    bindPref('#aiOffToggle', 'ai_off', 'AI features turned off', 'AI features turned on');
+    bindPref('#milestoneEmailToggle', 'milestone_emails', 'Milestone emails on', 'Milestone emails off');
     /* badges + certificate order */
     badgeCount();
     var bg = $('#badgePickerGrid');
@@ -841,7 +853,7 @@
       var b = this; b.disabled = true; b.textContent = 'Signing out...';
       fetch('/auth/logout.php', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'X-PZG-Logout': '1', Accept: 'application/json' } })
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-        .then(function (j) { if (!j.success) throw new Error(); try { sessionStorage.removeItem('pzg_sb_user'); } catch (e) {} location.href = '/'; })
+        .then(function (j) { if (!j.success) throw new Error(); try { sessionStorage.removeItem('pzg_sb_user'); } catch (e) { } location.href = '/'; })
         .catch(function () { b.disabled = false; b.textContent = 'Sign out'; toast('Could not sign out. Please try again.', 'error'); });
     });
 
