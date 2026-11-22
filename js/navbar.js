@@ -322,6 +322,9 @@ html.pz-lock{overflow:hidden}
 .pz-r2:hover{background:var(--pz-soft)}.pz-r2 svg{color:#8a8f8b;flex:none}.pz-r2 span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-r2 em{font-style:normal;font-size:11.5px;font-weight:600;color:#8a8f8b;flex:none}
 .pz-pill{font-style:normal;flex:none;padding:3px 10px;border-radius:99px;background:var(--pz-soft);color:var(--pz-mute);font-size:11px;font-weight:700}
 .pz-pill.is-pro{background:var(--pz-accent);color:#fff}
+.pz-pill.is-max,.pzsb-pill.is-max{background:#14161b;color:#f3d98b}
+.pz-pill.is-max svg,.pzsb-pill.is-max svg{color:#d9b45a;vertical-align:-1px;margin-right:3px}
+.pz-bdg.max{background:#14161b;color:#f3d98b}.pz-bdg.max svg{color:#d9b45a}
 .pz-av{flex:none;border-radius:50%;object-fit:cover;background:var(--pz-tint);color:var(--pz-accent);display:grid;place-items:center;font:700 14px var(--pz-disp)}
 .pz-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
 .pz-sep{width:1px;height:22px;background:var(--pz-line);margin:0 6px}
@@ -634,6 +637,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const hiLocal = () => { const h = new Date().getHours(), pool = HI[h < 5 ? 'night' : h < 12 ? 'dawn' : h < 17 ? 'day' : h < 21 ? 'eve' : 'night']; let n = sess.get('pzg_hi'); if (typeof n !== 'number') { n = Math.floor(Math.random() * 97); sess.set('pzg_hi', n); } return pool[n % pool.length]; };
     const hi = (s) => (s && GR[s]) || hiLocal();
     const first = () => String((U.user && (U.user.fullName || U.user.username)) || '').trim().split(/\s+/)[0];
+    const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
+    const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : '')) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : 'Free')) + '</' + tag + '>'; };
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
@@ -764,7 +769,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span><button type="button" data-pz-nread>Mark all read</button></div><div class="pz-nl">' + ntHtml() + '</div><a class="pz-nf" href="/notifications">View all notifications</a></div></div>' +
         actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
-        '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 46) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></div>' +
+      '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 46) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span>' + tierPill('i', 'pz-pill') + '</div>' +
         accountLinks().map(itemHtml).join('') +
         (rv.length ? '<div class="pz-sl">Recently visited</div>' + rv.map(r => '<a class="pz-r2" href="' + esc(r.p) + '">' + ic('clock', 15) + '<span>' + esc(r.t) + '</span><em>' + esc(rel(r.ts)) + '</em></a>').join('') : '') +
         '<div class="pz-sl"></div><button type="button" class="pz-it" data-pz-logout><span class="pz-it-ic">' + ic('logout', 18) + '</span><span><b>Sign out</b></span></button></div></div>';
@@ -805,14 +810,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const u = U.user || {}, name = u.fullName || u.username || 'Account', pro = u.plan === 'pro', inn = U.ready && isIn();
       let top = '';
       if (inn) {
-        top = '<a class="pz-du" href="' + esc(profileHref()) + '">' + avatar('', 52) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span><i class="pz-pill' + (pro ? ' is-pro' : '') + '">' + (pro ? 'Pro' : 'Free') + '</i></a>' +
+        top = '<a class="pz-du" href="' + esc(profileHref()) + '">' + avatar('', 52) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span>' + tierPill('i', 'pz-pill') + '</a>' +
           '<div class="pz-dq">' + actBtn('pz-btn pz-btn-p', 17, true) + '<a class="pz-btn" href="/cloud">' + ic('cloud', 17) + 'Cloud</a></div>';
       } else if (U.ready) {
         top = '<div class="pz-du pz-du-g"><b>Join PhotoZone Graphy</b><small>Upload, enter contests and get discovered.</small></div><div class="pz-dq"><a class="pz-btn" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p" href="/auth/signup">Sign up</a></div><a class="pz-pro" href="/membership"><b>See pricing</b><span>Free and Pro plans, Cloud and Transfer. 7-day free trial.</span></a>';
       }
       const sl = document.getElementById('pzcStorageLabel'), stText = sl ? sl.textContent.trim() : '';
       const cloudG = isCloudApp ? '<details class="pz-ag" open><summary>' + ic('cloud', 17) + '<span>Your Cloud</span>' + ic('chev', 16) + '</summary>' + CLOUD_VIEWS.map(v => '<a class="pz-dl" href="#/' + v[0] + '">' + ic(v[2], 18) + '<span>' + v[1] + '</span></a>').join('') + (stText && !/loading/i.test(stText) ? '<p class="pz-note">' + esc(stText) + '</p>' : '') + '</details>' : '';
-      const pro2 = (inn && !pro) ? '<a class="pz-pro" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads. 7-day free trial.</span></a>' : '';
+      const pro2 = (inn && !pro) ? '<a class="pz-pro" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads. 7-day free trial.</span></a>' : ((inn && tierOf() === 'pro' && u.maxOn) ? '<a class="pz-pro" href="' + ST + 'billing"><b>Upgrade to Max</b><span>The most space and the highest limits.</span></a>' : '');
       const pins = pinned(), recs = visits(3), hp = here(), isPinned = pins.some(x => x.p === hp), canPin = hp !== '/' && !QUIET.test(hp);
       const pinHtml = pins.length ? '<div class="pz-dl-h">Pinned</div>' + pins.map(x => '<a class="pz-r2" href="' + esc(x.p) + '">' + ic('pin', 15) + '<span>' + esc(x.t) + '</span></a>').join('') : '';
       const recHtml = (recs.length || canPin) ? '<div class="pz-dl-h">Recently visited' + (canPin ? '<button type="button" data-pz-pin>' + (isPinned ? 'Unpin this page' : 'Pin this page') + '</button>' : '') + '</div>' + recs.map(r => '<a class="pz-r2" href="' + esc(r.p) + '">' + ic('clock', 15) + '<span>' + esc(r.t) + '</span><em>' + esc(rel(r.ts)) + '</em></a>').join('') : '';
@@ -1076,7 +1081,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         } else if (r.th && /^(https:\/\/|\/(?!\/))/.test(r.th)) icon = '<span class="pz-ri-ic"><img src="' + esc(r.th) + '" alt="" width="40" height="40" loading="lazy" decoding="async" data-fb="1" data-i=""></span>';
         else icon = '<span class="pz-ri-ic">' + ic(r.ic || ty.ic, 17) + '</span>';
         const right = r.q ? '<span class="pz-rx" role="button" title="Remove" aria-label="Remove ' + esc(r.l) + ' from recent searches">' + ic('x', 14) + '</span>'
-          : (r.pro ? '<i class="pz-bdg pro">' + ic('bolt', 10) + 'Pro</i>' : '') + (r.ver ? '<i class="pz-bdg ver" title="Verified">' + ic('check', 11) + '</i>' : '') + (r.tag !== null && !r.q ? '<em>' + esc(r.tag || ty.n) + '</em>' : '');
+          : (r.max ? '<i class="pz-bdg max">' + ic('crown', 10) + 'Max</i>' : (r.pro ? '<i class="pz-bdg pro">' + ic('bolt', 10) + 'Pro</i>' : '')) + (r.ver ? '<i class="pz-bdg ver" title="Verified">' + ic('check', 11) + '</i>' : '') + (r.tag !== null && !r.q ? '<em>' + esc(r.tag || ty.n) + '</em>' : '');
         return '<a class="pz-ri ty-' + (r.t === 'user' || TY[r.t] ? r.t : 'page') + (r.cls ? ' ' + r.cls : '') + '" role="option" href="' + esc(r.h || '#') + '" data-i="' + i + '">' + icon +
           '<span class="pz-ri-t"><b>' + (r.noHl ? esc(r.l) : hl(r.l, toks)) + '</b>' + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span><span class="pz-ri-r">' + right + '</span></a>';
       };
@@ -1109,7 +1114,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         if (remote) {
           if (remote.cert) groups.push({ t: 'cert', label: TY.cert.g, sc: 99, rows: [{ t: 'cert', l: remote.cert.l, s: remote.cert.s, h: remote.cert.h, noHl: 1 }] });
           if (remote.users.length) {
-            const ur = remote.users.map(u => ({ t: 'user', l: u.n, s: '@' + u.u + (u.l ? ' \u00B7 ' + u.l : ''), h: '/@' + encodeURIComponent(u.u), av: u.a, pro: u.p, ver: u.v, tag: null }));
+            const ur = remote.users.map(u => ({ t: 'user', l: u.n, s: '@' + u.u + (u.l ? ' \u00B7 ' + u.l : ''), h: '/@' + encodeURIComponent(u.u), av: u.a, pro: u.p, max: u.m, ver: u.v, tag: null }));
             if (remote.more) ur.push({ t: 'user', l: 'See all photographers for \u201C' + q + '\u201D', h: '/photographers?q=' + encodeURIComponent(q), ic: 'arrowr', more: 1, noHl: 1, tag: null });
             groups.push({ t: 'user', label: TY.user.g, rows: ur, sc: 5.5 });
           }
@@ -1145,7 +1150,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
             .then(d => {
               if (!d || !Array.isArray(d.users)) return;
               const clean = {
-                more: !!d.more, users: d.users.slice(0, 5).filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({ u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '', l: String(u.l || '').slice(0, 80), p: !!u.p, v: !!u.v })),
+                more: !!d.more, users: d.users.slice(0, 5).filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({ u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '', l: String(u.l || '').slice(0, 80), p: !!u.p, m: !!u.m, v: !!u.v })),
                 cert: d.cert && safeHref(d.cert.h) ? { l: String(d.cert.l).slice(0, 60), s: String(d.cert.s || '').slice(0, 100), h: d.cert.h } : null
               };
               RC.set(key, clean);
@@ -1291,9 +1296,9 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         const u = U.user, name = u.fullName || u.username || 'Account', ini = esc(name.trim().charAt(0).toUpperCase());
         hd.innerHTML = '<span>' + esc(hi('sidebar')) + ',</span><b>' + esc(first()) + '</b>';
         const av = u.avatar ? '<img class="pzsb-av" src="' + esc(u.avatar) + '" alt="" width="42" height="42" decoding="async" data-fb="1" data-i="' + ini + '">' : '<span class="pzsb-av pzsb-av-i">' + ini + '</span>';
-        el.innerHTML = (u.plan !== 'pro' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>Try it free for 7 days</i></a>' : '') +
+        el.innerHTML = (u.plan !== 'pro' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>Try it free for 7 days</i></a>' : (tierOf() === 'pro' && u.maxOn ? '<a class="pzsb-up" href="' + ST + 'billing"><b>Upgrade to Max</b><span>The most space and the highest limits</span></a>' : '')) +
           '<div class="pzsb-tools"><a href="/upload_image">Upload photo</a><button type="button" data-act="top">Back to top</button></div>' +
-          '<div class="pzsb-card"><a class="pzsb-me" href="' + esc(profileHref()) + '">' + av + '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills"><span class="pzsb-pill' + (u.plan === 'pro' ? ' is-pro' : '') + '">' + (u.plan === 'pro' ? 'Pro' : 'Free') + '</span>' + (u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
+          '<div class="pzsb-card"><a class="pzsb-me" href="' + esc(profileHref()) + '">' + av + '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills">' + tierPill('span', 'pzsb-pill') + (u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
           '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php" data-pzg-sidebar-logout="1">Sign out</a></div></div>';
       }
 
