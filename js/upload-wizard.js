@@ -9,7 +9,7 @@
  * data-pzg-upload), or when code calls PZGUploadWizard.open(). Ctrl/Cmd/Shift/middle-click and target=_blank still
  * go to the full page, and the wizard always offers "Open the full upload page". On /upload_image itself it does nothing.
  *
- * Steps: Photo > Title (+GenSoki AI) > Categories > Tags > Details (location, camera, monthly awards) > Review
+ * Steps: Photo > Title (+PhotoZone AI) > Categories > Tags > Details (location, camera, monthly awards) > Review
  * It reuses your existing endpoints and rules: get_upload_quota, get_token_status, check_can_upload, check_duplicate,
  * check_content_safety (fail-open, once, at submit), generate_ai_content, get_tags_categories, search_location,
  * recent_locations, get_monthly_themes, save_image, and the image worker. Drafts use the same localStorage key as
@@ -42,7 +42,7 @@
     maxDimension: 4000,
     draftKey: 'pzg_upload_drafts',
     maxDrafts: 3,
-    gensokiKey: 'pzg_gensoki_settings',
+    PhotoZone AIKey: 'pzg_PhotoZone AI_settings',
     catCacheKey: 'pzg_tags_categories_cache',
     catCacheTtl: 4 * 60 * 60 * 1000
   };
@@ -243,8 +243,8 @@
   /* ---------------- drafts (same key + shape as the upload page) ---------------- */
   function getDrafts() { try { var r = localStorage.getItem(CONFIG.draftKey); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
   function setDrafts(d) { try { localStorage.setItem(CONFIG.draftKey, JSON.stringify(d)); } catch (e) { /* full or blocked */ } }
-  function loadGensokiSettings() {
-    try { var r = localStorage.getItem(CONFIG.gensokiKey); if (r) return JSON.parse(r); } catch (e) { /* defaults */ }
+  function loadPhotoZone AISettings() {
+    try { var r = localStorage.getItem(CONFIG.PhotoZone AIKey); if (r) return JSON.parse(r); } catch (e) { /* defaults */ }
     return { altText: true, captions: true, tags: true, categories: true };
   }
 
@@ -465,7 +465,7 @@ body.pzu-lock{overflow:hidden;}
 
   function fetchQuota() {
     return getJson('/get_upload_quota').then(function (d) {
-      if (d && d.success) M.quota = { isUnlimited: !!d.is_pro, dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit, usedToday: d.used_today, usedWeek: d.used_this_week, target: d.compress_target_bytes || 1048576 };
+      if (d && d.success) M.quota = { isUnlimited: false, dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit, usedToday: d.used_today, usedWeek: d.used_this_week, target: d.compress_target_bytes || 1048576 };
     }).catch(function () { /* non-critical */ });
   }
   function fetchTokens() {
@@ -512,7 +512,7 @@ body.pzu-lock{overflow:hidden;}
         cats: [], tags: [], catQ: '', tagQ: '', catHint: '',
         loc: null, locQ: '', locResults: null, locRecent: null,
         monthlyOn: false, themeId: '',
-        ai: { model: 'gensoki_yleinen', settings: loadGensokiSettings(), showSet: false, busy: false, status: '', statusType: '' },
+        ai: { model: 'PhotoZone AI_yleinen', settings: loadPhotoZone AISettings(), showSet: false, busy: false, status: '', statusType: '' },
         sub: { busy: false, idx: 0, dup: null, dupResolve: null, dupReject: null },
         nsfwAllowed: true, nsfwVerdict: null, nsfwSurety: null,
         draftId: null, draftSaved: false, info: '', quotaHit: false, result: null
@@ -522,12 +522,12 @@ body.pzu-lock{overflow:hidden;}
 
     var shell = document.createElement('div');
     shell.innerHTML =
-'<div class="pzu-overlay pzg-nudge-overlay" role="presentation"><div class="pzu-card" role="dialog" aria-modal="true" aria-labelledby="pzuTitle" tabindex="-1">' +
-  '<button type="button" class="pzu-close" data-act="close" aria-label="Close">' + svg('x') + '</button>' +
-  '<aside class="pzu-visual" id="pzuVisual"></aside>' +
-  '<div class="pzu-body"><div class="pzu-head" id="pzuHead"></div><div class="pzu-scroll" id="pzuScroll"><div class="pzu-inner" id="pzuMain" aria-live="polite"></div></div><div class="pzu-foot" id="pzuFoot"></div></div>' +
-  '<input type="file" id="pzuFile" accept="image/jpeg,image/png,image/webp,.heic,.heif" hidden>' +
-'</div></div>';
+      '<div class="pzu-overlay pzg-nudge-overlay" role="presentation"><div class="pzu-card" role="dialog" aria-modal="true" aria-labelledby="pzuTitle" tabindex="-1">' +
+      '<button type="button" class="pzu-close" data-act="close" aria-label="Close">' + svg('x') + '</button>' +
+      '<aside class="pzu-visual" id="pzuVisual"></aside>' +
+      '<div class="pzu-body"><div class="pzu-head" id="pzuHead"></div><div class="pzu-scroll" id="pzuScroll"><div class="pzu-inner" id="pzuMain" aria-live="polite"></div></div><div class="pzu-foot" id="pzuFoot"></div></div>' +
+      '<input type="file" id="pzuFile" accept="image/jpeg,image/png,image/webp,.heic,.heif" hidden>' +
+      '</div></div>';
     overlay = shell.firstChild;
     card = overlay.querySelector('.pzu-card');
     main = overlay.querySelector('#pzuMain');
@@ -782,28 +782,28 @@ body.pzu-lock{overflow:hidden;}
       }, 'image/webp', 0.97);
     }
 
-    /* ---- STEP 2: title + GenSoki + alt text ---- */
+    /* ---- STEP 2: title + PhotoZone AI + alt text ---- */
     function aiHtml() {
-      var a = W.ai, poetro = a.model === 'gensoki_poetro', s = a.settings, t = M.tokens;
+      var a = W.ai, poetro = a.model === 'PhotoZone AI_poetro', s = a.settings, t = M.tokens;
       var opt = function (id, key, label, off) { return '<label class="' + (off ? 'pzu-off' : '') + '"><input type="checkbox" data-gs="' + key + '"' + (s[key] && !off ? ' checked' : '') + (off ? ' disabled' : '') + '>' + label + '</label>'; };
       var tok = '';
-      if (t && t.limit > 0) {
+      if (false) {
         var p = Math.min(100, Math.round(t.used / t.limit * 100));
         tok = '<div style="margin-top:10px"><div class="pzu-bar-top"><span>' + Number(t.used).toLocaleString() + ' / ' + Number(t.limit).toLocaleString() + ' AI tokens used this cycle</span><span>' + Number(t.balance).toLocaleString() + ' left</span></div><div class="pzu-bar"><i class="' + (p >= 100 ? 'pzu-full' : '') + '" style="width:' + p + '%"></i></div></div>';
       }
-      return '<div class="pzu-ai" id="pzuAi"><h3><span>\u2726 GenSoki AI</span><button type="button" class="pzu-link" data-act="ai-opts">' + (a.showSet ? 'Hide options' : 'Options') + '</button></h3>' +
-        '<div class="pzu-models"><button type="button" class="pzu-model" data-act="ai-model" data-v="gensoki_yleinen" aria-pressed="' + (!poetro) + '">GenSoki Yleinen</button><button type="button" class="pzu-model" data-act="ai-model" data-v="gensoki_poetro" aria-pressed="' + poetro + '">GenSoki Poetro</button></div>' +
+      return '<div class="pzu-ai" id="pzuAi"><h3><span>\u2726 PhotoZone AI AI</span><button type="button" class="pzu-link" data-act="ai-opts">' + (a.showSet ? 'Hide options' : 'Options') + '</button></h3>' +
+        '<div class="pzu-models"><button type="button" class="pzu-model" data-act="ai-model" data-v="PhotoZone AI_yleinen" aria-pressed="' + (!poetro) + '">PhotoZone AI Yleinen</button><button type="button" class="pzu-model" data-act="ai-model" data-v="PhotoZone AI_poetro" aria-pressed="' + poetro + '">PhotoZone AI Poetro</button></div>' +
         (a.showSet ? '<div class="pzu-ai-set">' + opt('a', 'altText', 'Alt text') + opt('c', 'captions', 'Caption suggestions (5 options)') + opt('t', 'tags', 'Suggested tags', poetro) + opt('k', 'categories', 'Suggested categories', poetro) + '<span class="pzu-fine" style="margin:0">Saved on this device.</span></div>' : '') +
-        '<button type="button" class="pzu-btn pzu-primary" style="width:100%" data-act="ai-gen"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? '<span class="pzu-spin"></span> Generating\u2026' : 'Generate with GenSoki') + '</button>' +
+        '<button type="button" class="pzu-btn pzu-primary" style="width:100%" data-act="ai-gen"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? '<span class="pzu-spin"></span> Generating\u2026' : 'Generate with PhotoZone AI') + '</button>' +
         (a.status ? '<div class="pzu-status ' + (a.statusType === 'ok' ? 'pzu-ok' : (a.statusType === 'bad' ? 'pzu-bad' : '')) + '">' + esc(a.status) + '</div>' : '') +
         (W.captionOptions.length ? '<div class="pzu-sub" style="margin:12px 0 0">Choose a caption</div><div class="pzu-caps">' + W.captionOptions.map(function (c, i) { return '<button type="button" class="pzu-cap" data-act="caption" data-i="' + i + '" aria-pressed="' + (W.captionPick === i) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
-        tok + '<p class="pzu-fine">By using this feature you agree to <a href="/terms#gensoki-ai" target="_blank" rel="noopener">GenSoki\u2019s terms of use</a>.</p></div>';
+        tok + '<p class="pzu-fine">By using this feature you agree to <a href="/terms#PhotoZone AI-ai" target="_blank" rel="noopener">PhotoZone AI\u2019s terms of use</a>.</p></div>';
     }
     function renderAi() { var el = main.querySelector('#pzuAi'); if (el) el.outerHTML = aiHtml(); }
     function viewTitle() {
       var aiLocked = W.altAiOriginal !== null && !W.altEdit;
       return h2('Name your photo') + errBox() +
-        '<p class="pzu-lede">A clear title is your caption and what search engines show. Need ideas? Let GenSoki suggest some.</p>' +
+        '<p class="pzu-lede">A clear title is your caption and what search engines show. Need ideas? Let PhotoZone AI suggest some.</p>' +
         '<div class="pzu-field"><label for="pzuTitleIn">Title <small id="pzuTitleCount">0 / 100</small></label><input type="text" class="pzu-input" id="pzuTitleIn" maxlength="100" placeholder="Give your photo a clear, meaningful title" value="' + esc(W.title) + '"></div>' +
         aiHtml() +
         '<div class="pzu-field"><label for="pzuAltIn">Alt text <small>optional \u00b7 <span id="pzuAltCount">0 / 1000</span></small></label>' +
@@ -823,13 +823,13 @@ body.pzu-lock{overflow:hidden;}
       var a = W.ai;
       if (a.busy) return;
       if (!W.file) { a.status = 'Choose a photo first.'; a.statusType = 'bad'; renderAi(); return; }
-      var poetro = a.model === 'gensoki_poetro', s = a.settings, comps = [];
+      var poetro = a.model === 'PhotoZone AI_poetro', s = a.settings, comps = [];
       if (s.altText) comps.push('alt_text');
       if (s.captions) comps.push('captions');
       if (s.tags && !poetro) comps.push('tags');
       if (s.categories && !poetro) comps.push('categories');
       if (!comps.length) { a.status = 'Nothing is switched on in Options. Enable at least one.'; a.statusType = 'bad'; renderAi(); return; }
-      a.busy = true; a.status = 'GenSoki is looking at your photo\u2026'; a.statusType = ''; renderAi();
+      a.busy = true; a.status = 'PhotoZone AI is looking at your photo\u2026'; a.statusType = ''; renderAi();
       compressToWebP(W.file, 1048576).then(function (blob) {
         var fd = new FormData();
         fd.append('file', blob, 'analyze.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(',')); fd.append('model_key', a.model);
@@ -842,7 +842,7 @@ body.pzu-lock{overflow:hidden;}
         if (closed) return;
         a.busy = false;
         if (!d.success) {
-          a.status = d.error === 'INSUFFICIENT_TOKENS' ? 'Not enough tokens left (need about ' + d.needed + ', you have ' + d.balance + '). Tokens refill on your monthly cycle.' : (d.error || 'Could not generate right now.');
+          a.status = d.error === 'INSUFFICIENT_TOKENS' ? ("You've used your " + (d.scope || '') + ' PhotoZone AI allowance.') : (d.error || 'Could not generate right now.');
           a.statusType = 'bad'; renderAi(); return;
         }
         var r = d.result || {}, addedT = 0, addedC = 0;
@@ -850,14 +850,14 @@ body.pzu-lock{overflow:hidden;}
         if (r.captions && r.captions.length) { W.captionOptions = r.captions; W.captionPick = -1; }
         (r.tags || []).forEach(function (t) { if (!has(W.tags, t)) { W.tags.push(t); addedT++; } });
         (r.categories || []).forEach(function (c) { if (!has(W.cats, c)) { W.cats.push(c); addedC++; } });
-        a.status = 'Done! ' + d.tokens_charged + ' tokens used.' + (addedC || addedT ? ' Added ' + addedC + ' categories and ' + addedT + ' tags; you can review them in the next steps.' : '');
+        a.status = 'Done!' + (addedC || addedT ? ' Added ' + addedC + ' categories and ' + addedT + ' tags; you can review them in the next steps.' : '');
         a.statusType = 'ok';
         fetchTokens().then(function () { if (!closed && W.mode === 'step' && W.step === 1) renderAi(); });
         scheduleDraft(); renderIfIdle(); if (W.step === 1) { renderAi(); updateAltCount(); var al = main.querySelector('#pzuAltIn'); if (al) { al.value = W.alt; al.readOnly = W.altAiOriginal !== null && !W.altEdit; } }
         refreshNav();
       }).catch(function () {
         if (closed) return;
-        a.busy = false; a.status = 'Could not reach GenSoki. Please try again.'; a.statusType = 'bad'; renderAi();
+        a.busy = false; a.status = 'Could not reach PhotoZone AI. Please try again.'; a.statusType = 'bad'; renderAi();
       });
     }
 
@@ -1020,6 +1020,7 @@ body.pzu-lock{overflow:hidden;}
         var d; try { d = JSON.parse(raw); } catch (e) { W.nsfwVerdict = 'check_failed'; return; }   // fail open
         if (!d.success) { W.nsfwVerdict = 'check_failed'; return; }
         W.nsfwSurety = d.surety_percent; W.nsfwVerdict = d.verdict;
+        W.safetyToken = d.safety_token || null;
         if (d.verdict === 'blocked') W.nsfwAllowed = false;
       }).catch(function () { W.nsfwVerdict = 'check_failed'; W.nsfwAllowed = true; });
     }
@@ -1061,7 +1062,7 @@ body.pzu-lock{overflow:hidden;}
             metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, exact_hash: exactHash, phash: phash,
             image_width: dims.width || null, image_height: dims.height || null, image_file_size_bytes: blob.size || null,
             monthly_theme_id: (W.monthlyOn && W.themeId) ? parseInt(W.themeId, 10) : null,
-            nsfw_surety_percent: W.nsfwSurety, nsfw_verdict: W.nsfwVerdict, csrf_token: W.csrf
+            safety_token: W.safetyToken || null, csrf_token: W.csrf
           })
         });
         var lines = (await res.text()).trim().split('\n').map(function (l) { return l.trim(); });
@@ -1196,7 +1197,7 @@ body.pzu-lock{overflow:hidden;}
         W.altEdit = t.checked; var al = main.querySelector('#pzuAltIn'); if (al) { al.readOnly = !t.checked; if (t.checked) al.focus(); }
         if (t.checked && W.altAiOriginal !== null) W.altSource = 'ai_edited'; else if (!t.checked && W.altAiOriginal !== null && W.alt === W.altAiOriginal) W.altSource = 'ai_generated';
       }
-      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.gensokiKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ } }
+      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.PhotoZone AIKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ } }
       else if (id === 'pzuMonthly') { W.monthlyOn = t.checked; if (!t.checked) W.themeId = ''; var b = main.querySelector('#pzuMonthlyBox'); if (b) b.innerHTML = monthlyHtml(); refreshNav(); }
       else if (id === 'pzuTheme') { W.themeId = t.value; refreshNav(); }
     });
