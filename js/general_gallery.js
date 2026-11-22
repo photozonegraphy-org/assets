@@ -182,7 +182,7 @@ function flushImpressions() {
   fetch(BASE_URL + '/general_gallery_api?action=log_impressions', {
     method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items: batch, event_type: 'impression', feed_mode: feedMode })
-  }).catch(function () {});
+  }).catch(function () { });
 }
 window.addEventListener('beforeunload', flushImpressions);
 document.addEventListener('visibilitychange', function () { if (document.hidden) flushImpressions(); });
@@ -194,7 +194,7 @@ if (window.ImgTrack && typeof ImgTrack.on === 'function') {
   });
   ImgTrack.on('view', function (ev) {
     if (currentUserId && ev && ev.sf === 'gallery_modal' && ev.id > 0) {
-      fetch(BASE_URL + '/general_gallery_api?' + 'action=view&id=' + ev.id, { method: 'POST', keepalive: true }).catch(function () {});
+      fetch(BASE_URL + '/general_gallery_api?' + 'action=view&id=' + ev.id, { method: 'POST', keepalive: true }).catch(function () { });
     }
   });
 }
@@ -302,7 +302,7 @@ function placeItem(img, idx) {
   const item = document.createElement('div');
   item.className = 'gal-item';
   item.dataset.id = img.id;
-  item.dataset.imgtId = img.id; item.dataset.imgtVariant = 'main'; item.dataset.imgtSurface = 'gallery'; item.dataset.imgtSrc = feedMode; item.dataset.imgtPos = idx;
+  item.dataset.imgtId = img.id; item.dataset.imgtVariant = 'thumb'; item.dataset.imgtSurface = 'gallery'; item.dataset.imgtSrc = feedMode; item.dataset.imgtPos = idx;
   item.style.aspectRatio = ratio;
 
   const likeBtnHtml = isOwner ? '' :
@@ -311,7 +311,7 @@ function placeItem(img, idx) {
 
   item.innerHTML =
     '<div class="gal-img-w" style="aspect-ratio:' + ratio + '">' +
-    '<img class="gal-img" data-src="' + eh(img.image_url) + '" alt="' + eh(img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
+  '<img class="gal-img" data-src="' + eh(img.thumb_url || img.image_url) + '" alt="' + eh(img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
     (cats[0] ? '<div class="gh-cat">' + eh(cats[0]) + '</div>' : '') +
     '<div class="gh-actions">' + likeBtnHtml +
     '<button class="gh-btn" title="Copy link" aria-label="Copy link" data-action="copy"><i class="fas fa-link"></i></button>' +
@@ -534,7 +534,7 @@ function ensureDetails(ids) {
       if (data && data.items) Object.keys(data.items).forEach(function (k) { data.items[k]._t = Date.now(); detailCache[k] = data.items[k]; });
       paintStats();
     })
-    .catch(function () {})
+    .catch(function () { })
     .then(function () { ids.forEach(function (id) { delete detailInflight[id]; }); });
   ids.forEach(function (id) { detailInflight[id] = p; });
   return p;
@@ -553,6 +553,7 @@ function hoverPrefetch(id) {
 function buildStage(img) {
   const ar = (img.width && img.height) ? img.width / img.height : 1.5;
   gmFrame.style.setProperty('--ar', ar);
+  gmFrame.style.background = img.thumb_url ? 'center / contain no-repeat url(' + JSON.stringify(img.thumb_url) + ')' : '';
   mImg.classList.add('loading');
   mImg.alt = img.title || 'Photo by ' + img.full_name;
   mImg.onload = function () { mImg.classList.remove('loading'); };
@@ -593,7 +594,7 @@ function openModalByIndex(index, mode) {
   updateModalNav();
   mbody.innerHTML = panelHtml(detailCache[img.id] || img, !!detailCache[img.id]);
   mbody.scrollTop = 0;
-  if (!wasOpen) { const c = document.getElementById('mclose'); if (c) { try { c.focus({ preventScroll: true }); } catch (e) {} } }
+  if (!wasOpen) { const c = document.getElementById('mclose'); if (c) { try { c.focus({ preventScroll: true }); } catch (e) { } } }
 
   // current + next + previous in one round trip
   const want = [img.id];
@@ -613,10 +614,10 @@ function openModalByIndex(index, mode) {
   // Universal tracker: one view per opened photo (counted once the main image is loaded + visible for 1 s,
   // active viewing time is sent by heartbeat until the photo changes or the modal closes).
   if (window.ImgTrack && typeof ImgTrack.view === 'function') {
-    if (trackView) { try { trackView.end(); } catch (e) {} trackView = null; }
+    if (trackView) { try { trackView.end(); } catch (e) { } trackView = null; }
     const tnav = mode === 'root' ? 'deeplink' : mode === 'none' ? 'history'
       : (!wasOpen || lastTrackIndex < 0) ? 'open'
-      : (index === lastTrackIndex + 1 ? 'next' : (index === lastTrackIndex - 1 ? 'prev' : 'similar'));
+        : (index === lastTrackIndex + 1 ? 'next' : (index === lastTrackIndex - 1 ? 'prev' : 'similar'));
     trackView = ImgTrack.view({ id: img.id, el: mImg, surface: 'gallery_modal', src: feedMode, nav: tnav, from: prevImgId });
     lastTrackIndex = index; prevImgId = img.id;
   }
@@ -625,7 +626,7 @@ function openModalByIndex(index, mode) {
 function hideModal() {
   clearTimeout(viewTimer);
   modalToken++;
-  if (trackView) { try { trackView.end(); } catch (e) {} trackView = null; }
+  if (trackView) { try { trackView.end(); } catch (e) { } trackView = null; }
   lastTrackIndex = -1; prevImgId = 0;
   if (modal) { modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); }
   document.body.style.overflow = '';
@@ -634,7 +635,7 @@ function hideModal() {
   if (similarObserver) { similarObserver.disconnect(); similarObserver = null; }
   similarState.imageId = null;
   setTimeout(function () { if (!isModalOpen()) mbody.innerHTML = ''; }, 200);
-  if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) {} }
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { } }
   lastFocus = null;
 }
 function closeModal() {
@@ -665,22 +666,22 @@ function panelHtml(d, full) {
   h += '<h2 class="gm-title">' + eh(d.title || 'Untitled') + '</h2>';
 
   h += '<div class="gm-person"><span class="gm-av">' + avatar + '</span><div class="gm-pn">' +
-       '<a href="' + eh(profileUrl(d.username)) + '" target="_blank" rel="noopener">' + eh(d.full_name) + (d.verified ? '<i class="fas fa-circle-check verif" title="Verified"></i>' : '') + '</a>' +
-       '<small>@' + eh(d.username) + (d.country ? ' · ' + eh(d.country) : '') + '</small></div>';
+    '<a href="' + eh(profileUrl(d.username)) + '" target="_blank" rel="noopener">' + eh(d.full_name) + (d.verified ? '<i class="fas fa-circle-check verif" title="Verified"></i>' : '') + '</a>' +
+    '<small>@' + eh(d.username) + (d.country ? ' · ' + eh(d.country) : '') + '</small></div>';
   if (!isOwner) {
     h += '<div class="gm-acts"><button type="button" class="m-followbtn' + (d.user_following ? ' following' : '') + '" id="mFollowBtn" data-act="follow" data-uid="' + d.user_id + '">' + (d.user_following ? 'Following' : 'Follow') + '</button>' +
-         '<button type="button" class="m-likebtn' + (d.user_liked ? ' liked' : '') + '" id="mLikeBtn" data-act="like" data-img-id="' + d.id + '"><i class="fa-' + (d.user_liked ? 'solid' : 'regular') + ' fa-heart"></i><span class="m-like-count-txt">' + fmtNum(d.like_count) + '</span></button></div>';
+      '<button type="button" class="m-likebtn' + (d.user_liked ? ' liked' : '') + '" id="mLikeBtn" data-act="like" data-img-id="' + d.id + '"><i class="fa-' + (d.user_liked ? 'solid' : 'regular') + ' fa-heart"></i><span class="m-like-count-txt">' + fmtNum(d.like_count) + '</span></button></div>';
   }
   h += '</div>';
 
   if (a && a.summary) h += '<p class="gm-lede">' + eh(a.summary) + '</p>';
 
   h += '<dl class="gm-stats"><div><dt>Views</dt><dd data-stat="views">' + fmtCount(d.view_count) + '</dd></div>' +
-       '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +
-       '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + eh(d.created_label || getTimeAgo(ts)) + '<small style="display:block;font-size:.74rem;font-weight:500;color:var(--ink-4)">' + eh(getTimeAgo(ts)) + '</small></dd></div></dl>';
+    '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +
+    '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + eh(d.created_label || getTimeAgo(ts)) + '<small style="display:block;font-size:.74rem;font-weight:500;color:var(--ink-4)">' + eh(getTimeAgo(ts)) + '</small></dd></div></dl>';
   if (full) h += '<dl class="gm-stats gm-stats2"><div><dt>Impressions</dt><dd data-stat="impressions">' + fmtCount(d.impressions_count) + '</dd></div>' +
-       '<div><dt>Avg. view time</dt><dd data-stat="avg">' + fmtSecs(d.avg_view_s) + '</dd></div>' +
-       '<div><dt>Interactions</dt><dd data-stat="acts">' + fmtCount(d.interactions) + '</dd></div></dl>';
+    '<div><dt>Avg. view time</dt><dd data-stat="avg">' + fmtSecs(d.avg_view_s) + '</dd></div>' +
+    '<div><dt>Interactions</dt><dd data-stat="acts">' + fmtCount(d.interactions) + '</dd></div></dl>';
 
   if (!full) {
     h += '<div class="gm-skel" style="height:84px"></div><div class="gm-skel" style="height:150px"></div>';
@@ -694,9 +695,9 @@ function panelHtml(d, full) {
       if (d.visuals) {
         const long = d.visuals.split(/\s+/).length > 60;
         h += '<div class="gm-rm' + (long ? '' : ' open') + '" data-rm><div class="gm-rm-body">' + eh(d.visuals) + '</div>' +
-             (long ? '<button type="button" class="gm-rm-btn" data-act="rm"><span>Read more</span><i class="fas fa-chevron-down"></i></button>' : '') + '</div>';
+          (long ? '<button type="button" class="gm-rm-btn" data-act="rm"><span>Read more</span><i class="fas fa-chevron-down"></i></button>' : '') + '</div>';
       }
-      h += '<p class="gm-ai-note"><i class="fas fa-circle-info"></i> Detected by GenSoki. It is an AI and can make mistakes, see our <a href="/terms#gensoki-ai" target="_blank" rel="noopener">terms</a>.</p></section>';
+      h += '<p class="gm-ai-note"><i class="fas fa-circle-info"></i> Written by PhotoZone AI. It can make mistakes, see our <a href="/terms#photozone-ai" target="_blank" rel="noopener">terms</a>.</p></section>';
     }
 
     const specs =
@@ -711,15 +712,15 @@ function panelHtml(d, full) {
   if (tags.length) h += '<section class="gm-sec"><h3 class="gm-h">Tags</h3><div class="gm-chips">' + tags.slice(0, 14).map(function (t) { return '<button type="button" class="gm-tag" data-act="tag" data-v="' + eh(t) + '">#' + eh(t) + '</button>'; }).join('') + '</div></section>';
 
   h += '<div class="gm-btns"><button type="button" class="gm-btn" data-act="copy"><i class="fas fa-link"></i>Copy link</button>' +
-       (isOwner ? '<button type="button" class="gm-btn" data-act="edit"><i class="fas fa-pen"></i>Request edit</button>' : '<button type="button" class="gm-btn" data-act="report"><i class="fas fa-flag"></i>Report</button>') +
-       '<span class="gm-share" role="group" aria-label="Share"><button type="button" data-act="share" data-v="facebook" aria-label="Share on Facebook"><i class="fab fa-facebook-f"></i></button>' +
-       '<button type="button" data-act="share" data-v="whatsapp" aria-label="Share on WhatsApp"><i class="fab fa-whatsapp"></i></button>' +
-       '<button type="button" data-act="share" data-v="twitter" aria-label="Share on X"><i class="fab fa-x-twitter"></i></button>' +
-       '<button type="button" data-act="share" data-v="native" aria-label="More share options"><i class="fas fa-share-nodes"></i></button></span></div>';
+    (isOwner ? '<button type="button" class="gm-btn" data-act="edit"><i class="fas fa-pen"></i>Request edit</button>' : '<button type="button" class="gm-btn" data-act="report"><i class="fas fa-flag"></i>Report</button>') +
+    '<span class="gm-share" role="group" aria-label="Share"><button type="button" data-act="share" data-v="facebook" aria-label="Share on Facebook"><i class="fab fa-facebook-f"></i></button>' +
+    '<button type="button" data-act="share" data-v="whatsapp" aria-label="Share on WhatsApp"><i class="fab fa-whatsapp"></i></button>' +
+    '<button type="button" data-act="share" data-v="twitter" aria-label="Share on X"><i class="fab fa-x-twitter"></i></button>' +
+    '<button type="button" data-act="share" data-v="native" aria-label="More share options"><i class="fas fa-share-nodes"></i></button></span></div>';
 
   h += '<div class="gm-more"><div id="gmBy" hidden><h3 class="gm-rowh">More by ' + eh(d.full_name) + '</h3><div class="gm-row" id="gmByRow"></div></div>' +
-       '<div id="similarSection" hidden><h3 class="gm-rowh">More like this</h3><div class="gm-sim" id="similarGrid"></div>' +
-       '<div class="pzg-modal-spinner" id="similarSpinner"></div><div class="pzg-modal-end" id="similarEnd">That\'s all for now</div></div></div>';
+    '<div id="similarSection" hidden><h3 class="gm-rowh">More like this</h3><div class="gm-sim" id="similarGrid"></div>' +
+    '<div class="pzg-modal-spinner" id="similarSpinner"></div><div class="pzg-modal-end" id="similarEnd">That\'s all for now</div></div></div>';
   return h;
 }
 
@@ -748,7 +749,7 @@ function onPanelClick(e) {
 function shareTo(kind, img) {
   const url = imageUrl(img), text = (img.title || 'A photo') + ' by ' + img.full_name;
   if (kind === 'native') {
-    if (navigator.share) { trackAct('share', img.id); navigator.share({ title: text, text: text, url: url }).catch(function () {}); }
+    if (navigator.share) { trackAct('share', img.id); navigator.share({ title: text, text: text, url: url }).catch(function () { }); }
     else copyImageLink(img);
     return;
   }
@@ -795,7 +796,7 @@ function loadExtras(imageId, my) {
         return '<div class="gm-rc" role="button" tabindex="0" data-open="' + im.id + '" data-imgt-id="' + im.id + '" data-imgt-variant="thumb" data-imgt-surface="gallery_similar_more"><div class="gm-rc-ph"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.title || '') + '" loading="lazy" draggable="false"></div></div>';
       }).join('');
       box.hidden = false;
-    }).catch(function () {});
+    }).catch(function () { });
   loadMoreSimilar();
 }
 
@@ -825,7 +826,7 @@ function loadMoreSimilar() {
       if (!similarState.hasMore) { const end = document.getElementById('similarEnd'); if (end) end.classList.add('show'); }
       else setupSimilarSentinel();
     })
-    .catch(function () {})
+    .catch(function () { })
     .finally(function () {
       if (similarState.imageId === forId) similarState.loading = false;
       const sp = document.getElementById('similarSpinner');
@@ -918,8 +919,8 @@ function openReportModal(imageId, ownerId) {
   _reportCurrentImageId = imageId;
   _reportIsGuest = !currentUserId;
   const idField = document.getElementById('report_image_id'), form = document.getElementById('reportForm'),
-        gate = document.getElementById('reportGate'), guestFields = document.getElementById('reportGuestFields'),
-        tokenField = document.getElementById('reportTurnstileToken');
+    gate = document.getElementById('reportGate'), guestFields = document.getElementById('reportGuestFields'),
+    tokenField = document.getElementById('reportTurnstileToken');
   if (idField) idField.value = imageId;
   if (form) { form.reset(); form.style.display = 'none'; }
   if (tokenField) tokenField.value = '';
