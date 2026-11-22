@@ -1,14 +1,14 @@
 // ============================================================
-// upload_image.js: one file, no extra scripts.
+// upload_image.js  (complete replacement)
 //
 // WHAT HAPPENS WHEN A PHOTO IS CHOSEN (all on the person's device):
 //   1. EXIF   camera, lens, exposure, date, GPS are read from the ORIGINAL file
-//   2. MAIN   optimized as close as possible to the size target, watermark drawn in
-//               Free up to ~2 MB, Pro / Verified up to ~5 MB
-//   3. THUMB  under 40 KB, never watermarked. This small picture is what GenSoki (AI) and the safety check see
-// All three run in the background right after the photo is chosen (and again after a crop), so Submit is fast.
-// At Submit: quota check -> duplicate check -> safety check (thumb) -> upload main + thumb -> save.
-// Limits and tokens are no longer drawn on the page; limit-nudge.js explains them when a limit is really hit.
+//   2. MAIN   optimized to the size target the SERVER sends (free ~3-5 MB, Pro / Verified up to 5 MB). No watermark here:
+//             the server adds it after upload.
+//   3. THUMB  under ~38 KB, never watermarked. This is what the safety check sees. The MAIN photo (not the thumbnail,
+//             not the original) is what PhotoZone AI looks at.
+// At Submit: quota check -> duplicate check -> safety check (only if the server says this account needs one) -> upload
+// main + thumb -> save. All numbers (limits, sizes) come from get_upload_quota; nothing is hardcoded here.
 // ============================================================
 
 // Categories and tags come from the database (get_tags_categories), cached 4h, shared with the gallery page.
@@ -61,6 +61,7 @@ const categoryHelp = {
 // ============================================================
 // Core state
 // ============================================================
+const AI_OFF = document.body.dataset.aiOff === '1';   // set by upload_image.php from the person's Settings
 let originalFile = null;   // untouched file as chosen: crop and EXIF always come from this
 let uploadCompleted = false;
 let workingFile = null;    // originalFile, or the cropped result currently active
@@ -74,7 +75,7 @@ let exifDetectedAny = false;
 let exifData = null;       // full read: camera, lens, focal length, aperture, shutter, iso, taken_at, gps
 
 // Prepared files (main + thumbnail), made in the background
-let prepared = null;       // { main:{blob,...}, thumb:{blob,...}, exif, watermarked, tier ... }
+let prepared = null;       // { main:{blob,...}, thumb:{blob,...}, exif, tier ... }
 let preparing = null;      // the running promise
 let prepareToken = 0;      // answers from an older photo are ignored
 let quotaReady = Promise.resolve();
@@ -87,8 +88,9 @@ let nsfwUploadAllowed = true;
 let nsfwAiAllowed = true;
 let nsfwSuretyPercent = null;
 let nsfwVerdict = null;
+let nsfwSafetyToken = null;   // signed proof from the server that the check ran; save_image.php trusts this, not the numbers above
 
-// ---- GenSoki AI state ----
+// ---- PhotoZone AI state ----
 let gensokiAiOriginalAltText = null;
 let altTextSource = 'manual';
 let gensokiIsGenerating = false;
@@ -100,19 +102,16 @@ let captionWasAiSelected = false;
 
 const GENSOKI_SETTINGS_KEY = 'pzg_gensoki_settings';
 function loadGensokiSettings() {
-  try { const raw = localStorage.getItem(GENSOKI_SETTINGS_KEY); if (raw) return JSON.parse(raw); } catch (e) { /* defaults */ }
+  try { const raw = localStorage.getItem(GENSOKI_SETTINGS_KEY); if (raw) return Object.assign({ altText: true, captions: true, tags: true, categories: true }, JSON.parse(raw)); } catch (e) { /* defaults */ }
   return { altText: true, captions: true, tags: true, categories: true };
 }
 function saveGensokiSettings(settings) {
-  try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { console.warn('Could not save GenSoki settings:', e); }
+  try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { console.warn('Could not save AI settings:', e); }
 }
 let gensokiSettings = loadGensokiSettings();
 
 let selectedLocationId = null;
 let selectedLocationName = null;
-
-// Token numbers are kept only so the limit nudge can say "used X of Y"; nothing is drawn on the page.
-let PZ_TOKENS = { balance: 0, cycleLimit: 0, used: 0, loaded: false };
 
 // ---- Upload state (built and uploaded only at Submit time) ----
 let r2ImageUrl = null, r2FileKey = null, r2ExactHash = null, r2Phash = null;
@@ -129,7 +128,7 @@ function resetUploadState() {
 }
 
 const MB = 1024 * 1024;
-function fmtKB(n) { return n >= MB ? (n / MB).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+function fmtKB(n) { return n >= 1024 * MB ? (n / (1024 * MB)).toFixed(1) + ' GB' : (n >= MB ? (n / MB).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'); }
 
 function slugify(str) {
   return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-').substring(0, 50);
@@ -161,15 +160,16 @@ function updateAltPreview() {
 }
 
 // ============================================================
-// DEVICE-SIDE PIPELINE: EXIF -> main (watermarked) -> thumbnail
+// DEVICE-SIDE PIPELINE: EXIF -> main -> thumbnail
 // ============================================================
 const PZPipeline = (function () {
   const KB = 1024;
+  // Fallback numbers only; the real ones come from the server (get_upload_quota) and are passed in as opts.tier.
   // ceiling = never exceeded, good = "close enough" (the search stops there), maxSide = longest side in px,
   // qMax / qMin = quality range (above qMax costs bytes for no visible gain)
   const TIERS = {
-    free: { ceiling: 1.95 * MB, good: 1.5 * MB, maxSide: 3840, qMax: 0.92, qMin: 0.55 },
-    pro:  { ceiling: 4.8 * MB,  good: 3.9 * MB, maxSide: 6000, qMax: 0.95, qMin: 0.60 }
+    free: { ceiling: 5 * MB, good: 3.5 * MB, maxSide: 4096, qMax: 0.92, qMin: 0.55 },
+    pro: { ceiling: 5 * MB, good: 4 * MB, maxSide: 5000, qMax: 0.95, qMin: 0.60 }
   };
   const THUMB = { ceiling: 38 * KB, sides: [640, 576, 512, 448, 384, 320, 256, 192], qMax: 0.82, qMin: 0.45 };
 
@@ -189,7 +189,7 @@ const PZPipeline = (function () {
   function viaImg(file) {
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file), img = new Image();
-      img.onload = () => { URL.revokeObjectURL(url); res({ src: img, w: img.naturalWidth, h: img.naturalHeight, close() {} }); };
+      img.onload = () => { URL.revokeObjectURL(url); res({ src: img, w: img.naturalWidth, h: img.naturalHeight, close() { } }); };
       img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Image load failed')); };
       img.src = url;
     });
@@ -216,19 +216,6 @@ const PZPipeline = (function () {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(cur, 0, 0, tw, th);
     return out;
-  }
-
-  function drawWatermark(canvas, text) {
-    const ctx = canvas.getContext('2d');
-    const fs = Math.max(13, Math.round(Math.max(canvas.width, canvas.height) * 0.017));
-    const pad = Math.round(fs * 1.1);
-    ctx.save();
-    ctx.font = '600 ' + fs + 'px Outfit, system-ui, -apple-system, "Segoe UI", sans-serif';
-    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = Math.round(fs * 0.35); ctx.shadowOffsetY = 1;
-    ctx.fillStyle = 'rgba(255,255,255,.84)';
-    ctx.fillText(String(text).slice(0, 80), canvas.width - pad, canvas.height - pad);
-    ctx.restore();
   }
 
   // ---- 1. EXIF ----
@@ -260,8 +247,8 @@ const PZPipeline = (function () {
     }
     if (!out.camera && window.ExifReader) {   // second opinion for files exifr could not read
       try {
-        const tags = await window.ExifReader.load(file, { expanded: true });
-        const e = tags.exif || {}, g = t => t && (t.description !== undefined ? t.description : t.value);
+        const tg = await window.ExifReader.load(file, { expanded: true });
+        const e = tg.exif || {}, g = t => t && (t.description !== undefined ? t.description : t.value);
         out.camera = joinCam(g(e.Make), g(e.Model));
         out.lens = String(g(e.LensModel) || g(e.Lens) || '').trim();
       } catch (e) { /* none */ }
@@ -271,13 +258,12 @@ const PZPipeline = (function () {
 
   // ---- 2. MAIN: highest quality that fits the ceiling; if even the lowest is too big, shrink a little and retry.
   // Small or simple photos are never enlarged. ----
-  async function encodeMain(dec, tier, fmt, wmText) {
+  async function encodeMain(dec, tier, fmt) {
     let scale = Math.min(1, tier.maxSide / Math.max(dec.w, dec.h));
     let last = null;
     for (let round = 0; round < 5; round++) {
       const w = Math.max(1, Math.round(dec.w * scale)), h = Math.max(1, Math.round(dec.h * scale));
       const canvas = scaleTo(dec.src, dec.w, dec.h, w, h);
-      if (wmText) drawWatermark(canvas, wmText);
 
       const top = await toBlob(canvas, fmt.type, tier.qMax);
       if (top.size <= tier.ceiling) return { blob: top, q: tier.qMax, w, h };
@@ -323,12 +309,11 @@ const PZPipeline = (function () {
 
   const pack = (r, ext) => ({ blob: r.blob, size: r.blob.size, width: r.w, height: r.h, quality: Math.round(r.q * 100) / 100, ext });
 
-  // opts: { isPro, exif (already read), exifFile, watermarkText, onStage }
+  // opts: { tier: {ceiling, good, maxSide} (from the server), exif (already read), exifFile, onStage }
   async function prepare(file, opts) {
     opts = opts || {};
-    const stage = opts.onStage || (() => {});
-    const tierName = opts.isPro ? 'pro' : 'free';
-    const tier = Object.assign({}, TIERS[tierName]);
+    const stage = opts.onStage || (() => { });
+    const tier = Object.assign({}, TIERS.pro, opts.tier || {});
     const fmt = await detectFormat();
     let exif = opts.exif;
     if (!exif) { stage('exif'); exif = await readExif(opts.exifFile || file); }
@@ -336,13 +321,13 @@ const PZPipeline = (function () {
     const dec = await decode(file);
     try {
       stage('main'); await tick();
-      const main = await encodeMain(dec, tier, fmt, opts.watermarkText || '');
+      const main = await encodeMain(dec, tier, fmt);
       stage('thumb'); await tick();
       const thumb = await encodeThumb(dec, fmt);
       return {
-        tier: tierName, format: fmt.ext, exif,
+        format: fmt.ext, exif,
         source: { bytes: file.size, width: dec.w, height: dec.h },
-        main: pack(main, fmt.ext), thumb: pack(thumb, fmt.ext), watermarked: !!opts.watermarkText
+        main: pack(main, fmt.ext), thumb: pack(thumb, fmt.ext)
       };
     } finally { dec.close(); }
   }
@@ -367,11 +352,13 @@ function startPrepare() {
   setCompressStatus('Preparing your photo…', false);
   preparing = (async () => {
     try { await quotaReady; } catch (e) { /* defaults */ }
+    const tier = PZ_QUOTA.main_ceiling_bytes
+      ? { ceiling: PZ_QUOTA.main_ceiling_bytes, good: PZ_QUOTA.main_good_bytes || PZ_QUOTA.main_ceiling_bytes * 0.8, maxSide: PZ_QUOTA.main_max_side || 4096 }
+      : undefined;
     const r = await PZPipeline.prepare(file, {
-      isPro: !!PZ_QUOTA.isUnlimited,
+      tier: tier,
       exif: exifData,
       exifFile: originalFile,
-      watermarkText: '© ' + PZ_USER.fullName + ' · PhotoZone Graphy',
       onStage: s => { if (token === prepareToken) setCompressStatus(PREP_LABELS[s] || 'Preparing…', false); }
     });
     if (token !== prepareToken) return null;           // the photo changed while this was running
@@ -388,6 +375,7 @@ function startPrepare() {
 
 // ============================================================
 // Content-safety (Varo): hidden unless it blocks. Runs at SUBMIT on the small thumbnail (cheap and fast).
+// The server decides whether this account needs a check at all; if not it answers "skipped" and nothing is shown.
 // ============================================================
 function setNsfwCheckStatus(msg, mode) {
   const checkingEl = document.getElementById('nsfwCheckStatus');
@@ -403,7 +391,7 @@ function closeNsfwBlockModal() { const m = document.getElementById('nsfwBlockMod
 
 async function runContentSafetyCheck(file) {
   nsfwCheckInProgress = true;
-  nsfwUploadAllowed = true; nsfwAiAllowed = true; nsfwSuretyPercent = null; nsfwVerdict = null;
+  nsfwUploadAllowed = true; nsfwAiAllowed = true; nsfwSuretyPercent = null; nsfwVerdict = null; nsfwSafetyToken = null;
   setNsfwCheckStatus('Running safety check…', 'checking');
   updateGensokiAvailability();
   try {
@@ -422,8 +410,9 @@ async function runContentSafetyCheck(file) {
     if (!data.success) { nsfwVerdict = 'check_failed'; setNsfwCheckStatus(null, null); return; }
     nsfwSuretyPercent = data.surety_percent;
     nsfwVerdict = data.verdict;
+    nsfwSafetyToken = data.safety_token || null;
     if (data.verdict === 'passed' && data.passed === true) {
-      setNsfwCheckStatus(null, 'passed');
+      setNsfwCheckStatus(null, data.suspected ? null : 'passed');   // a suspected photo is not told "all clear"; admins review it
     } else if (data.verdict === 'blocked') {
       nsfwUploadAllowed = false; nsfwAiAllowed = false;
       setNsfwCheckStatus(null, null);
@@ -433,14 +422,14 @@ async function runContentSafetyCheck(file) {
     }
   } catch (err) {
     console.warn('[PZ] Content safety check failed (failing open):', err);
-    nsfwSuretyPercent = null; nsfwVerdict = 'check_failed'; setNsfwCheckStatus(null, null);
+    nsfwSuretyPercent = null; nsfwVerdict = 'check_failed'; nsfwSafetyToken = null; setNsfwCheckStatus(null, null);
   } finally {
     nsfwCheckInProgress = false;
     updateGensokiAvailability();
   }
 }
 function resetNsfwCheckState() {
-  nsfwCheckInProgress = false; nsfwUploadAllowed = true; nsfwAiAllowed = true; nsfwSuretyPercent = null; nsfwVerdict = null;
+  nsfwCheckInProgress = false; nsfwUploadAllowed = true; nsfwAiAllowed = true; nsfwSuretyPercent = null; nsfwVerdict = null; nsfwSafetyToken = null;
   setNsfwCheckStatus(null, null);
   closeNsfwBlockModal();
   updateGensokiAvailability();
@@ -478,7 +467,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // ============================================================
-// GenSoki AI generation (reads the small thumbnail, never the full photo)
+// PhotoZone AI (reads the optimized MAIN photo; the server shrinks it before the model sees it)
 // ============================================================
 function setGensokiStatus(msg, type) {
   const el = document.getElementById('gensokiStatus');
@@ -494,21 +483,6 @@ function updateAltTextWordCount() {
   const text = document.getElementById('altText').value.trim();
   el.textContent = text ? text.split(/\s+/).filter(Boolean).length + ' words' : '';
 }
-function getSelectedGensokiModel() {
-  const checked = document.querySelector('input[name="gensokiModel"]:checked');
-  return checked ? checked.value : 'gensoki_yleinen';
-}
-function updateGensokiToggleAvailability() {
-  const isPoetro = getSelectedGensokiModel() === 'gensoki_poetro';
-  ['gsToggleTags', 'gsToggleCategories'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.disabled = isPoetro;
-    const row = el.closest('.gensoki-toggle-row');
-    if (row) row.classList.toggle('gensoki-toggle-disabled', isPoetro);
-  });
-}
-document.querySelectorAll('input[name="gensokiModel"]').forEach(radio => radio.addEventListener('change', updateGensokiToggleAvailability));
 function toggleGensokiSettings() {
   const panel = document.getElementById('gensokiSettingsPanel');
   if (panel) panel.style.display = panel.style.display !== 'none' ? 'none' : 'block';
@@ -518,7 +492,7 @@ function initGensokiSettingsUI() {
   Object.keys(map).forEach(domKey => {
     const el = document.getElementById('gsToggle' + domKey);
     if (!el) return;
-    el.checked = gensokiSettings[map[domKey]];
+    el.checked = !!gensokiSettings[map[domKey]];
     el.addEventListener('change', function () { gensokiSettings[map[domKey]] = this.checked; saveGensokiSettings(gensokiSettings); });
   });
 }
@@ -530,22 +504,30 @@ function updateGensokiAvailability() {
   btn.disabled = shouldDisable || gensokiIsGenerating;
   btn.classList.toggle('gensoki-locked', shouldDisable);
   const label = document.getElementById('gensokiBtnLabel');
-  if (label && !gensokiIsGenerating) label.textContent = shouldDisable ? 'AI unavailable for this photo' : 'Generate with GenSoki';
+  if (label && !gensokiIsGenerating) label.textContent = shouldDisable ? 'AI unavailable for this photo' : 'Generate with PhotoZone AI';
+}
+
+function aiLimitText(d) {
+  const when = d && d.resets_at ? new Date(d.resets_at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  return "You've used your " + ((d && d.scope) || '') + ' PhotoZone AI allowance.' + (when ? ' It refreshes ' + when + '.' : '');
+}
+function showAiUsage(u) {
+  const el = document.getElementById('aiUsageNote');
+  if (!el) return;
+  if (u && u.notice) { el.textContent = u.notice; el.style.display = 'block'; } else el.style.display = 'none';
 }
 
 async function generateGensokiContent() {
-  if (gensokiIsGenerating) return;
-  if (!workingFile) { toast('error', 'No photo yet', 'Select a photo before generating with GenSoki'); return; }
-  if (nsfwVerdict === 'blocked') { toast('error', 'AI unavailable', 'This photo was flagged by our safety check and AI tools are unavailable for it.'); return; }
+  if (AI_OFF || gensokiIsGenerating) return;
+  if (!workingFile) { toast('error', 'No photo yet', 'Select a photo before using PhotoZone AI'); return; }
+  if (nsfwVerdict === 'blocked') { toast('error', 'AI unavailable', 'This photo was flagged by our safety check, so AI tools are unavailable for it.'); return; }
 
-  const model = getSelectedGensokiModel();
-  const isPoetro = model === 'gensoki_poetro';
   const requested = [];
   if (gensokiSettings.altText) requested.push('alt_text');
   if (gensokiSettings.captions) requested.push('captions');
-  if (gensokiSettings.tags && !isPoetro) requested.push('tags');
-  if (gensokiSettings.categories && !isPoetro) requested.push('categories');
-  if (!requested.length) { setGensokiStatus('Nothing is toggled on in AI Settings — enable at least one option.', 'error'); return; }
+  if (gensokiSettings.tags) requested.push('tags');
+  if (gensokiSettings.categories) requested.push('categories');
+  if (!requested.length) { setGensokiStatus('Nothing is switched on under Options. Enable at least one.', 'error'); return; }
 
   const btn = document.getElementById('gensokiGenerateBtn');
   const label = document.getElementById('gensokiBtnLabel');
@@ -554,12 +536,11 @@ async function generateGensokiContent() {
   btn.classList.add('loading');
   const originalLabel = label.textContent;
   label.textContent = 'Generating…';
-  setGensokiStatus('GenSoki is analyzing your photo…', null);
+  setGensokiStatus('PhotoZone AI is looking at your photo…', null);
 
   try {
-    // the thumbnail (under 40 KB) is made in the background; wait for it if it is still running
-    const p = await (preparing || startPrepare());
-    const blob = p ? p.thumb.blob : await compressToWebP(workingFile, 200 * 1024);
+    const p = await (preparing || startPrepare());            // the optimized MAIN photo, not the thumbnail
+    const blob = p ? p.main.blob : await compressToWebP(workingFile, PZ_QUOTA.main_ceiling_bytes || 4 * MB);
 
     const manualCamEl = document.getElementById('manualCamera');
     const manualLensEl = document.getElementById('manualLens');
@@ -567,32 +548,21 @@ async function generateGensokiContent() {
     const lens = (exifDetectedAny && exifLensModel) ? exifLensModel : (manualLensEl ? manualLensEl.value.trim() : '');
 
     const fd = new FormData();
-    fd.append('file', blob, 'analyze.webp');
+    fd.append('file', blob, 'photo.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
     fd.append('components', requested.join(','));
-    fd.append('model_key', model);
     if (camera) fd.append('camera_model', camera);
     if (lens) fd.append('lens_model', lens);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
-    if (!isPoetro) {
-      fd.append('available_categories', JSON.stringify(categories));
-      fd.append('available_tags', JSON.stringify(tags));
-    }
 
     const res = await fetch('generate_ai_content', { method: 'POST', body: fd });
     const data = await res.json();
 
     if (!data.success) {
       if (data.error === 'INSUFFICIENT_TOKENS' || data.code === 'LIMIT_REACHED') {
-        setGensokiStatus('You are out of AI tokens for now.', 'error');
-        if (window.PZGLimitNudge) {
-          const extra = PZ_TOKENS.loaded ? { used: PZ_TOKENS.used, limit: PZ_TOKENS.cycleLimit } : {};
-          window.PZGLimitNudge.handle(Object.assign({ code: 'LIMIT_REACHED', feature: 'ai_tokens' }, data, extra));
-        }
+        setGensokiStatus(aiLimitText(data), 'error');
       } else {
-        const msg = data.error || 'Could not generate right now.';
-        setGensokiStatus(data.debug ? `${msg} [debug: ${data.debug}]` : msg, 'error');
-        if (data.debug) console.error('[GenSoki] debug:', data.debug);
+        setGensokiStatus(data.error || 'Could not generate right now.', 'error');
       }
       return;
     }
@@ -600,16 +570,17 @@ async function generateGensokiContent() {
     gensokiLastResult = data.result;
     gensokiUsed = true;
     applyGensokiResult(data.result);
-    refreshTokenBalance();
-    setGensokiStatus('Done! Your photo details are filled in.', 'success');
+    showAiUsage(data.usage);
+    setGensokiStatus(data.cached ? 'Done (same photo and options, so nothing was used).' : 'Done! Your photo details are filled in.', 'success');
   } catch (err) {
-    console.error('[GenSoki] error:', err);
-    setGensokiStatus('Could not reach GenSoki — please try again.', 'error');
+    console.error('[PhotoZone AI] error:', err);
+    setGensokiStatus('Could not reach PhotoZone AI. Please try again.', 'error');
   } finally {
     gensokiIsGenerating = false;
     btn.disabled = false;
     btn.classList.remove('loading');
     label.textContent = originalLabel;
+    updateGensokiAvailability();
   }
 }
 
@@ -655,7 +626,7 @@ function selectCaption(idx) {
   titleEl.dispatchEvent(new Event('input'));
   captionWasAiSelected = true;
   document.querySelectorAll('.gensoki-caption-card').forEach((el, i) => el.classList.toggle('selected', i === idx));
-  toast('success', 'Caption applied', 'You can still edit the title manually if you\u2019d like.');
+  toast('success', 'Title applied', 'You can still edit the title manually if you\u2019d like.');
 }
 function onAltTextEditToggle() {
   const checked = document.getElementById('jennieEditToggle').checked;
@@ -681,7 +652,7 @@ function resetGensokiState() {
   const btn = document.getElementById('gensokiGenerateBtn');
   const label = document.getElementById('gensokiBtnLabel');
   if (btn) { btn.disabled = false; btn.classList.remove('loading'); }
-  if (label) label.textContent = 'Generate with GenSoki';
+  if (label) label.textContent = 'Generate with PhotoZone AI';
 }
 
 // ============================================================
@@ -734,7 +705,7 @@ function selectLocation(loc) {
   fd.append('action', 'record');
   fd.append('location_id', loc.id);
   fd.append('csrf_token', document.getElementById('csrf_token').value);
-  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => {});
+  fetch('recent_locations', { method: 'POST', body: fd }).catch(() => { });
 }
 function clearSelectedLocation() {
   selectedLocationId = null; selectedLocationName = null;
@@ -746,33 +717,46 @@ function clearSelectedLocation() {
 }
 
 // ============================================================
-// Tokens + quota: fetched quietly (they decide the size tier and feed the limit nudge), never drawn on the page
+// Limits: everything comes from get_upload_quota (the numbers live in auth/limits_config.php on the server)
 // ============================================================
-async function refreshTokenBalance() {
-  try {
-    const res = await fetch('get_token_status');
-    const data = await res.json();
-    if (data.success) PZ_TOKENS = { balance: data.balance, cycleLimit: data.cycle_limit, used: data.used, loaded: true };
-  } catch (e) { /* not critical */ }
-}
-
 const MAX_DIMENSION = 4000;   // only for the old fallback compressor below
-let PZ_QUOTA = { isUnlimited: false, dailyLimit: 10, weeklyLimit: 26, usedToday: 0, usedThisWeek: 0, compressTargetBytes: 1 * MB };
+let MAX_UPLOAD_BYTES = 20 * MB;
+let PZ_QUOTA = {
+  loaded: false, tier: 'free', dailyLimit: 0, weeklyLimit: 0, usedToday: 0, usedThisWeek: 0, storageUsed: 0, storageLimit: 0,
+  clientMax: 20 * MB, main_ceiling_bytes: 0, main_good_bytes: 0, main_max_side: 0
+};
 
 async function fetchQuota() {
   try {
     const res = await fetch('get_upload_quota');
-    const data = await res.json();
-    if (data.success) {
+    const d = await res.json();
+    if (d && d.success) {
       PZ_QUOTA = {
-        isUnlimited: !!data.is_pro,
-        dailyLimit: data.daily_limit, weeklyLimit: data.weekly_limit,
-        usedToday: data.used_today, usedThisWeek: data.used_this_week,
-        compressTargetBytes: data.compress_target_bytes,
+        loaded: true, tier: d.tier || 'free',
+        dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit,
+        usedToday: d.used_today, usedThisWeek: d.used_this_week,
+        storageUsed: d.storage_used || 0, storageLimit: d.storage_limit || 0,
+        clientMax: d.client_max_upload_bytes || 20 * MB,
+        main_ceiling_bytes: d.main_ceiling_bytes || d.compress_target_bytes || 0,
+        main_good_bytes: d.main_good_bytes || 0, main_max_side: d.main_max_side || 0
       };
+      MAX_UPLOAD_BYTES = PZ_QUOTA.clientMax;
     }
-  } catch (e) { console.warn('Could not load quota info:', e); }
-  refreshTokenBalance();
+  } catch (e) { console.warn('Could not load limits:', e); }
+  renderQuotaPanel();
+}
+
+// Limits are shown as plain text. No popups, no upsell.
+function renderQuotaPanel() {
+  const badge = document.getElementById('maxSizeBadge');
+  if (badge) badge.textContent = fmtKB(MAX_UPLOAD_BYTES) + ' max';
+  const el = document.getElementById('quotaBar');
+  if (!el || !PZ_QUOTA.loaded) return;
+  const q = PZ_QUOTA;
+  const parts = ['<span>Today ' + q.usedToday + ' / ' + q.dailyLimit + '</span>', '<span>This week ' + q.usedThisWeek + ' / ' + q.weeklyLimit + '</span>'];
+  if (q.storageLimit) parts.push('<span>Storage ' + fmtKB(q.storageUsed) + ' / ' + fmtKB(q.storageLimit) + '</span>');
+  el.innerHTML = parts.join('');
+  el.classList.toggle('full', q.usedToday >= q.dailyLimit || q.usedThisWeek >= q.weeklyLimit || (q.storageLimit > 0 && q.storageUsed >= q.storageLimit));
 }
 
 // ============================================================
@@ -876,14 +860,16 @@ let openModalCount = 0;
 function lockScroll() { openModalCount++; document.body.style.overflow = 'hidden'; }
 function unlockScroll() { openModalCount = Math.max(0, openModalCount - 1); if (openModalCount === 0) document.body.style.overflow = ''; }
 
-// Kept under the old name so every existing call still works: it now opens the unified limit nudge.
+// Old name kept so every existing call still works. It now just explains the limit in a normal message.
 function openPaywallModal(reason) {
-  const weekly = reason === 'WEEKLY_LIMIT_REACHED' || (!PZ_QUOTA.isUnlimited && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit);
-  const limit = weekly ? PZ_QUOTA.weeklyLimit : PZ_QUOTA.dailyLimit;
-  if (window.PZGLimitNudge) window.PZGLimitNudge.show(weekly ? 'upload_weekly' : 'upload_daily', { used: limit, limit: limit });
-  else window.location.href = '/membership';
+  const storage = reason === 'STORAGE_LIMIT_REACHED' || (PZ_QUOTA.storageLimit > 0 && PZ_QUOTA.storageUsed >= PZ_QUOTA.storageLimit);
+  const weekly = reason === 'WEEKLY_LIMIT_REACHED' || (PZ_QUOTA.weeklyLimit > 0 && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit);
+  const msg = storage ? 'You have used all of your photo storage.'
+    : (weekly ? 'You have reached your weekly upload limit (' + PZ_QUOTA.weeklyLimit + ').' : 'You have reached your daily upload limit (' + PZ_QUOTA.dailyLimit + ').');
+  toast('error', 'Upload limit reached', msg);
+  renderQuotaPanel();
 }
-function closePaywallModal() { /* the nudge closes itself */ }
+function closePaywallModal() { /* nothing to close any more */ }
 
 function toast(type, title, body) {
   const c = document.getElementById('toastContainer');
@@ -911,8 +897,6 @@ dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-ove
 dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if (f) processFile(f); });
 document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) processFile(e.target.files[0]); };
 
-const MAX_UPLOAD_BYTES = 30 * MB;
-
 function setPreviewImage(file) {
   const imgEl = document.getElementById('preview');
   const objUrl = URL.createObjectURL(file);
@@ -923,7 +907,7 @@ function setPreviewImage(file) {
 
 async function processFile(f) {
   if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) { toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return; }
-  if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is 30 MB'); return; }
+  if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is ' + fmtKB(MAX_UPLOAD_BYTES)); return; }
 
   prepareToken++; prepared = null; preparing = null; exifData = null;
   originalFile = f;
@@ -1078,7 +1062,7 @@ async function uploadBlobToWorker(blob, fileKey) {
   const res = await fetch(WORKER_URL, { method: 'POST', body: fd, mode: 'cors' });
   if (!res.ok) {
     let detail = '';
-    try { detail = await res.text(); } catch (_) {}
+    try { detail = await res.text(); } catch (_) { }
     throw new Error(`Worker ${res.status}: ${detail || res.statusText}`);
   }
   const data = await res.json();
@@ -1088,9 +1072,9 @@ async function uploadBlobToWorker(blob, fileKey) {
 
 /**
  * Order at Submit:
- *   1. quota preflight (shows the limit nudge)
+ *   1. limits check (the server answers with the real numbers)
  *   2. duplicate check on the original bytes (pauses until "Continue anyway")
- *   3. safety check on the thumbnail (fail-open: only a confirmed block stops the upload)
+ *   3. safety check on the thumbnail (the server decides if this account needs one; fail-open: only a confirmed block stops the upload)
  *   4. upload the main photo and the thumbnail together
  * The main photo and thumbnail were already made in the background; if that failed we fall back to a single
  * plain compression with no thumbnail.
@@ -1120,7 +1104,7 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
     if (!prepared) setUploadStatusText('Optimizing your photo…');
     const p = await (preparing || startPrepare());
 
-    setUploadStatusText('Running safety check…');
+    setUploadStatusText('Checking your photo…');
     await runContentSafetyCheck(sourceFile);
     if (!nsfwUploadAllowed) throw new Error('NSFW_BLOCKED');
 
@@ -1131,7 +1115,7 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
       mainBlob = p.main.blob; thumbBlob = p.thumb.blob; ext = p.main.ext;
       dims.width = p.main.width; dims.height = p.main.height;
     } else {
-      mainBlob = await compressToWebP(sourceFile, PZ_QUOTA.isUnlimited ? 4.8 * MB : 1.9 * MB, dims);
+      mainBlob = await compressToWebP(sourceFile, PZ_QUOTA.main_ceiling_bytes || 3 * MB, dims);
     }
 
     const fileKey = buildFileKey(title, firstCategory, ext);
@@ -1427,8 +1411,10 @@ async function upload() {
   if (!selectedCategories.size) { toast('error', 'No category selected', 'Select at least one category'); return; }
   if (!selectedTags.size) { toast('error', 'No tags selected', 'Select at least one tag'); return; }
 
-  // Already at a limit? Show the nudge right away, before anything is uploaded.
-  if (!PZ_QUOTA.isUnlimited && (PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit || PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit)) {
+  // Already at a limit? Say so right away, before anything is uploaded.
+  if (PZ_QUOTA.loaded && ((PZ_QUOTA.dailyLimit > 0 && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit) ||
+      (PZ_QUOTA.weeklyLimit > 0 && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit) ||
+      (PZ_QUOTA.storageLimit > 0 && PZ_QUOTA.storageUsed >= PZ_QUOTA.storageLimit))) {
     openPaywallModal();
     return;
   }
@@ -1494,7 +1480,6 @@ async function upload() {
         thumb_width: r2ThumbWidth,
         thumb_height: r2ThumbHeight,
         thumb_file_size_bytes: r2ThumbSize,
-        watermarked: !!(prepared && prepared.watermarked),
         exif: (shouldStripExif || !exifData) ? null : exifData,
         ai_analysis: gensokiAnalysis,
         ai_used: gensokiUsed,
@@ -1517,8 +1502,7 @@ async function upload() {
         image_height: r2ImageHeight,
         image_file_size_bytes: r2ImageFileSizeBytes,
         monthly_theme_id: monthlyThemeId,
-        nsfw_surety_percent: nsfwSuretyPercent,
-        nsfw_verdict: nsfwVerdict,
+        safety_token: nsfwSafetyToken,
         csrf_token: document.getElementById('csrf_token').value,
       }),
     });
@@ -1545,12 +1529,18 @@ async function upload() {
       }
       PZ_QUOTA.usedToday++;
       PZ_QUOTA.usedThisWeek++;
+      PZ_QUOTA.storageUsed += (r2ImageFileSizeBytes || 0) + (r2ThumbSize || 0);
+      renderQuotaPanel();
       if (currentDraftId) { deleteDraft(currentDraftId); currentDraftId = null; }
       uploadCompleted = true;
       setTimeout(() => location.reload(), 1800);
-    } else if (result === 'DAILY_LIMIT_REACHED' || result === 'WEEKLY_LIMIT_REACHED') {
+    } else if (result === 'DAILY_LIMIT_REACHED' || result === 'WEEKLY_LIMIT_REACHED' || result === 'STORAGE_LIMIT_REACHED') {
       resetBtn();
       openPaywallModal(result);
+      return;
+    } else if (result === 'NSFW_BLOCKED') {
+      resetBtn();
+      openNsfwBlockModal();
       return;
     } else if (result === 'IMAGE_TOO_LARGE') {
       throw new Error('This photo is larger than your plan allows. Please try again.');
@@ -1599,7 +1589,6 @@ updateSummary(); updateSteps();
 quotaReady = fetchQuota();
 renderDraftBanner();
 initGensokiSettingsUI();
-updateGensokiToggleAvailability();
 initLocationPicker();
 
 const tagsAndCategoriesLoaded = fetchTagsAndCategories().then(() => {
