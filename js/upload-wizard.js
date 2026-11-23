@@ -539,7 +539,7 @@ body.pzu-lock{overflow:hidden;}
         ai: { settings: loadAiSettings(), showSet: false, busy: false, status: '', statusType: '' },
         sub: { busy: false, idx: 0, dup: null, dupResolve: null, dupReject: null },
         nsfwAllowed: true, nsfwVerdict: null, nsfwSurety: null, safetyToken: null,
-        draftId: null, draftSaved: false, info: '', quotaHit: false, result: null
+        draftId: null, draftSaved: false, info: '', quotaHit: false, result: null, aiLogIds: []
       };
     }
     W = freshW();
@@ -569,6 +569,13 @@ body.pzu-lock{overflow:hidden;}
     isOpen = true;
     window.__pzgUploadWizardOpen = true;
     emit('shown');
+
+    /* save_image.php starts a new security token after every successful upload, so the wizard asks for the current one. */
+    function refreshCsrf() {
+      return getJson(CONFIG.initUrl).then(function (u) {
+        if (u && u.loggedIn && u.csrfToken) { user.csrfToken = u.csrfToken; W.csrf = u.csrfToken; }
+      }).catch(function () { /* keep the old one */ });
+    }
 
     /* ---- derived state ---- */
     function has(arr, v) { return arr.indexOf(v) > -1; }
@@ -871,6 +878,11 @@ body.pzu-lock{overflow:hidden;}
       }).then(function (d) {
         if (closed) return;
         a.busy = false;
+        if (!d.success && !a._retried && /csrf|security validation/i.test(String(d.error || ''))) {
+          a._retried = true; a.busy = false;                  // stale token: fetch the current one and try once more
+          refreshCsrf().then(function () { if (!closed) genAi(); });
+          return;
+        }
         if (!d.success) {
           a.status = (d.error === 'INSUFFICIENT_TOKENS' || d.code === 'LIMIT_REACHED')
             ? ("You've used your " + (d.scope || '') + ' PhotoZone AI allowance.')
@@ -878,6 +890,7 @@ body.pzu-lock{overflow:hidden;}
           a.statusType = 'bad'; renderAi(); return;
         }
         var r = d.result || {}, addedT = 0, addedC = 0;
+        if (d.log_id) W.aiLogIds.push(d.log_id);
         if (r.alt_text) { W.alt = r.alt_text; W.altAiOriginal = r.alt_text; W.altSource = 'ai_generated'; W.altEdit = false; }
         if (r.captions && r.captions.length) { W.captionOptions = r.captions; W.captionPick = -1; }
         (r.tags || []).forEach(function (t) { if (!has(W.tags, t)) { W.tags.push(t); addedT++; } });
@@ -1099,7 +1112,7 @@ body.pzu-lock{overflow:hidden;}
             metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, exact_hash: exactHash, phash: phash,
             image_width: dims.width || null, image_height: dims.height || null, image_file_size_bytes: blob.size || null,
             monthly_theme_id: (W.monthlyOn && W.themeId) ? parseInt(W.themeId, 10) : null,
-            safety_token: W.safetyToken || null, csrf_token: W.csrf
+            ai_log_ids: W.aiLogIds, safety_token: W.safetyToken || null, csrf_token: W.csrf
           })
         });
         var lines = (await res.text()).trim().split('\n').map(function (l) { return l.trim(); });
@@ -1114,6 +1127,7 @@ body.pzu-lock{overflow:hidden;}
         if (savedRes.monthly === 'MONTHLY_ENTERED' && M.themes) M.themes.used++;
         if (W.draftId) { setDrafts(getDrafts().filter(function (d) { return d.id !== W.draftId; })); W.draftId = null; }
         window.removeEventListener('beforeunload', onBeforeUnload);
+        refreshCsrf();
         render(); emit('submitted');
       }).catch(function (e) {
         if (closed) return;
@@ -1206,7 +1220,7 @@ body.pzu-lock{overflow:hidden;}
         case 'draft-resume': resumeDraft(t.getAttribute('data-id')); break;
         case 'draft-del': setDrafts(getDrafts().filter(function (d) { return d.id !== t.getAttribute('data-id'); })); render(false); break;
         case 'ai-opts': W.ai.showSet = !W.ai.showSet; renderAi(); break;
-        case 'ai-gen': genAi(); break;
+        case 'ai-gen': W.ai._retried = false; genAi(); break;
         case 'caption':
           W.title = W.captionOptions[i] || W.title; W.captionAi = true; W.captionPick = i;
           var ti = main.querySelector('#pzuTitleIn'); if (ti) ti.value = W.title;
@@ -1223,7 +1237,8 @@ body.pzu-lock{overflow:hidden;}
         case 'another':
           if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
           window.removeEventListener('beforeunload', onBeforeUnload); window.addEventListener('beforeunload', onBeforeUnload);
-          W = freshW(); fetchQuota().then(function () { if (!closed) renderIfIdle(); }); render(); break;
+          refreshCsrf().then(function () { if (closed) return; W = freshW(); fetchQuota().then(function () { if (!closed) renderIfIdle(); }); render(); });
+          break;
       }
     });
     card.addEventListener('change', function (e) {
