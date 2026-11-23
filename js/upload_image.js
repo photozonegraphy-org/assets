@@ -98,6 +98,7 @@ let gensokiCaptionOptions = [];
 let gensokiLastResult = null;
 let gensokiAnalysis = null;      // mood, composition, ... saved with the photo and shown on its page
 let gensokiUsed = false;
+let gensokiLogIds = [];          // ids of the AI generations used on this photo (saved with it, shown on the admin tokens page)
 let captionWasAiSelected = false;
 
 const GENSOKI_SETTINGS_KEY = 'pzg_gensoki_settings';
@@ -555,20 +556,28 @@ async function generateGensokiContent() {
     if (lens) fd.append('lens_model', lens);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
 
-    const res = await fetch('generate_ai_content', { method: 'POST', body: fd });
-    const data = await res.json();
+    const res = await fetch('generate_ai_content', { method: 'POST', body: fd, credentials: 'same-origin' });
+    const rawAnswer = await res.text();
+    let data;
+    try { data = JSON.parse(rawAnswer); }
+    catch (parseErr) {
+      console.error('[PhotoZone AI] not JSON (HTTP ' + res.status + '):', rawAnswer.slice(0, 300));
+      setGensokiStatus('PhotoZone AI hit a server problem (HTTP ' + res.status + '). Please try again in a moment.', 'error');
+      return;
+    }
 
     if (!data.success) {
       if (data.error === 'INSUFFICIENT_TOKENS' || data.code === 'LIMIT_REACHED') {
         setGensokiStatus(aiLimitText(data), 'error');
       } else {
-        setGensokiStatus(data.error || 'Could not generate right now.', 'error');
+        setGensokiStatus((data.error || 'Could not generate right now.') + (data.debug ? '  [admin: ' + data.debug + ']' : ''), 'error');
       }
       return;
     }
 
     gensokiLastResult = data.result;
     gensokiUsed = true;
+    if (data.log_id) gensokiLogIds.push(data.log_id);
     applyGensokiResult(data.result);
     showAiUsage(data.usage);
     setGensokiStatus(data.cached ? 'Done (same photo and options, so nothing was used).' : 'Done! Your photo details are filled in.', 'success');
@@ -637,7 +646,7 @@ function onAltTextEditToggle() {
 }
 function resetGensokiState() {
   gensokiAiOriginalAltText = null; altTextSource = 'manual'; gensokiCaptionOptions = [];
-  gensokiLastResult = null; gensokiAnalysis = null; gensokiUsed = false; captionWasAiSelected = false;
+  gensokiLastResult = null; gensokiAnalysis = null; gensokiUsed = false; gensokiLogIds = []; captionWasAiSelected = false;
   const area = document.getElementById('altText');
   if (area) { area.value = ''; area.readOnly = false; area.dispatchEvent(new Event('input')); }
   const editRow = document.getElementById('jennieEditRow');
@@ -755,6 +764,7 @@ function renderQuotaPanel() {
   const q = PZ_QUOTA;
   const parts = ['<span>Today ' + q.usedToday + ' / ' + q.dailyLimit + '</span>', '<span>This week ' + q.usedThisWeek + ' / ' + q.weeklyLimit + '</span>'];
   if (q.storageLimit) parts.push('<span>Storage ' + fmtKB(q.storageUsed) + ' / ' + fmtKB(q.storageLimit) + '</span>');
+  el.style.display = 'flex'; el.style.flexWrap = 'wrap'; el.style.gap = '6px 26px';
   el.innerHTML = parts.join('');
   el.classList.toggle('full', q.usedToday >= q.dailyLimit || q.usedThisWeek >= q.weeklyLimit || (q.storageLimit > 0 && q.storageUsed >= q.storageLimit));
 }
@@ -1483,6 +1493,7 @@ async function upload() {
         exif: (shouldStripExif || !exifData) ? null : exifData,
         ai_analysis: gensokiAnalysis,
         ai_used: gensokiUsed,
+        ai_log_ids: gensokiLogIds,
         alt_text: altText,
         alt_text_source: altTextSource,
         alt_text_ai_original: gensokiAiOriginalAltText,
