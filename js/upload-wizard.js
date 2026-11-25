@@ -35,7 +35,7 @@
       cropperJs: 'https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js',
       cropperCss: 'https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css',
       exifreader: 'https://cdn.jsdelivr.net/npm/exifreader@4.41.3/dist/exif-reader.js',
-      exifr: 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js',
+      exifr: 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js',
       piexif: 'https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js'
     },
     defaultMaxBytes: 20 * MB,
@@ -265,6 +265,37 @@
     var has = function (r) { return r && (r.camera || r.lens); };
     return tryReader().then(function (r) { return has(r) ? r : tryExifr(); }).then(function (r) { return has(r) ? r : tryPiexif(); }).then(function (r) { return has(r) ? r : null; });
   }
+
+
+// ---- every EXIF / XMP / IPTC / ICC field, for the server's private records (the uploaded files carry none of it) ----
+function pzExifSafe(v, depth) {
+  if (v == null) return v;
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
+  if (typeof v === 'string') return v.length > 1500 ? v.slice(0, 1500) + '…' : v;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v === 'boolean') return v;
+  if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return '[binary ' + (v.byteLength || v.length || 0) + ' bytes]';
+  if (depth > 5) return '[nested]';
+  if (Array.isArray(v)) return v.slice(0, 200).map(function (x) { return pzExifSafe(x, depth + 1); });
+  if (typeof v === 'object') { var o = {}, n = 0; for (var k in v) { if (n++ > 400) break; o[k] = pzExifSafe(v[k], depth + 1); } return o; }
+  return null;
+}
+async function readExifFull(file) {
+  if (!file) return null;
+  await loadScript(CONFIG.libs.exifr, function () { return typeof exifr !== 'undefined'; });
+  if (!window.exifr || !window.exifr.parse) return null;
+  try {
+    var raw = await window.exifr.parse(file, { tiff: true, ifd0: true, ifd1: true, exif: true, gps: true, interop: true, makerNote: true, userComment: true, xmp: true, icc: true, iptc: true, jfif: true, ihdr: true, mergeOutput: false, translateKeys: true, translateValues: true, reviveValues: true, sanitize: true, silentErrors: true });
+    if (!raw) return null;
+    var out = pzExifSafe(raw, 0);
+    if (JSON.stringify(out).length > 200000) {
+      Object.keys(out).filter(function (k) { return ['ifd0', 'exif', 'gps'].indexOf(k) < 0; })
+        .sort(function (a, b) { return JSON.stringify(out[b]).length - JSON.stringify(out[a]).length; })
+        .some(function (k) { delete out[k]; return JSON.stringify(out).length <= 200000; });
+    }
+    return Object.keys(out).length ? out : null;
+  } catch (e) { return null; }
+}
 
   /* ---------------- drafts (same key + shape as the upload page) ---------------- */
   function getDrafts() { try { var r = localStorage.getItem(CONFIG.draftKey); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
@@ -530,7 +561,7 @@ body.pzu-lock{overflow:hidden;}
     function freshW() {
       return {
         user: user, csrf: user.csrfToken, step: 0, mode: 'step',
-        original: null, file: null, previewUrl: null, dims: null, cropped: false, cropper: null, cropUrl: null, aiBlob: null,
+        original: null, file: null, previewUrl: null, dims: null, cropped: false, cropper: null, cropUrl: null, aiBlob: null, exifFullP: null,
         exif: { camera: '', lens: '', detected: false, scanning: false }, strip: false, manualCam: '', manualLens: '',
         title: '', alt: '', altSource: 'manual', altAiOriginal: null, altEdit: false, captionOptions: [], captionAi: false, captionPick: -1,
         cats: [], tags: [], catQ: '', tagQ: '', catHint: '',
@@ -760,6 +791,7 @@ body.pzu-lock{overflow:hidden;}
         W.altAiOriginal = null; W.altSource = 'manual'; W.altEdit = false; W.captionOptions = []; W.captionAi = false; W.captionPick = -1;
         W.ai.status = ''; W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.safetyToken = null; W.quotaHit = false;
         W.exif = { camera: '', lens: '', detected: false, scanning: true };
+        W.exifFullP = readExifFull(f);   // everything, in the background
         W.step = 0; render();
         readExif(f).then(function (r) {
           if (closed || W.original !== f) return;
@@ -1101,6 +1133,7 @@ body.pzu-lock{overflow:hidden;}
         var cam = camVal(), lens = lensVal();
         var camAuto = W.exif.detected && !!W.exif.camera && cam === W.exif.camera;
         var capAi = W.captionAi && W.captionOptions.indexOf(title) > -1;
+        var exifFull = (W.strip || !W.exifFullP) ? null : await W.exifFullP;
         var res = await fetch('/save_image', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify({
@@ -1112,7 +1145,7 @@ body.pzu-lock{overflow:hidden;}
             metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, exact_hash: exactHash, phash: phash,
             image_width: dims.width || null, image_height: dims.height || null, image_file_size_bytes: blob.size || null,
             monthly_theme_id: (W.monthlyOn && W.themeId) ? parseInt(W.themeId, 10) : null,
-            ai_log_ids: W.aiLogIds, safety_token: W.safetyToken || null, csrf_token: W.csrf
+            exif_full: exifFull,             ai_log_ids: W.aiLogIds, safety_token: W.safetyToken || null, csrf_token: W.csrf
           })
         });
         var lines = (await res.text()).trim().split('\n').map(function (l) { return l.trim(); });
