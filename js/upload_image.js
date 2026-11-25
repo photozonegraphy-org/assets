@@ -73,6 +73,7 @@ let exifCameraModel = '';
 let exifLensModel = '';
 let exifDetectedAny = false;
 let exifData = null;       // full read: camera, lens, focal length, aperture, shutter, iso, taken_at, gps
+let exifFullPromise = null;  // the complete dump (sent to the server for private records)
 
 // Prepared files (main + thumbnail), made in the background
 let prepared = null;       // { main:{blob,...}, thumb:{blob,...}, exif, tier ... }
@@ -163,6 +164,35 @@ function updateAltPreview() {
 // ============================================================
 // DEVICE-SIDE PIPELINE: EXIF -> main -> thumbnail
 // ============================================================
+
+// ---- every EXIF / XMP / IPTC / ICC field, for the server's private records (the uploaded files carry none of it) ----
+function pzExifSafe(v, depth) {
+  if (v == null) return v;
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
+  if (typeof v === 'string') return v.length > 1500 ? v.slice(0, 1500) + '…' : v;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v === 'boolean') return v;
+  if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return '[binary ' + (v.byteLength || v.length || 0) + ' bytes]';
+  if (depth > 5) return '[nested]';
+  if (Array.isArray(v)) return v.slice(0, 200).map(function (x) { return pzExifSafe(x, depth + 1); });
+  if (typeof v === 'object') { var o = {}, n = 0; for (var k in v) { if (n++ > 400) break; o[k] = pzExifSafe(v[k], depth + 1); } return o; }
+  return null;
+}
+async function readExifFull(file) {
+  if (!file || !window.exifr || !window.exifr.parse) return null;
+  try {
+    var raw = await window.exifr.parse(file, { tiff: true, ifd0: true, ifd1: true, exif: true, gps: true, interop: true, makerNote: true, userComment: true, xmp: true, icc: true, iptc: true, jfif: true, ihdr: true, mergeOutput: false, translateKeys: true, translateValues: true, reviveValues: true, sanitize: true, silentErrors: true });
+    if (!raw) return null;
+    var out = pzExifSafe(raw, 0);
+    if (JSON.stringify(out).length > 200000) {
+      Object.keys(out).filter(function (k) { return ['ifd0', 'exif', 'gps'].indexOf(k) < 0; })
+        .sort(function (a, b) { return JSON.stringify(out[b]).length - JSON.stringify(out[a]).length; })
+        .some(function (k) { delete out[k]; return JSON.stringify(out).length <= 200000; });
+    }
+    return Object.keys(out).length ? out : null;
+  } catch (e) { return null; }
+}
+
 const PZPipeline = (function () {
   const KB = 1024;
   // Fallback numbers only; the real ones come from the server (get_upload_quota) and are passed in as opts.tier.
@@ -934,12 +964,13 @@ async function processFile(f) {
 
   setCompressStatus('Reading photo details…', false);
   await readExifData(f);          // 1. EXIF first
+  exifFullPromise = readExifFull(f);   // everything, in the background
   updateSteps();
   startPrepare();                 // 2. main, 3. thumbnail, in the background
 }
 
 function removeFile() {
-  prepareToken++; prepared = null; preparing = null; exifData = null;
+  prepareToken++; prepared = null; preparing = null; exifData = null; exifFullPromise = null;
   originalFile = null; workingFile = null;
   duplicateCheckResult = null;
   clearDuplicateWarning();
@@ -1478,6 +1509,7 @@ async function upload() {
   const captionSource = (captionWasAiSelected && gensokiCaptionOptions.includes(title)) ? 'ai_generated' : 'manual';
   const captionAiOptions = (captionSource === 'ai_generated' && gensokiCaptionOptions.length) ? JSON.stringify(gensokiCaptionOptions) : null;
 
+  const exifFullObj = (shouldStripExif || !exifFullPromise) ? null : await exifFullPromise;
   setProgress(70, 'Saving to database…');
   try {
     const saveRes = await fetch('save_image', {
@@ -1491,6 +1523,7 @@ async function upload() {
         thumb_height: r2ThumbHeight,
         thumb_file_size_bytes: r2ThumbSize,
         exif: (shouldStripExif || !exifData) ? null : exifData,
+        exif_full: exifFullObj,
         ai_analysis: gensokiAnalysis,
         ai_used: gensokiUsed,
         ai_log_ids: gensokiLogIds,
