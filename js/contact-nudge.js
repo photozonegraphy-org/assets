@@ -232,7 +232,7 @@ body.pzb-lock{overflow:hidden}
     emit('shown', { preview: !!opts.preview });
 
     var S = { api: null, cfg: null, hire: null, ph: null, mode: 'load', stepI: 0, reached: 0, err: '', busy: false, result: null, cal: null, sent: false, blocked: null, pub: null, tz: myTz(), tzOpen: false,
-      d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, cDate: '', cTime: '', area: '', lcity: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', phone: '', budget: '', attach: '', consent: false, deadline: '', hloc: '', remote: true } };
+      d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, cDate: '', cTime: '', area: '', lcity: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', subjKey: 'p0', subject: '', phone: '', budget: '', attach: '', consent: false, deadline: '', hloc: '', remote: true } };
     var clockTimer = null, closed = false;
 
     function close() {
@@ -397,7 +397,7 @@ body.pzb-lock{overflow:hidden}
     }
     function banner() {
       if (!S.preview) return '';
-      return '<p class="pzb-note w">' + (S.locked ? 'Locked preview. Contact and booking is available to Pro and Verified members. <a href="' + CONFIG.membershipUrl + '">View plans</a>' : 'This is how visitors see your form. Nothing is sent from here.') + '</p>';
+      return '<p class="pzb-note w">' + (S.locked ? 'Locked preview. Contact and booking is available to Pro, Max and Verified members. <a href="' + CONFIG.membershipUrl + '">View plans</a>' : 'This is how visitors see your form. Nothing is sent from here.') + '</p>';
     }
     function errBox() { return S.err ? '<div class="pzb-err" role="alert">' + esc(S.err) + '</div>' : ''; }
     function nav(label, act, back, disabled) {
@@ -415,14 +415,14 @@ body.pzb-lock{overflow:hidden}
       return '<div class="pzb-badge">' + svg(S.pubHire ? 'brief' : 'cal') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">Log in or sign up to ' + (S.pubHire ? 'contact or hire ' : 'contact ') + esc(first) + '</h2>' +
         '<p class="pzb-lede">Only signed-in members can message photographers, book a meeting or send a hiring request. It keeps spam away, so replies are worth your while. After you sign in you come straight back to ' + esc(S.pub.name) + '\u2019s profile.</p>' +
         '<div class="pzb-nav"><a class="pzb-btn pzb-pri" href="' + CONFIG.loginUrl + '">Log in</a><a class="pzb-btn pzb-out" href="' + CONFIG.signupUrl + '">Create a free account</a></div>' +
-        '<p class="pzb-fine">Free accounts can contact up to 3 photographers a day. Verified and Pro members get higher limits.</p>';
+        '<p class="pzb-fine">Free accounts can contact up to 3 photographers a day. Verified, Pro and Max members get higher limits.</p>';
     }
     function viewBlocked() {
       var b = S.blocked || {};
       var msg = b.error || 'This form is not available right now.';
-      return '<div class="pzb-badge w">' + svg('alert') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">' + (b.code === 'unavailable' ? 'Not available' : 'You can\u2019t send this right now') + '</h2>' +
+      return '<div class="pzb-badge w">' + svg('alert') + '</div><h2 class="pzb-title" id="pzbTitle" tabindex="-1">' + (b.code === 'unavailable' ? 'Not available' : b.code === 'paused' ? 'Away for now' : 'You can\u2019t send this right now') + '</h2>' +
         '<p class="pzb-lede">' + esc(msg) + '</p>' +
-        (['pair_limit', 'day_limit', 'members_only'].indexOf(b.code) > -1 ? '<p class="pzb-note">Verified and Pro members get higher limits and can contact every photographer. <a href="' + CONFIG.membershipUrl + '">View plans</a></p>' : '') +
+        (['pair_limit', 'day_limit', 'members_only'].indexOf(b.code) > -1 ? '<p class="pzb-note">Verified, Pro and Max members get higher limits and can contact every photographer. <a href="' + CONFIG.membershipUrl + '">View plans</a></p>' : '') +
         '<div class="pzb-nav"><button type="button" class="pzb-btn pzb-pri" data-act="close">Close</button></div>';
     }
 
@@ -531,6 +531,7 @@ body.pzb-lock{overflow:hidden}
       var d = S.d, c = S.cfg, tp = tplList(), canTpl = tp.length > 0, canCustom = c.custom_on, h = '';
       if (d.mode === 'template' && !canTpl) d.mode = 'custom';
       if (d.mode === 'custom' && !canCustom) d.mode = 'template';
+      h += subjectBlock();
       if (canTpl && canCustom) h += '<div class="pzb-seg"><button type="button" data-act="mode" data-v="template" class="' + (d.mode === 'template' ? 'on' : '') + '">Quick template</button><button type="button" data-act="mode" data-v="custom" class="' + (d.mode === 'custom' ? 'on' : '') + '">Write your own</button></div>';
       if (d.mode === 'template') {
         h += '<div class="pzb-label">Choose a template</div><div class="pzb-chips">' + tp.map(function (t) { return '<button type="button" class="pzb-chip' + (d.tpl === t.key ? ' on' : '') + '" data-act="tpl" data-v="' + t.key + '">' + esc(t.label) + '</button>'; }).join('') + '</div>';
@@ -554,13 +555,25 @@ body.pzb-lock{overflow:hidden}
       var st = main.querySelector('#pzbTplState');
       if (st && S.api) { st.className = 'pzb-help' + (d.tplEdited && !S.cfg.instant ? ' bad' : ''); st.textContent = d.tplEdited ? (S.cfg.instant ? 'You changed the template, so this is sent as your own message.' : 'You changed the template, so this is sent as a custom message and may be checked by our team first (up to ' + S.api.review_hours + ' hours).') : 'Sent right away' + (S.api.me.new_account ? ', after a quick check because your account is new.' : '.'); }
     }
-    function isCustomSend() { var d = S.d; return d.mode === 'custom' || d.tplEdited; }
+    function isCustomSend() { var d = S.d; return d.mode === 'custom' || d.tplEdited || d.subjKey === 'custom'; }
+    function hasLink() { var d = S.d, t = d.mode === 'custom' ? d.msg : (d.tplEdited ? d.tplText : ''); return /(https?:\/\/|www\.)\S+/i.test(t); }
+    function subjList() { return (S.api.subjects && S.api.subjects[S.d.kind]) || []; }
+    function subjText(i) { return (subjList()[i] || '').replace('{topic}', S.d.topic || 'your request'); }
+    function subjectBlock() {
+      var d = S.d, list = subjList(), cu = S.cfg.custom_subject;
+      if (!list.length) return '';
+      var h = '<div class="pzb-field"><label for="pzbSubj">Subject <small>shown in their inbox</small></label><select id="pzbSubj">' +
+        list.map(function (t, i) { return '<option value="p' + i + '"' + (d.subjKey === 'p' + i ? ' selected' : '') + '>' + esc(subjText(i)) + '</option>'; }).join('') +
+        (cu ? '<option value="custom"' + (d.subjKey === 'custom' ? ' selected' : '') + '>Write my own subject</option>' : '') + '</select>';
+      if (d.subjKey === 'custom') h += '<input id="pzbSubjC" maxlength="120" placeholder="A short, clear subject" value="' + esc(d.subject) + '" style="margin-top:8px"><p class="pzb-help">Your own subject is checked by our team first, so delivery can take up to ' + S.api.review_hours + ' hours. Please keep links out of it.</p>';
+      return h + '</div>';
+    }
 
     /* step: review */
     function vReview() {
       var d = S.d, a = S.api, rows = '';
       function row(k, v) { rows += '<div><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
-      row('To', S.ph.name); row(d.kind === 'hire' ? 'Service' : 'About', d.topic);
+      row('To', S.ph.name); row('Subject', d.subjKey === 'custom' ? d.subject : subjText(+d.subjKey.slice(1))); row(d.kind === 'hire' ? 'Service' : 'About', d.topic);
       if (d.kind === 'hire') { if (d.deadline) row('Needed by', d.deadline); if (d.budget) row('Budget', d.budget); row('Remote', d.remote ? 'Yes' : 'No'); if (d.hloc) row('Where', d.hloc); }
       if (d.kind === 'meeting') {
         row('Meeting', MT[d.mtype][0] + (d.mtype === 'online' && d.plat ? ' (' + d.plat + ')' : ''));
@@ -576,8 +589,8 @@ body.pzb-lock{overflow:hidden}
         '<div class="pzb-share"><p><b>What ' + esc(first) + ' receives:</b> your name, username, profile picture, city and country, public links' + (d.phone ? ', phone number' : '') + ' and your account email (' + esc(a.me.email_masked) + ').</p>' +
         '<p><b>You are responsible</b> for the information you share and for what you agree with ' + esc(first) + '. Your email address is saved in our database. ' + (S.cfg.instant ? '' : 'Some messages are checked by our team before they are sent.') + '</p></div>' +
         '<label class="pzb-check"><input type="checkbox" id="pzbConsent"' + (d.consent ? ' checked' : '') + '><span>I understand and agree to share these details with ' + esc(first) + '.</span></label>' +
-        '<p class="pzb-note ' + (review ? 'w' : 'g') + '">' + (review ? (a.me.new_account ? 'Your account is less than 24 hours old, so our team checks your first messages (up to ' + a.review_hours + ' hours). ' : 'Our team checks this message before it is sent (up to ' + a.review_hours + ' hours). ') : 'This is sent right away. ') +
-        'You get an email and a notification with a reference number. You can send ' + l.pair_max + ' message' + (l.pair_max > 1 ? 's' : '') + ' to one photographer' + (l.priv ? '' : ' and contact 3 photographers a day') + '.</p>' +
+        '<p class="pzb-note ' + (review ? 'w' : 'g') + '">' + (hasLink() ? 'We check links automatically before sending, usually within 1 to 2 minutes. ' : '') + (review ? (a.me.new_account ? 'Your account is less than 24 hours old, so our team checks your first messages (up to ' + a.review_hours + ' hours). ' : 'Our team checks this message before it is sent (up to ' + a.review_hours + ' hours). ') : (hasLink() ? 'It is sent as soon as the link check passes. ' : 'This is sent right away. ')) +
+        'You get an email and a notification with a reference number. You can send ' + l.pair_max + ' message' + (l.pair_max > 1 ? 's' : '') + ' to one photographer' + ' and contact up to ' + l.day_max + ' photographers a day' + '.</p>' +
         '<input class="pzb-hp" id="pzbHp" tabindex="-1" autocomplete="off" aria-hidden="true">' + errBox() +
         '<div class="pzb-nav"><button type="button" class="pzb-btn pzb-ghost" data-act="back">Back</button>' +
         (S.preview ? '<button type="button" class="pzb-btn pzb-pri" data-act="close">Close preview</button>' : '<button type="button" class="pzb-btn pzb-pri" data-act="send"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending\u2026' : 'Send') + '</button>') + '</div>';
@@ -609,6 +622,7 @@ body.pzb-lock{overflow:hidden}
           d.ts = ts;
         } else if (!d.ts) return 'Please pick a day and a time.';
       } else if (k === 'message') {
+        if (d.subjKey === 'custom') { if (d.subject.trim().length < 5) return 'Your subject is a bit short.'; if (/https?:\/\/|www\./i.test(d.subject)) return 'Please keep links out of the subject.'; }
         if (d.mode === 'template') {
           if (!curTpl()) return 'Please choose a template.';
           if (d.tplEdited && d.tplText.trim().length < 20) return 'Your message is a bit short. Add a few more words.';
@@ -627,7 +641,7 @@ body.pzb-lock{overflow:hidden}
       S.busy = true; S.err = ''; render(false);
       var hp = main.querySelector('#pzbHp'), fd = new FormData();
       fd.append('action', 'submit'); fd.append('csrf_token', S.csrf); fd.append('u', username);
-      fd.append('kind', d.kind); fd.append('topic', d.topic); fd.append('meeting_type', d.kind === 'meeting' ? d.mtype : 'none');
+      fd.append('kind', d.kind); fd.append('subject_key', d.subjKey); if (d.subjKey === 'custom') fd.append('subject', d.subject); fd.append('topic', d.topic); fd.append('meeting_type', d.kind === 'meeting' ? d.mtype : 'none');
       fd.append('sender_tz', S.tz); fd.append('consent', '1'); fd.append('pzg_guard_field', hp ? hp.value : '');
       if (d.kind === 'meeting') { fd.append('meeting_ts', d.ts); fd.append('duration', d.dur); fd.append('platform', d.plat); fd.append('location_city', d.lcity); fd.append('location_note', d.area); if (d.custom) fd.append('custom_time', '1'); }
       if (d.kind === 'hire') { fd.append('hire_deadline', d.deadline); fd.append('hire_location', d.hloc); if (d.remote) fd.append('hire_remote', '1'); }
@@ -638,7 +652,7 @@ body.pzb-lock{overflow:hidden}
         .then(function (r) {
           if (closed) return; S.busy = false;
           if (r.success) { S.result = r; S.sent = true; S.mode = 'done'; emit(r.status === 'queued' ? 'sent' : 'queued', { ref: r.ref }); render(true); return; }
-          if (['pair_limit', 'day_limit', 'blocked', 'busy', 'unavailable', 'expired', 'auth', 'members_only', 'new_not_accepted'].indexOf(r.code) > -1) { S.mode = 'blocked'; S.blocked = r; if (r.photographer) setVisual(r.photographer); render(true); return; }
+          if (['pair_limit', 'day_limit', 'blocked', 'busy', 'unavailable', 'expired', 'auth', 'members_only', 'new_not_accepted', 'paused'].indexOf(r.code) > -1) { S.mode = 'blocked'; S.blocked = r; if (r.photographer) setVisual(r.photographer); render(true); return; }
           S.err = r.error || 'Something went wrong. Please try again.'; render(false);
         })
         .catch(function () { if (closed) return; S.busy = false; S.err = 'Network error. Please check your connection and try again.'; render(false); });
@@ -649,9 +663,9 @@ body.pzb-lock{overflow:hidden}
         '<div class="pzb-ref">' + esc(r.ref) + '</div>' +
         (r.thanks ? '<p class="pzb-note g">' + esc(r.thanks) + '</p>' : '') +
         '<p class="pzb-lede">' + (instant ? esc(name) + ' will get your message by email now, with a notification on PhotoZone Graphy. They will answer you directly at your account email.'
-          : (r.held ? 'Our team will check your message first, because your account is new or the message needs a closer look. ' : 'Our team will check your message and pass it on to ' + esc(name) + ', usually within ' + r.review_hours + ' hours. ') + 'You will get an email and a notification as soon as it is sent, or if it cannot be sent.') + '</p>' +
+          : r.status === 'scanning' ? 'We are checking the link in your message. This usually takes a minute or two, then ' + esc(name) + ' gets it automatically. You will get an email and a notification when it is sent. ' : (r.held ? 'Our team will check your message first, because your account is new or the message needs a closer look. ' : 'Our team will check your message and pass it on to ' + esc(name) + ', usually within ' + r.review_hours + ' hours. ') + 'You will get an email and a notification as soon as it is sent, or if it cannot be sent.') + '</p>' +
         '<p class="pzb-note">Keep your reference number. We sent a copy to your account email.</p>' +
-        '<div class="pzb-nav"><button type="button" class="pzb-btn pzb-pri" data-act="close">Done</button></div>';
+        '<div class="pzb-nav"><a class="pzb-btn pzb-out" href="/clients/sent">View in Sent</a><button type="button" class="pzb-btn pzb-pri" data-act="close">Done</button></div>';
     }
 
     /* ---- events ---- */
@@ -672,7 +686,7 @@ body.pzb-lock{overflow:hidden}
       if (a === 'goto') { if (i <= S.reached) { S.stepI = i; render(true); } return; }
       if (a === 'send') { send(); return; }
       if (a === 'kind') {
-        d.kind = v; S.stepI = 0; S.reached = 0;
+        d.kind = v; d.subjKey = 'p0'; S.stepI = 0; S.reached = 0;
         if (v !== 'meeting') { d.mtype = ''; d.ts = 0; d.day = ''; d.custom = false; }
         if (d.topic && topicList().indexOf(d.topic) < 0) d.topic = '';
         if (v === 'hire') d.tpl = d.tpl === 'meeting' ? '' : d.tpl;
@@ -693,7 +707,8 @@ body.pzb-lock{overflow:hidden}
     });
     card.addEventListener('input', function (e) {
       var id = e.target.id, d = S.d;
-      if (id === 'pzbArea') d.area = e.target.value;
+      if (id === 'pzbSubjC') d.subject = e.target.value;
+      else if (id === 'pzbArea') d.area = e.target.value;
       else if (id === 'pzbLcity') d.lcity = e.target.value;
       else if (id === 'pzbMsg') d.msg = e.target.value;
       else if (id === 'pzbTpl') { var cu = curTpl(); d.tplText = e.target.value; d.tplEdited = !!cu && norm(e.target.value) !== norm(renderTpl(cu)); }
@@ -707,7 +722,8 @@ body.pzb-lock{overflow:hidden}
     });
     card.addEventListener('change', function (e) {
       var id = e.target.id;
-      if (id === 'pzbConsent') S.d.consent = e.target.checked;
+      if (id === 'pzbSubj') { S.d.subjKey = e.target.value; render(false); }
+      else if (id === 'pzbConsent') S.d.consent = e.target.checked;
       else if (id === 'pzbRemote') { S.d.remote = e.target.checked; render(false); }
       else if (id === 'pzbTz') { S.tz = e.target.value; S.tzOpen = true; S.d.ts = S.d.custom ? customTs() : S.d.ts; render(false); }
     });
