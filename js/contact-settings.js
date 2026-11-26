@@ -69,16 +69,38 @@
   function tzNow() { try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', weekday: 'short', timeZoneName: 'short', timeZone: S.cfg.timezone }).format(new Date()); } catch (e) { return ''; } }
 
   /* ---------------- tabs ---------------- */
+  function deliveryRows(c) {
+    return row('Where requests arrive', 'Email and your Clients inbox, or the Clients inbox only (no email at all).', '<div class="row-actions"><select data-k="delivery"><option value="both"' + (c.delivery !== 'inbox' ? ' selected' : '') + '>Email and inbox</option><option value="inbox"' + (c.delivery === 'inbox' ? ' selected' : '') + '>Inbox only</option></select></div>') +
+      row('In-app notification', 'A notification on PhotoZone Graphy for every delivered request.', sw('notify_inapp', c.notify_inapp, 'In-app notification'));
+  }
+  function generalExtras(c) {
+    return '<div class="group"><h3 class="group-title">Note to senders</h3><div class="fields"><div class="field full"><label for="pzbAR">Added to the email a sender gets when their message is delivered</label><input type="text" id="pzbAR" data-k="auto_reply" maxlength="400" value="' + esc(c.auto_reply) + '" placeholder="For example: Thanks for writing. I answer from Monday to Friday."></div></div></div>' +
+      '<div class="group"><h3 class="group-title">Away for a while</h3><p class="group-desc">Pause new requests (holiday, busy season). The form tells visitors when you are back.</p><div class="fields">' +
+      '<div class="field"><label for="pzbPU">No requests until <span class="hint">optional</span></label><input type="date" id="pzbPU" data-k="pause_until" value="' + esc(c.pause_until) + '"></div>' +
+      '<div class="field full"><label for="pzbPM">Message to visitors <span class="hint">optional</span></label><input type="text" id="pzbPM" data-k="pause_message" maxlength="160" value="' + esc(c.pause_message) + '" placeholder="For example: I am travelling and will reply after the 10th."></div></div></div>';
+  }
+  function hiringExtras(h) {
+    var types = S.opts.hiring_types || {}, resp = S.opts.hiring_responses || {};
+    return '<div class="group"><h3 class="group-title">When to show it</h3><p class="group-desc">Show the Open for hiring badge and your place on the photographers page only between these dates. Leave both empty to show it whenever Open for hiring is on.</p><div class="pzb-set-grid" style="max-width:460px">' +
+      '<div class="field"><label for="pzbSF">Show from</label><input type="date" id="pzbSF" data-hk="show_from" value="' + esc(h.show_from) + '"></div><div class="field"><label for="pzbST">Show until</label><input type="date" id="pzbST" data-hk="show_to" value="' + esc(h.show_to) + '"></div></div></div>' +
+      '<div class="group"><h3 class="group-title">What you are looking for</h3><div class="field"><label>Kind of work</label><div class="chips">' +
+      Object.keys(types).map(function (k) { return '<button type="button" class="chip' + (h.types.indexOf(k) > -1 ? ' active' : '') + '" data-htype="' + esc(k) + '">' + esc(types[k]) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="fields" style="margin-top:14px"><div class="field"><label for="pzbHAr">Where you work <span class="hint">optional</span></label><input type="text" id="pzbHAr" data-hk="areas" maxlength="160" value="' + esc(h.areas) + '" placeholder="For example: Sylhet division, Dhaka"></div>' +
+      '<div class="field"><label for="pzbHL">Languages <span class="hint">optional</span></label><input type="text" id="pzbHL" data-hk="languages" maxlength="100" value="' + esc(h.languages) + '" placeholder="English, Bangla"></div>' +
+      '<div class="field"><label for="pzbHM">Smallest budget you take <span class="hint">optional</span></label><input type="text" id="pzbHM" data-hk="min_budget" maxlength="60" value="' + esc(h.min_budget) + '" placeholder="For example: from 100 USD"></div>' +
+      '<div class="field"><label for="pzbHRs">You usually reply</label><select id="pzbHRs" data-hk="response">' + Object.keys(resp).map(function (k) { return '<option value="' + esc(k) + '"' + (h.response === k ? ' selected' : '') + '>' + esc(resp[k]) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label for="pzbHC">Pause hiring after</label><select id="pzbHC" data-hk="weekly_cap">' + [[0, 'No limit'], [1, '1 request a week'], [2, '2 requests a week'], [3, '3 requests a week'], [5, '5 requests a week'], [10, '10 requests a week']].map(function (o) { return '<option value="' + o[0] + '"' + (+h.weekly_cap === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><p class="hint" style="margin-top:6px">Hiring is hidden automatically when you reach it and comes back by itself.</p></div></div></div>';
+  }
   function tabGeneral() {
     var c = S.cfg, h = '';
-    h += '<div class="pzb-link-card"><div><b>Client management</b><span>' + (S.received.sent ? S.received.sent + ' request' + (S.received.sent === 1 ? '' : 's') + ' delivered to you, ' + S.received.d7 + ' in the last 7 days.' : 'See everything delivered to you, analytics, upcoming meetings, and your own notes.') + '</span></div><a class="btn btn-primary btn-sm" href="/clients/">Open Clients</a></div>';
+    h += '<div class="pzb-link-card"><div><b>Client management</b><span>' + (S.received.sent ? S.received.sent + ' request' + (S.received.sent === 1 ? '' : 's') + ' delivered to you, ' + S.received.d7 + ' in the last 7 days.' : 'See everything delivered to you, analytics, upcoming meetings, and your own notes.') + '</span></div><a class="btn btn-primary btn-sm" href="/clients/inbox">Open your inbox</a></div>';
     h += '<div class="group"><div class="list">' +
       row('Accept contact requests', 'Turn this off to hide the Contact button on your profile.', sw('enabled', S.enabled, 'Accept contact requests')) +
       row('Meeting scheduling', 'Let visitors pick a day, time and meeting type.', sw('schedule_on', c.schedule_on, 'Meeting scheduling')) +
       row('Custom messages', 'Allow written messages and edited templates. Unedited templates are always sent right away.', sw('custom_on', c.custom_on, 'Custom messages')) +
       row('In-person meetings for people from other countries', 'Off by default: in-person meetings are offered only to visitors in your country.', sw('offline_foreign', c.offline_foreign, 'In-person meetings for foreigners')) + '</div></div>';
     h += '<div class="group"><h3 class="group-title">How requests reach you</h3><div class="list">' +
-      row('Receive requests instantly <span class="pzb-rec">Recommended: off</span>', 'Off (recommended): custom messages and first messages from new accounts are checked by our moderation team before they reach your inbox, which keeps your mailbox safer. On: everything reaches you as soon as it is filled in, with no check.', sw('instant_on', c.instant_on, 'Receive requests instantly')) + '</div></div>';
+      row('Receive requests instantly <span class="pzb-rec">Recommended: off</span>', 'Off (recommended): custom messages and first messages from new accounts are checked by our moderation team before they reach your inbox, which keeps your mailbox safer. On: everything reaches you as soon as it is filled in, with no manual check. Messages with links are always scanned first, either way.', sw('instant_on', c.instant_on, 'Receive requests instantly')) + deliveryRows(c) + '</div></div>';
     var thumb = c.image || S.avatar;
     h += '<div class="group"><h3 class="group-title">Form image</h3><p class="group-desc">Shown on the left of the form. By default it is your profile picture. Upload any image up to 50 MB: it is optimised to a WebP of at most 5 MB.</p>' +
       '<div class="pzb-img"><div class="pzb-thumb" style="' + (thumb ? 'background-image:url(\'' + esc(thumb) + '\')' : '') + '"></div><div><div class="pzb-set-row">' +
@@ -89,6 +111,7 @@
       '<div class="field full"><label for="pzbHead">Short note above the form</label><input type="text" id="pzbHead" data-k="headline" maxlength="120" value="' + esc(c.headline) + '" placeholder="For example: I reply within two days."></div>' +
       '<div class="field full"><label for="pzbThanks">Thank-you note after someone sends</label><input type="text" id="pzbThanks" data-k="thanks_text" maxlength="220" value="' + esc(c.thanks_text) + '" placeholder="For example: Thanks! I read every message and reply within 48 hours."></div>' +
       '<div class="field full"><label for="pzbPrep">What to prepare for a meeting</label><input type="text" id="pzbPrep" data-k="prep_note" maxlength="220" value="' + esc(c.prep_note) + '" placeholder="For example: Please share reference photos and your budget before we meet."></div></div></div>';
+    h += generalExtras(c);
     return h;
   }
   function tabForm() {
@@ -106,11 +129,12 @@
     h += '<div class="group"><h3 class="group-title">What you ask for</h3><div class="list">' +
       row('Ask for a budget', 'Adds a budget field to the form.', sw('ask_budget', c.ask_budget, 'Ask for a budget')) +
       row('Budget is required', 'Visitors must fill in a budget.', sw('require_budget', c.require_budget, 'Budget is required')) +
-      row('Phone number is required', 'Otherwise it stays optional.', sw('require_phone', c.require_phone, 'Phone number is required')) + '</div></div>';
+      row('Phone number is required', 'Otherwise it stays optional.', sw('require_phone', c.require_phone, 'Phone number is required')) +
+      row('Allow custom subjects', 'Visitors can write their own subject. Those are checked by our team first. Ready-made subjects are always allowed.', sw('custom_subject_on', c.custom_subject_on, 'Allow custom subjects')) + '</div></div>';
     h += '<div class="group"><h3 class="group-title">Who can write to you</h3><div class="list">' +
-      row('Only Pro and Verified members', 'Free members will see that they cannot contact you.', sw('only_privileged_senders', c.only_privileged_senders, 'Only Pro and Verified members')) +
+      row('Only Pro, Max and Verified members', 'Free members will see that they cannot contact you.', sw('only_privileged_senders', c.only_privileged_senders, 'Only Pro, Max and Verified members')) +
       row('Accept accounts less than 24 hours old', 'Their first messages are always checked by our team. Turn off to ignore brand-new accounts.', sw('accept_new_accounts', c.accept_new_accounts, 'Accept new accounts')) +
-      row('New requests I accept per day', 'A ceiling for the last 24 hours.', '<div class="row-actions">' + sel('daily_cap', [3, 5, 8, 10, 15], function (v) { return v + ' per day'; }) + '</div>') + '</div></div>';
+      row('New requests I accept per day', 'A ceiling for the last 24 hours.', '<div class="row-actions">' + sel('daily_cap', S.caps || [3, 5, 8, 10, 15], function (v) { return v + ' per day'; }) + '</div>') + '</div></div>';
     return h;
   }
   function tabAvail() {
@@ -160,6 +184,7 @@
       '<div class="field"><label for="pzbHR">Starting rate <span class="hint">optional</span></label><input type="text" id="pzbHR" data-hk="rate" maxlength="80" value="' + esc(h.rate) + '" placeholder="For example: From 150 USD per session"></div>' +
       '<div class="field"><label for="pzbHA">Availability <span class="hint">optional</span></label><input type="text" id="pzbHA" data-hk="avail" maxlength="120" value="' + esc(h.avail) + '" placeholder="For example: Available from March"></div></div></div>' +
       '<div class="group"><div class="list">' + row('Work can be done remotely', 'For editing, retouching or consulting.', hsw('remote', h.remote, 'Remote work')) + row('Willing to travel', 'Visitors do not need to name a local place.', hsw('travel', h.travel, 'Willing to travel')) + '</div></div>';
+    out += hiringExtras(h);
     return out;
   }
   function tabMail() {
@@ -167,19 +192,19 @@
       '<li><b>Do not reply to the email itself.</b> It is sent automatically from ' + esc(S.from) + '.</li>' +
       '<li><b>To answer the person</b>, write to the address shown inside the email under &ldquo;Email (use this to reply)&rdquo;.</li>' +
       '<li><b>If something is wrong</b> (spam, abuse, a message that should not have been sent), write to <b>' + esc(S.support) + '</b> and include the reference number (PZC-XXXX-XXXX).</li></ul></div></div>';
-    h += '<div class="group"><h3 class="group-title">How we keep your inbox safe</h3><div class="pzb-box"><ul><li>Unedited templates are sent right away.</li><li>Custom messages and first messages from new accounts are checked by our moderation team (unless you chose to receive requests instantly), and are sent within ' + 5 + ' hours at most.</li><li>Links are checked. Only trusted links are clickable in the email.</li><li>Members who abuse the form are restricted, and your own limits (daily cap, members only) apply.</li><li>What you do after receiving a message is your own decision and responsibility.</li></ul></div></div>';
+    h += '<div class="group"><h3 class="group-title">How we keep your inbox safe</h3><div class="pzb-box"><ul><li>Unedited templates are sent right away.</li><li>Custom messages and first messages from new accounts are checked by our moderation team (unless you chose to receive requests instantly), and are sent within ' + 5 + ' hours at most.</li><li>Messages with links wait a minute or two while we scan the links (malware, phishing, adult content and what the site is about). Safe ones are sent automatically, anything suspicious goes to our team first, even when you receive instantly.</li><li>Custom subjects, flagged words and new accounts are always checked by a person.</li><li>Members who abuse the form are restricted, and your own limits (daily cap, members only) apply.</li><li>What you do after receiving a message is your own decision and responsibility.</li></ul></div></div>';
     h += '<div class="group"><h3 class="group-title">Email preview</h3><p class="group-desc">This is how a request looks in your inbox. The sender in this sample is made up.</p><div class="pzb-set-row"><button type="button" class="btn btn-sm" data-act="mail"' + (S.emailBusy ? ' disabled' : '') + '>' + (S.email ? 'Refresh preview' : 'Show email preview') + '</button></div>' +
       (S.email ? '<p class="hint" style="margin-top:10px">Subject: <b>' + esc(S.email.subject) + '</b></p><iframe class="pzb-mail" sandbox="" title="Email preview" srcdoc="' + esc(S.email.html) + '"></iframe>' : '') + '</div>';
     return h;
   }
 
   function lockedView() {
-    return '<div class="pzb-lockbox"><b>Contact, booking and hiring are for Pro and Verified members</b><p>With them you get:</p><ul>' +
+    return '<div class="pzb-lockbox"><b>Contact, booking and hiring are for Pro, Max and Verified members</b><p>With them you get:</p><ul>' +
       '<li>A contact form on your profile where visitors can message you, book a meeting or hire you</li>' +
       '<li>Your own hours, timezone, meeting types, platforms, topics, quick templates and limits</li>' +
       '<li>An Open for hiring badge on your profile and a place on the photographers page, nearest visitors first</li>' +
       '<li>Moderated delivery that keeps spam out of your inbox, with link checks</li>' +
-      '<li>A Clients page with every request, analytics, upcoming meetings and your private notes</li></ul>' +
+      '<li>A Clients mailbox (inbox, sent, starred, meetings, archive and a 30-day bin) with analytics and your private notes</li></ul>' +
       '<div class="pzb-set-row"><a class="btn btn-sm btn-primary" href="/membership">View plans</a><button type="button" class="btn btn-sm" data-act="preview">Preview the form</button></div></div>';
   }
 
@@ -192,7 +217,7 @@
       '<button type="button" class="btn btn-primary" data-act="save"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Saving...' : 'Save changes') + '</button></div>' +
       (S.msg ? '<p class="pzb-status ' + (S.ok ? 'ok' : 'bad') + '" role="status">' + esc(S.msg) + '</p>' : '');
     if (S.modal === 'instant') h += '<div class="pzb-modal" role="dialog" aria-modal="true" aria-labelledby="pzbMt"><div class="pzb-mcard"><h3 id="pzbMt">Receive requests instantly?</h3>' +
-      '<p>Turning this on sends every request to your email the moment it is filled in, <b>without a safety check</b>.</p><ul><li>You may receive spam, phishing, promotions and other unwanted emails.</li><li>Links in unchecked messages stay unclickable unless they are on our trusted list.</li><li>You can turn it off at any time.</li></ul>' +
+      '<p>Turning this on sends every request to your email the moment it is filled in, <b>without a safety check</b>.</p><ul><li>You may receive spam, phishing, promotions and other unwanted emails.</li><li>Messages with links are still scanned automatically before they reach you, usually within 1 to 2 minutes.</li><li>You can turn it off at any time.</li></ul>' +
       '<p>If you keep it off, custom messages and first messages from new accounts go to our moderation team first, and only safe ones reach your inbox. <b>That is the recommended setting.</b></p>' +
       '<div class="pzb-mact"><button type="button" class="btn btn-primary" data-act="inst-off">Keep it off (recommended)</button><button type="button" class="btn btn-danger-outline" data-act="inst-on">Turn on anyway</button></div></div></div>';
     root.innerHTML = h;
@@ -265,6 +290,7 @@
       draw(); return;
     }
     if (t.hasAttribute('data-topic')) { toggleIn(c.topics, t.getAttribute('data-topic'), 12, 1); draw(); return; }
+    if (t.hasAttribute('data-htype')) { toggleIn(S.hiring.types, t.getAttribute('data-htype'), 5, 0); draw(); return; }
     if (t.hasAttribute('data-svc')) { toggleIn(S.hiring.services, t.getAttribute('data-svc'), 10, 0); draw(); return; }
     if (t.hasAttribute('data-dur')) { toggleIn(c.durations, +t.getAttribute('data-dur'), 8, 1); c.durations.sort(function (a, b) { return a - b; }); draw(); return; }
     if (t.hasAttribute('data-rm-date')) { c.blocked_dates.splice(+t.getAttribute('data-rm-date'), 1); draw(); return; }
@@ -331,7 +357,7 @@
   root.addEventListener('input', function (e) {
     var k = e.target.getAttribute('data-k'), hk = e.target.getAttribute('data-hk');
     if (hk && e.target.type !== 'checkbox') S.hiring[hk] = e.target.value;
-    else if (k && ['headline', 'offline_area', 'thanks_text', 'prep_note'].indexOf(k) > -1) S.cfg[k] = e.target.value;
+    else if (k && ['headline', 'offline_area', 'thanks_text', 'prep_note', 'auto_reply', 'pause_message'].indexOf(k) > -1) S.cfg[k] = e.target.value;
   });
 
   ensureCss();
@@ -339,7 +365,7 @@
   fetch(API + '?action=settings_get', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
     if (!r.success) { root.innerHTML = '<p class="hint">Could not load your settings.</p>'; return; }
     S.cfg = r.config; S.hiring = r.hiring; S.enabled = r.enabled; S.eligible = r.eligible; S.saved = r.saved; S.opts = r.options; S.avatar = r.avatar || '';
-    S.img = r.image; S.from = r.from; S.support = r.support; S.loc = r.loc || S.loc; S.received = r.received || S.received;
+    S.caps = r.daily_caps; S.plan = r.plan; S.img = r.image; S.from = r.from; S.support = r.support; S.loc = r.loc || S.loc; S.received = r.received || S.received;
     if (r.eligible && !r.saved) { try { var tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) S.cfg.timezone = tz; } catch (e) { /* keep UTC */ } }
     draw();
     setInterval(function () { var n = root.querySelector('#pzbTzNow'); if (n && S.cfg) n.textContent = tzNow(); }, 30000);
