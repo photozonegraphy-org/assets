@@ -43,6 +43,7 @@
     '.pzb-mcard{width:100%;max-width:460px;max-height:90vh;overflow-y:auto;padding:24px;border-radius:20px;background:#fff;box-shadow:0 30px 80px -20px rgba(20,24,38,.45);scrollbar-width:none}.pzb-mcard::-webkit-scrollbar{display:none}' +
     '.pzb-mcard h3{margin:0 0 8px;font-size:1.2rem}.pzb-mcard p{margin:0 0 10px;font-size:14px;line-height:1.6;color:var(--text-2,#4b5365)}.pzb-mcard ul{margin:0 0 12px;padding-left:20px;font-size:14px;color:var(--text-2,#4b5365)}' +
     '.pzb-mact{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}' +
+    '.pzb-ident{display:grid;gap:8px}.pzb-ir{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid var(--line,#e4e7ec);border-radius:10px;cursor:pointer;background:#fff}.pzb-ir:has(input:checked){border-color:var(--accent,#0b6e5c);background:#f3f8f6}.pzb-ir input{accent-color:var(--accent,#0b6e5c)}.pzb-it{flex:1;min-width:0}.pzb-it b{display:block;font-size:14px;word-break:break-all}.pzb-it small{color:var(--text-2,#4b5365);font-size:12.5px}.pzb-bz{font-style:normal;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:6px;background:#e7eef7;color:#33567d}' +
     '.pzb-rec{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;background:#eaf5f2;color:#095a4c;font-size:12px;font-weight:650}' +
     '.pzb-tzres{margin:10px 0 0;display:grid;gap:6px}.pzb-tzres button{text-align:left;padding:9px 12px;border:1px solid var(--line,#e4e7ec);border-radius:10px;background:#fff;cursor:pointer;font-size:13.5px}.pzb-tzres button:hover{border-color:var(--accent,#0b6e5c)}' +
     '@media(max-width:640px){.pzb-modal{align-items:flex-end;padding:0}.pzb-mcard{max-width:none;border-radius:20px 20px 0 0}}';
@@ -134,7 +135,7 @@
     h += '<div class="group"><h3 class="group-title">Who can write to you</h3><div class="list">' +
       row('Only Pro, Max and Verified members', 'Free members will see that they cannot contact you.', sw('only_privileged_senders', c.only_privileged_senders, 'Only Pro, Max and Verified members')) +
       row('Accept accounts less than 24 hours old', 'Their first messages are always checked by our team. Turn off to ignore brand-new accounts.', sw('accept_new_accounts', c.accept_new_accounts, 'Accept new accounts')) +
-      row('New requests I accept per day', 'A ceiling for the last 24 hours.', '<div class="row-actions">' + sel('daily_cap', S.caps || [3, 5, 8, 10, 15], function (v) { return v + ' per day'; }) + '</div>') + '</div></div>';
+      row('New requests I accept per day', 'A ceiling for the last 24 hours.', '<div class="row-actions">' + sel('daily_cap', S.caps || [3, 5, 8, 10, 15], function (v) { return v === 0 ? 'My plan maximum' : v + ' per day'; }) + '</div>') + '</div></div>';
     return h;
   }
   function tabAvail() {
@@ -187,8 +188,13 @@
     out += hiringExtras(h);
     return out;
   }
+  function identityGroup() {
+    var ids = S.idents || []; if (!ids.length) return '';
+    return '<div class="group"><h3 class="group-title">Email sender address</h3><p class="group-desc">The address your request emails come from. If it has a problem, we send from another one automatically and add a short note to the email. The default is the first one.</p><div class="pzb-ident">' +
+      ids.map(function (i) { return '<label class="pzb-ir"><input type="radio" name="pzbIdent" data-ident="' + esc(i.key) + '"' + (S.cfg.mail_identity === i.key ? ' checked' : '') + (i.state === 'off' ? ' disabled' : '') + '><span class="pzb-it"><b>' + esc(i.email) + '</b><small>' + (i.state === 'ok' ? 'Working' : i.state === 'down' ? 'Temporarily unavailable' : 'Switched off') + ' &middot; ' + i.sent24 + ' emails in the last 24 hours</small></span>' + (i.busiest ? '<em class="pzb-bz">Busiest</em>' : '') + '</label>'; }).join('') + '</div></div>';
+  }
   function tabMail() {
-    var h = '<div class="group"><h3 class="group-title">Which address to use</h3><div class="pzb-box"><ul>' +
+    var h = identityGroup() + '<div class="group"><h3 class="group-title">Which address to use</h3><div class="pzb-box"><ul>' +
       '<li><b>Do not reply to the email itself.</b> It is sent automatically from ' + esc(S.from) + '.</li>' +
       '<li><b>To answer the person</b>, write to the address shown inside the email under &ldquo;Email (use this to reply)&rdquo;.</li>' +
       '<li><b>If something is wrong</b> (spam, abuse, a message that should not have been sent), write to <b>' + esc(S.support) + '</b> and include the reference number (PZC-XXXX-XXXX).</li></ul></div></div>';
@@ -344,6 +350,7 @@
   });
   root.addEventListener('change', function (e) {
     if (e.target.id === 'pzbImgFile') { var f = e.target.files && e.target.files[0]; e.target.value = ''; handleImage(f); return; }
+    if (e.target.name === 'pzbIdent') { S.cfg.mail_identity = e.target.getAttribute('data-ident'); return; }
     var hk = e.target.getAttribute('data-hk');
     if (hk) { S.hiring[hk] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; return; }
     var k = e.target.getAttribute('data-k'); if (!k) return;
@@ -365,7 +372,7 @@
   fetch(API + '?action=settings_get', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
     if (!r.success) { root.innerHTML = '<p class="hint">Could not load your settings.</p>'; return; }
     S.cfg = r.config; S.hiring = r.hiring; S.enabled = r.enabled; S.eligible = r.eligible; S.saved = r.saved; S.opts = r.options; S.avatar = r.avatar || '';
-    S.caps = r.daily_caps; S.plan = r.plan; S.img = r.image; S.from = r.from; S.support = r.support; S.loc = r.loc || S.loc; S.received = r.received || S.received;
+    S.caps = r.daily_caps; S.plan = r.plan; S.idents = r.identities || []; S.img = r.image; S.from = r.from; S.support = r.support; S.loc = r.loc || S.loc; S.received = r.received || S.received;
     if (r.eligible && !r.saved) { try { var tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz) S.cfg.timezone = tz; } catch (e) { /* keep UTC */ } }
     draw();
     setInterval(function () { var n = root.querySelector('#pzbTzNow'); if (n && S.cfg) n.textContent = tzNow(); }, 30000);
