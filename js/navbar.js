@@ -640,6 +640,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
     const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : '')) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : 'Free')) + '</' + tag + '>'; };
     const accountLinks = () => [
+      { l: 'Search & chats', h: '/help-articles/search-chats.php', ic: 'search', d: 'Your searches and conversations', k: 'history' },
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
       { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', d: 'Awards you have earned', k: 'claim certificate' },
@@ -971,7 +972,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     { const c = store.get(K.idx, null); if (c && Array.isArray(c.items)) setItems(c.items); }
     const needHelp = () => { if (IDX.items.length || hp) return; hp = true; loadIndex(); };
     let sxP = null;   // smart search layer: rules, dictionary, typo repair, recording (loaded the first time the search box is used)
-    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=1').catch(() => { }));
+    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=photozone-ai2').catch(() => { }));
 
     /* ---------- trees with connector lines (sidebar, flyout, phone menu). Help Center children come from the help pages ---------- */
     const helpTree = () => {
@@ -1067,9 +1068,35 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const recents = () => store.get(K.recent, []).filter(x => typeof x === 'string').slice(0, 5);
     const saveRecent = (q) => { if (q.length >= 2) store.set(K.recent, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
 
+    function openHelpChat(q) {
+      if (document.getElementById('pzHelpChat')) return;
+      const dialog = document.createElement('dialog');
+      dialog.id = 'pzHelpChat';
+      dialog.setAttribute('aria-label', 'Ask PhotoZone Help');
+      dialog.style.cssText = 'padding:.5rem;border:1px solid #aab4c1;border-radius:.75rem;width:min(46rem,95vw)';
+      const close = document.createElement('button');
+      close.type = 'button'; close.textContent = 'Close chat'; close.onclick = () => dialog.close();
+      const frame = document.createElement('iframe');
+      frame.title = 'PhotoZone Help conversation'; frame.src = '/help-articles/search-chats.php';
+      frame.style.cssText = 'width:100%;height:72vh;border:0;display:block';
+      const ready = e => {
+        if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'pz-help-ready') return;
+        window.removeEventListener('message', ready);
+        frame.contentWindow.postMessage({type:'pz-help-question', q}, location.origin);
+      };
+      dialog.addEventListener('close', () => { window.removeEventListener('message', ready); dialog.remove(); });
+      window.addEventListener('message', ready);
+      dialog.append(close, frame); document.body.append(dialog); dialog.showModal();
+    }
+    function recordHelpSearch(q) {
+      if (!q || !isIn()) return;
+      fetch('/auth/help-ai.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PZG-Help':'1'},
+        body:JSON.stringify({action:'recent',q:q.slice(0,250)})}).catch(()=>{});
+    }
     const makeSearch = (input, box, floating) => {
       let rows = [], act = -1, seq = 0, timer = null, ctrl = null;
       const RC = new Map();
+      let verifying = false;
       const hide = () => { if (floating) box.classList.remove('is-open'); act = -1; };
 
       const rowHtml = (r, toks, i) => {
@@ -1136,7 +1163,13 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       };
       const paintFor = (q, allowFetch) => {
         const toks = tokens(q), key = q.toLowerCase(), hit = RC.get(key);
-        paint(build(q, toks, hit), toks, 'No matches for \u201C' + esc(q) + '\u201D');
+        const groups = build(q, toks, hit);
+        const ai = {t:'help',label:'Ask PhotoZone',rows:[{t:'help',l:'Ask PhotoZone Help',h:'#',ask:true,noHl:1,cls:'pz-act',ic:'help'}]};
+        if (window.PZGSX?.helpEnabled?.()) {
+          if (groups.some(g=>g.rows.some(r=>!String(r.cls||'').includes('pz-act')))) groups.push(ai);
+          else groups.unshift(ai);
+        }
+        paint(groups, toks, 'No matches for \u201C' + esc(q) + '\u201D');
         if (!allowFetch || q.length < 2 || hit) return;
         const idLike = /\d/.test(q) && q.replace(/[^A-Za-z0-9]/g, '').length >= 6;   // certificate IDs always go to the server
         if (!idLike && [...RC].some(([k, v]) => !v.users.length && !v.cert && key.startsWith(k))) return;   // a shorter start already found nobody
@@ -1180,6 +1213,41 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         if (e.target.closest('.pz-rx')) { e.preventDefault(); e.stopPropagation(); store.set(K.recent, recents().filter(x => x !== r.q)); run(); input.focus(); return; }
         if (r.sq) { e.preventDefault(); input.value = r.sq; input.dispatchEvent(new Event('input')); input.focus(); return; }
         if (r.q) { e.preventDefault(); input.value = r.q; run(); input.focus(); return; }
+        const submitted = input.value.trim();
+        if (r.ask) {
+          e.preventDefault();
+          if (verifying || !submitted) return;
+          verifying = true;
+          (async () => {
+            try {
+              // A real result chosen by Enter keeps its original navigation. Before automatic
+              // fallback, finish local, member/certificate and photo lookups for this query.
+              if (a.dataset.i === '0') {
+                await Promise.all([loadIndex(), needSX()]);
+                if (!IDX.items.length || !window.PZGSX?.settle) throw Error('Search is still loading.');
+                const response = await fetch(API+'?a=search&q='+encodeURIComponent(submitted));
+                if (!response.ok) throw Error('Search is temporarily unavailable.');
+                const remote = await response.json();
+                if (!Array.isArray(remote.users)) throw Error('Search unavailable.');
+                await window.PZGSX.settle(submitted);
+                if (input.value.trim() !== submitted) return;
+                RC.set(submitted.toLowerCase(), remote);
+                paintFor(submitted,false);
+                if (rows[0] && !rows[0].ask) { input.focus(); return; }
+              }
+              if (input.value.trim() === submitted) {
+                recordHelpSearch(submitted); closeAll(); hide(); openHelpChat(submitted);
+              }
+            } catch (err) {
+              if(input.value.trim()===submitted) {
+                const note=document.createElement('div');note.setAttribute('role','status');
+                note.textContent='Search could not finish. Try again or open the Help Center.';box.prepend(note);
+              }
+            } finally { verifying=false; }
+          })();
+          return;
+        }
+        recordHelpSearch(submitted);
         saveRecent(input.value.trim());
         if (r.el) { e.preventDefault(); closeAll(); hide(); flash(r.el); return; }
         if (String(r.h).charAt(0) === '#') closeAll();
