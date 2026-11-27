@@ -1082,24 +1082,36 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const saveRecent = (q) => { if (q.length >= 2) store.set(K.recent, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
 
     function openHelpChat(q) {
-      if (document.getElementById('pzHelpChat')) return;
-      const dialog = document.createElement('dialog');
-      dialog.id = 'pzHelpChat';
-      dialog.setAttribute('aria-label', 'Ask PhotoZone Help');
-      dialog.style.cssText = 'position:fixed;inset:0;margin:auto;max-height:94dvh;box-sizing:border-box;padding:.5rem;border:1px solid #aab4c1;border-radius:.75rem;width:min(46rem,95vw)';
-      const close = document.createElement('button');
-      close.type = 'button'; close.textContent = 'Close chat'; close.onclick = () => dialog.close();
+      const previous=document.getElementById('pzHelpChat');
+      if(previous)previous.querySelector('button').click();
+      const desktop=window.matchMedia('(min-width: 800px)').matches;
+      const opener=document.activeElement;
+      const dialog=document.createElement(desktop?'aside':'dialog');
+      dialog.id='pzHelpChat';
+      dialog.setAttribute('aria-label','PhotoZone Help chat');
+      dialog.style.cssText='box-sizing:border-box;position:fixed;inset:0 0 0 auto;margin:0;padding:0;border:0;border-left:1px solid #ccd6df;background:white;box-shadow:-8px 0 34px #15283a26;z-index:2147483646;display:flex;flex-direction:column;width:'+ (desktop?'min(30rem,44vw)':'100%')+';max-width:100%;height:100dvh;max-height:100dvh';
+      const close=document.createElement('button');
+      close.type='button';close.textContent='Close chat';
+      close.style.cssText='align-self:flex-end;margin:.45rem .85rem;padding:.3rem .7rem;border:1px solid #bdcbd4;border-radius:.5rem;background:white;color:#24394a;cursor:pointer;font:500 14px system-ui';
       const frame = document.createElement('iframe');
       frame.title = 'PhotoZone Help conversation'; frame.src = '/ai-search/search-chats.php';
-      frame.style.cssText = 'width:100%;height:72vh;border:0;display:block';
+      frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;display:block';
       const ready = e => {
         if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'pz-help-ready') return;
         window.removeEventListener('message', ready);
         frame.contentWindow.postMessage({type:'pz-help-question', q}, location.origin);
       };
-      dialog.addEventListener('close', () => { window.removeEventListener('message', ready); dialog.remove(); });
-      window.addEventListener('message', ready);
-      dialog.append(close, frame); document.body.append(dialog); dialog.showModal();
+      function dismiss(){window.removeEventListener('message',ready);window.removeEventListener('message',fromFrame);dialog.remove();if(opener?.isConnected)opener.focus();}
+      function fromFrame(e){if(e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==='pz-help-close')close.click();}
+      close.onclick=()=>desktop?dismiss():dialog.close();
+      dialog.addEventListener('close',dismiss,{once:true});
+      dialog.addEventListener('keydown',e=>{if(desktop&&e.key==='Escape')dismiss();});
+      window.addEventListener('message',fromFrame);
+      window.addEventListener('message',ready);
+      dialog.append(close,frame);document.body.append(dialog);
+      if(!desktop)dialog.showModal();
+      close.focus();
+
     }
     function recordHelpSearch(q) {
       if (!q || !isIn()) return;
