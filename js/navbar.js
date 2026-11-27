@@ -293,6 +293,12 @@ html.pz-lock{overflow:hidden}
 .pz-header{position:fixed;top:0;left:0;right:0;height:var(--pz-h);z-index:100;background:#fff;border-bottom:1px solid var(--pz-line)}
 .pz-header.pz-scrolled{box-shadow:0 6px 20px -14px rgba(16,19,17,.35)}
 .pz-header.pz-behind,.pz-bnav.pz-behind{z-index:0!important}
+#pzAiLaunch{display:inline-flex;align-items:center;gap:4px;border:1px solid #b3d4cb;border-radius:12px;padding:6px 9px;background:linear-gradient(145deg,#effaf5,#d6ebe7);color:#07574e;font:700 13px/1.35 system-ui;cursor:pointer;flex:none}#pzAiLaunch[hidden]{display:none}#pzAiLaunch:hover,#pzAiLaunch[aria-expanded=true]{background:#125d53;color:white}#pzAiLaunch:focus-visible{outline:3px solid #53a995;outline-offset:2px}
+#pzHelpChat{position:fixed;right:12px;bottom:12px;width:min(460px,45vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border:1px solid #bdd2cf;border-radius:18px;background:white;box-shadow:0 16px 52px #183d392d;z-index:99}
+#pzHelpChat .pz-chatbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:linear-gradient(110deg,#103e3b,#14675b);color:white;font:600 14px/1.4 system-ui}
+#pzHelpChat .pz-chatbar button{background:transparent;border:1px solid #ffffff70;color:white;border-radius:8px;cursor:pointer;font:500 14px system-ui;padding:5px 10px}
+@media(max-width:799px){#pzHelpChat{width:auto;left:0;right:0;bottom:0;border-radius:0}}
+@media(prefers-reduced-motion:no-preference){#pzHelpChat{animation:pzChatEnter .22s ease-out}@keyframes pzChatEnter{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}}
 .pz-bar{height:100%;width:100%;padding:0 clamp(12px,2vw,32px);display:flex;align-items:center;gap:8px}
 .pz-l{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
 @media(min-width:1600px){.pz-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,460px) minmax(0,1fr);column-gap:20px}.pz-search{max-width:none;width:100%;margin:0}.pz-actions{justify-self:end;margin-left:0}}
@@ -739,7 +745,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.filter(g => g.side === 'l').map(ddHtml).join('') + '</nav></div>' +
       '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="listbox"></div></div>' +
       '<div class="pz-actions"><nav class="pz-nav pz-d-only" aria-label="More">' + NAV.filter(g => g.side === 'r').map(ddHtml).join('') + '</nav><span class="pz-sep pz-d-only"></span>' +
-      '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><div class="pz-auth" id="pzAuth"></div>' +
+      '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><button type="button" id="pzAiLaunch" hidden aria-expanded="false" aria-label="Open PhotoZone AI chat" title="Ask PhotoZone AI"><span aria-hidden="true">✦</span> AI</button><div class="pz-auth" id="pzAuth"></div>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzMenuBtn" aria-label="Open menu" aria-expanded="false">' + ic('menu', 23) + '</button></div></div>';
     document.body.prepend(header);
     const spacer = document.createElement('div'); spacer.style.cssText = 'height:var(--pz-h);display:block'; document.body.insertBefore(spacer, header.nextSibling);
@@ -973,15 +979,23 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const needHelp = () => { if (IDX.items.length || hp) return; hp = true; loadIndex(); };
     let sxP = null;   // smart search layer: rules, dictionary, typo repair, recording (loaded the first time the search box is used)
     let helpEnabled = false, helpChecked = 0, helpPending;
+    const aiLaunch=header.querySelector('#pzAiLaunch');
+    aiLaunch.onclick=()=>{
+      const panel=document.getElementById('pzHelpChat');
+      if(panel){panel.querySelector('button').click();return;}
+      closeAll();openHelpChat('');
+    };
+    refreshHelpSwitch();
     function refreshHelpSwitch() {
       if (helpPending || Date.now() - helpChecked < 15000) return;
       helpPending = fetch('/ai-search/help-ai?action=status', {cache:'no-store', credentials:'same-origin'})
         .then(r => { if (!r.ok) throw Error('Help status unavailable'); return r.json(); })
         .then(d => {
           helpEnabled = d.release === 'navbar-ai-4' && d.enabled === true;
+          aiLaunch.hidden=!helpEnabled;
           helpChecked = Date.now();
           window.PZGNavbar?.sx.repaint();
-        }).catch(() => { helpEnabled=false; helpChecked=Date.now(); })
+        }).catch(() => { helpEnabled=false; aiLaunch.hidden=true; helpChecked=Date.now(); })
         .finally(() => { helpPending=null; });
     }
     const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=ai4', () => !!window.PZGSX?.settle)
@@ -1084,32 +1098,40 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     function openHelpChat(q) {
       const previous=document.getElementById('pzHelpChat');
       if(previous)previous.querySelector('button').click();
-      const desktop=window.matchMedia('(min-width: 800px)').matches;
       const opener=document.activeElement;
-      const dialog=document.createElement(desktop?'aside':'dialog');
+      const dialog=document.createElement('aside');
       dialog.id='pzHelpChat';
       dialog.setAttribute('aria-label','PhotoZone Help chat');
-      dialog.style.cssText='box-sizing:border-box;position:fixed;inset:0 0 0 auto;margin:0;padding:0;border:0;border-left:1px solid #ccd6df;background:white;box-shadow:-8px 0 34px #15283a26;z-index:2147483646;display:flex;flex-direction:column;width:'+ (desktop?'min(30rem,44vw)':'100%')+';max-width:100%;height:100dvh;max-height:100dvh';
-      const close=document.createElement('button');
-      close.type='button';close.textContent='Close chat';
-      close.style.cssText='align-self:flex-end;margin:.45rem .85rem;padding:.3rem .7rem;border:1px solid #bdcbd4;border-radius:.5rem;background:white;color:#24394a;cursor:pointer;font:500 14px system-ui';
+      const position=()=>{dialog.style.top=Math.ceil(Math.max(0,header.getBoundingClientRect().bottom)+
+        (window.innerWidth>=800?8:0))+'px';};
+      position();
+      const observer=new ResizeObserver(position);
+      observer.observe(header);
+      window.addEventListener('resize',position);
+      aiLaunch.setAttribute('aria-expanded','true');
+      const bar=document.createElement('div');
+      bar.className='pz-chatbar';
+      const title=document.createElement('span');title.textContent='✦  PhotoZone AI';
+      const close=document.createElement('button');close.type='button';close.textContent='Close';
+      close.setAttribute('aria-label','Close AI chat');
+      bar.append(title,close);
       const frame = document.createElement('iframe');
       frame.title = 'PhotoZone Help conversation'; frame.src = '/ai-search/search-chats.php';
       frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;display:block';
       const ready = e => {
         if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'pz-help-ready') return;
         window.removeEventListener('message', ready);
-        frame.contentWindow.postMessage({type:'pz-help-question', q}, location.origin);
+        if(q)frame.contentWindow.postMessage({type:'pz-help-question', q}, location.origin);
       };
-      function dismiss(){window.removeEventListener('message',ready);window.removeEventListener('message',fromFrame);dialog.remove();if(opener?.isConnected)opener.focus();}
+      function dismiss(){observer.disconnect();window.removeEventListener('resize',position);aiLaunch.setAttribute('aria-expanded','false');window.removeEventListener('message',ready);window.removeEventListener('message',fromFrame);dialog.remove();if(opener?.isConnected)opener.focus();}
       function fromFrame(e){if(e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==='pz-help-close')close.click();}
-      close.onclick=()=>desktop?dismiss():dialog.close();
+      close.onclick=dismiss;
       dialog.addEventListener('close',dismiss,{once:true});
-      dialog.addEventListener('keydown',e=>{if(desktop&&e.key==='Escape')dismiss();});
+      dialog.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();});
       window.addEventListener('message',fromFrame);
       window.addEventListener('message',ready);
-      dialog.append(close,frame);document.body.append(dialog);
-      if(!desktop)dialog.showModal();
+      dialog.append(bar,frame);document.body.append(dialog);
+
       close.focus();
 
     }
