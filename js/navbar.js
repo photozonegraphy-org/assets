@@ -975,7 +975,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     let helpEnabled = false, helpChecked = 0, helpPending;
     function refreshHelpSwitch() {
       if (helpPending || Date.now() - helpChecked < 15000) return;
-      helpPending = fetch('/ai-search/help-ai.php?action=status', {cache:'no-store', credentials:'same-origin'})
+      helpPending = fetch('/ai-search/help-ai?action=status', {cache:'no-store', credentials:'same-origin'})
         .then(r => { if (!r.ok) throw Error('Help status unavailable'); return r.json(); })
         .then(d => {
           helpEnabled = d.release === 'navbar-ai-4' && d.enabled === true;
@@ -1086,7 +1086,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const dialog = document.createElement('dialog');
       dialog.id = 'pzHelpChat';
       dialog.setAttribute('aria-label', 'Ask PhotoZone Help');
-      dialog.style.cssText = 'padding:.5rem;border:1px solid #aab4c1;border-radius:.75rem;width:min(46rem,95vw)';
+      dialog.style.cssText = 'position:fixed;inset:0;margin:auto;max-height:94dvh;box-sizing:border-box;padding:.5rem;border:1px solid #aab4c1;border-radius:.75rem;width:min(46rem,95vw)';
       const close = document.createElement('button');
       close.type = 'button'; close.textContent = 'Close chat'; close.onclick = () => dialog.close();
       const frame = document.createElement('iframe');
@@ -1103,7 +1103,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     }
     function recordHelpSearch(q) {
       if (!q || !isIn()) return;
-      fetch('/ai-search/help-ai.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PZG-Help':'1'},
+      fetch('/ai-search/help-ai',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PZG-Help':'1'},
         body:JSON.stringify({action:'recent',q:q.slice(0,250)})}).catch(()=>{});
     }
     const makeSearch = (input, box, floating) => {
