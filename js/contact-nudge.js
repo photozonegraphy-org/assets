@@ -101,7 +101,7 @@
 .pzb-overlay *::-webkit-scrollbar{display:none;width:0;height:0}
 .pzb-overlay [hidden]{display:none!important}
 .pzb-overlay.pzb-in{opacity:1}
-.pzb-card{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:920px;min-height:min(600px,92vh);max-height:min(94vh,780px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:0;box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.4);transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+.pzb-card{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:920px;min-height:min(600px,92vh);max-height:min(94vh,780px);background:#fff;color:#121620;border-radius:14px;overflow:hidden;outline:0;box-shadow:0 24px 60px -24px rgba(18,28,50,.45);transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
 .pzb-overlay.pzb-in .pzb-card{transform:none;opacity:1}
 .pzb-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f1f4f9;color:#566072;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease}
 .pzb-close:hover{background:#e6ebf3;color:#121620}
@@ -139,7 +139,7 @@
 .pzb-lede a,.pzb-note a,.pzb-fine a,.pzb-link{color:#2855a0;text-decoration:underline;text-underline-offset:2px}
 .pzb-link{border:0;background:none;padding:0;font:600 13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .pzb-note{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.5;color:#4b5667}
-.pzb-note.w{background:#fff8ec;border-color:#f3dfb8;color:#7a5410}.pzb-note.g{background:#f1f7f3;border-color:#d9eadf;color:#14402b}
+.pzb-note.w{background:#eef3f8;border-color:#d3deea;color:#33475f}.pzb-note.g{background:#f1f7f3;border-color:#d9eadf;color:#14402b}
 .pzb-share{margin:0 0 12px;padding:12px 13px;border-radius:12px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.55;color:#4b5667}
 .pzb-share b{color:#121620}.pzb-share p{margin:0 0 6px}.pzb-share p:last-child{margin:0}
 .pzb-me{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px;padding:10px 13px;border:1px solid #e5eaf2;border-radius:12px;background:#f7f9fc;font-size:13px;color:#4b5667}
@@ -181,12 +181,12 @@
 .pzb-err{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:#fdeeee;border:1px solid #f4cfcf;color:#a13434;font-size:13px;line-height:1.45}
 .pzb-nav{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
 .pzb-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;text-decoration:none;font:700 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;transition:background .15s ease,transform .15s ease,opacity .15s ease}
-.pzb-pri{flex:1;min-width:130px;background:#2855a0;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 22px -10px rgba(40,85,160,.7)}
+.pzb-pri{flex:1;min-width:130px;background:#2855a0;color:#fff;}
 .pzb-pri:hover:not(:disabled){background:#214a8f;transform:translateY(-1px)}.pzb-pri:disabled{opacity:.5;cursor:default;box-shadow:none}
 .pzb-ghost{background:transparent;color:#566072;padding:13px 12px}.pzb-ghost:hover:not(:disabled){background:#f1f4f9;color:#121620}
 .pzb-out{flex:1;min-width:130px;background:#fff;color:#1d3f78;border:1.5px solid #c9d6ec}.pzb-out:hover{background:#f4f8ff;border-color:#2855a0}
 .pzb-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #edf0f5;font-size:11.5px;line-height:1.6;color:#7a8494}
-.pzb-badge{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;margin:0 0 12px;background:#def3e6;color:#1d6b43}.pzb-badge.w{background:#fdf0dc;color:#9a6412}
+.pzb-badge{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;margin:0 0 12px;background:#def3e6;color:#1d6b43}.pzb-badge.w{background:#e7eef7;color:#33567d}
 .pzb-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .pzb-ref{display:inline-block;margin:2px 0 12px;padding:7px 14px;border-radius:10px;background:#f1f4f9;font:700 15px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:#0f1420}
 .pzb-spin{width:32px;height:32px;margin:60px auto;border-radius:50%;border:3px solid #dfe6f2;border-top-color:#2855a0;animation:pzb-sp .8s linear infinite}@keyframes pzb-sp{to{transform:rotate(360deg)}}
@@ -278,8 +278,9 @@ body.pzb-lock{overflow:hidden}
       var layers = [];
       if (p.image) layers.push('url("' + String(p.image).replace(/"/g, '%22') + '")');
       if (p.avatar) layers.push('url("' + String(p.avatar).replace(/"/g, '%22') + '")');   // sits underneath: shows if the uploaded image fails to load
+      layers.push('url("https://img.photozonegraphy.com/assets/bangladesh-map.webp")');   // no picture at all (or it fails to load): the default map
       bgi.style.backgroundImage = layers.join(',');
-      ini.textContent = (p.image || p.avatar) ? '' : (p.name || '?').trim().charAt(0).toUpperCase();
+      ini.textContent = '';
     }
 
     /* ---- load ---- */
