@@ -171,7 +171,7 @@
 
   /* ═════════════════════════ navbar integration ═════════════════════════ */
   const URL_EP = '/auth/nav-search.php';
-  const LSK = { cfg: 'pzg_sx_cfg', blk: 'pzg_sx_block', sid: 'pzg_sx_sid' };
+  const LSK = { cfg: 'pzg_sx_cfg_ai3', blk: 'pzg_sx_block', sid: 'pzg_sx_sid' };
   const now = () => performance.now();
   const S = { cfg: null, D: null, vocab: null, vsig: '', meta: { q: '', via: '', dw: '', rid: 0 }, lastIn: 0, burst0: 0, p1: 0, p2: 0, capT: 0, lastN: '', lastEvt: null, clicked: false,
     evq: [], upq: [], flushT: 0, caps: [], pause: 0, block: 0, man: 0, enter: 0, autoT: 0, autoDone: 0, seq: 0, abSent: {}, cc: '', city: '' };
@@ -462,7 +462,7 @@
       IMGC.set(nq,d.items.slice(0,10));
     }
   }
-  window.PZGSX = { ready: true, helpEnabled: () => S_().help_ai === 1, build, sugRows, core, settle };
+  window.PZGSX = { release: "navbar-ai-4", ready: true, helpEnabled: () => S_().help_ai === 1, build, sugRows, core, settle };
   css();
   const b = J.get(LSK.blk); if (b) { const u = typeof b === 'number' ? b : b.u; if (u > Date.now()) { S.block = u; S.man = (b && b.m) ? 1 : 0; } }
   const I = NB.inputs();
