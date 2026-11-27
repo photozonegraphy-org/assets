@@ -294,11 +294,29 @@ html.pz-lock{overflow:hidden}
 .pz-header.pz-scrolled{box-shadow:0 6px 20px -14px rgba(16,19,17,.35)}
 .pz-header.pz-behind,.pz-bnav.pz-behind{z-index:0!important}
 #pzAiLaunch{display:inline-flex;align-items:center;gap:4px;border:1px solid #b3d4cb;border-radius:12px;padding:6px 9px;background:linear-gradient(145deg,#effaf5,#d6ebe7);color:#07574e;font:700 13px/1.35 system-ui;cursor:pointer;flex:none}#pzAiLaunch[hidden]{display:none}#pzAiLaunch:hover,#pzAiLaunch[aria-expanded=true]{background:#125d53;color:white}#pzAiLaunch:focus-visible{outline:3px solid #53a995;outline-offset:2px}
-#pzHelpChat{position:fixed;right:12px;bottom:12px;width:min(460px,45vw);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border:1px solid #bdd2cf;border-radius:18px;background:white;box-shadow:0 16px 52px #183d392d;z-index:99}
-#pzHelpChat .pz-chatbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:linear-gradient(110deg,#103e3b,#14675b);color:white;font:600 14px/1.4 system-ui}
-#pzHelpChat .pz-chatbar button{background:transparent;border:1px solid #ffffff70;color:white;border-radius:8px;cursor:pointer;font:500 14px system-ui;padding:5px 10px}
-@media(max-width:799px){#pzHelpChat{width:auto;left:0;right:0;bottom:0;border-radius:0}}
-@media(prefers-reduced-motion:no-preference){#pzHelpChat{animation:pzChatEnter .22s ease-out}@keyframes pzChatEnter{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}}
+
+#pzHelpChat{position:fixed;top:var(--pz-h);right:0;bottom:0;width:min(365px,100vw);z-index:90;box-sizing:border-box;background:#fff;color:#202722;border-left:1px solid var(--pz-line);display:flex;flex-direction:column;font:14px/1.5 inherit;font-family:inherit;font-size:14px;line-height:1.5}
+#pzHelpChat [hidden],#pzHelpChat[hidden]{display:none!important}
+@media(min-width:1024px){html.pz-chat-open body{padding-right:365px;overflow-x:clip}}
+@media(max-width:767px){#pzHelpChat{width:100%;z-index:96}}
+#pzHelpChat *{box-sizing:border-box}#pzHelpChat button,#pzHelpChat textarea{font:inherit;color:inherit}
+#pzHelpChat button{cursor:pointer;border:0;background:transparent;border-radius:6px;padding:6px 9px;text-align:left}
+#pzHelpChat button:hover{background:#eef3ef}#pzHelpChat button:disabled{opacity:.55;cursor:wait}
+#pzHelpChat :focus-visible{outline:2px solid #197349;outline-offset:1px}
+#pzHelpChat .chat-head,#pzHelpChat .chat-tabs,#pzHelpChat .chat-tools{display:flex;align-items:center;gap:6px}
+#pzHelpChat .chat-head{height:54px;flex:none;padding:0 14px;border-bottom:1px solid var(--pz-line)}
+#pzHelpChat .chat-head strong{flex:1;font-size:15px}#pzHelpChat .chat-tabs{padding:6px 12px;border-bottom:1px solid var(--pz-line)}
+#pzHelpChat .chat-tabs button[aria-pressed=true]{background:#ecf3ed;color:#175d37;font-weight:600}
+#pzHelpChat .chat-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px}
+#pzHelpChat article{margin:0 0 22px;overflow-wrap:anywhere}#pzHelpChat .question{margin:0 0 12px;border-radius:9px;background:#f1f4f1;padding:9px 12px;white-space:pre-wrap;font-weight:600}
+#pzHelpChat .answer p,#pzHelpChat .answer ol,#pzHelpChat .answer ul{margin:.65em 0}#pzHelpChat .answer pre{overflow:auto}
+#pzHelpChat details{margin-top:8px;color:#465747}#pzHelpChat summary{cursor:pointer}#pzHelpChat a{color:#216443}
+#pzHelpChat .chat-compose{padding:12px 14px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--pz-line)}
+#pzHelpChat textarea{width:100%;resize:vertical;max-height:23vh;padding:9px;border:1px solid #c6cec8;border-radius:7px;background:white}
+#pzHelpChat .chat-tools{justify-content:space-between;margin-top:5px}#pzHelpChat .chat-tools button{background:#196342;color:white;padding:6px 15px}
+#pzHelpChat .chat-row{display:flex;align-items:center;border-bottom:1px solid #edf0ed}#pzHelpChat .chat-row button:first-child{flex:1;overflow-wrap:anywhere}
+#pzHelpChat .chat-note{color:#55645a;font-size:13px;margin:8px 0}#pzHelpChat .chat-status{padding:0 14px;color:#505c53}
+@media(prefers-reduced-motion:no-preference){#pzHelpChat:not([hidden]){animation:pzChatEnter .22s ease-out}@keyframes pzChatEnter{from{transform:translateX(100%)}to{transform:translateX(0)}}}
 .pz-bar{height:100%;width:100%;padding:0 clamp(12px,2vw,32px);display:flex;align-items:center;gap:8px}
 .pz-l{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
 @media(min-width:1600px){.pz-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,460px) minmax(0,1fr);column-gap:20px}.pz-search{max-width:none;width:100%;margin:0}.pz-actions{justify-self:end;margin-left:0}}
@@ -982,7 +1000,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const aiLaunch=header.querySelector('#pzAiLaunch');
     aiLaunch.onclick=()=>{
       const panel=document.getElementById('pzHelpChat');
-      if(panel){panel.querySelector('button').click();return;}
+      if(panel && !panel.hidden){panel.querySelector('[data-close]').click();return;}
       closeAll();openHelpChat('');
     };
     refreshHelpSwitch();
@@ -1095,45 +1113,102 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const recents = () => store.get(K.recent, []).filter(x => typeof x === 'string').slice(0, 5);
     const saveRecent = (q) => { if (q.length >= 2) store.set(K.recent, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
 
-    function openHelpChat(q) {
-      const previous=document.getElementById('pzHelpChat');
-      if(previous)previous.querySelector('button').click();
-      const opener=document.activeElement;
-      const dialog=document.createElement('aside');
-      dialog.id='pzHelpChat';
-      dialog.setAttribute('aria-label','PhotoZone Help chat');
-      const position=()=>{dialog.style.top=Math.ceil(Math.max(0,header.getBoundingClientRect().bottom)+
-        (window.innerWidth>=800?8:0))+'px';};
-      position();
-      const observer=new ResizeObserver(position);
-      observer.observe(header);
-      window.addEventListener('resize',position);
-      aiLaunch.setAttribute('aria-expanded','true');
-      const bar=document.createElement('div');
-      bar.className='pz-chatbar';
-      const title=document.createElement('span');title.textContent='✦  PhotoZone AI';
-      const close=document.createElement('button');close.type='button';close.textContent='Close';
-      close.setAttribute('aria-label','Close AI chat');
-      bar.append(title,close);
-      const frame = document.createElement('iframe');
-      frame.title = 'PhotoZone Help conversation'; frame.src = '/ai-search/search-chats.php';
-      frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;display:block';
-      const ready = e => {
-        if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'pz-help-ready') return;
-        window.removeEventListener('message', ready);
-        if(q)frame.contentWindow.postMessage({type:'pz-help-question', q}, location.origin);
+    let chatUI;
+    function openHelpChat(q){
+      if(!chatUI)chatUI=buildChat();
+      chatUI.open(q);
+    }
+    function buildChat(){
+      const panel=document.createElement('aside');
+      panel.id='pzHelpChat';panel.hidden=true;panel.setAttribute('aria-label','PhotoZone AI');
+      panel.innerHTML=`<div class="chat-head"><strong>PhotoZone AI</strong><button data-new>New chat</button><button data-close aria-label="Close chat">✕</button></div>
+      <div class="chat-tabs"><button data-chat>Chat</button><button data-history>History</button></div>
+      <div class="chat-body"><section id="turns"></section><section data-library hidden></section></div>
+      <div class="chat-status" role="status"></div><form class="chat-compose"><textarea maxlength="1000" rows="2" required aria-label="Your question" placeholder="Ask PhotoZone Help…"></textarea><div class="chat-tools"><a href="/contact">Contact support</a><button>Send</button></div></form>`;
+      document.body.append(panel);
+      const find=q=>panel.querySelector(q), el=id=>find('#'+id), turns=el('turns'),library=find('[data-library]'),form=find('form'),input=find('textarea'),status=find('[role=status]');
+      let thread='',busy=false,opener;
+      const request=async(action,extra={})=>{
+        const r=await fetch('/ai-search/help-ai',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-PZG-Help':'1'},body:JSON.stringify({action,...extra})});
+        const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed.');return d;
       };
-      function dismiss(){observer.disconnect();window.removeEventListener('resize',position);aiLaunch.setAttribute('aria-expanded','false');window.removeEventListener('message',ready);window.removeEventListener('message',fromFrame);dialog.remove();if(opener?.isConnected)opener.focus();}
-      function fromFrame(e){if(e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==='pz-help-close')close.click();}
-      close.onclick=dismiss;
-      dialog.addEventListener('close',dismiss,{once:true});
-      dialog.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();});
-      window.addEventListener('message',fromFrame);
-      window.addEventListener('message',ready);
-      dialog.append(bar,frame);document.body.append(dialog);
+function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
+function safeLink(value){
+ try{const u=new URL(value,location.href);return value && u.origin===location.origin && u.protocol==='https:' ? u.href : null;}catch{return null;}
+}
+// Build visible elements from Markdown tokens. Raw HTML stays text.
+function renderTokens(parent,tokens){
+ const tags={paragraph:'p',strong:'strong',em:'em',del:'del',blockquote:'blockquote',codespan:'code',list_item:'li'};
+ for(const t of tokens){
+  if(t.type==='space'||t.type==='def')continue;
+  if(t.type==='br'||t.type==='hr'){parent.append(document.createElement(t.type));continue;}
+  if(t.type==='code'){const pre=node('pre','');pre.append(node('code',t.text));parent.append(pre);continue;}
+  if(t.type==='link'){
+   const href=safeLink(t.href),wrapper=href?node('a',''):node('span','');
+   if(href){wrapper.href=href;wrapper.target='_top';}
+   renderTokens(wrapper,t.tokens);parent.append(wrapper);continue;
+  }
+  const tag=t.type==='list'?(t.ordered?'ol':'ul'):t.type==='heading'?'h'+Math.min(4,t.depth+1):tags[t.type];
+  const dest=tag?node(tag,''):parent;
+  if(tag==='ol' && Number.isInteger(t.start))dest.start=t.start;
+  if(t.items||t.tokens)renderTokens(dest,t.items||t.tokens);
+  else dest.append(document.createTextNode(t.text??t.raw??''));
+  if(tag)parent.append(dest);
+ }
+}
+function show(turn){
+ const article=node('article',''),question=node('p',turn.question),answer=node('div','');
+ question.className='question';answer.className='answer';
+ if(window.marked)renderTokens(answer,marked.lexer(turn.answer));else answer.textContent=turn.answer;
+ article.append(question,answer);
+ const links=new Map();
+ for(const source of turn.sources||[]){const url=safeLink(source.url);if(url)links.set(url,source.title||url);}
+ if(links.size){const details=node('details',''),list=node('ul','');details.append(node('summary','Sources ('+links.size+')'),list);
+ for(const [url,title] of links){const li=node('li',''),a=node('a',title);a.href=url;a.target='_top';li.append(a);list.append(li);}article.append(details);}
+ el('turns').append(article);
+}
 
-      close.focus();
-
+      function tab(history){
+        library.hidden=!history;turns.hidden=history;form.hidden=history;
+        find('[data-chat]').setAttribute('aria-pressed',String(!history));find('[data-history]').setAttribute('aria-pressed',String(history));
+      }
+      async function run(fn){
+        if(busy)return;busy=true;
+        try{status.textContent='';await fn();}catch(e){status.textContent=e.message;}finally{busy=false;}
+      }
+      function control(label,fn){const b=node('button',label);b.type='button';b.onclick=()=>run(fn);return b;}
+      function reset(){thread='';turns.replaceChildren();input.value='';tab(false);input.focus();}
+      async function historyView(){
+        tab(true);library.replaceChildren();const d=await request('list');
+        if(!d.member){library.append(node('p','Sign in to save and reopen conversations.'));return;}
+        if(!d.saving){library.append(node('p','Your privacy setting keeps new chats temporary.'),control('Save new chats for this session',async()=>{await request('enable_history');reset();await historyView();}));}
+        for(const [label,items,isChat] of [['Chats',d.threads,true],['Recent searches',d.recent,false]]){
+          library.append(node('strong',label));
+          if(!items.length)library.append(node('p',isChat?'No saved chats yet.':'No saved searches.'));
+          for(const item of items){
+            const row=node('div','');row.className='chat-row';
+            row.append(control(isChat?item.title:item.query_text,async()=>{
+              if(isChat){const data=await request('open',{thread:item.id});reset();thread=item.id;data.turns.forEach(show);}
+              else{reset();input.value=item.query_text;}
+            }),control('Delete',async()=>{if(!confirm('Delete this item?'))return;await request('delete',isChat?{thread:item.id}:{id:item.id});if(isChat&&thread===item.id)reset();await historyView();}));library.append(row);
+          }
+        }
+        if(d.threads.length||d.recent.length)library.append(control('Clear history',async()=>{if(confirm('Delete all saved chats and searches?')){await request('clear');reset();await historyView();}}));
+      }
+      async function ask(){
+        const q=input.value.trim();if(!q)return;
+        status.textContent='Searching…';form.querySelector('button').disabled=true;
+        try{const d=await request('ask',{q,thread,request:crypto.randomUUID()});thread=d.thread;show(d.turn);input.value='';status.textContent='';turns.lastElementChild?.scrollIntoView({block:'nearest'});}
+        finally{form.querySelector('button').disabled=false;}
+      }
+      function close(){panel.hidden=true;document.documentElement.classList.remove('pz-chat-open');aiLaunch.setAttribute('aria-expanded','false');if(opener?.isConnected)opener.focus();}
+      find('[data-close]').onclick=close;panel.onkeydown=e=>{if(e.key==='Escape')close();};
+      find('[data-new]').onclick=()=>run(reset);find('[data-chat]').onclick=()=>run(()=>tab(false));find('[data-history]').onclick=()=>run(historyView);
+      form.onsubmit=e=>{e.preventDefault();run(ask);};tab(false);
+      return {open(q){
+        opener=document.activeElement;panel.hidden=false;document.documentElement.classList.add('pz-chat-open');aiLaunch.setAttribute('aria-expanded','true');
+        run(async()=>{tab(false);input.focus();try{await loadScript('/ai-search/chat-markdown.js',()=>!!window.marked);}catch{}if(q){input.value=q;await ask();}});
+      }};
     }
     function recordHelpSearch(q) {
       if (!q || !isIn()) return;
