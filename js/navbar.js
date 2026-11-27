@@ -640,7 +640,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
     const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : '')) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : 'Free')) + '</' + tag + '>'; };
     const accountLinks = () => [
-      { l: 'Search & chats', h: '/help-articles/search-chats.php', ic: 'search', d: 'Your searches and conversations', k: 'history' },
+      { l: 'Search & chats', h: '/ai-search/search-chats.php', ic: 'search', d: 'Your searches and conversations', k: 'history' },
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
       { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', d: 'Awards you have earned', k: 'claim certificate' },
@@ -972,7 +972,20 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     { const c = store.get(K.idx, null); if (c && Array.isArray(c.items)) setItems(c.items); }
     const needHelp = () => { if (IDX.items.length || hp) return; hp = true; loadIndex(); };
     let sxP = null;   // smart search layer: rules, dictionary, typo repair, recording (loaded the first time the search box is used)
-    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=photozone-ai2').catch(() => { }));
+    let helpEnabled = false, helpChecked = 0, helpPending;
+    function refreshHelpSwitch() {
+      if (helpPending || Date.now() - helpChecked < 15000) return;
+      helpPending = fetch('/ai-search/help-ai.php?action=status', {cache:'no-store', credentials:'same-origin'})
+        .then(r => { if (!r.ok) throw Error('Help status unavailable'); return r.json(); })
+        .then(d => {
+          helpEnabled = d.release === 'navbar-ai-4' && d.enabled === true;
+          helpChecked = Date.now();
+          window.PZGNavbar?.sx.repaint();
+        }).catch(() => { helpEnabled=false; helpChecked=Date.now(); })
+        .finally(() => { helpPending=null; });
+    }
+    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=ai4', () => !!window.PZGSX?.settle)
+      .catch(() => { sxP=null; }));
 
     /* ---------- trees with connector lines (sidebar, flyout, phone menu). Help Center children come from the help pages ---------- */
     const helpTree = () => {
@@ -1077,7 +1090,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const close = document.createElement('button');
       close.type = 'button'; close.textContent = 'Close chat'; close.onclick = () => dialog.close();
       const frame = document.createElement('iframe');
-      frame.title = 'PhotoZone Help conversation'; frame.src = '/help-articles/search-chats.php';
+      frame.title = 'PhotoZone Help conversation'; frame.src = '/ai-search/search-chats.php';
       frame.style.cssText = 'width:100%;height:72vh;border:0;display:block';
       const ready = e => {
         if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'pz-help-ready') return;
@@ -1090,7 +1103,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     }
     function recordHelpSearch(q) {
       if (!q || !isIn()) return;
-      fetch('/auth/help-ai.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PZG-Help':'1'},
+      fetch('/ai-search/help-ai.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PZG-Help':'1'},
         body:JSON.stringify({action:'recent',q:q.slice(0,250)})}).catch(()=>{});
     }
     const makeSearch = (input, box, floating) => {
@@ -1156,6 +1169,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const build = (q, toks, remote) => (window.PZGSX && window.PZGSX.build) ? window.PZGSX.build(q, toks, remote, buildBase) : buildBase(q, toks, remote);
 
       const run = () => {
+        refreshHelpSwitch();
         const q = input.value.trim();
         if (!q) { idle2(); return; }
         loadIndex().then(() => { if (input.value.trim() === q) paintFor(q, false); });
@@ -1165,7 +1179,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         const toks = tokens(q), key = q.toLowerCase(), hit = RC.get(key);
         const groups = build(q, toks, hit);
         const ai = {t:'help',label:'Ask PhotoZone',rows:[{t:'help',l:'Ask PhotoZone Help',h:'#',ask:true,noHl:1,cls:'pz-act',ic:'help'}]};
-        if (window.PZGSX?.helpEnabled?.()) {
+        if (helpEnabled) {
           if (groups.some(g=>g.rows.some(r=>!String(r.cls||'').includes('pz-act')))) groups.push(ai);
           else groups.unshift(ai);
         }
@@ -1476,6 +1490,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     }, 800);
     renderAll(); Side.init();
     window.PZGNavbar = {
+      aiRelease: "navbar-ai-4",
       setAction(c) {
         if (!c || (typeof c.onClick !== 'function' && !/^\/(?!\/)/.test(c.href || ''))) return;
         ACTION = { label: String(c.label || 'Action').slice(0, 24), short: String(c.short || c.label || 'Action').slice(0, 10), ic: P[c.icon] ? c.icon : 'plus', fn: typeof c.onClick === 'function' ? c.onClick : null, h: typeof c.onClick === 'function' ? '' : c.href };
