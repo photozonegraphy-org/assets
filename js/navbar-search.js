@@ -186,6 +186,7 @@
     if (!c || typeof c !== 'object') return;
     S.cfg = c; S.D = buildDict(c.d || []);
     repaintIdle();
+    if (document.activeElement?.value) NB.repaint();
   }
   function loadCfg() {
     const c = J.get(LSK.cfg);
@@ -447,7 +448,21 @@
     document.head.appendChild(s);
   }
 
-  window.PZGSX = { ready: true, build, sugRows, core };
+  async function settle(q) {
+    if (!S.cfg) {
+      const r=await fetch(URL_EP+'?a=cfg'); if (!r.ok) throw Error('Search configuration unavailable');
+      applyCfg(await r.json());
+    }
+    if (S.block > Date.now()) throw Error('Search paused');
+    const nq=norm(q);
+    if (S_().img===1 && nq.length >= (S_().imgmin||3) && !IMGC.has(nq)) {
+      const r=await fetch(URL_EP+'?a=img&q='+encodeURIComponent(q.slice(0,80)));
+      if (!r.ok) throw Error('Photo lookup unavailable');
+      const d=await r.json();if (!Array.isArray(d.items)) throw Error('Photo lookup unavailable');
+      IMGC.set(nq,d.items.slice(0,10));
+    }
+  }
+  window.PZGSX = { ready: true, helpEnabled: () => S_().help_ai === 1, build, sugRows, core, settle };
   css();
   const b = J.get(LSK.blk); if (b) { const u = typeof b === 'number' ? b : b.u; if (u > Date.now()) { S.block = u; S.man = (b && b.m) ? 1 : 0; } }
   const I = NB.inputs();
