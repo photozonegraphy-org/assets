@@ -1343,7 +1343,13 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         [...m.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
         a.append(m);
         const links = new Map();
-        if (aiCfg.sources) for (const s of t.sources || []) { const u = safeLink(s.url); if (u) links.set(u, s.title || u); }
+        if (aiCfg.sources) for (const s of t.sources || []) {
+          let u = safeLink(s.url);
+          if (!u && s.web === true) {
+            try { const external = new URL(s.url); if (external.protocol === 'https:' && !external.username && !external.password) u = external.href; } catch (_) { }
+          }
+          if (u) links.set(u, s.title || u);
+        }
         if (links.size) { const l = mk('div', 'ai-src-l'); for (const [u, title] of links) { const x = mk('a', 'ai-src', ic(srcIcon(u), 14)); x.href = u; x.append(tx('span', '', title)); l.append(x); } a.append(l); }
         if (aiCfg.copy) {
           const act = mk('div', 'ai-act'), cp = tx('button', '', 'Copy'); cp.type = 'button';
