@@ -173,8 +173,10 @@
   const URL_EP = '/auth/nav-search.php';
   const LSK = { cfg: 'pzg_sx_cfg_ai3', blk: 'pzg_sx_block', sid: 'pzg_sx_sid' };
   const now = () => performance.now();
-  const S = { cfg: null, D: null, vocab: null, vsig: '', meta: { q: '', via: '', dw: '', rid: 0 }, lastIn: 0, burst0: 0, p1: 0, p2: 0, capT: 0, lastN: '', lastEvt: null, clicked: false,
-    evq: [], upq: [], flushT: 0, caps: [], pause: 0, block: 0, man: 0, enter: 0, autoT: 0, autoDone: 0, seq: 0, abSent: {}, cc: '', city: '' };
+  const S = {
+    cfg: null, D: null, vocab: null, vsig: '', meta: { q: '', via: '', dw: '', rid: 0 }, lastIn: 0, burst0: 0, p1: 0, p2: 0, capT: 0, lastN: '', lastEvt: null, clicked: false,
+    evq: [], upq: [], flushT: 0, caps: [], pause: 0, block: 0, man: 0, enter: 0, autoT: 0, autoDone: 0, seq: 0, abSent: {}, cc: '', city: ''
+  };
   const J = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const rid = n => { const a = new Uint8Array(n / 2); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => a[i] = Math.random() * 256); return Array.prototype.map.call(a, b => b.toString(16).padStart(2, '0')).join(''); };
   const S_ = () => (S.cfg && S.cfg.s) || {};
@@ -348,9 +350,11 @@
       cnt[k] = (cnt[k] || 0) + 1;
     });
     const M = S.meta && S.meta.q === nq ? S.meta : { via: '', dw: '', rid: 0 };
-    const t = now(), ev = { eid: rid(16), sid: sid(), seq: ++S.seq, q, n: live.length,
+    const t = now(), ev = {
+      eid: rid(16), sid: sid(), seq: ++S.seq, q, n: live.length,
       ms1: Math.max(0, Math.round((S.p1 || t) - (S.burst0 || t))), ms2: Math.max(0, Math.round((S.p2 || t) - (S.lastIn || t))), tp: Math.max(0, Math.round((S.lastIn || t) - (S.burst0 || t))),
-      srcs: Object.keys(cnt).map(k => k + ':' + cnt[k]).join(',').slice(0, 58), via: M.via || '', dw: M.dw || '', rid: M.rid || 0, surf, path: location.pathname, _t: t };
+      srcs: Object.keys(cnt).map(k => k + ':' + cnt[k]).join(',').slice(0, 58), via: M.via || '', dw: M.dw || '', rid: M.rid || 0, surf, path: location.pathname, _t: t
+    };
     S.lastN = nq; S.lastEvt = ev; S.clicked = false; S.burst0 = 0; S.p1 = 0;
     const out = Object.assign({}, ev); delete out._t;
     S.evq.push(out); flush(false);
@@ -377,18 +381,12 @@
 
   /* ---- pause: automatic ("you searched very fast") or by an admin ("search is unavailable") ---- */
   const wraps = [];
-  function setBlock(until, man) { S.block = until; S.man = man ? 1 : 0; J.set(LSK.blk, { u: until, m: S.man }); applyBlock(); }
-  function clearBlock() { S.block = 0; S.man = 0; J.set(LSK.blk, null); applyBlock(); }
+  function setBlock(until, man) { S.block = until; S.man = man ? 1 : 0; J.set(LSK.blk, { u: until, m: S.man }); if (NB.setBlock) NB.setBlock(until, man); applyBlock(); }
+  function clearBlock() { S.block = 0; S.man = 0; J.set(LSK.blk, null); if (NB.clearBlock) NB.clearBlock(); applyBlock(); }
   const blockText = () => { const left = S.block - Date.now(), mins = Math.max(1, Math.ceil(left / 60000)); return S.man ? 'Search is not available right now.' : 'Search paused for ' + mins + ' min. You searched very fast.'; };
   function applyBlock() {
-    const left = S.block - Date.now();
-    wraps.forEach(w => {
-      const on = left > 0;
-      w.wrap.classList.toggle('sx-paused', on);
-      if (on) w.wrap.setAttribute('data-sx', blockText()); else w.wrap.removeAttribute('data-sx');
-      w.inp.readOnly = on;
-    });
     clearTimeout(S.blkT);
+    const left = S.block - Date.now();
     if (left > 0) S.blkT = setTimeout(applyBlock, Math.min(left, 20000));
   }
   function blockMsg(box) {
@@ -397,7 +395,7 @@
   }
   /* what does the server say about this visitor right now? (country for rules, and whether an admin paused them) */
   function loadSt() {
-    fetch(URL_EP + '?a=st', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    (NB.status ? NB.status() : fetch(URL_EP + '?a=st', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null)).then(j => {
       if (!j) return;
       S.cc = j.cc || ''; S.city = j.city || '';
       if (j.b > 0) setBlock(Date.now() + j.b * 1000, j.man); else if (S.block > Date.now()) clearBlock();
@@ -417,7 +415,6 @@
       if (inp.value.trim()) S.capT = setTimeout(() => capture(inp, box, surf), (S_().delay || 900));
       else S.lastN = '';
     }, true);
-    inp.addEventListener('focus', () => { if (S.block > Date.now()) blockMsg(box); });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') S.enter = now(); if (e.key === 'Escape') clearAuto(); });
     inp.addEventListener('blur', () => {
       clearAuto();
@@ -432,8 +429,10 @@
       if (S.capT) { clearTimeout(S.capT); capture(inp, box, surf); }
       const ev = S.lastEvt; if (!ev) return;
       S.clicked = true; clearAuto();
-      S.upq.push({ eid: ev.eid, o: now() - S.enter < 120 ? 2 : 1, p: +a.dataset.i || 0, s: isHere ? 'onpage' : ((/\bty-(\w+)/.exec(a.className) || [])[1] || ''), h: isHere ? '' : href,
-        r: +((/\bsx-r(\d+)/.exec(a.className) || [])[1] || 0), m: Math.round(now() - ev._t) });
+      S.upq.push({
+        eid: ev.eid, o: now() - S.enter < 120 ? 2 : 1, p: +a.dataset.i || 0, s: isHere ? 'onpage' : ((/\bty-(\w+)/.exec(a.className) || [])[1] || ''), h: isHere ? '' : href,
+        r: +((/\bsx-r(\d+)/.exec(a.className) || [])[1] || 0), m: Math.round(now() - ev._t)
+      });
       flush(true);
     }, true);
   }
@@ -450,19 +449,19 @@
 
   async function settle(q) {
     if (!S.cfg) {
-      const r=await fetch(URL_EP+'?a=cfg'); if (!r.ok) throw Error('Search configuration unavailable');
+      const r = await fetch(URL_EP + '?a=cfg'); if (!r.ok) throw Error('Search configuration unavailable');
       applyCfg(await r.json());
     }
     if (S.block > Date.now()) throw Error('Search paused');
-    const nq=norm(q);
-    if (S_().img===1 && nq.length >= (S_().imgmin||3) && !IMGC.has(nq)) {
-      const r=await fetch(URL_EP+'?a=img&q='+encodeURIComponent(q.slice(0,80)));
+    const nq = norm(q);
+    if (S_().img === 1 && nq.length >= (S_().imgmin || 3) && !IMGC.has(nq)) {
+      const r = await fetch(URL_EP + '?a=img&q=' + encodeURIComponent(q.slice(0, 80)));
       if (!r.ok) throw Error('Photo lookup unavailable');
-      const d=await r.json();if (!Array.isArray(d.items)) throw Error('Photo lookup unavailable');
-      IMGC.set(nq,d.items.slice(0,10));
+      const d = await r.json(); if (!Array.isArray(d.items)) throw Error('Photo lookup unavailable');
+      IMGC.set(nq, d.items.slice(0, 10));
     }
   }
-  window.PZGSX = { release: "navbar-ai-4", ready: true, helpEnabled: () => S_().help_ai === 1, build, sugRows, core, settle };
+  window.PZGSX = { release: "navbar-ai-5", ready: true, helpEnabled: () => S_().help_ai === 1, build, sugRows, core, settle };
   css();
   const b = J.get(LSK.blk); if (b) { const u = typeof b === 'number' ? b : b.u; if (u > Date.now()) { S.block = u; S.man = (b && b.m) ? 1 : 0; } }
   const I = NB.inputs();
