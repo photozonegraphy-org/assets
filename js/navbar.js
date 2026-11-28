@@ -340,6 +340,7 @@ html.pz-lock{overflow:hidden}
 .ai-turn{margin:0 0 22px}.ai-turn.is-new .ai-q{animation:aiPop .35s cubic-bezier(.22,1,.36,1)}
 .ai-q{margin:0 0 12px auto;max-width:88%;width:fit-content;padding:9px 13px;border-radius:16px 16px 4px 16px;background:linear-gradient(135deg,#efeaff,#e4f6fb 60%,#e3f7ee);border:1px solid #e1dcfb;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
 .ai-ah{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:800 11.5px/1 var(--pz-font);color:#7a808a}.ai-ah img{height:12px;width:auto}
+.ai-table-scroll{max-width:100%;overflow-x:auto;margin:.7em 0}.ai-table-scroll table{width:100%;border-collapse:collapse;font:inherit;font-size:.92em}.ai-table-scroll th,.ai-table-scroll td{padding:6px 8px;border-bottom:1px solid var(--pz-line);text-align:left;vertical-align:top}.ai-table-scroll th{font-weight:700}
 .ai-md{overflow-wrap:anywhere;font-size:14.5px;line-height:1.62}.ai-md>*:first-child{margin-top:0}.ai-md p,.ai-md ul,.ai-md ol{margin:.6em 0}.ai-md ul,.ai-md ol{padding-left:1.25em}.ai-md li{margin:.25em 0}.ai-md li::marker{color:#7c5cff;font-weight:800}
 .ai-md h2,.ai-md h3,.ai-md h4,.ai-md h5{margin:1em 0 .3em;font:800 14.5px/1.3 var(--pz-disp)}.ai-md code{padding:1px 5px;border-radius:6px;background:#f2f3f7;font-size:.9em}.ai-md pre{overflow:auto;padding:10px 12px;border-radius:10px;background:#f6f7fa}.ai-md strong{font-weight:800}
 .ai-md a{color:#5b3df5;font-weight:700;text-decoration:underline;text-underline-offset:2px}
@@ -1325,6 +1326,26 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         const tags = { paragraph: 'p', strong: 'strong', em: 'em', del: 'del', blockquote: 'blockquote', codespan: 'code', list_item: 'li' };
         for (const t of tokens) {
           if (t.type === 'space' || t.type === 'def') continue;
+          if (t.type === 'table') {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'ai-table-scroll';
+            const table = document.createElement('table');
+            function addRow(section, cells, tag) {
+              const row = section.insertRow();
+              for (const cell of cells) {
+                const el = document.createElement(tag);
+                if (tag === 'th') el.scope = 'col';
+                renderTokens(el, cell.tokens);
+                row.append(el);
+              }
+            }
+            addRow(table.createTHead(), t.header, 'th');
+            const body = table.createTBody();
+            for (const cells of t.rows) addRow(body, cells, 'td');
+            wrapper.append(table);
+            parent.append(wrapper);
+            continue;
+          }
           if (t.type === 'br' || t.type === 'hr') { parent.append(document.createElement(t.type)); continue; }
           if (t.type === 'code') { const pre = document.createElement('pre'); pre.append(tx('code', '', t.text)); parent.append(pre); continue; }
           if (t.type === 'link') { const href = safeLink(t.href), w = href ? document.createElement('a') : document.createElement('span'); if (href) w.href = href; renderTokens(w, t.tokens); parent.append(w); continue; }
