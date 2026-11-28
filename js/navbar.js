@@ -295,52 +295,51 @@ html.pz-lock{overflow:hidden}
 .pz-header.pz-behind,.pz-bnav.pz-behind{z-index:0!important}
 
 /* PhotoZone AI: launcher, sidebar, search pause */
-#pzAiLaunch{position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 13px 0 10px;border:0;border-radius:12px;background:#fff;color:var(--pz-ink);font:800 13.5px/1 var(--pz-font);cursor:pointer;flex:none;isolation:isolate;transition:transform .15s,box-shadow .2s,background .2s}
+#pzAiLaunch{position:relative;display:grid;place-items:center;width:42px;height:42px;flex:none;padding:0;border:0;border-radius:10px;background:none;cursor:pointer;transition:background .15s}
 #pzAiLaunch[hidden]{display:none}
-#pzAiLaunch::before,.ai-logo::before,.ai-hero::before,.ai-orb::before,.ai-ring::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--pzA),#7c5cff,#22b8f0,#19c37d,#ffc94d,#ff5fa8,#7c5cff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:pzSpin 6s linear infinite;pointer-events:none}
-#pzAiLaunch::before{z-index:-1}
-#pzAiLaunch .ai-lbl{background:linear-gradient(90deg,#6d4dff,#12a6d8 55%,#13a56a);-webkit-background-clip:text;background-clip:text;color:transparent}
-#pzAiLaunch:hover{transform:translateY(-1px);box-shadow:0 10px 24px -12px rgba(124,92,255,.65)}
-#pzAiLaunch[aria-expanded=true]{background:#f6f3ff}
+#pzAiLaunch:hover{background:var(--pz-soft)}#pzAiLaunch .ai-ic{transition:transform .35s cubic-bezier(.22,1,.36,1)}#pzAiLaunch:hover .ai-ic{transform:rotate(14deg) scale(1.1)}
+#pzAiLaunch[aria-expanded=true]{background:#f1effe;box-shadow:inset 0 0 0 1.5px #cdc3fd}
 #pzAiLaunch:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
-#pzAiLaunch .ai-ic{transition:transform .4s}#pzAiLaunch:hover .ai-ic{transform:rotate(18deg) scale(1.08)}
-@media(max-width:479.98px){#pzAiLaunch .ai-lbl{display:none}#pzAiLaunch{padding:0 11px}}
 @media(min-width:1024px){html.pz-ai-open{--pzai-w:400px}html.pz-ai-open body{padding-right:400px;overflow-x:clip}html.pz-ai-anim body{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}}
 .pzai{position:fixed;top:var(--pz-h);right:0;bottom:0;width:400px;max-width:100vw;z-index:90;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--pz-line);box-shadow:-18px 0 44px -30px rgba(16,19,17,.35);font:14px/1.55 var(--pz-font);color:var(--pz-ink);overflow:hidden;-webkit-font-smoothing:antialiased}
 .pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
 .pzai button,.pzai textarea,.pzai input{font:inherit;color:inherit}.pzai a{text-decoration:none;color:inherit}
-@media(min-width:768px){.pzai:not([hidden]){animation:aiSlide .32s cubic-bezier(.22,1,.36,1)}}
-@keyframes aiSlide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
-@media(max-width:767.98px){.pzai{top:0;width:100%;z-index:9004;border-left:0}html.pz-ai-open{overflow:hidden}.ai-top{padding-top:calc(12px + env(safe-area-inset-top))!important}}
+@media(min-width:768px){.pzai:not([hidden]):not(.no-anim){animation:aiSlide .34s cubic-bezier(.22,1,.36,1)}}
+@keyframes aiSlide{from{transform:translateX(26px);opacity:0}to{transform:none;opacity:1}}
+@keyframes aiUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes aiPop{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes aiRot{to{transform:rotate(360deg)}}
+@keyframes aiBreathe{50%{transform:scale(1.1)}}
+.ai-neon{position:relative;overflow:hidden;isolation:isolate;background:#e9e7f5;--r:12px;border-radius:var(--r)}
+.ai-neon::before{content:"";position:absolute;left:50%;top:50%;width:var(--sz,200px);height:var(--sz,200px);margin:calc(var(--sz,200px)/-2) 0 0 calc(var(--sz,200px)/-2);background:conic-gradient(from 0deg,transparent 0 48%,#7c5cff 64%,#22b8f0 76%,#19c37d 87%,#ffc94d 94%,#ff5fa8 100%);animation:aiRot var(--spd,4s) linear infinite;z-index:-1;will-change:transform}
+.ai-bi{display:grid;place-items:center;width:100%;height:100%;background:#fff;border-radius:calc(var(--r) - 2px)}
+.ai-lg{display:block;height:100%;width:auto;max-width:100%;object-fit:contain}
 .ai-aura{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.ai-aura::before,.ai-aura::after{content:"";position:absolute;border-radius:50%}
+.ai-aura::before,.ai-aura::after{content:"";position:absolute;border-radius:50%;will-change:transform}
 .ai-aura::before{width:320px;height:320px;top:-150px;right:-110px;background:radial-gradient(circle,rgba(124,92,255,.2),transparent 68%);animation:aiFloat 16s ease-in-out infinite}
-.ai-aura::after{width:300px;height:300px;bottom:50px;left:-130px;background:radial-gradient(circle,rgba(34,184,240,.15),rgba(25,195,125,.08) 50%,transparent 70%);animation:aiFloat 20s ease-in-out infinite reverse}
+.ai-aura::after{width:300px;height:300px;bottom:40px;left:-130px;background:radial-gradient(circle,rgba(34,184,240,.15),rgba(25,195,125,.08) 50%,transparent 70%);animation:aiFloat 20s ease-in-out infinite reverse}
 @keyframes aiFloat{50%{transform:translate(-26px,22px) scale(1.1)}}
-.ai-top{position:relative;z-index:2;display:flex;align-items:center;gap:4px;padding:12px 10px 12px 16px;border-bottom:1px solid rgba(16,19,17,.06);background:rgba(255,255,255,.75);backdrop-filter:blur(10px)}
-.ai-logo{position:relative;width:36px;height:36px;flex:none;border-radius:11px;background:#fff;display:grid;place-items:center;box-shadow:0 6px 16px -8px rgba(124,92,255,.6)}
-.ai-ttl{flex:1;min-width:0;margin-left:6px}.ai-ttl b{display:block;font:800 15px/1.2 var(--pz-disp);letter-spacing:-.01em}.ai-ttl small{display:block;color:var(--pz-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ai-ib{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:#4b5159;cursor:pointer;transition:background .15s,color .15s}
-.ai-ib:hover,.ai-ib[aria-pressed=true]{background:#f1effe;color:#5b3df5}
-.ai-body{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 16px 8px;scrollbar-width:thin;scrollbar-color:#d9dce3 transparent}
-.ai-hello{text-align:center;padding:22px 4px 6px}
-.ai-hero{position:relative;width:76px;height:76px;margin:0 auto 14px;border-radius:24px;background:#fff;display:grid;place-items:center;box-shadow:0 18px 40px -18px rgba(124,92,255,.7)}
-.ai-hero::before{padding:2px;animation-duration:8s}
-.ai-hero .ai-ic{animation:aiBreathe 3.6s ease-in-out infinite}
-@keyframes aiBreathe{50%{transform:scale(1.12) rotate(8deg)}}
-.ai-hello h2{margin:0;font:800 22px/1.2 var(--pz-disp);letter-spacing:-.02em}
-.ai-hello p{margin:6px 0 18px;color:var(--pz-mute)}
-.ai-chips{display:grid;gap:8px;text-align:left}
-.ai-chip{display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border:1px solid #e6e8ee;border-radius:13px;background:rgba(255,255,255,.88);cursor:pointer;text-align:left;font:600 13.5px/1.35 var(--pz-font);color:#2a2f36;transition:transform .15s,border-color .15s,box-shadow .2s}
-.ai-chip:hover{transform:translateY(-1px);border-color:#c9bffd;box-shadow:0 10px 22px -16px rgba(124,92,255,.8)}.ai-chip svg{color:#7c5cff;flex:none}
-.ai-hello .ai-hint{margin:16px 6px 0;font-size:12px;color:#8a909a}
-.ai-turn{margin:0 0 22px}
+.ai-top{position:relative;z-index:2;display:flex;align-items:center;gap:2px;padding:11px 8px 11px 14px;border-bottom:1px solid rgba(16,19,17,.06);background:rgba(255,255,255,.78);backdrop-filter:blur(10px)}
+.ai-badge{--r:12px;--sz:220px;--spd:5s;height:36px;padding:2px;flex:none;box-shadow:0 6px 16px -8px rgba(124,92,255,.6)}.ai-badge .ai-bi{padding:0 9px}.ai-badge .ai-lg{height:18px}
+.ai-ttl{flex:1;min-width:0;margin-left:8px}.ai-ttl b{display:block;font:800 15px/1.2 var(--pz-disp);letter-spacing:-.01em}.ai-ttl small{display:block;color:var(--pz-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-ib{position:relative;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:#4b5159;cursor:pointer;transition:background .15s,color .15s,transform .2s}
+.ai-ib:hover,.ai-ib[aria-pressed=true]{background:#f1effe;color:#5b3df5}.ai-ib[data-gear]:hover svg{transform:rotate(60deg)}.ai-ib svg{transition:transform .4s cubic-bezier(.22,1,.36,1)}
+.ai-ib[data-q=low]::after,.ai-ib[data-q=out]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 2px #fff}.ai-ib[data-q=out]::after{background:#ef4444}
+.ai-banner{position:relative;z-index:2;padding:7px 14px;background:#f6f3ff;border-bottom:1px solid #ebe6ff;font-size:12.5px;color:#4b3fa0;text-align:center}
+.ai-body{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 8px;scrollbar-width:thin;scrollbar-color:#d9dce3 transparent}
+.ai-hello{text-align:center;padding:16px 2px 4px}.ai-hello>*{animation:aiUp .55s cubic-bezier(.22,1,.36,1) both}.ai-hello>:nth-child(2){animation-delay:.07s}.ai-hello>:nth-child(3){animation-delay:.14s}
+.ai-hero{--r:20px;--sz:420px;--spd:7s;width:fit-content;height:76px;margin:0 auto 14px;padding:2px;box-shadow:0 18px 40px -20px rgba(124,92,255,.7)}.ai-hero .ai-bi{padding:0 24px}.ai-hero .ai-lg{height:36px;animation:aiBreathe 4s ease-in-out infinite}
+.ai-hello h2{margin:0;font:800 22px/1.2 var(--pz-disp);letter-spacing:-.02em}.ai-hello p{margin:6px 0 16px;color:var(--pz-mute)}
+.ai-chips{display:grid;gap:8px;text-align:left;min-height:40px}
+.ai-chip{display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border:1px solid #e6e8ee;border-radius:13px;background:rgba(255,255,255,.9);cursor:pointer;text-align:left;font:600 13.5px/1.35 var(--pz-font);color:#2a2f36;opacity:0;animation:aiUp .5s cubic-bezier(.22,1,.36,1) forwards;animation-delay:var(--d,0ms);transition:transform .15s,border-color .15s,box-shadow .2s}
+.ai-chip:hover{transform:translateY(-1px);border-color:#c9bffd;box-shadow:0 10px 22px -16px rgba(124,92,255,.8)}.ai-chip>svg{flex:none;color:#7c5cff}
+.ai-chip em{display:block;margin-bottom:1px;font:800 10.5px/1 var(--pz-font);letter-spacing:.06em;text-transform:uppercase;color:#7c5cff;font-style:normal}
+.ai-turn{margin:0 0 22px}.ai-turn.is-new .ai-q{animation:aiPop .35s cubic-bezier(.22,1,.36,1)}
 .ai-q{margin:0 0 12px auto;max-width:88%;width:fit-content;padding:9px 13px;border-radius:16px 16px 4px 16px;background:linear-gradient(135deg,#efeaff,#e4f6fb 60%,#e3f7ee);border:1px solid #e1dcfb;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
-.ai-ah{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:800 12px/1 var(--pz-font);color:#6b7280}
-.ai-md{overflow-wrap:anywhere;font-size:14.5px;line-height:1.62}
-.ai-md>*:first-child{margin-top:0}.ai-md p,.ai-md ul,.ai-md ol{margin:.6em 0}.ai-md ul,.ai-md ol{padding-left:1.25em}.ai-md li{margin:.25em 0}.ai-md li::marker{color:#7c5cff;font-weight:800}
-.ai-md h2,.ai-md h3,.ai-md h4,.ai-md h5{margin:1em 0 .3em;font:800 14.5px/1.3 var(--pz-disp)}
-.ai-md code{padding:1px 5px;border-radius:6px;background:#f2f3f7;font-size:.9em}.ai-md pre{overflow:auto;padding:10px 12px;border-radius:10px;background:#f6f7fa}.ai-md strong{font-weight:800}
+.ai-ah{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:800 11.5px/1 var(--pz-font);color:#7a808a}.ai-ah img{height:12px;width:auto}
+.ai-md{overflow-wrap:anywhere;font-size:14.5px;line-height:1.62}.ai-md>*:first-child{margin-top:0}.ai-md p,.ai-md ul,.ai-md ol{margin:.6em 0}.ai-md ul,.ai-md ol{padding-left:1.25em}.ai-md li{margin:.25em 0}.ai-md li::marker{color:#7c5cff;font-weight:800}
+.ai-md h2,.ai-md h3,.ai-md h4,.ai-md h5{margin:1em 0 .3em;font:800 14.5px/1.3 var(--pz-disp)}.ai-md code{padding:1px 5px;border-radius:6px;background:#f2f3f7;font-size:.9em}.ai-md pre{overflow:auto;padding:10px 12px;border-radius:10px;background:#f6f7fa}.ai-md strong{font-weight:800}
+.ai-md a{color:#5b3df5;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .ai-turn.is-new .ai-md>*{opacity:0;animation:aiIn .6s cubic-bezier(.22,1,.36,1) forwards;animation-delay:calc(var(--i,0)*90ms)}
 @keyframes aiIn{from{opacity:0;transform:translateY(8px);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
 .ai-src-l{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
@@ -348,54 +347,65 @@ html.pz-lock{overflow:hidden}
 .ai-src:hover{border-color:#bdb0fb;transform:translateY(-1px)}.ai-src span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ai-src svg{flex:none;color:#7c5cff}
 .ai-act{display:flex;gap:4px;margin-top:8px}.ai-act button{border:0;background:none;color:#8a909a;font:700 12px var(--pz-font);padding:4px 8px;border-radius:8px;cursor:pointer}.ai-act button:hover{background:#f1effe;color:#5b3df5}
 .ai-think{display:flex;align-items:flex-start;gap:12px;padding:6px 0}
-.ai-orb{position:relative;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 6px rgba(124,92,255,.08)}
-.ai-orb::before{padding:2px;animation-duration:1.4s}.ai-orb .ai-ic{animation:aiBreathe 1.8s ease-in-out infinite}
-.ai-think-t{min-width:0;flex:1;padding-top:2px}
+.ai-orb{--r:14px;--sz:140px;--spd:1.3s;flex:none;width:46px;height:46px;padding:2px}.ai-orb .ai-bi{padding:0 6px}.ai-orb .ai-lg{height:14px;animation:aiBreathe 1.6s ease-in-out infinite}
+.ai-think-t{min-width:0;flex:1;padding-top:3px}
 .ai-shim{display:block;font:700 13.5px/1.3 var(--pz-font);background:linear-gradient(90deg,#8a909a 0%,#8a909a 38%,#7c5cff 50%,#12a6d8 58%,#8a909a 72%,#8a909a 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:aiShim 2.1s linear infinite}
 @keyframes aiShim{from{background-position:130% 0}to{background-position:-130% 0}}
 .ai-sk{display:grid;gap:7px;margin-top:10px}.ai-sk i{display:block;height:9px;border-radius:6px;background:linear-gradient(90deg,#eef0f5 25%,#e3dffd 45%,#e0f3fa 55%,#eef0f5 75%);background-size:300% 100%;animation:aiSk 1.6s ease-in-out infinite}
 .ai-sk i:nth-child(1){width:92%}.ai-sk i:nth-child(2){width:78%;animation-delay:.12s}.ai-sk i:nth-child(3){width:54%;animation-delay:.24s}
 @keyframes aiSk{from{background-position:100% 0}to{background-position:-100% 0}}
-.ai-err{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px 13px;border-radius:13px;background:#fff4f2;border:1px solid #f6cfc9;color:#8f2a1d;font-size:13.5px}
+.ai-err{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:8px 0;padding:11px 13px;border-radius:13px;background:#fff4f2;border:1px solid #f6cfc9;color:#8f2a1d;font-size:13.5px}
 .ai-err button{flex:none;border:0;border-radius:9px;padding:6px 11px;background:#fff;color:#8f2a1d;font:700 12.5px var(--pz-font);cursor:pointer;box-shadow:0 0 0 1px #f0c3bc}
-.ai-foot{position:relative;z-index:2;padding:8px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0),#fff 22%)}
-.ai-meta{display:flex;align-items:center;justify-content:space-between;min-height:22px;margin:0 4px 6px}
-.ai-quota{display:inline-flex;align-items:center;gap:7px;font:700 11.5px/1 var(--pz-font);color:#5f6670}
-.ai-quota i{width:34px;height:5px;border-radius:5px;background:#e8e9ef;position:relative;overflow:hidden}.ai-quota i::after{content:"";position:absolute;inset:0;width:var(--p);background:linear-gradient(90deg,#7c5cff,#22b8f0,#19c37d);border-radius:5px}
-.ai-quota.is-low{color:#a15c00}.ai-quota.is-low i::after{background:#f59e0b}.ai-quota.is-out{color:#b42318}.ai-quota.is-out i::after{background:#ef4444}
-.ai-cnt{font:600 11px var(--pz-font);color:#a0a5ae}.ai-cnt.is-hot{color:#b42318}
-.ai-bar{position:relative;border-radius:19px;isolation:isolate}
-.ai-bar::before,.ai-bar::after{content:"";position:absolute;background:conic-gradient(from var(--pzA),#7c5cff,#22b8f0,#19c37d,#ffc94d,#ff5fa8,#7c5cff);animation:pzSpin 5s linear infinite;z-index:-1}
-.ai-bar::after{inset:-1.5px;border-radius:20px}
-.ai-bar::before{inset:-3px;border-radius:22px;filter:blur(13px);opacity:.3;transition:opacity .3s}
-.ai-bar:focus-within::before,.ai-bar.is-typing::before{opacity:.72}
-.ai-bar.is-busy::before{opacity:.95}.ai-bar.is-busy::before,.ai-bar.is-busy::after{animation-duration:1.5s}
-.ai-in{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 14px;background:#fff;border-radius:18px}
-.ai-in textarea{flex:1;min-width:0;max-height:140px;padding:6px 0;border:0;outline:0;resize:none;background:transparent;font:500 14.5px/1.5 var(--pz-font);overflow-y:auto}
+.ai-foot{position:relative;z-index:2;padding:6px 14px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0),#fff 20%)}
+.ai-barw{position:relative}
+.ai-barw::before{content:"";position:absolute;inset:-4px;border-radius:24px;background:linear-gradient(90deg,#7c5cff,#22b8f0,#19c37d,#ffc94d,#ff5fa8);filter:blur(14px);opacity:.2;transition:opacity .3s;animation:aiGlow 3.2s ease-in-out infinite;z-index:0;pointer-events:none}
+@keyframes aiGlow{50%{transform:scale(1.02)}}
+.ai-barw:focus-within::before,.ai-barw.is-typing::before{opacity:.55}.ai-barw.is-busy::before{opacity:.85;animation-duration:1.2s}.ai-barw.is-busy .ai-bar{--spd:1.4s}
+.ai-bar{--r:20px;--sz:560px;--spd:4.5s;position:relative;z-index:1;padding:2px}
+.ai-in{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 14px;background:#fff;border-radius:18px;position:relative;z-index:1}
+.pzai .ai-in textarea,.pzai .ai-in textarea:focus,.pzai .ai-in textarea:focus-visible{flex:1;min-width:0;max-height:140px;padding:6px 0;margin:0;resize:none;overflow-y:auto;outline:0!important;box-shadow:none!important;border:0!important;background:transparent!important;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;font:500 14.5px/1.5 var(--pz-font);color:var(--pz-ink)}
 .ai-in textarea::placeholder{color:#9aa0aa}
 .ai-send{flex:none;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:12px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#7c5cff,#22b8f0 58%,#19c37d);box-shadow:0 8px 18px -10px rgba(124,92,255,.9);transition:transform .15s,opacity .2s}
-.ai-send:hover:not(:disabled){transform:translateY(-1px) scale(1.04)}.ai-send:disabled{opacity:.35;box-shadow:none;cursor:default}
-.ai-note{margin:9px 4px 0;text-align:center;font-size:11.5px;line-height:1.45;color:#8a909a}.ai-note a{color:#5b3df5;font-weight:700}.ai-note a:hover{text-decoration:underline}
-.ai-limc{position:relative;padding:18px 16px 16px;border-radius:20px;text-align:center;background:linear-gradient(160deg,#faf8ff,#f2fbf8);border:1px solid #e4defb;overflow:hidden}
-.ai-ring{position:relative;width:54px;height:54px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 10px 24px -14px rgba(124,92,255,.8)}.ai-ring::before{padding:2px;animation-duration:10s}
+.ai-send:hover:not(:disabled){transform:translateY(-1px) scale(1.05)}.ai-send:active:not(:disabled){transform:scale(.94)}.ai-send:disabled{opacity:.35;box-shadow:none;cursor:default}
+.ai-cnt{min-height:14px;margin:3px 6px 0;text-align:right;font:600 10.5px var(--pz-font);color:#a0a5ae}.ai-cnt.is-hot{color:#b42318}
+.ai-note{margin:4px 4px 0;text-align:center;font-size:10.5px;line-height:1.4;color:#8a909a}.ai-note a{color:#5b3df5;font-weight:700}.ai-note a:hover{text-decoration:underline}
+.ai-lockbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:#f7f5ff;border:1px solid #e4defb;animation:aiUp .35s both}
+.ai-lk{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:#fff;color:#5b3df5;box-shadow:0 0 0 1px #e4defb}
+.ai-lockbar div{flex:1;min-width:0}.ai-lockbar b{display:block;font-size:13px}.ai-lockbar small{display:block;color:#6b7280;font-size:11.5px}
+.ai-lockbar button{flex:none;border:0;border-radius:9px;padding:6px 11px;background:#fff;color:#5b3df5;font:800 12px var(--pz-font);cursor:pointer;box-shadow:0 0 0 1px #e4defb}
+.ai-limc{position:relative;margin:6px 0 18px;padding:18px 16px 16px;border-radius:20px;text-align:center;background:linear-gradient(160deg,#faf8ff,#f2fbf8);border:1px solid #e4defb;animation:aiUp .45s cubic-bezier(.22,1,.36,1) both}
+.ai-ring{--r:16px;--sz:160px;--spd:6s;width:54px;height:54px;margin:0 auto 10px;padding:2px}.ai-ring .ai-bi{color:#5b3df5}
 .ai-limc b{display:block;font:800 16px/1.25 var(--pz-disp)}.ai-limc p{margin:6px 0 0;color:#5f6670;font-size:13.5px}
 .ai-lt{display:inline-flex;margin-top:10px;padding:5px 11px;border-radius:99px;background:#fff;border:1px solid #e4defb;font:800 12px var(--pz-font);color:#5b3df5}
-.ai-cta{display:block;margin-top:14px;padding:12px 14px;border-radius:13px;color:#fff!important;font:800 14px/1.2 var(--pz-font);background:linear-gradient(135deg,#7c5cff,#22b8f0 60%,#19c37d);box-shadow:0 12px 24px -14px rgba(124,92,255,.9)}.ai-cta small{display:block;margin-top:3px;font-weight:600;opacity:.92}
+.ai-cta{display:block;margin-top:14px;padding:12px 14px;border-radius:13px;color:#fff!important;font:800 14px/1.2 var(--pz-font);background:linear-gradient(135deg,#7c5cff,#22b8f0 60%,#19c37d);box-shadow:0 12px 24px -14px rgba(124,92,255,.9);transition:transform .15s}.ai-cta:hover{transform:translateY(-1px)}.ai-cta small{display:block;margin-top:3px;font-weight:600;opacity:.92}
 .ai-gh{display:flex;gap:8px;margin-top:8px}.ai-gh a{flex:1;padding:9px 8px;border-radius:11px;border:1px solid #e1e3ea;background:#fff;font:700 12.5px var(--pz-font);color:#3a4048;text-align:center}.ai-gh a:hover{border-color:#bdb0fb}
-.ai-back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px 4px 0;font:700 13px var(--pz-font);color:#5b3df5;cursor:pointer}
-.ai-h3{margin:8px 0 10px;font:800 19px/1.2 var(--pz-disp);letter-spacing:-.01em}
-.ai-lib h4{margin:16px 2px 6px;font:800 11px var(--pz-font);letter-spacing:.08em;text-transform:uppercase;color:#8a909a}
-.ai-find{width:100%;height:40px;margin-top:10px;padding:0 12px;border:1px solid #e3e5ec;border-radius:12px;background:#f7f8fa;outline:0;font-size:14px}.ai-find:focus{background:#fff;border-color:#a99bff;box-shadow:0 0 0 3px rgba(124,92,255,.14)}
+.ai-set{animation:aiUp .3s cubic-bezier(.22,1,.36,1) both}
+.ai-seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:12px;background:#f1f2f6}
+.ai-seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(20,22,26,.12);transform:translateX(calc(var(--i,0)*100%));transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.ai-seg button{position:relative;z-index:1;padding:8px 4px;border:0;background:none;border-radius:9px;font:700 12.5px var(--pz-font);color:#6b7280;cursor:pointer;transition:color .2s}.ai-seg button.on{color:#14161a}
+.ai-pane{padding-top:14px;animation:aiUp .3s both}.ai-pane h4{margin:18px 2px 8px;font:800 11px var(--pz-font);letter-spacing:.08em;text-transform:uppercase;color:#8a909a}
+.ai-fine{margin:6px 2px 0;font-size:12px;color:#7b8089}.ai-load,.ai-empty{margin:14px 2px;color:#8a909a;font-size:13px}
+.ai-sw{position:relative;display:flex;align-items:flex-start;gap:12px;padding:9px 2px;cursor:pointer}.ai-sw input{position:absolute;opacity:0}
+.ai-sw i{flex:none;width:38px;height:22px;margin-top:1px;border-radius:99px;background:#d4d7df;position:relative;transition:background .2s}.ai-sw i::after{content:"";position:absolute;top:2.5px;left:2.5px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.ai-sw input:checked+i{background:linear-gradient(90deg,#7c5cff,#19c37d)}.ai-sw input:checked+i::after{transform:translateX(16px)}.ai-sw input:focus-visible+i{outline:2px solid #7c5cff;outline-offset:2px}
+.ai-sw span{min-width:0}.ai-sw b{display:block;font-size:13.5px;font-weight:700}.ai-sw small{display:block;margin-top:1px;font-size:12px;color:#7b8089;line-height:1.4}
+.ai-sw.big{padding:12px;border-radius:14px;background:#f7f5ff;border:1px solid #e8e3ff}
+.ai-fields{margin-top:6px;transition:opacity .25s}.ai-fields.is-off{opacity:.45;pointer-events:none}
+.ai-sent{margin-top:10px;padding:12px;border-radius:14px;background:#f8f9fb;border:1px solid #eceef3;font-size:12.5px}.ai-sent b{display:block;margin-bottom:6px;font-size:12.5px}
+.ai-sent dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px}.ai-sent dt{color:#7b8089}.ai-sent dd{margin:0;font-weight:700;overflow-wrap:anywhere}.ai-sent small{display:block;margin-top:8px;color:#8a909a}
+.ai-rad{display:flex;gap:6px;flex-wrap:wrap}.ai-rad button{padding:8px 12px;border:1px solid #e3e5ec;border-radius:11px;background:#fff;font:700 12.5px var(--pz-font);color:#4b5159;cursor:pointer;transition:border-color .15s,background .15s,color .15s}.ai-rad button.on{border-color:#a99bff;background:#f4f1ff;color:#4b2fe0}
 .ai-priv{padding:11px 12px;border-radius:13px;background:#f7f5ff;border:1px solid #e8e3ff;font-size:12.5px;color:#4b4f58}.ai-priv small{display:block;margin-top:6px;color:#7b8089}
 .ai-link{border:0;background:none;padding:0;color:#5b3df5;font:700 12.5px var(--pz-font);cursor:pointer;text-decoration:underline}
-.ai-sw{position:relative;display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer}.ai-sw input{position:absolute;opacity:0}
-.ai-sw i{width:36px;height:21px;border-radius:99px;background:#d4d7df;position:relative;flex:none;transition:background .2s}.ai-sw i::after{content:"";position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
-.ai-sw input:checked+i{background:linear-gradient(90deg,#7c5cff,#19c37d)}.ai-sw input:checked+i::after{transform:translateX(15px)}.ai-sw input:focus-visible+i{outline:2px solid #7c5cff;outline-offset:2px}
+.ai-find{width:100%;height:40px;margin-top:10px;padding:0 12px;border:1px solid #e3e5ec;border-radius:12px;background:#f7f8fa;outline:0;font-size:14px}.ai-find:focus{background:#fff;border-color:#a99bff;box-shadow:0 0 0 3px rgba(124,92,255,.14)}
 .ai-row{display:flex;align-items:center;gap:4px;margin:2px 0}.ai-item{flex:1;min-width:0;text-align:left;padding:9px 10px;border:0;border-radius:11px;background:none;cursor:pointer}.ai-item:hover{background:#f4f2ff}
 .ai-item b{display:block;font:700 13.5px/1.3 var(--pz-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ai-item small{color:#8a909a;font-size:11.5px}
 .ai-del{flex:none;min-width:30px;height:30px;padding:0 8px;border:0;border-radius:9px;background:none;color:#9aa0aa;font:700 12px var(--pz-font);cursor:pointer}.ai-del:hover{background:#fff0ee;color:#b42318}.ai-del.is-sure{background:#fde8e5;color:#b42318}
 .ai-clear{margin:16px 0 4px;width:100%;padding:10px;border:1px solid #f0d2cd;border-radius:12px;background:#fff7f6;color:#b42318;font:700 13px var(--pz-font);cursor:pointer}
-.ai-empty,.ai-load{margin:14px 2px;color:#8a909a;font-size:13px}
+.ai-use{padding:16px;border-radius:16px;background:#f7f5ff;border:1px solid #e8e3ff;text-align:center}.ai-big{display:block;font:800 24px/1.2 var(--pz-disp);margin-bottom:10px}
+.ai-meter{height:10px;border-radius:99px;background:#e6e7ee;overflow:hidden}.ai-meter i{display:block;height:100%;width:var(--p);border-radius:inherit;background:linear-gradient(90deg,#7c5cff,#22b8f0,#19c37d);transform-origin:left;animation:aiGrow .8s cubic-bezier(.22,1,.36,1)}
+@keyframes aiGrow{from{transform:scaleX(0)}}
+.ai-use small{display:block;margin-top:8px;color:#6b7280}
+@media(max-width:767.98px){.pzai{top:0;width:100%;height:100dvh;z-index:9004;border-left:0}html.pz-ai-open{overflow:hidden}.ai-top{padding-top:calc(10px + env(safe-area-inset-top))}.ai-ib{width:40px;height:40px}.pzai .ai-in textarea{font-size:16px}.ai-chip{padding:13px}.ai-foot{padding-bottom:calc(8px + env(safe-area-inset-bottom))}.ai-hello{padding-top:6px}}
 .pz-blk{padding:22px 16px;text-align:center}
 .pz-blk-ic{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#fbe9e8;color:#a8201a;margin-bottom:8px}
 .pz-blk b{display:block;font-size:14.5px}.pz-blk p{margin:5px auto 0;max-width:34ch;font-size:13px;color:var(--pz-mute)}
@@ -406,8 +416,7 @@ html.pz-lock{overflow:hidden}
 .pz-search.pz-blocked::before,.pz-sov-in.pz-blocked::before{opacity:0!important}
 .pz-ri.pz-aiRow{--tc:#5b3df5;--tb:#f4f1ff}.pz-ri.pz-aiRow .pz-ri-t b{background:linear-gradient(90deg,#6d4dff,#12a6d8 60%,#13a56a);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pz-ai-ic{background:#f4f1ff!important}
-@media(prefers-reduced-motion:reduce){#pzAiLaunch::before,.pzai *,.pzai *::before,.pzai *::after,.pzai::before{animation:none!important;transition:none!important}.ai-turn.is-new .ai-md>*{opacity:1}}
-
+@media(prefers-reduced-motion:reduce){.pzai *,.pzai *::before,.pzai *::after,.pzai{animation:none!important;transition:none!important}.ai-chip,.ai-turn.is-new .ai-md>*{opacity:1}}
 
 .pz-bar{height:100%;width:100%;padding:0 clamp(12px,2vw,32px);display:flex;align-items:center;gap:8px}
 .pz-l{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
@@ -742,6 +751,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     }
     const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'image'; pre.href = LOGO; document.head.appendChild(pre);
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    try { const s = JSON.parse(sessionStorage.getItem('pzg_ai_state')); if (s && s.open && window.innerWidth >= 1024) document.documentElement.classList.add('pz-ai-open'); } catch (e) { }
 
     /* ---------- state: who is looking (one request shared by the bar and the sidebar) ---------- */
     const U = { user: null, ready: false };
@@ -1090,9 +1100,10 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     let sxP = null;   // smart search layer: rules, dictionary, typo repair, recording (loaded the first time the search box is used)
     let helpEnabled = false, aiBlocked = false, helpChecked = 0, helpPending;
     const aiLaunch = header.querySelector('#pzAiLaunch');
-    aiLaunch.innerHTML = aiIcon(18) + '<span class="ai-lbl">AI</span>';
+    aiLaunch.innerHTML = aiIcon(22);
     document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="pzAiG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".38" stop-color="#22b8f0"/><stop offset=".7" stop-color="#19c37d"/><stop offset="1" stop-color="#ff5fa8"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="10s" repeatCount="indefinite"/></linearGradient></defs></svg>');
     aiLaunch.onclick = () => { if (aiUI && aiUI.isOpen()) { aiUI.close(); return; } closeAll(); openHelpChat(''); };
+    setTimeout(() => { if (aiSaved().open && window.innerWidth >= 1024 && !aiUI) openHelpChat('', true); }, 0);   // the panel stays open between pages
     refreshHelpSwitch();
     function refreshHelpSwitch() {
       if (helpPending || Date.now() - helpChecked < 15000) return;
@@ -1102,6 +1113,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           helpEnabled = d.release === 'navbar-ai-5' && d.enabled === true;
           aiBlocked = helpEnabled && d.blocked === true;
           if (d.len) aiLen = d.len;
+          if (d.ui) aiCfg = Object.assign(aiCfg, d.ui);
+          if (!helpEnabled) { document.documentElement.classList.remove('pz-ai-open'); if (aiUI && aiUI.isOpen()) aiUI.close(); }
           aiLaunch.hidden = !helpEnabled;
           const ph = helpEnabled && !aiBlocked ? 'Search or ask AI about pages, help, settings and people' : 'Search pages, certificates, help, settings and people';
           [header.querySelector('#pzSi'), sov.querySelector('#pzSovI')].forEach(i => { if (i && !i.value) i.placeholder = ph; });
@@ -1235,51 +1248,74 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       .catch(() => { stDone = true; return null; }));
 
     /* ═════════ PhotoZone AI: a sidebar that pushes the page (full screen on phones) ═════════ */
-    const AI_EP = '/ai-search/help-ai';
-    let aiUI = null, aiLen = 600;
+    const AI_EP = '/ai-search/help-ai', AI_KEY = 'pzg_ai_state';
+    let aiUI = null, aiLen = 600, aiCfg = { persist: 1, copy: 1, sources: 1, hello: '', banner: '', sugn: 4 };
+    const aiSaved = () => { try { return JSON.parse(sessionStorage.getItem(AI_KEY)) || {}; } catch (e) { return {}; } };
     function aiIcon(s) {
       return '<svg class="ai-ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#pzAiG)" d="M10.5 2.5Q11.4 9.1 18 10Q11.4 10.9 10.5 17.5Q9.6 10.9 3 10Q9.6 9.1 10.5 2.5Z"/><path fill="url(#pzAiG)" d="M18.5 14Q18.8 17.2 22 17.5Q18.8 17.8 18.5 21Q18.2 17.8 15 17.5Q18.2 17.2 18.5 14Z"/></svg>';
     }
-    function openHelpChat(q) { if (!aiUI) aiUI = buildAI(); aiUI.open(q); }
+    function openHelpChat(q, restore) { if (!aiUI) aiUI = buildAI(); aiUI.open(q, restore); }
+    window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) { try { sessionStorage.removeItem(AI_KEY); } catch (err) { } } });
     function buildAI() {
       const mk = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
       const tx = (tag, cls, s) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = s; return n; };
       const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+      const GEAR = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+      const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } };
+      const uiGet = (k) => { try { return (JSON.parse(lsGet('pzg_ai_ui')) || {})[k] !== false; } catch (e) { return true; } };
+      const uiSet = (k, v) => { try { const o = JSON.parse(lsGet('pzg_ai_ui')) || {}; o[k] = !!v; lsSet('pzg_ai_ui', JSON.stringify(o)); } catch (e) { } };
+      const saveOn = () => lsGet('pzg_ai_nosave') !== '1', consentOn = () => lsGet('pzg_ai_consent') === '1';
+      const curUser = () => (isIn() && U.user && U.user.username) || '';
+      const curPath = () => location.pathname.replace(/\/+$/, '') || '/';
+
       const panel = mk('aside', 'pzai'); panel.id = 'pzAi'; panel.hidden = true; panel.setAttribute('aria-label', 'PhotoZone AI');
       panel.innerHTML =
         '<div class="ai-aura" aria-hidden="true"></div>' +
-        '<header class="ai-top"><span class="ai-logo">' + aiIcon(20) + '</span><div class="ai-ttl"><b>PhotoZone AI</b><small>Help Center, policies and photography</small></div>' +
-        '<button type="button" class="ai-ib" data-hist aria-pressed="false" aria-label="Chat history" title="History">' + ic('clock', 18) + '</button>' +
+        '<header class="ai-top"><span class="ai-neon ai-badge"><span class="ai-bi"><img class="ai-lg" src="' + LOGO + '" alt="PhotoZone Graphy"></span></span><div class="ai-ttl"><b>PhotoZone AI</b><small>Help and photography</small></div>' +
+        '<button type="button" class="ai-ib" data-gear aria-pressed="false" aria-label="Chat settings" title="Settings">' + GEAR + '</button>' +
         '<button type="button" class="ai-ib" data-new aria-label="New chat" title="New chat">' + ic('plus', 19) + '</button>' +
         '<button type="button" class="ai-ib" data-close aria-label="Close" title="Close (Esc)">' + ic('x', 19) + '</button></header>' +
-        '<div class="ai-body"><section data-chat aria-live="polite"></section><section class="ai-lib" data-lib hidden></section></div>' +
-        '<footer class="ai-foot"><div data-lim hidden></div>' +
-        '<form data-form><div class="ai-meta"><span class="ai-quota" data-quota hidden></span><span class="ai-cnt" data-cnt></span></div>' +
-        '<div class="ai-bar" data-bar><div class="ai-in"><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything about PhotoZone…"></textarea><button type="submit" class="ai-send" aria-label="Send" disabled>' + ic('arrowr', 18).replace('<svg ', '<svg style="transform:rotate(-90deg)" ') + '</button></div></div></form>' +
-        '<p class="ai-note">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact">Contact support</a></p></footer>';
+        '<div class="ai-banner" data-banner hidden></div>' +
+        '<div class="ai-body" data-body><section data-chat aria-live="polite"></section><section class="ai-set" data-set hidden></section></div>' +
+        '<footer class="ai-foot"><div data-lock hidden></div>' +
+        '<form data-form><div class="ai-barw" data-bar><div class="ai-bar ai-neon"><div class="ai-in"><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything…"></textarea><button type="submit" class="ai-send" aria-label="Send" disabled>' + ic('arrowr', 18).replace('<svg ', '<svg style="transform:rotate(-90deg)" ') + '</button></div></div></div><div class="ai-cnt" data-cnt></div></form>' +
+        '<p class="ai-note">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact">Contact</a></p></footer>';
       document.body.append(panel);
       const $q = (s) => panel.querySelector(s);
-      const chat = $q('[data-chat]'), lib = $q('[data-lib]'), form = $q('[data-form]'), bar = $q('[data-bar]'), ta = $q('textarea'), sendBtn = $q('.ai-send'),
-        quotaEl = $q('[data-quota]'), cnt = $q('[data-cnt]'), lim = $q('[data-lim]'), body = $q('.ai-body'), histBtn = $q('[data-hist]');
-      let thread = '', busy = false, locked = false, lockKind = '', opener = null, limT = 0, ctl = null, view = 'chat';
-      const saveOn = () => { try { return localStorage.getItem('pzg_ai_nosave') !== '1'; } catch (e) { return true; } };
+      const chat = $q('[data-chat]'), setEl = $q('[data-set]'), form = $q('[data-form]'), barw = $q('[data-bar]'), ta = $q('textarea'), sendBtn = $q('.ai-send'),
+        cnt = $q('[data-cnt]'), lockEl = $q('[data-lock]'), body = $q('[data-body]'), gear = $q('[data-gear]'
+        ), bannerEl = $q('[data-banner]');
+      let thread = '', busy = false, locked = false, lockKind = '', quota = null, quotaAt = 0, opener = null, limT = 0, ctl = null, view = 'chat', pane = 'me', turnsMem = [], prefsCache = null, limCard = null, saveT = 0;
+      const SEG = [['me', 'Personalise'], ['chats', 'Chats'], ['use', 'Usage']];
+      const neon = (cls) => '<span class="ai-neon ' + cls + '"><span class="ai-bi"><img class="ai-lg" src="' + LOGO + '" alt="" decoding="async"></span></span>';
       const fmtLeft = (s) => { const t = Math.max(1, Math.ceil(s / 60)), h = Math.floor(t / 60), m = t % 60; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + ' min'; };
+      function errNode(msg, retry) {
+        const n = mk('div', 'ai-err'); n.append(tx('span', '', msg));
+        if (retry) { const b = tx('button', '', 'Try again'); b.type = 'button'; b.onclick = retry; n.append(b); }
+        return n;
+      }
       const sure = (btn, fn) => {
-        if (btn.dataset.sure) { Promise.resolve(fn()).catch(err => lib.prepend(errNode(err.message))); return; }
+        if (btn.dataset.sure) { Promise.resolve(fn()).catch(err => setEl.prepend(errNode(err.message))); return; }
         btn.dataset.sure = '1'; const old = btn.innerHTML; btn.classList.add('is-sure'); btn.textContent = 'Delete?';
-        setTimeout(() => { delete btn.dataset.sure; btn.classList.remove('is-sure'); btn.innerHTML = old; }, 2600);
+        setTimeout(() => { if (!btn.isConnected) return; delete btn.dataset.sure; btn.classList.remove('is-sure'); btn.innerHTML = old; }, 2600);
       };
       const api = async (action, extra, signal) => {
         let r;
-        try { r = await fetch(AI_EP, { method: 'POST', credentials: 'same-origin', signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1' }, body: JSON.stringify(Object.assign({ action }, extra || {})) }); }
+        try { r = await fetch(AI_EP, { method: 'POST', credentials: 'same-origin', signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1' }, body: JSON.stringify(Object.assign({ action, path: curPath(), save: saveOn(), consent: consentOn() }, extra || {})) }); }
         catch (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('Could not reach PhotoZone. Check your connection and try again.'), { data: {} }); }
         let d = null; try { d = await r.json(); } catch (e) { }
         if (!r.ok || !d) throw Object.assign(new Error((d && d.error) || 'Something went wrong. Please try again.'), { data: d || {} });
         return d;
       };
       const md = () => window.marked ? Promise.resolve() : loadScript('/ai-search/chat-markdown.js', () => !!window.marked).catch(() => { });
+      /* the open panel and the chat survive page changes (this tab only, cleared when you sign out) */
+      const persist = () => {
+        if (!aiCfg.persist || !uiGet('keep')) { try { sessionStorage.removeItem(AI_KEY); } catch (e) { } return; }
+        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, u: curUser(), thread, turns: turnsMem.slice(-20) })); } catch (e) { }
+      };
 
-      /* markdown -> elements (raw HTML stays text) */
+      /* markdown to elements (raw HTML stays text) */
       const safeLink = (v) => { try { const u = new URL(v, location.href); return v && u.origin === location.origin && u.protocol === 'https:' ? u.href : null; } catch (e) { return null; } };
       function renderTokens(parent, tokens) {
         const tags = { paragraph: 'p', strong: 'strong', em: 'em', del: 'del', blockquote: 'blockquote', codespan: 'code', list_item: 'li' };
@@ -1297,70 +1333,86 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       }
       const srcIcon = (u) => /\/legal\//.test(u) ? 'shield' : /\/help\//.test(u) ? 'help' : 'file';
       const answerNode = (t) => {
-        const a = mk('div', 'ai-a'); a.append(mk('div', 'ai-ah', aiIcon(14) + '<span>PhotoZone AI</span>'));
+        const a = mk('div', 'ai-a'); a.append(mk('div', 'ai-ah', '<img src="' + LOGO + '" alt="" decoding="async"><span>PhotoZone AI</span>'));
         const m = mk('div', 'ai-md');
         if (window.marked) { try { renderTokens(m, marked.lexer(String(t.answer))); } catch (e) { m.textContent = t.answer; } } else m.textContent = t.answer;
         [...m.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
         a.append(m);
         const links = new Map();
-        for (const s of t.sources || []) { const u = safeLink(s.url); if (u) links.set(u, s.title || u); }
+        if (aiCfg.sources) for (const s of t.sources || []) { const u = safeLink(s.url); if (u) links.set(u, s.title || u); }
         if (links.size) { const l = mk('div', 'ai-src-l'); for (const [u, title] of links) { const x = mk('a', 'ai-src', ic(srcIcon(u), 14)); x.href = u; x.append(tx('span', '', title)); l.append(x); } a.append(l); }
-        const act = mk('div', 'ai-act'), cp = tx('button', '', 'Copy'); cp.type = 'button';
-        cp.onclick = () => { try { navigator.clipboard.writeText(String(t.answer)); cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1600); } catch (e) { } };
-        act.append(cp); a.append(act);
+        if (aiCfg.copy) {
+          const act = mk('div', 'ai-act'), cp = tx('button', '', 'Copy'); cp.type = 'button';
+          cp.onclick = () => { try { navigator.clipboard.writeText(String(t.answer)); cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1600); } catch (e) { } };
+          act.append(cp); a.append(act);
+        }
         return a;
       };
       const showTurn = (t) => { const art = mk('article', 'ai-turn'); art.append(tx('div', 'ai-q', t.question), answerNode(t)); chat.append(art); };
       const thinking = () => {
-        const steps = ['Searching help articles…', 'Checking our policies…', 'Putting your answer together…'];
-        const n = mk('div', 'ai-think'); n.setAttribute('role', 'status');
-        n.innerHTML = '<div class="ai-orb">' + aiIcon(18) + '</div><div class="ai-think-t"><span class="ai-shim">' + steps[0] + '</span><div class="ai-sk"><i></i><i></i><i></i></div></div>';
+        const steps = ['Thinking…', 'Looking through our guides…', 'Putting your answer together…'];
+        const n = mk('div', 'ai-think', neon('ai-orb') + '<div class="ai-think-t"><span class="ai-shim">' + steps[0] + '</span><div class="ai-sk"><i></i><i></i><i></i></div></div>');
+        n.setAttribute('role', 'status');
         const s = n.querySelector('.ai-shim'); let i = 0;
         const iv = setInterval(() => { i = Math.min(i + 1, steps.length - 1); s.textContent = steps[i]; }, 1800);
         return { node: n, stop() { clearInterval(iv); } };
       };
-      function errNode(msg, retry) {
-        const n = mk('div', 'ai-err'); n.append(tx('span', '', msg));
-        if (retry) { const b = tx('button', '', 'Try again'); b.type = 'button'; b.onclick = retry; n.append(b); }
-        return n;
-      }
+
+      /* welcome and suggested questions (new on every open and every new chat; one can be for the current page) */
+      const loadChips = async (host) => {
+        try {
+          const d = await api('suggest');
+          if (!host.isConnected) return;
+          host.innerHTML = '';
+          (d.items || []).forEach((s, i) => {
+            const b = mk('button', 'ai-chip', ic('search', 16)); b.type = 'button'; b.dataset.q = s.q; b.style.setProperty('--d', (i * 70) + 'ms');
+            const t = mk('span'); if (s.page) t.append(tx('em', '', 'On this page')); t.append(document.createTextNode(s.q)); b.append(t); host.append(b);
+          });
+        } catch (e) { host.innerHTML = ''; }
+      };
       const welcome = () => {
-        const fn = first(), t = tierOf(), st = !isIn()
-          ? ['How do I create an account?', 'What is PhotoZone Cloud?', 'How do contests work?', 'Which camera is better for beginners?']
-          : t === 'free' ? ['How do I get my certificate?', 'What does Pro include?', 'How do contests work?', 'Which camera is better for beginners?']
-            : ['How do I get my certificate?', 'How do I manage my subscription?', 'How does PhotoZone Transfer work?', 'Which lens is best for portraits?'];
-        return mk('div', 'ai-hello', '<div class="ai-hero">' + aiIcon(34) + '</div><h2>' + esc(hi('navbar') + (fn ? ', ' + fn : '')) + '</h2><p>Ask about PhotoZone, contests, certificates, plans and policies. Photography questions are welcome too.</p><div class="ai-chips">' +
-          st.map(s => '<button type="button" class="ai-chip" data-q="' + esc(s) + '">' + ic('search', 16) + '<span>' + esc(s) + '</span></button>').join('') + '</div><p class="ai-hint">Answers come from the Help Center and our legal pages.</p>');
+        const fn = first(), w = mk('div', 'ai-hello', neon('ai-hero') + '<h2>' + esc(hi('navbar') + (fn ? ', ' + fn : '')) + '</h2><div><p>' + esc(aiCfg.hello || 'Ask about PhotoZone, your account or our policies. Photography questions are welcome too.') + '</p><div class="ai-chips"></div></div>');
+        loadChips(w.querySelector('.ai-chips'));
+        return w;
       };
 
-      /* layout, quota and limit states */
-      const layout = () => { const c = view === 'chat'; form.hidden = !c || locked; lim.hidden = !c || !locked; chat.hidden = !c; lib.hidden = c; histBtn.setAttribute('aria-pressed', String(!c)); };
+      /* layout and input */
+      const layout = () => { const c = view === 'chat'; chat.hidden = !c; setEl.hidden = c; form.hidden = !c || locked; lockEl.hidden = !c || !locked; gear.setAttribute('aria-pressed', String(!c)); };
       const setView = (v) => { view = v; layout(); };
       const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
-      const onInput = () => { autosize(); sendBtn.disabled = busy || !ta.value.trim(); const n = ta.value.length; cnt.textContent = n > aiLen * .7 ? n + '/' + aiLen : ''; cnt.classList.toggle('is-hot', n >= aiLen * .95); bar.classList.toggle('is-typing', !!ta.value); };
-      const setBusy = (b) => { busy = b; bar.classList.toggle('is-busy', b); sendBtn.disabled = b || !ta.value.trim(); };
-      const unlock = () => { locked = false; lockKind = ''; clearInterval(limT); lim.innerHTML = ''; layout(); };
-      const lockWith = (kind, inner) => { locked = true; lockKind = kind; clearInterval(limT); lim.innerHTML = '<div class="ai-limc"><span class="ai-ring">' + aiIcon(22) + '</span>' + inner + '</div>'; layout(); };
-      const links = '<div class="ai-gh"><a href="/help/">Help Center</a><a href="/contact">Contact support</a></div>';
-      const lockBlocked = () => lockWith('blocked', '<b>AI help isn\u2019t available right now</b><p>PhotoZone AI is switched off for this account or network. You can still browse the Help Center or contact support.</p>' + links);
-      const lockPaused = () => lockWith('paused', '<b>AI help is taking a break</b><p>We\u2019ve paused AI answers for now. Help Center search still works.</p>' + links);
+      const onInput = () => { autosize(); sendBtn.disabled = busy || !ta.value.trim(); const n = ta.value.length; cnt.textContent = n > aiLen * .7 ? n + '/' + aiLen : ''; cnt.classList.toggle('is-hot', n >= aiLen * .95); barw.classList.toggle('is-typing', !!ta.value); };
+      const setBusy = (b) => { busy = b; barw.classList.toggle('is-busy', b); sendBtn.disabled = b || !ta.value.trim(); };
+
+      /* limits: a slim bar in the footer, and the full card below the last answer so nothing is hidden */
+      const ctaHtml = (qt) => qt && qt.next ? '<a class="ai-cta" href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '<small>Ask up to ' + qt.next.limit + ' questions a day</small></a>' : '';
+      const links = '<div class="ai-gh"><a href="/help/">Help Center</a><a href="/contact">Contact</a></div>';
+      const unlock = () => { locked = false; lockKind = ''; clearInterval(limT); lockEl.innerHTML = ''; if (limCard) { limCard.remove(); limCard = null; } layout(); };
+      const lockWith = (kind, title, msg, extra) => {
+        locked = true; lockKind = kind; clearInterval(limT);
+        if (limCard) limCard.remove();
+        limCard = mk('div', 'ai-limc', neon('ai-ring') + '<b>' + title + '</b><p>' + msg + '</p>' + (extra || '') + links);
+        chat.append(limCard);
+        lockEl.innerHTML = '<div class="ai-lockbar"><span class="ai-lk">' + ic('lock', 16) + '</span><div><b>' + title + '</b><small data-lsub></small></div><button type="button" data-lockgo>Details</button></div>';
+        layout();
+      };
+      const lockBlocked = () => { lockWith('blocked', 'AI help isn\u2019t available', 'PhotoZone AI is switched off for this account or network. You can still browse the Help Center or contact us.'); lockEl.querySelector('[data-lsub]').textContent = 'Not available right now'; };
+      const lockPaused = () => { lockWith('paused', 'AI help is taking a break', 'We\u2019ve paused AI answers for now. Help Center search still works.'); lockEl.querySelector('[data-lsub]').textContent = 'Back soon'; };
       const lockLimit = (kind, qt) => {
-        const monthly = kind === 'month', has = !!(qt && qt.limit > 0), nx = !monthly && qt && qt.next;
-        const resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;
-        lockWith(kind, '<b>' + (monthly ? 'AI help is at capacity' : has ? 'Daily AI limit reached' : 'AI help needs an account') + '</b><p>' +
-          (monthly ? 'PhotoZone AI has reached its limit for this month. The Help Center still works and AI returns on the 1st.' : has ? 'You have used all ' + qt.limit + ' of today\u2019s questions.' : 'Create a free account to ask PhotoZone AI questions.') + '</p>' +
-          (!monthly && has ? '<span class="ai-lt" data-left></span>' : '') +
-          (nx ? '<a class="ai-cta" href="' + esc(nx.href) + '">' + esc(nx.cta) + '<small>Ask up to ' + nx.limit + ' questions a day</small></a>' : '') + links);
-        if (!monthly && has) {
-          const upd = () => { const e = lim.querySelector('[data-left]'), s = Math.round((resetAt - Date.now()) / 1000); if (e) e.textContent = s > 0 ? 'Resets in ' + fmtLeft(s) : 'Resetting…'; if (s <= 0) { clearInterval(limT); refreshQuota(); } };
+        const monthly = kind === 'month', has = !!(qt && qt.limit > 0), resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;
+        lockWith(kind, monthly ? 'AI help is at capacity' : has ? 'Daily AI limit reached' : 'AI help needs an account',
+          monthly ? 'PhotoZone AI has reached its limit for this month. The Help Center still works and AI returns on the 1st.' : has ? 'You have used all ' + qt.limit + ' of today\u2019s questions. Your last answer is above.' : 'Create a free account to ask PhotoZone AI questions.',
+          (!monthly && has ? '<span class="ai-lt" data-left></span>' : '') + (!monthly ? ctaHtml(qt) : ''));
+        const sub = lockEl.querySelector('[data-lsub]');
+        if (monthly) sub.textContent = 'Back on the 1st';
+        else if (!has) sub.textContent = 'Account needed';
+        else {
+          const upd = () => { const s = Math.round((resetAt - Date.now()) / 1000), t = s > 0 ? 'Resets in ' + fmtLeft(s) : 'Resetting…'; sub.textContent = t; const e = limCard && limCard.querySelector('[data-left]'); if (e) e.textContent = t; if (s <= 0) { clearInterval(limT); refreshQuota(); } };
           upd(); limT = setInterval(upd, 30000);
         }
       };
       const paintQuota = (qt) => {
-        if (!qt || !(qt.limit > 0)) { quotaEl.hidden = true; return; }
-        quotaEl.hidden = false;
-        quotaEl.className = 'ai-quota' + (qt.left <= 0 ? ' is-out' : qt.left <= Math.ceil(qt.limit * .2) ? ' is-low' : '');
-        quotaEl.innerHTML = '<i style="--p:' + Math.max(0, Math.min(100, qt.left / qt.limit * 100)) + '%"></i><span>' + qt.left + ' of ' + qt.limit + ' left today</span>';
+        if (!qt) return; quota = qt; quotaAt = Date.now();
+        gear.dataset.q = !(qt.limit > 0) ? '' : qt.left <= 0 ? 'out' : qt.left <= Math.ceil(qt.limit * .2) ? 'low' : '';
       };
       const setQuota = (qt) => { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); };
       async function refreshQuota() {
@@ -1385,8 +1437,9 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
         ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 55000);
         try {
-          const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid(), save: saveOn() }, ctl.signal), md()]);
-          thread = d.thread; th.stop(); th.node.remove();
+          const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid() }, ctl.signal), md()]);
+          thread = d.thread || thread; th.stop(); th.node.remove();
+          turnsMem.push(d.turn); persist();
           art.append(answerNode(d.turn));
           art.scrollIntoView({ block: 'start', behavior: 'smooth' });
           if (d.quota) setQuota(d.quota);
@@ -1400,17 +1453,53 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           } else art.append(errNode(e.name === 'AbortError' ? 'That took too long. Please try again.' : e.message, () => { art.remove(); ask(qs); }));
         } finally { clearTimeout(to); setBusy(false); if (!locked && matchMedia('(min-width:768px)').matches) ta.focus(); }
       }
-      const reset = (silent) => { if (busy) return; thread = ''; chat.replaceChildren(); if (!silent) chat.append(welcome()); setView('chat'); body.scrollTop = 0; };
+      const reset = (silent) => {
+        if (busy) return;
+        thread = ''; turnsMem = []; chat.replaceChildren(); if (!silent) chat.append(welcome());
+        if (locked && limCard) chat.append(limCard);
+        setView('chat'); body.scrollTop = 0; persist();
+      };
 
-      /* history */
-      async function histView() {
-        setView('lib'); lib.innerHTML = '<p class="ai-load">Loading…</p>';
-        let d; try { d = await api('list'); } catch (e) { lib.replaceChildren(errNode(e.message, histView)); return; }
-        let h = '<button type="button" class="ai-back" data-back>' + ic('arrowr', 15).replace('<svg ', '<svg style="transform:rotate(180deg)" ') + 'Back to chat</button><h3 class="ai-h3">History</h3>';
-        if (!d.member) { lib.innerHTML = h + '<div class="ai-priv"><b>Sign in to keep your chats.</b><br>Guest chats stay only for this browser session. <a class="ai-link" href="/auth/login">Sign in</a></div>'; return; }
-        h += '<div class="ai-priv">' + (!d.can_save ? '<b>Saving chats is turned off.</b>' : d.gpc ? '<b>Your browser sends a privacy signal, so chats are temporary.</b><br><button type="button" class="ai-link" data-gpc>Save chats for this session</button>'
-          : '<label class="ai-sw"><input type="checkbox" data-save' + (saveOn() ? ' checked' : '') + '><i></i><span>Save my chats</span></label>') +
-          '<small>Saved chats are private to your account and deleted automatically after ' + d.keep + ' days. You can delete them any time.</small></div>';
+      /* settings: personalise, chats, usage */
+      const sentHtml = (d) => '<div class="ai-sent"><b>What is sent with your questions</b>' + (d.preview && d.preview.length ? '<dl>' + d.preview.map(x => '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>' : '<p class="ai-fine" style="margin:0">Nothing about you is sent right now.</p>') + '<small>Never sent: your full name, email, city, bio, links, payments or uploads. Your name is added by PhotoZone after the answer.</small></div>';
+      const sw = (id, title, desc, on, cls) => '<label class="ai-sw ' + (cls || '') + '"><input type="checkbox" data-pref="' + id + '"' + (on ? ' checked' : '') + '><i></i><span><b>' + esc(title) + '</b><small>' + esc(desc) + '</small></span></label>';
+      const rad = (attr, opts, cur) => '<div class="ai-rad" ' + attr + '>' + opts.map(o => '<button type="button" data-v="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
+      async function paneMe(host) {
+        if (!isIn()) { host.innerHTML = '<div class="ai-priv"><b>Sign in to personalise answers.</b><br>Guests send only the page they are on. <a class="ai-link" href="/auth/login">Sign in</a></div>'; return; }
+        let d; try { d = prefsCache = await api('prefs_get'); } catch (e) { host.replaceChildren(errNode(e.message, () => paneMe(host))); return; }
+        const p = d.prefs, opt = d.defs.filter(x => !x.basic && x.allowed);
+        let h = sw('on', 'Personalised answers', 'Lets the AI see a few profile details so answers fit you, for example your camera.', p.on, 'big');
+        if (opt.length) h += '<div class="ai-fields' + (p.on ? '' : ' is-off') + '" data-fields><h4>Share these details</h4>' + opt.map(x => sw('f_' + x.k, x.label, x.desc, p.fields[x.k])).join('') + '</div>';
+        if (d.name_on) h += '<h4>How should I address you?</h4>' + rad('data-name', [['first', 'First name'], ['full', 'Full name'], ['none', 'No name']], p.name);
+        h += '<h4>Answer length</h4>' + rad('data-style', [['', 'Default'], ['short', 'Short'], ['balanced', 'Balanced'], ['detailed', 'Detailed']], p.style || '');
+        host.innerHTML = h + sentHtml(d);
+      }
+      const prefsFromUi = () => {
+        const g = (k) => { const e = setEl.querySelector('[data-pref="' + k + '"]'); return e ? e.checked : undefined; }, f = {};
+        ((prefsCache && prefsCache.defs) || []).forEach(x => { const v = g('f_' + x.k); if (v !== undefined) f[x.k] = v; });
+        const on = (s) => setEl.querySelector(s + ' .on');
+        return { on: !!g('on'), fields: f, name: on('[data-name]') ? on('[data-name]').dataset.v : prefsCache.prefs.name, style: on('[data-style]') ? on('[data-style]').dataset.v : prefsCache.prefs.style };
+      };
+      const savePrefs = async () => {
+        if (!prefsCache) return;
+        try { const d = await api('prefs_set', { prefs: prefsFromUi() }); prefsCache = d; const box = setEl.querySelector('.ai-sent'); if (box) box.outerHTML = sentHtml(d); }
+        catch (e) { setEl.prepend(errNode(e.message)); }
+      };
+      const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(savePrefs, 350); };
+      async function paneUse(host) {
+        if (!quota) await refreshQuota();
+        const qt = quota;
+        if (!qt) { host.replaceChildren(errNode('Could not load your usage.', () => paneUse(host))); return; }
+        if (!(qt.limit > 0)) { host.innerHTML = '<div class="ai-use"><b class="ai-big">No AI questions on this plan</b><small>Quick answers are still free.</small></div>' + ctaHtml(qt); return; }
+        const pct = Math.max(0, Math.min(100, qt.left / qt.limit * 100)), secs = Math.max(60, (qt.reset || 0) - (Date.now() - quotaAt) / 1000);
+        host.innerHTML = '<div class="ai-use"><b class="ai-big">' + qt.left + ' of ' + qt.limit + ' left today</b><div class="ai-meter" style="--p:' + pct + '%"><i></i></div><small>Resets in ' + fmtLeft(secs) + ' (00:00 UTC). Greetings and quick answers are free and not counted.</small></div>' + ctaHtml(qt) +
+          '<p class="ai-fine">Your plan: ' + esc(qt.plan === 'guest' ? 'Not signed in' : qt.plan.charAt(0).toUpperCase() + qt.plan.slice(1)) + '</p>';
+      }
+      async function paneChats(host) {
+        let d; try { d = await api('list'); } catch (e) { host.replaceChildren(errNode(e.message, () => paneChats(host))); return; }
+        let h = aiCfg.persist ? '<label class="ai-sw"><input type="checkbox" data-keep' + (uiGet('keep') ? ' checked' : '') + '><i></i><span><b>Keep this panel open</b><small>Stays open, with your chat, when you go to other pages.</small></span></label>' : '';
+        if (!d.member) { host.innerHTML = h + '<div class="ai-priv"><b>Sign in to keep your chats.</b><br>Guest chats stay only for this browser session. <a class="ai-link" href="/auth/login">Sign in</a></div>'; return; }
+        h += d.can_save ? '<label class="ai-sw"><input type="checkbox" data-save' + (saveOn() && (!d.gpc || consentOn()) ? ' checked' : '') + '><i></i><span><b>Save my chats</b><small>' + (d.gpc && !consentOn() ? 'Your browser sends a privacy signal, so chats are temporary unless you turn this on.' : 'Saved chats are private to your account and deleted after ' + d.keep + ' days.') + '</small></span></label>' : '<div class="ai-priv"><b>Saving chats is turned off.</b></div>';
         h += '<input class="ai-find" type="search" placeholder="Search your chats" aria-label="Search your chats" data-find>';
         const sod = (t) => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); }, today = sod(Date.now());
         const lab = (ts) => { const n = Math.round((today - sod(ts * 1000)) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? 'Previous 7 days' : 'Older'; };
@@ -1422,51 +1511,79 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         });
         if (d.recent.length) h += '<h4>Recent searches</h4>' + d.recent.map(r => '<div class="ai-row"><button type="button" class="ai-item" data-use="' + esc(r.query_text) + '"><b>' + esc(r.query_text) + '</b></button><button type="button" class="ai-del" data-delr="' + esc(r.id) + '" aria-label="Remove search">' + ic('x', 14) + '</button></div>').join('');
         if (d.threads.length || d.recent.length) h += '<button type="button" class="ai-clear" data-clear>Delete all history</button>';
-        lib.innerHTML = h;
+        host.innerHTML = h;
       }
-      lib.addEventListener('click', async (e) => {
+      const paintPane = () => {
+        const host = setEl.querySelector('[data-pane-body]'); if (!host) return;
+        host.innerHTML = '<p class="ai-load">Loading…</p>'; host.classList.remove('ai-pane'); void host.offsetWidth; host.classList.add('ai-pane');
+        return ({ me: paneMe, chats: paneChats, use: paneUse })[pane](host);
+      };
+      const switchPane = (p) => {
+        pane = p; const seg = setEl.querySelector('.ai-seg');
+        if (seg) { seg.style.setProperty('--i', SEG.findIndex(s => s[0] === p)); seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pane === p)); }
+        paintPane();
+      };
+      function openSettings(p) {
+        if (p) pane = p;
+        setView('set');
+        setEl.innerHTML = '<div class="ai-seg" style="--i:' + SEG.findIndex(s => s[0] === pane) + '"><i></i>' + SEG.map(s => '<button type="button" data-pane="' + s[0] + '" class="' + (s[0] === pane ? 'on' : '') + '">' + s[1] + '</button>').join('') + '</div><div data-pane-body></div>';
+        paintPane();
+      }
+      setEl.addEventListener('click', async (e) => {
         const b = e.target.closest('button'); if (!b || busy) return;
         try {
-          if (b.hasAttribute('data-back')) setView('chat');
-          else if (b.dataset.open) { const dd = await api('open', { thread: b.dataset.open }); reset(true); thread = b.dataset.open; dd.turns.forEach(showTurn); setView('chat'); body.scrollTop = body.scrollHeight; }
+          if (b.dataset.pane) switchPane(b.dataset.pane);
+          else if (b.closest('[data-name],[data-style]')) { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); queueSave(); }
+          else if (b.dataset.open) { const dd = await api('open', { thread: b.dataset.open }); reset(true); thread = b.dataset.open; turnsMem = dd.turns.map(t => ({ question: t.question, answer: t.answer, sources: t.sources })); turnsMem.forEach(showTurn); persist(); setView('chat'); body.scrollTop = body.scrollHeight; }
           else if (b.dataset.use) { setView('chat'); ta.value = b.dataset.use; onInput(); ta.focus(); }
-          else if (b.dataset.del) sure(b, async () => { await api('delete', { thread: b.dataset.del }); if (thread === b.dataset.del) reset(false); b.closest('.ai-row').remove(); });
-          else if (b.dataset.delr) { await api('delete', { id: +b.dataset.delr }); b.closest('.ai-row').remove(); }
-          else if (b.hasAttribute('data-clear')) sure(b, async () => { await api('clear'); reset(false); histView(); });
-          else if (b.hasAttribute('data-gpc')) { await api('enable_history'); histView(); }
-        } catch (err) { lib.prepend(errNode(err.message)); }
+          else if (b.dataset.del) sure(b, async () => { await api('delete', { thread: b.dataset.del }); if (thread === b.dataset.del) reset(false); const row = b.closest('.ai-row'); if (row) row.remove(); });
+          else if (b.dataset.delr) { await api('delete', { id: +b.dataset.delr }); const row = b.closest('.ai-row'); if (row) row.remove(); }
+          else if (b.hasAttribute('data-clear')) sure(b, async () => { await api('clear'); reset(false); paintPane(); });
+        } catch (err) { setEl.prepend(errNode(err.message)); }
       });
-      lib.addEventListener('change', (e) => { if (e.target.matches('[data-save]')) { try { if (e.target.checked) localStorage.removeItem('pzg_ai_nosave'); else localStorage.setItem('pzg_ai_nosave', '1'); } catch (err) { } } });
-      lib.addEventListener('input', (e) => { if (e.target.matches('[data-find]')) { const v = e.target.value.trim().toLowerCase(); lib.querySelectorAll('.ai-row[data-t]').forEach(r => { r.hidden = !!v && !r.dataset.t.includes(v); }); } });
+      setEl.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.matches('[data-pref]')) { if (t.dataset.pref === 'on') { const f = setEl.querySelector('[data-fields]'); if (f) f.classList.toggle('is-off', !t.checked); } queueSave(); }
+        else if (t.matches('[data-save]')) { if (t.checked) { lsSet('pzg_ai_nosave', null); lsSet('pzg_ai_consent', '1'); api('enable_history').catch(() => { }); } else { lsSet('pzg_ai_nosave', '1'); lsSet('pzg_ai_consent', null); } }
+        else if (t.matches('[data-keep]')) { uiSet('keep', t.checked); persist(); }
+      });
+      setEl.addEventListener('input', (e) => { if (e.target.matches('[data-find]')) { const v = e.target.value.trim().toLowerCase(); setEl.querySelectorAll('.ai-row[data-t]').forEach(r => { r.hidden = !!v && !r.dataset.t.includes(v); }); } });
 
       /* wiring */
       ta.addEventListener('input', onInput);
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(); } });
       form.addEventListener('submit', (e) => { e.preventDefault(); ask(); });
+      lockEl.addEventListener('click', (e) => { if (e.target.closest('[data-lockgo]') && limCard) limCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
       panel.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.hasAttribute('data-close')) close();
         else if (b.hasAttribute('data-new')) { reset(false); if (!locked) ta.focus(); }
-        else if (b.hasAttribute('data-hist')) { if (view === 'lib') setView('chat'); else histView(); }
+        else if (b.hasAttribute('data-gear')) { if (view === 'set') setView('chat'); else openSettings(); }
         else if (b.classList.contains('ai-chip')) ask(b.dataset.q);
       });
       panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
       const isOpen = () => !panel.hidden;
-      function open(qs) {
+      const applyBanner = () => { bannerEl.hidden = !aiCfg.banner; bannerEl.textContent = aiCfg.banner || ''; };
+      function open(qs, restore) {
         opener = document.activeElement; panel.hidden = false;
-        const root = document.documentElement; root.classList.add('pz-ai-open', 'pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450);
-        aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen;
-        if (!chat.children.length) chat.append(welcome());
-        setView('chat'); md(); refreshQuota();
+        const root = document.documentElement;
+        if (restore) panel.classList.add('no-anim'); else { panel.classList.remove('no-anim'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450); }
+        root.classList.add('pz-ai-open'); aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen; applyBanner();
+        if (!chat.children.length) {
+          const s = aiSaved();
+          if (restore && s.u === curUser() && s.turns && s.turns.length) { thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight; }
+          else chat.append(welcome());
+        }
+        setView('chat'); md(); refreshQuota(); persist();
         if (aiBlocked) lockBlocked();
-        setTimeout(() => { if (!locked) ta.focus(); }, 60);
+        if (!restore) setTimeout(() => { if (!locked) ta.focus(); }, 60);
         if (qs) ask(qs);
       }
       function close() {
         panel.hidden = true; const root = document.documentElement; root.classList.remove('pz-ai-open'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450);
-        aiLaunch.setAttribute('aria-expanded', 'false'); if (opener === aiLaunch) aiLaunch.focus();
+        aiLaunch.setAttribute('aria-expanded', 'false'); if (opener === aiLaunch) aiLaunch.focus(); persist();
       }
-      return { open, close, isOpen, sync() { if (!isOpen()) return; if (aiBlocked) lockBlocked(); else if (lockKind === 'blocked') unlock(); } };
+      return { open, close, isOpen, sync() { applyBanner(); if (!isOpen()) return; if (aiBlocked) lockBlocked(); else if (lockKind === 'blocked') unlock(); } };
     }
 
     function recordHelpSearch(q) {
