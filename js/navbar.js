@@ -1351,7 +1351,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       /* the open panel and the chat survive page changes (this tab only, cleared when you sign out) */
       const persist = () => {
         if (!aiCfg.persist || !uiGet('keep')) { try { sessionStorage.removeItem(AI_KEY); } catch (e) { } return; }
-        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, u: curUser(), thread, turns: turnsMem.slice(-20) })); } catch (e) { }
+        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, u: curUser(), thread, turns: turnsMem.filter(turn => !turn.localOnly).slice(-20) })); } catch (e) { }
       };
 
       /* markdown to elements (raw HTML stays text) */
@@ -1577,8 +1577,31 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
         ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 55000);
         try {
-          const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid() }, ctl.signal), md()]);
-          thread = d.thread || thread; th.stop(); th.node.remove();
+          const last = turnsMem[turnsMem.length - 1];
+          let contestCard = 0;
+          if (curPath() === '/contests') {
+            const anchor = /^#contest-(\d+)$/.exec(location.hash);
+            const cards = Array.from(document.querySelectorAll('article[id^="contest-"]')).filter(el => {
+              const box = el.getBoundingClientRect();
+              return box.height > 0 && box.bottom > 0 && box.top < innerHeight;
+            });
+            const selected = cards.length === 1 ? cards[0].id.match(/^contest-(\d+)$/) : null;
+            contestCard = Number((selected || anchor || [])[1]) || 0;
+          }
+          const bookmarkOwner = curUser();
+          const bookmarkKey = 'pz-ai-saved-contests:' + (bookmarkOwner || 'guest');
+          let saved = [];
+          try { const items = JSON.parse(localStorage.getItem(bookmarkKey) || '[]'); if (Array.isArray(items)) saved = items.filter(Number.isSafeInteger).slice(0, 30); } catch { }
+          const siteContext = { ...last?.siteContext };
+          if (/\b(saved|bookmarked) contests?\b/i.test(qs)) siteContext.saved = saved;
+          const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid(), contestCard, siteContext }, ctl.signal), md()]);
+          if (Number.isSafeInteger(d.turn.bookmarkId) && curUser() === bookmarkOwner) {
+            try {
+              localStorage.setItem(bookmarkKey, JSON.stringify([d.turn.bookmarkId, ...saved.filter(id => id !== d.turn.bookmarkId)].slice(0, 30)));
+              d.turn.answer += '\n\nSaved on this device.';
+            } catch { d.turn.answer += '\n\nYour browser could not save this contest.'; }
+          }
+          thread = d.turn.localOnly ? '' : (d.thread || thread); th.stop(); th.node.remove();
           if (submittedDraft && !ta.value && sentOwner === draftOwner) saveDraft();
           turnsMem.push(d.turn); persist();
           art.append(answerNode(d.turn));
