@@ -774,7 +774,6 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
     const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : '')) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : 'Free')) + '</' + tag + '>'; };
     const accountLinks = () => [
-      { l: 'Search & chats', h: '/ai-search/search-chats.php', ic: 'search', d: 'Your searches and conversations', k: 'history' },
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
       { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', d: 'Awards you have earned', k: 'claim certificate' },
