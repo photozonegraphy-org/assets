@@ -308,7 +308,7 @@ html.pz-lock{overflow:hidden}
 .ai-resizer{display:none}
 @media(min-width:1024px){html.pz-ai-open .pzai{width:var(--pzai-w)}.pzai .ai-resizer{display:block;position:absolute;inset:0 auto 0 0;width:8px;z-index:4;touch-action:none;cursor:ew-resize}.ai-resizer:hover,.ai-resizer:focus-visible{background:#825bff40}}
 .pzai .ai-turn,.pzai .ai-a,.pzai .ai-md{min-width:0;max-width:100%}.pzai .ai-md ul{list-style:disc outside}.pzai .ai-md ol{list-style:decimal outside}.pzai .ai-md li{display:list-item;margin:.28em 0}.pzai .ai-md :is(h2,h3,h4,h5){font-weight:700;line-height:1.3;margin:1em 0 .3em}.pzai .ai-md pre,.pzai .ai-table-scroll{overflow-x:auto;max-width:100%}
-.pzai [data-chat],.pzai [data-chat] *{-webkit-user-select:text!important;user-select:text!important}.pzai [data-chat] button{user-select:none!important}.pzai .ai-manual-copy{width:100%;min-height:8em}.pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
+.pzai,.pzai *{scrollbar-width:none!important}.pzai::-webkit-scrollbar,.pzai *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}.pzai [data-chat],.pzai [data-chat] *{-webkit-user-select:text!important;user-select:text!important}.pzai [data-chat] button{user-select:none!important}.pzai .ai-manual-copy{width:100%;min-height:8em}.pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
 .pzai button,.pzai textarea,.pzai input{font:inherit;color:inherit}.pzai a{text-decoration:none;color:inherit}
 @media(min-width:768px){.pzai:not([hidden]):not(.no-anim){animation:aiSlide .34s cubic-bezier(.22,1,.36,1)}}
 @keyframes aiSlide{from{transform:translateX(26px);opacity:0}to{transform:none;opacity:1}}
@@ -1475,7 +1475,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       };
 
       /* layout and input */
-      const layout = () => { const c = view === 'chat'; chat.hidden = !c; setEl.hidden = c; form.hidden = !c || locked; lockEl.hidden = !c || !locked; gear.setAttribute('aria-pressed', String(!c)); };
+      // Keep the compact reminder only while the full card is outside the chat viewport.
+      function syncLockReminder() {
+        if (!locked || !limCard || view !== 'chat' || panel.hidden) { lockEl.hidden = true; return; }
+        const bounds = body.getBoundingClientRect(), card = limCard.getBoundingClientRect();
+        lockEl.hidden = card.bottom > bounds.top && card.top < bounds.bottom;
+      }
+      const cardObserver = new IntersectionObserver(syncLockReminder, { root: body });
+      const layout = () => { const c = view === 'chat'; chat.hidden = !c; setEl.hidden = c; form.hidden = !c || locked; syncLockReminder(); gear.setAttribute('aria-pressed', String(!c)); };
       const setView = (v) => { view = v; layout(); };
       const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
       const onInput = () => { autosize(); sendBtn.disabled = busy || !ta.value.trim(); const n = ta.value.length; cnt.textContent = n > aiLen * .7 ? n + '/' + aiLen : ''; cnt.classList.toggle('is-hot', n >= aiLen * .95); barw.classList.toggle('is-typing', !!ta.value); };
@@ -1484,12 +1491,12 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       /* limits: a slim bar in the footer, and the full card below the last answer so nothing is hidden */
       const ctaHtml = (qt) => qt && qt.next ? '<a class="ai-cta" href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '<small>Ask up to ' + qt.next.limit + ' questions a day</small></a>' : '';
       const links = '<div class="ai-gh"><a href="/help/">Help Center</a><a href="/contact">Contact</a></div>';
-      const unlock = () => { locked = false; lockKind = ''; clearInterval(limT); lockEl.innerHTML = ''; if (limCard) { limCard.remove(); limCard = null; } layout(); };
+      const unlock = () => { cardObserver.disconnect(); locked = false; lockKind = ''; clearInterval(limT); lockEl.innerHTML = ''; if (limCard) { limCard.remove(); limCard = null; } layout(); };
       const lockWith = (kind, title, msg, extra) => {
         locked = true; lockKind = kind; clearInterval(limT);
         if (limCard) limCard.remove();
         limCard = mk('div', 'ai-limc', neon('ai-ring') + '<b>' + title + '</b><p>' + msg + '</p>' + (extra || '') + links);
-        chat.append(limCard);
+        chat.append(limCard); cardObserver.disconnect(); cardObserver.observe(limCard);
         lockEl.innerHTML = '<div class="ai-lockbar"><span class="ai-lk">' + ic('lock', 16) + '</span><div><b>' + title + '</b><small data-lsub></small></div><button type="button" data-lockgo>Details</button></div>';
         layout();
       };
