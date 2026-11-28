@@ -293,30 +293,122 @@ html.pz-lock{overflow:hidden}
 .pz-header{position:fixed;top:0;left:0;right:0;height:var(--pz-h);z-index:100;background:#fff;border-bottom:1px solid var(--pz-line)}
 .pz-header.pz-scrolled{box-shadow:0 6px 20px -14px rgba(16,19,17,.35)}
 .pz-header.pz-behind,.pz-bnav.pz-behind{z-index:0!important}
-#pzAiLaunch{display:inline-flex;align-items:center;gap:4px;border:1px solid #b3d4cb;border-radius:12px;padding:6px 9px;background:linear-gradient(145deg,#effaf5,#d6ebe7);color:#07574e;font:700 13px/1.35 system-ui;cursor:pointer;flex:none}#pzAiLaunch[hidden]{display:none}#pzAiLaunch:hover,#pzAiLaunch[aria-expanded=true]{background:#125d53;color:white}#pzAiLaunch:focus-visible{outline:3px solid #53a995;outline-offset:2px}
 
-#pzHelpChat{position:fixed;top:var(--pz-h);right:0;bottom:0;width:min(365px,100vw);z-index:90;box-sizing:border-box;background:#fff;color:#202722;border-left:1px solid var(--pz-line);display:flex;flex-direction:column;font:14px/1.5 inherit;font-family:inherit;font-size:14px;line-height:1.5}
-#pzHelpChat [hidden],#pzHelpChat[hidden]{display:none!important}
-@media(min-width:1024px){html.pz-chat-open body{padding-right:365px;overflow-x:clip}}
-@media(max-width:767px){#pzHelpChat{width:100%;z-index:96}}
-#pzHelpChat *{box-sizing:border-box}#pzHelpChat button,#pzHelpChat textarea{font:inherit;color:inherit}
-#pzHelpChat button{cursor:pointer;border:0;background:transparent;border-radius:6px;padding:6px 9px;text-align:left}
-#pzHelpChat button:hover{background:#eef3ef}#pzHelpChat button:disabled{opacity:.55;cursor:wait}
-#pzHelpChat :focus-visible{outline:2px solid #197349;outline-offset:1px}
-#pzHelpChat .chat-head,#pzHelpChat .chat-tabs,#pzHelpChat .chat-tools{display:flex;align-items:center;gap:6px}
-#pzHelpChat .chat-head{height:54px;flex:none;padding:0 14px;border-bottom:1px solid var(--pz-line)}
-#pzHelpChat .chat-head strong{flex:1;font-size:15px}#pzHelpChat .chat-tabs{padding:6px 12px;border-bottom:1px solid var(--pz-line)}
-#pzHelpChat .chat-tabs button[aria-pressed=true]{background:#ecf3ed;color:#175d37;font-weight:600}
-#pzHelpChat .chat-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px}
-#pzHelpChat article{margin:0 0 22px;overflow-wrap:anywhere}#pzHelpChat .question{margin:0 0 12px;border-radius:9px;background:#f1f4f1;padding:9px 12px;white-space:pre-wrap;font-weight:600}
-#pzHelpChat .answer p,#pzHelpChat .answer ol,#pzHelpChat .answer ul{margin:.65em 0}#pzHelpChat .answer pre{overflow:auto}
-#pzHelpChat details{margin-top:8px;color:#465747}#pzHelpChat summary{cursor:pointer}#pzHelpChat a{color:#216443}
-#pzHelpChat .chat-compose{padding:12px 14px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--pz-line)}
-#pzHelpChat textarea{width:100%;resize:vertical;max-height:23vh;padding:9px;border:1px solid #c6cec8;border-radius:7px;background:white}
-#pzHelpChat .chat-tools{justify-content:space-between;margin-top:5px}#pzHelpChat .chat-tools button{background:#196342;color:white;padding:6px 15px}
-#pzHelpChat .chat-row{display:flex;align-items:center;border-bottom:1px solid #edf0ed}#pzHelpChat .chat-row button:first-child{flex:1;overflow-wrap:anywhere}
-#pzHelpChat .chat-note{color:#55645a;font-size:13px;margin:8px 0}#pzHelpChat .chat-status{padding:0 14px;color:#505c53}
-@media(prefers-reduced-motion:no-preference){#pzHelpChat:not([hidden]){animation:pzChatEnter .22s ease-out}@keyframes pzChatEnter{from{transform:translateX(100%)}to{transform:translateX(0)}}}
+/* PhotoZone AI: launcher, sidebar, search pause */
+#pzAiLaunch{position:relative;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 13px 0 10px;border:0;border-radius:12px;background:#fff;color:var(--pz-ink);font:800 13.5px/1 var(--pz-font);cursor:pointer;flex:none;isolation:isolate;transition:transform .15s,box-shadow .2s,background .2s}
+#pzAiLaunch[hidden]{display:none}
+#pzAiLaunch::before,.ai-logo::before,.ai-hero::before,.ai-orb::before,.ai-ring::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--pzA),#7c5cff,#22b8f0,#19c37d,#ffc94d,#ff5fa8,#7c5cff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:pzSpin 6s linear infinite;pointer-events:none}
+#pzAiLaunch::before{z-index:-1}
+#pzAiLaunch .ai-lbl{background:linear-gradient(90deg,#6d4dff,#12a6d8 55%,#13a56a);-webkit-background-clip:text;background-clip:text;color:transparent}
+#pzAiLaunch:hover{transform:translateY(-1px);box-shadow:0 10px 24px -12px rgba(124,92,255,.65)}
+#pzAiLaunch[aria-expanded=true]{background:#f6f3ff}
+#pzAiLaunch:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
+#pzAiLaunch .ai-ic{transition:transform .4s}#pzAiLaunch:hover .ai-ic{transform:rotate(18deg) scale(1.08)}
+@media(max-width:479.98px){#pzAiLaunch .ai-lbl{display:none}#pzAiLaunch{padding:0 11px}}
+@media(min-width:1024px){html.pz-ai-open{--pzai-w:400px}html.pz-ai-open body{padding-right:400px;overflow-x:clip}html.pz-ai-anim body{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}}
+.pzai{position:fixed;top:var(--pz-h);right:0;bottom:0;width:400px;max-width:100vw;z-index:90;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--pz-line);box-shadow:-18px 0 44px -30px rgba(16,19,17,.35);font:14px/1.55 var(--pz-font);color:var(--pz-ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+.pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
+.pzai button,.pzai textarea,.pzai input{font:inherit;color:inherit}.pzai a{text-decoration:none;color:inherit}
+@media(min-width:768px){.pzai:not([hidden]){animation:aiSlide .32s cubic-bezier(.22,1,.36,1)}}
+@keyframes aiSlide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:767.98px){.pzai{top:0;width:100%;z-index:9004;border-left:0}html.pz-ai-open{overflow:hidden}.ai-top{padding-top:calc(12px + env(safe-area-inset-top))!important}}
+.ai-aura{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.ai-aura::before,.ai-aura::after{content:"";position:absolute;border-radius:50%}
+.ai-aura::before{width:320px;height:320px;top:-150px;right:-110px;background:radial-gradient(circle,rgba(124,92,255,.2),transparent 68%);animation:aiFloat 16s ease-in-out infinite}
+.ai-aura::after{width:300px;height:300px;bottom:50px;left:-130px;background:radial-gradient(circle,rgba(34,184,240,.15),rgba(25,195,125,.08) 50%,transparent 70%);animation:aiFloat 20s ease-in-out infinite reverse}
+@keyframes aiFloat{50%{transform:translate(-26px,22px) scale(1.1)}}
+.ai-top{position:relative;z-index:2;display:flex;align-items:center;gap:4px;padding:12px 10px 12px 16px;border-bottom:1px solid rgba(16,19,17,.06);background:rgba(255,255,255,.75);backdrop-filter:blur(10px)}
+.ai-logo{position:relative;width:36px;height:36px;flex:none;border-radius:11px;background:#fff;display:grid;place-items:center;box-shadow:0 6px 16px -8px rgba(124,92,255,.6)}
+.ai-ttl{flex:1;min-width:0;margin-left:6px}.ai-ttl b{display:block;font:800 15px/1.2 var(--pz-disp);letter-spacing:-.01em}.ai-ttl small{display:block;color:var(--pz-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-ib{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:#4b5159;cursor:pointer;transition:background .15s,color .15s}
+.ai-ib:hover,.ai-ib[aria-pressed=true]{background:#f1effe;color:#5b3df5}
+.ai-body{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 16px 8px;scrollbar-width:thin;scrollbar-color:#d9dce3 transparent}
+.ai-hello{text-align:center;padding:22px 4px 6px}
+.ai-hero{position:relative;width:76px;height:76px;margin:0 auto 14px;border-radius:24px;background:#fff;display:grid;place-items:center;box-shadow:0 18px 40px -18px rgba(124,92,255,.7)}
+.ai-hero::before{padding:2px;animation-duration:8s}
+.ai-hero .ai-ic{animation:aiBreathe 3.6s ease-in-out infinite}
+@keyframes aiBreathe{50%{transform:scale(1.12) rotate(8deg)}}
+.ai-hello h2{margin:0;font:800 22px/1.2 var(--pz-disp);letter-spacing:-.02em}
+.ai-hello p{margin:6px 0 18px;color:var(--pz-mute)}
+.ai-chips{display:grid;gap:8px;text-align:left}
+.ai-chip{display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;border:1px solid #e6e8ee;border-radius:13px;background:rgba(255,255,255,.88);cursor:pointer;text-align:left;font:600 13.5px/1.35 var(--pz-font);color:#2a2f36;transition:transform .15s,border-color .15s,box-shadow .2s}
+.ai-chip:hover{transform:translateY(-1px);border-color:#c9bffd;box-shadow:0 10px 22px -16px rgba(124,92,255,.8)}.ai-chip svg{color:#7c5cff;flex:none}
+.ai-hello .ai-hint{margin:16px 6px 0;font-size:12px;color:#8a909a}
+.ai-turn{margin:0 0 22px}
+.ai-q{margin:0 0 12px auto;max-width:88%;width:fit-content;padding:9px 13px;border-radius:16px 16px 4px 16px;background:linear-gradient(135deg,#efeaff,#e4f6fb 60%,#e3f7ee);border:1px solid #e1dcfb;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-ah{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:800 12px/1 var(--pz-font);color:#6b7280}
+.ai-md{overflow-wrap:anywhere;font-size:14.5px;line-height:1.62}
+.ai-md>*:first-child{margin-top:0}.ai-md p,.ai-md ul,.ai-md ol{margin:.6em 0}.ai-md ul,.ai-md ol{padding-left:1.25em}.ai-md li{margin:.25em 0}.ai-md li::marker{color:#7c5cff;font-weight:800}
+.ai-md h2,.ai-md h3,.ai-md h4,.ai-md h5{margin:1em 0 .3em;font:800 14.5px/1.3 var(--pz-disp)}
+.ai-md code{padding:1px 5px;border-radius:6px;background:#f2f3f7;font-size:.9em}.ai-md pre{overflow:auto;padding:10px 12px;border-radius:10px;background:#f6f7fa}.ai-md strong{font-weight:800}
+.ai-turn.is-new .ai-md>*{opacity:0;animation:aiIn .6s cubic-bezier(.22,1,.36,1) forwards;animation-delay:calc(var(--i,0)*90ms)}
+@keyframes aiIn{from{opacity:0;transform:translateY(8px);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
+.ai-src-l{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.ai-src{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px 5px 8px;border:1px solid #e6e8ee;border-radius:99px;background:#fff;font:700 12px/1.2 var(--pz-font);color:#3a4048;transition:border-color .15s,transform .15s}
+.ai-src:hover{border-color:#bdb0fb;transform:translateY(-1px)}.ai-src span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ai-src svg{flex:none;color:#7c5cff}
+.ai-act{display:flex;gap:4px;margin-top:8px}.ai-act button{border:0;background:none;color:#8a909a;font:700 12px var(--pz-font);padding:4px 8px;border-radius:8px;cursor:pointer}.ai-act button:hover{background:#f1effe;color:#5b3df5}
+.ai-think{display:flex;align-items:flex-start;gap:12px;padding:6px 0}
+.ai-orb{position:relative;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 6px rgba(124,92,255,.08)}
+.ai-orb::before{padding:2px;animation-duration:1.4s}.ai-orb .ai-ic{animation:aiBreathe 1.8s ease-in-out infinite}
+.ai-think-t{min-width:0;flex:1;padding-top:2px}
+.ai-shim{display:block;font:700 13.5px/1.3 var(--pz-font);background:linear-gradient(90deg,#8a909a 0%,#8a909a 38%,#7c5cff 50%,#12a6d8 58%,#8a909a 72%,#8a909a 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:aiShim 2.1s linear infinite}
+@keyframes aiShim{from{background-position:130% 0}to{background-position:-130% 0}}
+.ai-sk{display:grid;gap:7px;margin-top:10px}.ai-sk i{display:block;height:9px;border-radius:6px;background:linear-gradient(90deg,#eef0f5 25%,#e3dffd 45%,#e0f3fa 55%,#eef0f5 75%);background-size:300% 100%;animation:aiSk 1.6s ease-in-out infinite}
+.ai-sk i:nth-child(1){width:92%}.ai-sk i:nth-child(2){width:78%;animation-delay:.12s}.ai-sk i:nth-child(3){width:54%;animation-delay:.24s}
+@keyframes aiSk{from{background-position:100% 0}to{background-position:-100% 0}}
+.ai-err{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:11px 13px;border-radius:13px;background:#fff4f2;border:1px solid #f6cfc9;color:#8f2a1d;font-size:13.5px}
+.ai-err button{flex:none;border:0;border-radius:9px;padding:6px 11px;background:#fff;color:#8f2a1d;font:700 12.5px var(--pz-font);cursor:pointer;box-shadow:0 0 0 1px #f0c3bc}
+.ai-foot{position:relative;z-index:2;padding:8px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0),#fff 22%)}
+.ai-meta{display:flex;align-items:center;justify-content:space-between;min-height:22px;margin:0 4px 6px}
+.ai-quota{display:inline-flex;align-items:center;gap:7px;font:700 11.5px/1 var(--pz-font);color:#5f6670}
+.ai-quota i{width:34px;height:5px;border-radius:5px;background:#e8e9ef;position:relative;overflow:hidden}.ai-quota i::after{content:"";position:absolute;inset:0;width:var(--p);background:linear-gradient(90deg,#7c5cff,#22b8f0,#19c37d);border-radius:5px}
+.ai-quota.is-low{color:#a15c00}.ai-quota.is-low i::after{background:#f59e0b}.ai-quota.is-out{color:#b42318}.ai-quota.is-out i::after{background:#ef4444}
+.ai-cnt{font:600 11px var(--pz-font);color:#a0a5ae}.ai-cnt.is-hot{color:#b42318}
+.ai-bar{position:relative;border-radius:19px;isolation:isolate}
+.ai-bar::before,.ai-bar::after{content:"";position:absolute;background:conic-gradient(from var(--pzA),#7c5cff,#22b8f0,#19c37d,#ffc94d,#ff5fa8,#7c5cff);animation:pzSpin 5s linear infinite;z-index:-1}
+.ai-bar::after{inset:-1.5px;border-radius:20px}
+.ai-bar::before{inset:-3px;border-radius:22px;filter:blur(13px);opacity:.3;transition:opacity .3s}
+.ai-bar:focus-within::before,.ai-bar.is-typing::before{opacity:.72}
+.ai-bar.is-busy::before{opacity:.95}.ai-bar.is-busy::before,.ai-bar.is-busy::after{animation-duration:1.5s}
+.ai-in{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 14px;background:#fff;border-radius:18px}
+.ai-in textarea{flex:1;min-width:0;max-height:140px;padding:6px 0;border:0;outline:0;resize:none;background:transparent;font:500 14.5px/1.5 var(--pz-font);overflow-y:auto}
+.ai-in textarea::placeholder{color:#9aa0aa}
+.ai-send{flex:none;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:12px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#7c5cff,#22b8f0 58%,#19c37d);box-shadow:0 8px 18px -10px rgba(124,92,255,.9);transition:transform .15s,opacity .2s}
+.ai-send:hover:not(:disabled){transform:translateY(-1px) scale(1.04)}.ai-send:disabled{opacity:.35;box-shadow:none;cursor:default}
+.ai-note{margin:9px 4px 0;text-align:center;font-size:11.5px;line-height:1.45;color:#8a909a}.ai-note a{color:#5b3df5;font-weight:700}.ai-note a:hover{text-decoration:underline}
+.ai-limc{position:relative;padding:18px 16px 16px;border-radius:20px;text-align:center;background:linear-gradient(160deg,#faf8ff,#f2fbf8);border:1px solid #e4defb;overflow:hidden}
+.ai-ring{position:relative;width:54px;height:54px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 10px 24px -14px rgba(124,92,255,.8)}.ai-ring::before{padding:2px;animation-duration:10s}
+.ai-limc b{display:block;font:800 16px/1.25 var(--pz-disp)}.ai-limc p{margin:6px 0 0;color:#5f6670;font-size:13.5px}
+.ai-lt{display:inline-flex;margin-top:10px;padding:5px 11px;border-radius:99px;background:#fff;border:1px solid #e4defb;font:800 12px var(--pz-font);color:#5b3df5}
+.ai-cta{display:block;margin-top:14px;padding:12px 14px;border-radius:13px;color:#fff!important;font:800 14px/1.2 var(--pz-font);background:linear-gradient(135deg,#7c5cff,#22b8f0 60%,#19c37d);box-shadow:0 12px 24px -14px rgba(124,92,255,.9)}.ai-cta small{display:block;margin-top:3px;font-weight:600;opacity:.92}
+.ai-gh{display:flex;gap:8px;margin-top:8px}.ai-gh a{flex:1;padding:9px 8px;border-radius:11px;border:1px solid #e1e3ea;background:#fff;font:700 12.5px var(--pz-font);color:#3a4048;text-align:center}.ai-gh a:hover{border-color:#bdb0fb}
+.ai-back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px 4px 0;font:700 13px var(--pz-font);color:#5b3df5;cursor:pointer}
+.ai-h3{margin:8px 0 10px;font:800 19px/1.2 var(--pz-disp);letter-spacing:-.01em}
+.ai-lib h4{margin:16px 2px 6px;font:800 11px var(--pz-font);letter-spacing:.08em;text-transform:uppercase;color:#8a909a}
+.ai-find{width:100%;height:40px;margin-top:10px;padding:0 12px;border:1px solid #e3e5ec;border-radius:12px;background:#f7f8fa;outline:0;font-size:14px}.ai-find:focus{background:#fff;border-color:#a99bff;box-shadow:0 0 0 3px rgba(124,92,255,.14)}
+.ai-priv{padding:11px 12px;border-radius:13px;background:#f7f5ff;border:1px solid #e8e3ff;font-size:12.5px;color:#4b4f58}.ai-priv small{display:block;margin-top:6px;color:#7b8089}
+.ai-link{border:0;background:none;padding:0;color:#5b3df5;font:700 12.5px var(--pz-font);cursor:pointer;text-decoration:underline}
+.ai-sw{position:relative;display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer}.ai-sw input{position:absolute;opacity:0}
+.ai-sw i{width:36px;height:21px;border-radius:99px;background:#d4d7df;position:relative;flex:none;transition:background .2s}.ai-sw i::after{content:"";position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}
+.ai-sw input:checked+i{background:linear-gradient(90deg,#7c5cff,#19c37d)}.ai-sw input:checked+i::after{transform:translateX(15px)}.ai-sw input:focus-visible+i{outline:2px solid #7c5cff;outline-offset:2px}
+.ai-row{display:flex;align-items:center;gap:4px;margin:2px 0}.ai-item{flex:1;min-width:0;text-align:left;padding:9px 10px;border:0;border-radius:11px;background:none;cursor:pointer}.ai-item:hover{background:#f4f2ff}
+.ai-item b{display:block;font:700 13.5px/1.3 var(--pz-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ai-item small{color:#8a909a;font-size:11.5px}
+.ai-del{flex:none;min-width:30px;height:30px;padding:0 8px;border:0;border-radius:9px;background:none;color:#9aa0aa;font:700 12px var(--pz-font);cursor:pointer}.ai-del:hover{background:#fff0ee;color:#b42318}.ai-del.is-sure{background:#fde8e5;color:#b42318}
+.ai-clear{margin:16px 0 4px;width:100%;padding:10px;border:1px solid #f0d2cd;border-radius:12px;background:#fff7f6;color:#b42318;font:700 13px var(--pz-font);cursor:pointer}
+.ai-empty,.ai-load{margin:14px 2px;color:#8a909a;font-size:13px}
+.pz-blk{padding:22px 16px;text-align:center}
+.pz-blk-ic{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#fbe9e8;color:#a8201a;margin-bottom:8px}
+.pz-blk b{display:block;font-size:14.5px}.pz-blk p{margin:5px auto 0;max-width:34ch;font-size:13px;color:var(--pz-mute)}
+.pz-blk-ai{display:inline-flex;align-items:center;gap:7px;margin-top:12px;height:38px;padding:0 15px;border:0;border-radius:11px;cursor:pointer;color:#fff;font:800 13px var(--pz-font);background:linear-gradient(135deg,#7c5cff,#22b8f0 60%,#19c37d)}.pz-blk-ai .ai-ic path{fill:#fff}
+.pz-search.pz-blocked input,.pz-sov-in.pz-blocked input{cursor:not-allowed;background:#fbe9e8!important;border-color:#e6b4b0!important;box-shadow:none!important;animation:none!important}
+.pz-search.pz-blocked input::placeholder,.pz-sov-in.pz-blocked input::placeholder{color:transparent}
+.pz-search.pz-blocked::after,.pz-sov-in.pz-blocked::after{content:attr(data-pzb);position:absolute;left:40px;right:12px;top:50%;transform:translateY(-50%);z-index:3;font:700 12.5px/1.2 var(--pz-font);color:#a8201a;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-search.pz-blocked::before,.pz-sov-in.pz-blocked::before{opacity:0!important}
+.pz-ri.pz-aiRow{--tc:#5b3df5;--tb:#f4f1ff}.pz-ri.pz-aiRow .pz-ri-t b{background:linear-gradient(90deg,#6d4dff,#12a6d8 60%,#13a56a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pz-ai-ic{background:#f4f1ff!important}
+@media(prefers-reduced-motion:reduce){#pzAiLaunch::before,.pzai *,.pzai *::before,.pzai *::after,.pzai::before{animation:none!important;transition:none!important}.ai-turn.is-new .ai-md>*{opacity:1}}
+
+
 .pz-bar{height:100%;width:100%;padding:0 clamp(12px,2vw,32px);display:flex;align-items:center;gap:8px}
 .pz-l{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
 @media(min-width:1600px){.pz-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,460px) minmax(0,1fr);column-gap:20px}.pz-search{max-width:none;width:100%;margin:0}.pz-actions{justify-self:end;margin-left:0}}
@@ -484,7 +576,7 @@ html.pz-cloud .pzc-toasts,html.pz-cloud .pzc-tray{bottom:calc(var(--pz-bn) + env
 
 /* ═════ sidebar ═════ */
 .pzsb-tab{display:flex;align-items:center;gap:7px}
-html{--pzsb-w:0px;--pzsb-vw:calc(100vw - var(--pzsb-w))}
+html{--pzsb-w:0px;--pzai-w:0px;--pzsb-vw:calc(100vw - var(--pzsb-w) - var(--pzai-w))}
 html.pzsb-open{--pzsb-w:268px}
 html.pzsb-rail{--pzsb-w:64px}
 html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:clip}.pzsb{position:fixed;left:0;top:var(--pz-h);bottom:0;width:268px;z-index:90;display:flex;background:#ffffff;border-right:1px solid var(--pz-line);font-size:14px;transform:translateX(-100%);transition:transform .26s cubic-bezier(.22,1,.36,1),width .22s ease}
@@ -763,7 +855,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.filter(g => g.side === 'l').map(ddHtml).join('') + '</nav></div>' +
       '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="listbox"></div></div>' +
       '<div class="pz-actions"><nav class="pz-nav pz-d-only" aria-label="More">' + NAV.filter(g => g.side === 'r').map(ddHtml).join('') + '</nav><span class="pz-sep pz-d-only"></span>' +
-      '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><button type="button" id="pzAiLaunch" hidden aria-expanded="false" aria-label="Open PhotoZone AI chat" title="Ask PhotoZone AI"><span aria-hidden="true">✦</span> AI</button><div class="pz-auth" id="pzAuth"></div>' +
+      '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><button type="button" id="pzAiLaunch" hidden aria-expanded="false" aria-label="Open PhotoZone AI" title="Ask PhotoZone AI"></button><div class="pz-auth" id="pzAuth"></div>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzMenuBtn" aria-label="Open menu" aria-expanded="false">' + ic('menu', 23) + '</button></div></div>';
     document.body.prepend(header);
     const spacer = document.createElement('div'); spacer.style.cssText = 'height:var(--pz-h);display:block'; document.body.insertBefore(spacer, header.nextSibling);
@@ -794,7 +886,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span><button type="button" data-pz-nread>Mark all read</button></div><div class="pz-nl">' + ntHtml() + '</div><a class="pz-nf" href="/notifications">View all notifications</a></div></div>' +
         actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
-      '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 46) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span>' + tierPill('i', 'pz-pill') + '</div>' +
+        '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 46) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span>' + tierPill('i', 'pz-pill') + '</div>' +
         accountLinks().map(itemHtml).join('') +
         (rv.length ? '<div class="pz-sl">Recently visited</div>' + rv.map(r => '<a class="pz-r2" href="' + esc(r.p) + '">' + ic('clock', 15) + '<span>' + esc(r.t) + '</span><em>' + esc(rel(r.ts)) + '</em></a>').join('') : '') +
         '<div class="pz-sl"></div><button type="button" class="pz-it" data-pz-logout><span class="pz-it-ic">' + ic('logout', 18) + '</span><span><b>Sign out</b></span></button></div></div>';
@@ -996,28 +1088,31 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     { const c = store.get(K.idx, null); if (c && Array.isArray(c.items)) setItems(c.items); }
     const needHelp = () => { if (IDX.items.length || hp) return; hp = true; loadIndex(); };
     let sxP = null;   // smart search layer: rules, dictionary, typo repair, recording (loaded the first time the search box is used)
-    let helpEnabled = false, helpChecked = 0, helpPending;
-    const aiLaunch=header.querySelector('#pzAiLaunch');
-    aiLaunch.onclick=()=>{
-      const panel=document.getElementById('pzHelpChat');
-      if(panel && !panel.hidden){panel.querySelector('[data-close]').click();return;}
-      closeAll();openHelpChat('');
-    };
+    let helpEnabled = false, aiBlocked = false, helpChecked = 0, helpPending;
+    const aiLaunch = header.querySelector('#pzAiLaunch');
+    aiLaunch.innerHTML = aiIcon(18) + '<span class="ai-lbl">AI</span>';
+    document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="pzAiG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".38" stop-color="#22b8f0"/><stop offset=".7" stop-color="#19c37d"/><stop offset="1" stop-color="#ff5fa8"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="10s" repeatCount="indefinite"/></linearGradient></defs></svg>');
+    aiLaunch.onclick = () => { if (aiUI && aiUI.isOpen()) { aiUI.close(); return; } closeAll(); openHelpChat(''); };
     refreshHelpSwitch();
     function refreshHelpSwitch() {
       if (helpPending || Date.now() - helpChecked < 15000) return;
-      helpPending = fetch('/ai-search/help-ai?action=status', {cache:'no-store', credentials:'same-origin'})
+      helpPending = fetch('/ai-search/help-ai?action=status', { cache: 'no-store', credentials: 'same-origin' })
         .then(r => { if (!r.ok) throw Error('Help status unavailable'); return r.json(); })
         .then(d => {
-          helpEnabled = d.release === 'navbar-ai-4' && d.enabled === true;
-          aiLaunch.hidden=!helpEnabled;
+          helpEnabled = d.release === 'navbar-ai-5' && d.enabled === true;
+          aiBlocked = helpEnabled && d.blocked === true;
+          if (d.len) aiLen = d.len;
+          aiLaunch.hidden = !helpEnabled;
+          const ph = helpEnabled && !aiBlocked ? 'Search or ask AI about pages, help, settings and people' : 'Search pages, certificates, help, settings and people';
+          [header.querySelector('#pzSi'), sov.querySelector('#pzSovI')].forEach(i => { if (i && !i.value) i.placeholder = ph; });
           helpChecked = Date.now();
+          if (aiUI) aiUI.sync();
           window.PZGNavbar?.sx.repaint();
-        }).catch(() => { helpEnabled=false; aiLaunch.hidden=true; helpChecked=Date.now(); })
-        .finally(() => { helpPending=null; });
+        }).catch(() => { helpEnabled = false; aiLaunch.hidden = true; helpChecked = Date.now(); })
+        .finally(() => { helpPending = null; });
     }
-    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=ai4', () => !!window.PZGSX?.settle)
-      .catch(() => { sxP=null; }));
+    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=ai5', () => !!window.PZGSX?.settle)
+      .catch(() => { sxP = null; }));
 
     /* ---------- trees with connector lines (sidebar, flyout, phone menu). Help Center children come from the help pages ---------- */
     const helpTree = () => {
@@ -1113,113 +1208,285 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const recents = () => store.get(K.recent, []).filter(x => typeof x === 'string').slice(0, 5);
     const saveRecent = (q) => { if (q.length >= 2) store.set(K.recent, [q].concat(recents().filter(x => x !== q)).slice(0, 5)); };
 
-    let chatUI;
-    function openHelpChat(q){
-      if(!chatUI)chatUI=buildChat();
-      chatUI.open(q);
-    }
-    function buildChat(){
-      const panel=document.createElement('aside');
-      panel.id='pzHelpChat';panel.hidden=true;panel.setAttribute('aria-label','PhotoZone AI');
-      panel.innerHTML=`<div class="chat-head"><strong>PhotoZone AI</strong><button data-new>New chat</button><button data-close aria-label="Close chat">✕</button></div>
-      <div class="chat-tabs"><button data-chat>Chat</button><button data-history>History</button></div>
-      <div class="chat-body"><section id="turns"></section><section data-library hidden></section></div>
-      <div class="chat-status" role="status"></div><form class="chat-compose"><textarea maxlength="1000" rows="2" required aria-label="Your question" placeholder="Ask PhotoZone Help…"></textarea><div class="chat-tools"><a href="/contact">Contact support</a><button>Send</button></div></form>`;
-      document.body.append(panel);
-      const find=q=>panel.querySelector(q), el=id=>find('#'+id), turns=el('turns'),library=find('[data-library]'),form=find('form'),input=find('textarea'),status=find('[role=status]');
-      let thread='',busy=false,opener;
-      const request=async(action,extra={})=>{
-        const r=await fetch('/ai-search/help-ai',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-PZG-Help':'1'},body:JSON.stringify({action,...extra})});
-        const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed.');return d;
-      };
-function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
-function safeLink(value){
- try{const u=new URL(value,location.href);return value && u.origin===location.origin && u.protocol==='https:' ? u.href : null;}catch{return null;}
-}
-// Build visible elements from Markdown tokens. Raw HTML stays text.
-function renderTokens(parent,tokens){
- const tags={paragraph:'p',strong:'strong',em:'em',del:'del',blockquote:'blockquote',codespan:'code',list_item:'li'};
- for(const t of tokens){
-  if(t.type==='space'||t.type==='def')continue;
-  if(t.type==='br'||t.type==='hr'){parent.append(document.createElement(t.type));continue;}
-  if(t.type==='code'){const pre=node('pre','');pre.append(node('code',t.text));parent.append(pre);continue;}
-  if(t.type==='link'){
-   const href=safeLink(t.href),wrapper=href?node('a',''):node('span','');
-   if(href){wrapper.href=href;wrapper.target='_top';}
-   renderTokens(wrapper,t.tokens);parent.append(wrapper);continue;
-  }
-  const tag=t.type==='list'?(t.ordered?'ol':'ul'):t.type==='heading'?'h'+Math.min(4,t.depth+1):tags[t.type];
-  const dest=tag?node(tag,''):parent;
-  if(tag==='ol' && Number.isInteger(t.start))dest.start=t.start;
-  if(t.items||t.tokens)renderTokens(dest,t.items||t.tokens);
-  else dest.append(document.createTextNode(t.text??t.raw??''));
-  if(tag)parent.append(dest);
- }
-}
-function show(turn){
- const article=node('article',''),question=node('p',turn.question),answer=node('div','');
- question.className='question';answer.className='answer';
- if(window.marked)renderTokens(answer,marked.lexer(turn.answer));else answer.textContent=turn.answer;
- article.append(question,answer);
- const links=new Map();
- for(const source of turn.sources||[]){const url=safeLink(source.url);if(url)links.set(url,source.title||url);}
- if(links.size){const details=node('details',''),list=node('ul','');details.append(node('summary','Sources ('+links.size+')'),list);
- for(const [url,title] of links){const li=node('li',''),a=node('a',title);a.href=url;a.target='_top';li.append(a);list.append(li);}article.append(details);}
- el('turns').append(article);
-}
+    /* ═════════ Search pause: one state for the whole navbar (navbar-search.js only reports it) ═════════ */
+    let stP = null, stDone = false, sbT = 0;
+    const SB = { until: 0, man: 0 };
+    { const b = store.get('pzg_sx_block', null); if (b) { const u = typeof b === 'number' ? b : b.u; if (u > Date.now()) { SB.until = +u; SB.man = (b && b.m) ? 1 : 0; } } }
+    const sbLeft = () => Math.max(0, SB.until - Date.now());
+    const sbOn = () => sbLeft() > 0;
+    const sbText = () => SB.man ? 'Search is not available right now.' : 'Search paused for ' + Math.max(1, Math.ceil(sbLeft() / 60000)) + ' min.';
+    const sbUi = () => {
+      clearTimeout(sbT);
+      const on = sbOn(), dEl = header.querySelector('#pzSi'), mEl = sov.querySelector('#pzSovI');
+      [[dEl, dS, () => document.activeElement === dEl], [mEl, mS, () => sov.classList.contains('is-on')]].forEach(([i, s, act]) => {
+        if (!i) return;
+        const w = i.parentNode;
+        i.readOnly = on; w.classList.toggle('pz-blocked', on);
+        if (on) { w.setAttribute('data-pzb', sbText()); i.value = ''; w.classList.remove('is-typing'); if (s && act()) s.showBlocked(); }
+        else { w.removeAttribute('data-pzb'); if (s && !i.value && act()) s.run(); }
+      });
+      if (on) sbT = setTimeout(sbUi, Math.min(sbLeft(), 20000) + 30);
+    };
+    const sbSet = (until, man) => { SB.until = +until || 0; SB.man = man ? 1 : 0; store.set('pzg_sx_block', { u: SB.until, m: SB.man }); sbUi(); };
+    const sbClear = () => { SB.until = 0; SB.man = 0; store.del('pzg_sx_block'); sbUi(); };
+    const stat = () => stP || (stP = fetch('/auth/nav-search.php?a=st', { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { stDone = true; if (j) { if (j.b > 0) sbSet(Date.now() + j.b * 1000, j.man); else if (sbOn()) sbClear(); } return j; })
+      .catch(() => { stDone = true; return null; }));
 
-      function tab(history){
-        library.hidden=!history;turns.hidden=history;form.hidden=history;
-        find('[data-chat]').setAttribute('aria-pressed',String(!history));find('[data-history]').setAttribute('aria-pressed',String(history));
-      }
-      async function run(fn){
-        if(busy)return;busy=true;
-        try{status.textContent='';await fn();}catch(e){status.textContent=e.message;}finally{busy=false;}
-      }
-      function control(label,fn){const b=node('button',label);b.type='button';b.onclick=()=>run(fn);return b;}
-      function reset(){thread='';turns.replaceChildren();input.value='';tab(false);input.focus();}
-      async function historyView(){
-        tab(true);library.replaceChildren();const d=await request('list');
-        if(!d.member){library.append(node('p','Sign in to save and reopen conversations.'));return;}
-        if(!d.saving){library.append(node('p','Your privacy setting keeps new chats temporary.'),control('Save new chats for this session',async()=>{await request('enable_history');reset();await historyView();}));}
-        for(const [label,items,isChat] of [['Chats',d.threads,true],['Recent searches',d.recent,false]]){
-          library.append(node('strong',label));
-          if(!items.length)library.append(node('p',isChat?'No saved chats yet.':'No saved searches.'));
-          for(const item of items){
-            const row=node('div','');row.className='chat-row';
-            row.append(control(isChat?item.title:item.query_text,async()=>{
-              if(isChat){const data=await request('open',{thread:item.id});reset();thread=item.id;data.turns.forEach(show);}
-              else{reset();input.value=item.query_text;}
-            }),control('Delete',async()=>{if(!confirm('Delete this item?'))return;await request('delete',isChat?{thread:item.id}:{id:item.id});if(isChat&&thread===item.id)reset();await historyView();}));library.append(row);
-          }
-        }
-        if(d.threads.length||d.recent.length)library.append(control('Clear history',async()=>{if(confirm('Delete all saved chats and searches?')){await request('clear');reset();await historyView();}}));
-      }
-      async function ask(){
-        const q=input.value.trim();if(!q)return;
-        status.textContent='Searching…';form.querySelector('button').disabled=true;
-        try{const d=await request('ask',{q,thread,request:crypto.randomUUID()});thread=d.thread;show(d.turn);input.value='';status.textContent='';turns.lastElementChild?.scrollIntoView({block:'nearest'});}
-        finally{form.querySelector('button').disabled=false;}
-      }
-      function close(){panel.hidden=true;document.documentElement.classList.remove('pz-chat-open');aiLaunch.setAttribute('aria-expanded','false');if(opener?.isConnected)opener.focus();}
-      find('[data-close]').onclick=close;panel.onkeydown=e=>{if(e.key==='Escape')close();};
-      find('[data-new]').onclick=()=>run(reset);find('[data-chat]').onclick=()=>run(()=>tab(false));find('[data-history]').onclick=()=>run(historyView);
-      form.onsubmit=e=>{e.preventDefault();run(ask);};tab(false);
-      return {open(q){
-        opener=document.activeElement;panel.hidden=false;document.documentElement.classList.add('pz-chat-open');aiLaunch.setAttribute('aria-expanded','true');
-        run(async()=>{tab(false);input.focus();try{await loadScript('/ai-search/chat-markdown.js',()=>!!window.marked);}catch{}if(q){input.value=q;await ask();}});
-      }};
+    /* ═════════ PhotoZone AI: a sidebar that pushes the page (full screen on phones) ═════════ */
+    const AI_EP = '/ai-search/help-ai';
+    let aiUI = null, aiLen = 600;
+    function aiIcon(s) {
+      return '<svg class="ai-ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#pzAiG)" d="M10.5 2.5Q11.4 9.1 18 10Q11.4 10.9 10.5 17.5Q9.6 10.9 3 10Q9.6 9.1 10.5 2.5Z"/><path fill="url(#pzAiG)" d="M18.5 14Q18.8 17.2 22 17.5Q18.8 17.8 18.5 21Q18.2 17.8 15 17.5Q18.2 17.2 18.5 14Z"/></svg>';
     }
+    function openHelpChat(q) { if (!aiUI) aiUI = buildAI(); aiUI.open(q); }
+    function buildAI() {
+      const mk = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+      const tx = (tag, cls, s) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = s; return n; };
+      const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+      const panel = mk('aside', 'pzai'); panel.id = 'pzAi'; panel.hidden = true; panel.setAttribute('aria-label', 'PhotoZone AI');
+      panel.innerHTML =
+        '<div class="ai-aura" aria-hidden="true"></div>' +
+        '<header class="ai-top"><span class="ai-logo">' + aiIcon(20) + '</span><div class="ai-ttl"><b>PhotoZone AI</b><small>Help Center, policies and photography</small></div>' +
+        '<button type="button" class="ai-ib" data-hist aria-pressed="false" aria-label="Chat history" title="History">' + ic('clock', 18) + '</button>' +
+        '<button type="button" class="ai-ib" data-new aria-label="New chat" title="New chat">' + ic('plus', 19) + '</button>' +
+        '<button type="button" class="ai-ib" data-close aria-label="Close" title="Close (Esc)">' + ic('x', 19) + '</button></header>' +
+        '<div class="ai-body"><section data-chat aria-live="polite"></section><section class="ai-lib" data-lib hidden></section></div>' +
+        '<footer class="ai-foot"><div data-lim hidden></div>' +
+        '<form data-form><div class="ai-meta"><span class="ai-quota" data-quota hidden></span><span class="ai-cnt" data-cnt></span></div>' +
+        '<div class="ai-bar" data-bar><div class="ai-in"><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything about PhotoZone…"></textarea><button type="submit" class="ai-send" aria-label="Send" disabled>' + ic('arrowr', 18).replace('<svg ', '<svg style="transform:rotate(-90deg)" ') + '</button></div></div></form>' +
+        '<p class="ai-note">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact">Contact support</a></p></footer>';
+      document.body.append(panel);
+      const $q = (s) => panel.querySelector(s);
+      const chat = $q('[data-chat]'), lib = $q('[data-lib]'), form = $q('[data-form]'), bar = $q('[data-bar]'), ta = $q('textarea'), sendBtn = $q('.ai-send'),
+        quotaEl = $q('[data-quota]'), cnt = $q('[data-cnt]'), lim = $q('[data-lim]'), body = $q('.ai-body'), histBtn = $q('[data-hist]');
+      let thread = '', busy = false, locked = false, lockKind = '', opener = null, limT = 0, ctl = null, view = 'chat';
+      const saveOn = () => { try { return localStorage.getItem('pzg_ai_nosave') !== '1'; } catch (e) { return true; } };
+      const fmtLeft = (s) => { const t = Math.max(1, Math.ceil(s / 60)), h = Math.floor(t / 60), m = t % 60; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + ' min'; };
+      const sure = (btn, fn) => {
+        if (btn.dataset.sure) { Promise.resolve(fn()).catch(err => lib.prepend(errNode(err.message))); return; }
+        btn.dataset.sure = '1'; const old = btn.innerHTML; btn.classList.add('is-sure'); btn.textContent = 'Delete?';
+        setTimeout(() => { delete btn.dataset.sure; btn.classList.remove('is-sure'); btn.innerHTML = old; }, 2600);
+      };
+      const api = async (action, extra, signal) => {
+        let r;
+        try { r = await fetch(AI_EP, { method: 'POST', credentials: 'same-origin', signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1' }, body: JSON.stringify(Object.assign({ action }, extra || {})) }); }
+        catch (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('Could not reach PhotoZone. Check your connection and try again.'), { data: {} }); }
+        let d = null; try { d = await r.json(); } catch (e) { }
+        if (!r.ok || !d) throw Object.assign(new Error((d && d.error) || 'Something went wrong. Please try again.'), { data: d || {} });
+        return d;
+      };
+      const md = () => window.marked ? Promise.resolve() : loadScript('/ai-search/chat-markdown.js', () => !!window.marked).catch(() => { });
+
+      /* markdown -> elements (raw HTML stays text) */
+      const safeLink = (v) => { try { const u = new URL(v, location.href); return v && u.origin === location.origin && u.protocol === 'https:' ? u.href : null; } catch (e) { return null; } };
+      function renderTokens(parent, tokens) {
+        const tags = { paragraph: 'p', strong: 'strong', em: 'em', del: 'del', blockquote: 'blockquote', codespan: 'code', list_item: 'li' };
+        for (const t of tokens) {
+          if (t.type === 'space' || t.type === 'def') continue;
+          if (t.type === 'br' || t.type === 'hr') { parent.append(document.createElement(t.type)); continue; }
+          if (t.type === 'code') { const pre = document.createElement('pre'); pre.append(tx('code', '', t.text)); parent.append(pre); continue; }
+          if (t.type === 'link') { const href = safeLink(t.href), w = href ? document.createElement('a') : document.createElement('span'); if (href) w.href = href; renderTokens(w, t.tokens); parent.append(w); continue; }
+          const tag = t.type === 'list' ? (t.ordered ? 'ol' : 'ul') : t.type === 'heading' ? 'h' + Math.min(5, t.depth + 1) : tags[t.type];
+          const dest = tag ? document.createElement(tag) : parent;
+          if (tag === 'ol' && Number.isInteger(t.start)) dest.start = t.start;
+          if (t.items || t.tokens) renderTokens(dest, t.items || t.tokens); else dest.append(document.createTextNode(t.text ?? t.raw ?? ''));
+          if (tag) parent.append(dest);
+        }
+      }
+      const srcIcon = (u) => /\/legal\//.test(u) ? 'shield' : /\/help\//.test(u) ? 'help' : 'file';
+      const answerNode = (t) => {
+        const a = mk('div', 'ai-a'); a.append(mk('div', 'ai-ah', aiIcon(14) + '<span>PhotoZone AI</span>'));
+        const m = mk('div', 'ai-md');
+        if (window.marked) { try { renderTokens(m, marked.lexer(String(t.answer))); } catch (e) { m.textContent = t.answer; } } else m.textContent = t.answer;
+        [...m.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
+        a.append(m);
+        const links = new Map();
+        for (const s of t.sources || []) { const u = safeLink(s.url); if (u) links.set(u, s.title || u); }
+        if (links.size) { const l = mk('div', 'ai-src-l'); for (const [u, title] of links) { const x = mk('a', 'ai-src', ic(srcIcon(u), 14)); x.href = u; x.append(tx('span', '', title)); l.append(x); } a.append(l); }
+        const act = mk('div', 'ai-act'), cp = tx('button', '', 'Copy'); cp.type = 'button';
+        cp.onclick = () => { try { navigator.clipboard.writeText(String(t.answer)); cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1600); } catch (e) { } };
+        act.append(cp); a.append(act);
+        return a;
+      };
+      const showTurn = (t) => { const art = mk('article', 'ai-turn'); art.append(tx('div', 'ai-q', t.question), answerNode(t)); chat.append(art); };
+      const thinking = () => {
+        const steps = ['Searching help articles…', 'Checking our policies…', 'Putting your answer together…'];
+        const n = mk('div', 'ai-think'); n.setAttribute('role', 'status');
+        n.innerHTML = '<div class="ai-orb">' + aiIcon(18) + '</div><div class="ai-think-t"><span class="ai-shim">' + steps[0] + '</span><div class="ai-sk"><i></i><i></i><i></i></div></div>';
+        const s = n.querySelector('.ai-shim'); let i = 0;
+        const iv = setInterval(() => { i = Math.min(i + 1, steps.length - 1); s.textContent = steps[i]; }, 1800);
+        return { node: n, stop() { clearInterval(iv); } };
+      };
+      function errNode(msg, retry) {
+        const n = mk('div', 'ai-err'); n.append(tx('span', '', msg));
+        if (retry) { const b = tx('button', '', 'Try again'); b.type = 'button'; b.onclick = retry; n.append(b); }
+        return n;
+      }
+      const welcome = () => {
+        const fn = first(), t = tierOf(), st = !isIn()
+          ? ['How do I create an account?', 'What is PhotoZone Cloud?', 'How do contests work?', 'Which camera is better for beginners?']
+          : t === 'free' ? ['How do I get my certificate?', 'What does Pro include?', 'How do contests work?', 'Which camera is better for beginners?']
+            : ['How do I get my certificate?', 'How do I manage my subscription?', 'How does PhotoZone Transfer work?', 'Which lens is best for portraits?'];
+        return mk('div', 'ai-hello', '<div class="ai-hero">' + aiIcon(34) + '</div><h2>' + esc(hi('navbar') + (fn ? ', ' + fn : '')) + '</h2><p>Ask about PhotoZone, contests, certificates, plans and policies. Photography questions are welcome too.</p><div class="ai-chips">' +
+          st.map(s => '<button type="button" class="ai-chip" data-q="' + esc(s) + '">' + ic('search', 16) + '<span>' + esc(s) + '</span></button>').join('') + '</div><p class="ai-hint">Answers come from the Help Center and our legal pages.</p>');
+      };
+
+      /* layout, quota and limit states */
+      const layout = () => { const c = view === 'chat'; form.hidden = !c || locked; lim.hidden = !c || !locked; chat.hidden = !c; lib.hidden = c; histBtn.setAttribute('aria-pressed', String(!c)); };
+      const setView = (v) => { view = v; layout(); };
+      const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+      const onInput = () => { autosize(); sendBtn.disabled = busy || !ta.value.trim(); const n = ta.value.length; cnt.textContent = n > aiLen * .7 ? n + '/' + aiLen : ''; cnt.classList.toggle('is-hot', n >= aiLen * .95); bar.classList.toggle('is-typing', !!ta.value); };
+      const setBusy = (b) => { busy = b; bar.classList.toggle('is-busy', b); sendBtn.disabled = b || !ta.value.trim(); };
+      const unlock = () => { locked = false; lockKind = ''; clearInterval(limT); lim.innerHTML = ''; layout(); };
+      const lockWith = (kind, inner) => { locked = true; lockKind = kind; clearInterval(limT); lim.innerHTML = '<div class="ai-limc"><span class="ai-ring">' + aiIcon(22) + '</span>' + inner + '</div>'; layout(); };
+      const links = '<div class="ai-gh"><a href="/help/">Help Center</a><a href="/contact">Contact support</a></div>';
+      const lockBlocked = () => lockWith('blocked', '<b>AI help isn\u2019t available right now</b><p>PhotoZone AI is switched off for this account or network. You can still browse the Help Center or contact support.</p>' + links);
+      const lockPaused = () => lockWith('paused', '<b>AI help is taking a break</b><p>We\u2019ve paused AI answers for now. Help Center search still works.</p>' + links);
+      const lockLimit = (kind, qt) => {
+        const monthly = kind === 'month', has = !!(qt && qt.limit > 0), nx = !monthly && qt && qt.next;
+        const resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;
+        lockWith(kind, '<b>' + (monthly ? 'AI help is at capacity' : has ? 'Daily AI limit reached' : 'AI help needs an account') + '</b><p>' +
+          (monthly ? 'PhotoZone AI has reached its limit for this month. The Help Center still works and AI returns on the 1st.' : has ? 'You have used all ' + qt.limit + ' of today\u2019s questions.' : 'Create a free account to ask PhotoZone AI questions.') + '</p>' +
+          (!monthly && has ? '<span class="ai-lt" data-left></span>' : '') +
+          (nx ? '<a class="ai-cta" href="' + esc(nx.href) + '">' + esc(nx.cta) + '<small>Ask up to ' + nx.limit + ' questions a day</small></a>' : '') + links);
+        if (!monthly && has) {
+          const upd = () => { const e = lim.querySelector('[data-left]'), s = Math.round((resetAt - Date.now()) / 1000); if (e) e.textContent = s > 0 ? 'Resets in ' + fmtLeft(s) : 'Resetting…'; if (s <= 0) { clearInterval(limT); refreshQuota(); } };
+          upd(); limT = setInterval(upd, 30000);
+        }
+      };
+      const paintQuota = (qt) => {
+        if (!qt || !(qt.limit > 0)) { quotaEl.hidden = true; return; }
+        quotaEl.hidden = false;
+        quotaEl.className = 'ai-quota' + (qt.left <= 0 ? ' is-out' : qt.left <= Math.ceil(qt.limit * .2) ? ' is-low' : '');
+        quotaEl.innerHTML = '<i style="--p:' + Math.max(0, Math.min(100, qt.left / qt.limit * 100)) + '%"></i><span>' + qt.left + ' of ' + qt.limit + ' left today</span>';
+      };
+      const setQuota = (qt) => { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); };
+      async function refreshQuota() {
+        try {
+          const d = await api('quota');
+          if (d.blocked) { lockBlocked(); return; }
+          if (d.paused) { lockPaused(); return; }
+          if (lockKind === 'blocked' || lockKind === 'paused') unlock();
+          if (d.quota) { if (d.quota.left > 0 && (lockKind === 'daily' || lockKind === 'month')) unlock(); setQuota(d.quota); }
+        } catch (e) { }
+      }
+
+      /* asking */
+      async function ask(text) {
+        const qs = String(text == null ? ta.value : text).trim();
+        if (!qs || busy || locked) return;
+        setView('chat');
+        const hello = chat.querySelector('.ai-hello'); if (hello) hello.remove();
+        const art = mk('article', 'ai-turn is-new'); art.append(tx('div', 'ai-q', qs));
+        const th = thinking(); art.append(th.node); chat.append(art);
+        ta.value = ''; onInput(); setBusy(true);
+        body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+        ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 55000);
+        try {
+          const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid(), save: saveOn() }, ctl.signal), md()]);
+          thread = d.thread; th.stop(); th.node.remove();
+          art.append(answerNode(d.turn));
+          art.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          if (d.quota) setQuota(d.quota);
+        } catch (e) {
+          th.stop(); th.node.remove();
+          const dd = e.data || {};
+          if (dd.quota) paintQuota(dd.quota);
+          if (['limit_daily', 'limit_month', 'blocked', 'paused'].includes(dd.code)) {
+            art.remove(); ta.value = qs; onInput();
+            if (dd.code === 'blocked') lockBlocked(); else if (dd.code === 'paused') lockPaused(); else lockLimit(dd.code === 'limit_month' ? 'month' : 'daily', dd.quota);
+          } else art.append(errNode(e.name === 'AbortError' ? 'That took too long. Please try again.' : e.message, () => { art.remove(); ask(qs); }));
+        } finally { clearTimeout(to); setBusy(false); if (!locked && matchMedia('(min-width:768px)').matches) ta.focus(); }
+      }
+      const reset = (silent) => { if (busy) return; thread = ''; chat.replaceChildren(); if (!silent) chat.append(welcome()); setView('chat'); body.scrollTop = 0; };
+
+      /* history */
+      async function histView() {
+        setView('lib'); lib.innerHTML = '<p class="ai-load">Loading…</p>';
+        let d; try { d = await api('list'); } catch (e) { lib.replaceChildren(errNode(e.message, histView)); return; }
+        let h = '<button type="button" class="ai-back" data-back>' + ic('arrowr', 15).replace('<svg ', '<svg style="transform:rotate(180deg)" ') + 'Back to chat</button><h3 class="ai-h3">History</h3>';
+        if (!d.member) { lib.innerHTML = h + '<div class="ai-priv"><b>Sign in to keep your chats.</b><br>Guest chats stay only for this browser session. <a class="ai-link" href="/auth/login">Sign in</a></div>'; return; }
+        h += '<div class="ai-priv">' + (!d.can_save ? '<b>Saving chats is turned off.</b>' : d.gpc ? '<b>Your browser sends a privacy signal, so chats are temporary.</b><br><button type="button" class="ai-link" data-gpc>Save chats for this session</button>'
+          : '<label class="ai-sw"><input type="checkbox" data-save' + (saveOn() ? ' checked' : '') + '><i></i><span>Save my chats</span></label>') +
+          '<small>Saved chats are private to your account and deleted automatically after ' + d.keep + ' days. You can delete them any time.</small></div>';
+        h += '<input class="ai-find" type="search" placeholder="Search your chats" aria-label="Search your chats" data-find>';
+        const sod = (t) => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); }, today = sod(Date.now());
+        const lab = (ts) => { const n = Math.round((today - sod(ts * 1000)) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? 'Previous 7 days' : 'Older'; };
+        let last = '';
+        if (!d.threads.length) h += '<p class="ai-empty">No saved chats yet.</p>';
+        d.threads.forEach(t => {
+          const g = lab(t.ts); if (g !== last) { h += '<h4>' + g + '</h4>'; last = g; }
+          h += '<div class="ai-row" data-t="' + esc(String(t.title).toLowerCase()) + '"><button type="button" class="ai-item" data-open="' + esc(t.id) + '"><b>' + esc(t.title) + '</b><small>' + esc(rel(t.ts * 1000)) + '</small></button><button type="button" class="ai-del" data-del="' + esc(t.id) + '" aria-label="Delete chat">' + ic('trash', 15) + '</button></div>';
+        });
+        if (d.recent.length) h += '<h4>Recent searches</h4>' + d.recent.map(r => '<div class="ai-row"><button type="button" class="ai-item" data-use="' + esc(r.query_text) + '"><b>' + esc(r.query_text) + '</b></button><button type="button" class="ai-del" data-delr="' + esc(r.id) + '" aria-label="Remove search">' + ic('x', 14) + '</button></div>').join('');
+        if (d.threads.length || d.recent.length) h += '<button type="button" class="ai-clear" data-clear>Delete all history</button>';
+        lib.innerHTML = h;
+      }
+      lib.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'); if (!b || busy) return;
+        try {
+          if (b.hasAttribute('data-back')) setView('chat');
+          else if (b.dataset.open) { const dd = await api('open', { thread: b.dataset.open }); reset(true); thread = b.dataset.open; dd.turns.forEach(showTurn); setView('chat'); body.scrollTop = body.scrollHeight; }
+          else if (b.dataset.use) { setView('chat'); ta.value = b.dataset.use; onInput(); ta.focus(); }
+          else if (b.dataset.del) sure(b, async () => { await api('delete', { thread: b.dataset.del }); if (thread === b.dataset.del) reset(false); b.closest('.ai-row').remove(); });
+          else if (b.dataset.delr) { await api('delete', { id: +b.dataset.delr }); b.closest('.ai-row').remove(); }
+          else if (b.hasAttribute('data-clear')) sure(b, async () => { await api('clear'); reset(false); histView(); });
+          else if (b.hasAttribute('data-gpc')) { await api('enable_history'); histView(); }
+        } catch (err) { lib.prepend(errNode(err.message)); }
+      });
+      lib.addEventListener('change', (e) => { if (e.target.matches('[data-save]')) { try { if (e.target.checked) localStorage.removeItem('pzg_ai_nosave'); else localStorage.setItem('pzg_ai_nosave', '1'); } catch (err) { } } });
+      lib.addEventListener('input', (e) => { if (e.target.matches('[data-find]')) { const v = e.target.value.trim().toLowerCase(); lib.querySelectorAll('.ai-row[data-t]').forEach(r => { r.hidden = !!v && !r.dataset.t.includes(v); }); } });
+
+      /* wiring */
+      ta.addEventListener('input', onInput);
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(); } });
+      form.addEventListener('submit', (e) => { e.preventDefault(); ask(); });
+      panel.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-close')) close();
+        else if (b.hasAttribute('data-new')) { reset(false); if (!locked) ta.focus(); }
+        else if (b.hasAttribute('data-hist')) { if (view === 'lib') setView('chat'); else histView(); }
+        else if (b.classList.contains('ai-chip')) ask(b.dataset.q);
+      });
+      panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+      const isOpen = () => !panel.hidden;
+      function open(qs) {
+        opener = document.activeElement; panel.hidden = false;
+        const root = document.documentElement; root.classList.add('pz-ai-open', 'pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450);
+        aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen;
+        if (!chat.children.length) chat.append(welcome());
+        setView('chat'); md(); refreshQuota();
+        if (aiBlocked) lockBlocked();
+        setTimeout(() => { if (!locked) ta.focus(); }, 60);
+        if (qs) ask(qs);
+      }
+      function close() {
+        panel.hidden = true; const root = document.documentElement; root.classList.remove('pz-ai-open'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450);
+        aiLaunch.setAttribute('aria-expanded', 'false'); if (opener === aiLaunch) aiLaunch.focus();
+      }
+      return { open, close, isOpen, sync() { if (!isOpen()) return; if (aiBlocked) lockBlocked(); else if (lockKind === 'blocked') unlock(); } };
+    }
+
     function recordHelpSearch(q) {
       if (!q || !isIn()) return;
-      fetch('/ai-search/help-ai',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-PZG-Help':'1'},
-        body:JSON.stringify({action:'recent',q:q.slice(0,250)})}).catch(()=>{});
+      fetch('/ai-search/help-ai', {
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1' },
+        body: JSON.stringify({ action: 'recent', q: q.slice(0, 250) })
+      }).catch(() => { });
     }
     const makeSearch = (input, box, floating) => {
       let rows = [], act = -1, seq = 0, timer = null, ctrl = null;
       const RC = new Map();
       let verifying = false;
       const hide = () => { if (floating) box.classList.remove('is-open'); act = -1; };
+      const showBlocked = () => {
+        const mins = Math.max(1, Math.ceil(sbLeft() / 60000));
+        rows = []; act = -1;
+        box.innerHTML = '<div class="pz-blk"><span class="pz-blk-ic">' + ic('lock', 22) + '</span><b>' + (SB.man ? 'Search is not available right now' : 'Search is paused for ' + mins + ' min') + '</b><p>' + (SB.man ? 'Menus and pages still work. Contact support if you think this is a mistake.' : 'Lots of searches came from this device in a short time. Menus and pages still work.') + '</p>' + (helpEnabled && !aiBlocked ? '<button type="button" class="pz-blk-ai" data-pz-askai>' + aiIcon(16) + 'Ask PhotoZone AI instead</button>' : '') + '</div>';
+        if (floating) box.classList.add('is-open');
+      };
 
       const rowHtml = (r, toks, i) => {
         const ty = TY[r.t] || TY.page;
@@ -1228,6 +1495,7 @@ function show(turn){
           const ini = esc((r.l.trim().charAt(0) || '?').toUpperCase());
           icon = '<span class="pz-ri-ic rd">' + (r.av ? '<img src="' + esc(r.av) + '" alt="" width="40" height="40" loading="lazy" decoding="async" data-fb="1" data-i="' + ini + '">' : '<span>' + ini + '</span>') + '</span>';
         } else if (r.th && /^(https:\/\/|\/(?!\/))/.test(r.th)) icon = '<span class="pz-ri-ic"><img src="' + esc(r.th) + '" alt="" width="40" height="40" loading="lazy" decoding="async" data-fb="1" data-i=""></span>';
+        else if (r.ai) icon = '<span class="pz-ri-ic pz-ai-ic">' + aiIcon(18) + '</span>';
         else icon = '<span class="pz-ri-ic">' + ic(r.ic || ty.ic, 17) + '</span>';
         const right = r.q ? '<span class="pz-rx" role="button" title="Remove" aria-label="Remove ' + esc(r.l) + ' from recent searches">' + ic('x', 14) + '</span>'
           : (r.max ? '<i class="pz-bdg max">' + ic('crown', 10) + 'Max</i>' : (r.pro ? '<i class="pz-bdg pro">' + ic('bolt', 10) + 'Pro</i>' : '')) + (r.ver ? '<i class="pz-bdg ver" title="Verified">' + ic('check', 11) + '</i>' : '') + (r.tag !== null && !r.q ? '<em>' + esc(r.tag || ty.n) + '</em>' : '');
@@ -1279,17 +1547,21 @@ function show(turn){
 
       const run = () => {
         refreshHelpSwitch();
+        if (!stDone) { Promise.race([stat(), new Promise(r => setTimeout(r, 700))]).then(() => { stDone = true; if (document.activeElement === input) run(); }); return; }
+        if (sbOn()) { showBlocked(); return; }
         const q = input.value.trim();
+
         if (!q) { idle2(); return; }
         loadIndex().then(() => { if (input.value.trim() === q) paintFor(q, false); });
         paintFor(q, true);
       };
       const paintFor = (q, allowFetch) => {
+        if (sbOn()) { showBlocked(); return; }
         const toks = tokens(q), key = q.toLowerCase(), hit = RC.get(key);
         const groups = build(q, toks, hit);
-        const ai = {t:'help',label:'Ask PhotoZone',rows:[{t:'help',l:'Ask PhotoZone Help',h:'#',ask:true,noHl:1,cls:'pz-act',ic:'help'}]};
-        if (helpEnabled) {
-          if (groups.some(g=>g.rows.some(r=>!String(r.cls||'').includes('pz-act')))) groups.push(ai);
+        const ai = { t: 'help', label: 'Ask AI', rows: [{ t: 'help', l: 'Ask PhotoZone AI', s: 'Get an answer from the Help Center and our policies', h: '#', ask: true, ai: 1, noHl: 1, cls: 'pz-act pz-aiRow', tag: 'AI' }] };
+        if (helpEnabled && !aiBlocked) {
+          if (groups.some(g => g.rows.some(r => !String(r.cls || '').includes('pz-act')))) groups.push(ai);
           else groups.unshift(ai);
         }
         paint(groups, toks, 'No matches for \u201C' + esc(q) + '\u201D');
@@ -1314,7 +1586,7 @@ function show(turn){
             }).catch(() => { });
         }, 140);
       };
-      let kt = 0; const wrapEl = input.parentNode, neon = () => { wrapEl.classList.toggle('is-typing', !!input.value.trim() && document.activeElement === input); wrapEl.classList.add('pz-key'); clearTimeout(kt); kt = setTimeout(() => wrapEl.classList.remove('pz-key'), 140); };
+      let kt = 0; const wrapEl = input.parentNode, neon = () => { wrapEl.classList.toggle('is-typing', !sbOn() && !!input.value.trim() && document.activeElement === input); wrapEl.classList.add('pz-key'); clearTimeout(kt); kt = setTimeout(() => wrapEl.classList.remove('pz-key'), 140); };
       input.addEventListener('input', neon); input.addEventListener('focus', neon); input.addEventListener('blur', () => wrapEl.classList.remove('is-typing'));
       input.addEventListener('input', run);
       if (floating) input.addEventListener('focus', run);
@@ -1330,6 +1602,8 @@ function show(turn){
         } else if (e.key === 'Enter') { e.preventDefault(); els[act >= 0 ? act : 0].click(); }
       });
       box.addEventListener('click', (e) => {
+        if (e.target.closest('[data-pz-askai]')) { e.preventDefault(); closeAll(); hide(); openHelpChat(''); return; }
+        if (sbOn()) { e.preventDefault(); e.stopPropagation(); return; }
         if (e.target.closest('[data-rclr]')) { e.preventDefault(); store.del(K.recent); run(); return; }
         const a = e.target.closest('.pz-ri'); if (!a) return;
         const r = rows[+a.dataset.i]; if (!r) return;
@@ -1348,43 +1622,44 @@ function show(turn){
               if (a.dataset.i === '0') {
                 await Promise.all([loadIndex(), needSX()]);
                 if (!IDX.items.length || !window.PZGSX?.settle) throw Error('Search is still loading.');
-                const response = await fetch(API+'?a=search&q='+encodeURIComponent(submitted));
+                const response = await fetch(API + '?a=search&q=' + encodeURIComponent(submitted));
                 if (!response.ok) throw Error('Search is temporarily unavailable.');
                 const remote = await response.json();
                 if (!Array.isArray(remote.users)) throw Error('Search unavailable.');
                 await window.PZGSX.settle(submitted);
                 if (input.value.trim() !== submitted) return;
                 RC.set(submitted.toLowerCase(), remote);
-                paintFor(submitted,false);
+                paintFor(submitted, false);
                 if (rows[0] && !rows[0].ask) { input.focus(); return; }
               }
               if (input.value.trim() === submitted) {
                 recordHelpSearch(submitted); closeAll(); hide(); openHelpChat(submitted);
               }
             } catch (err) {
-              if(input.value.trim()===submitted) {
-                const note=document.createElement('div');note.setAttribute('role','status');
-                note.textContent='Search could not finish. Try again or open the Help Center.';box.prepend(note);
+              if (input.value.trim() === submitted) {
+                const note = document.createElement('div'); note.setAttribute('role', 'status');
+                note.textContent = 'Search could not finish. Try again or open the Help Center.'; box.prepend(note);
               }
-            } finally { verifying=false; }
+            } finally { verifying = false; }
           })();
           return;
         }
-        recordHelpSearch(submitted);
         saveRecent(input.value.trim());
         if (r.el) { e.preventDefault(); closeAll(); hide(); flash(r.el); return; }
         if (String(r.h).charAt(0) === '#') closeAll();
       });
-      return { run, hide };
+      return { run, hide, showBlocked };
     };
 
     const dInput = header.querySelector('#pzSi'), dBox = header.querySelector('#pzSr');
     const dS = makeSearch(dInput, dBox, true);
     mS = makeSearch(sov.querySelector('#pzSovI'), sov.querySelector('#pzSovR'), false);
-    dInput.addEventListener('focus', () => { idle(loadIndex); needSX(); }, { once: true });
-    dInput.addEventListener('focus', () => idle(pageText));
+    sbUi();
+    dInput.addEventListener('focus', () => { idle(loadIndex); needSX(); stat(); }, { once: true });
+    dInput.parentNode.addEventListener('pointerenter', stat, { once: true }); dInput.addEventListener('focus', () => idle(pageText));
     const PH = ['Search pages, certificates, help, settings and people', 'Try \u201Ccancel subscription\u201D', 'Paste a certificate ID to verify it', 'Try \u201Cupload photo\u201D', 'Find a photographer by name', 'Try \u201Cchange password\u201D', 'Ask \u201Chow do I create an account?\u201D', 'Try \u201Cfree trial\u201D', 'Search the Help Center', 'Try \u201Cdownload my data\u201D', 'Looking for a jury member?', 'Try \u201Cupdate payment card\u201D', 'Search contests and winners', 'Try \u201Ccontact support\u201D']; let phi = 0;
-    setInterval(() => { if (document.hidden || document.activeElement === dInput || dInput.value) return; phi = (phi + 1) % PH.length; dInput.placeholder = PH[phi]; }, 2800);
+    const PA = ['Ask AI: \u201CHow do I get my certificate?\u201D', 'AI search is on. Ask a question', 'Ask AI about contests, plans or policies', 'Ask AI: \u201CWhich lens is best for portraits?\u201D'];
+    setInterval(() => { if (document.hidden || document.activeElement === dInput || dInput.value || sbOn()) return; phi++; dInput.placeholder = (helpEnabled && !aiBlocked && phi % 3 === 0) ? PA[(phi / 3) % PA.length] : PH[phi % PH.length]; }, 2800);
     document.addEventListener('click', (e) => { if (!header.contains(e.target)) closeAllDd(); if (!dInput.parentNode.contains(e.target)) dS.hide(); });
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (window.innerWidth >= 1024 && !isCloudApp) { dInput.focus(); dInput.select(); } else openLayer('sov'); }
@@ -1599,7 +1874,7 @@ function show(turn){
     }, 800);
     renderAll(); Side.init();
     window.PZGNavbar = {
-      aiRelease: "navbar-ai-4",
+      aiRelease: "navbar-ai-5", openAI: (q) => openHelpChat(q || ''),
       setAction(c) {
         if (!c || (typeof c.onClick !== 'function' && !/^\/(?!\/)/.test(c.href || ''))) return;
         ACTION = { label: String(c.label || 'Action').slice(0, 24), short: String(c.short || c.label || 'Action').slice(0, 10), ic: P[c.icon] ? c.icon : 'plus', fn: typeof c.onClick === 'function' ? c.onClick : null, h: typeof c.onClick === 'function' ? '' : c.href };
@@ -1607,7 +1882,7 @@ function show(turn){
       },
       clearAction() { ACTION = null; renderAll(); },
       sx: {   // what js/navbar-search.js needs from the navbar
-        norm, tokens, searchLocal, INTENTS, hasIcon: (n) => !!P[n], isIn: () => isIn(), user: () => U.user,
+        norm, tokens, searchLocal, INTENTS, setBlock: sbSet, clearBlock: sbClear, status: stat, hasIcon: (n) => !!P[n], isIn: () => isIn(), user: () => U.user,
         items: () => pagesIndex().concat(IDX.items),
         inputs: () => ({ d: dInput, dBox, m: sov.querySelector('#pzSovI'), mBox: sov.querySelector('#pzSovR') }),
         repaint: () => { if (document.activeElement === dInput) dS.run(); else if (sov.classList.contains('is-on')) mS.run(); }
