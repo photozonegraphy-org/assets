@@ -303,8 +303,11 @@ html.pz-lock{overflow:hidden}
 #pzAiLaunch[aria-expanded=true]{background:#f1effe;box-shadow:inset 0 0 0 1.5px #cdc3fd}
 #pzAiLaunch[aria-expanded=true] .ai-ic{transform:rotate(30deg)}
 #pzAiLaunch:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
-@media(min-width:1024px){html.pz-ai-open{--pzai-w:400px}html.pz-ai-open body{padding-right:400px;overflow-x:clip}html.pz-ai-anim body{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}}
+@media(min-width:1024px){html.pz-ai-open{--pzai-w:clamp(400px,var(--pz-chat-width,400px),min(680px,60vw))}html.pz-ai-open body{padding-right:var(--pzai-w);overflow-x:clip}html.pz-ai-anim body{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}}
 .pzai{position:fixed;top:var(--pz-h);right:0;bottom:0;width:400px;max-width:100vw;z-index:90;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--pz-line);box-shadow:-18px 0 44px -30px rgba(16,19,17,.35);font:14px/1.55 var(--pz-font);color:var(--pz-ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+.ai-resizer{display:none}
+@media(min-width:1024px){html.pz-ai-open .pzai{width:var(--pzai-w)}.pzai .ai-resizer{display:block;position:absolute;inset:0 auto 0 0;width:8px;z-index:4;touch-action:none;cursor:ew-resize}.ai-resizer:hover,.ai-resizer:focus-visible{background:#825bff40}}
+.pzai .ai-turn,.pzai .ai-a,.pzai .ai-md{min-width:0;max-width:100%}.pzai .ai-md ul{list-style:disc outside}.pzai .ai-md ol{list-style:decimal outside}.pzai .ai-md li{display:list-item;margin:.28em 0}.pzai .ai-md :is(h2,h3,h4,h5){font-weight:700;line-height:1.3;margin:1em 0 .3em}.pzai .ai-md pre,.pzai .ai-table-scroll{overflow-x:auto;max-width:100%}
 .pzai [data-chat],.pzai [data-chat] *{-webkit-user-select:text!important;user-select:text!important}.pzai [data-chat] button{user-select:none!important}.pzai .ai-manual-copy{width:100%;min-height:8em}.pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
 .pzai button,.pzai textarea,.pzai input{font:inherit;color:inherit}.pzai a{text-decoration:none;color:inherit}
 @media(min-width:768px){.pzai:not([hidden]):not(.no-anim){animation:aiSlide .34s cubic-bezier(.22,1,.36,1)}}
@@ -1119,7 +1122,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           aiBlocked = helpEnabled && d.blocked === true;
           if (d.len) aiLen = d.len;
           if (d.ui) aiCfg = Object.assign(aiCfg, d.ui);
-          if (!helpEnabled) { document.documentElement.classList.remove('pz-ai-open'); if (aiUI && aiUI.isOpen()) aiUI.close(); }
+          if (!helpEnabled) { if (aiUI && aiUI.isOpen()) aiUI.sync(); }
           aiLaunch.hidden = !helpEnabled;
           const ph = helpEnabled && !aiBlocked ? 'Search or ask AI about pages, help, settings and people' : 'Search pages, certificates, help, settings and people';
           [header.querySelector('#pzSi'), sov.querySelector('#pzSovI')].forEach(i => { if (i && !i.value) i.placeholder = ph; });
@@ -1277,6 +1280,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const panel = mk('aside', 'pzai'); panel.id = 'pzAi'; panel.hidden = true; panel.setAttribute('aria-label', 'PhotoZone AI');
       panel.innerHTML =
         '<div class="ai-aura" aria-hidden="true"></div>' +
+        '<div class="ai-resizer" role="separator" aria-label="Chat width" aria-orientation="vertical" tabindex="0"></div>' +
         '<header class="ai-top"><div class="ai-lb ai-badge"><img class="ai-lg" src="' + LOGO + '" alt="PhotoZone Graphy"></div><div class="ai-ttl"><b>PhotoZone AI</b><small>Help and photography</small></div>' +
         '<button type="button" class="ai-ib" data-gear aria-pressed="false" aria-label="Chat settings" title="Settings">' + GEAR + '</button>' +
         '<button type="button" class="ai-ib" data-new aria-label="New chat" title="New chat">' + ic('plus', 19) + '</button>' +
@@ -1292,6 +1296,37 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         cnt = $q('[data-cnt]'), lockEl = $q('[data-lock]'), body = $q('[data-body]'), gear = $q('[data-gear]'
         ), bannerEl = $q('[data-banner]');
       let thread = '', busy = false, locked = false, lockKind = '', quota = null, quotaAt = 0, opener = null, limT = 0, ctl = null, view = 'chat', pane = 'me', turnsMem = [], prefsCache = null, limCard = null, saveT = 0;
+      let draftOwner = '', poll = 0, fetchingQuota = false, configSignature = '';
+      function restoreDraft(userId) {
+        const key = 'pz_chat_draft:' + (userId ? 'member:' + userId : 'guest');
+        if (draftOwner === key) return;
+        if (!draftOwner && ta.value) lsSet(key, ta.value);
+        ta.value = lsGet(key) || '';
+        draftOwner = key;
+        onInput();
+      }
+      function saveDraft() { if (draftOwner) lsSet(draftOwner, ta.value || null); }
+      window.addEventListener('pzg:auth-changed', () => {
+        draftOwner = ''; ta.value = ''; onInput();
+      });
+      const grip = $q('.ai-resizer');
+      const maxWidth = () => Math.min(680, Math.floor(innerWidth * .6));
+      function resizeChat(width) {
+        const size = Math.max(400, Math.min(maxWidth(), width));
+        document.documentElement.style.setProperty('--pz-chat-width', size + 'px');
+        grip.setAttribute('aria-valuenow', size);
+        grip.setAttribute('aria-valuemin', 400);
+        grip.setAttribute('aria-valuemax', maxWidth());
+        autosize();
+      }
+      grip.onpointerdown = e => { if (e.button === 0) { e.preventDefault(); grip.setPointerCapture(e.pointerId); } };
+      grip.onpointermove = e => { if (grip.hasPointerCapture(e.pointerId)) resizeChat(innerWidth - e.clientX); };
+      grip.onkeydown = e => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+          e.preventDefault();
+          resizeChat(e.key === 'Home' ? 400 : e.key === 'End' ? maxWidth() : panel.offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24));
+        }
+      };
       const SEG = [['me', 'Personalise'], ['chats', 'Chats'], ['use', 'Usage']];
       const neon = (cls) => '<div class="ai-lb ' + cls + '"><img class="ai-lg" src="' + LOGO + '" alt="" decoding="async"></div>';
       const fmtLeft = (s) => { const t = Math.max(1, Math.ceil(s / 60)), h = Math.floor(t / 60), m = t % 60; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + ' min'; };
@@ -1346,6 +1381,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
             parent.append(wrapper);
             continue;
           }
+          if (t.type === 'text' && !t.tokens) { parent.append(document.createTextNode(t.text || '')); continue; }
           if (t.type === 'br' || t.type === 'hr') { parent.append(document.createElement(t.type)); continue; }
           if (t.type === 'code') { const pre = document.createElement('pre'); pre.append(tx('code', '', t.text)); parent.append(pre); continue; }
           if (t.type === 'link') { const href = safeLink(t.href), w = href ? document.createElement('a') : document.createElement('span'); if (href) w.href = href; renderTokens(w, t.tokens); parent.append(w); continue; }
@@ -1433,7 +1469,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         } catch (e) { host.innerHTML = ''; }
       };
       const welcome = () => {
-        const fn = first(), w = mk('div', 'ai-hello', neon('ai-hero') + '<h2>' + esc(hi('navbar') + (fn ? ', ' + fn : '')) + '</h2><div><p>' + esc(aiCfg.hello || 'Ask about PhotoZone, your account or our policies. Photography questions are welcome too.') + '</p><div class="ai-chips"></div></div>');
+        const fn = first(), w = mk('div', 'ai-hello', neon('ai-hero') + '<h2>' + esc(hi('navbar') + (fn ? ', ' + fn : '')) + '</h2><div><p>' + esc(aiCfg.hello || 'Ask about PhotoZone, your account or our policies.') + '</p><div class="ai-chips"></div></div>');
         loadChips(w.querySelector('.ai-chips'));
         return w;
       };
@@ -1478,29 +1514,66 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       };
       const setQuota = (qt) => { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); };
       async function refreshQuota() {
+        if (fetchingQuota || !isOpen() || document.hidden || busy) return;
+        fetchingQuota = true;
         try {
           const d = await api('quota');
-          if (d.blocked) { lockBlocked(); return; }
-          if (d.paused) { lockPaused(); return; }
-          if (lockKind === 'blocked' || lockKind === 'paused') unlock();
-          if (d.quota) { if (d.quota.left > 0 && (lockKind === 'daily' || lockKind === 'month')) unlock(); setQuota(d.quota); }
-        } catch (e) { }
+          if (!isOpen() || busy) return;
+          if (d.blocked || d.paused) {
+            const reason = d.blocked ? 'blocked' : 'paused';
+            if (lockKind !== reason) (d.blocked ? lockBlocked : lockPaused)();
+            return;
+          }
+          if (d.ui) {
+            if (Number.isInteger(d.userId)) restoreDraft(d.userId);
+            Object.assign(aiCfg, d.ui);
+            ta.maxLength = aiLen = d.len || aiLen;
+            applyBanner();
+            sendBtn.disabled = busy || !ta.value.trim() || ta.value.length > aiLen;
+            ta.placeholder = aiCfg.general ? 'Ask anything…' : 'Ask about PhotoZone…';
+            if (configSignature !== d.ui.revision) {
+              configSignature = d.ui.revision;
+              const articles = chat.querySelectorAll('.ai-turn');
+              const completed = [...articles].filter(a => a.querySelector('.ai-a'));
+              completed.forEach((a, i) => { if (turnsMem[i]) a.querySelector('.ai-a').replaceWith(answerNode(turnsMem[i])); });
+              const hello = chat.querySelector('.ai-hello');
+              if (hello) hello.replaceWith(welcome());
+              if (view === 'set' && pane !== 'use' && !saveT) paintPane();
+              persist();
+            }
+          }
+          if (!d.quota) return;
+          const qt = d.quota, reason = d.monthFull ? 'month' : qt.left <= 0 ? 'daily' : '';
+          const changed = quota?.limit !== qt.limit || quota?.used !== qt.used;
+          paintQuota(qt);
+          if (reason && (lockKind !== reason || changed)) lockLimit(reason, qt);
+          if (!reason && locked) unlock();
+          if (view === 'set' && pane === 'use') {
+            const host = setEl.querySelector('[data-pane-body]');
+            if (host) paneUse(host);
+          }
+        } catch (e) { /* Next poll retries. */ }
+        finally { fetchingQuota = false; }
       }
 
       /* asking */
       async function ask(text) {
         const qs = String(text == null ? ta.value : text).trim();
-        if (!qs || busy || locked) return;
+        if (!qs || busy || locked || qs.length > aiLen) return;
         setView('chat');
         const hello = chat.querySelector('.ai-hello'); if (hello) hello.remove();
         const art = mk('article', 'ai-turn is-new'); art.append(tx('div', 'ai-q', qs));
         const th = thinking(); art.append(th.node); chat.append(art);
-        ta.value = ''; onInput(); setBusy(true);
+        const submittedDraft = !text || qs === ta.value.trim();
+        const sentOwner = draftOwner;
+        if (submittedDraft) { ta.value = ''; onInput(); }
+        setBusy(true);
         body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
         ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 55000);
         try {
           const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid() }, ctl.signal), md()]);
           thread = d.thread || thread; th.stop(); th.node.remove();
+          if (submittedDraft && !ta.value && sentOwner === draftOwner) saveDraft();
           turnsMem.push(d.turn); persist();
           art.append(answerNode(d.turn));
           art.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1510,14 +1583,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           const dd = e.data || {};
           if (dd.quota) paintQuota(dd.quota);
           if (['limit_daily', 'limit_month', 'blocked', 'paused'].includes(dd.code)) {
-            art.remove(); ta.value = qs; onInput();
+            art.remove(); if (!ta.value && submittedDraft) { ta.value = qs; onInput(); saveDraft(); }
             if (dd.code === 'blocked') lockBlocked(); else if (dd.code === 'paused') lockPaused(); else lockLimit(dd.code === 'limit_month' ? 'month' : 'daily', dd.quota);
-          } else art.append(errNode(e.name === 'AbortError' ? 'That took too long. Please try again.' : e.message, () => { art.remove(); ask(qs); }));
+          } else { if (submittedDraft && !ta.value) { ta.value = qs; onInput(); saveDraft(); } art.append(errNode(e.name === 'AbortError' ? 'That took too long. Please try again.' : e.message, () => { art.remove(); ask(qs); })); }
         } finally { clearTimeout(to); setBusy(false); if (!locked && matchMedia('(min-width:768px)').matches) ta.focus(); }
       }
       const reset = (silent) => {
         if (busy) return;
-        thread = ''; turnsMem = []; chat.replaceChildren(); if (!silent) chat.append(welcome());
+        ta.value = ''; onInput(); saveDraft(); thread = ''; turnsMem = []; chat.replaceChildren(); if (!silent) chat.append(welcome());
         if (locked && limCard) chat.append(limCard);
         setView('chat'); body.scrollTop = 0; persist();
       };
@@ -1547,7 +1620,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         try { const d = await api('prefs_set', { prefs: prefsFromUi() }); prefsCache = d; const box = setEl.querySelector('.ai-sent'); if (box) box.outerHTML = sentHtml(d); }
         catch (e) { setEl.prepend(errNode(e.message)); }
       };
-      const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(savePrefs, 350); };
+      const queueSave = () => { clearTimeout(saveT); saveT = setTimeout(() => { saveT = 0; savePrefs(); }, 350); };
       async function paneUse(host) {
         if (!quota) await refreshQuota();
         const qt = quota;
@@ -1597,7 +1670,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           if (b.dataset.pane) switchPane(b.dataset.pane);
           else if (b.closest('[data-name],[data-style]')) { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); queueSave(); }
           else if (b.dataset.open) { const dd = await api('open', { thread: b.dataset.open }); reset(true); thread = b.dataset.open; turnsMem = dd.turns.map(t => ({ question: t.question, answer: t.answer, sources: t.sources })); turnsMem.forEach(showTurn); persist(); setView('chat'); body.scrollTop = body.scrollHeight; }
-          else if (b.dataset.use) { setView('chat'); ta.value = b.dataset.use; onInput(); ta.focus(); }
+          else if (b.dataset.use) { setView('chat'); ta.value = b.dataset.use; onInput(); saveDraft(); ta.focus(); }
           else if (b.dataset.del) sure(b, async () => { await api('delete', { thread: b.dataset.del }); if (thread === b.dataset.del) reset(false); const row = b.closest('.ai-row'); if (row) row.remove(); });
           else if (b.dataset.delr) { await api('delete', { id: +b.dataset.delr }); const row = b.closest('.ai-row'); if (row) row.remove(); }
           else if (b.hasAttribute('data-clear')) sure(b, async () => { await api('clear'); reset(false); paintPane(); });
@@ -1612,7 +1685,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       setEl.addEventListener('input', (e) => { if (e.target.matches('[data-find]')) { const v = e.target.value.trim().toLowerCase(); setEl.querySelectorAll('.ai-row[data-t]').forEach(r => { r.hidden = !!v && !r.dataset.t.includes(v); }); } });
 
       /* wiring */
-      ta.addEventListener('input', onInput);
+      ta.addEventListener('input', () => { onInput(); saveDraft(); });
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(); } });
       form.addEventListener('submit', (e) => { e.preventDefault(); ask(); });
       lockEl.addEventListener('click', (e) => { if (e.target.closest('[data-lockgo]') && limCard) limCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
@@ -1625,27 +1698,29 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       });
       panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
       const isOpen = () => !panel.hidden;
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) refreshQuota(); });
       const applyBanner = () => { bannerEl.hidden = !aiCfg.banner; bannerEl.textContent = aiCfg.banner || ''; };
       function open(qs, restore) {
         opener = document.activeElement; panel.hidden = false;
         const root = document.documentElement;
         if (restore) panel.classList.add('no-anim'); else { panel.classList.remove('no-anim'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450); }
-        root.classList.add('pz-ai-open'); aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen; applyBanner();
+        root.classList.add('pz-ai-open'); aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen; applyBanner(); if (Number.isInteger(aiCfg.userId)) restoreDraft(aiCfg.userId);
         if (!chat.children.length) {
           const s = aiSaved();
           if (restore && s.u === curUser() && s.turns && s.turns.length) { thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight; }
           else chat.append(welcome());
         }
-        setView('chat'); md(); refreshQuota(); persist();
+        setView('chat'); md().then(() => { if (isOpen()) configSignature = ''; });
+        refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
         if (aiBlocked) lockBlocked();
         if (!restore) setTimeout(() => { if (!locked) ta.focus(); }, 60);
         if (qs) ask(qs);
       }
       function close() {
-        panel.hidden = true; const root = document.documentElement; root.classList.remove('pz-ai-open'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450);
+        clearInterval(poll); panel.hidden = true; const root = document.documentElement; root.classList.remove('pz-ai-open'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450);
         aiLaunch.setAttribute('aria-expanded', 'false'); if (opener === aiLaunch) aiLaunch.focus(); persist();
       }
-      return { open, close, isOpen, sync() { applyBanner(); if (!isOpen()) return; if (aiBlocked) lockBlocked(); else if (lockKind === 'blocked') unlock(); } };
+      return { open, close, isOpen, sync() { applyBanner(); if (!isOpen()) return; if (!helpEnabled && lockKind !== 'paused') lockPaused(); else if (aiBlocked && lockKind !== 'blocked') lockBlocked(); } };
     }
 
     function recordHelpSearch(q) {
