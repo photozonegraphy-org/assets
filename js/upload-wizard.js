@@ -267,35 +267,35 @@
   }
 
 
-// ---- every EXIF / XMP / IPTC / ICC field, for the server's private records (the uploaded files carry none of it) ----
-function pzExifSafe(v, depth) {
-  if (v == null) return v;
-  if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
-  if (typeof v === 'string') return v.length > 1500 ? v.slice(0, 1500) + '…' : v;
-  if (typeof v === 'number') return isFinite(v) ? v : null;
-  if (typeof v === 'boolean') return v;
-  if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return '[binary ' + (v.byteLength || v.length || 0) + ' bytes]';
-  if (depth > 5) return '[nested]';
-  if (Array.isArray(v)) return v.slice(0, 200).map(function (x) { return pzExifSafe(x, depth + 1); });
-  if (typeof v === 'object') { var o = {}, n = 0; for (var k in v) { if (n++ > 400) break; o[k] = pzExifSafe(v[k], depth + 1); } return o; }
-  return null;
-}
-async function readExifFull(file) {
-  if (!file) return null;
-  await loadScript(CONFIG.libs.exifr, function () { return typeof exifr !== 'undefined'; });
-  if (!window.exifr || !window.exifr.parse) return null;
-  try {
-    var raw = await window.exifr.parse(file, { tiff: true, ifd0: true, ifd1: true, exif: true, gps: true, interop: true, makerNote: true, userComment: true, xmp: true, icc: true, iptc: true, jfif: true, ihdr: true, mergeOutput: false, translateKeys: true, translateValues: true, reviveValues: true, sanitize: true, silentErrors: true });
-    if (!raw) return null;
-    var out = pzExifSafe(raw, 0);
-    if (JSON.stringify(out).length > 200000) {
-      Object.keys(out).filter(function (k) { return ['ifd0', 'exif', 'gps'].indexOf(k) < 0; })
-        .sort(function (a, b) { return JSON.stringify(out[b]).length - JSON.stringify(out[a]).length; })
-        .some(function (k) { delete out[k]; return JSON.stringify(out).length <= 200000; });
-    }
-    return Object.keys(out).length ? out : null;
-  } catch (e) { return null; }
-}
+  // ---- every EXIF / XMP / IPTC / ICC field, for the server's private records (the uploaded files carry none of it) ----
+  function pzExifSafe(v, depth) {
+    if (v == null) return v;
+    if (v instanceof Date) return isNaN(v.getTime()) ? null : v.toISOString();
+    if (typeof v === 'string') return v.length > 1500 ? v.slice(0, 1500) + '…' : v;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'boolean') return v;
+    if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return '[binary ' + (v.byteLength || v.length || 0) + ' bytes]';
+    if (depth > 5) return '[nested]';
+    if (Array.isArray(v)) return v.slice(0, 200).map(function (x) { return pzExifSafe(x, depth + 1); });
+    if (typeof v === 'object') { var o = {}, n = 0; for (var k in v) { if (n++ > 400) break; o[k] = pzExifSafe(v[k], depth + 1); } return o; }
+    return null;
+  }
+  async function readExifFull(file) {
+    if (!file) return null;
+    await loadScript(CONFIG.libs.exifr, function () { return typeof exifr !== 'undefined'; });
+    if (!window.exifr || !window.exifr.parse) return null;
+    try {
+      var raw = await window.exifr.parse(file, { tiff: true, ifd0: true, ifd1: true, exif: true, gps: true, interop: true, makerNote: true, userComment: true, xmp: true, icc: true, iptc: true, jfif: true, ihdr: true, mergeOutput: false, translateKeys: true, translateValues: true, reviveValues: true, sanitize: true, silentErrors: true });
+      if (!raw) return null;
+      var out = pzExifSafe(raw, 0);
+      if (JSON.stringify(out).length > 200000) {
+        Object.keys(out).filter(function (k) { return ['ifd0', 'exif', 'gps'].indexOf(k) < 0; })
+          .sort(function (a, b) { return JSON.stringify(out[b]).length - JSON.stringify(out[a]).length; })
+          .some(function (k) { delete out[k]; return JSON.stringify(out).length <= 200000; });
+      }
+      return Object.keys(out).length ? out : null;
+    } catch (e) { return null; }
+  }
 
   /* ---------------- drafts (same key + shape as the upload page) ---------------- */
   function getDrafts() { try { var r = localStorage.getItem(CONFIG.draftKey); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
@@ -562,7 +562,7 @@ body.pzu-lock{overflow:hidden;}
       return {
         user: user, csrf: user.csrfToken, step: 0, mode: 'step',
         original: null, file: null, previewUrl: null, dims: null, cropped: false, cropper: null, cropUrl: null, aiBlob: null, exifFullP: null,
-        exif: { camera: '', lens: '', detected: false, scanning: false }, strip: false, manualCam: '', manualLens: '',
+        exif: { camera: '', lens: '', detected: false, scanning: false }, strip: true, manualCam: '', manualLens: '',
         title: '', alt: '', altSource: 'manual', altAiOriginal: null, altEdit: false, captionOptions: [], captionAi: false, captionPick: -1,
         cats: [], tags: [], catQ: '', tagQ: '', catHint: '',
         loc: null, locQ: '', locResults: null, locRecent: null,
@@ -772,7 +772,7 @@ body.pzu-lock{overflow:hidden;}
       if (W.exif.scanning) h += '<p class="pzu-note">Reading photo metadata\u2026</p>';
       else if (W.exif.detected) {
         h += '<div class="pzu-state pzu-neutral"><span>' + (W.exif.camera ? '<b>Camera</b> ' + esc(W.exif.camera) : '') + (W.exif.camera && W.exif.lens ? '<br>' : '') + (W.exif.lens ? '<b>Lens</b> ' + esc(W.exif.lens) : '') + '</span></div>' +
-          '<div class="pzu-swrow"><div><b>Remove metadata before uploading</b><small>Off by default. The camera and lens info above is kept unless you turn this on.</small></div><label class="pzu-sw"><input type="checkbox" id="pzuStrip"' + (W.strip ? ' checked' : '') + '><span></span></label></div>';
+          '<div class="pzu-swrow"><div><b>Remove metadata from the photo file</b><small>On by default. Your camera details are always saved privately on our server; this only removes them from the photo file people can download.</small></div><label class="pzu-sw"><input type="checkbox" id="pzuStrip"' + (W.strip ? ' checked' : '') + '><span></span></label></div>';
       } else h += '<p class="pzu-note">No camera or lens metadata found in this photo. You can add it yourself on the Details step.</p>';
       h += (blocked ? limitNote() : '') + '<div class="pzu-row"><button type="button" class="pzu-btn pzu-soft" data-act="crop">Crop</button><button type="button" class="pzu-btn pzu-soft" data-act="pick">Choose another</button><button type="button" class="pzu-btn pzu-danger" data-act="remove">Remove</button></div>';
       return h;
@@ -802,7 +802,7 @@ body.pzu-lock{overflow:hidden;}
     }
     function removeFile() {
       if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
-      W.original = null; W.file = null; W.previewUrl = null; W.dims = null; W.cropped = false; W.strip = false; W.aiBlob = null;
+      W.original = null; W.file = null; W.previewUrl = null; W.dims = null; W.cropped = false; W.strip = true; W.aiBlob = null;
       W.exif = { camera: '', lens: '', detected: false, scanning: false };
       W.nsfwAllowed = true; W.nsfwVerdict = null; W.nsfwSurety = null; W.safetyToken = null; W.quotaHit = false;
       W.mode = 'step'; W.step = 0; render();
@@ -1116,7 +1116,6 @@ body.pzu-lock{overflow:hidden;}
         var pre = await getJson('/check_can_upload').catch(function () { return null; });
         if (pre && pre.success && pre.can_upload === false) throw new Error('QUOTA_BLOCKED');
         var source = W.file;
-        if (W.strip) { try { source = await stripExifViaCanvas(source); } catch (e) { /* continue with original bytes */ } }
         setPhase(1);
         var dup = await checkDuplicate(source);
         if (dup) { exactHash = dup.exact_hash || null; phash = dup.phash || null; if (dup.is_exact_duplicate || dup.is_similar) { await waitDup(dup); W.sub.dup = null; } }
@@ -1133,7 +1132,7 @@ body.pzu-lock{overflow:hidden;}
         var cam = camVal(), lens = lensVal();
         var camAuto = W.exif.detected && !!W.exif.camera && cam === W.exif.camera;
         var capAi = W.captionAi && W.captionOptions.indexOf(title) > -1;
-        var exifFull = (W.strip || !W.exifFullP) ? null : await W.exifFullP;
+        var exifFull = !W.exifFullP ? null : await W.exifFullP;   // always saved; the switch only controls the photo file
         var res = await fetch('/save_image', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify({
@@ -1145,7 +1144,7 @@ body.pzu-lock{overflow:hidden;}
             metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, exact_hash: exactHash, phash: phash,
             image_width: dims.width || null, image_height: dims.height || null, image_file_size_bytes: blob.size || null,
             monthly_theme_id: (W.monthlyOn && W.themeId) ? parseInt(W.themeId, 10) : null,
-            exif_full: exifFull,             ai_log_ids: W.aiLogIds, safety_token: W.safetyToken || null, csrf_token: W.csrf
+            exif_full: exifFull, ai_log_ids: W.aiLogIds, safety_token: W.safetyToken || null, csrf_token: W.csrf
           })
         });
         var lines = (await res.text()).trim().split('\n').map(function (l) { return l.trim(); });

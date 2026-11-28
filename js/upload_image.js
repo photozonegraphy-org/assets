@@ -992,7 +992,7 @@ function removeFile() {
   document.getElementById('manualCamera').value = '';
   document.getElementById('manualLens').value = '';
   const toggle = document.getElementById('stripExifToggle');
-  if (toggle) toggle.checked = false;
+  if (toggle) toggle.checked = true;
 
   updateSummary(); updateSteps(); updateCropButtonVisibility(); updateUploadStatusIndicator();
 }
@@ -1454,8 +1454,8 @@ async function upload() {
 
   // Already at a limit? Say so right away, before anything is uploaded.
   if (PZ_QUOTA.loaded && ((PZ_QUOTA.dailyLimit > 0 && PZ_QUOTA.usedToday >= PZ_QUOTA.dailyLimit) ||
-      (PZ_QUOTA.weeklyLimit > 0 && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit) ||
-      (PZ_QUOTA.storageLimit > 0 && PZ_QUOTA.storageUsed >= PZ_QUOTA.storageLimit))) {
+    (PZ_QUOTA.weeklyLimit > 0 && PZ_QUOTA.usedThisWeek >= PZ_QUOTA.weeklyLimit) ||
+    (PZ_QUOTA.storageLimit > 0 && PZ_QUOTA.storageUsed >= PZ_QUOTA.storageLimit))) {
     openPaywallModal();
     return;
   }
@@ -1500,16 +1500,16 @@ async function upload() {
   const shouldStripExif = !!(stripExifToggle && stripExifToggle.checked);
   const manualCamera = document.getElementById('manualCamera') ? document.getElementById('manualCamera').value.trim() : '';
   const manualLens = document.getElementById('manualLens') ? document.getElementById('manualLens').value.trim() : '';
-  const cameraModel = shouldStripExif ? '' : ((exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera);
-  const lensModel = shouldStripExif ? '' : ((exifDetectedAny && exifLensModel) ? exifLensModel : manualLens);
+  const cameraModel = (exifDetectedAny && exifCameraModel) ? exifCameraModel : manualCamera;     // always saved; the switch only controls the photo file
+  const lensModel = (exifDetectedAny && exifLensModel) ? exifLensModel : manualLens;
   const altWasTyped = altInput.length > 0;
-  const cameraLensWasAuto = !shouldStripExif && exifDetectedAny && !!exifCameraModel && cameraModel === exifCameraModel;
+  const cameraLensWasAuto = exifDetectedAny && !!exifCameraModel && cameraModel === exifCameraModel;
   const metadataSource = (!altWasTyped && cameraLensWasAuto) ? 'auto' : 'manual';
 
   const captionSource = (captionWasAiSelected && gensokiCaptionOptions.includes(title)) ? 'ai_generated' : 'manual';
   const captionAiOptions = (captionSource === 'ai_generated' && gensokiCaptionOptions.length) ? JSON.stringify(gensokiCaptionOptions) : null;
 
-  const exifFullObj = (shouldStripExif || !exifFullPromise) ? null : await exifFullPromise;
+  const exifFullObj = !exifFullPromise ? null : await exifFullPromise;
   setProgress(70, 'Saving to database…');
   try {
     const saveRes = await fetch('save_image', {
@@ -1522,7 +1522,7 @@ async function upload() {
         thumb_width: r2ThumbWidth,
         thumb_height: r2ThumbHeight,
         thumb_file_size_bytes: r2ThumbSize,
-        exif: (shouldStripExif || !exifData) ? null : exifData,
+        exif: exifData || null,
         exif_full: exifFullObj,
         ai_analysis: gensokiAnalysis,
         ai_used: gensokiUsed,
