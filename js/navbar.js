@@ -305,7 +305,7 @@ html.pz-lock{overflow:hidden}
 #pzAiLaunch:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
 @media(min-width:1024px){html.pz-ai-open{--pzai-w:400px}html.pz-ai-open body{padding-right:400px;overflow-x:clip}html.pz-ai-anim body{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}}
 .pzai{position:fixed;top:var(--pz-h);right:0;bottom:0;width:400px;max-width:100vw;z-index:90;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--pz-line);box-shadow:-18px 0 44px -30px rgba(16,19,17,.35);font:14px/1.55 var(--pz-font);color:var(--pz-ink);overflow:hidden;-webkit-font-smoothing:antialiased}
-.pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
+.pzai [data-chat],.pzai [data-chat] *{-webkit-user-select:text!important;user-select:text!important}.pzai [data-chat] button{user-select:none!important}.pzai .ai-manual-copy{width:100%;min-height:8em}.pzai *{box-sizing:border-box}.pzai [hidden],.pzai[hidden]{display:none!important}
 .pzai button,.pzai textarea,.pzai input{font:inherit;color:inherit}.pzai a{text-decoration:none;color:inherit}
 @media(min-width:768px){.pzai:not([hidden]):not(.no-anim){animation:aiSlide .34s cubic-bezier(.22,1,.36,1)}}
 @keyframes aiSlide{from{transform:translateX(26px);opacity:0}to{transform:none;opacity:1}}
@@ -1373,9 +1373,40 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }
         if (links.size) { const l = mk('div', 'ai-src-l'); for (const [u, title] of links) { const x = mk('a', 'ai-src', ic(srcIcon(u), 14)); x.href = u; x.append(tx('span', '', title)); l.append(x); } a.append(l); }
         if (aiCfg.copy) {
-          const act = mk('div', 'ai-act'), cp = tx('button', '', 'Copy'); cp.type = 'button';
-          cp.onclick = () => { try { navigator.clipboard.writeText(String(t.answer)); cp.textContent = 'Copied'; setTimeout(() => { cp.textContent = 'Copy'; }, 1600); } catch (e) { } };
-          act.append(cp); a.append(act);
+          const act = mk('div', 'ai-act');
+          function addCopy(label, getText) {
+            const button = tx('button', '', label);
+            button.type = 'button';
+            button.onclick = async () => {
+              const text = getText();
+              try {
+                await navigator.clipboard.writeText(text);
+                button.textContent = 'Copied';
+                setTimeout(() => { button.textContent = label; }, 1600);
+              } catch {
+                let field = a.querySelector('.ai-manual-copy');
+                if (!field) {
+                  field = mk('textarea', 'ai-manual-copy');
+                  field.readOnly = true;
+                  field.setAttribute('aria-label', 'Selected transcript. Copy with Ctrl+C or the copy menu.');
+                  act.after(field);
+                }
+                field.value = text;
+                field.focus();
+                field.select();
+              }
+            };
+            act.append(button);
+          }
+          addCopy('Copy', () => String(t.answer));
+          addCopy('Copy chat', () => turnsMem.map(turn => {
+            const lines = ['You: ' + turn.question, 'PhotoZone AI: ' + turn.answer];
+            if (aiCfg.sources) for (const source of turn.sources || []) {
+              if (source.url) lines.push((source.title || 'Source') + ' — ' + source.url);
+            }
+            return lines.join('\n');
+          }).join('\n\n'));
+          a.append(act);
         }
         return a;
       };
