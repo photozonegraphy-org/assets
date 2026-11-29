@@ -1,419 +1,529 @@
+/* https://cdn.photozonegraphy.com/js/reviews.js
+ * Reviews page: balanced multi-column feed, search + sort, infinite scroll,
+ * a thread drawer with a lazily loaded reply tree, and the write/edit forms.
+ * All review HTML comes from the server (reviews_render.php); this file only
+ * inserts it and wires up actions. */
 (function () {
   'use strict';
-  const CFG = window.PZG_REVIEWS;
+  var CFG = window.PZG_REVIEWS;
   if (!CFG) return;
 
-  const COMMENT_TRUNCATE_AT = 320; // chars — beyond this, show "Read more"
-  const REPLY_TRUNCATE_AT = 220;
+  var AJAX = 'reviews_ajax';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  const feedEl = document.getElementById('reviewsFeed');
-  const loadMoreWrap = document.getElementById('loadMoreWrap');
-  const loadMoreBtn = document.getElementById('loadMoreBtn');
-  const emptyState = document.getElementById('emptyState');
-  const sortSelect = document.getElementById('sortSelect');
-  const countrySelect = document.getElementById('countrySelect');
-  const filterCount = document.getElementById('filterCount');
-  const toastEl = document.getElementById('toast');
+  var feed = $('#reviewsFeed');
+  var moreWrap = $('#loadMoreWrap');
+  var moreBtn = $('#loadMoreBtn');
+  var sentinel = $('#feedSentinel');
+  var emptyEl = $('#emptyState');
+  var sortSel = $('#sortSelect');
+  var searchIn = $('#searchInput');
+  var filterForm = $('#filterForm');
+  var countEl = $('#filterCount');
+  var formArea = $('#formArea');
+  var toastEl = $('#toast');
 
-  let currentOffset = 0;      // how many reviews have been fetched so far
-  let currentSort = CFG.sort;
-  let currentCountry = CFG.country;
-  let loadedReviews = {};     // id -> review object, for edit-form prefill
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function debounce(fn, ms) { var t; return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); }; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
-  function esc(s) {
-    return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-
+  var toastTimer;
   function toast(msg, isError) {
+    if (!toastEl) return;
     toastEl.textContent = msg;
     toastEl.className = 'toast show' + (isError ? ' error' : '');
-    setTimeout(() => { toastEl.className = 'toast'; }, 3200);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.className = 'toast'; }, 3600);
   }
 
-  function profileUrl(username) {
-    return '/profile/' + encodeURIComponent(username);
+  function toFormData(obj) {
+    var fd = new FormData();
+    Object.keys(obj || {}).forEach(function (k) { if (obj[k] != null) fd.append(k, obj[k]); });
+    return fd;
   }
 
-  function starsHtml(rating) {
-    let html = '';
-    for (let i = 1; i <= 5; i++) html += `<i class="fa-${i <= rating ? 'solid' : 'regular'} fa-star"></i>`;
-    return html;
-  }
-
-  function avatarHtml(person, sizeClass) {
-    const inner = person.profile_image
-      ? `<img class="${sizeClass}" src="${esc(person.profile_image)}" alt="${esc(person.full_name)}">`
-      : `<div class="${sizeClass}"><i class="fa-solid fa-user"></i></div>`;
-    return `<a class="rc-avatar-link" href="${profileUrl(person.username)}">${inner}</a>`;
-  }
-
-  /* ── Read-more truncation, shared by review comments and replies ── */
-  function truncatedBodyHtml(fullText, limit, kind, ownerId) {
-    const safe = esc(fullText).replace(/\n/g, '<br>');
-    if (fullText.length <= limit) {
-      return `<div class="${kind}-comment-inner">${safe}</div>`;
-    }
-    // Truncate on the plain text, then re-escape, so we never cut mid-entity.
-    const shortPlain = fullText.slice(0, limit).replace(/\s+\S*$/, ''); // trim trailing partial word
-    const shortSafe = esc(shortPlain).replace(/\n/g, '<br>') + '&hellip;';
-    const fullId = `${kind}-full-${ownerId}`;
-    return `
-      <div class="${kind}-comment-inner" data-truncated="true">
-        <span class="short-text">${shortSafe}</span>
-        <span class="full-text" style="display:none;">${safe}</span>
-      </div>
-      <button type="button" class="${kind === 'rc' ? 'rc-readmore-btn' : 'reply-readmore-btn'}" data-target="${fullId}">Read more</button>
-    `;
-  }
-
-  function renderReplyNode(reply, reviewId, depth) {
-    const canReplyHere = CFG.isLoggedIn;
-    const badge = reply.author_role === 'admin' ? '<span class="reply-badge">PhotoZone Graphy</span>' : '';
-    const bodyHtml = truncatedBodyHtml(reply.body, REPLY_TRUNCATE_AT, 'reply', reply.id);
-    let html = `
-      <div class="reply" data-reply-id="${reply.id}">
-        <div class="reply-head">
-          ${avatarHtml(reply, 'reply-avatar')}
-          <a class="reply-name-link" href="${profileUrl(reply.username)}">${esc(reply.full_name)}</a>
-          ${badge}
-        </div>
-        <div class="reply-body">${bodyHtml}</div>
-        ${canReplyHere ? `<button type="button" class="reply-inline-btn" data-review-id="${reviewId}" data-parent-id="${reply.id}">Reply</button>
-        <div class="reply-form" data-parent-id="${reply.id}">
-          <textarea placeholder="Write a reply..." maxlength="2000"></textarea>
-          <button type="button" class="btn-fill" data-review-id="${reviewId}" data-parent-id="${reply.id}">Post</button>
-        </div>` : ''}
-      </div>`;
-    if (reply.children && reply.children.length) {
-      html += `<div class="reply-children">`;
-      reply.children.forEach(child => { html += renderReplyNode(child, reviewId, depth + 1); });
-      html += `</div>`;
-    }
-    return html;
-  }
-
-  function renderReview(review) {
-    loadedReviews[review.id] = review;
-    const pendingBadge = review.has_pending_edit
-      ? `<div class="rc-pending-badge"><i class="fa-solid fa-hourglass-half"></i> Edit pending approval</div>`
-      : '';
-    const ownerActions = review.is_owner ? `
-      <button type="button" class="rc-edit-btn" data-review-id="${review.id}"><i class="fa-solid fa-pen"></i> Edit</button>
-      <button type="button" class="rc-delete-btn danger" data-review-id="${review.id}"><i class="fa-solid fa-trash"></i> Delete</button>
-    ` : (CFG.isAdmin ? `<button type="button" class="rc-delete-btn danger" data-review-id="${review.id}"><i class="fa-solid fa-trash"></i> Delete</button>` : '');
-    const replyBtn = review.can_reply ? `<button type="button" class="rc-reply-toggle-btn" data-review-id="${review.id}"><i class="fa-regular fa-comment"></i> Reply</button>` : '';
-
-    let repliesHtml = '';
-    if (review.replies && review.replies.length) {
-      repliesHtml = `<div class="replies">` + review.replies.map(r => renderReplyNode(r, review.id, 0)).join('') + `</div>`;
+  /* One place for every request. Always resolves to an object with .ok */
+  function api(method, action, data) {
+    var url = AJAX, opts = { credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+    if (method === 'GET') {
+      var p = new URLSearchParams(data || {});
+      p.set('action', action);
+      url += '?' + p.toString();
     } else {
-      repliesHtml = `<div class="replies" style="display:none;"></div>`;
+      var fd = data instanceof FormData ? data : toFormData(data);
+      fd.set('action', action);
+      fd.set('csrf_token', CFG.csrf);
+      opts.method = 'POST';
+      opts.body = fd;
     }
-
-    const commentHtml = truncatedBodyHtml(review.comment, COMMENT_TRUNCATE_AT, 'rc', review.id);
-
-    return `
-      <div class="review-card" id="review-${review.id}" data-review-id="${review.id}">
-        <div class="rc-head">
-          ${avatarHtml(review, 'rc-avatar')}
-          <div class="rc-identity">
-            <a class="rc-name-link" href="${profileUrl(review.username)}">${esc(review.full_name)}</a>
-            <div class="rc-username"><a href="${profileUrl(review.username)}">@${esc(review.username)}</a></div>
-            ${review.country ? `<div class="rc-meta-row"><span class="rc-country"><i class="fa-solid fa-location-dot"></i> ${esc(review.country)}</span></div>` : ''}
-          </div>
-          <div class="rc-stars">${starsHtml(review.rating)}</div>
-        </div>
-        <div class="rc-comment" data-comment-display>${commentHtml}</div>
-        ${pendingBadge}
-        <div class="rc-actions">
-          ${ownerActions}
-          ${replyBtn}
-        </div>
-        <div class="reply-form top-level-reply-form" data-review-id="${review.id}" style="display:none;">
-          <textarea placeholder="Write a reply..." maxlength="2000"></textarea>
-          <button type="button" class="btn-fill" data-review-id="${review.id}">Post</button>
-        </div>
-        ${repliesHtml}
-      </div>
-    `;
+    return fetch(url, opts)
+      .then(function (r) {
+        return r.text().then(function (t) {
+          try { return JSON.parse(t); } catch (e) { return { ok: false, error: 'Server error (' + r.status + '). Please try again.' }; }
+        });
+      })
+      .catch(function () { return { ok: false, error: 'Network error. Please check your connection.' }; });
   }
 
-  function renderReviews(reviews, append) {
-    const html = reviews.map(renderReview).join('');
-    if (append) feedEl.insertAdjacentHTML('beforeend', html);
-    else feedEl.innerHTML = html;
-    attachFeedListeners();
-    emptyState.style.display = (feedEl.children.length === 0) ? 'block' : 'none';
+  function nodes(html) {
+    var t = document.createElement('template');
+    t.innerHTML = html || '';
+    return Array.prototype.slice.call(t.content.children);
   }
 
-  function updateAggregateDisplay(stats) {
-    document.getElementById('aggScore').textContent = stats.review_count > 0 ? stats.avg_rating.toFixed(1) : '—';
-    document.getElementById('aggCount').textContent = `${stats.review_count.toLocaleString()} review${stats.review_count !== 1 ? 's' : ''}`;
-    document.getElementById('aggStars').innerHTML = starsHtml(Math.round(stats.avg_rating));
+  function child(node, cls) {
+    for (var i = 0; i < node.children.length; i++) if (node.children[i].classList.contains(cls)) return node.children[i];
+    return null;
   }
 
-  /* ── Pagination: first "Load more" click asks the server to skip the
-     PZG_REVIEWS_INITIAL_COUNT already rendered, using the SAME 'offset'
-     query param reviews_ajax.php already supports — it doesn't care
-     whether the offset came from a page of 2 or a page of 50, it's just
-     "skip N approved reviews matching this filter". Subsequent clicks
-     advance by however many rows actually came back. ── */
-  async function fetchPage(offset, append) {
-    const params = new URLSearchParams({ action: 'list', offset, sort: currentSort, country: currentCountry });
-    const res = await fetch(`reviews_ajax?${params.toString()}`);
-    const data = await res.json();
-    if (!data.ok) { toast('Could not load reviews.', true); return; }
-    renderReviews(data.reviews, append);
-    currentOffset = offset + data.reviews.length;
-    loadMoreWrap.style.display = data.has_more ? 'block' : 'none';
-    if (typeof data.total === 'number') {
-      filterCount.textContent = `${data.total.toLocaleString()} review${data.total !== 1 ? 's' : ''}`;
+  /* ───────────── Balanced columns ─────────────
+   * Each new card goes to the currently shortest column, so cards never move
+   * between columns once placed (infinite scroll stays stable) and short cards
+   * fill the gaps that tall ones leave. */
+  var Masonry = (function () {
+    var GAP = 16, MIN = 340, MAXCOLS = 3;
+    var cards = [], cols = [], n = 0;
+
+    function count() {
+      var w = feed.clientWidth || (feed.parentNode && feed.parentNode.clientWidth) || 0;
+      return Math.max(1, Math.min(MAXCOLS, Math.floor((w + GAP) / (MIN + GAP))));
     }
+    function build(num) {
+      feed.textContent = '';
+      cols = [];
+      for (var i = 0; i < num; i++) {
+        var c = document.createElement('div');
+        c.className = 'rv-col';
+        feed.appendChild(c);
+        cols.push(c);
+      }
+      n = num;
+    }
+    function shortest() {
+      var best = cols[0], h = best.offsetHeight;
+      for (var i = 1; i < cols.length; i++) {
+        var ch = cols[i].offsetHeight;
+        if (ch < h) { best = cols[i]; h = ch; }
+      }
+      return best;
+    }
+    function place(list) { list.forEach(function (c) { shortest().appendChild(c); }); }
+
+    return {
+      init: function () {
+        cards = $$('.review-card', feed);
+        feed.classList.add('is-masonry');
+        build(count());
+        place(cards);
+        window.addEventListener('resize', debounce(function () {
+          if (count() !== n) { build(count()); place(cards); }
+        }, 150));
+      },
+      reset: function (list) { cards = list.slice(); build(count()); place(cards); },
+      add: function (list) { cards = cards.concat(list); place(list); },
+      size: function () { return cards.length; }
+    };
+  })();
+
+  /* ───────────── Feed: load, search, sort ───────────── */
+  var state = { sort: CFG.sort, q: CFG.q, offset: CFG.nextOffset, hasMore: CFG.hasMore, loading: false, seq: 0 };
+  var seen = {};
+  $$('.review-card', feed).forEach(function (c) { seen[c.dataset.reviewId] = true; });
+
+  function setCount(total) { if (countEl) countEl.textContent = total.toLocaleString() + (total === 1 ? ' review' : ' reviews'); }
+  function syncMore() { moreWrap.hidden = !state.hasMore; }
+
+  function syncUrl() {
+    var p = new URLSearchParams();
+    if (state.sort !== 'recommended') p.set('sort', state.sort);
+    if (state.q) p.set('q', state.q);
+    var s = p.toString();
+    try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { }
   }
 
-  function reload() {
-    currentOffset = 0;
-    fetchPage(0, false);
+  function loadList(reset) {
+    if (!reset && (state.loading || !state.hasMore)) return;
+    var seq = ++state.seq;
+    state.loading = true;
+    if (reset) feed.classList.add('is-loading');
+    moreBtn.disabled = true;
+    moreBtn.textContent = 'Loading…';
+    api('GET', 'list', { sort: state.sort, q: state.q, offset: reset ? 0 : state.offset }).then(function (d) {
+      if (seq !== state.seq) return;                 // a newer request replaced this one
+      state.loading = false;
+      feed.classList.remove('is-loading');
+      moreBtn.disabled = false;
+      moreBtn.textContent = 'Load more reviews';
+      if (!d.ok) { toast(d.error || 'Could not load reviews.', true); return; }
+      var els = nodes(d.html);
+      if (reset) {
+        seen = {};
+        els = els.filter(function (el) { seen[el.dataset.reviewId] = true; return true; });
+        Masonry.reset(els);
+      } else {
+        els = els.filter(function (el) { if (seen[el.dataset.reviewId]) return false; seen[el.dataset.reviewId] = true; return true; });
+        Masonry.add(els);
+      }
+      state.offset = d.next_offset;
+      state.hasMore = d.has_more;
+      syncMore();
+      setCount(d.total);
+      emptyEl.hidden = Masonry.size() > 0;
+      if (reset) syncUrl();
+    });
   }
 
-  /* ── Initial render from server-side payload (first paint, no extra round-trip) ── */
-  renderReviews(CFG.initialReviews, false);
-  currentOffset = CFG.initialReviews.length;
-  loadMoreWrap.style.display = CFG.hasMore ? 'block' : 'none';
-  updateAggregateDisplay(CFG.aggStats);
+  if (feed) {
+    Masonry.init();
+    syncMore();
+    moreBtn.addEventListener('click', function () { loadList(false); });
+    if ('IntersectionObserver' in window && sentinel) {
+      new IntersectionObserver(function (entries) {
+        if (entries[0].isIntersecting) loadList(false);
+      }, { rootMargin: '700px 0px' }).observe(sentinel);
+    }
+    sortSel.addEventListener('change', function () { state.sort = sortSel.value; loadList(true); });
+    var onSearch = debounce(function () {
+      var v = searchIn.value.trim();
+      if (v === state.q) return;
+      state.q = v;
+      loadList(true);
+    }, 350);
+    searchIn.addEventListener('input', onSearch);
+    filterForm.addEventListener('submit', function (e) { e.preventDefault(); state.q = searchIn.value.trim(); loadList(true); });
+  }
 
-  loadMoreBtn.addEventListener('click', () => fetchPage(currentOffset, true));
-  sortSelect.addEventListener('change', () => { currentSort = sortSelect.value; reload(); });
-  countrySelect.addEventListener('change', () => { currentCountry = countrySelect.value; reload(); });
-
-  /* ── Read more / show less (comments + replies), event-delegated ── */
-  feedEl.addEventListener('click', function (e) {
-    const btn = e.target.closest('.rc-readmore-btn, .reply-readmore-btn');
-    if (!btn) return;
-    const container = btn.previousElementSibling;
-    const shortSpan = container.querySelector('.short-text');
-    const fullSpan = container.querySelector('.full-text');
-    const isCollapsed = fullSpan.style.display === 'none';
-    shortSpan.style.display = isCollapsed ? 'none' : 'inline';
-    fullSpan.style.display = isCollapsed ? 'inline' : 'none';
-    btn.textContent = isCollapsed ? 'Show less' : 'Read more';
+  /* ───────────── Read more (cards, previews, replies) ───────────── */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.tx-toggle');
+    if (!b) return;
+    var box = b.parentNode;
+    var s = $('.tx-short', box), f = $('.tx-full', box);
+    var open = f.hidden;
+    s.hidden = open;
+    f.hidden = !open;
+    b.textContent = open ? 'Show less' : 'Read more';
   });
 
-  /* ── 2-step write form ── */
-  const starPicker = document.getElementById('starPicker');
-  if (starPicker) {
-    const ratingInput = document.getElementById('ratingInput');
-    const starLabel = document.getElementById('starLabel');
-    const toStep2Btn = document.getElementById('toStep2Btn');
-    const backToStep1Btn = document.getElementById('backToStep1Btn');
-    const submitBtn = document.getElementById('submitReviewBtn');
-    const commentInput = document.getElementById('commentInput');
-    const charCounter = document.getElementById('charCounter');
-    const agreeTerms = document.getElementById('agreeTerms');
-    const wcPanel1 = document.getElementById('wcPanel1');
-    const wcPanel2 = document.getElementById('wcPanel2');
-    const stepDot1 = document.getElementById('stepDot1');
-    const stepDot2 = document.getElementById('stepDot2');
-    const stepLine1 = document.getElementById('stepLine1');
+  /* ───────────── Thread drawer ───────────── */
+  var Drawer = (function () {
+    var ov = $('#thOv'), dr = $('#thDrawer'), bodyEl = $('#thBody'), closeBtn = $('#thClose');
+    var current = 0, lastFocus = null, observer = null;
 
-    const RATING_LABELS = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very good', 5: 'Excellent' };
+    function setHash(id, replyId) {
+      try { history.replaceState(null, '', location.pathname + location.search + '#review-' + id + (replyId ? '-reply-' + replyId : '')); } catch (e) { }
+    }
+    function clearHash() {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+    }
+    function listEl() { return $('#thList', dr); }
 
-    function refreshStars(val) {
-      starPicker.querySelectorAll('button').forEach(b => {
-        b.classList.toggle('active', parseInt(b.dataset.val, 10) <= val);
+    function appendNodes(container, html, prepend) {
+      var els = nodes(html);
+      if (prepend) els.reverse();
+      els.forEach(function (el) {
+        if (el.id && $('#' + el.id, dr)) return;      // already on screen
+        if (prepend) container.insertBefore(el, container.firstChild);
+        else container.appendChild(el);
       });
-      starLabel.textContent = val > 0 ? RATING_LABELS[val] : 'Tap a star to rate your experience';
-      toStep2Btn.disabled = !(val > 0);
     }
 
-    starPicker.querySelectorAll('button').forEach(b => {
-      b.addEventListener('click', () => {
-        ratingInput.value = b.dataset.val;
-        refreshStars(parseInt(b.dataset.val, 10));
+    /* top-level replies: auto-load when the end of the list scrolls into view */
+    function stopObserver() { if (observer) { observer.disconnect(); observer = null; } }
+    function watchEnd() {
+      stopObserver();
+      var s = $('#thSentinel', dr);
+      if (!s || !('IntersectionObserver' in window)) return;
+      observer = new IntersectionObserver(function (en) { if (en[0].isIntersecting) loadMoreRoots(); }, { root: dr, rootMargin: '300px' });
+      observer.observe(s);
+    }
+
+    function loadMoreRoots() {
+      var list = listEl();
+      if (!list || list.dataset.busy === '1' || list.dataset.done === '1') return;
+      var btn = $('.js-th-more', dr);
+      list.dataset.busy = '1';
+      if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+      api('GET', 'replies', { review_id: current, parent_id: 0, offset: list.dataset.next || 0, focus: list.dataset.focus || 0 }).then(function (d) {
+        list.dataset.busy = '0';
+        if (btn) { btn.disabled = false; btn.textContent = 'Load more replies'; }
+        if (!d.ok) { toast(d.error || 'Could not load replies.', true); return; }
+        appendNodes(list, d.html);
+        list.dataset.next = d.next_offset;
+        if (d.has_more) { if (btn) btn.hidden = false; watchEnd(); }
+        else { list.dataset.done = '1'; if (btn) btn.hidden = true; stopObserver(); }
       });
-    });
-
-    function goToStep(step) {
-      wcPanel1.classList.toggle('active', step === 1);
-      wcPanel2.classList.toggle('active', step === 2);
-      stepDot1.classList.toggle('done', step === 2);
-      stepDot1.classList.toggle('current', step === 1);
-      stepDot2.classList.toggle('current', step === 2);
-      stepLine1.classList.toggle('done', step === 2);
     }
 
-    toStep2Btn.addEventListener('click', () => goToStep(2));
-    backToStep1Btn.addEventListener('click', () => goToStep(1));
-
-    function refreshCounter() {
-      const len = commentInput.value.length;
-      charCounter.textContent = `${len} / 2000`;
-      charCounter.className = 'char-counter' + (len > 1800 ? ' over' : (len > 1500 ? ' warn' : ''));
-      submitBtn.disabled = !(len > 0 && parseInt(ratingInput.value, 10) > 0 && agreeTerms.checked);
-    }
-    commentInput.addEventListener('input', refreshCounter);
-    agreeTerms.addEventListener('change', refreshCounter);
-
-    document.getElementById('reviewForm').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      submitBtn.disabled = true;
-      const fd = new FormData(this);
-      fd.append('action', 'submit');
-      try {
-        const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
-        const rawText = await res.text();
-        let data;
-        try {
-          data = JSON.parse(rawText);
-        } catch (parseErr) {
-          console.error('Non-JSON response from reviews_ajax:', rawText);
-          toast(`Server error (HTTP ${res.status}). Please try again.`, true);
-          submitBtn.disabled = false;
+    /* children of one reply, loaded on demand */
+    function loadChildren(node, focusId) {
+      var btn = child(node, 'rp-expand'), box = child(node, 'rp-children');
+      if (!box || box.dataset.busy === '1') return Promise.resolve();
+      if (focusId) box.dataset.focus = focusId;
+      box.dataset.busy = '1';
+      if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+      return api('GET', 'replies', { review_id: current, parent_id: node.dataset.replyId, offset: box.dataset.next || 0, focus: box.dataset.focus || 0 }).then(function (d) {
+        box.dataset.busy = '0';
+        if (!d.ok) {
+          toast(d.error || 'Could not load replies.', true);
+          if (btn) { btn.disabled = false; btn.textContent = 'Show replies'; }
           return;
         }
-        if (data.ok) {
-          toast(data.message);
-          document.getElementById('formArea').innerHTML = `
-            <div class="write-card"><div class="write-card-body">
-              <div class="already-reviewed">
-                <i class="fa-solid fa-circle-check"></i>
-                <span>Thank you — your review is awaiting approval.</span>
-              </div>
-            </div></div>`;
-        } else if (data.error === 'already_reviewed') {
-          toast(data.message, true);
-        } else {
-          toast(data.error || 'Something went wrong.', true);
-          submitBtn.disabled = false;
+        appendNodes(box, d.html);
+        box.dataset.next = d.next_offset;
+        if (btn) {
+          if (d.has_more) { btn.disabled = false; btn.textContent = 'Show ' + plural(d.total - d.next_offset, 'more reply', 'more replies'); }
+          else btn.remove();
         }
-      } catch (err) {
-        toast('Network error: ' + err.message, true);
-        submitBtn.disabled = false;
-      }
+      });
+    }
+
+    function focusNode(id, expand) {
+      var node = $('#reply-' + id, dr);
+      if (!node) return;
+      node.classList.add('is-focus');
+      node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (expand) loadChildren(node);
+    }
+
+    function expandPath(path, i) {
+      var node = $('#reply-' + path[i], dr);
+      if (!node) return;
+      if (i === path.length - 1) { focusNode(path[i], false); return; }
+      loadChildren(node, path[i + 1]).then(function () { expandPath(path, i + 1); });
+    }
+
+    function open(id, o) {
+      o = o || {};
+      current = id;
+      lastFocus = document.activeElement;
+      bodyEl.innerHTML = '<p class="dr-loading">Loading…</p>';
+      dr.classList.add('on');
+      ov.classList.add('on');
+      dr.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('dr-open');
+      closeBtn.focus();
+      setHash(id, o.focus && !o.expand ? o.focus : 0);
+
+      api('GET', 'thread', { id: id, focus: o.focus || 0 }).then(function (d) {
+        if (current !== id) return;
+        if (!d.ok) { bodyEl.innerHTML = '<p class="dr-loading">' + esc(d.error || 'This review could not be loaded.') + '</p>'; return; }
+        bodyEl.innerHTML = d.head
+          + '<h3 class="th-title">Replies</h3>'
+          + '<div class="th-list" id="thList" data-next="' + d.next_offset + '" data-focus="' + (d.focus_root || 0) + '">' + d.html + '</div>'
+          + (d.total === 0 ? '<p class="muted th-empty" id="thEmpty">No replies yet. Be the first to reply.</p>' : '')
+          + '<div class="th-foot"><button type="button" class="btn-out js-th-more"' + (d.has_more ? '' : ' hidden') + '>Load more replies</button><div id="thSentinel"></div></div>';
+        if (d.has_more) watchEnd();
+        var ta = $('#thTopText', dr);
+        if (ta) {
+          var cnt = $('#thTopCount', dr), max = ta.maxLength;
+          ta.addEventListener('input', function () { cnt.textContent = ta.value.length + ' / ' + max; });
+        }
+        if (o.compose && ta) ta.focus();
+        if (d.path && d.path.length > 1) expandPath(d.path, 0);
+        else if (d.path && d.path.length === 1) focusNode(d.path[0], !!o.expand);
+      });
+    }
+
+    function close() {
+      if (!current) return;
+      current = 0;
+      stopObserver();
+      dr.classList.remove('on');
+      ov.classList.remove('on');
+      dr.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('dr-open');
+      clearHash();
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    /* replies: post, toggle form, delete */
+    function toggleForm(node) {
+      var f = node.querySelector('.rp-form');
+      if (!f) return;
+      f.hidden = !f.hidden;
+      if (!f.hidden) f.querySelector('textarea').focus();
+    }
+
+    function postNested(btn) {
+      var node = btn.closest('.rp');
+      var ta = node.querySelector('.rp-form textarea');
+      var text = ta.value.trim();
+      if (!text) return;
+      btn.disabled = true;
+      api('POST', 'reply', { review_id: current, parent_reply_id: node.dataset.replyId, body: text }).then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) { toast(d.error || 'Could not post your reply.', true); return; }
+        ta.value = '';
+        node.querySelector('.rp-form').hidden = true;
+        appendNodes(child(node, 'rp-children'), d.html, true);
+        toast(d.message);
+      });
+    }
+
+    function postTop(btn) {
+      var ta = $('#thTopText', dr);
+      var text = ta.value.trim();
+      if (!text) return;
+      btn.disabled = true;
+      api('POST', 'reply', { review_id: current, body: text }).then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) { toast(d.error || 'Could not post your reply.', true); return; }
+        ta.value = '';
+        var cnt = $('#thTopCount', dr); if (cnt) cnt.textContent = '0 / ' + ta.maxLength;
+        var empty = $('#thEmpty', dr); if (empty) empty.remove();
+        appendNodes(listEl(), d.html, true);
+        toast(d.message);
+      });
+    }
+
+    function deleteReply(btn) {
+      var node = btn.closest('.rp');
+      if (!confirm('Delete this reply? Replies under it will be hidden too.')) return;
+      api('POST', 'delete_reply', { reply_id: node.dataset.replyId }).then(function (d) {
+        if (!d.ok) { toast(d.error || 'Could not delete.', true); return; }
+        node.remove();
+        toast(d.message);
+      });
+    }
+
+    dr.addEventListener('click', function (e) {
+      var b;
+      if ((b = e.target.closest('.js-th-more'))) { loadMoreRoots(); return; }
+      if ((b = e.target.closest('.js-load-children'))) { loadChildren(b.closest('.rp')); return; }
+      if ((b = e.target.closest('.js-reply-to'))) { toggleForm(b.closest('.rp')); return; }
+      if ((b = e.target.closest('.js-cancel-reply'))) { b.closest('.rp-form').hidden = true; return; }
+      if ((b = e.target.closest('.js-post-reply'))) { postNested(b); return; }
+      if ((b = e.target.closest('.js-post-top'))) { postTop(b); return; }
+      if ((b = e.target.closest('.js-del-reply'))) { deleteReply(b); return; }
+    });
+    ov.addEventListener('click', close);
+    closeBtn.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) close(); });
+
+    return { open: open, close: close };
+  })();
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.js-open-thread');
+    if (!b) return;
+    var card = b.closest('.review-card');
+    if (!card) return;
+    var focus = parseInt(b.dataset.focus || '0', 10);
+    Drawer.open(parseInt(card.dataset.reviewId, 10), {
+      compose: b.dataset.compose === '1',
+      focus: focus,
+      expand: b.classList.contains('pv-sub')
+    });
+  });
+
+  function openFromHash() {
+    var m = /^#review-(\d+)(?:-reply-(\d+))?$/.exec(location.hash);
+    if (m) Drawer.open(parseInt(m[1], 10), { focus: m[2] ? parseInt(m[2], 10) : 0 });
+  }
+  window.addEventListener('hashchange', openFromHash);
+  openFromHash();
+
+  /* ───────────── Write form (2 steps) ───────────── */
+  function initWriteForm() {
+    var picker = $('#starPicker');
+    if (!picker) return;
+    var ratingInput = $('#ratingInput'), label = $('#starLabel'), next = $('#toStep2Btn'), back = $('#backToStep1Btn');
+    var submit = $('#submitReviewBtn'), comment = $('#commentInput'), counter = $('#charCounter'), agree = $('#agreeTerms');
+    var p1 = $('#wcPanel1'), p2 = $('#wcPanel2'), d1 = $('#stepDot1'), d2 = $('#stepDot2'), l1 = $('#stepLine1');
+    var LABELS = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very good', 5: 'Excellent' };
+    var max = CFG.reviewLen || 2000;
+
+    function paint(val) {
+      $$('button', picker).forEach(function (b) { b.classList.toggle('active', parseInt(b.dataset.val, 10) <= val); });
+      label.textContent = val > 0 ? LABELS[val] : 'Select a star to rate your experience';
+      next.disabled = !(val > 0);
+    }
+    $$('button', picker).forEach(function (b) {
+      b.addEventListener('click', function () { ratingInput.value = b.dataset.val; paint(parseInt(b.dataset.val, 10)); });
+    });
+    function step(n) {
+      p1.classList.toggle('active', n === 1);
+      p2.classList.toggle('active', n === 2);
+      d1.classList.toggle('done', n === 2);
+      d1.classList.toggle('current', n === 1);
+      d2.classList.toggle('current', n === 2);
+      l1.classList.toggle('done', n === 2);
+      if (n === 2) comment.focus();
+    }
+    next.addEventListener('click', function () { step(2); });
+    back.addEventListener('click', function () { step(1); });
+
+    function refresh() {
+      var len = comment.value.length;
+      counter.textContent = len + ' / ' + max;
+      counter.className = 'char-counter' + (len > max * 0.9 ? ' over' : (len > max * 0.75 ? ' warn' : ''));
+      submit.disabled = !(len > 0 && parseInt(ratingInput.value, 10) > 0 && agree.checked);
+    }
+    comment.addEventListener('input', refresh);
+    agree.addEventListener('change', refresh);
+
+    $('#reviewForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      submit.disabled = true;
+      api('POST', 'submit', new FormData(this)).then(function (d) {
+        if (d.ok) { toast(d.message); if (d.panel_html) formArea.innerHTML = d.panel_html; return; }
+        if (d.error === 'already_reviewed' && d.panel_html) { formArea.innerHTML = d.panel_html; toast(d.message, true); return; }
+        toast(d.error || 'Something went wrong.', true);
+        submit.disabled = false;
+      });
     });
   }
+  initWriteForm();
 
-  /* ── Edit / Delete / Restore / Reply — event delegation on the feed ── */
-  function attachFeedListeners() {
-    feedEl.querySelectorAll('.rc-edit-btn').forEach(btn => {
-      btn.addEventListener('click', function () {
-        const id = this.dataset.reviewId;
-        const review = loadedReviews[id];
-        const card = document.getElementById(`review-${id}`);
-        const display = card.querySelector('[data-comment-display]');
-        if (card.querySelector('.rc-edit-form')) return;
-        const formHtml = `
-          <div class="rc-edit-form">
-            <textarea>${esc(review.comment)}</textarea>
-            <div class="rc-edit-form-actions">
-              <button type="button" class="btn-fill rc-edit-save-btn" data-review-id="${id}">Save edit</button>
-              <button type="button" class="btn-out rc-edit-cancel-btn">Cancel</button>
-            </div>
-          </div>`;
-        display.insertAdjacentHTML('afterend', formHtml);
-        card.querySelector('.rc-edit-cancel-btn').addEventListener('click', () => card.querySelector('.rc-edit-form').remove());
-        card.querySelector('.rc-edit-save-btn').addEventListener('click', async function () {
-          const newText = card.querySelector('.rc-edit-form textarea').value.trim();
-          if (!newText) return;
-          const fd = new FormData();
-          fd.append('action', 'edit');
-          fd.append('review_id', id);
-          fd.append('comment', newText);
-          fd.append('csrf_token', CFG.csrfToken);
-          const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
-          const data = await res.json();
-          if (data.ok) {
-            toast(data.message);
-            card.querySelector('.rc-edit-form').remove();
-            if (!card.querySelector('.rc-pending-badge')) {
-              display.insertAdjacentHTML('afterend', `<div class="rc-pending-badge"><i class="fa-solid fa-hourglass-half"></i> Edit pending approval</div>`);
-            }
-          } else {
-            toast(data.error || 'Could not save edit.', true);
-          }
-        });
+  /* ───────────── My review panel (edit, delete, restore, city) ───────────── */
+  formArea.addEventListener('click', function (e) {
+    var b;
+    if ((b = e.target.closest('.js-my-edit'))) {
+      var f = $('.my-edit', formArea);
+      f.hidden = false;
+      $('textarea', f).focus();
+      return;
+    }
+    if ((b = e.target.closest('.js-my-cancel'))) { $('.my-edit', formArea).hidden = true; return; }
+    if ((b = e.target.closest('.js-my-save'))) {
+      var form = b.closest('.my-edit');
+      var text = $('textarea', form).value.trim();
+      if (!text) return;
+      b.disabled = true;
+      api('POST', 'edit', { review_id: form.dataset.reviewId, comment: text }).then(function (d) {
+        b.disabled = false;
+        if (!d.ok) { toast(d.error || 'Could not save.', true); return; }
+        toast(d.message);
+        if (d.panel_html) formArea.innerHTML = d.panel_html;
       });
-    });
-
-    feedEl.querySelectorAll('.rc-delete-btn').forEach(btn => {
-      btn.addEventListener('click', async function () {
-        if (!confirm('Delete this review?')) return;
-        const id = this.dataset.reviewId;
-        const fd = new FormData();
-        fd.append('action', 'delete');
-        fd.append('review_id', id);
-        fd.append('csrf_token', CFG.csrfToken);
-        const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (data.ok) {
-          toast(data.message);
-          document.getElementById(`review-${id}`).remove();
-        } else {
-          toast(data.error || 'Could not delete.', true);
-        }
+      return;
+    }
+    if ((b = e.target.closest('.js-my-delete'))) {
+      if (!confirm('Delete your review? You can restore it later.')) return;
+      api('POST', 'delete', { review_id: b.dataset.reviewId }).then(function (d) {
+        if (!d.ok) { toast(d.error || 'Could not delete.', true); return; }
+        toast(d.message);
+        if (d.panel_html) formArea.innerHTML = d.panel_html;
       });
-    });
-
-    feedEl.querySelectorAll('.rc-reply-toggle-btn').forEach(btn => {
-      btn.addEventListener('click', function () {
-        const id = this.dataset.reviewId;
-        const form = feedEl.querySelector(`.top-level-reply-form[data-review-id="${id}"]`);
-        form.style.display = form.style.display === 'none' ? 'flex' : 'none';
-        if (form.style.display === 'flex') form.querySelector('textarea').focus();
+      return;
+    }
+    if ((b = e.target.closest('.js-my-restore'))) {
+      api('POST', 'restore', { review_id: b.dataset.reviewId }).then(function (d) {
+        if (!d.ok) { toast(d.error || 'Could not restore.', true); return; }
+        toast(d.message);
+        if (d.panel_html) formArea.innerHTML = d.panel_html;
       });
+    }
+  });
+
+  formArea.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.id !== 'cityToggle') return;
+    api('POST', 'set_city', { review_id: t.dataset.reviewId, show_city: t.checked ? 1 : 0 }).then(function (d) {
+      if (!d.ok) { t.checked = !t.checked; toast(d.error || 'Could not update.', true); return; }
+      toast(d.message);
     });
-
-    feedEl.querySelectorAll('.reply-inline-btn').forEach(btn => {
-      btn.addEventListener('click', function () {
-        const parentId = this.dataset.parentId;
-        const form = feedEl.querySelector(`.reply-form[data-parent-id="${parentId}"]`);
-        form.style.display = (form.style.display === 'none' || !form.style.display) ? 'flex' : 'none';
-        if (form.style.display === 'flex') form.querySelector('textarea').focus();
-      });
-    });
-
-    feedEl.querySelectorAll('.reply-form button, .top-level-reply-form button').forEach(btn => {
-      btn.addEventListener('click', async function () {
-        const reviewId = this.dataset.reviewId;
-        const parentId = this.dataset.parentId || '';
-        const form = this.closest('.reply-form') || this.closest('.top-level-reply-form');
-        const textarea = form.querySelector('textarea');
-        const body = textarea.value.trim();
-        if (!body) return;
-
-        const fd = new FormData();
-        fd.append('action', 'reply');
-        fd.append('review_id', reviewId);
-        if (parentId) fd.append('parent_reply_id', parentId);
-        fd.append('body', body);
-        fd.append('csrf_token', CFG.csrfToken);
-
-        const res = await fetch('reviews_ajax', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (data.ok) {
-          textarea.value = '';
-          const card = document.getElementById(`review-${reviewId}`);
-          const repliesContainer = card.querySelector('.replies');
-          if (repliesContainer.style.display === 'none') repliesContainer.style.display = 'block';
-          const newHtml = renderReplyNode(data.reply, reviewId, 0);
-          if (parentId) {
-            const parentNode = card.querySelector(`.reply[data-reply-id="${parentId}"]`);
-            let childrenWrap = parentNode.querySelector('.reply-children');
-            if (!childrenWrap) {
-              childrenWrap = document.createElement('div');
-              childrenWrap.className = 'reply-children';
-              parentNode.appendChild(childrenWrap);
-            }
-            childrenWrap.insertAdjacentHTML('beforeend', newHtml);
-          } else {
-            repliesContainer.insertAdjacentHTML('beforeend', newHtml);
-          }
-          form.style.display = 'none';
-          attachFeedListeners();
-        } else {
-          toast(data.error || 'Could not post reply.', true);
-        }
-      });
-    });
-  }
+  });
 })();
