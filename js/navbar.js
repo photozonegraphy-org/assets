@@ -1620,7 +1620,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           try { const items = JSON.parse(localStorage.getItem(bookmarkKey) || '[]'); if (Array.isArray(items)) saved = items.filter(Number.isSafeInteger).slice(0, 30); } catch { }
           const siteContext = { ...last?.siteContext };
           if (/\b(saved|bookmarked) contests?\b/i.test(qs)) siteContext.saved = saved;
-          const [d] = await Promise.all([api('ask', { q: qs, thread, suggestionId, request: uuid(), contestCard, siteContext }, ctl.signal), md()]);
+          const [d] = await Promise.all([api('ask', { q: qs, thread, suggestionId, request: uuid(), contestCard, siteContext, analyticsRange: /^\/user\/analytics(?:\.php)?\/?$/.test(location.pathname) ? Number(document.querySelector('[data-act="range"][aria-pressed="true"]')?.dataset.r || 0) : 0 }, ctl.signal), md()]);
           if (Number.isSafeInteger(d.turn.bookmarkId) && curUser() === bookmarkOwner) {
             try {
               localStorage.setItem(bookmarkKey, JSON.stringify([d.turn.bookmarkId, ...saved.filter(id => id !== d.turn.bookmarkId)].slice(0, 30)));
