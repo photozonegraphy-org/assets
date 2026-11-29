@@ -113,9 +113,9 @@
                 : '';
             const cameraHtml = (img.camera_model || img.lens_model)
                 ? '<div class="feed-card-camera">' +
-                  (img.camera_model ? '<span><i class="fa-solid fa-camera"></i> ' + eh(img.camera_model) + '</span>' : '') +
-                  (img.lens_model ? '<span><i class="fa-solid fa-circle-notch"></i> ' + eh(img.lens_model) + '</span>' : '') +
-                  '</div>'
+                (img.camera_model ? '<span><i class="fa-solid fa-camera"></i> ' + eh(img.camera_model) + '</span>' : '') +
+                (img.lens_model ? '<span><i class="fa-solid fa-circle-notch"></i> ' + eh(img.lens_model) + '</span>' : '') +
+                '</div>'
                 : '';
             const canReport = parseInt(img.user_id, 10) !== CFG.userId;
             const permalink = imageUrl(img);
@@ -148,26 +148,11 @@
                 '</div>' +
                 '<div class="feed-card-body">' +
                 (img.title ? '<div class="feed-card-title">' + eh(img.title) + '</div>' : '') +
-                '<div class="feed-card-visuals-slot"></div>' +
                 catsHtml + tagsHtml + cameraHtml +
                 '</div>';
 
             wireCardActions(article);
             return article;
-        }
-
-        function renderVisualsInto(card, visualsText) {
-            const slot = card.querySelector('.feed-card-visuals-slot');
-            if (!slot || !visualsText) return;
-            const TRUNCATE_AT = 220;
-            const needsMore = visualsText.length > TRUNCATE_AT;
-            const truncated = needsMore ? visualsText.slice(0, TRUNCATE_AT) + '…' : visualsText;
-            slot.outerHTML =
-                '<div class="feed-card-visuals' + (needsMore ? ' is-collapsed' : '') + '" data-full="' + eh(visualsText) + '">' +
-                '<div class="feed-visuals-hd"><i class="fa-solid fa-sparkles"></i> AI description</div>' +
-                '<p class="feed-visuals-text">' + eh(truncated) + '</p>' +
-                (needsMore ? '<button type="button" class="feed-visuals-more" data-action="expand-visuals">Read more</button>' : '') +
-                '</div>';
         }
 
         function wireCardActions(scope) {
@@ -194,7 +179,7 @@
                     const card = btn.closest('.feed-card');
                     const url = card ? (BASE_URL + card.dataset.permalink) : '';
                     if (url && navigator.clipboard) {
-                        navigator.clipboard.writeText(url).then(function () { showToast('Link copied!'); }).catch(function () {});
+                        navigator.clipboard.writeText(url).then(function () { showToast('Link copied!'); }).catch(function () { });
                     }
                 });
             });
@@ -204,18 +189,6 @@
                 btn.addEventListener('click', function (e) {
                     e.preventDefault();
                     window.location.href = BASE_URL + '/gallery?report=' + btn.dataset.img;
-                });
-            });
-            scope.querySelectorAll('[data-action="expand-visuals"]').forEach(function (btn) {
-                if (btn.dataset.bound) return;
-                btn.dataset.bound = '1';
-                btn.addEventListener('click', function () {
-                    const wrap = btn.closest('.feed-card-visuals');
-                    const full = wrap.dataset.full;
-                    const textEl = wrap.querySelector('.feed-visuals-text');
-                    textEl.textContent = full;
-                    wrap.classList.remove('is-collapsed');
-                    btn.remove();
                 });
             });
         }
@@ -245,18 +218,6 @@
                 feedRoot.classList.remove('feed-grid-mode');
                 feedRoot.classList.add('feed-list-mode');
             }
-        }
-
-        function fetchVisualsBatch(ids) {
-            if (!ids.length) return Promise.resolve({});
-            return fetch(BASE_URL + '/home_feed_api?action=visuals', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ids: ids }),
-            })
-                .then(function (r) { return r.json(); })
-                .then(function (data) { return (data.success && data.visuals) ? data.visuals : {}; })
-                .catch(function () { return {}; });
         }
 
         function loadNextPage() {
@@ -292,14 +253,6 @@
                     renderedCount += cards.length;
                     setFeedMode();
                     fillTimestamps(feedRoot);
-
-                    const ids = data.images.map(function (i) { return i.id; });
-                    fetchVisualsBatch(ids).then(function (visualsMap) {
-                        cards.forEach(function (card) {
-                            const id = card.dataset.id;
-                            if (visualsMap[id]) renderVisualsInto(card, visualsMap[id]);
-                        });
-                    });
 
                     if (!hasMore) endMsg.classList.add('show');
                     isLoading = false;

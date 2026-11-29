@@ -311,7 +311,7 @@ function placeItem(img, idx) {
 
   item.innerHTML =
     '<div class="gal-img-w" style="aspect-ratio:' + ratio + '">' +
-  '<img class="gal-img" data-src="' + eh(img.thumb_url || img.image_url) + '" alt="' + eh(img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
+    '<img class="gal-img" data-src="' + eh(img.thumb_url || img.image_url) + '" alt="' + eh(img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
     (cats[0] ? '<div class="gh-cat">' + eh(cats[0]) + '</div>' : '') +
     '<div class="gh-actions">' + likeBtnHtml +
     '<button class="gh-btn" title="Copy link" aria-label="Copy link" data-action="copy"><i class="fas fa-link"></i></button>' +
@@ -674,7 +674,6 @@ function panelHtml(d, full) {
   }
   h += '</div>';
 
-  if (a && a.summary) h += '<p class="gm-lede">' + eh(a.summary) + '</p>';
 
   h += '<dl class="gm-stats"><div><dt>Views</dt><dd data-stat="views">' + fmtCount(d.view_count) + '</dd></div>' +
     '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +
@@ -686,17 +685,12 @@ function panelHtml(d, full) {
   if (!full) {
     h += '<div class="gm-skel" style="height:84px"></div><div class="gm-skel" style="height:150px"></div>';
   } else {
-    // about this photograph (mood, composition, ... from GenSoki, plus the admin Visuals text)
-    if (a || d.visuals) {
+    // about this photograph (mood, composition, ... from GenSoki)
+    if (a) {
       h += '<section class="gm-sec"><h3 class="gm-h">About this photograph</h3>';
       const facets = a ? [['Mood', a.mood], ['Time of day', a.time_of_day], ['Composition', a.composition], ['Palette', a.colors]].filter(function (f) { return f[1]; }) : [];
       if (facets.length) h += '<ul class="gm-facets">' + facets.map(function (f) { return '<li><span>' + f[0] + '</span>' + eh(cap(f[1])) + '</li>'; }).join('') + '</ul>';
       if (a && a.subjects && a.subjects.length) h += '<ul class="gm-chips" aria-label="Subjects">' + a.subjects.slice(0, 12).map(function (s) { return '<li>' + eh(s) + '</li>'; }).join('') + '</ul>';
-      if (d.visuals) {
-        const long = d.visuals.split(/\s+/).length > 60;
-        h += '<div class="gm-rm' + (long ? '' : ' open') + '" data-rm><div class="gm-rm-body">' + eh(d.visuals) + '</div>' +
-          (long ? '<button type="button" class="gm-rm-btn" data-act="rm"><span>Read more</span><i class="fas fa-chevron-down"></i></button>' : '') + '</div>';
-      }
       h += '<p class="gm-ai-note"><i class="fas fa-circle-info"></i> Written by PhotoZone AI. It can make mistakes, see our <a href="/terms#photozone-ai" target="_blank" rel="noopener">terms</a>.</p></section>';
     }
 
