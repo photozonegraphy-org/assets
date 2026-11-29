@@ -782,7 +782,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
-      { l: 'My activity', h: '/liked_images', ic: 'activity', d: 'Photos you liked', k: 'activity likes liked history', ch: [{ l: 'Liked images', h: '/liked_images', ic: 'heart' }] },
+      { l: 'My activity', h: ST + 'activity', ic: 'activity', k: 'activity likes history' },
       { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', d: 'Awards you have earned', k: 'claim certificate' },
       { l: 'Settings', h: '/user/settings', ic: 'sliders', d: 'Account and security', k: 'preferences' },
       { l: 'Billing', h: ST + 'billing', ic: 'card', d: 'Plan, invoices and cards', k: 'pro subscription payment' }
@@ -1308,11 +1308,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         '<div class="ai-banner" data-banner hidden></div>' +
         '<div class="ai-body" data-body><section data-chat aria-live="polite"></section><section class="ai-set" data-set hidden></section></div>' +
         '<footer class="ai-foot"><div data-lock hidden></div>' +
-        '<form data-form><div class="ai-bar" data-bar><div class="ai-in"><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything…"></textarea><button type="submit" class="ai-send" aria-label="Send" disabled>' + ic('arrowr', 18).replace('<svg ', '<svg style="transform:rotate(-90deg)" ') + '</button></div></div><div class="ai-cnt" data-cnt></div></form>' +
+        '<form data-form><div class="ai-bar" data-bar><div class="ai-in"><span data-prompt-host></span><button type="submit" class="ai-send" aria-label="Send" disabled>' + ic('arrowr', 18).replace('<svg ', '<svg style="transform:rotate(-90deg)" ') + '</button></div></div><div class="ai-cnt" data-cnt></div></form>' +
         '<p class="ai-note">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact">Contact</a></p></footer>';
       document.body.append(panel);
       const $q = (s) => panel.querySelector(s);
-      const chat = $q('[data-chat]'), setEl = $q('[data-set]'), form = $q('[data-form]'), barw = $q('[data-bar]'), ta = $q('textarea'), sendBtn = $q('.ai-send'),
+      const host = $q('[data-prompt-host]');
+      const promptRoot = host.attachShadow({ mode: 'open' });
+      promptRoot.innerHTML = '<style>:host{display:block;flex:1 1 0%;min-width:0}textarea{display:block;box-sizing:border-box;width:100%;height:36px;min-height:36px;max-height:140px;margin:0;padding:7px 0;border:0;outline:0;background:transparent;color:var(--pz-ink,#182022);font:500 15px/22px var(--pz-font,system-ui);resize:none;overflow:auto;scrollbar-width:none;appearance:none}textarea::placeholder{color:#77828c;opacity:1}textarea::-webkit-scrollbar{display:none}@media(max-width:768px){textarea{font-size:16px}}</style><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything…"></textarea>';
+      const chat = $q('[data-chat]'), setEl = $q('[data-set]'), form = $q('[data-form]'), barw = $q('[data-bar]'), ta = promptRoot.querySelector('textarea'), sendBtn = $q('.ai-send'),
         cnt = $q('[data-cnt]'), lockEl = $q('[data-lock]'), body = $q('[data-body]'), gear = $q('[data-gear]'
         ), bannerEl = $q('[data-banner]');
       let thread = '', busy = false, locked = false, lockKind = '', quota = null, quotaAt = 0, opener = null, limT = 0, ctl = null, view = 'chat', pane = 'me', turnsMem = [], prefsCache = null, limCard = null, saveT = 0;
@@ -1504,7 +1507,9 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const cardObserver = new IntersectionObserver(syncLockReminder, { root: body });
       const layout = () => { const c = view === 'chat'; chat.hidden = !c; setEl.hidden = c; form.hidden = !c || locked; syncLockReminder(); gear.setAttribute('aria-pressed', String(!c)); };
       const setView = (v) => { view = v; layout(); };
-      const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.max(36, Math.min(ta.scrollHeight, 140)) + 'px'; };
+      const autosize = () => { if (!ta.getClientRects().length) return; ta.style.height = '36px'; ta.style.height = Math.min(140, Math.max(36, ta.scrollHeight)) + 'px'; if (!ta.value) ta.scrollTop = 0; };
+      let lastPromptWidth = 0;
+      new ResizeObserver(() => { const w = host.clientWidth; if (w && lastPromptWidth !== w) { lastPromptWidth = w; autosize(); } }).observe(host);
       const onInput = () => { autosize(); sendBtn.disabled = busy || !ta.value.trim(); const n = ta.value.length; cnt.textContent = n > aiLen * .7 ? n + '/' + aiLen : ''; cnt.classList.toggle('is-hot', n >= aiLen * .95); barw.classList.toggle('is-typing', !!ta.value); };
       const setBusy = (b) => { busy = b; barw.classList.toggle('is-busy', b); sendBtn.disabled = b || !ta.value.trim(); };
 
@@ -2154,7 +2159,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       document.addEventListener('click', (e) => { if (fly && fly.dataset.pin === '1' && !e.target.closest('.pzsb-fly,.pzsb-rb[data-rail]')) { fly.dataset.pin = ''; hideFly(0); } });
       document.addEventListener('keydown', (e) => {
         if (!root) return;
-        const typing = /input|textarea|select/i.test((document.activeElement || {}).tagName || '') || (document.activeElement && document.activeElement.isContentEditable);
+        const typing = !!e.composedPath().some(el => el?.matches?.('textarea,[data-prompt-host]')) || /input|textarea|select/i.test((document.activeElement || {}).tagName || '') || (document.activeElement && document.activeElement.isContentEditable);
         if (e.key === 'Escape') { if (fly) { fly.dataset.pin = ''; hideFly(0); } if (!wide() && !folded()) setFold(true); }
         else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
           if (e.key === '[') setFold(!folded());
