@@ -4,42 +4,78 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-  /* Billing period: monthly, every 4 months or yearly. Changes the prices shown and the checkout links. */
+  /* Billing period. Changes the prices on the cards, in the table header and in every checkout link. */
+  const state = { interval: 'yearly' };
+
+  function setInterval_(interval, remember) {
+    const page = $('.page');
+    state.interval = interval;
+    if (page) page.dataset.interval = interval;
+    $$('#intervalToggle .tg').forEach(b => {
+      const on = b.dataset.i === interval;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $$('[data-cta]').forEach(a => {
+      a.href = '/checkout?plan=' + encodeURIComponent(a.dataset.cta) + '&interval=' + encodeURIComponent(interval);
+    });
+    if (remember && window.history && history.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('interval', interval);
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  }
+
   function initInterval() {
     const group = $('#intervalToggle');
-    const grid = $('#plans-grid');
-    if (!group || !grid) return;
+    const page = $('.page');
+    if (!group || !page) return;
     const buttons = $$('.tg', group);
-
-    const set = (interval, remember) => {
-      grid.dataset.interval = interval;
-      buttons.forEach(b => {
-        const on = b.dataset.i === interval;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
-      $$('[data-cta]').forEach(a => {
-        a.href = '/checkout?plan=' + encodeURIComponent(a.dataset.cta) + '&interval=' + encodeURIComponent(interval);
-      });
-      if (remember && window.history && history.replaceState) {
-        const url = new URL(window.location.href);
-        url.searchParams.set('interval', interval);
-        history.replaceState(null, '', url.pathname + url.search + url.hash);
-      }
-    };
-
     buttons.forEach((b, index) => {
-      b.addEventListener('click', () => set(b.dataset.i, true));
+      b.addEventListener('click', () => setInterval_(b.dataset.i, true));
       b.addEventListener('keydown', e => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
         e.preventDefault();
         const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
           : (index + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
         buttons[next].focus();
-        set(buttons[next].dataset.i, true);
+        setInterval_(buttons[next].dataset.i, true);
       });
     });
-    set(grid.dataset.interval || 'yearly', false);
+    setInterval_(page.dataset.interval || 'yearly', false);
+  }
+
+  /* Phones: one plan at a time. On wider screens every card is visible and the tabs are hidden by CSS. */
+  function showPlan(plan) {
+    $$('.plan').forEach(p => p.classList.toggle('is-active', p.dataset.plan === plan));
+    $$('#planTabs .pt').forEach(b => {
+      const on = b.dataset.plan === plan;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function initTabs() {
+    const tabs = $('#planTabs');
+    if (!tabs) return;
+    $$('.pt', tabs).forEach(b => b.addEventListener('click', () => showPlan(b.dataset.plan)));
+  }
+
+  /* Find your plan: the highest tier any answer needs. */
+  function initFinder() {
+    const form = $('#finder');
+    const out = $('#finderResult');
+    if (!form || !out) return;
+    const rank = { free: 0, pro: 1, max: 2 };
+    const update = () => {
+      let best = null;
+      $$('input[type="radio"]:checked', form).forEach(i => {
+        if (best === null || rank[i.value] > rank[best]) best = i.value;
+      });
+      $$('.res', out).forEach(r => { r.hidden = r.dataset.tier !== best; });
+      $$('.plan').forEach(p => p.classList.toggle('rec', best !== null && p.dataset.plan === best));
+      if (best) showPlan(best);
+    };
+    form.addEventListener('change', update);
   }
 
   /* Comparison table: hide rows that are the same on every plan. */
@@ -48,7 +84,6 @@
     const table = $('#compareTable');
     const status = $('#diffStatus');
     if (!box || !table) return;
-
     const apply = () => {
       const only = box.checked;
       const groups = [];
@@ -80,7 +115,6 @@
     const items = links
       .map(link => ({ link, section: document.getElementById(link.getAttribute('href').slice(1)) }))
       .filter(i => i.section);
-
     const setCurrent = link => links.forEach(other => {
       if (other === link) {
         other.setAttribute('aria-current', 'true');
@@ -88,7 +122,6 @@
         if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: other.offsetLeft - (bar.clientWidth - other.offsetWidth) / 2, behavior: 'smooth' });
       } else other.removeAttribute('aria-current');
     });
-
     const seen = new Map();
     const io = new IntersectionObserver(entries => {
       entries.forEach(e => seen.set(e.target, e.isIntersecting ? e.intersectionRatio : 0));
@@ -117,7 +150,7 @@
     if (first) first.focus();
   }
 
-  function init() { initInterval(); initDifferences(); initScrollSpy(); initModal(); }
+  function init() { initInterval(); initTabs(); initFinder(); initDifferences(); initScrollSpy(); initModal(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
