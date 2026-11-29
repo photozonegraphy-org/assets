@@ -3,13 +3,11 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const RANK = { free: 0, pro: 1, max: 2 };
 
-  /* Billing period. Changes the prices on the cards, in the table header and in every checkout link. */
-  const state = { interval: 'yearly' };
-
+  /* Billing period: changes the prices on the cards, in the table header and in every checkout link. */
   function setInterval_(interval, remember) {
     const page = $('.page');
-    state.interval = interval;
     if (page) page.dataset.interval = interval;
     $$('#intervalToggle .tg').forEach(b => {
       const on = b.dataset.i === interval;
@@ -25,7 +23,6 @@
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
   }
-
   function initInterval() {
     const group = $('#intervalToggle');
     const page = $('.page');
@@ -45,7 +42,7 @@
     setInterval_(page.dataset.interval || 'yearly', false);
   }
 
-  /* Phones: one plan at a time. On wider screens every card is visible and the tabs are hidden by CSS. */
+  /* Phones: one plan at a time. Tabs, or swipe left and right. Wider screens show every card. */
   function showPlan(plan) {
     $$('.plan').forEach(p => p.classList.toggle('is-active', p.dataset.plan === plan));
     $$('#planTabs .pt').forEach(b => {
@@ -56,26 +53,72 @@
   }
   function initTabs() {
     const tabs = $('#planTabs');
-    if (!tabs) return;
+    const grid = $('#plans-grid');
+    if (!tabs || !grid) return;
+    const order = $$('.pt', tabs).map(b => b.dataset.plan);
     $$('.pt', tabs).forEach(b => b.addEventListener('click', () => showPlan(b.dataset.plan)));
+    let x0 = 0, y0 = 0;
+    grid.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    grid.addEventListener('touchend', e => {
+      if (!window.matchMedia('(max-width: 700px)').matches) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > 45) return;
+      const cur = $('.plan.is-active', grid);
+      const i = order.indexOf(cur ? cur.dataset.plan : order[0]);
+      const next = order[Math.max(0, Math.min(order.length - 1, i + (dx < 0 ? 1 : -1)))];
+      showPlan(next);
+    }, { passive: true });
   }
 
-  /* Find your plan: the highest tier any answer needs. */
+  /* Find your plan: the highest tier any answer needs, with the reasons. */
   function initFinder() {
     const form = $('#finder');
     const out = $('#finderResult');
     if (!form || !out) return;
-    const rank = { free: 0, pro: 1, max: 2 };
+    const count = $('#finderCount');
+    const total = $$('fieldset.q', form).length;
+
     const update = () => {
+      const checked = $$('input:checked', form);
       let best = null;
-      $$('input[type="radio"]:checked', form).forEach(i => {
-        if (best === null || rank[i.value] > rank[best]) best = i.value;
+      checked.forEach(i => { if (best === null || RANK[i.value] > RANK[best]) best = i.value; });
+      const answered = $$('fieldset.q', form).filter(f => $('input:checked', f)).length;
+      if (count) count.textContent = 'Answered ' + answered + ' of ' + total;
+
+      $$('.res', out).forEach(r => {
+        const show = best !== null && r.dataset.tier === best;
+        r.hidden = !show;
+        if (show) {
+          const list = $('.why', r);
+          if (list) {
+            list.textContent = '';
+            const reasons = checked.filter(i => i.value === best && i.dataset.why);
+            reasons.forEach(i => { const li = document.createElement('li'); li.textContent = i.dataset.why + '.'; list.appendChild(li); });
+          }
+        }
       });
-      $$('.res', out).forEach(r => { r.hidden = r.dataset.tier !== best; });
       $$('.plan').forEach(p => p.classList.toggle('rec', best !== null && p.dataset.plan === best));
       if (best) showPlan(best);
     };
     form.addEventListener('change', update);
+    const clear = $('#finderClear');
+    if (clear) clear.addEventListener('click', () => { $$('input', form).forEach(i => { i.checked = false; }); update(); });
+  }
+
+  /* FAQ: on wide screens the two answers in a row open and close together, so neither side is left empty. */
+  function initFaq() {
+    const wide = window.matchMedia('(min-width: 861px)');
+    $$('.faq-row').forEach(row => {
+      const items = $$('details', row);
+      if (items.length < 2) return;
+      let busy = false;
+      items.forEach(d => d.addEventListener('toggle', () => {
+        if (busy || !wide.matches) return;
+        busy = true;
+        items.forEach(o => { if (o !== d) o.open = d.open; });
+        busy = false;
+      }));
+    });
   }
 
   /* Comparison table: hide rows that are the same on every plan. */
@@ -150,7 +193,7 @@
     if (first) first.focus();
   }
 
-  function init() { initInterval(); initTabs(); initFinder(); initDifferences(); initScrollSpy(); initModal(); }
+  function init() { initInterval(); initTabs(); initFinder(); initFaq(); initDifferences(); initScrollSpy(); initModal(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
