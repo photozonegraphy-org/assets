@@ -1,0 +1,1313 @@
+/* admin_livechat.css - styles for the Live Chat tab in admin_contact. Everything is scoped under .lcx so it cannot touch the rest of the page.
+   Same look as the analytics console: dark by default, light and system themes, one accent colour (shares localStorage keys pzg_an_theme / pzg_an_accent). */
+.lcx {
+    --ac: #f6821f;
+    --ac-rgb: 246, 130, 31;
+    --good: #3ecf8e;
+    --bad: #f0616d;
+    --warn: #e9b44c;
+    --info: #5aa9ff;
+    --r: 10px;
+    font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--tx);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums
+}
+
+.lcx[data-t=dark] {
+    --bg: #0c0e11;
+    --card: #14181d;
+    --card2: #191e24;
+    --hover: #1c222a;
+    --bd: #252b33;
+    --bd2: #313945;
+    --tx: #e9ebee;
+    --mu: #8e97a5;
+    --mu2: #667080;
+    --inp: #0f1317;
+    --sh: 0 12px 40px rgba(0, 0, 0, .5);
+    --grid: rgba(255, 255, 255, .07)
+}
+
+.lcx[data-t=light] {
+    --bg: #f4f5f7;
+    --card: #fff;
+    --card2: #f7f8fa;
+    --hover: #f0f2f5;
+    --bd: #e2e5ea;
+    --bd2: #cfd4db;
+    --tx: #1b2028;
+    --mu: #5f6b7a;
+    --mu2: #8a94a3;
+    --inp: #fff;
+    --sh: 0 12px 40px rgba(20, 30, 50, .16);
+    --grid: rgba(20, 30, 50, .08)
+}
+
+.lcx,
+.lcx *,
+.lcx *::before,
+.lcx *::after {
+    box-sizing: border-box
+}
+
+.lcx {
+    background: var(--bg);
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 150px);
+    min-height: 560px
+}
+
+.lcx button,
+.lcx input,
+.lcx select,
+.lcx textarea {
+    font: inherit;
+    color: inherit
+}
+
+.lcx button {
+    cursor: pointer
+}
+
+.lcx [hidden] {
+    display: none !important
+}
+
+.lcx a {
+    color: var(--ac);
+    text-decoration: none
+}
+
+.lcx a:hover {
+    text-decoration: underline
+}
+
+.lcx :focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 2px;
+    border-radius: 6px
+}
+
+/* top bar */
+.lcx-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--bd);
+    background: var(--card);
+    flex-wrap: wrap
+}
+
+.lcx-tabs {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1;
+    min-width: 0
+}
+
+.lcx-tabs::-webkit-scrollbar {
+    display: none
+}
+
+.lcx-tab {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--mu);
+    font-weight: 600;
+    white-space: nowrap
+}
+
+.lcx-tab:hover {
+    background: var(--hover);
+    color: var(--tx)
+}
+
+.lcx-tab.on {
+    background: rgba(var(--ac-rgb), .14);
+    color: var(--ac)
+}
+
+.lcx-tab i {
+    font-style: normal;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 99px;
+    background: var(--bad);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center
+}
+
+.lcx-ctl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap
+}
+
+.lcx-ib {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--bd);
+    background: var(--card2);
+    border-radius: 8px;
+    color: var(--mu)
+}
+
+.lcx-ib:hover {
+    color: var(--tx);
+    border-color: var(--bd2)
+}
+
+.lcx-ib.on {
+    color: var(--ac);
+    border-color: rgba(var(--ac-rgb), .5)
+}
+
+.lcx-ib svg,
+.lcx-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round
+}
+
+.lcx-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 1px solid var(--bd);
+    background: var(--card2);
+    color: var(--mu);
+    font-size: 12.5px;
+    white-space: nowrap
+}
+
+.lcx-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mu2);
+    flex: none
+}
+
+.lcx-dot.on {
+    background: var(--good)
+}
+
+.lcx-dot.warn {
+    background: var(--warn)
+}
+
+.lcx select,
+.lcx input[type=text],
+.lcx input[type=search],
+.lcx input[type=number],
+.lcx input[type=email],
+.lcx textarea {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--bd);
+    background: var(--inp);
+    border-radius: 8px;
+    min-width: 0;
+    max-width: 100%
+}
+
+.lcx textarea {
+    height: auto;
+    padding: 8px 10px;
+    resize: vertical;
+    width: 100%
+}
+
+.lcx input[type=color] {
+    width: 54px;
+    height: 34px;
+    padding: 2px;
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    background: var(--inp)
+}
+
+.lcx select:hover,
+.lcx input:hover,
+.lcx textarea:hover {
+    border-color: var(--bd2)
+}
+
+.lcx input:focus,
+.lcx select:focus,
+.lcx textarea:focus {
+    border-color: var(--ac);
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(var(--ac-rgb), .18)
+}
+
+.lcx input[type=checkbox] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--ac)
+}
+
+.lcx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 13px;
+    border: 1px solid var(--bd2);
+    background: var(--card2);
+    border-radius: 8px;
+    font-weight: 500;
+    color: var(--tx);
+    white-space: nowrap
+}
+
+.lcx-btn:hover {
+    background: var(--hover);
+    text-decoration: none
+}
+
+.lcx-btn.pri {
+    background: var(--ac);
+    border-color: var(--ac);
+    color: var(--onac, #111);
+    font-weight: 600
+}
+
+.lcx-btn.pri:hover {
+    filter: brightness(1.08)
+}
+
+.lcx-btn.sm {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 12.5px
+}
+
+.lcx-btn.danger {
+    color: var(--bad);
+    border-color: rgba(240, 97, 109, .45);
+    background: transparent
+}
+
+.lcx-btn:disabled {
+    opacity: .45;
+    cursor: default
+}
+
+.lcx-main {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden
+}
+
+.lcx-pane {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    padding: 16px
+}
+
+/* inbox: list | thread | details */
+.lcx-inbox {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 330px minmax(0, 1fr) 310px
+}
+
+.lcx-list,
+.lcx-thread,
+.lcx-det {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--bd)
+}
+
+.lcx-det {
+    border-right: 0;
+    overflow: auto;
+    background: var(--card)
+}
+
+.lcx-list {
+    background: var(--card)
+}
+
+.lcx-lf {
+    padding: 10px;
+    border-bottom: 1px solid var(--bd);
+    display: grid;
+    gap: 8px
+}
+
+.lcx-lf .row {
+    display: flex;
+    gap: 6px
+}
+
+.lcx-chips {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none
+}
+
+.lcx-chips::-webkit-scrollbar {
+    display: none
+}
+
+.lcx-chip {
+    flex: none;
+    padding: 4px 10px;
+    border: 1px solid var(--bd);
+    border-radius: 99px;
+    background: none;
+    color: var(--mu);
+    font-size: 12.5px;
+    font-weight: 600
+}
+
+.lcx-chip.on {
+    background: rgba(var(--ac-rgb), .14);
+    border-color: rgba(var(--ac-rgb), .5);
+    color: var(--ac)
+}
+
+.lcx-rows {
+    flex: 1;
+    overflow-y: auto
+}
+
+.lcx-cv {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--bd);
+    background: none;
+    text-align: left
+}
+
+.lcx-cv:hover {
+    background: var(--hover)
+}
+
+.lcx-cv.on {
+    background: rgba(var(--ac-rgb), .1)
+}
+
+.lcx-av {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(var(--ac-rgb), .16);
+    color: var(--ac);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    object-fit: cover;
+    flex: none
+}
+
+.lcx-av.g {
+    background: var(--card2);
+    color: var(--mu)
+}
+
+.lcx-av img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover
+}
+
+.lcx-av b {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--mu2);
+    border: 2px solid var(--card)
+}
+
+.lcx-av b.on {
+    background: var(--good)
+}
+
+.lcx-cv .t {
+    min-width: 0
+}
+
+.lcx-cv .n {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-weight: 600
+}
+
+.lcx-cv .n span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lcx-cv .p {
+    color: var(--mu);
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lcx-cv .p.typ {
+    color: var(--good);
+    font-style: italic
+}
+
+.lcx-cv .m {
+    text-align: right;
+    color: var(--mu);
+    font-size: 11.5px;
+    white-space: nowrap
+}
+
+.lcx-un {
+    display: inline-block;
+    min-width: 19px;
+    margin-top: 3px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: var(--ac);
+    color: var(--onac, #111);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 19px
+}
+
+.lcx-tag {
+    display: inline-block;
+    padding: 0 7px;
+    border-radius: 99px;
+    background: var(--card2);
+    border: 1px solid var(--bd);
+    color: var(--mu);
+    font-size: 11px;
+    line-height: 18px
+}
+
+.lcx-tag.ac {
+    color: var(--ac);
+    border-color: rgba(var(--ac-rgb), .4);
+    background: rgba(var(--ac-rgb), .1)
+}
+
+.lcx-tag.bad {
+    color: var(--bad);
+    border-color: rgba(240, 97, 109, .4)
+}
+
+.lcx-tag.good {
+    color: var(--good);
+    border-color: rgba(62, 207, 142, .4)
+}
+
+.lcx-empty {
+    padding: 34px 18px;
+    text-align: center;
+    color: var(--mu)
+}
+
+.lcx-err {
+    padding: 14px;
+    color: var(--bad)
+}
+
+/* thread */
+.lcx-thread {
+    background: var(--bg)
+}
+
+.lcx-th {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--bd);
+    background: var(--card);
+    flex-wrap: wrap
+}
+
+.lcx-th .ti {
+    flex: 1;
+    min-width: 140px
+}
+
+.lcx-th .ti b {
+    display: block
+}
+
+.lcx-th .ti small {
+    color: var(--mu)
+}
+
+.lcx-acts {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center
+}
+
+.lcx-msgs {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px
+}
+
+.lcx-day {
+    align-self: center;
+    margin: 10px 0 4px;
+    color: var(--mu2);
+    font-size: 11.5px;
+    font-weight: 600
+}
+
+.lcx-evt {
+    align-self: center;
+    margin: 6px 0;
+    color: var(--mu2);
+    font-size: 12px;
+    text-align: center
+}
+
+.lcx-m {
+    display: flex;
+    gap: 8px;
+    max-width: 78%
+}
+
+.lcx-m.v {
+    align-self: flex-start
+}
+
+.lcx-m.a {
+    align-self: flex-end;
+    flex-direction: row-reverse
+}
+
+.lcx-m .lcx-av {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+    align-self: flex-end
+}
+
+.lcx-b {
+    padding: 8px 12px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap
+}
+
+.lcx-m.v .lcx-b {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-bottom-left-radius: 4px
+}
+
+.lcx-m.a .lcx-b {
+    background: rgba(var(--ac-rgb), .18);
+    border: 1px solid rgba(var(--ac-rgb), .35);
+    border-bottom-right-radius: 4px
+}
+
+.lcx-m.note {
+    align-self: center;
+    max-width: 86%
+}
+
+.lcx-m.note .lcx-b {
+    background: rgba(233, 180, 76, .12);
+    border: 1px dashed rgba(233, 180, 76, .5);
+    color: var(--tx)
+}
+
+.lcx-m.pend .lcx-b {
+    opacity: .6
+}
+
+.lcx-mt {
+    font-size: 11px;
+    color: var(--mu2);
+    margin: 0 4px 6px
+}
+
+.lcx-mt.a {
+    align-self: flex-end
+}
+
+.lcx-mt.v {
+    align-self: flex-start
+}
+
+.lcx-mt.note {
+    align-self: center
+}
+
+.lcx-typ {
+    align-self: flex-start;
+    display: flex;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--bd)
+}
+
+.lcx-typ i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--mu);
+    animation: lcxd 1.2s infinite
+}
+
+.lcx-typ i:nth-child(2) {
+    animation-delay: .15s
+}
+
+.lcx-typ i:nth-child(3) {
+    animation-delay: .3s
+}
+
+@keyframes lcxd {
+
+    0%,
+    80%,
+    100% {
+        opacity: .25
+    }
+
+    40% {
+        opacity: 1
+    }
+}
+
+.lcx-comp {
+    border-top: 1px solid var(--bd);
+    background: var(--card);
+    padding: 10px 12px;
+    position: relative
+}
+
+.lcx-comp .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 6px
+}
+
+.lcx-comp .tabs button {
+    padding: 3px 11px;
+    border: 1px solid var(--bd);
+    border-radius: 99px;
+    background: none;
+    color: var(--mu);
+    font-size: 12.5px;
+    font-weight: 600
+}
+
+.lcx-comp .tabs button.on {
+    border-color: rgba(var(--ac-rgb), .5);
+    color: var(--ac);
+    background: rgba(var(--ac-rgb), .1)
+}
+
+.lcx-comp .tabs button.on.note {
+    border-color: rgba(233, 180, 76, .6);
+    color: var(--warn);
+    background: rgba(233, 180, 76, .1)
+}
+
+.lcx-comp .box {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end
+}
+
+.lcx-comp textarea {
+    flex: 1;
+    min-height: 42px;
+    max-height: 160px
+}
+
+.lcx-can {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: calc(100% - 4px);
+    max-height: 220px;
+    overflow: auto;
+    background: var(--card);
+    border: 1px solid var(--bd2);
+    border-radius: 10px;
+    box-shadow: var(--sh);
+    padding: 4px;
+    z-index: 5
+}
+
+.lcx-can button {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    background: none;
+    border-radius: 7px;
+    text-align: left
+}
+
+.lcx-can button:hover,
+.lcx-can button.on {
+    background: var(--hover)
+}
+
+.lcx-can small {
+    display: block;
+    color: var(--mu);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lcx-closed {
+    padding: 12px;
+    text-align: center;
+    color: var(--mu);
+    border-top: 1px solid var(--bd);
+    background: var(--card)
+}
+
+/* details */
+.lcx-dc {
+    padding: 14px;
+    border-bottom: 1px solid var(--bd)
+}
+
+.lcx-dc h4 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--mu)
+}
+
+.lcx-kv {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 4px 8px;
+    font-size: 12.5px;
+    margin: 0
+}
+
+.lcx-kv dt {
+    color: var(--mu)
+}
+
+.lcx-kv dd {
+    margin: 0;
+    word-break: break-word
+}
+
+.lcx-pv {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 12.5px;
+    border-bottom: 1px dashed var(--bd)
+}
+
+.lcx-pv:last-child {
+    border: 0
+}
+
+.lcx-pv span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lcx-pv span:last-child {
+    color: var(--mu);
+    white-space: nowrap
+}
+
+.lcx-priv {
+    padding: 10px 14px;
+    background: rgba(var(--ac-rgb), .08);
+    color: var(--mu);
+    font-size: 12.5px;
+    border-bottom: 1px solid var(--bd)
+}
+
+/* cards, kpis, tables, charts */
+.lcx-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px
+}
+
+.lcx-head h2 {
+    margin: 0;
+    font-size: 18px
+}
+
+.lcx-head p {
+    margin: 2px 0 0;
+    color: var(--mu)
+}
+
+.lcx-g {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 12px
+}
+
+.lcx-g2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+}
+
+.lcx-g3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr))
+}
+
+.lcx-g4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr))
+}
+
+.lcx-card {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: var(--r);
+    padding: 14px;
+    min-width: 0
+}
+
+.lcx-card.flush {
+    padding: 0;
+    overflow: hidden
+}
+
+.lcx-card h3 {
+    margin: 0 0 10px;
+    font-size: 14px
+}
+
+.lcx-card .flush-h {
+    padding: 12px 14px 0
+}
+
+.lcx-k .l {
+    color: var(--mu);
+    font-size: 12.5px
+}
+
+.lcx-k .v {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -.02em
+}
+
+.lcx-k .s {
+    color: var(--mu);
+    font-size: 12px
+}
+
+.lcx-up {
+    color: var(--good)
+}
+
+.lcx-dn {
+    color: var(--bad)
+}
+
+.lcx-t {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px
+}
+
+.lcx-t th {
+    text-align: left;
+    color: var(--mu);
+    font-weight: 500;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--bd);
+    white-space: nowrap
+}
+
+.lcx-t td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--bd);
+    vertical-align: top
+}
+
+.lcx-t tr:last-child td {
+    border: 0
+}
+
+.lcx-t tbody tr:hover td {
+    background: var(--hover)
+}
+
+.lcx-tw {
+    overflow-x: auto
+}
+
+.lcx-bl {
+    display: flex;
+    flex-direction: column;
+    gap: 8px
+}
+
+.lcx-bl div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    font-size: 13px
+}
+
+.lcx-bl .bar {
+    grid-column: 1/-1;
+    height: 5px;
+    border-radius: 9px;
+    background: var(--card2);
+    overflow: hidden
+}
+
+.lcx-bl .bar i {
+    display: block;
+    height: 100%;
+    background: var(--ac);
+    border-radius: 9px
+}
+
+.lcx-bl span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.lcx-bl span:nth-child(2) {
+    color: var(--mu)
+}
+
+.lcx-hm {
+    display: grid;
+    grid-template-columns: 30px repeat(24, minmax(12px, 1fr));
+    gap: 3px;
+    min-width: 520px;
+    font-size: 10.5px;
+    color: var(--mu)
+}
+
+.lcx-hm .c {
+    aspect-ratio: 1;
+    border-radius: 3px;
+    background: rgba(var(--ac-rgb), .06)
+}
+
+.lcx-hm .h {
+    text-align: center
+}
+
+.lcx-chart svg {
+    display: block;
+    width: 100%;
+    height: auto
+}
+
+/* settings */
+.lcx-set {
+    display: grid;
+    gap: 12px
+}
+
+.lcx-sg {
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: var(--r)
+}
+
+.lcx-sg>h3 {
+    margin: 0;
+    padding: 12px 14px;
+    font-size: 14px;
+    border-bottom: 1px solid var(--bd)
+}
+
+.lcx-f {
+    display: grid;
+    grid-template-columns: minmax(160px, 260px) minmax(0, 1fr);
+    gap: 4px 16px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--bd);
+    align-items: center
+}
+
+.lcx-f:last-child {
+    border: 0
+}
+
+.lcx-f b {
+    display: block;
+    font-weight: 600
+}
+
+.lcx-f small {
+    color: var(--mu);
+    display: block;
+    line-height: 1.35
+}
+
+.lcx-sw {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px
+}
+
+.lcx-sw input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    margin: 0
+}
+
+.lcx-sw i {
+    position: absolute;
+    inset: 0;
+    border-radius: 99px;
+    background: var(--bd2);
+    transition: .2s
+}
+
+.lcx-sw i::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: .2s
+}
+
+.lcx-sw input:checked+i {
+    background: var(--ac)
+}
+
+.lcx-sw input:checked+i::after {
+    transform: translateX(18px)
+}
+
+.lcx-savebar {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--card);
+    border: 1px solid var(--bd);
+    border-radius: var(--r);
+    box-shadow: var(--sh)
+}
+
+.lcx-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: var(--card2);
+    border: 1px solid var(--bd2);
+    box-shadow: var(--sh);
+    padding: 9px 15px;
+    border-radius: 10px;
+    z-index: 30
+}
+
+.lcx-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: rgba(0, 0, 0, .6);
+    padding: 14px
+}
+
+.lcx-mb {
+    width: min(520px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    background: var(--card);
+    border: 1px solid var(--bd2);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: var(--sh)
+}
+
+.lcx-mb h3 {
+    margin: 0 0 8px
+}
+
+.lcx-back {
+    display: none
+}
+
+/* dashboard card (shown on the Dashboard tab of admin_contact) */
+.lcx-dash {
+    height: auto;
+    min-height: 0;
+    border-radius: var(--r)
+}
+
+.lcx-dash .lcx-pane {
+    position: static;
+    padding: 14px
+}
+
+@media(max-width:1280px) {
+    .lcx-inbox {
+        grid-template-columns: 300px minmax(0, 1fr)
+    }
+
+    .lcx-det {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(340px, 92%);
+        z-index: 10;
+        box-shadow: var(--sh);
+        border-left: 1px solid var(--bd);
+        transform: translateX(100%);
+        transition: transform .2s
+    }
+
+    .lcx-inbox.det .lcx-det {
+        transform: none
+    }
+
+    .lcx-g4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}
+
+@media(max-width:860px) {
+    .lcx {
+        height: calc(100vh - 110px)
+    }
+
+    .lcx-inbox {
+        grid-template-columns: 1fr
+    }
+
+    .lcx-list,
+    .lcx-thread {
+        position: absolute;
+        inset: 0;
+        border-right: 0
+    }
+
+    .lcx-thread {
+        transform: translateX(100%);
+        transition: transform .2s;
+        z-index: 3
+    }
+
+    .lcx-inbox.open .lcx-thread {
+        transform: none
+    }
+
+    .lcx-back {
+        display: inline-grid
+    }
+
+    .lcx-g3,
+    .lcx-g2 {
+        grid-template-columns: 1fr
+    }
+
+    .lcx-m {
+        max-width: 92%
+    }
+
+    .lcx-f {
+        grid-template-columns: 1fr
+    }
+}
+
+@media(max-width:480px) {
+    .lcx-g4 {
+        grid-template-columns: 1fr 1fr
+    }
+
+    .lcx-top {
+        padding: 8px
+    }
+
+    .lcx-pane {
+        padding: 10px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .lcx * {
+        animation: none !important;
+        transition: none !important
+    }
+}
