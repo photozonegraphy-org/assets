@@ -99,7 +99,7 @@ select:focus-visible {
 .rv-wrap {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0 var(--edge) 96px;
+  padding: 0 var(--edge) 48px;
 }
 
 .rv-hero-inner {
@@ -258,6 +258,59 @@ select:focus-visible {
 
 .stars .off {
   color: var(--gold-empty);
+}
+
+.rv-top-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ext-card {
+  padding: 18px 22px;
+  background: var(--canvas);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.ext-card h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ext-card p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--ink3);
+}
+
+.ext-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* member badges next to names (styles for the badges themselves come from badges.css) */
+.rv-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.rc-nameline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rp-head .rv-badges {
+  margin-left: -2px;
 }
 
 /* ── Write / my-review card ── */
@@ -577,10 +630,6 @@ textarea:focus {
   display: flex;
   gap: 8px;
   margin-top: 8px;
-}
-
-.my-city {
-  margin: 14px 0 0;
 }
 
 /* avatars: photo or first letter */

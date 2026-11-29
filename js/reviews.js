@@ -518,12 +518,4 @@
     }
   });
 
-  formArea.addEventListener('change', function (e) {
-    var t = e.target;
-    if (!t || t.id !== 'cityToggle') return;
-    api('POST', 'set_city', { review_id: t.dataset.reviewId, show_city: t.checked ? 1 : 0 }).then(function (d) {
-      if (!d.ok) { t.checked = !t.checked; toast(d.error || 'Could not update.', true); return; }
-      toast(d.message);
-    });
-  });
 })();
