@@ -112,52 +112,81 @@
     });
 
     /* ------------------------------------------------------------ share */
-    var qrReady = false;
+    var qrReady = false, permaUrl = CFG.uidUrl || CFG.canonical;
+    function copyText(text, okMsg, node) {
+        var done = function () { toast(okMsg || 'Copied'); };
+        var fallback = function () {
+            var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy') ? done() : toast('Press Ctrl+C to copy', true); } catch (e) { toast('Press Ctrl+C to copy', true); }
+            ta.remove();
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    }
     function prepShare() {
-        var url = CFG.canonical, title = CFG.name + ' on PhotoZone Graphy';
+        var url = permaUrl, title = CFG.name + ' on PhotoZone Graphy';
         var enc = encodeURIComponent, set = function (k, h) { var a = $('[data-app="' + k + '"]'); if (a) a.href = h; };
         set('wa', 'https://wa.me/?text=' + enc(title + ' ' + url)); set('fb', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(url));
         set('x', 'https://twitter.com/intent/tweet?url=' + enc(url) + '&text=' + enc(title)); set('tg', 'https://t.me/share/url?url=' + enc(url) + '&text=' + enc(title));
         set('mail', 'mailto:?subject=' + enc(title) + '&body=' + enc(url));
-        if (navigator.share) $('#pvNativeShare').hidden = false;
-        if (!qrReady) {
-            qrReady = true; var s = document.createElement('script');
-            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = drawQr; document.head.appendChild(s);
-        }
+        var nsb = $('#pvNativeShare'); if (nsb && navigator.share) nsb.hidden = false;
+        if (qrReady) return; qrReady = true;
+        if (window.qrcode) { drawQr(); return; }
+        var s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = drawQr; s.onerror = function () { qrReady = false; }; document.head.appendChild(s);
     }
     function drawQr() {
         if (!window.qrcode) return;
-        var qr = window.qrcode(0, 'M'); qr.addData(CFG.canonical); qr.make();
+        var qr = window.qrcode(0, 'M'); qr.addData(permaUrl); qr.make();       // the QR code always carries the member-ID link, never the @username
         var cv = $('#pvQr'), ctx = cv.getContext('2d'), n = qr.getModuleCount(), cell = Math.floor(cv.width / (n + 2)), off = Math.floor((cv.width - cell * n) / 2);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#0f1216';
         for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(off + c * cell, off + r * cell, cell, cell);
     }
-    var copyBtn = $('#pvCopy');
-    if (copyBtn) copyBtn.addEventListener('click', function () {
-        var done = function () { toast('Link copied'); };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(CFG.canonical).then(done, fallback); else fallback();
-        function fallback() { var r = document.createRange(); r.selectNodeContents($('#pvShareUrl')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand('copy'); done(); } catch (e) { toast('Press Ctrl+C to copy', true); } }
+    document.addEventListener('click', function (e) {
+        var cu = e.target.closest('[data-copy-url]');
+        if (cu) { copyText(cu.getAttribute('data-copy-url') === 'uid' ? permaUrl : CFG.canonical, 'Link copied'); return; }
+        var cp = e.target.closest('[data-copy]');
+        if (cp) {
+            copyText(cp.getAttribute('data-copy'), 'Member ID copied');
+            if (cp.classList.contains('pv-uid')) { cp.classList.add('is-done'); setTimeout(function () { cp.classList.remove('is-done'); }, 1400); }
+        }
     });
-    var ns = $('#pvNativeShare'); if (ns) ns.addEventListener('click', function () { navigator.share({ title: CFG.name + ' on PhotoZone Graphy', url: CFG.canonical }).catch(function () { }); });
-    var qs = $('#pvQrSave'); if (qs) qs.addEventListener('click', function () { var a = document.createElement('a'); a.download = CFG.username + '-photozone-qr.png'; a.href = $('#pvQr').toDataURL('image/png'); a.click(); });
+    var ns = $('#pvNativeShare'); if (ns) ns.addEventListener('click', function () { navigator.share({ title: CFG.name + ' on PhotoZone Graphy', url: permaUrl }).catch(function () { }); });
+    var qs = $('#pvQrSave'); if (qs) qs.addEventListener('click', function () { var a = document.createElement('a'); a.download = 'photozone-' + (CFG.uidDigits || CFG.username) + '-qr.png'; a.href = $('#pvQr').toDataURL('image/png'); a.click(); });
 
-    /* ------------------------------------------------------------ report */
+    /* ------------------------------------------------------------ report (once per profile) */
     var rf = $('#pvReportForm');
-    if (rf) rf.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var reasons = $$('input[name=reasons]:checked', rf).map(function (i) { return i.value; }), msg = $('#pvReportMsg'), go = $('#pvReportGo');
-        var show = function (t, ok) { msg.hidden = false; msg.textContent = t; msg.classList.toggle('is-ok', !!ok); };
-        if (!reasons.length) return show('Please choose at least one reason.');
-        if (reasons.length > 3) return show('Please choose up to three reasons.');
-        var text = $('#pvReportText').value.trim();
-        if (reasons.indexOf('other') > -1 && text.length < 10) return show('Please explain the problem in a few words.');
-        go.disabled = true;
-        post('report_profile', { csrf_token: CFG.csrfToken, reported_id: CFG.profileUid, reasons: reasons, text: text, website: $('input[name=website]', rf).value }).then(function (r) {
-            go.disabled = false;
-            if (r.success) { show(r.message || 'Thank you. Our team will review your report.', true); setTimeout(function () { closeModal($('#pvReport')); rf.reset(); msg.hidden = true; }, 1600); }
-            else show(r.error || 'Could not send your report.');
-        }).catch(function () { go.disabled = false; show('Network error. Please try again.'); });
-    });
+    function markReported() {
+        CFG.reportedByMe = true;
+        var it = $('#pvReportItem'); if (it) { it.disabled = true; it.removeAttribute('data-open'); it.innerHTML = '<i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>Report sent'; }
+    }
+    if (rf) {
+        var boxes = $$('input[name=reasons]', rf), cnt = $('#pvReasonN'), req = $('#pvReportReq');
+        var sync = function () {
+            var on = boxes.filter(function (b) { return b.checked; });
+            boxes.forEach(function (b) { b.disabled = !b.checked && on.length >= 3; });
+            if (cnt) cnt.textContent = on.length ? on.length + ' of 3 chosen' : 'Choose up to 3';
+            var other = on.some(function (b) { return b.value === 'other'; });
+            if (req) req.textContent = other ? 'required for “Something else”' : 'optional';
+        };
+        boxes.forEach(function (b) { b.addEventListener('change', sync); });
+        rf.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var reasons = boxes.filter(function (i) { return i.checked; }).map(function (i) { return i.value; }), msg = $('#pvReportMsg'), go = $('#pvReportGo');
+            var show = function (t, ok) { msg.hidden = false; msg.textContent = t; msg.classList.toggle('is-ok', !!ok); };
+            if (CFG.reportedByMe) return show('You have already reported this profile.');
+            if (!reasons.length) return show('Please choose at least one reason.');
+            var text = $('#pvReportText').value.trim();
+            if (reasons.indexOf('other') > -1 && text.length < 10) return show('Please explain the problem in a few words.');
+            go.disabled = true;
+            post('report_profile', { csrf_token: CFG.csrfToken, reported_id: CFG.profileUid, reasons: reasons, text: text, website: $('input[name=website]', rf).value }).then(function (r) {
+                if (r.success || r.already) {
+                    markReported(); show(r.message || 'Thank you. Our team will review your report.', true);
+                    setTimeout(function () { closeModal($('#pvReport')); rf.reset(); sync(); msg.hidden = true; go.disabled = false; }, 1500);
+                } else { go.disabled = false; show(r.error || 'Could not send your report.'); }
+            }).catch(function () { go.disabled = false; show('Network error. Please try again.'); });
+        });
+    }
 
     /* ------------------------------------------------------------ tabs */
     var loaded = {};
@@ -175,7 +204,7 @@
 
     /* ------------------------------------------------------------ photo grids (columns placed by shortest height, never reshuffled) */
     var grids = {}, viewList = [];
-    function colCount(el) { var w = el.clientWidth || 800; return w >= 900 ? 4 : w >= 560 ? 3 : 2; }
+    function colCount(el) { var w = el.clientWidth || 800; return Math.max(2, Math.min(5, Math.floor((w + 10) / 212))); }
     function Grid(root, key) {
         this.root = root; this.key = key; this.items = []; this.n = 0; this.cols = []; this.h = [];
     }
@@ -190,7 +219,23 @@
     Grid.prototype.add = function (arr) { if (!this.cols.length) this.build(); for (var i = 0; i < arr.length; i++) { this.items.push(arr[i]); this.place(arr[i]); } };
     Grid.prototype.layout = function () { if (!this.root.clientWidth) return; if (colCount(this.root) !== this.n) { this.build(); for (var i = 0; i < this.items.length; i++) this.place(this.items[i]); } };
     Grid.prototype.clear = function () { this.items = []; this.build(); };
-    window.addEventListener('resize', function () { for (var k in grids) grids[k].layout(); });
+    function relayout() { for (var k in grids) grids[k].layout(); stickySide(); }
+    /* The page watches its own width, so opening the site sidebar or the AI panel re-flows it (a window resize would not fire). */
+    var rt = null, pvEl = $('#pv');
+    function queueRelayout() { clearTimeout(rt); rt = setTimeout(relayout, 90); }
+    if (window.ResizeObserver && pvEl) new ResizeObserver(queueRelayout).observe(pvEl); else window.addEventListener('resize', queueRelayout);
+    window.addEventListener('resize', queueRelayout);
+
+    /* The info column stays in view while the photos scroll, but only when it fits the screen (a tall column would hide its own bottom). */
+    function stickySide() {
+        var side = $('#pvSide'); if (!side || !pvEl) return;
+        var wide = pvEl.clientWidth >= 980;
+        side.classList.remove('is-sticky');
+        var fits = wide && side.offsetHeight + 52 + 76 + 16 <= window.innerHeight;
+        var main = $('.pv-main'); if (fits && main && main.offsetHeight < side.offsetHeight + 120) fits = false;
+        side.classList.toggle('is-sticky', fits);
+    }
+    window.addEventListener('load', stickySide); setTimeout(stickySide, 400);
 
     function makeCard(img, pos, surface) {
         var w = img.w || 4, h = img.h || 3, ratio = Math.max(0.66, Math.min(1.8, w / h));
@@ -217,6 +262,7 @@
             var cards = images.map(function (im, i) { im._grid = key === 'main' ? 'main' : key; return makeCard(im, g.items.length + i, key); });
             g.add(cards);
             if (empty) empty.hidden = g.items.length > 0;
+            stickySide();
         }
         function load() {
             if (state.busy || !state.more) return; state.busy = true; if (spin) spin.hidden = false;

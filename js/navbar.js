@@ -212,6 +212,8 @@
     sliders: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
     chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    heart: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+    activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
     star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
     pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
     folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
@@ -272,7 +274,10 @@
   const rel = (ts) => { const m = Math.round((Date.now() - ts) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
   const loadScript = (src, ready) => new Promise((res, rej) => {
     if (ready && ready()) return res();
-    const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(); s.onerror = rej; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = src; s.async = true; const timer = setTimeout(() => fail(), 12000);
+    function fail() { clearTimeout(timer); s.onload = s.onerror = null; s.remove(); rej(new Error('Script unavailable')); }
+    s.onload = () => { if (ready && !ready()) return fail(); clearTimeout(timer); res(); };
+    s.onerror = fail; document.head.appendChild(s);
   });
 
   /* ═══════════════════════════ STYLES ═══════════════════════════ */
@@ -372,7 +377,7 @@ html.pz-lock{overflow:hidden}
 .ai-bar.is-busy::before{opacity:.95;animation:pzSpin 1.5s linear infinite}.ai-bar.is-busy::after{animation-duration:1.5s}
 .ai-in{position:relative;z-index:1;display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 14px;background:#fff;border-radius:18px}
 .pzai .ai-in textarea,.pzai .ai-in textarea:focus,.pzai .ai-in textarea:focus-visible{flex:1;min-width:0;max-height:140px;padding:6px 0;margin:0;resize:none;overflow-y:auto;outline:0!important;box-shadow:none!important;border:0!important;background:transparent!important;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;font:500 14.5px/1.5 var(--pz-font);color:var(--pz-ink)}
-.ai-in textarea::placeholder{color:#9aa0aa}
+.pzai .ai-in{align-items:center}.pzai .ai-in textarea{box-sizing:border-box!important;min-height:36px!important;position:static!important;text-indent:0!important;line-height:22px!important;align-self:center;transform:none!important}.ai-in textarea::placeholder{color:#9aa0aa}
 .ai-send{flex:none;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:12px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#7c5cff,#22b8f0 58%,#19c37d);box-shadow:0 8px 18px -10px rgba(124,92,255,.9);transition:transform .15s,opacity .2s}
 .ai-send:not(:disabled){animation:aiSendIn .35s cubic-bezier(.34,1.56,.64,1)}
 .ai-send:hover:not(:disabled){transform:translateY(-1px) scale(1.05)}.ai-send:active:not(:disabled){transform:scale(.94)}.ai-send:disabled{opacity:.35;box-shadow:none;cursor:default}
@@ -451,6 +456,7 @@ html.pz-lock{overflow:hidden}
 .pz-ah{display:flex;align-items:center;gap:12px;padding:8px 10px 12px;margin-bottom:4px;border-bottom:1px solid var(--pz-line)}
 .pz-ah>span{min-width:0;flex:1}.pz-ah b{display:block;font:700 16px/1.2 var(--pz-disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-ah small{display:block;font-size:12.5px;color:var(--pz-mute)}
 .pz-sl{margin:10px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#8a8f8b}
+.pz-sub{padding:0 0 2px 30px}.pz-it-s{padding-top:6px;padding-bottom:6px}.pz-it-s .pz-it-ic{width:28px;height:28px;border-radius:8px}
 .pz-r2{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;font-size:13.5px;font-weight:600;color:#323733}
 .pz-r2:hover{background:var(--pz-soft)}.pz-r2 svg{color:#8a8f8b;flex:none}.pz-r2 span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-r2 em{font-style:normal;font-size:11.5px;font-weight:600;color:#8a8f8b;flex:none}
 .pz-pill{font-style:normal;flex:none;padding:3px 10px;border-radius:99px;background:var(--pz-soft);color:var(--pz-mute);font-size:11px;font-weight:700}
@@ -776,6 +782,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
+      { l: 'My activity', h: '/liked_images', ic: 'activity', d: 'Photos you liked', k: 'activity likes liked history', ch: [{ l: 'Liked images', h: '/liked_images', ic: 'heart' }] },
       { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', d: 'Awards you have earned', k: 'claim certificate' },
       { l: 'Settings', h: '/user/settings', ic: 'sliders', d: 'Account and security', k: 'preferences' },
       { l: 'Billing', h: ST + 'billing', ic: 'card', d: 'Plan, invoices and cards', k: 'pro subscription payment' }
@@ -854,7 +861,21 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     document.addEventListener('pzn:count', (e) => { NT.count = +e.detail || 0; ntPaint(); });
 
     /* ---------- build the bar ---------- */
-    const itemHtml = (l) => (l.sep ? '<div class="pz-sl">' + esc(l.sep) + '</div>' : '') + '<a class="pz-it' + (isCur(l.h) ? ' is-on' : '') + '" href="' + esc(l.h) + '"><span class="pz-it-ic">' + ic(l.ic, 18) + '</span><span><b>' + esc(l.l) + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span></a>';
+    const subHtml = (l) => l.ch
+      ? '<div class="pz-sub">' + l.ch.map(c =>
+        '<a class="pz-it pz-it-s' + (isCur(c.h) ? ' is-on' : '') + '" href="' + esc(c.h) + '">' +
+        '<span class="pz-it-ic">' + ic(c.ic, 15) + '</span>' +
+        '<span><b>' + esc(c.l) + '</b></span>' +
+        '</a>'
+      ).join('') + '</div>'
+      : '';
+
+    const itemHtml = (l) =>
+      (l.sep ? '<div class="pz-sl">' + esc(l.sep) + '</div>' : '') +
+      '<a class="pz-it' + (isCur(l.h) ? ' is-on' : '') + '" href="' + esc(l.h) + '">' +
+      '<span class="pz-it-ic">' + ic(l.ic, 18) + '</span>' +
+      '<span><b>' + esc(l.l) + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span>' +
+      '</a>' + subHtml(l);
     const ddHtml = (g) => '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.side === 'r' ? ' pz-r' : '') + (g.cols ? ' pz-cols' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
 
     /* Pricing button, shown to logged-out visitors */
@@ -1110,7 +1131,6 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     aiLaunch.innerHTML = aiIcon(22);
     document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="pzAiG" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#7c5cff"/><stop offset=".4" stop-color="#22b8f0"/><stop offset=".72" stop-color="#19c37d"/><stop offset="1" stop-color="#ff5fa8"/></linearGradient></defs></svg>');
     aiLaunch.onclick = () => { if (aiUI && aiUI.isOpen()) { aiUI.close(); return; } closeAll(); openHelpChat(''); };
-    setTimeout(() => { if (aiSaved().open && window.innerWidth >= 1024 && !aiUI) openHelpChat('', true); }, 0);   // the panel stays open between pages
     refreshHelpSwitch();
     function refreshHelpSwitch() {
       if (helpPending || Date.now() - helpChecked < 15000) return;
@@ -1121,13 +1141,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           aiBlocked = helpEnabled && d.blocked === true;
           if (d.len) aiLen = d.len;
           if (d.ui) aiCfg = Object.assign(aiCfg, d.ui);
+          if (!aiUI && helpEnabled && !aiBlocked && aiSaved().open && innerWidth >= 1024) openHelpChat('', true);
           if (!helpEnabled) { if (aiUI && aiUI.isOpen()) aiUI.sync(); }
           aiLaunch.hidden = !helpEnabled;
           const ph = helpEnabled && !aiBlocked ? 'Search or ask AI about pages, help, settings and people' : 'Search pages, certificates, help, settings and people';
           [header.querySelector('#pzSi'), sov.querySelector('#pzSovI')].forEach(i => { if (i && !i.value) i.placeholder = ph; });
           helpChecked = Date.now();
           if (aiUI) aiUI.sync();
-          window.PZGNavbar?.sx.repaint();
+          window.PZGNavbar?.sx?.repaint?.();
         }).catch(() => { helpEnabled = false; aiLaunch.hidden = true; helpChecked = Date.now(); })
         .finally(() => { helpPending = null; });
     }
@@ -1351,7 +1372,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       /* the open panel and the chat survive page changes (this tab only, cleared when you sign out) */
       const persist = () => {
         if (!aiCfg.persist || !uiGet('keep')) { try { sessionStorage.removeItem(AI_KEY); } catch (e) { } return; }
-        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, u: curUser(), thread, turns: turnsMem.filter(turn => !turn.localOnly).slice(-20) })); } catch (e) { }
+        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, owner: aiCfg.userId, u: curUser(), thread, turns: turnsMem.slice(-20) })); } catch (e) { }
       };
 
       /* markdown to elements (raw HTML stays text) */
@@ -1462,7 +1483,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           if (!host.isConnected) return;
           host.innerHTML = '';
           (d.items || []).forEach((s, i) => {
-            const b = mk('button', 'ai-chip', ic('search', 16)); b.type = 'button'; b.dataset.q = s.q; b.style.setProperty('--d', (i * 70) + 'ms');
+            const b = mk('button', 'ai-chip', ic('search', 16)); b.type = 'button'; b.dataset.q = s.q; b.dataset.suggestion = String(s.id || 0); b.style.setProperty('--d', (i * 70) + 'ms');
             const t = mk('span'); if (s.page) t.append(tx('em', '', 'On this page')); t.append(document.createTextNode(s.q)); b.append(t); host.append(b);
           });
         } catch (e) { host.innerHTML = ''; }
@@ -1483,7 +1504,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const cardObserver = new IntersectionObserver(syncLockReminder, { root: body });
       const layout = () => { const c = view === 'chat'; chat.hidden = !c; setEl.hidden = c; form.hidden = !c || locked; syncLockReminder(); gear.setAttribute('aria-pressed', String(!c)); };
       const setView = (v) => { view = v; layout(); };
-      const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+      const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.max(36, Math.min(ta.scrollHeight, 140)) + 'px'; };
       const onInput = () => { autosize(); sendBtn.disabled = busy || !ta.value.trim(); const n = ta.value.length; cnt.textContent = n > aiLen * .7 ? n + '/' + aiLen : ''; cnt.classList.toggle('is-hot', n >= aiLen * .95); barw.classList.toggle('is-typing', !!ta.value); };
       const setBusy = (b) => { busy = b; barw.classList.toggle('is-busy', b); sendBtn.disabled = b || !ta.value.trim(); };
 
@@ -1563,7 +1584,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       }
 
       /* asking */
-      async function ask(text) {
+      async function ask(text, suggestionId = 0) {
         const qs = String(text == null ? ta.value : text).trim();
         if (!qs || busy || locked || qs.length > aiLen) return;
         setView('chat');
@@ -1594,14 +1615,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           try { const items = JSON.parse(localStorage.getItem(bookmarkKey) || '[]'); if (Array.isArray(items)) saved = items.filter(Number.isSafeInteger).slice(0, 30); } catch { }
           const siteContext = { ...last?.siteContext };
           if (/\b(saved|bookmarked) contests?\b/i.test(qs)) siteContext.saved = saved;
-          const [d] = await Promise.all([api('ask', { q: qs, thread, request: uuid(), contestCard, siteContext }, ctl.signal), md()]);
+          const [d] = await Promise.all([api('ask', { q: qs, thread, suggestionId, request: uuid(), contestCard, siteContext }, ctl.signal), md()]);
           if (Number.isSafeInteger(d.turn.bookmarkId) && curUser() === bookmarkOwner) {
             try {
               localStorage.setItem(bookmarkKey, JSON.stringify([d.turn.bookmarkId, ...saved.filter(id => id !== d.turn.bookmarkId)].slice(0, 30)));
               d.turn.answer += '\n\nSaved on this device.';
             } catch { d.turn.answer += '\n\nYour browser could not save this contest.'; }
           }
-          thread = d.turn.localOnly ? '' : (d.thread || thread); th.stop(); th.node.remove();
+          thread = d.thread || thread; th.stop(); th.node.remove();
           if (submittedDraft && !ta.value && sentOwner === draftOwner) saveDraft();
           turnsMem.push(d.turn); persist();
           art.append(answerNode(d.turn));
@@ -1698,7 +1719,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         try {
           if (b.dataset.pane) switchPane(b.dataset.pane);
           else if (b.closest('[data-name],[data-style]')) { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); queueSave(); }
-          else if (b.dataset.open) { const dd = await api('open', { thread: b.dataset.open }); reset(true); thread = b.dataset.open; turnsMem = dd.turns.map(t => ({ question: t.question, answer: t.answer, sources: t.sources })); turnsMem.forEach(showTurn); persist(); setView('chat'); body.scrollTop = body.scrollHeight; }
+          else if (b.dataset.open) { const dd = await api('open', { thread: b.dataset.open }); reset(true); thread = b.dataset.open; turnsMem = dd.turns; turnsMem.forEach(showTurn); persist(); setView('chat'); body.scrollTop = body.scrollHeight; }
           else if (b.dataset.use) { setView('chat'); ta.value = b.dataset.use; onInput(); saveDraft(); ta.focus(); }
           else if (b.dataset.del) sure(b, async () => { await api('delete', { thread: b.dataset.del }); if (thread === b.dataset.del) reset(false); const row = b.closest('.ai-row'); if (row) row.remove(); });
           else if (b.dataset.delr) { await api('delete', { id: +b.dataset.delr }); const row = b.closest('.ai-row'); if (row) row.remove(); }
@@ -1723,24 +1744,25 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         if (b.hasAttribute('data-close')) close();
         else if (b.hasAttribute('data-new')) { reset(false); if (!locked) ta.focus(); }
         else if (b.hasAttribute('data-gear')) { if (view === 'set') setView('chat'); else openSettings(); }
-        else if (b.classList.contains('ai-chip')) ask(b.dataset.q);
+        else if (b.classList.contains('ai-chip')) ask(b.dataset.q, Number(b.dataset.suggestion));
       });
       panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
       const isOpen = () => !panel.hidden;
       document.addEventListener('visibilitychange', () => { if (!document.hidden && isOpen()) refreshQuota(); });
       const applyBanner = () => { bannerEl.hidden = !aiCfg.banner; bannerEl.textContent = aiCfg.banner || ''; };
       function open(qs, restore) {
+        if (!Number.isInteger(aiCfg.userId) && helpPending) { helpPending.then(() => { if (Number.isInteger(aiCfg.userId)) open(qs, restore); }); return; }
         opener = document.activeElement; panel.hidden = false;
         const root = document.documentElement;
         if (restore) panel.classList.add('no-anim'); else { panel.classList.remove('no-anim'); root.classList.add('pz-ai-anim'); setTimeout(() => root.classList.remove('pz-ai-anim'), 450); }
         root.classList.add('pz-ai-open'); aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen; applyBanner(); if (Number.isInteger(aiCfg.userId)) restoreDraft(aiCfg.userId);
         if (!chat.children.length) {
           const s = aiSaved();
-          if (restore && s.u === curUser() && s.turns && s.turns.length) { thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight; }
+          if (aiCfg.persist && uiGet('keep') && Number.isInteger(aiCfg.userId) && s.owner === aiCfg.userId && s.turns && s.turns.length) { thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight; }
           else chat.append(welcome());
         }
         setView('chat'); md().then(() => { if (isOpen()) configSignature = ''; });
-        refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
+        requestAnimationFrame(autosize); refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
         if (aiBlocked) lockBlocked();
         if (!restore) setTimeout(() => { if (!locked) ta.focus(); }, 60);
         if (qs) ask(qs);
@@ -1959,7 +1981,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 
       const build = () => {
         const me = isIn() ? U.user : null, g = [{ id: 'home', label: 'Home', h: '/', exact: true, ic: 'home' }];
-        if (me) g.push({ id: 'account', label: 'My account', ic: 'user', items: accountLinks().map(l => ({ l: l.l, h: l.h, mine: l.ic === 'user' })) });
+        if (me) g.push({ id: 'account', label: 'My account', ic: 'user', items: accountLinks().map(l => ({ l: l.l, h: l.h, mine: l.ic === 'user', ch: l.ch })) });
         NAV.forEach(n => g.push({ id: n.id, label: n.title, ic: GICON[n.id] || 'grid', items: n.links.map(l => ({ l: l.l, h: l.h, ch: l.ch, sep: l.sep })) }));
         if (me && (me.role === 'admin' || me.role === 'moderator')) g.push({ id: 'admin', label: 'Admin', ic: 'shield', items: [{ l: 'Moderation Queue', h: '/admin_queue' }, { l: 'Visuals Queue', h: '/admin_visuals_queue' }].concat(me.role === 'admin' ? [{ l: 'Dashboard', h: '/admin' }, { l: 'Merit List', h: '/admin/admin_merit' }] : []) });
         return g;
