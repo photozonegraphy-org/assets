@@ -1382,9 +1382,14 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       };
       const md = () => window.marked ? Promise.resolve() : loadScript('/ai-search/chat-markdown.js', () => !!window.marked).catch(() => { });
       /* the open panel and the chat survive page changes (this tab only, cleared when you sign out) */
+      const articleForTurn = new WeakMap();
+      const snapshotTurn = ({ media, ...turn }) => media?.length ? {
+        ...turn, restoreMedia: true,
+        mediaRefs: media.slice(0, 9).map(c => [c.kind, c.kind === 'photo' ? c.id : c.code])
+      } : turn;
       const persist = () => {
         if (!aiCfg.persist || !uiGet('keep')) { try { sessionStorage.removeItem(AI_KEY); } catch (e) { } return; }
-        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, owner: aiCfg.userId, u: curUser(), thread, turns: turnsMem.slice(-20).map(({ media, ...turn }) => media?.length ? { ...turn, restoreMedia: true } : turn) })); } catch (e) { }
+        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, owner: aiCfg.userId, u: curUser(), thread, turns: turnsMem.slice(-20).map(snapshotTurn) })); } catch (e) { }
       };
 
       /* markdown to elements (raw HTML stays text) */
@@ -1508,7 +1513,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }
         return a;
       };
-      const showTurn = (t) => { const art = mk('article', 'ai-turn'); art.append(tx('div', 'ai-q', t.question), answerNode(t)); chat.append(art); };
+      const showTurn = (t) => { const art = mk('article', 'ai-turn'); articleForTurn.set(t, art); art.append(tx('div', 'ai-q', t.question), answerNode(t)); chat.append(art); };
       const thinking = () => {
         const steps = ['Thinking…', 'Looking through our guides…', 'Putting your answer together…'];
         const n = mk('div', 'ai-think', neon('ai-orb') + '<div class="ai-think-t"><span class="ai-shim">' + steps[0] + '</span><div class="ai-sk"><i></i><i></i><i></i></div></div>');
@@ -1584,6 +1589,40 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         gear.dataset.q = !(qt.limit > 0) ? '' : qt.left <= 0 ? 'out' : qt.left <= Math.ceil(qt.limit * .2) ? 'low' : '';
       };
       const setQuota = (qt) => { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); };
+      let restoring = false, retryMediaAt = 0;
+      function repaintTurn(turn) {
+        const node = articleForTurn.get(turn);
+        if (node?.isConnected) node.querySelector('.ai-a')?.replaceWith(answerNode(turn));
+      }
+      async function restorePreviews() {
+        const pending = turnsMem.filter(t => t.restoreMedia);
+        if (restoring || !pending.length || Date.now() < retryMediaAt) return;
+        const owner = aiCfg.userId, currentThread = thread;
+        restoring = true;
+        try {
+          const known = pending.filter(t => t.mediaRefs?.length);
+          const legacy = pending.filter(t => !t.mediaRefs?.length);
+          const apply = (turn, cards) => {
+            if (thread !== currentThread || aiCfg.userId !== owner || !turnsMem.includes(turn) || !Array.isArray(cards)) return;
+            turn.media = cards; delete turn.restoreMedia; delete turn.mediaRefs; repaintTurn(turn);
+          };
+          for (let i = 0; i < known.length; i += 4) {
+            const batch = known.slice(i, i + 4);
+            const d = await api('media', { groups: batch.map(t => t.mediaRefs) });
+            batch.forEach((t, j) => apply(t, d.groups[j]));
+          }
+          if (legacy.length && currentThread) {
+            const d = await api('open', { thread: currentThread });
+            const saved = d.turns.slice().reverse();
+            for (const t of legacy.slice().reverse()) {
+              const index = saved.findIndex(r => r.question === t.question && r.answer === t.answer);
+              if (index >= 0) apply(t, saved.splice(index, 1)[0].media || []);
+            }
+          }
+          persist();
+        } catch { retryMediaAt = Date.now() + 15000; }
+        finally { restoring = false; }
+      }
       async function refreshQuota() {
         if (fetchingQuota || !isOpen() || document.hidden || busy) return;
         fetchingQuota = true;
@@ -1595,6 +1634,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
             if (lockKind !== reason) (d.blocked ? lockBlocked : lockPaused)();
             return;
           }
+          restorePreviews();
           if (d.ui) {
             if (Number.isInteger(d.userId)) restoreDraft(d.userId);
             Object.assign(aiCfg, d.ui);
@@ -1668,7 +1708,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           }
           thread = d.thread || thread; th.stop(); th.node.remove();
           if (submittedDraft && !ta.value && sentOwner === draftOwner) saveDraft();
-          turnsMem.push(d.turn); persist();
+          turnsMem.push(d.turn); articleForTurn.set(d.turn, art); persist();
           art.append(answerNode(d.turn));
           art.scrollIntoView({ block: 'start', behavior: 'smooth' });
           if (d.quota) setQuota(d.quota);
@@ -1804,25 +1844,11 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           const s = aiSaved();
           if (aiCfg.persist && uiGet('keep') && Number.isInteger(aiCfg.userId) && s.owner === aiCfg.userId && s.turns && s.turns.length) {
             thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight;
-            if (thread && turnsMem.some(t => t.restoreMedia)) {
-              const savedThread = thread, savedTurns = turnsMem.slice();
-              api('open', { thread }).then(d => {
-                if (thread !== savedThread || !Array.isArray(d.turns)) return;
-                const offset = d.turns.length - savedTurns.length;
-                for (let i = 0; i < savedTurns.length; i++) {
-                  const old = savedTurns[i], fresh = d.turns[offset + i];
-                  if (!old.restoreMedia || turnsMem[i] !== old || fresh?.question !== old.question || fresh.answer !== old.answer) continue;
-                  delete old.restoreMedia; old.media = fresh.media || [];
-                  const node = chat.querySelectorAll('.ai-turn')[i]?.querySelector('.ai-a');
-                  if (node) node.replaceWith(answerNode(old));
-                }
-                persist();
-              }).catch(() => { });
-            }
+            restorePreviews();
           }
           else chat.append(welcome());
         }
-        setView('chat'); md().then(() => { if (isOpen()) configSignature = ''; });
+        setView('chat'); md().then(() => { if (isOpen()) turnsMem.forEach(repaintTurn); });
         requestAnimationFrame(autosize); refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
         if (aiBlocked) lockBlocked();
         if (!restore) setTimeout(() => { if (!locked) ta.focus(); }, 60);
