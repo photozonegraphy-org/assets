@@ -2328,7 +2328,10 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     idle(() => { if (!isIn() && U.ready) nudge().catch(() => { }); });
     if (!/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname) && !document.querySelector('script[src*="/js/upload-wizard.js"]')) idle(() => loadScript('https://cdn.photozonegraphy.com/js/upload-wizard.js').catch(() => { }));
     if (!window.__pzgAnalytics && !document.querySelector('script[src*="/js/analytics.js"]') && !/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) loadScript('https://cdn.photozonegraphy.com/js/analytics.js').catch(() => { });
-    if (!window.__pzgLc && !document.querySelector('script[src*="/js/livechat.js"]') && !QUIET.test(location.pathname)) idle(() => loadScript('https://cdn.photozonegraphy.com/js/livechat.js').catch(() => { }));
+    const isContactPage = /^\/contact(?:\.php)?\/?$/.test(location.pathname);
+    if (isContactPage && !window.__pzgLc && !document.querySelector('script[src*="/js/livechat.js"]')) {
+      idle(() => loadScript('https://cdn.photozonegraphy.com/js/livechat.js').catch(() => { }));
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
