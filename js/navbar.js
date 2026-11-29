@@ -354,6 +354,15 @@ html.pz-lock{overflow:hidden}
 .ai-md a{color:#5b3df5;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .ai-turn.is-new .ai-md>*{opacity:0;animation:aiIn .6s cubic-bezier(.22,1,.36,1) forwards;animation-delay:calc(var(--i,0)*90ms)}
 @keyframes aiIn{from{opacity:0;transform:translateY(8px);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
+.ai-media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.ai-media-grid:has(>:only-child){grid-template-columns:minmax(0,min(220px,100%))}
+.ai-media-grid:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.ai-media-card{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:inherit;border-radius:8px;overflow:hidden;background:var(--pz-soft)}
+.ai-media-card:focus-visible{outline:2px solid var(--pz-accent);outline-offset:2px}
+.ai-media-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--pz-soft)}
+.ai-media-card.cert img{object-fit:contain}
+.ai-media-card strong,.ai-media-card small{padding:3px 6px;overflow-wrap:anywhere;line-height:1.35}
+.ai-media-card strong{font-size:12px}.ai-media-card small{font-size:11px;color:var(--pz-mute);padding-bottom:6px}
 .ai-src-l{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .ai-src{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px 5px 8px;border:1px solid #e6e8ee;border-radius:99px;background:#fff;font:700 12px/1.2 var(--pz-font);color:#3a4048;transition:border-color .15s,transform .15s}
 .ai-src:hover{border-color:#bdb0fb;transform:translateY(-1px)}.ai-src span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ai-src svg{flex:none;color:#7c5cff}
@@ -1375,7 +1384,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       /* the open panel and the chat survive page changes (this tab only, cleared when you sign out) */
       const persist = () => {
         if (!aiCfg.persist || !uiGet('keep')) { try { sessionStorage.removeItem(AI_KEY); } catch (e) { } return; }
-        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, owner: aiCfg.userId, u: curUser(), thread, turns: turnsMem.slice(-20) })); } catch (e) { }
+        try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, owner: aiCfg.userId, u: curUser(), thread, turns: turnsMem.slice(-20).map(({ media, ...turn }) => media?.length ? { ...turn, restoreMedia: true } : turn) })); } catch (e) { }
       };
 
       /* markdown to elements (raw HTML stays text) */
@@ -1416,12 +1425,42 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }
       }
       const srcIcon = (u) => /\/legal\//.test(u) ? 'shield' : /\/help\//.test(u) ? 'help' : 'file';
+      let trackerLoad;
+      function mediaGrid(cards) {
+        if (!Array.isArray(cards) || !cards.length) return null;
+        const grid = mk('div', 'ai-media-grid');
+        for (const card of cards.slice(0, 9)) {
+          const photo = card.kind === 'photo';
+          const code = String(card.code || '');
+          if (photo ? !/^[A-Za-z0-9]{6,12}$/.test(code) : card.kind !== 'certificate' || !code || code.length > 180) continue;
+          const encoded = encodeURIComponent(code);
+          const link = mk('a', 'ai-media-card' + (photo ? '' : ' cert'));
+          link.href = (photo ? '/gallery/' : '/certificates/verify/') + encoded;
+          const img = document.createElement('img');
+          if (photo) {
+            let url;
+            try { url = new URL(card.thumb); } catch (_) { continue; }
+            if (url.origin !== 'https://img.photozonegraphy.com' || url.username || url.password || !Number.isSafeInteger(card.id) || card.id < 1) continue;
+            Object.assign(link.dataset, { imgtId: String(card.id), imgtVariant: 'thumb', imgtSurface: 'ai_chat', imgtSrc: card.curated ? 'curated' : 'gallery', imgtPos: String(grid.childElementCount + 1) });
+            img.src = url.href;
+          } else img.src = 'https://img.photozonegraphy.com/certificates/' + encoded;
+          img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+          link.append(img, tx('strong', '', card.title));
+          if (card.credit) link.append(tx('small', '', (photo ? 'By ' : '') + card.credit));
+          grid.append(link);
+        }
+        if (grid.querySelector('[data-imgt-id]') && !window.ImgTrack && !trackerLoad) {
+          trackerLoad = loadScript('https://cdn.photozonegraphy.com/js/img_track.js?v=20261121', () => !!window.ImgTrack).catch(() => { trackerLoad = null; });
+        }
+        return grid.childElementCount ? grid : null;
+      }
       const answerNode = (t) => {
         const a = mk('div', 'ai-a'); a.append(mk('div', 'ai-ah', '<img src="' + LOGO + '" alt="" decoding="async"><span>PhotoZone AI</span>'));
         const m = mk('div', 'ai-md');
         if (window.marked) { try { renderTokens(m, marked.lexer(String(t.answer))); } catch (e) { m.textContent = t.answer; } } else m.textContent = t.answer;
         [...m.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
         a.append(m);
+        const grid = mediaGrid(t.media); if (grid) a.append(grid);
         const links = new Map();
         if (aiCfg.sources) for (const s of t.sources || []) {
           let u = safeLink(s.url);
@@ -1763,7 +1802,24 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         root.classList.add('pz-ai-open'); aiLaunch.setAttribute('aria-expanded', 'true'); ta.maxLength = aiLen; applyBanner(); if (Number.isInteger(aiCfg.userId)) restoreDraft(aiCfg.userId);
         if (!chat.children.length) {
           const s = aiSaved();
-          if (aiCfg.persist && uiGet('keep') && Number.isInteger(aiCfg.userId) && s.owner === aiCfg.userId && s.turns && s.turns.length) { thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight; }
+          if (aiCfg.persist && uiGet('keep') && Number.isInteger(aiCfg.userId) && s.owner === aiCfg.userId && s.turns && s.turns.length) {
+            thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(showTurn); body.scrollTop = body.scrollHeight;
+            if (thread && turnsMem.some(t => t.restoreMedia)) {
+              const savedThread = thread, savedTurns = turnsMem.slice();
+              api('open', { thread }).then(d => {
+                if (thread !== savedThread || !Array.isArray(d.turns)) return;
+                const offset = d.turns.length - savedTurns.length;
+                for (let i = 0; i < savedTurns.length; i++) {
+                  const old = savedTurns[i], fresh = d.turns[offset + i];
+                  if (!old.restoreMedia || turnsMem[i] !== old || fresh?.question !== old.question || fresh.answer !== old.answer) continue;
+                  delete old.restoreMedia; old.media = fresh.media || [];
+                  const node = chat.querySelectorAll('.ai-turn')[i]?.querySelector('.ai-a');
+                  if (node) node.replaceWith(answerNode(old));
+                }
+                persist();
+              }).catch(() => { });
+            }
+          }
           else chat.append(welcome());
         }
         setView('chat'); md().then(() => { if (isOpen()) configSignature = ''; });
