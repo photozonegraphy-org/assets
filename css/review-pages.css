@@ -294,11 +294,12 @@ select:focus-visible {
   gap: 8px;
 }
 
-/* member badges next to names (styles for the badges themselves come from badges.css) */
+/* member badges next to names: small flat chips, independent of badges.css */
 .rv-badges {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex-wrap: wrap;
   vertical-align: middle;
 }
 
@@ -307,10 +308,68 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
-.rp-head .rv-badges {
-  margin-left: -2px;
+.rvb {
+  --b-bg: #f3e3d3;
+  --b-edge: #b87333;
+  --b-ink: #6b3f17;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  line-height: 1;
+  cursor: default;
+  background: var(--b-bg);
+  border: 1.5px solid var(--b-edge);
+  color: var(--b-ink);
+}
+
+.rvb i {
+  font-size: 9px;
+}
+
+.rvb-t {
+  font: 700 8.5px/1 var(--font);
+  letter-spacing: -0.02em;
+}
+
+.rvb-t-s {
+  font-size: 7px;
+}
+
+.rvb-silver {
+  --b-bg: #eef0f3;
+  --b-edge: #9aa3ad;
+  --b-ink: #3a4350;
+}
+
+.rvb-gold {
+  --b-bg: #fbf1d2;
+  --b-edge: #c9962e;
+  --b-ink: #6b4a05;
+}
+
+.rvb-platinum {
+  --b-bg: #e6eff3;
+  --b-edge: #7f9fb0;
+  --b-ink: #2b4553;
+}
+
+.rvb-emerald {
+  --b-bg: #dff5ea;
+  --b-edge: #2f9a6a;
+  --b-ink: #0f5c3b;
+}
+
+.rvb-ruby {
+  --b-bg: #fbe3e7;
+  --b-edge: #c23a52;
+  --b-ink: #7a1424;
 }
 
 /* ── Write / my-review card ── */
