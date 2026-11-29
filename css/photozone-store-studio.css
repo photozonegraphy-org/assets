@@ -357,3 +357,519 @@ body.rewards-page {
         flex-wrap: wrap
     }
 }
+
+/* Store management workspace */
+body:has(.management) {
+    background: #f5f6f8;
+    color: #20242c
+}
+
+.pz-points:has(.management) {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    --line: #dadee4;
+    --accent: #204c3b
+}
+
+.pz-points:has(.management)>nav,
+.pz-points:has(.management)>h1 {
+    display: none
+}
+
+.pz-points:has(.management)>[role=status] {
+    margin: 0;
+    padding: 12px 4%;
+    background: #e2f3e9
+}
+
+.management {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr)
+}
+
+.store-rail {
+    background: #172b24;
+    color: #f3f7f2;
+    padding: 30px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px
+}
+
+.management .store-rail h1 {
+    font: 600 32px/1.2 "DM Sans", sans-serif;
+    letter-spacing: -.045em;
+    margin: 8px 10px 4px;
+    border: 0;
+    padding: 0
+}
+
+.management .store-rail a {
+    color: #dce8df;
+    text-decoration: none
+}
+
+.management .store-rail nav {
+    display: grid;
+    gap: 3px;
+    padding: 0;
+    border: 0
+}
+
+.management .store-rail nav a {
+    padding: 10px 12px;
+    border-radius: 5px;
+    font: 500 14px/1.35 "DM Sans", sans-serif
+}
+
+.management .store-rail a[aria-current],
+.management .store-rail nav a:hover {
+    background: #365246;
+    color: white
+}
+
+.store-rail .visit,
+.store-rail .admin-home {
+    font-size: 13px;
+    padding: 0 10px
+}
+
+.store-rail .visit {
+    margin-top: auto
+}
+
+.desk {
+    width: 100%;
+    max-width: 1450px;
+    padding: clamp(20px, 4vw, 60px);
+    min-width: 0
+}
+
+.management h2 {
+    font: 650 clamp(26px, 3vw, 38px)/1.2 "DM Sans", sans-serif;
+    letter-spacing: -.045em;
+    margin: 0 0 20px
+}
+
+.desk-title,
+.catalog-pages,
+.shop-tools {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap
+}
+
+.desk-title {
+    margin: 8px 0 28px
+}
+
+.desk-title h2 {
+    margin: 0
+}
+
+.management .primary {
+    background: #1e4837;
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    padding: 10px 17px;
+    font-weight: 600
+}
+
+.catalog-tools,
+.shop-tools form {
+    display: flex;
+    align-items: end;
+    gap: 12px;
+    flex-wrap: wrap
+}
+
+.catalog-tools {
+    margin-bottom: 18px
+}
+
+.catalog-tools label:first-of-type {
+    min-width: min(100%, 220px);
+    flex: 1
+}
+
+.desk label,
+.shop-tools label {
+    font: 550 13px/1.5 "DM Sans", sans-serif;
+    color: #404c45
+}
+
+.management input,
+.management select,
+.management textarea,
+.shop-tools select {
+    background: white;
+    border: 1px solid #bec7c0;
+    border-radius: 5px;
+    color: #202823;
+    font: 400 15px/1.4 "DM Sans", sans-serif;
+    padding: 8px 12px;
+    width: 100%
+}
+
+.management input[type=checkbox] {
+    width: auto
+}
+
+.product-table {
+    overflow: auto;
+    background: white;
+    border: 1px solid #d9dfe0;
+    border-radius: 8px
+}
+
+.product-table table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0
+}
+
+.product-table th,
+.product-table td {
+    padding: 14px;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid #e5e8e6;
+    font-size: 14px;
+    white-space: nowrap
+}
+
+.product-table th {
+    background: #edf0ef;
+    color: #4d5752;
+    font-size: 12px
+}
+
+.product-table tr:last-child td {
+    border: 0
+}
+
+.product-table .product-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #1d2621;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: normal;
+    min-width: 150px
+}
+
+.product-name img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    background: #f5f5f2;
+    border-radius: 4px
+}
+
+.state {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #595d60
+}
+
+.state::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #9ba1a5
+}
+
+.state.live::before {
+    background: #288455
+}
+
+.catalog-pages {
+    justify-content: flex-end;
+    padding: 15px 2px;
+    color: #526059;
+    font-size: 13px
+}
+
+.catalog-pages span {
+    margin-right: auto
+}
+
+.product-editor {
+    max-width: 840px;
+    background: white;
+    padding: clamp(18px, 3vw, 36px);
+    border: 1px solid var(--line);
+    border-radius: 8px
+}
+
+.product-editor form:first-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px 22px
+}
+
+.product-editor label:has(textarea),
+.product-editor fieldset,
+.product-editor label:has(input[name=title]),
+.product-editor label:has(input[name=image_url]) {
+    grid-column: 1/-1
+}
+
+.product-editor button {
+    justify-self: start
+}
+
+.product-editor .remove-product {
+    border-top: 1px solid var(--line);
+    margin: 24px 0 0;
+    padding-top: 16px
+}
+
+.product-editor .remove-product button {
+    color: #992d30;
+    background: white;
+    border-color: #d5b7b6
+}
+
+.management .back {
+    display: inline-block;
+    margin-bottom: 12px
+}
+
+.management .grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr))
+}
+
+.management details {
+    margin: 8px 0;
+    background: white
+}
+
+.management input:focus,
+.management select:focus {
+    outline: 2px solid #247657;
+    outline-offset: 2px
+}
+
+/* Public catalog and member wallet */
+.rewards-page:has(.shop-tools) {
+    background: #fffdf8
+}
+
+.pz-points:has(.shop-tools)>h1 {
+    margin: 40px 0 22px;
+    font: normal clamp(44px, 7vw, 92px)/.98 Georgia, serif;
+    border: 0;
+    color: #182e24
+}
+
+.pz-points:has(.shop-tools) .wallet,
+.pz-points:has(.shop-tools) .guest-intro {
+    padding: 18px 24px;
+    background: #ecf0e6;
+    color: #233d2e;
+    border: 1px solid #d8dfd0;
+    border-radius: 2px
+}
+
+.pz-points:has(.shop-tools) .wallet small,
+.pz-points:has(.shop-tools) .wallet a {
+    color: #35533f
+}
+
+.shop-tools {
+    margin: 40px 0 24px;
+    border-bottom: 1px solid #cdd4c9;
+    padding-bottom: 18px
+}
+
+.shop-tools h2 {
+    margin: 0;
+    font-size: clamp(28px, 4vw, 44px)
+}
+
+.shop-tools label {
+    display: grid
+}
+
+.pz-points:has(.shop-tools) .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    gap: 42px 28px
+}
+
+.pz-points:has(.shop-tools) .listing {
+    border-top: 1px solid #bcc7ba;
+    padding-top: 10px
+}
+
+.pz-points:has(.shop-tools) .listing-body h3 {
+    font-size: clamp(25px, 3vw, 35px)
+}
+
+@media(max-width:800px) {
+    .management {
+        display: block
+    }
+
+    .store-rail {
+        padding: 13px 16px;
+        gap: 10px
+    }
+
+    .management .store-rail h1 {
+        font-size: 22px;
+        margin: 0
+    }
+
+    .management .store-rail nav {
+        display: flex;
+        flex-wrap: wrap
+    }
+
+    .management .store-rail nav a {
+        padding: 6px 9px
+    }
+
+    .store-rail .visit {
+        align-self: flex-start
+    }
+
+    .desk {
+        padding: 20px 14px
+    }
+
+    .catalog-tools label {
+        flex: 1
+    }
+
+    .catalog-tools label:first-of-type {
+        flex-basis: 100%
+    }
+
+    .product-editor form:first-child {
+        grid-template-columns: 1fr
+    }
+
+    .shop-tools form {
+        width: 100%
+    }
+}
+
+.editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(190px, 1fr);
+    gap: 24px;
+    align-items: start
+}
+
+.editor-preview {
+    position: sticky;
+    top: 20px;
+    display: grid;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid #d9dfe0;
+    border-radius: 8px;
+    padding: 22px;
+    overflow-wrap: anywhere
+}
+
+.editor-preview img {
+    width: 100%;
+    max-height: 280px;
+    object-fit: contain;
+    background: #f4f4f0
+}
+
+.editor-preview strong {
+    font: 500 26px/1.15 Georgia, serif
+}
+
+.editor-preview p:empty {
+    display: none
+}
+
+.management .editor-preview h3 {
+    font: 600 13px/1.5 "DM Sans", sans-serif;
+    color: #536159;
+    margin: 0
+}
+
+.rule-list {
+    display: grid;
+    background: white;
+    border: 1px solid #d9dfe0;
+    border-radius: 6px
+}
+
+.management .rule-list article {
+    border: 0;
+    border-bottom: 1px solid #d9dfe0;
+    border-radius: 0
+}
+
+.rule-list form,
+.rule-list form label {
+    display: flex;
+    align-items: center;
+    gap: 16px
+}
+
+.rule-list form label {
+    flex: 1;
+    justify-content: space-between
+}
+
+.rule-list input {
+    max-width: 110px
+}
+
+.shop-tools .wallet-filter {
+    padding: 8px 0
+}
+
+.wallet-filter input {
+    width: auto
+}
+
+@media(max-width:1050px) {
+    .editor-layout {
+        grid-template-columns: 1fr
+    }
+
+    .editor-preview {
+        position: static
+    }
+}
+
+@media(max-width:520px) {
+    .rule-list form label {
+        align-items: start;
+        flex-direction: column
+    }
+}
+
+body.rewards-page:has(.management) {
+    margin: 0;
+    font: 400 15px/1.5 "DM Sans", system-ui, sans-serif
+}
+
+.management button,
+.management input,
+.management select {
+    font-family: inherit
+}
+
+.product-table th {
+    font-size: 13px;
+    font-weight: 600
+}
