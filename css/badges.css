@@ -2,174 +2,120 @@
    PhotoZone Graphy — achievement badges (badges.css)
    Used by the profile page and the Settings badge picker.
    Markup comes from pzg_badge_html():
-     <div class="pzb pzb-gold pzb-md"> .pzb-medal > (.pzb-face + .pzb-shine) · .pzb-plaque · .pzb-name </div>
-   Upload to the CDN as  css/badges.css  (and load it on any page that shows badges).
+     <div class="pzb pzb-gold pzb-md"> .pzb-medal > (svg.pzb-svg + .pzb-face) · .pzb-name </div>
+   The metal, ribbon and scalloped edge are drawn in the SVG (gradients are printed once per page by pzg_badge_defs()).
+   Upload to the CDN as  css/badges.css  (load it on any page that shows badges).
    ===================================================================== */
 .pzb {
-    --pzb-1: #f0b27a;
-    --pzb-2: #b5651d;
-    --pzb-3: #7a3e12;
-    /* light, mid, dark of the metal */
-    --pzb-glow: 181, 101, 29;
-    --pzb-s: 64px;
+    --pzb-s: 60px;
+    --pzb-ink: #4b2a11;
+    --pzb-eng: rgba(255, 255, 255, .45);
     position: relative;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
-    width: calc(var(--pzb-s) + 22px);
+    width: calc(var(--pzb-s) + 18px);
     text-align: center;
+    vertical-align: top;
     -webkit-tap-highlight-color: transparent;
+    cursor: default;
 }
 
 .pzb-sm {
-    --pzb-s: 44px;
+    --pzb-s: 38px;
+    width: var(--pzb-s);
 }
 
 .pzb-md {
-    --pzb-s: 64px;
+    --pzb-s: 60px;
 }
 
 .pzb-lg {
-    --pzb-s: 92px;
+    --pzb-s: 88px;
 }
 
 .pzb-bronze {
-    --pzb-1: #f3bd8a;
-    --pzb-2: #b8672a;
-    --pzb-3: #74390f;
-    --pzb-glow: 184, 103, 42;
+    --pzb-ink: #4b2a11;
+    --pzb-eng: rgba(255, 226, 196, .5);
 }
 
 .pzb-silver {
-    --pzb-1: #f7f9fc;
-    --pzb-2: #aeb7c5;
-    --pzb-3: #667184;
-    --pzb-glow: 120, 132, 153;
+    --pzb-ink: #37404d;
+    --pzb-eng: rgba(255, 255, 255, .8);
 }
 
 .pzb-gold {
-    --pzb-1: #ffe98f;
-    --pzb-2: #e2a92b;
-    --pzb-3: #94640a;
-    --pzb-glow: 226, 169, 43;
+    --pzb-ink: #5a3b05;
+    --pzb-eng: rgba(255, 244, 196, .65);
 }
 
 .pzb-platinum {
-    --pzb-1: #eafcff;
-    --pzb-2: #7ec6dd;
-    --pzb-3: #33788f;
-    --pzb-glow: 74, 170, 201;
+    --pzb-ink: #2b4553;
+    --pzb-eng: rgba(255, 255, 255, .8);
 }
 
 .pzb-emerald {
-    --pzb-1: #c3f8d8;
-    --pzb-2: #2fbf7a;
-    --pzb-3: #0f6444;
-    --pzb-glow: 47, 191, 122;
+    --pzb-ink: #eafff4;
+    --pzb-eng: rgba(0, 40, 24, .55);
 }
 
 .pzb-ruby {
-    --pzb-1: #ffc7cf;
-    --pzb-2: #e03a52;
-    --pzb-3: #86111f;
-    --pzb-glow: 224, 58, 82;
+    --pzb-ink: #fff1f3;
+    --pzb-eng: rgba(60, 0, 10, .55);
 }
 
-/* the medal: a hexagon with a rim, a darker inner face and a moving shine */
+/* the medal is 64 x 78 in the SVG; the engraved face sits on the circle at (32, 31) */
 .pzb-medal {
     position: relative;
     display: block;
     width: var(--pzb-s);
-    height: calc(var(--pzb-s) * 1.12);
-    clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
-    background:
-        linear-gradient(155deg, var(--pzb-1) 0%, var(--pzb-2) 46%, var(--pzb-3) 100%);
-    filter: drop-shadow(0 0 0 transparent);
-    transition: transform .25s cubic-bezier(.2, .7, .2, 1);
+    height: calc(var(--pzb-s) * 78 / 64);
+    filter: drop-shadow(0 1px 1.5px rgba(20, 24, 32, .28));
 }
 
-.pzb {
-    filter: drop-shadow(0 6px 10px rgba(var(--pzb-glow), .32));
-}
-
-.pzb:hover .pzb-medal {
-    transform: translateY(-2px) scale(1.04);
+.pzb-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
 }
 
 .pzb-face {
     position: absolute;
-    inset: calc(var(--pzb-s) * .075);
-    clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
-    background:
-        radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 55%),
-        linear-gradient(180deg, var(--pzb-2) 0%, var(--pzb-3) 120%);
+    left: 50%;
+    top: calc(31 / 78 * 100%);
+    width: 62%;
+    height: 62%;
+    transform: translate(-50%, -50%);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #fff;
-    text-shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 0 8px rgba(255, 255, 255, .35);
+    color: var(--pzb-ink);
+    text-shadow: 0 1px 0 var(--pzb-eng);
+    /* engraved: a light edge under the dark mark */
 }
 
 .pzb-face i {
-    font-size: calc(var(--pzb-s) * .34);
+    font-size: calc(var(--pzb-s) * .30);
 }
 
 .pzb-glyph {
-    font: 800 calc(var(--pzb-s) * .30)/1 'DM Sans', 'Inter', system-ui, sans-serif;
-    letter-spacing: -.02em;
+    font: 800 calc(var(--pzb-s) * .30)/1 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    letter-spacing: -.03em;
+}
+
+.pzb-glyph-m {
+    font-size: calc(var(--pzb-s) * .25);
 }
 
 .pzb-glyph-s {
-    font-size: calc(var(--pzb-s) * .24);
-}
-
-.pzb-shine {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .75) 50%, transparent 62%);
-    background-size: 260% 100%;
-    background-position: 160% 0;
-    mix-blend-mode: soft-light;
-    animation: pzbShine 5.5s ease-in-out infinite;
-}
-
-@keyframes pzbShine {
-
-    0%,
-    62% {
-        background-position: 160% 0;
-    }
-
-    90%,
-    100% {
-        background-position: -60% 0;
-    }
-}
-
-/* roman-numeral plaque under the medal = tier inside the track */
-.pzb-plaque {
-    position: relative;
-    margin-top: calc(var(--pzb-s) * -.17);
-    min-width: calc(var(--pzb-s) * .42);
-    padding: 1px 7px;
-    border-radius: 99px;
-    background: linear-gradient(180deg, #fff, #f1f2f5);
-    border: 1.5px solid var(--pzb-2);
-    color: var(--pzb-3);
-    font: 800 calc(var(--pzb-s) * .16)/1.5 'DM Sans', 'Inter', system-ui, sans-serif;
-    letter-spacing: .04em;
-}
-
-.pzb-sm .pzb-plaque {
-    font-size: 8px;
-    padding: 0 5px;
+    font-size: calc(var(--pzb-s) * .20);
 }
 
 .pzb-name {
-    margin-top: 6px;
+    margin-top: 5px;
     max-width: 100%;
-    font: 600 11.5px/1.25 'DM Sans', 'Inter', system-ui, sans-serif;
+    font: 600 11.5px/1.25 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     color: #2b3038;
     overflow-wrap: anywhere;
 }
@@ -179,19 +125,5 @@
 }
 
 .pzb-locked {
-    filter: grayscale(1) opacity(.5);
-}
-
-.pzb-locked .pzb-shine {
-    animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .pzb-shine {
-        animation: none;
-    }
-
-    .pzb-medal {
-        transition: none;
-    }
+    filter: grayscale(1) opacity(.45);
 }
