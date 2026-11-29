@@ -1060,13 +1060,12 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 
     /* ---------- layers: menu, explore sheet, search ---------- */
     let layer = null, mS = null;
-    const tawk = (show) => { try { window.Tawk_API && window.Tawk_API[show ? 'showWidget' : 'hideWidget'](); } catch (e) { } };
     const closeAll = () => {
       if (!layer) return;
       [drawer, sheet, sov, scrim].forEach(x => x.classList.remove('is-on'));
       document.documentElement.classList.remove('pz-lock');
       menuBtn.setAttribute('aria-expanded', 'false');
-      layer = null; tawk(true);
+      layer = null;
     };
     const openLayer = (name) => {
       closeAll(); layer = name;
@@ -1076,7 +1075,6 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       if (name !== 'sov') scrim.classList.add('is-on');
       document.documentElement.classList.add('pz-lock');
       menuBtn.setAttribute('aria-expanded', String(name === 'drawer'));
-      tawk(false);
       if (name === 'sov') { sov.querySelector('#pzSovI').focus(); needSX(); mS.run(); }
     };
     menuBtn.addEventListener('click', () => layer === 'drawer' ? closeAll() : openLayer('drawer'));
@@ -1109,6 +1107,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       }, { passive: true });
     }
     ['pzg:login-nudge', 'pzg:support-nudge', 'pzg:upload-wizard'].forEach(n => window.addEventListener(n, (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); }));
+    window.addEventListener('pzg:livechat', (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); });
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) setUser({ loggedIn: false }); });
     window.addEventListener('pageshow', (e) => { if (e.persisted) closeAll(); });
     window.addEventListener('resize', () => { const w = window.innerWidth; if (w >= 1024 || (w >= 768 && layer === 'sheet')) closeAll(); }, { passive: true });
@@ -2299,7 +2298,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     renderAll(); Side.init();
     window.PZGNavbar = {
       aiRelease: "navbar-ai-5", openAI: (q) => openHelpChat(q || ''),
-      setAction(c) {
+      closeAI: () => { if (aiUI && aiUI.isOpen()) aiUI.close(); }, setAction(c) {
         if (!c || (typeof c.onClick !== 'function' && !/^\/(?!\/)/.test(c.href || ''))) return;
         ACTION = { label: String(c.label || 'Action').slice(0, 24), short: String(c.short || c.label || 'Action').slice(0, 10), ic: P[c.icon] ? c.icon : 'plus', fn: typeof c.onClick === 'function' ? c.onClick : null, h: typeof c.onClick === 'function' ? '' : c.href };
         renderAll();
@@ -2329,6 +2328,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     idle(() => { if (!isIn() && U.ready) nudge().catch(() => { }); });
     if (!/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname) && !document.querySelector('script[src*="/js/upload-wizard.js"]')) idle(() => loadScript('https://cdn.photozonegraphy.com/js/upload-wizard.js').catch(() => { }));
     if (!window.__pzgAnalytics && !document.querySelector('script[src*="/js/analytics.js"]') && !/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) loadScript('https://cdn.photozonegraphy.com/js/analytics.js').catch(() => { });
+    if (!window.__pzgLc && !document.querySelector('script[src*="/js/livechat.js"]') && !QUIET.test(location.pathname)) idle(() => loadScript('https://cdn.photozonegraphy.com/js/livechat.js').catch(() => { }));
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
