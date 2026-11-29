@@ -1383,10 +1383,21 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const md = () => window.marked ? Promise.resolve() : loadScript('/ai-search/chat-markdown.js', () => !!window.marked).catch(() => { });
       /* the open panel and the chat survive page changes (this tab only, cleared when you sign out) */
       const articleForTurn = new WeakMap();
-      const snapshotTurn = ({ media, ...turn }) => media?.length ? {
-        ...turn, restoreMedia: true,
-        mediaRefs: media.slice(0, 9).map(c => [c.kind, c.kind === 'photo' ? c.id : c.code])
-      } : turn;
+      function certificateRefs(turn) {
+        if (!turn.localOnly || turn.siteContext?.topic !== 'certificates') return [];
+        const refs = new Set();
+        for (const match of String(turn.answer || '').matchAll(/https:\/\/photozonegraphy\.com\/certificates\/verify\/([A-Za-z0-9_%.-]+)(?=\))/g)) {
+          try { refs.add(decodeURIComponent(match[1])); } catch (_) { }
+          if (refs.size === 9) break;
+        }
+        return Array.from(refs, code => ['certificate', code]);
+      }
+      function snapshotTurn({ media, ...turn }) {
+        const refs = turn.mediaRefs?.length ? turn.mediaRefs : media?.length
+          ? media.slice(0, 9).map(c => [c.kind, c.kind === 'photo' ? c.id : String(c.code)])
+          : certificateRefs(turn);
+        return refs.length ? { ...turn, mediaRefs: refs, restoreMedia: true } : turn;
+      }
       const persist = () => {
         if (!aiCfg.persist || !uiGet('keep')) { try { sessionStorage.removeItem(AI_KEY); } catch (e) { } return; }
         try { sessionStorage.setItem(AI_KEY, JSON.stringify({ open: !panel.hidden, owner: aiCfg.userId, u: curUser(), thread, turns: turnsMem.slice(-20).map(snapshotTurn) })); } catch (e) { }
@@ -1448,8 +1459,21 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
             if (url.origin !== 'https://img.photozonegraphy.com' || url.username || url.password || !Number.isSafeInteger(card.id) || card.id < 1) continue;
             Object.assign(link.dataset, { imgtId: String(card.id), imgtVariant: 'thumb', imgtSurface: 'ai_chat', imgtSrc: card.curated ? 'curated' : 'gallery', imgtPos: String(grid.childElementCount + 1) });
             img.src = url.href;
-          } else img.src = 'https://img.photozonegraphy.com/certificates/' + encoded;
-          img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+          } else {
+            const src = 'https://img.photozonegraphy.com/certificates/' + encoded;
+            img.width = 270; img.height = 192; img.style.height = 'auto'; img.loading = 'eager';
+            let retried = false;
+            img.onerror = () => {
+              if (!retried) {
+                retried = true;
+                setTimeout(() => { if (img.isConnected) img.src = src + '?preview_retry=1'; }, 900);
+                return;
+              }
+              img.replaceWith(tx('small', '', 'Preview unavailable · Open certificate'));
+            };
+            img.src = src;
+          }
+          img.alt = ''; if (photo) img.loading = 'lazy'; img.decoding = 'async';
           link.append(img, tx('strong', '', card.title));
           if (card.credit) link.append(tx('small', '', (photo ? 'By ' : '') + card.credit));
           grid.append(link);
@@ -1459,13 +1483,13 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }
         return grid.childElementCount ? grid : null;
       }
-      const answerNode = (t) => {
+      const answerNode = (t, existingGrid) => {
         const a = mk('div', 'ai-a'); a.append(mk('div', 'ai-ah', '<img src="' + LOGO + '" alt="" decoding="async"><span>PhotoZone AI</span>'));
         const m = mk('div', 'ai-md');
         if (window.marked) { try { renderTokens(m, marked.lexer(String(t.answer))); } catch (e) { m.textContent = t.answer; } } else m.textContent = t.answer;
         [...m.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
         a.append(m);
-        const grid = mediaGrid(t.media); if (grid) a.append(grid);
+        const grid = existingGrid || mediaGrid(t.media); if (grid) a.append(grid);
         const links = new Map();
         if (aiCfg.sources) for (const s of t.sources || []) {
           let u = safeLink(s.url);
@@ -1513,7 +1537,13 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }
         return a;
       };
-      const showTurn = (t) => { const art = mk('article', 'ai-turn'); articleForTurn.set(t, art); art.append(tx('div', 'ai-q', t.question), answerNode(t)); chat.append(art); };
+      const showTurn = (t) => {
+        if (!t.media?.length && !t.mediaRefs?.length) {
+          const refs = certificateRefs(t);
+          if (refs.length) { t.mediaRefs = refs; t.restoreMedia = true; }
+        }
+        const art = mk('article', 'ai-turn'); articleForTurn.set(t, art); art.append(tx('div', 'ai-q', t.question), answerNode(t)); chat.append(art);
+      };
       const thinking = () => {
         const steps = ['Thinking…', 'Looking through our guides…', 'Putting your answer together…'];
         const n = mk('div', 'ai-think', neon('ai-orb') + '<div class="ai-think-t"><span class="ai-shim">' + steps[0] + '</span><div class="ai-sk"><i></i><i></i><i></i></div></div>');
@@ -1590,9 +1620,11 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       };
       const setQuota = (qt) => { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); };
       let restoring = false, retryMediaAt = 0;
-      function repaintTurn(turn) {
+      function repaintTurn(turn, reuseGrid = true) {
         const node = articleForTurn.get(turn);
-        if (node?.isConnected) node.querySelector('.ai-a')?.replaceWith(answerNode(turn));
+        if (!node?.isConnected) return;
+        const answer = node.querySelector('.ai-a');
+        if (answer) answer.replaceWith(answerNode(turn, reuseGrid && answer.querySelector('.ai-media-grid')));
       }
       async function restorePreviews() {
         const pending = turnsMem.filter(t => t.restoreMedia);
@@ -1604,7 +1636,9 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           const legacy = pending.filter(t => !t.mediaRefs?.length);
           const apply = (turn, cards) => {
             if (thread !== currentThread || aiCfg.userId !== owner || !turnsMem.includes(turn) || !Array.isArray(cards)) return;
-            turn.media = cards; delete turn.restoreMedia; delete turn.mediaRefs; repaintTurn(turn);
+            turn.media = cards; delete turn.restoreMedia;
+            if (!turn.mediaRefs?.some(ref => ref[0] === 'certificate')) delete turn.mediaRefs;
+            repaintTurn(turn, false);
           };
           for (let i = 0; i < known.length; i += 4) {
             const batch = known.slice(i, i + 4);
@@ -1644,9 +1678,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
             ta.placeholder = aiCfg.general ? 'Ask anything…' : 'Ask about PhotoZone…';
             if (configSignature !== d.ui.revision) {
               configSignature = d.ui.revision;
-              const articles = chat.querySelectorAll('.ai-turn');
-              const completed = [...articles].filter(a => a.querySelector('.ai-a'));
-              completed.forEach((a, i) => { if (turnsMem[i]) a.querySelector('.ai-a').replaceWith(answerNode(turnsMem[i])); });
+              turnsMem.forEach(turn => repaintTurn(turn));
               const hello = chat.querySelector('.ai-hello');
               if (hello) hello.replaceWith(welcome());
               if (view === 'set' && pane !== 'use' && !saveT) paintPane();
@@ -1848,7 +1880,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           }
           else chat.append(welcome());
         }
-        setView('chat'); md().then(() => { if (isOpen()) turnsMem.forEach(repaintTurn); });
+        setView('chat'); md().then(() => { if (isOpen()) turnsMem.forEach(turn => repaintTurn(turn)); });
         requestAnimationFrame(autosize); refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
         if (aiBlocked) lockBlocked();
         if (!restore) setTimeout(() => { if (!locked) ta.focus(); }, 60);
