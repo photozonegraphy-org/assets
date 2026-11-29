@@ -1,0 +1,359 @@
+@import url('./photozone-rewards-v2.css');
+
+body.rewards-page {
+    background: #f9f8f4;
+    color: #182d26
+}
+
+.pz-points {
+    --accent: #20513f;
+    --line: #d5dad1;
+    --muted: #505e55;
+    width: min(1160px, calc(100% - 40px))
+}
+
+.pz-points a,
+.pz-points .brand {
+    color: #204c3b
+}
+
+.pz-points .brand::before,
+.pz-points .wallet::after,
+.pz-points .cover::before,
+.pz-points .coin {
+    display: none
+}
+
+.pz-points h1,
+.pz-points h2,
+.pz-points .listing h3 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: normal;
+    letter-spacing: -.035em
+}
+
+.pz-points h1 {
+    border-top: 4px solid #1f4637;
+    padding-top: .35em;
+    margin-bottom: .45em;
+    font-size: clamp(38px, 6vw, 80px)
+}
+
+.pz-points .wallet {
+    background: #193e32;
+    border-radius: 3px;
+    padding: 22px 28px
+}
+
+.pz-points .wallet>div:first-child {
+    display: flex;
+    gap: 22px;
+    align-items: baseline;
+    width: 100%;
+    flex-wrap: wrap
+}
+
+.pz-points .wallet strong {
+    font: 500 clamp(28px, 4vw, 48px)/1.1 Georgia, serif;
+    letter-spacing: -.03em
+}
+
+.pz-points .wallet a {
+    margin-left: auto
+}
+
+.pz-points .wallet small,
+.pz-points .wallet a {
+    color: #f2f4e7
+}
+
+.pz-points .tabs {
+    gap: 8px 24px;
+    align-items: center;
+    margin-top: 8px
+}
+
+.pz-points .tabs a {
+    padding: 8px 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0
+}
+
+.pz-points .tabs a[aria-current=page] {
+    color: #183c2c;
+    background: transparent;
+    border-color: #285a42
+}
+
+.pz-points .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+    align-items: start;
+    gap: 30px 24px
+}
+
+.pz-points article.listing {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0
+}
+
+.pz-points .listing .cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: auto;
+    min-height: 0;
+    border-radius: 2px;
+    background: #e9e8dc;
+    aspect-ratio: auto
+}
+
+.pz-points .listing .cover img {
+    width: 100%;
+    height: auto;
+    max-height: 580px;
+    object-fit: contain;
+    position: static;
+    display: block
+}
+
+.pz-points .listing.shape-landscape .cover {
+    aspect-ratio: 3/2
+}
+
+.pz-points .listing.shape-portrait .cover {
+    aspect-ratio: 2/3
+}
+
+.pz-points .listing.shape-a4 .cover {
+    aspect-ratio: 210/297
+}
+
+.pz-points .listing.shape-letter .cover {
+    aspect-ratio: 8.5/11
+}
+
+.pz-points .listing:not(.shape-auto) .cover img {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    max-height: none
+}
+
+.pz-points .listing .cover:has(>span) {
+    min-height: 160px;
+    color: #496052
+}
+
+.pz-points .listing-body {
+    padding: 18px 0 4px
+}
+
+.pz-points .listing h3 {
+    font-size: 29px
+}
+
+.pz-points .price {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+    justify-content: space-between
+}
+
+.pz-points button,
+.pz-points .action {
+    color: white;
+    background: #234a39;
+    border: 1px solid #234a39;
+    border-radius: 4px;
+    padding: 9px 15px;
+    cursor: pointer
+}
+
+.pz-points button:hover,
+.pz-points .action:hover {
+    background: #133729
+}
+
+.pz-points button:disabled {
+    opacity: .55;
+    cursor: wait
+}
+
+.pz-points .guest-intro {
+    padding: 12px 0 24px;
+    border-bottom: 1px solid var(--line)
+}
+
+.pz-points .guest-intro .action {
+    display: inline-block;
+    text-decoration: none;
+    margin-right: 12px
+}
+
+.pz-points .metrics {
+    background: #e8ece3;
+    gap: 0;
+    border-block: 1px solid var(--line)
+}
+
+.pz-points .metrics>div {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 18px 22px
+}
+
+.pz-points .metrics strong {
+    font: 500 30px Georgia, serif
+}
+
+.pz-points .panel,
+.pz-points .review,
+.pz-points .activity,
+.pz-points .search-row,
+.pz-points details {
+    border-radius: 3px;
+    box-shadow: none
+}
+
+.pz-points:has(.metrics)>details {
+    background: #fff;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+    padding: 16px 20px
+}
+
+.pz-points:has(.metrics)>details[open] {
+    border-left: 3px solid var(--accent)
+}
+
+.pz-points .member-hit,
+.pz-points .activity {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent
+}
+
+.pz-points .member-hit {
+    text-decoration: none;
+    flex-wrap: wrap
+}
+
+.pz-points .member-hit:hover {
+    background: #e9eee6
+}
+
+.pz-points .member-hit code {
+    margin-left: auto
+}
+
+.pz-points .activity b {
+    white-space: nowrap;
+    color: #28513e
+}
+
+.pz-points [data-more] {
+    display: inline-block;
+    margin: 20px 0
+}
+
+#invitation {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr);
+    gap: clamp(18px, 4vw, 54px);
+    align-items: start
+}
+
+#invite-card {
+    width: 100%;
+    height: auto;
+    display: block;
+    border: 1px solid var(--line)
+}
+
+#invite-qr {
+    width: min(160px, 100%) !important;
+    height: auto !important;
+    display: block
+}
+
+.invite-tools,
+.export-actions,
+.share-list {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap
+}
+
+.invite-tools {
+    align-items: flex-start;
+    flex-direction: column
+}
+
+.export-actions {
+    margin-top: 16px
+}
+
+.ref-url {
+    overflow-wrap: anywhere
+}
+
+#invite-share {
+    border: 1px solid #a8b9aa;
+    border-radius: 5px;
+    padding: 24px;
+    width: min(440px, 90vw);
+    color: #1b382b
+}
+
+#invite-share::backdrop {
+    background: #14291ecc
+}
+
+#invite-share .share-list {
+    align-items: center;
+    padding-block: 12px 24px
+}
+
+#invite-share a {
+    padding: 7px 10px
+}
+
+@media(max-width:680px) {
+    #invitation {
+        grid-template-columns: 1fr
+    }
+
+    .pz-points {
+        width: calc(100% - 28px)
+    }
+
+    .pz-points .tabs {
+        gap: 6px 15px
+    }
+
+    .pz-points .wallet>div:first-child {
+        gap: 10px
+    }
+
+    .pz-points .metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr))
+    }
+
+    .pz-points .metrics>div {
+        padding: 12px 6px
+    }
+
+    .pz-points .search-row {
+        flex-wrap: wrap
+    }
+}
