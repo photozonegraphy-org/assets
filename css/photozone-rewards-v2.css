@@ -1,0 +1,436 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+body.rewards-page {
+    margin: 0;
+    background: #f3f4f7;
+    color: #171b30;
+    font: 16px/1.5 "DM Sans", system-ui, sans-serif
+}
+
+.pz-points {
+    --accent: #4941bd;
+    --line: #d9dce7;
+    --muted: #555e75;
+    width: min(1120px, calc(100% - 40px));
+    margin: 0 auto;
+    padding: 36px 0 100px
+}
+
+.pz-points * {
+    box-sizing: border-box
+}
+
+.pz-points nav,
+.pz-points .price,
+.pz-points .activity,
+.pz-points .search-row {
+    display: flex;
+    align-items: center;
+    gap: 16px
+}
+
+.pz-points nav {
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    padding: 14px 0
+}
+
+.pz-points a {
+    color: #443aab;
+    text-underline-offset: 4px
+}
+
+.pz-points nav a {
+    text-decoration: none;
+    font-weight: 600
+}
+
+.pz-points .brand {
+    margin-right: auto;
+    font-weight: 700;
+    color: #19203a
+}
+
+.pz-points .brand::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 4px solid #584ad5;
+    border-radius: 5px;
+    margin-right: 9px;
+    vertical-align: -2px
+}
+
+.pz-points h1 {
+    font-size: clamp(36px, 5vw, 66px);
+    line-height: 1.05;
+    letter-spacing: -.055em;
+    margin: 32px 0 24px
+}
+
+.pz-points h2 {
+    font-size: clamp(22px, 3vw, 32px);
+    letter-spacing: -.04em;
+    margin: 26px 0 15px
+}
+
+.pz-points h3 {
+    font-size: 22px;
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    margin: 7px 0
+}
+
+.pz-points p {
+    margin: 9px 0 16px
+}
+
+.pz-points small {
+    display: block;
+    color: var(--muted);
+    font-size: 13px
+}
+
+.pz-points .wallet {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(110deg, #191f46, #3d3688 78%, #5750a7);
+    color: white;
+    padding: clamp(24px, 4vw, 52px);
+    border-radius: 22px
+}
+
+.pz-points .wallet::after,
+.pz-points .cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: repeating-radial-gradient(circle at 85% 140%, transparent 0 26px, #ffffff24 27px, transparent 29px)
+}
+
+.pz-points .wallet strong {
+    display: block;
+    font: 700 clamp(34px, 6vw, 66px)/1.4 "Space Mono", monospace;
+    letter-spacing: -.07em
+}
+
+.pz-points .wallet em {
+    font: 500 20px "DM Sans", sans-serif;
+    letter-spacing: 0
+}
+
+.pz-points .wallet small,
+.pz-points .wallet a {
+    color: #e1e1ff
+}
+
+.pz-points .coin {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    aspect-ratio: 1;
+    border: 4px double #d7ffa1;
+    border-radius: 50%;
+    background: #b7e67b;
+    color: #234936;
+    box-shadow: 6px 6px #152345;
+    transform: rotate(-12deg);
+    font: bold 45px "Space Mono", monospace
+}
+
+.pz-points .tabs {
+    gap: 8px;
+    margin: 16px 0 24px
+}
+
+.pz-points .tabs a {
+    padding: 8px 14px;
+    color: var(--muted);
+    border-radius: 20px
+}
+
+.pz-points .tabs a[aria-current=page] {
+    background: #242844;
+    color: #fff
+}
+
+.pz-points .grid,
+.pz-points .metrics {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr))
+}
+
+.pz-points .listing {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0
+}
+
+.pz-points article,
+.pz-points .panel,
+.pz-points .review,
+.pz-points .user-card,
+.pz-points details,
+.pz-points .metrics>div,
+.pz-points .activity,
+.pz-points .search-row {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    padding: 18px
+}
+
+.pz-points .metrics strong {
+    font: 700 32px "Space Mono", monospace
+}
+
+.pz-points .cover {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    background: #d3d9f6;
+    color: #393579;
+    height: 130px
+}
+
+.pz-points .cover.certificate {
+    background: #cce4df;
+    color: #255a50
+}
+
+.pz-points .cover.store-item {
+    background: #f5dac3;
+    color: #73422a
+}
+
+.pz-points .cover span {
+    font-size: 66px
+}
+
+.pz-points .cover img {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    object-fit: cover
+}
+
+.pz-points .listing-body {
+    padding: 18px;
+    display: flex;
+    flex: 1;
+    flex-direction: column
+}
+
+.pz-points .listing-body form {
+    margin-top: auto
+}
+
+.pz-points .listing-body p {
+    color: var(--muted)
+}
+
+.pz-points .listing details {
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding: 10px 0;
+    margin: 14px 0
+}
+
+.pz-points .price,
+.pz-points .activity {
+    justify-content: space-between
+}
+
+.pz-points .price strong,
+.pz-points .activity b {
+    font-family: "Space Mono", monospace
+}
+
+.pz-points details,
+.pz-points .activity,
+.pz-points .panel,
+.pz-points .review {
+    margin: 8px 0
+}
+
+.pz-points summary {
+    font-weight: 700;
+    cursor: pointer
+}
+
+.pz-points details[open]>summary {
+    margin-bottom: 15px
+}
+
+.pz-points label,
+.pz-points .field {
+    display: grid;
+    gap: 5px;
+    margin: 10px 0;
+    font-size: 14px;
+    font-weight: 600
+}
+
+.pz-points input,
+.pz-points textarea,
+.pz-points select,
+.pz-points button {
+    border: 1px solid #afb4c8;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    max-width: 100%
+}
+
+.pz-points input:not([type=checkbox]),
+.pz-points textarea,
+.pz-points select {
+    width: 100%;
+    color: #22283d;
+    background: #fafbff
+}
+
+.pz-points textarea {
+    min-height: 75px
+}
+
+.pz-points button {
+    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 700;
+    cursor: pointer
+}
+
+.pz-points button:disabled {
+    opacity: .5;
+    cursor: default
+}
+
+.pz-points :focus-visible {
+    outline: 3px solid #8c82eb;
+    outline-offset: 2px
+}
+
+.pz-points fieldset {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 14px 0
+}
+
+.pz-points form:has(select[name=fulfillment] option:checked:not([value=files])) .file-options,
+.pz-points form:has(select[name=fulfillment] option:checked:not([value=membership])) .pass-options {
+    display: none
+}
+
+.pz-points details form,
+.pz-points .review form {
+    max-width: 42rem
+}
+
+.pz-points .balance {
+    font: 700 36px "Space Mono", monospace;
+    color: #443aab
+}
+
+.pz-points .adjust-form {
+    border-top: 1px solid var(--line);
+    margin-top: 15px
+}
+
+.pz-points .table-scroll {
+    overflow-x: auto
+}
+
+.pz-points table {
+    background: #fff;
+    border-collapse: collapse;
+    width: 100%
+}
+
+.pz-points td,
+.pz-points th {
+    padding: 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--line)
+}
+
+.pz-points th {
+    background: #e5e7f4
+}
+
+.pz-points .pos {
+    color: #246b48
+}
+
+.pz-points .neg,
+.pz-points .error {
+    color: #9d332e
+}
+
+.pz-points [role=status],
+.pz-points .msg {
+    background: #e7e5ff;
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 6px
+}
+
+.pz-points .review {
+    border: 2px solid var(--accent)
+}
+
+@media(max-width:620px) {
+    .pz-points {
+        width: calc(100% - 28px);
+        padding-top: 12px
+    }
+
+    .pz-points .tabs {
+        gap: 2px
+    }
+
+    .pz-points .tabs a {
+        font-size: 14px;
+        padding: 7px
+    }
+
+    .pz-points .metrics {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px
+    }
+
+    .pz-points .metrics>div {
+        padding: 10px
+    }
+
+    .pz-points .metrics strong {
+        font-size: 24px
+    }
+
+    .pz-points .coin {
+        width: 56px;
+        font-size: 27px
+    }
+
+    .pz-points .activity {
+        flex-wrap: wrap
+    }
+
+    .pz-points .search-row {
+        align-items: stretch;
+        flex-direction: column
+    }
+}
