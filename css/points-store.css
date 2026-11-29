@@ -1,0 +1,144 @@
+.pz-points * {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    background: #f5f6f2;
+    color: #1d302a;
+    font: 16px/1.5 system-ui, sans-serif
+}
+
+.pz-points {
+    max-width: 72rem;
+    margin: auto;
+    padding: clamp(16px, 4vw, 56px)
+}
+
+.pz-points nav,
+.pz-points .row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem
+}
+
+.pz-points nav {
+    border-bottom: 1px solid #c7d3ca;
+    padding-bottom: 1rem
+}
+
+.pz-points nav a:first-child {
+    font-weight: 750;
+    margin-right: auto
+}
+
+.pz-points a {
+    color: #126553
+}
+
+.pz-points h1 {
+    font-size: clamp(2rem, 5vw, 3.6rem);
+    letter-spacing: -.05em;
+    margin: .6em 0
+}
+
+.pz-points h2 {
+    margin: 1.5em 0 .6em
+}
+
+.pz-points h3 {
+    margin: .2rem 0
+}
+
+.pz-points p {
+    margin: .5rem 0 1rem
+}
+
+.pz-points .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 16px
+}
+
+.pz-points article,
+.pz-points details,
+.pz-points .panel {
+    background: white;
+    border: 1px solid #d6ddd5;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 12px
+}
+
+.pz-points article img {
+    width: 100%;
+    height: 155px;
+    object-fit: cover;
+    border-radius: 8px
+}
+
+.pz-points .balance {
+    color: #fff;
+    background: #164c3e;
+    border-radius: 16px;
+    padding: 22px
+}
+
+.pz-points .balance strong {
+    font-size: 2rem
+}
+
+.pz-points label {
+    display: grid;
+    gap: .2rem;
+    margin: .5rem 0
+}
+
+.pz-points input,
+.pz-points select,
+.pz-points textarea,
+.pz-points button {
+    font: inherit;
+    padding: .52rem .7rem;
+    border: 1px solid #a5b4a8;
+    border-radius: 7px;
+    max-width: 100%
+}
+
+.pz-points button {
+    background: #175b48;
+    color: white;
+    cursor: pointer
+}
+
+.pz-points summary {
+    cursor: pointer;
+    font-weight: 700
+}
+
+.pz-points details form {
+    max-width: 40rem
+}
+
+.pz-points input[type=checkbox] {
+    justify-self: start
+}
+
+.pz-points ul {
+    padding-left: 1.4rem
+}
+
+.pz-points li {
+    margin: .4rem 0
+}
+
+.pz-points [role=status] {
+    background: #e0f1df;
+    padding: .8rem;
+    border-radius: 8px
+}
+
+.pz-points small {
+    color: #4d6159
+}
