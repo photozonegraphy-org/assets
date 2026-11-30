@@ -1,0 +1,646 @@
+/*! PhotoZone AI panel v1 (host at https://cdn.photozonegraphy.com/js/ai-panel.js)
+ * Loaded by navbar.js the first time someone opens the AI. Plain white panel, no dependencies except /ai-search/chat-markdown.js (marked).
+ * navbar.js hands it a context object (see PATCHES.md, patch N1). Same sessionStorage key and shape as the old panel.
+ */
+(function () {
+    'use strict';
+    if (window.PZGAI) return;
+
+    var CSS = `
+.pza,.pza *{box-sizing:border-box}
+.pza{--ink:#1f2328;--mute:#59636e;--line:#d1d9e0;--soft:#f6f8fa;--acc:var(--pz-accent,#0b7a4c);--bad:#b42318;position:fixed;top:var(--pz-h,64px);right:0;bottom:0;width:400px;max-width:100vw;z-index:90;display:flex;flex-direction:column;background:#fff;color:var(--ink);border-left:1px solid var(--line);font:14px/1.55 var(--pz-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);-webkit-font-smoothing:antialiased}
+.pza[hidden],.pza [hidden]{display:none!important}
+.pza button,.pza input,.pza textarea{font:inherit;color:inherit}
+.pza a{color:var(--acc)}
+.pza button:focus-visible,.pza input:focus-visible,.pza a:focus-visible,.pza summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(min-width:1024px){html.pz-ai-open{--pzai-w:clamp(400px,var(--pz-chat-width,400px),min(680px,60vw))}html.pz-ai-open body{padding-right:var(--pzai-w);overflow-x:clip}html.pz-ai-anim body{transition:padding-right .3s ease}html.pz-ai-open .pza{width:var(--pzai-w)}.pza-grip{display:block;position:absolute;inset:0 auto 0 0;width:6px;z-index:4;cursor:ew-resize;touch-action:none}.pza-grip:hover,.pza-grip:focus-visible{background:#0b7a4c33}}
+.pza-grip{display:none}
+@media(max-width:767.98px){.pza{top:0;width:100%;height:100dvh;z-index:9004;border-left:0}html.pz-ai-open{overflow:hidden}.pza-top{padding-top:calc(10px + env(safe-area-inset-top))}}
+.pza-top{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);background:#fff}
+.pza-ttl{flex:1;min-width:0}.pza-ttl b{display:block;font-size:15px;font-weight:600}.pza-ttl small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pza-btn{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-size:13px;white-space:nowrap}
+.pza-btn:hover{background:var(--soft)}.pza-btn.on{background:var(--soft);border-color:#afb8c1}.pza-btn.danger{color:var(--bad)}.pza-btn.danger.is-sure{background:#ffebe9;border-color:#ff818266}
+.pza-btn.sm{height:28px;padding:0 8px;font-size:12.5px}
+.pza-banner{padding:8px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.pza-body{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px 8px}
+.pza-hello h2{margin:0 0 4px;font-size:20px;font-weight:600}.pza-hello p{margin:0 0 14px;color:var(--mute)}
+.pza-chips{display:grid;gap:8px}
+.pza-chip{display:block;width:100%;text-align:left;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-size:13.5px}
+.pza-chip:hover{background:var(--soft)}.pza-chip small{display:block;color:var(--mute);font-size:12px}
+.pza-turn{margin:0 0 22px}
+.pza-q{margin:0 0 10px auto;max-width:90%;width:fit-content;padding:8px 12px;border-radius:8px;background:var(--soft);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.pza-who{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--mute)}
+.pza-note-label{margin:0 0 8px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-size:12.5px;color:var(--mute)}
+.pza-md{overflow-wrap:anywhere;font-size:14.5px;line-height:1.62}
+.pza-md>*:first-child{margin-top:0}.pza-md p,.pza-md ul,.pza-md ol{margin:.6em 0}.pza-md ul{list-style:disc outside;padding-left:1.3em}.pza-md ol{list-style:decimal outside;padding-left:1.4em}.pza-md li{display:list-item;margin:.25em 0}
+.pza-md :is(h2,h3,h4,h5){margin:1em 0 .3em;font-weight:600;line-height:1.3;font-size:15px}.pza-md code{padding:1px 5px;border-radius:4px;background:var(--soft);font-size:.9em}.pza-md pre{overflow:auto;padding:10px 12px;border-radius:6px;background:var(--soft)}
+.pza-md a{font-weight:600;text-decoration:underline;text-underline-offset:2px}.pza-md blockquote{margin:.6em 0;padding-left:12px;border-left:3px solid var(--line);color:var(--mute)}
+.pza-tbl{max-width:100%;overflow-x:auto;margin:.7em 0}.pza-tbl table{width:100%;border-collapse:collapse;font-size:13.5px}.pza-tbl th,.pza-tbl td{padding:6px 8px;border:1px solid var(--line);text-align:left;vertical-align:top}.pza-tbl th{background:var(--soft);font-weight:600}
+.pza-media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.pza-media:has(>:only-child){grid-template-columns:minmax(0,min(220px,100%))}.pza-media:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.pza-mc{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--soft)}
+.pza-mc img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.pza-mc.cert img{object-fit:contain;background:#fff}
+.pza-mc strong,.pza-mc small{padding:3px 6px;overflow-wrap:anywhere;line-height:1.35}.pza-mc strong{font-size:12px}.pza-mc small{font-size:11px;color:var(--mute);padding-bottom:6px}
+.pza-src{margin:10px 0 0;font-size:12.5px;color:var(--mute)}.pza-src a{margin-right:10px}
+.pza-act{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:8px}
+.pza-act button{border:0;background:none;padding:3px 6px;border-radius:4px;color:var(--mute);font-size:12.5px;cursor:pointer}.pza-act button:hover{background:var(--soft);color:var(--ink)}.pza-act button.on{color:var(--acc);font-weight:600}
+.pza-act span{font-size:12.5px;color:var(--mute)}
+.pza-fb{display:flex;gap:6px;align-items:center;margin-top:6px}.pza-fb input{flex:1;min-width:0;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.pza-fu{display:grid;gap:6px;margin:12px 0 0}.pza-fu button{text-align:left;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-size:13px}.pza-fu button:hover{background:var(--soft)}
+.pza-status{padding:4px 0;font-size:13.5px;color:var(--mute)}.pza-status div{margin:2px 0}.pza-status div:last-child{color:var(--ink)}.pza-status div:last-child::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:pzaDots 1.2s steps(4) infinite}
+@keyframes pzaDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.pza-err{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:8px 0;padding:10px 12px;border:1px solid #ff8182;border-radius:6px;background:#ffebe9;color:#82071e;font-size:13.5px}
+.pza-card{margin:10px 0 18px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.pza-card b{display:block;font-size:15px;margin-bottom:4px}.pza-card p{margin:0 0 6px;color:var(--mute)}.pza-card .go{display:inline-block;margin-top:6px;padding:7px 12px;border-radius:6px;background:var(--acc);color:#fff!important;text-decoration:none;font-weight:600}
+.pza-foot{padding:8px 14px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+.pza-tools{position:relative;display:inline-block;margin-bottom:6px}
+.pza-tmenu{display:none;position:absolute;left:0;bottom:100%;width:290px;max-width:calc(100vw - 28px);padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;box-shadow:0 8px 24px rgba(31,35,40,.15);z-index:5}
+.pza-tools:hover .pza-tmenu,.pza-tools:focus-within .pza-tmenu,.pza-tools.open .pza-tmenu{display:block}
+.pza-tmenu:before{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px}
+.pza-in{display:flex;gap:8px;align-items:center;padding:6px 6px 6px 12px;border:1px solid #afb8c1;border-radius:8px;background:#fff}.pza-in:focus-within{border-color:var(--acc);box-shadow:0 0 0 2px #0b7a4c26}
+.pza-send{flex:none;height:34px;padding:0 14px;border:0;border-radius:6px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}.pza-send:disabled{opacity:.45;cursor:default}
+.pza-cnt{min-height:14px;margin:2px 4px 0;text-align:right;font-size:11.5px;color:var(--mute)}.pza-cnt.hot{color:var(--bad)}
+.pza-fine{margin:2px 0 0;text-align:center;font-size:11.5px;color:var(--mute)}
+.pza-lock{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px}.pza-lock b{display:block}.pza-lock button{margin-top:6px}
+.pza-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 14px}
+.pza-tab{border:0;background:none;padding:8px 12px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;font-size:13.5px}.pza-tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--acc)}
+.pza-set h4{margin:18px 0 6px;font-size:13px;font-weight:600}.pza-fineprint{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
+.pza-sw{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}.pza-sw input{margin-top:3px;width:16px;height:16px;accent-color:var(--acc);flex:none}.pza-sw b{display:block;font-weight:600;font-size:13.5px}.pza-sw small{display:block;color:var(--mute);font-size:12.5px;line-height:1.4}
+.pza-sent{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-size:13px}.pza-sent dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 12px}.pza-sent dt{color:var(--mute)}.pza-sent dd{margin:0;overflow-wrap:anywhere}
+.pza-more{margin-top:8px}.pza-more summary{cursor:pointer;color:var(--acc);font-size:13px}
+.pza-rad{display:flex;gap:6px;flex-wrap:wrap}.pza-rad button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-size:13px}.pza-rad button.on{background:var(--soft);border-color:var(--acc);font-weight:600}
+.pza-find{width:100%;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:6px;margin:8px 0}
+.pza-grp{margin:14px 0 4px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.pza-row{display:flex;gap:4px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.pza-row .t{flex:1;min-width:0;text-align:left;border:0;background:none;cursor:pointer;padding:2px 0}.pza-row .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pza-row .t small{color:var(--mute);font-size:12px}
+.pza-use{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}.pza-use b{font-size:18px;display:block;margin-bottom:8px}
+.pza-meter{height:8px;border-radius:4px;background:#d1d9e0;overflow:hidden}.pza-meter i{display:block;height:100%;background:var(--acc)}
+.pza-chart{width:100%;height:auto;display:block;margin-top:6px}.pza-chart text{font-size:9px;fill:#59636e}
+.pza-legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:4px}.pza-legend i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px}
+@media(prefers-reduced-motion:reduce){.pza *{animation:none!important;transition:none!important}}
+`;
+
+    function create(ctx) {
+        var EP = '/ai-search/help-ai', KEY = 'pzg_ai_state', D = document, R = D.documentElement, launcher = ctx.launcher;
+        var cfg = function () { return ctx.cfg(); };
+        function mk(t, c, x) { var n = D.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function uuid() { return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+        var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } } };
+        function uiGet(k) { try { return (JSON.parse(ls.get('pzg_ai_ui')) || {})[k] !== false; } catch (e) { return true; } }
+        function uiSet(k, v) { try { var o = JSON.parse(ls.get('pzg_ai_ui')) || {}; o[k] = !!v; ls.set('pzg_ai_ui', JSON.stringify(o)); } catch (e) { } }
+        var saveOn = function () { return ls.get('pzg_ai_nosave') !== '1'; }, consentOn = function () { return ls.get('pzg_ai_consent') === '1'; };
+        var curPath = function () { return location.pathname.replace(/\/+$/, '') || '/'; };
+        var curUser = function () { return (ctx.isIn() && ctx.user() && ctx.user().username) || ''; };
+
+        if (!D.getElementById('pzaCss')) { var st = D.createElement('style'); st.id = 'pzaCss'; st.textContent = CSS; D.head.appendChild(st); }
+
+        var panel = mk('aside', 'pza'); panel.hidden = true; panel.setAttribute('aria-label', 'PhotoZone AI');
+        panel.innerHTML =
+            '<div class="pza-grip" role="separator" aria-orientation="vertical" aria-label="Chat width" tabindex="0"></div>' +
+            '<header class="pza-top"><div class="pza-ttl"><b>PhotoZone AI</b><small>Help Center and photography</small></div>' +
+            '<button type="button" class="pza-btn" data-new>New chat</button><button type="button" class="pza-btn" data-gear aria-pressed="false">Settings</button><button type="button" class="pza-btn" data-close aria-label="Close PhotoZone AI">Close</button></header>' +
+            '<div class="pza-banner" data-banner hidden></div>' +
+            '<div class="pza-body" data-body><section data-chat aria-live="polite"></section><section class="pza-set" data-set hidden></section></div>' +
+            '<footer class="pza-foot"><div data-lock hidden></div>' +
+            '<form data-form><div class="pza-tools" data-tools><button type="button" class="pza-btn sm" data-tbtn aria-expanded="false">Tools</button><div class="pza-tmenu" data-tmenu></div></div>' +
+            '<div class="pza-in"><span data-host style="flex:1;min-width:0;display:block"></span><button type="submit" class="pza-send" disabled>Send</button></div><div class="pza-cnt" data-cnt></div></form>' +
+            '<p class="pza-fine">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact">Contact</a></p></footer>';
+        D.body.append(panel);
+        var $ = function (s) { return panel.querySelector(s); };
+        var host = $('[data-host]'), root = host.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>:host{display:block}textarea{display:block;box-sizing:border-box;width:100%;height:36px;min-height:36px;max-height:140px;margin:0;padding:7px 0;border:0;outline:0;background:transparent;color:#1f2328;font:15px/22px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;resize:none;overflow:auto;appearance:none}textarea::placeholder{color:#6e7781;opacity:1}@media(max-width:768px){textarea{font-size:16px}}</style><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything"></textarea>';
+        var chat = $('[data-chat]'), setEl = $('[data-set]'), form = $('[data-form]'), ta = root.querySelector('textarea'), sendBtn = $('.pza-send'),
+            cnt = $('[data-cnt]'), lockEl = $('[data-lock]'), body = $('[data-body]'), gear = $('[data-gear]'), bannerEl = $('[data-banner]'), tools = $('[data-tools]'), tmenu = $('[data-tmenu]');
+        var thread = '', busy = false, locked = false, lockKind = '', quota = null, quotaAt = 0, opener = null, ctl = null, view = 'chat', pane = 'me',
+            turnsMem = [], prefsCache = null, saveT = 0, poll = 0, polling = false, draftOwner = '', configSig = '', restoring = false, retryMediaAt = 0, usageDrawn = false, chatOffset = 0;
+        var articleFor = new WeakMap(), trackerLoad;
+
+        /* ---------- drafts per account ---------- */
+        function restoreDraft(uid) {
+            var k = 'pz_chat_draft:' + (uid ? 'member:' + uid : 'guest');
+            if (draftOwner === k) return;
+            if (!draftOwner && ta.value) ls.set(k, ta.value);
+            ta.value = ls.get(k) || ''; draftOwner = k; onInput();
+        }
+        function saveDraft() { if (draftOwner) ls.set(draftOwner, ta.value || null); }
+        window.addEventListener('pzg:auth-changed', function () { draftOwner = ''; ta.value = ''; onInput(); prefsCache = null; });
+
+        /* ---------- width ---------- */
+        var grip = $('.pza-grip'), maxW = function () { return Math.min(680, Math.floor(innerWidth * .6)); };
+        function setWidth(w) { var s = Math.max(400, Math.min(maxW(), w)); R.style.setProperty('--pz-chat-width', s + 'px'); grip.setAttribute('aria-valuenow', s); autosize(); }
+        grip.onpointerdown = function (e) { if (e.button === 0) { e.preventDefault(); grip.setPointerCapture(e.pointerId); } };
+        grip.onpointermove = function (e) { if (grip.hasPointerCapture(e.pointerId)) setWidth(innerWidth - e.clientX); };
+        grip.onkeydown = function (e) { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) > -1) { e.preventDefault(); setWidth(e.key === 'Home' ? 400 : e.key === 'End' ? maxW() : panel.offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24)); } };
+
+        /* ---------- network ---------- */
+        function api(action, extra, signal) {
+            return fetch(EP, { method: 'POST', credentials: 'same-origin', signal: signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1' }, body: JSON.stringify(Object.assign({ action: action, path: curPath(), save: saveOn(), consent: consentOn() }, extra || {})) })
+                .catch(function (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('Could not reach PhotoZone. Check your connection and try again.'), { data: {} }); })
+                .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok || !d) throw Object.assign(new Error((d && d.error) || 'Something went wrong. Please try again.'), { data: d || {} }); return d; }); });
+        }
+        /** Ask with progress lines. Falls back to a normal JSON reply when the server did not stream. */
+        function stream(payload, onStatus, signal) {
+            return fetch(EP, { method: 'POST', credentials: 'same-origin', signal: signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1', 'X-PZG-Stream': '1' }, body: JSON.stringify(Object.assign({ action: 'ask', path: curPath(), save: saveOn(), consent: consentOn() }, payload)) })
+                .catch(function (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('Could not reach PhotoZone. Check your connection and try again.'), { data: {} }); })
+                .then(function (r) {
+                    if ((r.headers.get('content-type') || '').indexOf('ndjson') < 0 || !r.body) {
+                        return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok || !d) throw Object.assign(new Error((d && d.error) || 'Something went wrong. Please try again.'), { data: d || {} }); return d; });
+                    }
+                    var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', fin = null;
+                    function line(s) { s = s.trim(); if (!s) return; try { var m = JSON.parse(s); if (m.t === 'status') onStatus(m.text); else if (m.t === 'final') fin = m; } catch (e) { } }
+                    function pump() {
+                        return reader.read().then(function (x) {
+                            if (x.done) { line(buf); return; }
+                            buf += dec.decode(x.value, { stream: true });
+                            var i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
+                            return pump();
+                        });
+                    }
+                    return pump().then(function () {
+                        if (!fin) throw new Error('The answer was interrupted. Please try again.');
+                        if (fin.status >= 400 || fin.error) throw Object.assign(new Error(fin.error || 'Something went wrong. Please try again.'), { data: fin });
+                        return fin;
+                    });
+                });
+        }
+        function md() { return window.marked ? Promise.resolve() : ctx.loadScript('/ai-search/chat-markdown.js', function () { return !!window.marked; }).catch(function () { }); }
+
+        /* ---------- markdown to elements (raw HTML stays text) ---------- */
+        function safeLink(v) { try { var u = new URL(v, location.href); return v && u.origin === location.origin && u.protocol === 'https:' ? u.href : null; } catch (e) { return null; } }
+        function tokens(parent, list) {
+            var tags = { paragraph: 'p', strong: 'strong', em: 'em', del: 'del', blockquote: 'blockquote', codespan: 'code', list_item: 'li' };
+            list.forEach(function (t) {
+                if (t.type === 'space' || t.type === 'def') return;
+                if (t.type === 'table') {
+                    var wrap = mk('div', 'pza-tbl'), tb = D.createElement('table');
+                    var row = function (sec, cells, tag) { var tr = sec.insertRow(); cells.forEach(function (c) { var el = D.createElement(tag); if (tag === 'th') el.scope = 'col'; tokens(el, c.tokens); tr.append(el); }); };
+                    row(tb.createTHead(), t.header, 'th'); var tbd = tb.createTBody(); t.rows.forEach(function (c) { row(tbd, c, 'td'); });
+                    wrap.append(tb); parent.append(wrap); return;
+                }
+                if (t.type === 'text' && !t.tokens) { parent.append(D.createTextNode(t.text || '')); return; }
+                if (t.type === 'br' || t.type === 'hr') { parent.append(D.createElement(t.type)); return; }
+                if (t.type === 'code') { var pre = D.createElement('pre'); pre.append(mk('code', '', t.text)); parent.append(pre); return; }
+                if (t.type === 'link') { var href = safeLink(t.href), w = href ? D.createElement('a') : D.createElement('span'); if (href) w.href = href; tokens(w, t.tokens); parent.append(w); return; }
+                var tag = t.type === 'list' ? (t.ordered ? 'ol' : 'ul') : t.type === 'heading' ? 'h' + Math.min(5, t.depth + 1) : tags[t.type];
+                var dest = tag ? D.createElement(tag) : parent;
+                if (tag === 'ol' && Number.isInteger(t.start)) dest.start = t.start;
+                if (t.items || t.tokens) tokens(dest, t.items || t.tokens); else dest.append(D.createTextNode(t.text != null ? t.text : (t.raw || '')));
+                if (tag) parent.append(dest);
+            });
+        }
+
+        /* ---------- photo and certificate cards ---------- */
+        function certRefs(t) {
+            if (!t.localOnly || !t.siteContext || t.siteContext.topic !== 'certificates') return [];
+            var refs = {}, re = /https:\/\/photozonegraphy\.com\/certificates\/verify\/([A-Za-z0-9_%.-]+)(?=\))/g, m, n = 0;
+            while ((m = re.exec(String(t.answer || ''))) && n < 9) { try { refs[decodeURIComponent(m[1])] = 1; n++; } catch (e) { } }
+            return Object.keys(refs).map(function (c) { return ['certificate', c]; });
+        }
+        function snapshot(t) {
+            var c = Object.assign({}, t), media = c.media; delete c.media;
+            var refs = c.mediaRefs && c.mediaRefs.length ? c.mediaRefs : (media && media.length ? media.slice(0, 9).map(function (x) { return [x.kind, x.kind === 'photo' ? x.id : String(x.code)]; }) : certRefs(c));
+            return refs.length ? Object.assign(c, { mediaRefs: refs, restoreMedia: true }) : c;
+        }
+        function mediaGrid(cards) {
+            if (!Array.isArray(cards) || !cards.length) return null;
+            var grid = mk('div', 'pza-media');
+            cards.slice(0, 9).forEach(function (card) {
+                var photo = card.kind === 'photo', code = String(card.code || '');
+                if (photo ? !/^[A-Za-z0-9]{6,12}$/.test(code) : card.kind !== 'certificate' || !code || code.length > 180) return;
+                var enc = encodeURIComponent(code), a = mk('a', 'pza-mc' + (photo ? '' : ' cert'));
+                a.href = (photo ? '/gallery/' : '/certificates/verify/') + enc;
+                var img = D.createElement('img');
+                if (photo) {
+                    var url; try { url = new URL(card.thumb); } catch (e) { return; }
+                    if (url.origin !== 'https://img.photozonegraphy.com' || url.username || url.password || !Number.isSafeInteger(card.id) || card.id < 1) return;
+                    a.dataset.imgtId = String(card.id); a.dataset.imgtVariant = 'thumb'; a.dataset.imgtSurface = 'ai_chat'; a.dataset.imgtSrc = card.curated ? 'curated' : 'gallery'; a.dataset.imgtPos = String(grid.childElementCount + 1);
+                    img.src = url.href; img.loading = 'lazy';
+                } else {
+                    var src = 'https://img.photozonegraphy.com/certificates/' + enc, retried = false;
+                    img.width = 270; img.height = 192; img.style.height = 'auto';
+                    img.onerror = function () { if (!retried) { retried = true; setTimeout(function () { if (img.isConnected) img.src = src + '?preview_retry=1'; }, 900); return; } img.replaceWith(mk('small', '', 'Preview unavailable. Open certificate')); };
+                    img.src = src;
+                }
+                img.alt = ''; img.decoding = 'async';
+                a.append(img, mk('strong', '', card.title));
+                if (card.credit) a.append(mk('small', '', (photo ? 'By ' : '') + card.credit));
+                grid.append(a);
+            });
+            if (grid.querySelector('[data-imgt-id]') && !window.ImgTrack && !trackerLoad) trackerLoad = ctx.loadScript('https://cdn.photozonegraphy.com/js/img_track.js?v=20261121', function () { return !!window.ImgTrack; }).catch(function () { trackerLoad = null; });
+            return grid.childElementCount ? grid : null;
+        }
+
+        /* ---------- answers ---------- */
+        var NOTE_RE = /^\*((?:From a web search|General answer)[^\n]*)\*\n\n/;
+        function persist() {
+            if (!cfg().persist || !uiGet('keep')) { try { sessionStorage.removeItem(KEY); } catch (e) { } return; }
+            try { sessionStorage.setItem(KEY, JSON.stringify({ open: !panel.hidden, owner: cfg().userId, u: curUser(), thread: thread, turns: turnsMem.slice(-20).map(snapshot) })); } catch (e) { }
+        }
+        function download(name, mime, text) {
+            var b = new Blob([text], { type: mime }), a = D.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; D.body.append(a); a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        }
+        function answerNode(t, grid0) {
+            var a = mk('div', 'pza-a'); a.append(mk('p', 'pza-who', 'PhotoZone AI'));
+            var text = String(t.answer), nm = NOTE_RE.exec(text);
+            if (nm) { a.append(mk('p', 'pza-note-label', nm[1])); text = text.slice(nm[0].length); }
+            var m = mk('div', 'pza-md');
+            if (window.marked) { try { tokens(m, marked.lexer(text)); } catch (e) { m.textContent = text; } } else m.textContent = text;
+            a.append(m);
+            var grid = grid0 || mediaGrid(t.media); if (grid) a.append(grid);
+            var links = {};
+            if (cfg().sources) (t.sources || []).forEach(function (s) {
+                var u = safeLink(s.url);
+                if (!u && s.web === true) { try { var x = new URL(s.url); if (x.protocol === 'https:' && !x.username && !x.password) u = x.href; } catch (e) { } }
+                if (u) links[u] = s.title || u;
+            });
+            var keys = Object.keys(links);
+            if (keys.length) { var sl = mk('p', 'pza-src', 'Sources: '); keys.forEach(function (u) { var l = mk('a', '', links[u]); l.href = u; if (/^https:\/\/(?!photozonegraphy\.com)/.test(u)) { l.target = '_blank'; l.rel = 'noopener noreferrer'; } sl.append(l); }); a.append(sl); }
+            var act = mk('div', 'pza-act');
+            if (cfg().copy) {
+                var cp = mk('button', '', 'Copy'); cp.type = 'button';
+                cp.onclick = function () { navigator.clipboard.writeText(String(t.answer)).then(function () { cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy'; }, 1500); }, function () { }); };
+                act.append(cp);
+            }
+            if (t.n && !t.refused) {
+                var up = mk('button', t.vote === 'up' ? 'on' : '', 'Helpful'), dn = mk('button', t.vote === 'down' ? 'on' : '', 'Not helpful'), msg = mk('span', '', '');
+                up.type = dn.type = 'button';
+                var send = function (v, comment) { t.vote = v; up.className = v === 'up' ? 'on' : ''; dn.className = v === 'down' ? 'on' : ''; return api('feedback', { thread: thread, n: t.n, vote: v, comment: comment || '' }).then(function () { msg.textContent = 'Thanks. This answer and the previous few were shared with the PhotoZone team.'; }).catch(function (e) { msg.textContent = e.message; }); };
+                up.onclick = function () { send('up'); };
+                dn.onclick = function () {
+                    send('down');
+                    if (a.querySelector('.pza-fb')) return;
+                    var fb = mk('div', 'pza-fb'), inp = D.createElement('input'), go = mk('button', 'pza-btn sm', 'Send'), skip = mk('button', 'pza-btn sm', 'Skip');
+                    inp.placeholder = 'What was wrong? (optional)'; inp.maxLength = 300; go.type = skip.type = 'button';
+                    go.onclick = function () { if (inp.value.trim()) send('down', inp.value.trim()); fb.remove(); }; skip.onclick = function () { fb.remove(); };
+                    fb.append(inp, go, skip); act.after(fb); inp.focus();
+                };
+                act.append(up, dn, msg);
+            }
+            a.append(act);
+            return a;
+        }
+        function showTurn(t) {
+            if (!(t.media && t.media.length) && !(t.mediaRefs && t.mediaRefs.length)) { var refs = certRefs(t); if (refs.length) { t.mediaRefs = refs; t.restoreMedia = true; } }
+            var art = mk('article', 'pza-turn'); articleFor.set(t, art); art.append(mk('div', 'pza-q', t.question), answerNode(t)); chat.append(art);
+        }
+        function repaint(t, reuse) { var n = articleFor.get(t); if (!n || !n.isConnected) return; var a = n.querySelector('.pza-a'); if (a) a.replaceWith(answerNode(t, reuse !== false && a.querySelector('.pza-media'))); }
+        function restorePreviews() {
+            var pending = turnsMem.filter(function (t) { return t.restoreMedia; });
+            if (restoring || !pending.length || Date.now() < retryMediaAt) return Promise.resolve();
+            restoring = true; var owner = cfg().userId, th = thread;
+            var known = pending.filter(function (t) { return t.mediaRefs && t.mediaRefs.length; });
+            var apply = function (t, cards) { if (thread !== th || cfg().userId !== owner || turnsMem.indexOf(t) < 0 || !Array.isArray(cards)) return; t.media = cards; delete t.restoreMedia; if (!(t.mediaRefs || []).some(function (r) { return r[0] === 'certificate'; })) delete t.mediaRefs; repaint(t, false); };
+            var chain = Promise.resolve();
+            for (var i = 0; i < known.length; i += 4) (function (batch) { chain = chain.then(function () { return api('media', { groups: batch.map(function (t) { return t.mediaRefs; }) }).then(function (d) { batch.forEach(function (t, j) { apply(t, d.groups[j]); }); }); }); })(known.slice(i, i + 4));
+            return chain.then(persist).catch(function () { retryMediaAt = Date.now() + 15000; }).then(function () { restoring = false; });
+        }
+
+        /* ---------- welcome, status, follow-ups ---------- */
+        function welcome() {
+            var fn = ctx.first(), w = mk('div', 'pza-hello');
+            w.append(mk('h2', '', ctx.hi() + (fn ? ', ' + fn : '')), mk('p', '', cfg().hello || 'Ask about PhotoZone, your account, our policies or photography.'));
+            var chips = mk('div', 'pza-chips'); w.append(chips);
+            api('suggest').then(function (d) {
+                if (!chips.isConnected) return;
+                (d.items || []).forEach(function (s) { var b = mk('button', 'pza-chip'); b.type = 'button'; b.dataset.q = s.q; b.dataset.sid = String(s.id || 0); if (s.page) b.append(mk('small', '', 'On this page')); b.append(D.createTextNode(s.q)); chips.append(b); });
+            }).catch(function () { });
+            return w;
+        }
+        function statusBox() {
+            var n = mk('div', 'pza-status'); n.setAttribute('role', 'status');
+            return { node: n, add: function (t) { n.append(mk('div', '', t)); body.scrollTop = body.scrollHeight; } };
+        }
+        function clearFollow() { chat.querySelectorAll('.pza-fu').forEach(function (n) { n.remove(); }); }
+        function showFollow(art, list) {
+            if (!list || !list.length) return;
+            var box = mk('div', 'pza-fu'); box.setAttribute('aria-label', 'Suggested follow-up questions');
+            list.slice(0, 2).forEach(function (q) { var b = mk('button', '', q); b.type = 'button'; b.dataset.fu = q; box.append(b); });
+            art.append(box);
+        }
+
+        /* ---------- layout, input ---------- */
+        function layout() { var c = view === 'chat'; chat.hidden = !c; setEl.hidden = c; form.hidden = !c || locked; lockEl.hidden = !locked || !c; gear.classList.toggle('on', !c); gear.setAttribute('aria-pressed', String(!c)); }
+        function setView(v) { view = v; layout(); }
+        function autosize() { if (!ta.getClientRects().length) return; ta.style.height = '36px'; ta.style.height = Math.min(140, Math.max(36, ta.scrollHeight)) + 'px'; }
+        function onInput() { autosize(); var len = ctx.len(); sendBtn.disabled = busy || !ta.value.trim() || ta.value.length > len; var n = ta.value.length; cnt.textContent = n > len * .7 ? n + '/' + len : ''; cnt.classList.toggle('hot', n >= len * .95); }
+        function setBusy(b) { busy = b; sendBtn.disabled = b || !ta.value.trim(); }
+        function errNode(msg, retry) { var n = mk('div', 'pza-err'); n.append(mk('span', '', msg)); if (retry) { var b = mk('button', 'pza-btn sm', 'Try again'); b.type = 'button'; b.onclick = retry; n.append(b); } return n; }
+        function sure(btn, fn) {
+            if (btn.dataset.sure) { Promise.resolve(fn()).catch(function (e) { setEl.prepend(errNode(e.message)); }); return; }
+            btn.dataset.sure = '1'; var old = btn.textContent; btn.classList.add('is-sure'); btn.textContent = 'Confirm?';
+            setTimeout(function () { if (!btn.isConnected) return; delete btn.dataset.sure; btn.classList.remove('is-sure'); btn.textContent = old; }, 2600);
+        }
+        function fmtLeft(s) { var t = Math.max(1, Math.ceil(s / 60)), h = Math.floor(t / 60), m = t % 60; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + ' min'; }
+
+        /* ---------- limits and blocks ---------- */
+        var limTimer = 0;
+        function unlock() { locked = false; lockKind = ''; clearInterval(limTimer); lockEl.innerHTML = ''; layout(); }
+        function lockWith(kind, title, msg, ctaHtml) {
+            locked = true; lockKind = kind; clearInterval(limTimer);
+            lockEl.innerHTML = '<div class="pza-lock"><b>' + esc(title) + '</b><span>' + msg + '</span><span data-left style="display:block;color:#59636e"></span>' + (ctaHtml || '') + '</div>';
+            layout(); return lockEl.querySelector('[data-left]');
+        }
+        function lockBlocked() { lockWith('blocked', 'AI help is paused for you', 'PhotoZone AI is switched off for this account or network for now. The Help Center still works.', '<a href="/help/">Open the Help Center</a>'); }
+        function lockPaused() { lockWith('paused', 'AI help is paused', 'Answers are paused for now. Help Center search still works.', '<a href="/help/">Open the Help Center</a>'); }
+        function lockLimit(kind, qt) {
+            var monthly = kind === 'month', has = !!(qt && qt.limit > 0), resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;
+            var cta = !monthly && qt && qt.next ? '<a class="go" href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '</a> <small style="color:#59636e">Up to ' + qt.next.limit + ' questions a day</small>' : '';
+            var left = lockWith(kind, monthly ? 'AI help is at capacity' : has ? 'Daily AI limit reached' : 'AI help needs an account',
+                monthly ? 'PhotoZone AI reached its limit for this month. It returns on the 1st.' : has ? 'You used all ' + qt.limit + ' of today’s questions.' : 'Create a free account to ask PhotoZone AI questions.', cta);
+            if (!monthly && has) {
+                var upd = function () { var s = Math.round((resetAt - Date.now()) / 1000); left.textContent = s > 0 ? 'Resets in ' + fmtLeft(s) + ' (00:00 UTC)' : 'Resetting'; if (s <= 0) { clearInterval(limTimer); refreshQuota(); } };
+                upd(); limTimer = setInterval(upd, 30000);
+            }
+        }
+        function paintQuota(qt) { if (qt) { quota = qt; quotaAt = Date.now(); updateUsageNumbers(); } }
+        function setQuota(qt) { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); }
+        function isOpen() { return !panel.hidden; }
+        function refreshQuota() {
+            if (polling || !isOpen() || D.hidden || busy) return Promise.resolve();
+            polling = true;
+            return api('quota').then(function (d) {
+                if (!isOpen() || busy) return;
+                if (d.blocked || d.paused) { var r = d.blocked ? 'blocked' : 'paused'; if (lockKind !== r) (d.blocked ? lockBlocked : lockPaused)(); return; }
+                restorePreviews();
+                if (d.ui) {
+                    if (Number.isInteger(d.userId)) restoreDraft(d.userId);
+                    Object.assign(cfg(), d.ui); ta.maxLength = ctx.len(); applyBanner(); onInput(); drawTools();
+                    if (configSig !== d.ui.revision) { configSig = d.ui.revision; turnsMem.forEach(function (t) { repaint(t); }); var h = chat.querySelector('.pza-hello'); if (h) h.replaceWith(welcome()); persist(); }
+                }
+                if (!d.quota) return;
+                var qt = d.quota, reason = d.monthFull ? 'month' : qt.left <= 0 ? 'daily' : '', changed = !quota || quota.limit !== qt.limit || quota.used !== qt.used;
+                paintQuota(qt);
+                if (reason && (lockKind !== reason || changed)) lockLimit(reason, qt);
+                if (!reason && locked) unlock();
+            }).catch(function () { }).then(function () { polling = false; });
+        }
+
+        /* ---------- web search and personalisation switches ---------- */
+        function webAllowed() { return cfg().web !== 0; }
+        function webOn() {
+            if (!webAllowed()) return false;
+            if (ctx.isIn()) return !prefsCache || prefsCache.prefs.web !== false;
+            return ls.get('pzg_ai_web') !== '0';
+        }
+        function persOn() { return !!(prefsCache && prefsCache.prefs.on); }
+        function ensurePrefs() { return prefsCache ? Promise.resolve(prefsCache) : api('prefs_get').then(function (d) { prefsCache = d; return d; }); }
+        function savePrefs(p) { return api('prefs_set', { prefs: p }).then(function (d) { prefsCache = d; return d; }); }
+        function setWeb(on) {
+            if (!ctx.isIn()) { ls.set('pzg_ai_web', on ? '1' : '0'); return Promise.resolve(); }
+            return ensurePrefs().then(function (d) { var p = JSON.parse(JSON.stringify(d.prefs)); p.web = on; return savePrefs(p); });
+        }
+        function setPers(on) {
+            return ensurePrefs().then(function (d) {
+                var p = JSON.parse(JSON.stringify(d.prefs)); p.on = on;
+                if (on) d.defs.forEach(function (x) { if (!x.basic && x.allowed) p.fields[x.k] = true; });
+                return savePrefs(p);
+            });
+        }
+        function drawTools() {
+            var inn = ctx.isIn();
+            tmenu.innerHTML =
+                (webAllowed() ? '<label class="pza-sw"><input type="checkbox" data-t="web"' + (webOn() ? ' checked' : '') + '><span><b>Web search</b><small>Used only when the Help Center has no answer. Results are labelled.</small></span></label>' : '<p class="pza-fineprint">Web search is turned off for everyone right now.</p>') +
+                (inn ? '<label class="pza-sw"><input type="checkbox" data-t="pers"' + (persOn() ? ' checked' : '') + '><span><b>Personalised answers</b><small>Shares the profile details PhotoZone allows. See exactly what in Settings.</small></span></label>'
+                    : '<p class="pza-fineprint"><a href="/auth/login">Sign in</a> to personalise answers.</p>') +
+                '<button type="button" class="pza-btn sm" data-t="settings">All settings</button>';
+        }
+        tools.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-tbtn]'); if (b) { tools.classList.toggle('open'); b.setAttribute('aria-expanded', String(tools.classList.contains('open'))); return; }
+            if (e.target.closest('[data-t="settings"]')) { tools.classList.remove('open'); openSettings('me'); }
+        });
+        tmenu.addEventListener('change', function (e) {
+            var t = e.target; if (!t.matches('[data-t]')) return;
+            var p = t.dataset.t === 'web' ? setWeb(t.checked) : setPers(t.checked);
+            Promise.resolve(p).then(drawTools).catch(function (err) { t.checked = !t.checked; chat.append(errNode(err.message)); });
+        });
+        D.addEventListener('click', function (e) { if (tools.classList.contains('open') && !tools.contains(e.target)) tools.classList.remove('open'); });
+
+        /* ---------- asking ---------- */
+        function ask(text, suggestionId) {
+            var qs = String(text == null ? ta.value : text).trim();
+            if (!qs || busy || locked || qs.length > ctx.len()) return Promise.resolve();
+            setView('chat'); clearFollow();
+            var hello = chat.querySelector('.pza-hello'); if (hello) hello.remove();
+            var art = mk('article', 'pza-turn'); art.append(mk('div', 'pza-q', qs));
+            var sb = statusBox(); art.append(sb.node); chat.append(art);
+            var submitted = text == null || qs === ta.value.trim(), sentOwner = draftOwner;
+            if (submitted) { ta.value = ''; onInput(); }
+            setBusy(true); sb.add('Checking your message');
+            ctl = new AbortController(); var to = setTimeout(function () { ctl.abort(); }, 90000);
+            var last = turnsMem[turnsMem.length - 1], contestCard = 0;
+            if (curPath() === '/contests') {
+                var anchor = /^#contest-(\d+)$/.exec(location.hash);
+                var cards = Array.prototype.filter.call(D.querySelectorAll('article[id^="contest-"]'), function (el) { var bx = el.getBoundingClientRect(); return bx.height > 0 && bx.bottom > 0 && bx.top < innerHeight; });
+                var sel = cards.length === 1 ? cards[0].id.match(/^contest-(\d+)$/) : null;
+                contestCard = Number((sel || anchor || [])[1]) || 0;
+            }
+            var bmOwner = curUser(), bmKey = 'pz-ai-saved-contests:' + (bmOwner || 'guest'), saved = [];
+            try { var items = JSON.parse(ls.get(bmKey) || '[]'); if (Array.isArray(items)) saved = items.filter(Number.isSafeInteger).slice(0, 30); } catch (e) { }
+            var siteContext = Object.assign({}, last && last.siteContext);
+            if (/\b(saved|bookmarked) contests?\b/i.test(qs)) siteContext.saved = saved;
+            var range = 0; if (/^\/user\/analytics(?:\.php)?\/?$/.test(location.pathname)) { var rb = D.querySelector('[data-act="range"][aria-pressed="true"]'); range = Number(rb && rb.dataset.r || 0); }
+            var payload = { q: qs, thread: thread, suggestionId: suggestionId || 0, request: uuid(), contestCard: contestCard, siteContext: siteContext, analyticsRange: range, web: webOn() };
+            return Promise.all([stream(payload, sb.add, ctl.signal), md()]).then(function (res) {
+                var d = res[0];
+                thread = d.thread || thread; sb.node.remove();
+                if (d.turn && Number.isSafeInteger(d.turn.bookmarkId) && curUser() === bmOwner) {
+                    try { ls.set(bmKey, JSON.stringify([d.turn.bookmarkId].concat(saved.filter(function (id) { return id !== d.turn.bookmarkId; })).slice(0, 30))); d.turn.answer += '\n\nSaved on this device.'; } catch (e) { d.turn.answer += '\n\nYour browser could not save this contest.'; }
+                }
+                if (submitted && !ta.value && sentOwner === draftOwner) saveDraft();
+                if (!d.refused) { turnsMem.push(d.turn); persist(); }
+                articleFor.set(d.turn, art); art.append(answerNode(d.turn));
+                showFollow(art, d.followups);
+                art.scrollIntoView({ block: 'start' });
+                if (d.quota) setQuota(d.quota);
+                if (d.pause > 0) lockBlocked();
+            }).catch(function (e) {
+                sb.node.remove(); var dd = e.data || {};
+                if (dd.quota) paintQuota(dd.quota);
+                if (['limit_daily', 'limit_month', 'blocked', 'paused'].indexOf(dd.code) > -1) {
+                    art.remove(); if (!ta.value && submitted) { ta.value = qs; onInput(); saveDraft(); }
+                    if (dd.code === 'blocked') lockBlocked(); else if (dd.code === 'paused') lockPaused(); else lockLimit(dd.code === 'limit_month' ? 'month' : 'daily', dd.quota);
+                } else {
+                    if (submitted && !ta.value) { ta.value = qs; onInput(); saveDraft(); }
+                    art.append(errNode(e.name === 'AbortError' ? 'That took too long. Please try again.' : e.message, function () { art.remove(); ask(qs); }));
+                }
+            }).then(function () { clearTimeout(to); setBusy(false); if (!locked && matchMedia('(min-width:768px)').matches) ta.focus(); });
+        }
+        function reset(silent) {
+            if (busy) return;
+            ta.value = ''; onInput(); saveDraft(); thread = ''; turnsMem = []; chat.replaceChildren(); if (!silent) chat.append(welcome());
+            setView('chat'); body.scrollTop = 0; persist();
+        }
+
+        /* ---------- settings: personalise, chats, usage ---------- */
+        var PANES = [['me', 'Personalise'], ['chats', 'Chats'], ['use', 'Usage']];
+        function sw(attr, title, desc, on) { return '<label class="pza-sw"><input type="checkbox" ' + attr + (on ? ' checked' : '') + '><span><b>' + esc(title) + '</b><small>' + esc(desc) + '</small></span></label>'; }
+        function rad(attr, opts, cur) { return '<div class="pza-rad" ' + attr + '>' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+        function sentHtml(d) {
+            return '<div class="pza-sent" data-sent><b>What is shared with the AI</b>' + (d.preview && d.preview.length ? '<dl>' + d.preview.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>' : '<p class="pza-fineprint">Nothing about you is shared right now.</p>') +
+                '<p class="pza-fineprint">Never shared: your full name, email, city, bio, links, payments or uploads. Your name is added by PhotoZone after the answer.</p></div>';
+        }
+        function paneMe(el) {
+            if (!ctx.isIn()) { el.innerHTML = '<p>Sign in to personalise answers. Guests share only the page they are on.</p><p><a href="/auth/login">Sign in</a></p>'; return Promise.resolve(); }
+            return ensurePrefs().then(function (d) {
+                var p = d.prefs, opt = d.defs.filter(function (x) { return !x.basic && x.allowed; });
+                var h = sw('data-pref="on"', 'Personalised answers', 'Turns on every detail below that PhotoZone allows, so answers fit your profile, for example your camera.', p.on);
+                h += sentHtml(d);
+                if (opt.length) h += '<details class="pza-more"><summary>Choose what is shared</summary>' + opt.map(function (x) { return sw('data-pref="f_' + x.k + '"', x.label, x.desc, p.fields[x.k]); }).join('') + '</details>';
+                h += '<h4>Web search</h4>' + (webAllowed() ? sw('data-pref="web"', 'Search the web when the Help Center has no answer', 'On by default. Web answers are labelled and may not relate to PhotoZone Graphy.', p.web !== false) : '<p class="pza-fineprint">Turned off for everyone by PhotoZone.</p>');
+                if (d.name_on) h += '<h4>How should I address you?</h4>' + rad('data-name', [['first', 'First name'], ['full', 'Full name'], ['none', 'No name']], p.name);
+                h += '<h4>Answer length</h4>' + rad('data-style', [['', 'Default'], ['short', 'Short'], ['balanced', 'Balanced'], ['detailed', 'Detailed']], p.style || '');
+                el.innerHTML = h;
+            }).catch(function (e) { el.replaceChildren(errNode(e.message, function () { paneMe(el); })); });
+        }
+        function prefsFromUi() {
+            var g = function (k) { var e = setEl.querySelector('[data-pref="' + k + '"]'); return e ? e.checked : undefined; }, f = {};
+            prefsCache.defs.forEach(function (x) { var v = g('f_' + x.k); if (v !== undefined) f[x.k] = v; });
+            var on = function (s) { return setEl.querySelector(s + ' .on'); };
+            var p = { on: !!g('on'), fields: f, name: on('[data-name]') ? on('[data-name]').dataset.v : prefsCache.prefs.name, style: on('[data-style]') ? on('[data-style]').dataset.v : prefsCache.prefs.style };
+            var web = g('web'); p.web = web === undefined ? prefsCache.prefs.web !== false : web;
+            return p;
+        }
+        function queueSave() {
+            clearTimeout(saveT);
+            saveT = setTimeout(function () { saveT = 0; if (!prefsCache) return; savePrefs(prefsFromUi()).then(function (d) { var box = setEl.querySelector('[data-sent]'); if (box) box.outerHTML = sentHtml(d); drawTools(); }).catch(function (e) { setEl.prepend(errNode(e.message)); }); }, 350);
+        }
+        function rowHtml(t) { return '<div class="pza-row" data-t="' + esc(String(t.title).toLowerCase()) + '"><button type="button" class="t" data-open="' + esc(t.id) + '"><b>' + esc(t.title) + '</b><small>' + esc(ctx.rel(t.ts * 1000)) + '</small></button><button type="button" class="pza-btn sm" data-export="' + esc(t.id) + '" data-title="' + esc(t.title) + '" data-fmt="md">Export</button><button type="button" class="pza-btn sm danger" data-del="' + esc(t.id) + '">Delete</button></div>'; }
+        function paneChats(el) {
+            chatOffset = 0;
+            return api('list_page', { offset: 0 }).then(function (d) {
+                var h = '';
+                if (cfg().persist) h += sw('data-keep', 'Keep this panel open', 'Stays open, with your chat, when you go to other pages.', uiGet('keep'));
+                if (!d.member) { el.innerHTML = h + '<p>Sign in to keep your chats. Guest chats last only for this browser session.</p><p><a href="/auth/login">Sign in</a></p>'; return; }
+                h += d.can_save ? sw('data-save', 'Save my chats', d.gpc && !consentOn() ? 'Your browser sends a privacy signal, so chats are temporary unless you turn this on.' : 'Saved chats are private to your account and removed after ' + d.keep + ' days.', saveOn() && (!d.gpc || consentOn())) : '<p class="pza-fineprint">Saving chats is turned off.</p>';
+                h += '<div style="display:flex;gap:8px;margin-top:10px;align-items:center"><button type="button" class="pza-btn danger" data-clear>Delete all chats</button><span class="pza-fineprint" style="margin:0">' + d.total + ' saved</span></div>';
+                h += '<p class="pza-fineprint">Deleted chats leave your list. PhotoZone keeps a copy for ' + d.archive + ' days for safety review, then removes it.</p>';
+                h += '<input class="pza-find" type="search" placeholder="Search the chats on this page" aria-label="Search chats" data-find><div data-list>' + (d.threads.length ? d.threads.map(rowHtml).join('') : '<p class="pza-fineprint">No saved chats yet.</p>') + '</div>';
+                h += '<div data-more-wrap style="margin-top:8px"' + (d.threads.length < d.total ? '' : ' hidden') + '><button type="button" class="pza-btn" data-more>Load more</button></div>';
+                if (d.recent.length) h += '<div class="pza-grp">Recent searches</div>' + d.recent.map(function (r) { return '<div class="pza-row"><button type="button" class="t" data-use="' + esc(r.query_text) + '"><b>' + esc(r.query_text) + '</b></button><button type="button" class="pza-btn sm" data-delr="' + esc(r.id) + '">Remove</button></div>'; }).join('');
+                el.innerHTML = h; chatOffset = d.threads.length;
+            }).catch(function (e) { el.replaceChildren(errNode(e.message, function () { paneChats(el); })); });
+        }
+        function loadMore(btn) {
+            btn.disabled = true;
+            return api('list_page', { offset: chatOffset }).then(function (d) {
+                var list = setEl.querySelector('[data-list]'); list.insertAdjacentHTML('beforeend', d.threads.map(rowHtml).join('')); chatOffset += d.threads.length;
+                if (chatOffset >= d.total || !d.threads.length) setEl.querySelector('[data-more-wrap]').hidden = true;
+            }).catch(function (e) { setEl.prepend(errNode(e.message)); }).then(function () { btn.disabled = false; });
+        }
+        function exportChat(id, title, fmt) {
+            return api('open', { thread: id }).then(function (d) {
+                var base = (String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chat') + '-' + new Date().toISOString().slice(0, 10);
+                if (fmt === 'json') download(base + '.json', 'application/json', JSON.stringify({ title: title, exported: new Date().toISOString(), turns: d.turns.map(function (t) { return { question: t.question, answer: t.answer, sources: (t.sources || []).filter(function (s) { return s && s.url; }) }; }) }, null, 2));
+                else download(base + '.md', 'text/markdown', '# ' + title + '\n\n' + d.turns.map(function (t) { return '**You:** ' + t.question + '\n\n**PhotoZone AI:** ' + t.answer + '\n' + (t.sources || []).filter(function (s) { return s && s.url; }).map(function (s) { return '\n- ' + (s.title || 'Source') + ': ' + s.url; }).join('') + '\n'; }).join('\n---\n\n'));
+            });
+        }
+        function chartSvg(labels, q, w) {
+            var W = 340, H = 140, pl = 24, pb = 18, pt = 8, n = labels.length, mx = Math.max(1, Math.max.apply(null, q)), bw = (W - pl - 4) / n, s = '<svg class="pza-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Questions and web searches over the last 14 days">';
+            [0, .5, 1].forEach(function (g) { var y = pt + (H - pt - pb) * (1 - g); s += '<line x1="' + pl + '" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="#d1d9e0"/><text x="' + (pl - 4) + '" y="' + (y + 3) + '" text-anchor="end">' + Math.round(mx * g) + '</text>'; });
+            labels.forEach(function (l, i) {
+                var x = pl + i * bw + 2, h1 = (H - pt - pb) * q[i] / mx, h2 = (H - pt - pb) * Math.min(w[i], q[i]) / mx, y = H - pb;
+                s += '<rect x="' + x + '" y="' + (y - h1) + '" width="' + Math.max(2, bw - 4) + '" height="' + h1 + '" fill="#0b7a4c"><title>' + l + ': ' + q[i] + ' questions, ' + w[i] + ' web searches</title></rect>';
+                if (h2 > 0) s += '<rect x="' + x + '" y="' + (y - h2) + '" width="' + Math.max(2, bw - 4) + '" height="' + h2 + '" fill="#1f2328"/>';
+                if (i === 0 || i === n - 1) s += '<text x="' + (i === 0 ? x : x + bw - 4) + '" y="' + (H - 4) + '" text-anchor="' + (i === 0 ? 'start' : 'end') + '">' + l.slice(5) + '</text>';
+            });
+            return s + '</svg>';
+        }
+        function useNumbers(qt) {
+            var pct = Math.max(0, Math.min(100, qt.left / qt.limit * 100)), secs = Math.max(60, (qt.reset || 0) - (Date.now() - quotaAt) / 1000);
+            return { head: qt.left + ' of ' + qt.limit + ' left today', pct: pct, sub: 'Resets in ' + fmtLeft(secs) + ' (00:00 UTC). Greetings and quick answers are free and not counted.' };
+        }
+        function updateUsageNumbers() {   // the chart is drawn once; polling only touches these numbers
+            var h = setEl.querySelector('[data-use-head]'); if (!h || !quota || !(quota.limit > 0)) return;
+            var u = useNumbers(quota); h.textContent = u.head; setEl.querySelector('[data-use-meter]').style.width = u.pct + '%'; setEl.querySelector('[data-use-sub]').textContent = u.sub;
+        }
+        function paneUse(el) {
+            usageDrawn = false;
+            return (quota ? Promise.resolve() : refreshQuota()).then(function () {
+                var qt = quota; if (!qt) throw new Error('Could not load your usage.');
+                var top = !(qt.limit > 0) ? '<div class="pza-use"><b>No AI questions on this plan</b><span class="pza-fineprint">Quick answers are still free.</span></div>'
+                    : '<div class="pza-use"><b data-use-head></b><div class="pza-meter"><i data-use-meter></i></div><p class="pza-fineprint" data-use-sub></p></div>';
+                el.innerHTML = top + '<h4>Last 14 days</h4><div data-chart><p class="pza-fineprint">Loading chart</p></div><p class="pza-fineprint">Plan: ' + esc(qt.plan === 'guest' ? 'Not signed in' : qt.plan.charAt(0).toUpperCase() + qt.plan.slice(1)) + '</p>' +
+                    (qt.next ? '<p><a href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '</a> for up to ' + qt.next.limit + ' questions a day.</p>' : '');
+                updateUsageNumbers();
+                return api('usage').then(function (d) {
+                    var box = el.querySelector('[data-chart]'); if (!box) return;
+                    var names = { help: 'Help Center', web: 'Web search', local: 'Quick answers', people: 'People lookup', site: 'Your account data', general: 'General', refused: 'Declined' };
+                    box.innerHTML = chartSvg(d.labels, d.questions, d.web) + '<div class="pza-legend"><span><i style="background:#0b7a4c"></i>Questions</span><span><i style="background:#1f2328"></i>Web searches</span></div>' +
+                        (Object.keys(d.routes).length ? '<h4>This month, by source</h4><dl class="pza-sent" style="margin:0"><dl>' + Object.keys(d.routes).map(function (k) { return '<dt>' + esc(names[k] || k) + '</dt><dd>' + d.routes[k] + '</dd>'; }).join('') + '</dl></dl>' : '');
+                    usageDrawn = true;
+                });
+            }).catch(function (e) { el.replaceChildren(errNode(e.message, function () { paneUse(el); })); });
+        }
+        function paintPane() { var el = setEl.querySelector('[data-pane-body]'); if (!el) return; el.innerHTML = '<p class="pza-fineprint">Loading</p>'; return ({ me: paneMe, chats: paneChats, use: paneUse })[pane](el); }
+        function openSettings(p) {
+            if (p) pane = p; setView('set');
+            setEl.innerHTML = '<div class="pza-tabs" role="tablist">' + PANES.map(function (x) { return '<button type="button" role="tab" class="pza-tab' + (x[0] === pane ? ' on' : '') + '" data-pane="' + x[0] + '" aria-selected="' + (x[0] === pane) + '">' + x[1] + '</button>'; }).join('') + '</div><div data-pane-body></div>';
+            paintPane();
+        }
+        setEl.addEventListener('click', function (e) {
+            var b = e.target.closest('button'); if (!b || busy) return;
+            try {
+                if (b.dataset.pane) { pane = b.dataset.pane; setEl.querySelectorAll('.pza-tab').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); paintPane(); }
+                else if (b.closest('[data-name],[data-style]')) { b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); queueSave(); }
+                else if (b.dataset.open) { api('open', { thread: b.dataset.open }).then(function (dd) { reset(true); thread = b.dataset.open; turnsMem = dd.turns; turnsMem.forEach(function (t, i) { t.n = i + 1; showTurn(t); }); persist(); setView('chat'); body.scrollTop = body.scrollHeight; restorePreviews(); }).catch(function (er) { setEl.prepend(errNode(er.message)); }); }
+                else if (b.dataset.use) { setView('chat'); ta.value = b.dataset.use; onInput(); saveDraft(); ta.focus(); }
+                else if (b.dataset.export) { var fmt = b.dataset.fmt === 'md' ? 'json' : 'md'; exportChat(b.dataset.export, b.dataset.title, b.dataset.fmt).catch(function (er) { setEl.prepend(errNode(er.message)); }); b.dataset.fmt = fmt; b.textContent = fmt === 'json' ? 'Export (Markdown)' : 'Export (JSON)'; }
+                else if (b.dataset.del) sure(b, function () { return api('delete', { thread: b.dataset.del }).then(function () { if (thread === b.dataset.del) reset(false); var r = b.closest('.pza-row'); if (r) r.remove(); }); });
+                else if (b.dataset.delr) { api('delete', { id: +b.dataset.delr }).then(function () { var r = b.closest('.pza-row'); if (r) r.remove(); }); }
+                else if (b.hasAttribute('data-clear')) sure(b, function () { return api('clear').then(function () { reset(false); paintPane(); }); });
+                else if (b.hasAttribute('data-more')) loadMore(b);
+            } catch (err) { setEl.prepend(errNode(err.message)); }
+        });
+        setEl.addEventListener('change', function (e) {
+            var t = e.target;
+            if (t.matches('[data-pref]')) {
+                if (t.dataset.pref === 'on' && prefsCache) { setEl.querySelectorAll('[data-pref^="f_"]').forEach(function (c) { if (t.checked) c.checked = true; }); }
+                queueSave();
+            } else if (t.matches('[data-save]')) {
+                if (t.checked) { ls.set('pzg_ai_nosave', null); ls.set('pzg_ai_consent', '1'); api('enable_history').catch(function () { }); } else { ls.set('pzg_ai_nosave', '1'); ls.set('pzg_ai_consent', null); }
+            } else if (t.matches('[data-keep]')) { uiSet('keep', t.checked); persist(); }
+        });
+        setEl.addEventListener('input', function (e) { if (e.target.matches('[data-find]')) { var v = e.target.value.trim().toLowerCase(); setEl.querySelectorAll('.pza-row[data-t]').forEach(function (r) { r.hidden = !!v && r.dataset.t.indexOf(v) < 0; }); } });
+
+        /* ---------- wiring ---------- */
+        ta.addEventListener('input', function () { onInput(); saveDraft(); });
+        ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(); } });
+        form.addEventListener('submit', function (e) { e.preventDefault(); ask(); });
+        panel.addEventListener('click', function (e) {
+            var b = e.target.closest('button'); if (!b) return;
+            if (b.hasAttribute('data-close')) close();
+            else if (b.hasAttribute('data-new')) { reset(false); if (!locked) ta.focus(); }
+            else if (b.hasAttribute('data-gear')) { if (view === 'set') setView('chat'); else openSettings(); }
+            else if (b.classList.contains('pza-chip')) ask(b.dataset.q, Number(b.dataset.sid));
+            else if (b.dataset.fu) ask(b.dataset.fu);
+        });
+        panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+        D.addEventListener('visibilitychange', function () { if (!D.hidden && isOpen()) refreshQuota(); });
+        function applyBanner() { bannerEl.hidden = !cfg().banner; bannerEl.textContent = cfg().banner || ''; }
+        function open(qs, restore) {
+            if (!Number.isInteger(cfg().userId) && ctx.pending()) { ctx.pending().then(function () { if (Number.isInteger(cfg().userId)) open(qs, restore); }); return; }
+            opener = D.activeElement; panel.hidden = false;
+            if (!restore) { R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400); }
+            R.classList.add('pz-ai-open'); launcher.setAttribute('aria-expanded', 'true'); ta.maxLength = ctx.len(); applyBanner(); drawTools();
+            if (Number.isInteger(cfg().userId)) restoreDraft(cfg().userId);
+            if (ctx.isIn()) ensurePrefs().then(drawTools).catch(function () { });
+            if (!chat.children.length) {
+                var s = {}; try { s = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { }
+                if (cfg().persist && uiGet('keep') && Number.isInteger(cfg().userId) && s.owner === cfg().userId && s.turns && s.turns.length) {
+                    thread = s.thread || ''; turnsMem = s.turns; turnsMem.forEach(function (t, i) { if (!t.n) t.n = i + 1; showTurn(t); }); body.scrollTop = body.scrollHeight; restorePreviews();
+                } else chat.append(welcome());
+            }
+            setView('chat'); md().then(function () { if (isOpen()) turnsMem.forEach(function (t) { repaint(t); }); });
+            requestAnimationFrame(autosize); refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
+            if (ctx.blocked()) lockBlocked();
+            if (!restore) setTimeout(function () { if (!locked) ta.focus(); }, 60);
+            if (qs) ask(qs);
+        }
+        function close() {
+            clearInterval(poll); panel.hidden = true; R.classList.remove('pz-ai-open'); R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400);
+            launcher.setAttribute('aria-expanded', 'false'); if (opener === launcher) launcher.focus(); persist();
+        }
+        return { open: open, close: close, isOpen: isOpen, sync: function () { applyBanner(); drawTools(); if (!isOpen()) return; if (!ctx.enabled() && lockKind !== 'paused') lockPaused(); else if (ctx.blocked() && lockKind !== 'blocked') lockBlocked(); } };
+    }
+
+    window.PZGAI = { create: create };
+})();
