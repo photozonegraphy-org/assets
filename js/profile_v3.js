@@ -1,6 +1,8 @@
 /* =====================================================================
    PhotoZone Graphy — profile page script (profile_v3.js)
    Reads window.CFG (set by profile.php). Plain JavaScript, no libraries (the QR code library loads only when Share is opened).
+   Windows follow the lifecycle of the login / profile-setup windows: fade + slide in, page scroll lock, focus on the card, Esc,
+   Tab stays inside, click outside closes, focus returns to the button that opened it.
    Upload to the CDN as  js/profile_v3.js
    ===================================================================== */
 (function () {
@@ -32,29 +34,45 @@
     function loginUrl() { return CFG.loginUrl || '/auth/login'; }
 
     /* ------------------------------------------------------------ windows */
-    var openStack = [], lastFocus = null;
-    function lockBody() { document.body.classList.toggle('pv-lock', openStack.length > 0); }
+    var openStack = [], lastFocus = null, FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]):not(.pv-hp), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    function lockBody() { document.body.classList.toggle('pv-lock', openStack.length > 0 || viewerOpen); }
     function openModal(id) {
-        var m = document.getElementById(id); if (!m) return;
-        lastFocus = document.activeElement; m.hidden = false; openStack.push(m); lockBody();
-        var f = m.querySelector('textarea, input:not([type=hidden]):not(.pv-hp), button:not(.pv-x), a[href]') || m.querySelector('.pv-x');
-        if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, 30);
+        var m = document.getElementById(id); if (!m || openStack.indexOf(m) > -1) return;
+        if (!openStack.length) lastFocus = document.activeElement;
+        m.hidden = false; openStack.push(m); lockBody();
+        requestAnimationFrame(function () { requestAnimationFrame(function () { m.classList.add('pv-in'); }); });
+        var card = m.querySelector('.pv-sheet');
+        setTimeout(function () {
+            var f = m.querySelector('textarea, input[type=text], input[type=url]'); if (!f && card) f = card;
+            try { (f || m).focus({ preventScroll: true }); } catch (e) { }
+        }, 60);
     }
     function closeModal(m) {
-        if (!m) return; m.hidden = true; openStack = openStack.filter(function (x) { return x !== m; }); lockBody();
-        if (lastFocus && lastFocus.focus && !openStack.length) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { } }
+        if (!m || m.hidden || !openStack.length) return;
+        openStack = openStack.filter(function (x) { return x !== m; });
+        m.classList.remove('pv-in'); lockBody();
+        setTimeout(function () { if (!m.classList.contains('pv-in')) m.hidden = true; }, 280);
+        if (!openStack.length && lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { } }
     }
     document.addEventListener('click', function (e) {
         var o = e.target.closest('[data-open]');
         if (o) { e.preventDefault(); var id = o.getAttribute('data-open'); closeMenu(); openModal(id); if (id === 'pvShare') prepShare(); return; }
         var c = e.target.closest('[data-close]'); if (c) { closeModal(c.closest('.pv-modal')); return; }
         if (e.target.classList && e.target.classList.contains('pv-modal')) closeModal(e.target);
-        if (!e.target.closest('.pv-more')) closeMenu();
+        if (!e.target.closest('.pv-more')) closeMenu(); else if (e.target.closest('#pvMenu button')) closeMenu();
     });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-            if (viewerOpen && !openStack.length) { closeViewer(true); return; }
-            if (openStack.length) closeModal(openStack[openStack.length - 1]); closeMenu();
+            if (openStack.length) { closeModal(openStack[openStack.length - 1]); closeMenu(); return; }
+            if (viewerOpen) { closeViewer(true); return; }
+            closeMenu();
+        }
+        if (e.key === 'Tab' && openStack.length) {        // Tab stays inside the open window
+            var top = openStack[openStack.length - 1], f = $$(FOCUSABLE, top).filter(function (x) { return x.offsetParent !== null; });
+            if (!f.length) { e.preventDefault(); return; }
+            var first = f[0], last = f[f.length - 1], act = document.activeElement;
+            if (e.shiftKey && (act === first || !top.contains(act) || act.classList.contains('pv-sheet'))) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (act === last || !top.contains(act))) { e.preventDefault(); first.focus(); }
         }
         if (viewerOpen && !openStack.length && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) {
             if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
@@ -87,8 +105,8 @@
     /* ------------------------------------------------------------ followers / following list (signed-in members only, loaded a page at a time) */
     var tierIcon = function (t, v) {
         return (v ? '<span class="pv-ti pv-ti-ver" title="Verified"><svg viewBox="0 0 24 24"><path fill="#1d9bf0" d="M12 1.6l2.6 1.7 3.1-.2 1.3 2.8 2.7 1.6-.5 3.1 1.4 2.8-2 2.3.1 3.1-3 .9-1.8 2.6-2.9-1L9 22.6l-1.8-2.6-3-.9.1-3.1-2-2.3 1.4-2.8-.5-3.1 2.7-1.6 1.3-2.8 3.1.2z"/><path fill="#fff" d="M10.6 15.8l-3.1-3.1 1.3-1.3 1.8 1.8 4.7-4.7 1.3 1.3z"/></svg></span>' : '') +
-            (t === 'max' ? '<span class="pv-ti pv-ti-max" title="Max member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#e9b616" stroke="#a87908"/><path fill="#3a2a04" d="M5.6 16.4 4.8 8.6l4 3.2L12 6.6l3.2 5.2 4-3.2-.8 7.8z"/><rect x="6" y="17.4" width="12" height="1.7" rx=".5" fill="#3a2a04"/></svg></span>' :
-                t === 'pro' ? '<span class="pv-ti pv-ti-pro" title="Pro member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5b4fe0"/><path fill="#fff" d="M13.6 3.6 6.4 13.3h4.7l-1 7.1 7.5-10h-4.8z"/></svg></span>' : '');
+            (t === 'max' ? '<span class="pv-ti pv-ti-max" title="Max member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#e9b616" stroke="#a87908" stroke-width="1"/><path fill="#3a2a04" d="M5.4 17 4.6 7.9l4.1 3.3L12 5.8l3.3 5.4 4.1-3.3-.8 9.1z"/><rect x="5.8" y="18" width="12.4" height="1.7" rx=".6" fill="#3a2a04"/><path fill="#ffe7a0" d="M12 9.3l1.9 2.3-1.9 2.7-1.9-2.7z"/></svg></span>' :
+                t === 'pro' ? '<span class="pv-ti pv-ti-pro" title="Pro member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5b4fe0"/><path fill="#fff" d="M7.4 6.6h9.2l2.8 4.1L12 19.2 4.6 10.7z"/><path fill="#5b4fe0" d="M13.2 7.7 9.1 12.6h2.5l-.7 3.9 4.2-5.1h-2.6z"/></svg></span>' : '');
     };
     var listState = null, listSeed = Math.floor(Math.random() * 2147483000);
     function listRow(u) {
@@ -152,30 +170,51 @@
         mutEl.innerHTML = '<span class="pv-mutual-av">' + av + '</span><span>' + txt + '</span>'; mutEl.hidden = false; stickySide();
     }).catch(function () { });
 
-    /* ------------------------------------------------------------ suggested for you */
-    var sug = $('#pvSug');
+    /* ------------------------------------------------------------ suggested profiles
+       Up to 40, brought in 8 at a time: the first batch when the browser is idle, the next ones a little later or when the row is scrolled
+       near its end. The eye icon next to Share turns the whole strip on or off (remembered on this device). */
+    var sug = $('#pvSug'), sugTog = $('#pvSugToggle');
     if (sug) {
-        var row = $('#pvSugRow'), hideKey = 'pv_sug_hide';
-        var hidden = false; try { hidden = sessionStorage.getItem(hideKey) === '1'; } catch (e) { }
-        if (!hidden) {
-            sug.hidden = false; row.innerHTML = '<div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div>';
-            var go = function () {
-                getJson('profile_suggestions?profile_id=' + encodeURIComponent(CFG.profileUid)).then(function (d) {
-                    if (!d.success || !d.users || !d.users.length) { sug.hidden = true; return; }
-                    row.innerHTML = d.users.map(function (u) {
-                        var me = CFG.currentUid && +u.id === +CFG.currentUid;
-                        var btn = me ? '' : (CFG.currentUid ? '<button type="button" class="pv-btn pv-btn-primary" data-fl="' + (+u.id) + '" data-on="0">Follow</button>' : '<a class="pv-btn pv-btn-primary" href="' + esc(loginUrl()) + '">Follow</a>');
-                        return '<div class="pv-sg"><a class="pv-sg-who" data-imgt-id="' + (+u.id) + '" data-imgt-ent="profile" data-imgt-surface="profile" data-imgt-src="suggested" href="/@' + encodeURIComponent(u.username) + '">' +
-                            (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-sg-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
-                            '<b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-sg-u">@' + esc(u.username) + '</span><span class="pv-sg-l">' + esc(u.place || '') + '</span><span class="pv-sg-why">' + esc(u.why || '') + '</span></a>' + btn + '</div>';
-                    }).join('');
-                }).catch(function () { sug.hidden = true; });
-            };
-            if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
-        }
-        var scrollBy = function (dir) { row.scrollBy({ left: dir * Math.max(200, row.clientWidth * .8), behavior: 'smooth' }); };
-        $('#pvSugPrev').addEventListener('click', function () { scrollBy(-1); }); $('#pvSugNext').addEventListener('click', function () { scrollBy(1); });
-        $('#pvSugHide').addEventListener('click', function () { sug.hidden = true; try { sessionStorage.setItem(hideKey, '1'); } catch (e) { } stickySide(); });
+        var sRow = $('#pvSugRow'), SKEY = 'pv_sug', sOn = true, sOff = 0, sMore = true, sBusy = false, sTimer = 0, sSeed = Math.floor(Math.random() * 2147483000), sCount = 0, sStarted = false;
+        try { sOn = localStorage.getItem(SKEY) !== '0'; } catch (e) { }
+        var sugPaint = function () {
+            sug.hidden = !sOn; if (sugTog) { sugTog.setAttribute('aria-pressed', String(sOn)); sugTog.setAttribute('aria-label', 'Suggested profiles: ' + (sOn ? 'on. Press to hide.' : 'off. Press to show.')); sugTog.title = sOn ? 'Hide suggested profiles' : 'Show suggested profiles'; }
+        };
+        var sugCard = function (u, pos) {
+            var me = CFG.currentUid && +u.id === +CFG.currentUid;
+            var btn = me ? '' : (CFG.currentUid ? '<button type="button" class="pv-btn pv-btn-primary" data-fl="' + (+u.id) + '" data-on="0">Follow</button>' : '<a class="pv-btn pv-btn-primary" href="' + esc(loginUrl()) + '">Follow</a>');
+            var kind = u.kind === 'popular' ? ' is-pop' : (u.kind === 'followed_by' || u.kind === 'follows_you') ? ' is-fol' : '';
+            return '<div class="pv-sg" data-imgt-id="' + (+u.id) + '" data-imgt-ent="profile" data-imgt-surface="profsug" data-imgt-src="suggest" data-imgt-pos="' + pos + '"><a class="pv-sg-who" href="/@' + encodeURIComponent(u.username) + '">' +
+                (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-sg-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
+                '<b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-sg-u">@' + esc(u.username) + '</span>' + (u.why ? '<span class="pv-sg-why' + kind + '">' + esc(u.why) + '</span>' : '') + '</a>' + btn + '</div>';
+        };
+        var sugLoad = function () {
+            if (!sOn || sBusy || !sMore) return; sBusy = true; clearTimeout(sTimer);
+            getJson('profile_suggestions?profile_id=' + encodeURIComponent(CFG.profileUid) + '&offset=' + sOff + '&limit=8&seed=' + sSeed).then(function (d) {
+                if (!d.success) throw new Error();
+                var skel = $$('.pv-sg-skel', sRow); skel.forEach(function (x) { x.remove(); });
+                if (!d.users || !d.users.length) { if (!sCount) sug.hidden = true; sMore = false; return; }
+                var tmp = document.createElement('div'); tmp.innerHTML = d.users.map(function (u, i) { return sugCard(u, sCount + i); }).join('');
+                while (tmp.firstChild) sRow.appendChild(tmp.firstChild);
+                sCount += d.users.length; sOff = d.next; sMore = !!d.has_more;
+            }).catch(function () { $$('.pv-sg-skel', sRow).forEach(function (x) { x.remove(); }); if (!sCount) sug.hidden = true; sMore = false; })
+                .then(function () { sBusy = false; if (sMore && sOn) sTimer = setTimeout(function () { if (!document.hidden) sugLoad(); else sTimer = setTimeout(sugLoad, 3000); }, 1800); });
+        };
+        var sugStart = function () {
+            if (sStarted || !sOn) return; sStarted = true;
+            sRow.innerHTML = '<div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div>';
+            sugLoad();
+        };
+        sugPaint();
+        if (sOn) { if ('requestIdleCallback' in window) requestIdleCallback(sugStart, { timeout: 1500 }); else setTimeout(sugStart, 250); }
+        if (sugTog) sugTog.addEventListener('click', function () {
+            sOn = !sOn; try { localStorage.setItem(SKEY, sOn ? '1' : '0'); } catch (e) { }
+            sugPaint(); if (sOn) { sugStart(); if (sStarted && sMore) sugLoad(); toast('Suggested profiles are on'); } else { clearTimeout(sTimer); toast('Suggested profiles are off'); }
+            stickySide();
+        });
+        var sBy = function (dir) { sRow.scrollBy({ left: dir * Math.max(200, sRow.clientWidth * .8), behavior: 'smooth' }); };
+        $('#pvSugPrev').addEventListener('click', function () { sBy(-1); }); $('#pvSugNext').addEventListener('click', function () { sBy(1); if (sMore) sugLoad(); });
+        sRow.addEventListener('scroll', function () { if (sMore && sRow.scrollLeft + sRow.clientWidth > sRow.scrollWidth - 320) sugLoad(); }, { passive: true });
     }
 
     /* ------------------------------------------------------------ share */
@@ -235,7 +274,7 @@
         }
         var img = new Image(); img.crossOrigin = 'anonymous';
         img.onload = function () { finish(img); }; img.onerror = function () { finish(null); };
-        img.src = (($('.pv-card-logo') || {}).src) || '';
+        img.src = (($('#pvShare .pv-vis-logo') || {}).src) || '';
     });
 
     /* ------------------------------------------------------------ report (once per profile) */
@@ -276,7 +315,7 @@
     function fitName() {
         var h = $('#pvName'); if (!h) return;
         h.classList.remove('is-wrap'); h.style.fontSize = '';
-        var size = parseFloat(getComputedStyle(h).fontSize) || 24, min = 16, box = h.parentNode;
+        var size = parseFloat(getComputedStyle(h).fontSize) || 28, min = 19, box = h.parentNode;
         var over = function () { return h.scrollWidth > box.clientWidth + 1; };
         while (over() && size > min) { size -= 0.5; h.style.fontSize = size + 'px'; }
         if (over()) { h.classList.add('is-wrap'); h.style.fontSize = ''; }
@@ -302,7 +341,7 @@
     var grids = {}, viewList = [];
     function colCount(el) { var w = el.clientWidth || 800, n = +CFG.cols || 3; if (w < 560) n = Math.min(n, 2); return Math.max(2, Math.min(4, n)); }
     function Grid(root, key) {
-        this.root = root; this.key = key; this.items = []; this.n = 0; this.cols = []; this.h = [];
+        this.root = root; this.key = key; this.items = []; this.n = 0; this.cols = []; this.h = []; this.uniform = false;
     }
     Grid.prototype.build = function () {
         this.n = colCount(this.root); this.root.innerHTML = ''; this.cols = []; this.h = [];
@@ -310,10 +349,11 @@
     };
     Grid.prototype.place = function (it) {
         var k = 0; for (var i = 1; i < this.h.length; i++) if (this.h[i] < this.h[k]) k = i;
-        this.cols[k].appendChild(it.el); this.h[k] += 1 / it.ratio + 0.02;
+        this.cols[k].appendChild(it.el); this.h[k] += (this.uniform ? 1 : 1 / it.ratio) + 0.02;
     };
     Grid.prototype.add = function (arr) { if (!this.cols.length) this.build(); for (var i = 0; i < arr.length; i++) { this.items.push(arr[i]); this.place(arr[i]); } };
     Grid.prototype.layout = function () { if (!this.root.clientWidth) return; if (colCount(this.root) !== this.n) { this.build(); for (var i = 0; i < this.items.length; i++) this.place(this.items[i]); } };
+    Grid.prototype.setUniform = function (on) { this.uniform = !!on; this.root.classList.toggle('is-grid', this.uniform); if (this.cols.length) { this.build(); for (var i = 0; i < this.items.length; i++) this.place(this.items[i]); } };
     Grid.prototype.clear = function () { this.items = []; this.build(); };
     function relayout() { for (var k in grids) grids[k].layout(); fitName(); stickySide(); }
     /* The page watches its own width, so opening the site sidebar or the AI panel re-flows it (a window resize would not fire). */
@@ -352,6 +392,8 @@
     function initGrid(key, rootSel, sentSel, loadSel, filter) {
         var root = $(rootSel); if (!root) return;
         var g = new Grid(root, key); grids[key === 'main' ? 'main' : key] = g;
+        var lay = (CFG.layout === 'grid') ? 'grid' : 'masonry'; try { var sl = localStorage.getItem('pv_layout'); if (sl === 'grid' || sl === 'masonry') lay = sl; } catch (e) { }
+        if (lay === 'grid') { g.uniform = true; root.classList.add('is-grid'); }
         var state = { offset: 0, more: true, busy: false, filter: filter || 'all', first: true };
         var sent = $(sentSel), spin = $(loadSel), empty = key === 'main' ? $('#pvEmpty') : null;
         function add(images) {
@@ -379,6 +421,17 @@
     initGrid('main', '#pvCols', '#pvSentinel', '#pvLoading', 'all');
     if (CFG.activeTab && CFG.activeTab !== 'photos') showTab(CFG.activeTab, false);
 
+    var vt = $('#pvViewTog');
+    if (vt) {
+        var curLay = (grids.main && grids.main.uniform) ? 'grid' : 'masonry';
+        $$('button', vt).forEach(function (x) { x.classList.toggle('is-on', x.getAttribute('data-layout') === curLay); });
+        vt.addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-layout]'); if (!b) return; var l = b.getAttribute('data-layout');
+            $$('button', vt).forEach(function (x) { x.classList.toggle('is-on', x === b); });
+            try { localStorage.setItem('pv_layout', l); } catch (er) { }
+            ['main', 'curated'].forEach(function (k) { if (grids[k]) grids[k].setUniform(l === 'grid'); }); stickySide();
+        });
+    }
     var filt = $('#pvFilter');
     if (filt) filt.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; $$('button', filt).forEach(function (x) { x.classList.toggle('is-on', x === b); }); grids.main.reset(b.getAttribute('data-filter')); });
 
@@ -395,13 +448,13 @@
     });
 
     function openViewer(id, fromUrl) {
-        if (!V.el) return; var first = !viewerOpen; viewerOpen = true; V.el.hidden = false; document.body.classList.add('pv-lock');
+        if (!V.el) return; var first = !viewerOpen; viewerOpen = true; V.el.hidden = false; lockBody();
         if (first) { lastFocus = document.activeElement; prevUrl = location.href; }
         showPhoto(id, fromUrl);
         if (first) setTimeout(function () { if (vc) vc.focus({ preventScroll: true }); }, 30);
     }
     function closeViewer(back) {
-        if (!viewerOpen) return; viewerOpen = false; V.el.hidden = true; document.body.classList.toggle('pv-lock', openStack.length > 0);
+        if (!viewerOpen) return; viewerOpen = false; V.el.hidden = true; lockBody();
         V.full.removeAttribute('src'); current = null;
         var u = new URL(location.href); if (u.searchParams.has('photo')) { u.searchParams.delete('photo'); history.replaceState(null, '', u); }
         if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { } }
@@ -518,7 +571,8 @@
                 a.innerHTML = '<span class="pv-cert-img">' + (c.image_url ? '<img src="' + esc(c.image_url) + '" alt="' + esc(c.certificate_type) + '" loading="lazy" decoding="async">' : '') + '</span>' +
                     '<span class="pv-cert-body"><span class="pv-cert-type">' + esc(c.certificate_type) + '</span><span class="pv-cert-ev">' + esc(c.event_name) + '</span>' + (c.event_date ? '<span class="pv-cert-dt">' + esc(c.event_date) + '</span>' : '') + '</span>';
                 a.addEventListener('click', function () {
-                    $('#pvCertBody').innerHTML = '<div class="pv-cert-view">' + (c.image_url ? '<img src="' + esc(c.image_url) + '" alt="' + esc(c.certificate_type) + '">' : '') + '<h3>' + esc(c.certificate_type) + '</h3><p>' + esc(c.event_name) + (c.event_date ? ' · ' + esc(c.event_date) : '') + '</p>' +
+                    $('#pvCertT').textContent = c.certificate_type || 'Certificate';
+                    $('#pvCertBody').innerHTML = '<div class="pv-cert-view">' + (c.image_url ? '<img src="' + esc(c.image_url) + '" alt="' + esc(c.certificate_type) + '">' : '') + '<p>' + esc(c.event_name) + (c.event_date ? ' · ' + esc(c.event_date) : '') + '</p>' +
                         (c.verify_url ? '<a class="pv-btn pv-btn-primary" href="' + esc(c.verify_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Verify certificate</a>' : '') + '</div>';
                     openModal('pvCert');
                 });
@@ -610,6 +664,8 @@
         post('albums_ajax?action=delete', { csrf_token: CFG.csrfToken, album_id: currentAlbum }).then(function (r) { if (r.success) { toast('Album deleted'); setTimeout(function () { location.href = location.pathname + '?tab=albums'; }, 500); } else toast(r.error || 'Could not delete', true); });
     });
     var aa = $('#pvAlbumAdd'); if (aa) aa.addEventListener('click', function () { closeModal($('#pvAlbum')); pickerOpen('album', 'Add photos to this album', 'Tap a photo to add it.'); });
+
+    /* Profile views are counted by ImgTrack (the data-imgt-view attributes on the name), so nothing is sent from here. */
 
     /* ------------------------------------------------------------ open a photo from the address (?photo=CODE or ID) */
     var want = new URL(location.href).searchParams.get('photo');

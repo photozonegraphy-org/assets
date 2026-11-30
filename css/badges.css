@@ -112,6 +112,15 @@
     font-size: calc(var(--pzb-s) * .20);
 }
 
+/* Pro / Max medals carry the same emblem that sits beside the member's name */
+.pzb-face .pzb-emblem {
+    width: 92%;
+    height: 92%;
+    margin: 0;
+    vertical-align: 0;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25));
+}
+
 .pzb-name {
     margin-top: 5px;
     max-width: 100%;
