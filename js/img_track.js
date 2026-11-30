@@ -164,6 +164,11 @@
       var host = a.closest('[data-imgt-id]'); if (!host) return;
       var id = parseInt(host.getAttribute('data-imgt-id'), 10); if (!(id > 0)) return;
       var c = ctxOf(host);
+      if (c.ent === 'profile') {
+        if (e.target.closest('button') || (e.type === 'auxclick' && e.button !== 1)) return;
+        act('profile_open', id, { ent: 'profile', surface: c.sf, src: c.sc });
+        flush();
+      }
       W.localStorage.setItem(OKEY, JSON.stringify({ id: id, e: c.ent, sf: c.sf, sc: c.sc, t: Date.now() }));
     } catch (er) { }
   }

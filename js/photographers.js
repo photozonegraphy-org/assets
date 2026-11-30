@@ -114,7 +114,7 @@
 
     return (
       '<a href="/@' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') +
-      '" style="--hue:' + ((u.id * 47) % 360) + '" data-uid="' + u.id + '" data-impression-source="' + escHtml(source || 'grid') +
+      '" style="--hue:' + ((u.id * 47) % 360) + '" data-uid="' + u.id + '" data-imgt-ent="profile" data-imgt-surface="directory" data-imgt-id="' + u.id + '" data-imgt-src="' + escHtml(source || 'grid') + '" data-impression-source="' + escHtml(source || 'grid') +
       '" aria-label="' + cardLabel + '">' +
       '<div class="ph-card-photo">' + photoHtml + tierMarkHtml + '</div>' +
       '<div class="ph-card-body">' +
@@ -175,7 +175,7 @@
           var html = '';
           data.users.forEach(function (u) { html += cardHtml(u, cardSource); });
           grid.insertAdjacentHTML('beforeend', html);
-          observeNewCards();
+
         }
 
         state.hasMore = !!data.has_more;
@@ -334,75 +334,6 @@
   // rendered. Profile clicks are sent immediately via sendBeacon so
   // they survive the page navigation.
   // ============================================================
-  var impressionQueue = [];
-  var impressionTimer = null;
-  var loggedImpressionUids = {};
-
-  function queueImpression(uid, eventType, source) {
-    impressionQueue.push({ user_id: uid, event_type: eventType, source: source });
-    if (impressionQueue.length >= 20) {
-      flushImpressions();
-    } else if (!impressionTimer) {
-      impressionTimer = setTimeout(flushImpressions, 2000);
-    }
-  }
-
-  function flushImpressions(useBeacon) {
-    if (impressionTimer) { clearTimeout(impressionTimer); impressionTimer = null; }
-    if (!impressionQueue.length) return;
-    var items = impressionQueue;
-    impressionQueue = [];
-
-    var payload = JSON.stringify({ items: items });
-    if (useBeacon && navigator.sendBeacon) {
-      navigator.sendBeacon(API + '?action=log_impressions', new Blob([payload], { type: 'application/json' }));
-      return;
-    }
-    fetch(API + '?action=log_impressions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: payload,
-      keepalive: true
-    }).catch(function () { /* best-effort */ });
-  }
-
-  var impressionObserver = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
-      var card = entry.target;
-      var uid = card.dataset.uid;
-      var source = card.dataset.impressionSource || 'grid';
-      var dedupeKey = uid + ':' + source;
-      if (loggedImpressionUids[dedupeKey]) return;
-      loggedImpressionUids[dedupeKey] = true;
-
-      var eventType = source === 'search' ? 'search_impression' : 'card_impression';
-      queueImpression(uid, eventType, source);
-      impressionObserver.unobserve(card);
-    });
-  }, { threshold: 0.5 });
-
-  function observeNewCards() {
-    document.querySelectorAll('.ph-card[data-uid]:not([data-impression-observed])').forEach(function (card) {
-      card.setAttribute('data-impression-observed', '1');
-      impressionObserver.observe(card);
-
-      card.addEventListener('click', function () {
-        var uid = card.dataset.uid;
-        var source = card.dataset.impressionSource || 'grid';
-        impressionQueue.push({ user_id: uid, event_type: 'profile_click', source: source });
-        flushImpressions(true);
-      });
-    });
-  }
-
-  observeNewCards();
-
-  window.addEventListener('pagehide', function () { flushImpressions(true); });
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushImpressions(true);
-  });
-
   // "Picked for you" arrow buttons (the row itself has no scrollbar).
   var suggRow = document.getElementById('phSuggestedRow');
   document.querySelectorAll('[data-sugg-nav]').forEach(function (b) {

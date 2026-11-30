@@ -165,7 +165,7 @@
                     row.innerHTML = d.users.map(function (u) {
                         var me = CFG.currentUid && +u.id === +CFG.currentUid;
                         var btn = me ? '' : (CFG.currentUid ? '<button type="button" class="pv-btn pv-btn-primary" data-fl="' + (+u.id) + '" data-on="0">Follow</button>' : '<a class="pv-btn pv-btn-primary" href="' + esc(loginUrl()) + '">Follow</a>');
-                        return '<div class="pv-sg"><a class="pv-sg-who" href="/@' + encodeURIComponent(u.username) + '">' +
+                        return '<div class="pv-sg"><a class="pv-sg-who" data-imgt-id="' + (+u.id) + '" data-imgt-ent="profile" data-imgt-surface="profile" data-imgt-src="suggested" href="/@' + encodeURIComponent(u.username) + '">' +
                             (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-sg-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
                             '<b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-sg-u">@' + esc(u.username) + '</span><span class="pv-sg-l">' + esc(u.place || '') + '</span><span class="pv-sg-why">' + esc(u.why || '') + '</span></a>' + btn + '</div>';
                     }).join('');
@@ -610,11 +610,6 @@
         post('albums_ajax?action=delete', { csrf_token: CFG.csrfToken, album_id: currentAlbum }).then(function (r) { if (r.success) { toast('Album deleted'); setTimeout(function () { location.href = location.pathname + '?tab=albums'; }, 500); } else toast(r.error || 'Could not delete', true); });
     });
     var aa = $('#pvAlbumAdd'); if (aa) aa.addEventListener('click', function () { closeModal($('#pvAlbum')); pickerOpen('album', 'Add photos to this album', 'Tap a photo to add it.'); });
-
-    /* ------------------------------------------------------------ profile view count (once per visit, never for the owner) */
-    try {
-        if (!CFG.isOwner && !sessionStorage.getItem('pv_seen_' + CFG.profileUid)) { sessionStorage.setItem('pv_seen_' + CFG.profileUid, '1'); post('track_profile_view', { profile_id: CFG.profileUid }).catch(function () { }); }
-    } catch (e) { }
 
     /* ------------------------------------------------------------ open a photo from the address (?photo=CODE or ID) */
     var want = new URL(location.href).searchParams.get('photo');

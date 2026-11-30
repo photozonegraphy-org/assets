@@ -306,6 +306,7 @@
 
             const card = document.createElement('div');
             card.className = 'suggest-card';
+            Object.assign(card.dataset, { imgtId: String(p.id), imgtEnt: 'profile', imgtSurface: 'home', imgtSrc: 'suggested' });
             card.dataset.uid = p.id;
             card.innerHTML =
                 '<a href="' + url + '" class="suggest-card-ava tier-' + tier + '">' + avatarHtml +

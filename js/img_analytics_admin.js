@@ -46,7 +46,7 @@
   };
   const ic = n => '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>';
   const SECS = [['overview', 'Overview', 'chart'], ['live', 'Live feed', 'pulse'], ['images', 'Images', 'image'], ['detail', 'Image detail', 'focus'], ['owners', 'Photographers', 'camera'], ['people', 'People', 'users'],
-    ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['rules', 'Counting rules', 'sliders'], ['visitor', 'Visitor lookup', 'cursor'], ['settings', 'Health & cron', 'cog']];
+  ['audience', 'Audience', 'globe'], ['fraud', 'Fraud & quality', 'shield'], ['rules', 'Counting rules', 'sliders'], ['visitor', 'Visitor lookup', 'cursor'], ['settings', 'Health & cron', 'cog']];
 
   /* ------------------------------------------------------------ state */
   const S = { days: '30', from: '', to: '', ent: 'all' };
@@ -137,7 +137,7 @@
   const hrefD = (e, id) => '#detail:' + (e || 0) + ':' + id;
   const imgCell = r => {
     const i = r.info || {}, who = i.owner_name || i.username || '';
-    return '<div class="il">' + ith(i) + '<div class="tx"><a href="' + hrefD(r.ent, r.id) + '">' + esc(i.title || ('Image #' + r.id)) + '</a><small>' + esc((who ? who + ' · ' : '') + (r.ent ? 'Juror #' : '#') + r.id + (i.code ? ' · ' + i.code : '')) + '</small></div></div>';
+    return '<div class="il">' + ith(i) + '<div class="tx"><a href="' + hrefD(r.ent, r.id) + '">' + esc(i.title || ('Image #' + r.id)) + '</a><small>' + esc((who ? who + ' · ' : '') + (Number(r.ent) === 2 ? 'Profile #' : (Number(r.ent) === 1 ? 'Juror #' : '#')) + r.id + (i.code ? ' · ' + i.code : '')) + '</small></div></div>';
   };
 
   /* ------------------------------------------------------------ chrome helpers */
@@ -367,7 +367,7 @@
     api('image', { id: D.id, e: D.e }).then(d => {
       const i = d.info || {}, pub = i.code ? (i.curated ? '/curated/' : '/gallery/') + i.code : '';
       let h = '<div class="card"><div class="dh">' + (i.thumb ? '<img class="ith lg" alt="" src="' + esc(i.thumb) + '">' : '<span class="ith lg none"></span>') +
-        '<div class="meta"><h2>' + esc(i.title || ('Image #' + d.id)) + '</h2><div class="muted">' + (d.ent ? 'Juror image' : 'Gallery image') + ' #' + d.id + (i.code ? ' · ' + esc(i.code) : '') + (i.status ? ' · ' + esc(i.status) : '') + (i.created ? ' · uploaded ' + esc(String(i.created).slice(0, 10)) : '') + '</div>' +
+        '<div class="meta"><h2>' + esc(i.title || ('Image #' + d.id)) + '</h2><div class="muted">' + (Number(d.ent) === 2 ? 'Member profile' : (Number(d.ent) === 1 ? 'Juror image' : 'Gallery image')) + ' #' + d.id + (i.code ? ' · ' + esc(i.code) : '') + (i.status ? ' · ' + esc(i.status) : '') + (i.created ? ' · uploaded ' + esc(String(i.created).slice(0, 10)) : '') + '</div>' +
         (i.owner ? '<div style="margin-top:4px">By <a href="#images" data-owner="' + i.owner + '" data-oname="' + esc(i.owner_name || i.username) + '">' + esc(i.owner_name || i.username || ('user #' + i.owner)) + '</a>' + (i.username ? ' <span class="muted">@' + esc(i.username) + '</span>' : '') + '</div>' : '') +
         '<div class="chips tags">' + (i.cats ? i.cats.split(',').map(x => x.trim()).filter(Boolean).slice(0, 6).map(x => '<span class="chip ac">' + esc(x) + '</span>').join('') : '') + (i.tags ? i.tags.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => '<span class="chip">#' + esc(x) + '</span>').join('') : '') + '</div>' +
         (i.ai ? '<p class="muted" style="margin:8px 0 0;font-size:13px">' + esc(i.ai) + '</p>' : '') + '</div>' +
@@ -396,7 +396,7 @@
   V.owners = (v, d) => {
     v.innerHTML = head('Photographers', 'Who earns the impressions and views in this period. Click a name to see their images.') +
       '<div class="card flush">' + table([{ h: '#', r: 1, f: (r) => '' }, { h: 'Photographer', f: r => '<div class="il"><div class="tx"><a href="#images" data-owner="' + r.uid + '" data-oname="' + esc(r.name || r.username) + '">' + esc(r.name || r.username || ('User #' + r.uid)) + '</a><small>@' + esc(r.username) + (r.country ? ' · ' + esc(r.country) : '') + '</small></div></div>' }, { h: 'Images', r: 1, f: r => N(r.imgs) },
-        { h: 'Impressions', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) + '<small>' + N(r.view_qual) + ' qualified</small>' }, { h: 'View rate', r: 1, f: r => PCT(r.ctr) }, { h: 'Avg time', r: 1, f: r => SEC(r.avg_s) }, { h: 'Interactions', r: 1, f: r => N(r.act_n) }, { h: 'Flagged', r: 1, c: '', f: r => PCT(r.susp_pct) }].map((c, k) => k === 0 ? { h: '#', r: 1, c: 'muted', f: r => d.rows.indexOf(r) + 1 } : c), d.rows) + '</div>';
+      { h: 'Impressions', r: 1, f: r => F(r.imp_valid) }, { h: 'Views', r: 1, f: r => F(r.view_valid) + '<small>' + N(r.view_qual) + ' qualified</small>' }, { h: 'View rate', r: 1, f: r => PCT(r.ctr) }, { h: 'Avg time', r: 1, f: r => SEC(r.avg_s) }, { h: 'Interactions', r: 1, f: r => N(r.act_n) }, { h: 'Flagged', r: 1, c: '', f: r => PCT(r.susp_pct) }].map((c, k) => k === 0 ? { h: '#', r: 1, c: 'muted', f: r => d.rows.indexOf(r) + 1 } : c), d.rows) + '</div>';
   };
 
   /* ---------- audience ---------- */
@@ -418,14 +418,15 @@
   function repeatCard(d) {
     const r = d.repeat || {}, t = d.sums;
     const top = r.top && r.top.length ? table([{ h: 'Visitor', f: x => '<a href="#visitor" data-pid="' + esc(String(x.pid)) + '"><span class="mono">' + esc(String(x.pid).slice(0, 8)) + '</span></a>' }, { h: 'Views', r: 1, f: x => N(x.n) }, { h: 'Repeats', r: 1, f: x => N(x.rep_n) }, { h: 'Last 7 days', r: 1, f: x => N(x.win_n) }, { h: 'First / last', f: x => esc(x.first.slice(0, 10)) + ' / ' + esc(x.last.slice(0, 10)) },
-      { h: '', r: 1, f: x => '<button type="button" class="btn sm" data-rmv-pid="' + esc(String(x.pid)) + '" data-rmv-e="' + d.ent + '" data-rmv-id="' + d.id + '">Remove their views</button>' }], r.top) : empty('Nobody has come back to this image yet.');
+    { h: '', r: 1, f: x => '<button type="button" class="btn sm" data-rmv-pid="' + esc(String(x.pid)) + '" data-rmv-e="' + d.ent + '" data-rmv-id="' + d.id + '">Remove their views</button>' }], r.top) : empty('Nobody has come back to this image yet.');
     return card('Repeat views', '<div class="grid g3 stack">' + kpi('Repeat views in period', N(t.view_rep), t.view_valid ? PCT(t.rep_pct) + ' of valid views' : '', '', 'sm') + kpi('People who came back', N(r.back), 'of ' + N(r.people) + ' who opened it (remembered)', '', 'sm') + kpi('Most by one person', N(r.max), 'repeat views', '', 'sm') + '</div>' + top +
       '<div class="btnrow" style="margin-top:12px"><button type="button" class="btn" data-rmv-all="1" data-rmv-e="' + d.ent + '" data-rmv-id="' + d.id + '">Remove all repeat views of this image</button></div>', 'a repeat view is a returning person after the repeat gap; it counts, but is labelled');
   }
   function flagTable(fl, withImg) {
     return table([{ h: 'When', f: r => esc(r.time) }, { h: 'What', f: r => '<b>' + esc(r.kind) + '</b> <span class="badge">' + esc(LAYER[r.layer] || '') + '</span>' + (withImg && r.image_id > 0 ? '<small><a href="' + hrefD(r.ent, r.image_id) + '">' + esc(r.title || '#' + r.image_id) + '</a></small>' : '') }, { h: 'Severity', r: 1, f: r => ['', 'low', 'medium', 'high'][r.severity] || '' }, { h: 'Events', r: 1, f: r => N(r.ev_count) },
-      { h: 'Detail', f: r => esc(r.detail) + (r.ip ? ' <small>network ' + esc(String(r.ip).slice(0, 10)) + '</small>' : '') },
-      { h: 'Action', f: r => {
+    { h: 'Detail', f: r => esc(r.detail) + (r.ip ? ' <small>network ' + esc(String(r.ip).slice(0, 10)) + '</small>' : '') },
+    {
+      h: 'Action', f: r => {
         if (r.status !== 'open') return badge(r.status) + (r.removed ? '<small>' + N(r.removed) + ' views removed</small>' : '');
         let a = '';
         if (r.can && r.views > 0) a += '<button type="button" class="btn sm pri" data-frm="' + r.id + '" data-n="' + r.views + '">Remove ' + N(r.views) + ' views</button> ';
@@ -433,7 +434,8 @@
         if (r.pid) a += '<button type="button" class="btn sm" data-blk="pid" data-val="' + esc(r.pid) + '">Block person</button> ';
         else if (r.ip) a += '<button type="button" class="btn sm" data-blk="ip" data-val="' + esc(r.ip) + '">Block address</button> ';
         return a + '<button type="button" class="btn sm" data-flag="' + r.id + '" data-st="reviewed">Reviewed</button> <button type="button" class="btn sm" data-flag="' + r.id + '" data-st="dismissed">Dismiss</button>';
-      } }], fl);
+      }
+    }], fl);
   }
   V.fraud = (v, d) => {
     const s = d.sum || {}, tot = +s.total || 0, bm = {}, bn = ['0-19', '20-39', '40-59', '60-79', '80-100']; let bmax = 1;
@@ -488,10 +490,10 @@
   /* ---------- counting rules (settings form) ---------- */
   V.rules = (v, d) => {
     const G = [['count', 'What counts', 'These decide which events become valid and qualified numbers. Valid is the number people see; qualified is the cleaner tier behind the quality figures.'],
-      ['score', 'How the quality score is built', 'Every impression or view starts at 100 points and loses points for warning signs. If it still has at least the "valid score" it counts. Set a penalty to 0 to ignore that warning sign.'],
-      ['repeat', 'Repeat views', 'A returning person is counted again, labelled as a repeat view, and watched for abuse.'],
-      ['protect', 'Protection', 'How strict the detection layers are and what they may do on their own.'],
-      ['store', 'Storage', 'How long raw events are kept. Totals are permanent.']];
+    ['score', 'How the quality score is built', 'Every impression or view starts at 100 points and loses points for warning signs. If it still has at least the "valid score" it counts. Set a penalty to 0 to ignore that warning sign.'],
+    ['repeat', 'Repeat views', 'A returning person is counted again, labelled as a repeat view, and watched for abuse.'],
+    ['protect', 'Protection', 'How strict the detection layers are and what they may do on their own.'],
+    ['store', 'Storage', 'How long raw events are kept. Totals are permanent.']];
     const field = f => '<label class="rf"><span class="rl"><b>' + esc(f.label) + '</b><small>' + esc(f.help) + '</small></span>' + (f.bool ?
       '<span class="sw2"><input type="checkbox" data-cfg="' + f.name + '"' + (f.value ? ' checked' : '') + '><i></i></span>' :
       '<span class="rn"><input type="number" data-cfg="' + f.name + '" value="' + f.value + '" min="' + f.min + '" max="' + f.max + '" step="1"><small>default ' + f.def + ' · ' + f.min + '-' + f.max + '</small></span>') + '</label>';
@@ -537,8 +539,10 @@
       bx.innerHTML = '<p class="muted" style="margin:0 0 10px">' + N(g.with_city_24h) + ' of ' + N(g.events_24h) + ' events in the last 24 hours have a city. Looked-up addresses are cached for 30 days and shared with the page analytics; at most ' + g.tries + ' providers are tried per visitor and ' + g.per_min + ' lookups per minute.</p>' +
         table([{ h: 'Provider', f: r => '<b>' + esc(r.name) + '</b>' }, { h: 'Status', f: r => st[r.state] + (r.retry_in ? ' <small>retry in ' + Math.ceil(r.retry_in / 60) + ' min</small>' : '') }, { h: 'Worked', r: 1, f: r => N(r.n_ok) }, { h: 'Failed', r: 1, f: r => N(r.n_fail) }, { h: 'Last worked', r: 1, f: r => r.last_ok_ago == null ? '-' : AGO(r.last_ok_ago) }, { h: 'Last problem', f: r => esc(r.err || '-') }], g.providers) +
         '<div class="fbar" style="margin-top:12px"><input type="text" id="geoIp" class="grow" placeholder="IP to test (empty = your own)" autocomplete="off"><button type="button" class="btn pri" id="geoTest">Test all providers</button><button type="button" class="btn" id="geoReset">Clear cooldowns</button></div><div id="geoOut"></div>';
-      $('#geoTest').onclick = () => { const b = $('#geoTest'); b.disabled = true; $('#geoOut').innerHTML = '<div class="skel" style="height:80px"></div>';
-        post({ do: 'geo_test', ip: $('#geoIp').value.trim() }).then(j => { $('#geoOut').innerHTML = '<p class="muted" style="margin:0 0 8px">Result for ' + esc(j.ip) + '</p>' + table([{ h: 'Provider', f: r => '<b>' + esc(r.name) + '</b>' }, { h: 'Answer', f: r => r.ok ? '<span class="badge b-good">ok</span>' : '<span class="badge b-bad">failed</span>' }, { h: 'City', f: r => esc(r.city || '-') }, { h: 'Region', f: r => esc(r.region || '-') }, { h: 'Country', f: r => esc(r.country || '-') }, { h: 'Time', r: 1, f: r => r.ms + ' ms' }, { h: 'Problem', f: r => esc(r.error || '') }], j.results); }).catch(x => { $('#geoOut').innerHTML = '<div class="err">' + esc(x.message) + '</div>'; }).finally(() => { b.disabled = false; }); };
+      $('#geoTest').onclick = () => {
+        const b = $('#geoTest'); b.disabled = true; $('#geoOut').innerHTML = '<div class="skel" style="height:80px"></div>';
+        post({ do: 'geo_test', ip: $('#geoIp').value.trim() }).then(j => { $('#geoOut').innerHTML = '<p class="muted" style="margin:0 0 8px">Result for ' + esc(j.ip) + '</p>' + table([{ h: 'Provider', f: r => '<b>' + esc(r.name) + '</b>' }, { h: 'Answer', f: r => r.ok ? '<span class="badge b-good">ok</span>' : '<span class="badge b-bad">failed</span>' }, { h: 'City', f: r => esc(r.city || '-') }, { h: 'Region', f: r => esc(r.region || '-') }, { h: 'Country', f: r => esc(r.country || '-') }, { h: 'Time', r: 1, f: r => r.ms + ' ms' }, { h: 'Problem', f: r => esc(r.error || '') }], j.results); }).catch(x => { $('#geoOut').innerHTML = '<div class="err">' + esc(x.message) + '</div>'; }).finally(() => { b.disabled = false; });
+      };
       $('#geoReset').onclick = () => post({ do: 'geo_reset' }).then(() => { toast('Cooldowns cleared.'); drawGeo(); }).catch(x => toast(x.message, true));
     }).catch(() => { });
     drawGeo();
@@ -566,7 +570,7 @@
   function route() {
     const h = (location.hash || '#overview').slice(1).split(':'); let sec = h[0];
     if (!V[sec]) sec = 'overview';
-    if (sec === 'detail' && h[2]) { D.e = +h[1] === 1 ? 1 : 0; D.id = +h[2] || 0; }
+    if (sec === 'detail' && h[2]) { D.e = [0, 1, 2].includes(+h[1]) ? +h[1] : 0; D.id = +h[2] || 0; }
     $('#side').classList.remove('on'); $('#scrim').classList.remove('on'); load(sec); window.scrollTo(0, 0);
   }
   const goImage = (e, id) => { D.e = e; D.id = id; const h = hrefD(e, id); if (location.hash === h) route(); else location.hash = h; };
@@ -622,7 +626,7 @@
 
   /* ---- global search: id, short code, link, title, photographer, tags, categories, AI text ---- */
   const gs = $('#gs'), gr = $('#gsRes'); let gt = null, gSeq = 0;
-  const hit = (r) => { const i = r.info || {}, who = i.owner_name || i.username || ''; return '<button type="button" class="res" data-e="' + r.ent + '" data-id="' + r.id + '">' + ith(i) + '<span class="tx"><b>' + esc(i.title || ('Image #' + r.id)) + '</b><small>' + esc((who ? who + ' · ' : '') + (r.ent ? 'Juror #' : '#') + r.id + (i.code ? ' · ' + i.code : '') + (i.status && i.status !== 'approved' ? ' · ' + i.status : '')) + '</small>' + (r.exact ? '<span class="chips"><span class="chip ac">exact match</span></span>' : (r.chips && r.chips.length ? '<span class="chips">' + r.chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('') + '</span>' : '')) + '</span><span class="nums">' + F(r.views) + ' views<br>' + F(r.imp) + ' impr.</span></button>'; };
+  const hit = (r) => { const i = r.info || {}, who = i.owner_name || i.username || ''; return '<button type="button" class="res" data-e="' + r.ent + '" data-id="' + r.id + '">' + ith(i) + '<span class="tx"><b>' + esc(i.title || ('Image #' + r.id)) + '</b><small>' + esc((who ? who + ' · ' : '') + (Number(r.ent) === 2 ? 'Profile #' : (Number(r.ent) === 1 ? 'Juror #' : '#')) + r.id + (i.code ? ' · ' + i.code : '') + (i.status && i.status !== 'approved' ? ' · ' + i.status : '')) + '</small>' + (r.exact ? '<span class="chips"><span class="chip ac">exact match</span></span>' : (r.chips && r.chips.length ? '<span class="chips">' + r.chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('') + '</span>' : '')) + '</span><span class="nums">' + F(r.views) + ' views<br>' + F(r.imp) + ' impr.</span></button>'; };
   gs.addEventListener('input', () => {
     clearTimeout(gt); const q = gs.value.trim();
     if (q.length < 2) { gr.hidden = true; return; }

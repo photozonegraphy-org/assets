@@ -16,8 +16,10 @@
   var FREE_THEMES = ['light', 'dark'], FREE_ACC = ['#2f6fed', '#dc2626'];
   var ACCENTS = ['#2f6fed', '#dc2626', '#16a34a', '#0891b2', '#b8872c', '#d97706', '#db2777', '#7c3aed'];
   var KPIS = { followers: 'Followers', likes: 'Likes', views: 'Profile views', impressions: 'Impressions', photos: 'Photos', engagement: 'Engagement rate', avglikes: 'Avg likes per photo', approval: 'Approval rate', following: 'Following' };
-  var DEF = { theme: 'light', accent: '#2f6fed', card: 'solid', density: 'comfortable', radius: 12, font: 'system', fs: 14, chart: 'area', smooth: true, grid: true, palette: 'accent', compare: false, range: 30,
-              numfmt: 'compact', kpis: ['followers', 'likes', 'views', 'photos'], sbOrder: [], sbHidden: [], sbRail: false, bgOp: 70, bgBlur: 0, bgDim: 35 };
+  var DEF = {
+    theme: 'light', accent: '#2f6fed', card: 'solid', density: 'comfortable', radius: 12, font: 'system', fs: 14, chart: 'area', smooth: true, grid: true, palette: 'accent', compare: false, range: 30,
+    numfmt: 'compact', kpis: ['followers', 'likes', 'views', 'photos'], sbOrder: [], sbHidden: [], sbRail: false, bgOp: 70, bgBlur: 0, bgDim: 35
+  };
   var SECS = [
     { id: 'overview', l: 'Overview', i: 'grid', pro: false, rng: true, d: 'Your key numbers at a glance.' },
     { id: 'growth', l: 'Followers', i: 'users', pro: true, rng: true, d: 'How your audience is growing.' },
@@ -202,17 +204,26 @@
       var c = cv(), P = pal(), type = o.type || S.chart, bar = type === 'bar';
       var ds = sets.map(function (s, i) {
         var col = s.color || P[i % P.length], isBar = (s.type || (bar ? 'bar' : 'line')) === 'bar';
-        return { type: s.type || (bar ? 'bar' : 'line'), label: s.label, data: s.data, borderColor: col, borderWidth: isBar ? 0 : 2, borderDash: s.dash ? [5, 4] : undefined, pointRadius: 0, pointHoverRadius: 4,
+        return {
+          type: s.type || (bar ? 'bar' : 'line'), label: s.label, data: s.data, borderColor: col, borderWidth: isBar ? 0 : 2, borderDash: s.dash ? [5, 4] : undefined, pointRadius: 0, pointHoverRadius: 4,
           tension: S.smooth ? .35 : 0, borderRadius: 3, order: s.dash ? 0 : 1, stack: o.stacked ? 'a' : undefined,
           fill: !isBar && !s.dash && (type === 'area' || o.stacked) ? (o.stacked ? true : 'origin') : false,
-          backgroundColor: isBar ? col : function (ctx) { var ch = ctx.chart; if (!ch.chartArea) return rgba(col, .15); var g = ch.ctx.createLinearGradient(0, ch.chartArea.top, 0, ch.chartArea.bottom); g.addColorStop(0, rgba(col, o.stacked ? .55 : .28)); g.addColorStop(1, rgba(col, o.stacked ? .25 : 0)); return g; } };
+          backgroundColor: isBar ? col : function (ctx) { var ch = ctx.chart; if (!ch.chartArea) return rgba(col, .15); var g = ch.ctx.createLinearGradient(0, ch.chartArea.top, 0, ch.chartArea.bottom); g.addColorStop(0, rgba(col, o.stacked ? .55 : .28)); g.addColorStop(1, rgba(col, o.stacked ? .25 : 0)); return g; }
+        };
       });
-      var ch = new window.Chart(el.getContext('2d'), { type: bar ? 'bar' : 'line', data: { labels: labels, datasets: ds }, options: {
-        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, animation: { duration: 500 },
-        plugins: { legend: { display: sets.length > 1, position: 'top', align: 'end', labels: { color: c.t2, boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } } },
-          tooltip: { backgroundColor: c.surf, titleColor: c.text, bodyColor: c.t2, borderColor: c.line, borderWidth: 1, padding: 10, cornerRadius: 8, callbacks: { title: function (it) { var l = labels[it[0].dataIndex]; return /^\d{4}-\d\d-\d\d$/.test(l) ? fd(l, true) : l; }, label: function (it) { return ' ' + it.dataset.label + ': ' + (+it.parsed.y).toLocaleString(); } } } },
-        scales: { x: { stacked: !!o.stacked, grid: { display: false }, border: { display: false }, ticks: { color: c.t3, maxTicksLimit: 7, maxRotation: 0, callback: function (v) { var l = labels[v]; return /^\d{4}-\d\d-\d\d$/.test(l) ? fd(l) : l; } } },
-          y: { stacked: !!o.stacked, beginAtZero: true, grid: { display: S.grid, color: c.line }, border: { display: false }, ticks: { color: c.t3, precision: 0, maxTicksLimit: 5, callback: function (v) { return fmtN(v); } } } } } });
+      var ch = new window.Chart(el.getContext('2d'), {
+        type: bar ? 'bar' : 'line', data: { labels: labels, datasets: ds }, options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, animation: { duration: 500 },
+          plugins: {
+            legend: { display: sets.length > 1, position: 'top', align: 'end', labels: { color: c.t2, boxWidth: 10, boxHeight: 10, usePointStyle: true, font: { size: 11 } } },
+            tooltip: { backgroundColor: c.surf, titleColor: c.text, bodyColor: c.t2, borderColor: c.line, borderWidth: 1, padding: 10, cornerRadius: 8, callbacks: { title: function (it) { var l = labels[it[0].dataIndex]; return /^\d{4}-\d\d-\d\d$/.test(l) ? fd(l, true) : l; }, label: function (it) { return ' ' + it.dataset.label + ': ' + (+it.parsed.y).toLocaleString(); } } }
+          },
+          scales: {
+            x: { stacked: !!o.stacked, grid: { display: false }, border: { display: false }, ticks: { color: c.t3, maxTicksLimit: 7, maxRotation: 0, callback: function (v) { var l = labels[v]; return /^\d{4}-\d\d-\d\d$/.test(l) ? fd(l) : l; } } },
+            y: { stacked: !!o.stacked, beginAtZero: true, grid: { display: S.grid, color: c.line }, border: { display: false }, ticks: { color: c.t3, precision: 0, maxTicksLimit: 5, callback: function (v) { return fmtN(v); } } }
+          }
+        }
+      });
       (reg || charts).push(ch);
     });
   }
@@ -221,8 +232,10 @@
     return chartReady().then(function (ok) {
       if (!ok || !document.body.contains(el)) return;
       var c = cv();
-      (reg || charts).push(new window.Chart(el.getContext('2d'), { type: 'doughnut', data: { labels: labels, datasets: [{ data: data, backgroundColor: cols, borderColor: c.surf, borderWidth: 2, hoverOffset: 4 }] },
-        options: { responsive: true, maintainAspectRatio: false, cutout: '68%', animation: { duration: 500 }, plugins: { legend: { display: false }, tooltip: { backgroundColor: c.surf, titleColor: c.text, bodyColor: c.t2, borderColor: c.line, borderWidth: 1, padding: 8 } } } }));
+      (reg || charts).push(new window.Chart(el.getContext('2d'), {
+        type: 'doughnut', data: { labels: labels, datasets: [{ data: data, backgroundColor: cols, borderColor: c.surf, borderWidth: 2, hoverOffset: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '68%', animation: { duration: 500 }, plugins: { legend: { display: false }, tooltip: { backgroundColor: c.surf, titleColor: c.text, bodyColor: c.t2, borderColor: c.line, borderWidth: 1, padding: 8 } } }
+      }));
     });
   }
   function spark(a, col) {
@@ -409,12 +422,13 @@
   VIEWS.views = function (id) {
     get('overview', { range: range }).then(function (d) {
       if (stale(id)) return; if (!d.success) return errView(d);
+      var impressions = d.series.profile_impressions.cur;
       var v = d.series.views.cur, n = sum(v), mx = Math.max.apply(null, v.concat([0]));
-      main.innerHTML = head('views', cmpToggle() + csvBtn()) + '<div class="tiles">' + tile(fmtN(d.totals.views), 'Total views') + tile('+' + fmtN(n), 'Views in ' + rangeLabel()) + tile((n / range).toFixed(1), 'Average per day') +
+      main.innerHTML = head('views', cmpToggle() + csvBtn()) + '<div class="tiles">' + tile(fmtN(sum(impressions)), 'Profile impressions') + tile('+' + fmtN(n), 'Views in ' + rangeLabel()) + tile((n / range).toFixed(1), 'Average per day') +
         tile(mx ? fd(d.labels[v.indexOf(mx)]) + ' (' + mx + ')' : '\u2013', 'Best day') + tile(delta(n, sum(d.series.views.prev)), 'vs previous period') + '</div>' +
-        '<div class="card"><h3>Profile views per day</h3><div class="chart lg"><canvas id="c1"></canvas></div></div><div class="card" style="margin-top:var(--gap)"><h3>Recent visitors</h3><div id="vl"></div></div>';
-      lastCsv = { name: 'profile-views', labels: d.labels, cols: [{ h: 'Views', data: v }] };
-      var sets = [{ label: 'Views', data: v }]; if (S.compare) sets.push({ label: 'Previous period', data: d.series.views.prev, dash: true, color: cv().t3, type: 'line' });
+        '<div class="card"><h3>Profile reach per day</h3><div class="chart lg"><canvas id="c1"></canvas></div></div><div class="card" style="margin-top:var(--gap)"><h3>Recent visitors</h3><div id="vl"></div></div>';
+      lastCsv = { name: 'profile-views', labels: d.labels, cols: [{ h: 'Views', data: v }, { h: 'Profile impressions', data: impressions }] };
+      var sets = [{ label: 'Views', data: v }, { label: 'Profile impressions', data: impressions, color: cv().t3 }]; if (S.compare) sets.push({ label: 'Previous period', data: d.series.views.prev, dash: true, color: cv().t3, type: 'line' });
       seriesChart($('#c1'), d.labels, sets); pager($('#vl'), viewersPage, personRow, 'No profile views recorded yet.');
     });
   };
