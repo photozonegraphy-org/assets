@@ -61,11 +61,11 @@
   var META = null, metaP = null;
   function meta(force) {
     if (META && !force) return Promise.resolve(META);
-    if (!force) { try { var c = JSON.parse(sessionStorage.getItem('pzn_meta')); if (c && c.v === 1) { META = c; return Promise.resolve(META); } } catch (e) { } }
+    if (!force) { try { var c = JSON.parse(sessionStorage.getItem('pzn_meta')); if (c && c.v === 1 && c.vapid && c.cachedAt > Date.now() - 300000) { META = c; return Promise.resolve(META); } } catch (e) { } }
     if (metaP && !force) return metaP;
     metaP = fetch(API + '?action=meta', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.success) throw new Error('meta');
-      META = d; try { sessionStorage.setItem('pzn_meta', JSON.stringify(d)); } catch (e) { }
+      META = d; try { sessionStorage.setItem('pzn_meta', JSON.stringify(Object.assign({}, d, { cachedAt: Date.now() }))); } catch (e) { }
       return d;
     }).finally(function () { metaP = null; });
     return metaP;
@@ -101,7 +101,8 @@
       const photo = typeof entry === 'string' ? { src: entry } : entry;
       const id = Number(photo.id);
       const img = '<img loading="lazy" decoding="async" src="' + esc(photo.src) + '" alt="' + esc(photo.title || 'Notification image ' + (index + 1)) + '">';
-      if (Number.isSafeInteger(id) && id > 0) return '<a href="/curated_gallery?img=' + id + '" data-imgt-id="' + id + '" data-imgt-pos="' + index + '" data-imgt-surface="' + surface + '">' + img + '</a>';
+      if (Number.isSafeInteger(id) && id > 0 && /^[A-Za-z0-9]{6,12}$/.test(photo.short_code || '')) return '<a href="/gallery/' + photo.short_code + '" data-imgt-id="' + id + '" data-imgt-pos="' + index + '" data-imgt-surface="' + surface + '">' + img + '</a>';
+      if (id > 0) return '<span data-imgt-id="' + id + '" data-imgt-surface="' + surface + '">' + img + '</span>';
       return fallback ? '<a href="' + esc(fallback) + '">' + img + '</a>' : img;
     });
     return '<div class="pzn-th' + (items.length === 1 ? ' one' : '') + '">' + tiles.join('') + '</div>';
@@ -167,7 +168,28 @@
   var push = {
     supported: function () { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
     iosNeedsInstall: function () { return /iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); },
-    reg: function () { return navigator.serviceWorker.register(SW, { scope: '/' }).then(function () { return navigator.serviceWorker.ready; }); },
+    registration: async function () {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      return registrations.find(r => [r.active, r.waiting, r.installing].some(w => w && new URL(w.scriptURL).pathname === SW));
+    },
+    reg: async function () {
+      const existing = await push.registration();
+      const registration = existing || await navigator.serviceWorker.register(SW, { scope: '/pzg-notifications/' });
+      if (registration.active) return registration;
+      const worker = registration.installing || registration.waiting;
+      if (!worker) throw new Error('Browser alerts could not start. Try again.');
+      await new Promise((resolve, reject) => {
+        function check() {
+          if (worker.state === 'activated' || worker.state === 'redundant') {
+            worker.removeEventListener('statechange', check);
+            worker.state === 'activated' ? resolve() : reject(new Error('Browser alerts could not start.'));
+          }
+        }
+        worker.addEventListener('statechange', check);
+        check();
+      });
+      return registration;
+    },
     /** 'unsupported' | 'unavailable' | 'ios' | 'denied' | 'off' | 'on' */
     state: async function () {
       var m = await meta();
@@ -175,31 +197,38 @@
       if (!push.supported()) return push.iosNeedsInstall() ? 'ios' : 'unsupported';
       if (Notification.permission === 'denied') return 'denied';
       try {
-        var r = await navigator.serviceWorker.getRegistration('/');
+        var r = await push.registration();
         var sub = r && await r.pushManager.getSubscription();
         if (sub && Notification.permission === 'granted') {
           var s = await call('push_status', { endpoint: sub.endpoint });
-          if (!s.subscribed) await call('push_subscribe', sub.toJSON());   // device knew us, server forgot: re-link quietly
-          return 'on';
+          return s.subscribed ? 'on' : 'off';
         }
       } catch (e) { }
       return 'off';
     },
     enable: async function () {
+      if (!push.supported()) throw new Error(push.iosNeedsInstall() ? 'Add PhotoZone to your Home Screen to enable push.' : 'Push is unavailable in this browser.');
+      if (META && !META.vapid) throw new Error('Device alerts are unavailable on the server.');
+      var perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
       var m = await meta();
-      var perm = await Notification.requestPermission();
       if (perm !== 'granted') throw new Error('Notifications were not allowed in the browser.');
       var r = await push.reg();
       var sub = await r.pushManager.getSubscription();
+      if (sub && sub.options?.applicationServerKey && !b64ToU8(m.vapid).every((byte, i) => new Uint8Array(sub.options.applicationServerKey)[i] === byte)) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(m.vapid) });
       await call('push_subscribe', sub.toJSON());
     },
     disable: async function () {
-      var r = await navigator.serviceWorker.getRegistration('/');
+      var r = await push.registration();
       var sub = r && await r.pushManager.getSubscription();
       if (sub) { await call('push_unsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
     },
-    test: function () { return call('push_test', {}); }
+    test: async function () {
+      const registration = await push.registration();
+      const sub = registration && await registration.pushManager.getSubscription();
+      if (!sub) throw new Error('Enable alerts on this device first.');
+      return call('push_test', { endpoint: sub.endpoint });
+    }
   };
 
   function pushCard(el) {
@@ -222,7 +251,7 @@
       try {
         if (b.dataset.p === 'on') await push.enable();
         else if (b.dataset.p === 'off') await push.disable();
-        else { await push.test(); b.textContent = 'Sent'; return setTimeout(paint, 1500); }
+        else { await push.test(); b.textContent = 'Test requested'; return setTimeout(paint, 1500); }
       } catch (err) { alert(err.message || 'Something went wrong.'); }
       paint();
     };
@@ -231,7 +260,7 @@
 
   /* ---------------------------------------------------------------- preferences */
   async function mountPrefs(root) {
-    root.innerHTML = '<div class="pzn-page" style="padding:0"><div id="pznPushCard"></div><div class="pzn-card" id="pznPrefList">' + skeleton(4) + '</div><p class="pzn-note">Security and announcement messages always appear in your notification list. Browser alerts are per category and apply to every device you turned alerts on for.</p></div>';
+    root.innerHTML = '<div class="pzn-page" style="padding:0"><div id="pznPushCard"></div><button type="button" class="pzn-btn p" id="pznAcceptAll" disabled>Accept all in-app and push notifications</button><p role="status" id="pznAcceptStatus"></p><div class="pzn-card" id="pznPrefList">' + skeleton(4) + '</div><p class="pzn-note">Security and announcement messages always appear in your notification list. Browser alerts are per category and apply to every device you turned alerts on for.</p></div>';
     await meta();
     pushCard(root.querySelector('#pznPushCard'));
     var d = await call('prefs_get');
@@ -242,10 +271,38 @@
         '<label class="pzn-tg">In app<span class="pzn-sw"><input type="checkbox" data-k="in_app"' + (p.in ? ' checked' : '') + (c.lock ? ' disabled' : '') + '><i></i></span></label>' +
         '<label class="pzn-tg">Push<span class="pzn-sw"><input type="checkbox" data-k="push"' + (p.push ? ' checked' : '') + '><i></i></span></label></div>';
     }).join('') + '</div>';
-    list.onchange = function (e) {
+    const accept = root.querySelector('#pznAcceptAll');
+    const status = root.querySelector('#pznAcceptStatus');
+    accept.disabled = false;
+    accept.onclick = async function () {
+      accept.disabled = true;
+      list.inert = true;
+      root.querySelector('#pznPushCard').inert = true;
+      status.textContent = 'Saving your choices…';
+      // Start permission handling directly from the member's click.
+      const device = push.enable().then(() => '', error => error.message);
+      try {
+        await call('prefs_enable_all', {});
+        list.querySelectorAll('input[data-k]').forEach(input => { input.checked = true; });
+        const issue = await device;
+        status.textContent = issue ? 'All categories are enabled. ' + issue : 'All in-app and push notifications are on for this device.';
+      } catch (error) {
+        const issue = await device;
+        status.textContent = 'Could not save category preferences. ' + (issue || 'This device is registered for push.') + ' Please try again.';
+      } finally {
+        accept.disabled = false;
+        list.inert = false;
+        root.querySelector('#pznPushCard').inert = false;
+        pushCard(root.querySelector('#pznPushCard'));
+      }
+    };
+    list.onchange = async function (e) {
       var i = e.target.closest('input[data-k]'); if (!i) return;
       var row = i.closest('.pzn-pref'), body = { cat: row.dataset.cat }; body[i.dataset.k] = i.checked ? 1 : 0;
-      call('prefs_set', body).catch(function () { i.checked = !i.checked; alert('Could not save. Please try again.'); });
+      list.inert = true; accept.disabled = true;
+      try { await call('prefs_set', body); status.textContent = ''; }
+      catch (error) { i.checked = !i.checked; status.textContent = 'Could not save. Please try again.'; }
+      finally { list.inert = false; accept.disabled = false; }
     };
   }
 
