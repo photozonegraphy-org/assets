@@ -527,7 +527,7 @@ html.pz-lock{overflow:hidden}
 .pz-bell{width:42px;height:42px;padding:0;justify-content:center;color:#323733;position:relative}
 .pz-bell svg{opacity:1!important;transform:none!important}
 .pz-badge{position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#d6382f;color:#fff;border:2px solid #fff;font:700 10px/16px var(--pz-font);text-align:center;box-sizing:content-box}
-.pz-notif .pz-pn{width:380px;min-width:0;padding:0;overflow:hidden}
+.pz-notif:not(.is-open) .pz-pn{display:none}.pz-notif .pz-pn{width:380px;min-width:0;padding:0;overflow:hidden}
 .pz-nh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;font:700 16px var(--pz-disp)}
 .pz-nh button{border:0;background:none;color:var(--pz-accent);font:700 12.5px/1.2 var(--pz-font);cursor:pointer;padding:5px 7px;border-radius:7px}.pz-nh button:hover{background:var(--pz-soft)}
 .pz-nl{max-height:min(60vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:0 8px 8px}
@@ -845,11 +845,11 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 
     /* ---------- notifications ---------- */
     const NT = { count: 0, list: [], t: 0, busy: false, loaded: false, ui: null };
-    const ntUi = () => NT.ui || (NT.ui = loadScript('https://cdn.photozonegraphy.com/js/notif-ui.js', () => window.PZGNotifUI).then(() => PZGNotifUI.ready).then(() => window.PZGNotifUI));
+    const ntUi = () => NT.ui || (NT.ui = loadScript('https://cdn.photozonegraphy.com/js/notif-ui.js', () => window.PZGNotifUI).then(() => PZGNotifUI.ready).then(() => window.PZGNotifUI).catch(error => { NT.ui = null; throw error; }));
     const ntBadge = () => NT.count > 0 ? '<span class="pz-badge">' + (NT.count > 99 ? '99+' : NT.count) + '</span>' : '';
     const ntHtml = () => NT.loaded && window.PZGNotifUI ? PZGNotifUI.listHtml(NT.list) : '<div class="pz-rn">Loading\u2026</div>';
-    const ntPaint = () => {
-      const l = authEl.querySelector('.pz-nl'); if (l) l.innerHTML = ntHtml();
+    const ntPaint = (refresh = false) => {
+      const l = authEl.querySelector('.pz-nl'); if (refresh && l) { l.innerHTML = ntHtml(); window.PZGNotifUI?.watchList(l, !!l.closest('.is-open')); }
       const b = authEl.querySelector('.pz-bell');
       if (b) { const o = b.querySelector('.pz-badge'); if (o) o.remove(); b.insertAdjacentHTML('beforeend', ntBadge()); }
     };
@@ -862,9 +862,11 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       if (!isIn() || NT.busy || (!force && Date.now() - NT.t < 10000)) return;
       NT.busy = true;
       Promise.all([ntUi(), fetch(API_NOTIF + '?action=list&lite=1', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.json() : null)])
-        .then(([, d]) => { if (d && d.success) { NT.list = d.items; NT.count = +d.count || 0; NT.loaded = true; NT.t = Date.now(); ntPaint(); } })
+        .then(([, d]) => { if (d && d.success) { NT.list = d.items; NT.count = +d.count || 0; NT.loaded = true; NT.t = Date.now(); ntPaint(true); } })
         .catch(() => { }).then(() => { NT.busy = false; });
     };
+    document.addEventListener('pzn:seen', e => { const ids = new Set(e.detail.flatMap(id => id.split(','))); NT.list.forEach(n => { if (n.id && n.id.split(',').every(id => ids.has(id))) n.read = true; }); NT.t = 0; });
+    document.addEventListener('pzn:deleted', () => { NT.loaded = false; NT.list = []; NT.t = 0; ntPaint(true); });
     setInterval(() => { if (!document.hidden) ntCount(); }, 90000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ntCount(); });
     document.addEventListener('pzn:count', (e) => { NT.count = +e.detail || 0; ntPaint(); });
@@ -921,6 +923,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const authEl = header.querySelector('#pzAuth'), menuBtn = header.querySelector('#pzMenuBtn');
 
     const renderAuth = () => {
+      window.PZGNotifUI?.watchList(authEl.querySelector('.pz-nl'), false);
       if (!U.ready) { authEl.innerHTML = ''; return; }
       if (!isIn()) {
         authEl.innerHTML = pricingHtml() + '<a class="pz-btn pz-btn-l" href="/auth/login">Log in</a><a class="pz-btn pz-btn-p pz-hide-sm" href="/auth/signup">Sign up</a>';
@@ -930,7 +933,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       authEl.innerHTML =
         '<a class="pz-ic pz-d-only pz-xl' + (isCur('/cloud') ? ' is-on' : '') + '" href="/cloud" title="PhotoZone Cloud" aria-label="PhotoZone Cloud">' + ic('cloud', 21) + '</a>' +
         '<div class="pz-dd pz-notif"><button type="button" class="pz-dd-btn pz-bell" aria-expanded="false" aria-haspopup="true" aria-label="Notifications">' + ic('bell', 21) + ntBadge() + '</button>' +
-        '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span><button type="button" data-pz-nread>Mark all read</button></div><div class="pz-nl">' + ntHtml() + '</div><a class="pz-nf" href="/notifications">View all notifications</a></div></div>' +
+        '<div class="pz-pn pz-r"><div class="pz-nh"><span>Notifications</span></div><div class="pz-nl">' + ntHtml() + '</div><a class="pz-nf" href="/notifications">View all notifications</a></div></div>' +
         actBtn('pz-btn pz-btn-p pz-d-only', 17, false) +
         '<div class="pz-dd pz-d-only"><button type="button" class="pz-dd-btn pz-avbtn" aria-expanded="false" aria-haspopup="true" aria-label="Account menu">' + avatar('', 36) + '</button>' +
         '<div class="pz-pn pz-r"><div class="pz-ah">' + avatar('', 46) + '<span><small>' + esc(hi('navbar')) + ',</small><b>' + esc(name) + '</b><small>@' + esc(u.username || '') + '</small></span>' + tierPill('i', 'pz-pill') + '</div>' +
@@ -1024,8 +1027,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 
     /* ---------- dropdowns ---------- */
     const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
-    const openDd = (dd) => { header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); if (dd.classList.contains('pz-notif')) ntLoad(); };
-    const closeDd = (dd) => { delete dd.dataset.pin; dd.classList.remove('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); };
+    const openDd = (dd) => { header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); if (dd.classList.contains('pz-notif') && !dd._watching) { dd._watching = true; window.PZGNotifUI?.watchList(dd.querySelector('.pz-nl'), true); ntLoad(); } };
+    const closeDd = (dd) => { if (dd._watching) { dd._watching = false; window.PZGNotifUI?.watchList(dd.querySelector('.pz-nl'), false); } delete dd.dataset.pin; dd.classList.remove('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); };
     const closeAllDd = () => header.querySelectorAll('.pz-dd.is-open').forEach(closeDd);
     header.addEventListener('mouseover', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'), pn = header.querySelector('.pz-dd[data-pin="1"]'); if (dd && (!pn || pn === dd)) { clearTimeout(dd._t); openDd(dd); } });
     header.addEventListener('mouseout', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'); if (dd && dd.dataset.pin !== '1' && !dd.contains(e.relatedTarget)) dd._t = setTimeout(() => closeDd(dd), 160); });
@@ -1050,9 +1053,8 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const b = e.target.closest('.pz-dd-btn');
       if (b) { const dd = b.parentNode; if (dd.dataset.pin === '1') closeDd(dd); else { closeAllDd(); openDd(dd); dd.dataset.pin = '1'; } return; }   // a click keeps the menu open until you click elsewhere
       const ni = e.target.closest('.pzn-item');
-      if (ni && ni.dataset.ids && ni.classList.contains('is-new') && window.PZGNotifUI) { PZGNotifUI.markRead(ni.dataset.ids); NT.count = Math.max(0, NT.count - ni.dataset.ids.split(',').length); }
+      if (ni && ni.dataset.ids && ni.classList.contains('is-new') && window.PZGNotifUI) { PZGNotifUI.markRead(ni.dataset.ids); }
       if (ni && ni.hasAttribute('data-nolink')) e.preventDefault();
-      if (e.target.closest('[data-pz-nread]')) { e.preventDefault(); if (window.PZGNotifUI) PZGNotifUI.call('read_all', {}).then(() => { NT.list.forEach(n => { n.read = true; }); NT.count = 0; ntPaint(); }).catch(() => { }); return; }
       if (e.target.closest('.pz-pn a')) closeAllDd();
       if (e.target.closest('[data-pz-act]')) { e.preventDefault(); runAction(); return; }
       const lo = e.target.closest('[data-pz-logout]'); if (lo) { e.preventDefault(); logout(lo); }
