@@ -84,22 +84,53 @@
     });
     function setFollowers(n) { followers = Math.max(0, n); var el = $('#stat-followers'); if (el) el.textContent = fmt(followers); }
 
-    /* ------------------------------------------------------------ followers / following list */
+    /* ------------------------------------------------------------ followers / following list (signed-in members only, loaded a page at a time) */
+    var tierIcon = function (t, v) {
+        return (v ? '<span class="pv-ti pv-ti-ver" title="Verified"><svg viewBox="0 0 24 24"><path fill="#1d9bf0" d="M12 1.6l2.6 1.7 3.1-.2 1.3 2.8 2.7 1.6-.5 3.1 1.4 2.8-2 2.3.1 3.1-3 .9-1.8 2.6-2.9-1L9 22.6l-1.8-2.6-3-.9.1-3.1-2-2.3 1.4-2.8-.5-3.1 2.7-1.6 1.3-2.8 3.1.2z"/><path fill="#fff" d="M10.6 15.8l-3.1-3.1 1.3-1.3 1.8 1.8 4.7-4.7 1.3 1.3z"/></svg></span>' : '') +
+            (t === 'max' ? '<span class="pv-ti pv-ti-max" title="Max member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#e9b616" stroke="#a87908"/><path fill="#3a2a04" d="M5.6 16.4 4.8 8.6l4 3.2L12 6.6l3.2 5.2 4-3.2-.8 7.8z"/><rect x="6" y="17.4" width="12" height="1.7" rx=".5" fill="#3a2a04"/></svg></span>' :
+                t === 'pro' ? '<span class="pv-ti pv-ti-pro" title="Pro member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5b4fe0"/><path fill="#fff" d="M13.6 3.6 6.4 13.3h4.7l-1 7.1 7.5-10h-4.8z"/></svg></span>' : '');
+    };
+    var listState = null, listSeed = Math.floor(Math.random() * 2147483000);
+    function listRow(u) {
+        var me = CFG.currentUid && +u.id === +CFG.currentUid;
+        var btn = (!me && CFG.currentUid) ? '<button type="button" class="pv-btn' + (u.is_following ? '' : ' pv-btn-primary') + '" data-fl="' + (+u.id) + '" data-on="' + (u.is_following ? 1 : 0) + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>' : '';
+        return '<div class="pv-li"><a class="pv-li-who" href="/@' + encodeURIComponent(u.username) + '">' +
+            (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-li-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
+            '<div style="min-width:0"><b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-li-s">@' + esc(u.username) + (u.note ? ' · ' + esc(u.note) : '') + '</span></div></a>' + btn + '</div>';
+    }
+    function listLoad() {
+        var st = listState; if (!st || st.busy || !st.more) return; st.busy = true;
+        var body = $('#pvListBody'), spin = document.createElement('div'); spin.className = 'pv-loading'; spin.innerHTML = '<span class="pv-spin"></span>'; body.appendChild(spin);
+        getJson('profile_follow_list?action=list&user_id=' + encodeURIComponent(CFG.profileUid) + '&type=' + st.type + '&offset=' + st.offset + '&seed=' + listSeed).then(function (d) {
+            spin.remove();
+            if (d.login) { location.href = loginUrl(); return; }
+            if (!d.success) throw new Error(d.error || 'failed');
+            if (st.offset === 0) {
+                body.innerHTML = '';
+                if (d.private) body.insertAdjacentHTML('beforeend', '<p class="pv-list-note">' + (d.owner ? '' : 'This list is private. You can see the people you are connected with.') + '</p>');
+            }
+            if (st.offset === 0 && !d.users.length) { body.insertAdjacentHTML('beforeend', '<p class="pv-hint" style="text-align:center;padding:26px">' + (d.private ? 'Nobody you are connected with is on this list.' : 'Nobody here yet.') + '</p>'); }
+            var html = '';
+            d.users.forEach(function (u) {
+                var grp = u.group || 'all';
+                if (grp !== st.lastGroup) { if (grp === 'mutual') html += '<div class="pv-cap">Mutual</div>'; else if (st.lastGroup === 'mutual') html += '<div class="pv-cap">Everyone</div>'; st.lastGroup = grp; }
+                html += listRow(u);
+            });
+            body.insertAdjacentHTML('beforeend', html);
+            st.offset = d.next; st.more = !!d.has_more;
+        }).catch(function () { spin.remove(); st.more = false; if (st.offset === 0) body.innerHTML = '<p class="pv-hint" style="text-align:center;padding:26px">Could not load the list.</p>'; })
+            .then(function () { st.busy = false; if (st.more && nearEnd()) listLoad(); });
+    }
+    function nearEnd() { var sc = $('#pvListScroll'), se = $('#pvListSent'); if (!sc || !se) return false; return se.getBoundingClientRect().top < sc.getBoundingClientRect().bottom + 240; }
+    (function () { var sc = $('#pvListScroll'); if (sc) sc.addEventListener('scroll', function () { if (nearEnd()) listLoad(); }, { passive: true }); })();
     $$('[data-list]').forEach(function (b) {
         b.addEventListener('click', function () {
+            if (!CFG.currentUid) { location.href = loginUrl(); return; }
             var type = b.getAttribute('data-list');
             $('#pvListT').textContent = type === 'followers' ? 'Followers' : 'Following';
-            var body = $('#pvListBody'); body.innerHTML = '<div class="pv-loading"><span class="pv-spin"></span></div>'; openModal('pvList');
-            getJson('get_follow_list?user_id=' + encodeURIComponent(CFG.profileUid) + '&type=' + type).then(function (d) {
-                if (!d.success || !d.users || !d.users.length) { body.innerHTML = '<p class="pv-hint" style="text-align:center;padding:22px">Nobody here yet.</p>'; return; }
-                body.innerHTML = d.users.map(function (u) {
-                    var me = CFG.currentUid && +u.id === +CFG.currentUid;
-                    var btn = (!me && CFG.currentUid) ? '<button type="button" class="pv-btn' + (u.is_following ? '' : ' pv-btn-primary') + '" data-fl="' + (+u.id) + '" data-on="' + (u.is_following ? 1 : 0) + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>' : '';
-                    return '<div class="pv-li"><a class="pv-li-who" href="/@' + encodeURIComponent(u.username) + '">' +
-                        (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy">' : '<span class="pv-li-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
-                        '<div style="min-width:0"><b>' + esc(u.full_name || u.username) + '</b><span>@' + esc(u.username) + '</span></div></a>' + btn + '</div>';
-                }).join('');
-            }).catch(function () { body.innerHTML = '<p class="pv-hint" style="text-align:center;padding:22px">Could not load the list.</p>'; });
+            $('#pvListBody').innerHTML = ''; listSeed = Math.floor(Math.random() * 2147483000);
+            listState = { type: type, offset: 0, more: true, busy: false, lastGroup: '' };
+            openModal('pvList'); listLoad();
         });
     });
     document.addEventListener('click', function (e) {
@@ -110,6 +141,42 @@
             b.setAttribute('data-on', on ? '0' : '1'); b.textContent = on ? 'Follow' : 'Following'; b.classList.toggle('pv-btn-primary', on);
         }).catch(function () { b.disabled = false; toast('Network error', true); });
     });
+
+    /* ------------------------------------------------------------ "Followed by ..." line (signed-in visitors) */
+    var mutEl = $('#pvMutual');
+    if (mutEl) getJson('profile_follow_list?action=mutual&user_id=' + encodeURIComponent(CFG.profileUid)).then(function (d) {
+        if (!d.success || !d.total) return;
+        var names = d.people.map(function (p) { return '<b>' + esc(p.full_name || p.username) + '</b>'; });
+        var more = d.total - d.people.length, txt = 'Followed by ' + (names.length > 1 ? names.slice(0, -1).join(', ') + (more > 0 ? ', ' + names[names.length - 1] : ' and ' + names[names.length - 1]) : names[0]) + (more > 0 ? ' and ' + more + ' other' + (more === 1 ? '' : 's') + ' you know' : '');
+        var av = d.people.map(function (p) { return p.profile_image ? '<img src="' + esc(p.profile_image) + '" alt="">' : '<span>' + esc((p.full_name || '?').charAt(0).toUpperCase()) + '</span>'; }).join('');
+        mutEl.innerHTML = '<span class="pv-mutual-av">' + av + '</span><span>' + txt + '</span>'; mutEl.hidden = false; stickySide();
+    }).catch(function () { });
+
+    /* ------------------------------------------------------------ suggested for you */
+    var sug = $('#pvSug');
+    if (sug) {
+        var row = $('#pvSugRow'), hideKey = 'pv_sug_hide';
+        var hidden = false; try { hidden = sessionStorage.getItem(hideKey) === '1'; } catch (e) { }
+        if (!hidden) {
+            sug.hidden = false; row.innerHTML = '<div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div><div class="pv-sg-skel"></div>';
+            var go = function () {
+                getJson('profile_suggestions?profile_id=' + encodeURIComponent(CFG.profileUid)).then(function (d) {
+                    if (!d.success || !d.users || !d.users.length) { sug.hidden = true; return; }
+                    row.innerHTML = d.users.map(function (u) {
+                        var me = CFG.currentUid && +u.id === +CFG.currentUid;
+                        var btn = me ? '' : (CFG.currentUid ? '<button type="button" class="pv-btn pv-btn-primary" data-fl="' + (+u.id) + '" data-on="0">Follow</button>' : '<a class="pv-btn pv-btn-primary" href="' + esc(loginUrl()) + '">Follow</a>');
+                        return '<div class="pv-sg"><a class="pv-sg-who" href="/@' + encodeURIComponent(u.username) + '">' +
+                            (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-sg-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
+                            '<b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-sg-u">@' + esc(u.username) + '</span><span class="pv-sg-l">' + esc(u.place || '') + '</span><span class="pv-sg-why">' + esc(u.why || '') + '</span></a>' + btn + '</div>';
+                    }).join('');
+                }).catch(function () { sug.hidden = true; });
+            };
+            if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
+        }
+        var scrollBy = function (dir) { row.scrollBy({ left: dir * Math.max(200, row.clientWidth * .8), behavior: 'smooth' }); };
+        $('#pvSugPrev').addEventListener('click', function () { scrollBy(-1); }); $('#pvSugNext').addEventListener('click', function () { scrollBy(1); });
+        $('#pvSugHide').addEventListener('click', function () { sug.hidden = true; try { sessionStorage.setItem(hideKey, '1'); } catch (e) { } stickySide(); });
+    }
 
     /* ------------------------------------------------------------ share */
     var qrReady = false, permaUrl = CFG.uidUrl || CFG.canonical;
@@ -126,7 +193,7 @@
     function prepShare() {
         var url = permaUrl, title = CFG.name + ' on PhotoZone Graphy';
         var enc = encodeURIComponent, set = function (k, h) { var a = $('[data-app="' + k + '"]'); if (a) a.href = h; };
-        set('wa', 'https://wa.me/?text=' + enc(title + ' ' + url)); set('fb', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(url));
+        set('wa', 'https://wa.me/?text=' + enc(title + ' ' + url)); set('fb', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(url)); set('li', 'https://www.linkedin.com/sharing/share-offsite/?url=' + enc(url));
         set('x', 'https://twitter.com/intent/tweet?url=' + enc(url) + '&text=' + enc(title)); set('tg', 'https://t.me/share/url?url=' + enc(url) + '&text=' + enc(title));
         set('mail', 'mailto:?subject=' + enc(title) + '&body=' + enc(url));
         var nsb = $('#pvNativeShare'); if (nsb && navigator.share) nsb.hidden = false;
@@ -137,9 +204,9 @@
     }
     function drawQr() {
         if (!window.qrcode) return;
-        var qr = window.qrcode(0, 'M'); qr.addData(permaUrl); qr.make();       // the QR code always carries the member-ID link, never the @username
+        var qr = window.qrcode(0, 'Q'); qr.addData(permaUrl); qr.make();       // the QR code always carries the member-ID link, never the @username
         var cv = $('#pvQr'), ctx = cv.getContext('2d'), n = qr.getModuleCount(), cell = Math.floor(cv.width / (n + 2)), off = Math.floor((cv.width - cell * n) / 2);
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#0f1216';
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.fillStyle = '#121417';
         for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(off + c * cell, off + r * cell, cell, cell);
     }
     document.addEventListener('click', function (e) {
@@ -152,7 +219,24 @@
         }
     });
     var ns = $('#pvNativeShare'); if (ns) ns.addEventListener('click', function () { navigator.share({ title: CFG.name + ' on PhotoZone Graphy', url: permaUrl }).catch(function () { }); });
-    var qs = $('#pvQrSave'); if (qs) qs.addEventListener('click', function () { var a = document.createElement('a'); a.download = 'photozone-' + (CFG.uidDigits || CFG.username) + '-qr.png'; a.href = $('#pvQr').toDataURL('image/png'); a.click(); });
+    /* Save the card: logo on top, QR, name, username and ID, drawn on one picture. If the logo cannot be read (no CORS), the card is saved without it. */
+    var qs = $('#pvQrSave'); if (qs) qs.addEventListener('click', function () {
+        var W = 760, H = 920, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d');
+        var F = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+        function finish(logo) {
+            c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e6e8ec'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
+            var y = 70;
+            if (logo) { var lh = 56, lw = Math.min(520, logo.width / logo.height * lh); c.drawImage(logo, (W - lw) / 2, y - 10, lw, lh); }
+            var q = $('#pvQr'), qs2 = 540; c.drawImage(q, (W - qs2) / 2, 150, qs2, qs2);
+            c.textAlign = 'center'; c.fillStyle = '#121417'; c.font = '700 40px ' + F; c.fillText(CFG.name, W / 2, 786, W - 80);
+            c.fillStyle = '#79808b'; c.font = '400 28px ' + F; c.fillText('@' + CFG.username, W / 2, 832);
+            c.font = '600 26px ui-monospace, Menlo, Consolas, monospace'; if (CFG.uidDigits) c.fillText(CFG.uidDigits.replace(/(\d{4})(?=\d)/g, '$1 '), W / 2, 880);
+            try { var a = document.createElement('a'); a.download = 'photozone-' + (CFG.uidDigits || CFG.username) + '.png'; a.href = cv.toDataURL('image/png'); a.click(); } catch (e) { toast('Could not save the card', true); }
+        }
+        var img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = function () { finish(img); }; img.onerror = function () { finish(null); };
+        img.src = (($('.pv-card-logo') || {}).src) || '';
+    });
 
     /* ------------------------------------------------------------ report (once per profile) */
     var rf = $('#pvReportForm');
@@ -188,6 +272,18 @@
         });
     }
 
+    /* ------------------------------------------------------------ the name stays on one line when it can: the type shrinks a little before it wraps */
+    function fitName() {
+        var h = $('#pvName'); if (!h) return;
+        h.classList.remove('is-wrap'); h.style.fontSize = '';
+        var size = parseFloat(getComputedStyle(h).fontSize) || 24, min = 16, box = h.parentNode;
+        var over = function () { return h.scrollWidth > box.clientWidth + 1; };
+        while (over() && size > min) { size -= 0.5; h.style.fontSize = size + 'px'; }
+        if (over()) { h.classList.add('is-wrap'); h.style.fontSize = ''; }
+    }
+    window.addEventListener('load', fitName); fitName();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitName);
+
     /* ------------------------------------------------------------ tabs */
     var loaded = {};
     function showTab(name, push) {
@@ -204,7 +300,7 @@
 
     /* ------------------------------------------------------------ photo grids (columns placed by shortest height, never reshuffled) */
     var grids = {}, viewList = [];
-    function colCount(el) { var w = el.clientWidth || 800; return Math.max(2, Math.min(5, Math.floor((w + 10) / 212))); }
+    function colCount(el) { var w = el.clientWidth || 800, n = +CFG.cols || 3; if (w < 560) n = Math.min(n, 2); return Math.max(2, Math.min(4, n)); }
     function Grid(root, key) {
         this.root = root; this.key = key; this.items = []; this.n = 0; this.cols = []; this.h = [];
     }
@@ -219,7 +315,7 @@
     Grid.prototype.add = function (arr) { if (!this.cols.length) this.build(); for (var i = 0; i < arr.length; i++) { this.items.push(arr[i]); this.place(arr[i]); } };
     Grid.prototype.layout = function () { if (!this.root.clientWidth) return; if (colCount(this.root) !== this.n) { this.build(); for (var i = 0; i < this.items.length; i++) this.place(this.items[i]); } };
     Grid.prototype.clear = function () { this.items = []; this.build(); };
-    function relayout() { for (var k in grids) grids[k].layout(); stickySide(); }
+    function relayout() { for (var k in grids) grids[k].layout(); fitName(); stickySide(); }
     /* The page watches its own width, so opening the site sidebar or the AI panel re-flows it (a window resize would not fire). */
     var rt = null, pvEl = $('#pv');
     function queueRelayout() { clearTimeout(rt); rt = setTimeout(relayout, 90); }
@@ -411,32 +507,56 @@
     });
 
     /* ------------------------------------------------------------ certificates, stats */
-    var certOff = 0;
+    var certOff = 0, certBusy = false;
     function loadCerts() {
+        if (certBusy) return; certBusy = true;
         var grid = $('#pvCerts'), more = $('#pvCertMoreWrap');
         getJson('profile_certificates_ajax?username=' + encodeURIComponent(CFG.username) + '&offset=' + certOff).then(function (d) {
             if (!d.success) throw new Error();
             (d.certificates || []).forEach(function (c) {
-                var a = document.createElement('div'); a.className = 'pv-cert';
-                a.innerHTML = '<b>' + esc(c.certificate_type) + '</b><span>' + esc(c.event_name) + (c.event_date ? ' · ' + esc(c.event_date) : '') + '</span>' + (c.verify_url ? '<a href="' + esc(c.verify_url) + '" target="_blank" rel="noopener">Verify certificate</a>' : '');
+                var a = document.createElement('button'); a.type = 'button'; a.className = 'pv-cert';
+                a.innerHTML = '<span class="pv-cert-img">' + (c.image_url ? '<img src="' + esc(c.image_url) + '" alt="' + esc(c.certificate_type) + '" loading="lazy" decoding="async">' : '') + '</span>' +
+                    '<span class="pv-cert-body"><span class="pv-cert-type">' + esc(c.certificate_type) + '</span><span class="pv-cert-ev">' + esc(c.event_name) + '</span>' + (c.event_date ? '<span class="pv-cert-dt">' + esc(c.event_date) + '</span>' : '') + '</span>';
+                a.addEventListener('click', function () {
+                    $('#pvCertBody').innerHTML = '<div class="pv-cert-view">' + (c.image_url ? '<img src="' + esc(c.image_url) + '" alt="' + esc(c.certificate_type) + '">' : '') + '<h3>' + esc(c.certificate_type) + '</h3><p>' + esc(c.event_name) + (c.event_date ? ' · ' + esc(c.event_date) : '') + '</p>' +
+                        (c.verify_url ? '<a class="pv-btn pv-btn-primary" href="' + esc(c.verify_url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Verify certificate</a>' : '') + '</div>';
+                    openModal('pvCert');
+                });
                 grid.appendChild(a);
             });
             certOff += (d.certificates || []).length; more.hidden = !d.has_more;
-        }).catch(function () { grid.innerHTML = '<p class="pv-hint">Could not load certificates.</p>'; });
+        }).catch(function () { grid.innerHTML = '<p class="pv-hint">Could not load certificates.</p>'; }).then(function () { certBusy = false; });
     }
     var cm = $('#pvCertMore'); if (cm) cm.addEventListener('click', loadCerts);
+
     function loadStats() {
+        var box = $('#pvStatsBody'); if (!box) return;
         getJson('profile_api?action=stats&user_id=' + encodeURIComponent(CFG.profileUid)).then(function (d) {
-            if (!d.success) return; var s = d.stats;
-            $$('[data-s]').forEach(function (el) { var k = el.getAttribute('data-s'), v = s[k]; el.textContent = v == null ? '–' : k === 'approval_rate' ? v + '%' : fmt(v); });
-        });
+            if (!d.success) { box.innerHTML = '<p class="pv-hint">Stats are not available.</p>'; return; }
+            var s = d.stats, num = function (v) { return v == null ? '–' : fmt(v); };
+            var tile = function (k, v) { return '<div><dd>' + v + '</dd><dt>' + k + '</dt></div>'; };
+            var h = '<div class="pv-st-sec"><h3 class="pv-st-h">Overview</h3><dl class="pv-statgrid">' +
+                tile('Public photos', num(s.photos)) + tile('Photo views', num(s.views)) + tile('Likes received', num(s.likes)) + tile('Downloads', num(s.downloads)) +
+                tile('Curated photos', num(s.curated)) + tile('Certificates', num(s.certificates)) + tile('Followers', num(s.followers)) + tile('Following', num(s.following)) + '</dl></div>';
+            h += '<div class="pv-st-sec"><h3 class="pv-st-h">Performance</h3><dl class="pv-statgrid">' +
+                tile('Avg. likes per photo', s.avg_likes == null ? '–' : s.avg_likes) + tile('Avg. views per photo', num(s.avg_views)) +
+                tile('Approval rate', s.approval_rate == null ? '–' : s.approval_rate + '%') + tile('Photos this month', num(s.this_month)) +
+                tile(s.best_month ? 'Best month · ' + s.best_month.n + ' photos' : 'Best month', s.best_month ? esc(s.best_month.label) : '–') + tile('Member since', esc(s.member_since || '–')) + '</dl></div>';
+            var months = s.months || [], max = Math.max.apply(null, months.map(function (m) { return m.n; }).concat([1]));
+            var cats = s.categories || [], cmax = Math.max.apply(null, cats.map(function (c) { return c.n; }).concat([1]));
+            h += '<div class="pv-st-sec pv-st-two"><div class="pv-st-box"><h3 class="pv-st-h">Photos added, last 12 months</h3><div class="pv-months">' +
+                months.map(function (m) { return '<div title="' + esc(m.label) + ': ' + m.n + '">' + (m.n ? '<em>' + m.n + '</em>' : '') + '<i style="height:' + Math.max(2, Math.round(m.n / max * 88)) + 'px"></i><span>' + esc(m.short) + '</span></div>'; }).join('') + '</div></div>' +
+                '<div class="pv-st-box"><h3 class="pv-st-h">Top categories</h3>' + (cats.length ? '<ul class="pv-cats">' + cats.map(function (c) { return '<li><span>' + esc(c.name) + '</span><span>' + c.n + '</span><i style="--w:' + Math.round(c.n / cmax * 100) + '%"></i></li>'; }).join('') + '</ul>' : '<p class="pv-hint">No categories yet.</p>') + '</div></div>';
+            if (s.best) h += '<div class="pv-st-sec"><h3 class="pv-st-h">Most liked photo</h3><div class="pv-st-box"><a class="pv-best" href="' + esc(s.best.url) + '"><img src="' + esc(s.best.thumb) + '" alt="" loading="lazy"><span><b>' + esc(s.best.title || 'Untitled') + '</b><span>' + fmt(s.best.likes) + ' likes</span></span></a></div></div>';
+            box.innerHTML = h;
+        }).catch(function () { box.innerHTML = '<p class="pv-hint">Could not load stats.</p>'; });
     }
 
     /* ------------------------------------------------------------ pick photos (featured, add to album) */
     var picker = { off: 0, selected: [], mode: '', more: false };
     function pickerOpen(mode, title, sub) {
         picker = { off: 0, selected: mode === 'pin' ? (CFG.pinnedIds || []).slice() : [], mode: mode, more: false };
-        $('#pvPinsT').textContent = title; $('#pvPins .pv-sheet-sub').textContent = sub; $('#pvPinGrid').innerHTML = ''; $('#pvPinSave').hidden = mode !== 'pin'; openModal('pvPins'); pickerLoad();
+        $('#pvPinsT').textContent = title; var sl = $('#pvPins .pv-subline'); if (sl) sl.textContent = sub; $('#pvPinGrid').innerHTML = ''; $('#pvPinSave').hidden = mode !== 'pin'; openModal('pvPins'); pickerLoad();
     }
     function pickerLoad() {
         getJson('get_eligible_images?offset=' + picker.off).then(function (d) {
