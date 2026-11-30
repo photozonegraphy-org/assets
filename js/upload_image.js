@@ -1071,7 +1071,7 @@ function showDuplicateWarningGate(result) {
     const box = document.getElementById('duplicateWarning');
     if (!box) { resolve(); return; }
     const label = result.is_exact_duplicate ? "This looks identical to a photo you've already uploaded." : "This looks very similar to a photo you've already uploaded.";
-    box.innerHTML = `<div class="dup-warning-text">⚠ ${label} Uploading is paused — continue only if this is intentional.</div><button type="button" class="dup-dismiss" id="dupContinueBtn">Continue anyway</button>`;
+    box.innerHTML = `<div style="display:flex;gap:8px"><img width="100" src="${escapeHtml(document.getElementById('preview').src)}" alt="Your selection"><img width="100" src="${escapeHtml(result.match_preview || '')}" alt="Earlier approved upload"></div><div class="dup-warning-text">⚠ ${label} Uploading is paused — continue only if this is intentional.</div><button type="button" class="dup-dismiss" id="dupContinueBtn">Continue anyway</button>`;
     box.style.display = 'flex';
     document.getElementById('dupContinueBtn').addEventListener('click', () => { box.style.display = 'none'; resolve(); }, { once: true });
   });
@@ -1540,7 +1540,7 @@ async function upload() {
         lens_model: lensModel,
         metadata_source: metadataSource,
         strip_exif: shouldStripExif,
-        exact_hash: r2ExactHash,
+        duplicate_receipt: duplicateCheckResult?.receipt || null, exact_hash: r2ExactHash,
         phash: r2Phash,
         image_width: r2ImageWidth,
         image_height: r2ImageHeight,

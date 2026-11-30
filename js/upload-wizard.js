@@ -1049,7 +1049,7 @@ body.pzu-lock{overflow:hidden;}
     function viewSubmitting() {
       var s = W.sub;
       if (s.dup) {
-        return h2('This looks familiar') + '<div class="pzu-note pzu-warn">' + (s.dup.is_exact_duplicate ? 'This looks identical to a photo you\u2019ve already uploaded.' : 'This looks very similar to a photo you\u2019ve already uploaded.') + ' Uploading is paused. Continue only if this is intentional.</div>' +
+        return h2('This looks familiar') + '<div style="display:flex;gap:8px"><img width="100" src="' + esc(W.previewUrl) + '" alt="Your selection"><img width="100" src="' + esc(s.dup.match_preview || '') + '" alt="Earlier approved upload"></div>' + '<div class="pzu-note pzu-warn">' + (s.dup.is_exact_duplicate ? 'This looks identical to a photo you\u2019ve already uploaded.' : 'This looks very similar to a photo you\u2019ve already uploaded.') + ' Uploading is paused. Continue only if this is intentional.</div>' +
           '<div class="pzu-row"><button type="button" class="pzu-btn pzu-primary" data-act="dup-continue">Continue anyway</button><button type="button" class="pzu-btn pzu-ghost" data-act="dup-cancel">Cancel upload</button></div>';
       }
       return h2('Submitting your photo') + '<p class="pzu-lede">Hang tight, this only takes a moment. Please keep this window open.</p><ul class="pzu-phases">' +
@@ -1111,14 +1111,14 @@ body.pzu-lock{overflow:hidden;}
       if (W.sub.busy || !canStep(0)) return;
       W.sub = { busy: true, idx: 0, dup: null, dupResolve: null, dupReject: null };
       W.mode = 'submitting'; render();
-      var title = W.title.trim(), firstCat = W.cats[0] || '', exactHash = null, phash = null, dims = {}, blob, thumb, savedRes, ups;
+      var title = W.title.trim(), firstCat = W.cats[0] || '', receipt = null, exactHash = null, phash = null, dims = {}, blob, thumb, savedRes, ups;
       return (async function () {
         var pre = await getJson('/check_can_upload').catch(function () { return null; });
         if (pre && pre.success && pre.can_upload === false) throw new Error('QUOTA_BLOCKED');
         var source = W.file;
         setPhase(1);
         var dup = await checkDuplicate(source);
-        if (dup) { exactHash = dup.exact_hash || null; phash = dup.phash || null; if (dup.is_exact_duplicate || dup.is_similar) { await waitDup(dup); W.sub.dup = null; } }
+        if (dup) { exactHash = dup.exact_hash || null; phash = dup.phash || null; if (dup.is_exact_duplicate || dup.is_similar) { await waitDup(dup); receipt = dup.receipt; W.sub.dup = null; } }
         setPhase(2);
         thumb = await makeThumb(source);
         await safetyCheck(thumb.blob);
@@ -1141,7 +1141,7 @@ body.pzu-lock{overflow:hidden;}
             alt_text: altText, alt_text_source: W.altSource, alt_text_ai_original: W.altAiOriginal,
             caption_source: capAi ? 'ai_generated' : 'manual', caption_ai_options: (capAi && W.captionOptions.length) ? JSON.stringify(W.captionOptions) : null,
             location_id: W.loc ? W.loc.id : null, title: title, categories: W.cats, tags: W.tags, camera_model: cam, lens_model: lens,
-            metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, exact_hash: exactHash, phash: phash,
+            metadata_source: (!altInput.length && camAuto) ? 'auto' : 'manual', strip_exif: !!W.strip, duplicate_receipt: receipt, exact_hash: exactHash, phash: phash,
             image_width: dims.width || null, image_height: dims.height || null, image_file_size_bytes: blob.size || null,
             monthly_theme_id: (W.monthlyOn && W.themeId) ? parseInt(W.themeId, 10) : null,
             exif_full: exifFull, ai_log_ids: W.aiLogIds, safety_token: W.safetyToken || null, csrf_token: W.csrf
