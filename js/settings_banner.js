@@ -48,7 +48,7 @@
     /* ---- preview + option buttons ---- */
     function paint() {
         var p = $('#bsPrev');
-        if (state.selected === 1 && D.verified === '1') p.innerHTML = '<iframe src="photozone_banner" title="" tabindex="-1" aria-hidden="true"></iframe>';
+        if (state.selected === 1 && D.verified === '1') p.innerHTML = '<iframe src="photozone_banner?v=2" sandbox title="" tabindex="-1" aria-hidden="true"></iframe>';
         else if (state.selected === 2 && state.image) p.innerHTML = '<img src="' + esc(state.image) + '" alt="">';
         else p.innerHTML = '<div class="bs-prev-empty">No banner: visitors see a plain header</div>';
         var map = { '0': 'none', '1': 'tpl', '2': 'custom' };

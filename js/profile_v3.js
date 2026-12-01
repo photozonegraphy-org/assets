@@ -13,10 +13,18 @@
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     if (!window.esc) window.esc = esc;
 
-    function toast(msg, isErr) {
+    /* toast(message, isError, {label, fn}) : the optional third argument adds a text button (Undo) beside the message and keeps the toast a little longer */
+    function toast(msg, isErr, act) {
         var box = $('#pvToasts'); if (!box) return;
-        var t = document.createElement('div'); t.className = 'pv-toast' + (isErr ? ' is-err' : ''); t.textContent = msg;
-        box.appendChild(t); setTimeout(function () { t.remove(); }, 3200);
+        var t = document.createElement('div'); t.className = 'pv-toast' + (isErr ? ' is-err' : '') + (act ? ' has-act' : '');
+        var m = document.createElement('span'); m.textContent = msg; t.appendChild(m);
+        var tm = setTimeout(function () { t.remove(); }, act ? 7000 : 3200);
+        if (act) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'pv-toast-act'; b.textContent = act.label || 'Undo';
+            b.addEventListener('click', function () { clearTimeout(tm); t.remove(); act.fn(); });
+            t.appendChild(b);
+        }
+        box.appendChild(t);
     }
     if (!window.toast) window.toast = function (m, type) { toast(m, type === 'error'); };
 
@@ -195,13 +203,23 @@
                 (u.place ? '<span class="pv-sg-p"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>' + esc(u.place) + '</span>' : '') +
                 (u.why ? '<span class="pv-sg-why">' + esc(u.why) + '</span>' : '') + '</a>' + btn + '</div>';
         };
+        var sugSave = function () { try { localStorage.setItem(noKey, JSON.stringify(noList.slice(-300))); } catch (er) { } };
         sRow.addEventListener('click', function (e) {
             var x = e.target.closest('[data-sg-x]'); if (!x) return; e.preventDefault();
-            var id = +x.getAttribute('data-sg-x'), card = x.closest('.pv-sg');
-            if (noList.indexOf(id) < 0) { noList.push(id); try { localStorage.setItem(noKey, JSON.stringify(noList.slice(-300))); } catch (er) { } }
+            var id = +x.getAttribute('data-sg-x'), card = x.closest('.pv-sg'), after = card.nextElementSibling;
+            if (noList.indexOf(id) < 0) { noList.push(id); sugSave(); }
             if (CFG.currentUid) post('profile_suggestions', { csrf_token: CFG.csrfToken, action: 'dismiss', user_id: id }).catch(function () { });
-            card.classList.add('is-out'); setTimeout(function () { card.remove(); sCount = Math.max(0, sCount - 1); if (!sRow.querySelector('.pv-sg') && !sMore) sug.hidden = true; if (sMore && sRow.querySelectorAll('.pv-sg').length < 6) sugLoad(); }, 230);
-            toast('Okay, we will not suggest them again');
+            card.classList.add('is-out');
+            setTimeout(function () { card.remove(); sCount = Math.max(0, sCount - 1); if (!sRow.querySelector('.pv-sg') && !sMore) sug.hidden = true; if (sMore && sRow.querySelectorAll('.pv-sg').length < 6) sugLoad(); }, 230);
+            toast('Okay, we will not suggest them again', false, {
+                label: 'Undo', fn: function () {
+                    var i = noList.indexOf(id); if (i > -1) { noList.splice(i, 1); sugSave(); }
+                    if (CFG.currentUid) post('profile_suggestions', { csrf_token: CFG.csrfToken, action: 'undo', user_id: id }).catch(function () { });
+                    card.classList.remove('is-out'); sug.hidden = !sOn;
+                    if (after && after.parentNode === sRow) sRow.insertBefore(card, after); else sRow.appendChild(card);
+                    sCount++; card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+                }
+            });
         });
         var sugLoad = function () {
             if (!sOn || sBusy || !sMore) return; sBusy = true; clearTimeout(sTimer);

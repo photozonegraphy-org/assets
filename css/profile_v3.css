@@ -23,10 +23,28 @@
     --warn: #9a5a00;
     --warn-soft: #fff3e0;
     --mx: #2855a0;
+    --paper: #fff;
+    --on-accent: #fff;
     --f: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
     --fh: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     --fm: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Themes (Max) only recolour the page itself. Windows, the photo viewer and toasts keep the standard light look. */
+.pv-modal,
+.pv-viewer,
+.pv-toasts {
+    --bg: #fff;
+    --paper: #fff;
+    --ink: #121417;
+    --ink-2: #4a505a;
+    --ink-3: #79808b;
+    --line: #e6e8ec;
+    --line-2: #d3d7de;
+    --soft: #f4f5f7;
+    --soft-2: #eaecf0;
+    --on-accent: #fff;
 }
 
 *,
@@ -73,6 +91,7 @@ img {
 .pv {
     container: pv / inline-size;
     width: 100%;
+    color: var(--ink);
     --accent: #121417;
     --card-r: 6px;
     --gap: 8px;
@@ -89,6 +108,11 @@ img {
     padding: 0 var(--inset) 72px;
 }
 
+/* badge captions follow the theme's text colour */
+.pv .pzb-name {
+    color: var(--ink-2);
+}
+
 /* ---------- banner: edge to edge ---------- */
 .pv-banner {
     position: relative;
@@ -97,7 +121,7 @@ img {
     min-height: 124px;
     max-height: var(--banner-max);
     overflow: hidden;
-    background: linear-gradient(135deg, #e9edf3 0%, #d9dfe9 100%);
+    background: var(--soft-2);
 }
 
 .pv-banner img,
@@ -116,7 +140,7 @@ img {
     align-items: center;
     gap: 7px;
     background: rgba(255, 255, 255, .94);
-    color: var(--ink);
+    color: #121417;
     border: 1px solid rgba(18, 20, 23, .12);
     border-radius: 10px;
     font-size: 12.5px;
@@ -173,7 +197,7 @@ img {
     width: var(--av);
     height: var(--av);
     border-radius: 50%;
-    border: 5px solid #fff;
+    border: 5px solid var(--bg);
     background: var(--soft-2);
     overflow: hidden;
     display: flex;
@@ -334,7 +358,7 @@ img {
     font-weight: 800;
     letter-spacing: .1em;
     background: var(--ink);
-    color: #fff;
+    color: var(--bg);
     border-radius: 5px;
     padding: 3px 6px;
 }
@@ -383,7 +407,7 @@ img {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 2px solid #fff;
+    border: 2px solid var(--bg);
     object-fit: cover;
     margin-left: -7px;
     background: var(--soft-2);
@@ -418,7 +442,7 @@ img {
     padding: 0 18px;
     border-radius: 8px;
     border: 1px solid var(--line-2);
-    background: #fff;
+    background: var(--paper);
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
@@ -440,7 +464,7 @@ img {
 .pv-btn-primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .pv-btn-primary:hover {
@@ -491,7 +515,7 @@ img {
 }
 
 .pv-follow.is-following {
-    background: #fff;
+    background: var(--paper);
     color: var(--ink);
     border-color: var(--line-2);
 }
@@ -505,7 +529,7 @@ img {
 }
 
 .pv-follow.is-following:hover {
-    background: #fff;
+    background: var(--paper);
     color: var(--danger);
     border-color: var(--danger);
     filter: none;
@@ -541,7 +565,7 @@ img {
     background: var(--ink-3);
     border-radius: 2px;
     transform: rotate(-42deg);
-    box-shadow: 0 0 0 2px #fff;
+    box-shadow: 0 0 0 2px var(--bg);
 }
 
 .pv-linkbtn {
@@ -570,7 +594,7 @@ img {
     right: 0;
     z-index: 30;
     min-width: 216px;
-    background: #fff;
+    background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 10px;
     box-shadow: 0 8px 28px -8px rgba(18, 20, 23, .25);
@@ -749,7 +773,7 @@ button.pv-stat:hover .pv-stat-l {
 
 .pv-bio {
     margin: 0;
-    font-family: var(--font-body, var(--f));
+    font-family: var(--font-about, var(--f));
     color: var(--ink-2);
     font-size: 15px;
     line-height: 1.65;
@@ -779,7 +803,7 @@ button.pv-stat:hover .pv-stat-l {
     height: 44px;
     border-radius: 8px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -888,7 +912,7 @@ button.pv-stat:hover .pv-stat-l {
     left: 50%;
     transform: translateX(-50%);
     background: var(--ink);
-    color: #fff;
+    color: var(--bg);
     font-size: 11.5px;
     font-weight: 600;
     padding: 4px 9px;
@@ -923,7 +947,7 @@ button.pv-stat:hover .pv-stat-l {
     width: 30px;
     height: 30px;
     border: 1px solid var(--line);
-    background: #fff;
+    background: var(--paper);
     border-radius: 50%;
     cursor: pointer;
     font-size: 11px;
@@ -960,7 +984,7 @@ button.pv-stat:hover .pv-stat-l {
     border-radius: 8px;
     padding: 18px 12px 13px;
     text-align: center;
-    background: #fff;
+    background: var(--paper);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1299,7 +1323,7 @@ button.pv-stat:hover .pv-stat-l {
 
 .pv-filter button.is-on,
 .pv-viewtog button.is-on {
-    background: #fff;
+    background: var(--paper);
     color: var(--ink);
     box-shadow: 0 1px 3px rgba(18, 20, 23, .12);
 }
@@ -1423,7 +1447,8 @@ button.pv-stat:hover .pv-stat-l {
     font-weight: 700;
     padding: 3px 8px;
     border-radius: 6px;
-    background: #fff;
+    background: var(--paper);
+    color: var(--ink);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
 }
 
@@ -1540,7 +1565,7 @@ button.pv-stat:hover .pv-stat-l {
     margin: 0 0 16px;
     text-align: left;
     padding: 0;
-    background: #fff;
+    background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 14px;
     overflow: hidden;
@@ -3063,6 +3088,35 @@ input.pv-input {
 
 .pv-toast.is-err {
     background: var(--danger);
+}
+
+.pv-toast.has-act {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.pv-toast-act {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    font-weight: 700;
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.pv-toast-act:hover {
+    text-decoration-thickness: 2px;
+}
+
+.pv-toast-act:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+    border-radius: 2px;
 }
 
 /* ---------- contact button injected by contact-nudge.js: same look as ours ---------- */
