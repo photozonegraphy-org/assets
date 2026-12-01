@@ -873,11 +873,11 @@ body.pzu-lock{overflow:hidden;}
         '<div class="pzu-field"><label for="pzuAltIn">Alt text <small>optional \u00b7 <span id="pzuAltCount">0 / 1000</span></small></label>' +
         (W.altAiOriginal !== null ? '<div class="pzu-swrow" style="padding:8px 12px;margin-bottom:8px"><b style="font-size:12.5px">Edit alt text</b><label class="pzu-sw"><input type="checkbox" id="pzuAltEdit"' + (W.altEdit ? ' checked' : '') + '><span></span></label></div>' : '') +
         '<textarea class="pzu-textarea" id="pzuAltIn" maxlength="1000"' + (aiLocked ? ' readonly' : '') + ' placeholder="Describe the image for screen readers and search engines. Leave blank and we\u2019ll write one from your title, name, country and date.">' + esc(W.alt) + '</textarea>' +
-        '<p class="pzu-fine" id="pzuAltHelp"' + (W.alt.trim() ? ' hidden' : '') + '>If left blank we\u2019ll use: <span id="pzuAltAuto"></span></p></div>';
+        '<p class="pzu-fine" id="pzuAltHelp"' + (W.alt.trim() ? ' hidden' : '') + '><span id="pzuAltAuto"></span></p></div>';
     }
     function updateTitleCount() {
       var c = main.querySelector('#pzuTitleCount'); if (c) c.textContent = W.title.length + ' / 100';
-      var a = main.querySelector('#pzuAltAuto'); if (a) a.textContent = buildAlt(W.title.trim() || 'Your photo title');
+      var a = main.querySelector('#pzuAltAuto'); if (a) a.textContent = 'A description can be added during visual review.';
     }
     function updateAltCount() {
       var c = main.querySelector('#pzuAltCount'); if (c) c.textContent = W.alt.length + ' / 1000';
@@ -1037,7 +1037,7 @@ body.pzu-lock{overflow:hidden;}
         '<div class="pzu-sum">' +
         '<div class="pzu-sumrow"><img class="pzu-thumb" src="' + esc(W.previewUrl || '') + '" alt=""><div><small>Photo</small><p>' + esc(W.original ? W.original.name : '') + (W.cropped ? ' (cropped)' : '') + '</p><p style="color:#6b7686;font-size:12px">' + fmtSize(W.file.size) + (W.dims ? ' \u00b7 ' + W.dims.w + '\u00d7' + W.dims.h : '') + (W.strip ? ' \u00b7 metadata removed' : '') + '</p></div><button type="button" data-act="goto" data-i="0">Edit</button></div>' +
         row('Title', '<p>' + esc(W.title.trim()) + '</p>', 1) +
-        row('Alt text', '<p>' + esc((W.alt.trim() || buildAlt(W.title.trim())).substring(0, 160)) + '</p>', 1) +
+        row('Alt text', '<p>' + esc((W.alt.trim() || 'Awaiting visual review').substring(0, 160)) + '</p>', 1) +
         row('Categories', '<p>' + esc(W.cats.join(', ')) + '</p>', 2) +
         row('Tags', '<p>' + esc(W.tags.join(', ')) + '</p>', 3) +
         row('Details', '<p>' + (W.loc ? '\ud83d\udccd ' + esc(W.loc.display_name) : 'No location') + '</p>' + ((camVal() || lensVal()) ? '<p style="color:#6b7686;font-size:12px">' + esc([camVal(), lensVal()].filter(Boolean).join(' \u00b7 ')) + '</p>' : ''), 4) +
@@ -1128,7 +1128,7 @@ body.pzu-lock{overflow:hidden;}
         var key = buildKey(title, firstCat), tkey = key.replace(/\.webp$/, '_thumb.webp');
         ups = await Promise.all([uploadOne(blob, key), uploadOne(thumb.blob, tkey)]);
         setPhase(4);
-        var altInput = W.alt.trim(), altText = (altInput || buildAlt(title)).substring(0, 1000);
+        var altInput = W.alt.trim(), altText = altInput.substring(0, 1000);
         var cam = camVal(), lens = lensVal();
         var camAuto = W.exif.detected && !!W.exif.camera && cam === W.exif.camera;
         var capAi = W.captionAi && W.captionOptions.indexOf(title) > -1;

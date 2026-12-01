@@ -316,7 +316,7 @@ function placeItem(img, idx) {
 
   item.innerHTML =
     '<div class="gal-img-w" style="aspect-ratio:' + ratio + '">' +
-    '<img class="gal-img" data-src="' + eh(img.image_url) + '" alt="' + eh(img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
+    '<img class="gal-img" data-src="' + eh(img.image_url) + '" alt="' + eh(img.alt_text || img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
     (cats[0] ? '<div class="gh-cat">' + eh(cats[0]) + '</div>' : '') +
     '<div class="gh-actions">' + likeBtnHtml +
     '<button class="gh-btn" title="Copy link" aria-label="Copy link" data-action="copy"><i class="fas fa-link"></i></button>' +
@@ -559,7 +559,7 @@ function buildStage(img) {
   const ar = (img.width && img.height) ? img.width / img.height : 1.5;
   gmFrame.style.setProperty('--ar', ar);
   mImg.classList.add('loading');
-  mImg.alt = img.title || 'Photo by ' + img.full_name;
+  mImg.alt = img.alt_text || img.title || 'Photo by ' + img.full_name;
   mImg.onload = function () { mImg.classList.remove('loading'); };
   mImg.onerror = function () { mImg.classList.remove('loading'); };
   mImg.src = img.image_url;
@@ -699,7 +699,7 @@ function panelHtml(d, full) {
     }
 
     const specs =
-      row('Camera', d.camera_model) + row('Lens', d.lens_model) +
+      row('Photo ID', d.photo_uid) + row('Camera', d.camera_model) + row('Lens', d.lens_model) +
       row('Focal length', x.focal_length_mm ? x.focal_length_mm + ' mm' : '') +
       row('Aperture', x.aperture ? 'ƒ/' + x.aperture : '') + row('Shutter', x.shutter ? x.shutter + (/s$/.test(x.shutter) ? '' : ' s') : '') +
       row('ISO', x.iso) + row('Taken', x.taken_at ? new Date(x.taken_at.replace(' ', 'T')).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '') +
@@ -713,9 +713,11 @@ function panelHtml(d, full) {
     (isOwner ? '<button type="button" class="gm-btn" data-act="edit"><i class="fas fa-pen"></i>Request edit</button>' : '<button type="button" class="gm-btn" data-act="report"><i class="fas fa-flag"></i>Report</button>') +
     '<span class="gm-share" role="group" aria-label="Share"><button type="button" data-act="share" data-v="facebook" aria-label="Share on Facebook"><i class="fab fa-facebook-f"></i></button>' +
     '<button type="button" data-act="share" data-v="whatsapp" aria-label="Share on WhatsApp"><i class="fab fa-whatsapp"></i></button>' +
-    '<button type="button" data-act="share" data-v="twitter" aria-label="Share on X"><i class="fab fa-x-twitter"></i></button>' +
+    '<button type="button" data-act="share" data-v="twitter" aria-label="Share on X"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 3h4.8L21 21h-4.8zM20 3l-7.3 8.4M4 21l7.3-8.4"/></svg></button>' +
+    (d.short_code ? '<button type="button" data-act="share" data-v="qr" aria-label="Show photo QR code" aria-controls="photoQr" aria-expanded="false"><i class="fas fa-qrcode"></i></button>' : '') +
     '<button type="button" data-act="share" data-v="native" aria-label="More share options"><i class="fas fa-share-nodes"></i></button></span></div>';
 
+  h += '<div id="photoQr" hidden><canvas aria-label="Scan to open this photo"></canvas><p>Scan to open this photo.</p></div>';
   h += '<div class="gm-more"><div id="gmBy" hidden><h3 class="gm-rowh">More by ' + eh(d.full_name) + '</h3><div class="gm-row" id="gmByRow"></div></div>' +
     '<div id="similarSection" hidden><h3 class="gm-rowh">More like this</h3><div class="gm-sim" id="similarGrid"></div>' +
     '<div class="pzg-modal-spinner" id="similarSpinner"></div><div class="pzg-modal-end" id="similarEnd">That\'s all for now</div></div></div>';
@@ -746,6 +748,20 @@ function onPanelClick(e) {
 
 function shareTo(kind, img) {
   const url = imageUrl(img), text = (img.title || 'A photo') + ' by ' + img.full_name;
+  if (kind === 'qr') {
+    const box = document.getElementById('photoQr'), button = document.querySelector('[aria-controls="photoQr"]');
+    if (!box || !button || !img.short_code) return;
+    box.hidden = !box.hidden;
+    button.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) {
+      const link = 'https://photozonegraphy.com/gallery/' + encodeURIComponent(img.short_code);
+      if (!window.QRCode) { box.querySelector('p').textContent = 'QR unavailable. Use Copy link.'; return; }
+      window.QRCode.toCanvas(box.querySelector('canvas'), link, { width: 192, margin: 4 }, function (error) {
+        box.querySelector('p').textContent = error ? 'QR unavailable. Use Copy link.' : 'Scan to open this photo.';
+      });
+    }
+    return;
+  }
   if (kind === 'native') {
     if (navigator.share) { trackAct('share', img.id); navigator.share({ title: text, text: text, url: url }).catch(function () { }); }
     else copyImageLink(img);
@@ -791,7 +807,7 @@ function loadExtras(imageId, my) {
       const box = document.getElementById('gmBy'), rowEl = document.getElementById('gmByRow');
       if (!box || !rowEl) return;
       rowEl.innerHTML = data.images.map(function (im) {
-        return '<div class="gm-rc" role="button" tabindex="0" data-open="' + im.id + '" data-imgt-id="' + im.id + '" data-imgt-variant="thumb" data-imgt-surface="curated_similar_more"><div class="gm-rc-ph"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.title || '') + '" loading="lazy" draggable="false"></div></div>';
+        return '<div class="gm-rc" role="button" tabindex="0" data-open="' + im.id + '" data-imgt-id="' + im.id + '" data-imgt-variant="thumb" data-imgt-surface="curated_similar_more"><div class="gm-rc-ph"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.alt_text || im.title || '') + '" loading="lazy" draggable="false"></div></div>';
       }).join('');
       box.hidden = false;
     }).catch(function () { });
@@ -838,7 +854,7 @@ function buildSimilarCard(im) {
   el.setAttribute('tabindex', '0');
   el.dataset.open = im.id;
   el.dataset.imgtId = im.id; el.dataset.imgtVariant = 'thumb'; el.dataset.imgtSurface = 'curated_similar';
-  el.innerHTML = '<div class="pzg-modal-card-img-w"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.title || '') + '" loading="lazy" draggable="false"></div>' +
+  el.innerHTML = '<div class="pzg-modal-card-img-w"><img src="' + eh(smallSrc(im)) + '" alt="' + eh(im.alt_text || im.title || '') + '" loading="lazy" draggable="false"></div>' +
     (im.full_name ? '<div class="pzg-modal-card-name">' + eh(im.full_name) + '</div>' : '');
   return el;
 }

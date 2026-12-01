@@ -158,7 +158,7 @@ function buildAltText(title) {
 }
 function updateAltPreview() {
   const title = document.getElementById('title').value.trim();
-  document.getElementById('altAutoPreview').textContent = buildAltText(title || 'Your photo title');
+  document.getElementById('altAutoPreview').textContent = 'A description can be added during visual review.';
 }
 
 // ============================================================
@@ -1492,7 +1492,7 @@ async function upload() {
   }
 
   const altInput = document.getElementById('altText').value.trim();
-  const altText = (altInput || buildAltText(title)).substring(0, 1000);
+  const altText = altInput.substring(0, 1000);
 
   // "Don't save camera, lens and location details": the files never carry hidden metadata anyway, so this
   // simply decides whether the values we read are stored.
