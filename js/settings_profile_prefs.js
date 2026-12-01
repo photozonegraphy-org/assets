@@ -25,6 +25,14 @@
     acc.addEventListener('click', function (e) { var b = e.target.closest('button[data-c]'); if (b) setAcc(b.getAttribute('data-c')); });
     if (custom) custom.addEventListener('input', function () { setAcc(custom.value); });
     if (st && stc) st.addEventListener('change', function () { stc.style.display = st.value === '__custom' ? '' : 'none'; if (st.value === '__custom') stc.focus(); });
+    /* name font preview (premium fonts load only when picked) */
+    var ff = document.getElementById('psFont'), fp = document.getElementById('psFontPrev'), loadedG = {};
+    function fontPrev() {
+        if (!ff || !fp) return; var o = ff.options[ff.selectedIndex], st = o.getAttribute('data-stack') || '', g = o.getAttribute('data-g') || '';
+        fp.style.fontFamily = st || ''; fp.style.fontWeight = st ? '600' : '800';
+        if (g && !loadedG[g]) { loadedG[g] = 1; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + g + '&display=swap'; document.head.appendChild(l); }
+    }
+    if (ff) { ff.addEventListener('change', fontPrev); fontPrev(); }
     function collect() {
         var o = { accent: acc.getAttribute('data-value') };
         box.querySelectorAll('[data-ps]').forEach(function (el) { if (el.disabled) return; o[el.getAttribute('data-ps')] = el.value; });

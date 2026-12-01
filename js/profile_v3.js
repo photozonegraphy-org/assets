@@ -92,13 +92,14 @@
     var followBtn = $('#pvFollow'), followers = +CFG.followers || 0;
     if (followBtn && followBtn.tagName === 'BUTTON') followBtn.addEventListener('click', function () {
         var was = followBtn.classList.contains('is-following'), action = was ? 'unfollow' : 'follow';
-        followBtn.classList.toggle('is-following', !was); followBtn.setAttribute('aria-pressed', String(!was)); followBtn.disabled = true;
+        var setF = function (on) { followBtn.classList.toggle('is-following', on); followBtn.classList.toggle('pv-btn-primary', !on); followBtn.setAttribute('aria-pressed', String(on)); };
+        setF(!was); followBtn.disabled = true;
         setFollowers(followers + (was ? -1 : 1));
         post('follow_action', { user_id: CFG.profileUid, action: action }).then(function (r) {
             followBtn.disabled = false;
-            if (!r.success) { followBtn.classList.toggle('is-following', was); followBtn.setAttribute('aria-pressed', String(was)); setFollowers(followers + (was ? 1 : -1)); toast(r.error || 'Could not update follow', true); return; }
+            if (!r.success) { setF(was); setFollowers(followers + (was ? 1 : -1)); toast(r.error || 'Could not update follow', true); return; }
             if (typeof r.followers_count === 'number') setFollowers(r.followers_count);
-        }).catch(function () { followBtn.disabled = false; followBtn.classList.toggle('is-following', was); setFollowers(followers + (was ? 1 : -1)); toast('Network error', true); });
+        }).catch(function () { followBtn.disabled = false; setF(was); setFollowers(followers + (was ? 1 : -1)); toast('Network error', true); });
     });
     function setFollowers(n) { followers = Math.max(0, n); var el = $('#stat-followers'); if (el) el.textContent = fmt(followers); }
 
@@ -111,7 +112,7 @@
     var listState = null, listSeed = Math.floor(Math.random() * 2147483000);
     function listRow(u) {
         var me = CFG.currentUid && +u.id === +CFG.currentUid;
-        var btn = (!me && CFG.currentUid) ? '<button type="button" class="pv-btn' + (u.is_following ? '' : ' pv-btn-primary') + '" data-fl="' + (+u.id) + '" data-on="' + (u.is_following ? 1 : 0) + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>' : '';
+        var btn = (!me && CFG.currentUid) ? '<button type="button" class="pv-btn' + (u.is_following ? '' : ' pv-btn-primary') + '" data-fl="' + (+u.id) + '" data-on="' + (u.is_following ? 1 : 0) + '" data-back="' + (u.follows_you ? 1 : 0) + '">' + (u.is_following ? 'Following' : (u.follows_you ? 'Follow back' : 'Follow')) + '</button>' : '';
         return '<div class="pv-li"><a class="pv-li-who" href="/@' + encodeURIComponent(u.username) + '">' +
             (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-li-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
             '<div style="min-width:0"><b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-li-s">@' + esc(u.username) + (u.note ? ' · ' + esc(u.note) : '') + '</span></div></a>' + btn + '</div>';
@@ -156,7 +157,7 @@
         var on = b.getAttribute('data-on') === '1', id = +b.getAttribute('data-fl'); b.disabled = true;
         post('follow_action', { user_id: id, action: on ? 'unfollow' : 'follow' }).then(function (r) {
             b.disabled = false; if (!r.success) { toast(r.error || 'Could not update follow', true); return; }
-            b.setAttribute('data-on', on ? '0' : '1'); b.textContent = on ? 'Follow' : 'Following'; b.classList.toggle('pv-btn-primary', on);
+            b.setAttribute('data-on', on ? '0' : '1'); b.textContent = on ? (b.getAttribute('data-back') === '1' ? 'Follow back' : 'Follow') : 'Following'; b.classList.toggle('pv-btn-primary', on);
         }).catch(function () { b.disabled = false; toast('Network error', true); });
     });
 
@@ -180,23 +181,38 @@
         var sugPaint = function () {
             sug.hidden = !sOn; if (sugTog) { sugTog.setAttribute('aria-pressed', String(sOn)); sugTog.setAttribute('aria-label', 'Suggested profiles: ' + (sOn ? 'on. Press to hide.' : 'off. Press to show.')); sugTog.title = sOn ? 'Hide suggested profiles' : 'Show suggested profiles'; }
         };
+        var noKey = 'pv_sug_no', noList = []; try { noList = JSON.parse(localStorage.getItem(noKey) || '[]') || []; } catch (e) { }
+        var xIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         var sugCard = function (u, pos) {
-            var me = CFG.currentUid && +u.id === +CFG.currentUid;
-            var btn = me ? '' : (CFG.currentUid ? '<button type="button" class="pv-btn pv-btn-primary" data-fl="' + (+u.id) + '" data-on="0">Follow</button>' : '<a class="pv-btn pv-btn-primary" href="' + esc(loginUrl()) + '">Follow</a>');
-            var kind = u.kind === 'popular' ? ' is-pop' : (u.kind === 'followed_by' || u.kind === 'follows_you') ? ' is-fol' : '';
-            return '<div class="pv-sg" data-imgt-id="' + (+u.id) + '" data-imgt-ent="profile" data-imgt-surface="profsug" data-imgt-src="suggest" data-imgt-pos="' + pos + '"><a class="pv-sg-who" href="/@' + encodeURIComponent(u.username) + '">' +
+            var me = CFG.currentUid && +u.id === +CFG.currentUid, back = u.kind === 'follows_you';
+            var lab = back ? 'Follow back' : 'Follow';
+            var btn = me ? '' : (CFG.currentUid ? '<button type="button" class="pv-btn pv-btn-primary" data-fl="' + (+u.id) + '" data-on="0" data-back="' + (back ? 1 : 0) + '">' + lab + '</button>' : '<a class="pv-btn pv-btn-primary" href="' + esc(loginUrl()) + '">' + lab + '</a>');
+            return '<div class="pv-sg" data-sg="' + (+u.id) + '" data-imgt-id="' + (+u.id) + '" data-imgt-ent="profile" data-imgt-surface="profsug" data-imgt-src="suggest" data-imgt-pos="' + pos + '">' +
+                '<button type="button" class="pv-sg-x" data-sg-x="' + (+u.id) + '" aria-label="Do not suggest ' + esc(u.full_name || u.username) + ' again" title="Do not suggest this profile">' + xIcon + '</button>' +
+                '<a class="pv-sg-who" href="/@' + encodeURIComponent(u.username) + '">' +
                 (u.profile_image ? '<img src="' + esc(u.profile_image) + '" alt="" loading="lazy" decoding="async">' : '<span class="pv-sg-ph">' + esc((u.full_name || u.username || '?').charAt(0).toUpperCase()) + '</span>') +
-                '<b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-sg-u">@' + esc(u.username) + '</span>' + (u.why ? '<span class="pv-sg-why' + kind + '">' + esc(u.why) + '</span>' : '') + '</a>' + btn + '</div>';
+                '<b>' + esc(u.full_name || u.username) + tierIcon(u.tier, u.verified) + '</b><span class="pv-sg-u">@' + esc(u.username) + '</span>' +
+                (u.place ? '<span class="pv-sg-p"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>' + esc(u.place) + '</span>' : '') +
+                (u.why ? '<span class="pv-sg-why">' + esc(u.why) + '</span>' : '') + '</a>' + btn + '</div>';
         };
+        sRow.addEventListener('click', function (e) {
+            var x = e.target.closest('[data-sg-x]'); if (!x) return; e.preventDefault();
+            var id = +x.getAttribute('data-sg-x'), card = x.closest('.pv-sg');
+            if (noList.indexOf(id) < 0) { noList.push(id); try { localStorage.setItem(noKey, JSON.stringify(noList.slice(-300))); } catch (er) { } }
+            if (CFG.currentUid) post('profile_suggestions', { csrf_token: CFG.csrfToken, action: 'dismiss', user_id: id }).catch(function () { });
+            card.classList.add('is-out'); setTimeout(function () { card.remove(); sCount = Math.max(0, sCount - 1); if (!sRow.querySelector('.pv-sg') && !sMore) sug.hidden = true; if (sMore && sRow.querySelectorAll('.pv-sg').length < 6) sugLoad(); }, 230);
+            toast('Okay, we will not suggest them again');
+        });
         var sugLoad = function () {
             if (!sOn || sBusy || !sMore) return; sBusy = true; clearTimeout(sTimer);
             getJson('profile_suggestions?profile_id=' + encodeURIComponent(CFG.profileUid) + '&offset=' + sOff + '&limit=8&seed=' + sSeed).then(function (d) {
                 if (!d.success) throw new Error();
                 var skel = $$('.pv-sg-skel', sRow); skel.forEach(function (x) { x.remove(); });
                 if (!d.users || !d.users.length) { if (!sCount) sug.hidden = true; sMore = false; return; }
-                var tmp = document.createElement('div'); tmp.innerHTML = d.users.map(function (u, i) { return sugCard(u, sCount + i); }).join('');
+                var fresh = d.users.filter(function (u) { return noList.indexOf(+u.id) < 0; });
+                var tmp = document.createElement('div'); tmp.innerHTML = fresh.map(function (u, i) { return sugCard(u, sCount + i); }).join('');
                 while (tmp.firstChild) sRow.appendChild(tmp.firstChild);
-                sCount += d.users.length; sOff = d.next; sMore = !!d.has_more;
+                sCount += fresh.length; sOff = d.next; sMore = !!d.has_more;
             }).catch(function () { $$('.pv-sg-skel', sRow).forEach(function (x) { x.remove(); }); if (!sCount) sug.hidden = true; sMore = false; })
                 .then(function () { sBusy = false; if (sMore && sOn) sTimer = setTimeout(function () { if (!document.hidden) sugLoad(); else sTimer = setTimeout(sugLoad, 3000); }, 1800); });
         };
@@ -312,13 +328,12 @@
     }
 
     /* ------------------------------------------------------------ the name stays on one line when it can: the type shrinks a little before it wraps */
-    function fitName() {
+    function fitName() {            // big name, at most two lines: the type only shrinks when a third line would be needed
         var h = $('#pvName'); if (!h) return;
-        h.classList.remove('is-wrap'); h.style.fontSize = '';
-        var size = parseFloat(getComputedStyle(h).fontSize) || 28, min = 19, box = h.parentNode;
-        var over = function () { return h.scrollWidth > box.clientWidth + 1; };
-        while (over() && size > min) { size -= 0.5; h.style.fontSize = size + 'px'; }
-        if (over()) { h.classList.add('is-wrap'); h.style.fontSize = ''; }
+        h.style.fontSize = '';
+        var cs = getComputedStyle(h), size = parseFloat(cs.fontSize) || 36, min = 22;
+        var lines = function () { var lh = parseFloat(getComputedStyle(h).lineHeight) || size * 1.1; return Math.round(h.getBoundingClientRect().height / lh); };
+        while (lines() > 2 && size > min) { size -= 1; h.style.fontSize = size + 'px'; }
     }
     window.addEventListener('load', fitName); fitName();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitName);
