@@ -247,7 +247,7 @@
   const icon = n => (n && NB.hasIcon(n)) ? n : 'arrowr';
   const user = () => NB.user() || {};
 
-  function build(q, toks, remote, base) {
+  function build(q, toks, remote, base, filter = 'All') {
     const nq = norm(q), M = { q: nq, via: '', dw: '', rid: 0 }; S.meta = M;
     clearAuto();
     const C = S.cfg || {}, loggedIn = NB.isIn(), pro = user().plan === 'pro';
@@ -289,7 +289,9 @@
       if (h.a === 'redirect' && !red && okUrl(t.h)) red = h;
     });
     if (red) {
-      const auto = red.rm === 'auto' && S_().autored !== 0 && nq.length >= 3 && !S.autoDone;
+      const exact = remote && remote.users.some(u => u.exact);
+      const legalLink = /^\/legal(?:[/?#]|$)/i.test(red.t.h);
+      const auto = filter === 'All' && !!remote && !exact && !legalLink && red.rm === 'auto' && S_().autored !== 0 && nq.length >= 3 && !S.autoDone;
       rows.unshift({ t: 'page', l: (auto ? 'Taking you to ' : 'Go to ') + (red.t.l || red.n), s: auto ? 'Press Esc to stay here' : 'Press Enter', h: red.t.h, ic: icon(red.t.ic), tag: 'Go', noHl: 1, cls: 'sx-rule sx-r' + red.id });
       if (auto) armAuto(red);
     }

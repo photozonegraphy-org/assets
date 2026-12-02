@@ -5,7 +5,7 @@
  *              it then shows in the top menus, the mobile menu, the sidebar and the search box. Nothing else to edit.
  * ADD A GROUP  add an object to NAV: { id:'learn', side:'l', title:'Learn', links:[ ... ] }   (side: l = left of search, r = right)
  * SEARCH       pages, help articles, contests, jury, staff and ambassadors are searched in the browser (instant, typo tolerant).
- *              Only member names and certificate IDs ask the server (auth/nav-ajax.php). Account settings are searchable
+ *              Member profiles, certificates and current legal pages come from auth/nav-ajax.php. Account settings are searchable
  *              too: edit SETTINGS below. Pages can add their own main button with PZGNavbar.setAction({label,short,icon,href|onClick}).
  * SMART SEARCH rules, dictionary, typo repair, recording and popular searches come from js/navbar-search.js,
  *              loaded the first time someone focuses the search box (see needSX and PZGNavbar.sx below).
@@ -486,6 +486,12 @@ html.pz-lock{overflow:hidden}
 .pz-ic.is-on{background:var(--pz-tint);color:var(--pz-accent)}
 
 /* search box + results */
+.pz-filterbar{position:sticky;top:0;z-index:1;display:flex;gap:4px;flex-wrap:wrap;padding:5px 2px 8px;background:var(--pz-bg,#fff);border-bottom:1px solid var(--pz-line)}
+.pz-filterbar button,.pz-result-copy{border:1px solid var(--pz-line);background:var(--pz-soft);color:var(--pz-ink);font:600 12px/1.3 var(--pz-font);border-radius:20px;padding:5px 8px;cursor:pointer}
+.pz-filterbar button[aria-pressed=true]{background:var(--pz-accent);color:#fff;border-color:var(--pz-accent)}
+.pz-result-person{display:flex;align-items:center;gap:3px}.pz-result-person .pz-ri{flex:1;min-width:0}.pz-result-copy{margin-right:4px;min-height:32px;border-radius:8px}
+.pz-copy-note{font:500 12px var(--pz-font);padding:5px;color:var(--pz-mute)}.pz-copy-note:empty{display:none}
+
 .pz-search{position:relative;flex:1 1 200px;min-width:0;max-width:440px;margin:0 auto}
 .pz-search .pz-si{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--pz-mute);display:flex;pointer-events:none}
 .pz-search input{width:100%;height:42px;padding:0 14px 0 40px;border:1px solid transparent;border-radius:11px;background:var(--pz-soft);color:var(--pz-ink);font-size:14px;outline:0;transition:background .15s,border-color .15s,box-shadow .15s}
@@ -902,7 +908,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     header.innerHTML =
       '<div class="pz-bar"><div class="pz-l"><a href="/" class="pz-logo" aria-label="PhotoZone Graphy home"><img src="' + LOGO + '" alt="PhotoZone Graphy" fetchpriority="high" decoding="async"></a>' +
       '<nav class="pz-nav pz-d-only" aria-label="Main">' + NAV.filter(g => g.side === 'l').map(ddHtml).join('') + '</nav></div>' +
-      '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="listbox"></div></div>' +
+      '<div class="pz-search pz-d-only"><span class="pz-si">' + ic('search', 17) + '</span><input id="pzSi" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"><div class="pz-res pz-float" id="pzSr" role="region" aria-label="Search results"></div></div>' +
       '<div class="pz-actions"><nav class="pz-nav pz-d-only" aria-label="More">' + NAV.filter(g => g.side === 'r').map(ddHtml).join('') + '</nav><span class="pz-sep pz-d-only"></span>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzSearchBtn" aria-label="Search">' + ic('search', 22) + '</button><button type="button" id="pzAiLaunch" hidden aria-expanded="false" aria-label="Open PhotoZone AI" title="Ask PhotoZone AI"></button><div class="pz-auth" id="pzAuth"></div>' +
       '<button type="button" class="pz-ic pz-m-only" id="pzMenuBtn" aria-label="Open menu" aria-expanded="false">' + ic('menu', 23) + '</button></div></div>';
@@ -913,7 +919,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const drawer = document.createElement('aside'); drawer.className = 'pz-drawer'; drawer.setAttribute('aria-label', 'Menu');
     const sheet = document.createElement('div'); sheet.className = 'pz-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Explore');
     const sov = document.createElement('div'); sov.className = 'pz-sov'; sov.setAttribute('role', 'dialog'); sov.setAttribute('aria-label', 'Search');
-    sov.innerHTML = '<div class="pz-sov-top"><div class="pz-sov-in">' + ic('search', 18) + '<input id="pzSovI" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"></div><button type="button" class="pz-sov-x" data-pz-close>Cancel</button></div><div class="pz-sov-body pz-res" id="pzSovR" role="listbox"></div>';
+    sov.innerHTML = '<div class="pz-sov-top"><div class="pz-sov-in">' + ic('search', 18) + '<input id="pzSovI" type="search" placeholder="Search pages, certificates, help, settings and people" autocomplete="off" aria-label="Search"></div><button type="button" class="pz-sov-x" data-pz-close>Cancel</button></div><div class="pz-sov-body pz-res" id="pzSovR" role="region" aria-label="Search results"></div>';
     document.body.append(scrim, drawer, sheet, sov);
     let bnav = null;
     if (!QUIET.test(location.pathname)) {
@@ -1162,7 +1168,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }).catch(() => { helpEnabled = false; aiLaunch.hidden = true; helpChecked = Date.now(); })
         .finally(() => { helpPending = null; });
     }
-    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=ai5', () => !!window.PZGSX?.settle)
+    const needSX = () => sxP || (sxP = loadScript('https://cdn.photozonegraphy.com/js/navbar-search.js?v=profiles-1', () => !!window.PZGSX?.settle)
       .catch(() => { sxP = null; }));
 
     /* ---------- trees with connector lines (sidebar, flyout, phone menu). Help Center children come from the help pages ---------- */
@@ -1318,7 +1324,48 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     const makeSearch = (input, box, floating) => {
       let rows = [], act = -1, seq = 0, timer = null, ctrl = null;
       const RC = new Map();
-      let verifying = false;
+      let verifying = false, filter = 'All';
+      const filters = ['All', 'People', 'Photos', 'Certificates', 'Pages'];
+      let inflight = null;
+      const cached = key => {
+        const entry = RC.get(key);
+        if (entry && Date.now() - entry.time < 30000) return entry.data;
+        RC.delete(key); return null;
+      };
+      function cleanRemote(d) {
+        if (!d || !Array.isArray(d.users)) throw Error('Search unavailable.');
+        return {
+          more: !!d.more, profile_lookup: ['uid', 'handle'].includes(d.profile_lookup) ? d.profile_lookup : '',
+          users: d.users.filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({
+            u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '',
+            uid: typeof u.uid === 'string' && /^[1-9]\d{15}$/.test(u.uid) ? u.uid : '', exact: u.exact === true,
+            l: String(u.l || '').slice(0, 80), p: !!u.p, m: !!u.m, v: !!u.v
+          })).sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 5),
+          cert: d.cert && safeHref(d.cert.h) ? { l: String(d.cert.l).slice(0, 60), s: String(d.cert.s || '').slice(0, 100), h: d.cert.h } : null,
+          legal: (Array.isArray(d.legal) ? d.legal : []).filter(p => p && typeof p.path === 'string' && /^\/legal(?:\/[a-z0-9-]+)*\/?$/.test(p.path)).slice(0, 12).map(p => ({
+            t: 'page', l: String(p.title || '').slice(0, 200), s: String(p.summary || '').slice(0, 240), h: p.path, legal: true, ic: 'file', tag: 'Legal'
+          }))
+        };
+      }
+      function lookup(q) {
+        const key = q.toLowerCase(), hit = cached(key);
+        if (hit) return Promise.resolve(hit);
+        if (inflight && inflight.key === key) return inflight.promise;
+        if (ctrl) ctrl.abort();
+        ctrl = new AbortController();
+        const promise = fetch(API + '?a=search&q=' + encodeURIComponent(q), {
+          credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal, headers: { Accept: 'application/json' }
+        }).then(r => { if (!r.ok) throw Error('Search unavailable.'); return r.json(); }).then(cleanRemote).then(data => {
+          if (RC.size >= 80) RC.delete(RC.keys().next().value);
+          RC.set(key, { time: Date.now(), data }); return data;
+        }).finally(() => { if (inflight && inflight.promise === promise) inflight = null; });
+        inflight = { key, promise }; return promise;
+      }
+      const category = r => r.t === 'user' ? 'People' : r.t === 'photo' ? 'Photos' : r.t === 'cert' ? 'Certificates' : 'Pages';
+      function note(message) {
+        const el = box.querySelector('.pz-copy-note');
+        if (el) el.textContent = message;
+      }
       const hide = () => { if (floating) box.classList.remove('is-open'); act = -1; };
       const showBlocked = () => {
         const mins = Math.max(1, Math.ceil(sbLeft() / 60000));
@@ -1338,17 +1385,26 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         else icon = '<span class="pz-ri-ic">' + ic(r.ic || ty.ic, 17) + '</span>';
         const right = r.q ? '<span class="pz-rx" role="button" title="Remove" aria-label="Remove ' + esc(r.l) + ' from recent searches">' + ic('x', 14) + '</span>'
           : (r.max ? '<i class="pz-bdg max">' + ic('crown', 10) + 'Max</i>' : (r.pro ? '<i class="pz-bdg pro">' + ic('bolt', 10) + 'Pro</i>' : '')) + (r.ver ? '<i class="pz-bdg ver" title="Verified">' + ic('check', 11) + '</i>' : '') + (r.tag !== null && !r.q ? '<em>' + esc(r.tag || ty.n) + '</em>' : '');
-        return '<a class="pz-ri ty-' + (r.t === 'user' || TY[r.t] ? r.t : 'page') + (r.cls ? ' ' + r.cls : '') + '" role="option" href="' + esc(r.h || '#') + '" data-i="' + i + '">' + icon +
+        const anchor = '<a class="pz-ri ty-' + (r.t === 'user' || TY[r.t] ? r.t : 'page') + (r.cls ? ' ' + r.cls : '') + '" href="' + esc(r.h || '#') + '" data-i="' + i + '">' + icon +
           '<span class="pz-ri-t"><b>' + (r.noHl ? esc(r.l) : hl(r.l, toks)) + '</b>' + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span><span class="pz-ri-r">' + right + '</span></a>';
+        if (r.t !== 'user' || r.more) return anchor;
+        const label = 'Copy ' + (r.uid ? 'permanent ' : '') + 'profile link for ' + r.l;
+        return '<div class="pz-result-person">' + anchor + '<button type="button" class="pz-result-copy" data-copy-profile="' + i + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">Copy link</button></div>';
       };
       const paint = (groups, toks, empty) => {
         rows = []; let h = '';
+        const typed = !!input.value.trim();
         groups.forEach(g => {
-          if (!g.rows.length) return;
+          const visible = g.rows.filter(r => !typed || filter === 'All' || (category(r) === filter && !r.ask && !r.el && !String(r.cls || '').includes('pz-act')));
+          if (!visible.length) return;
           h += '<div class="pz-rg ty-' + g.t + '"><span>' + esc(g.label) + '</span><i class="pz-ln"></i>' + (g.clear ? '<button type="button" class="pz-rclr" data-rclr>Clear all</button>' : '') + '</div>';
-          g.rows.forEach(r => { h += rowHtml(r, toks, rows.length); rows.push(r); });
+          visible.forEach(r => { h += rowHtml(r, toks, rows.length); rows.push(r); });
         });
-        box.innerHTML = h || '<div class="pz-rn">' + empty + '</div>';
+        const focusedFilter = box.contains(document.activeElement) && document.activeElement.dataset.pzFilter;
+        const chips = typed ? '<div class="pz-filterbar" role="group" aria-label="Filter search results">' + filters.map(f =>
+          '<button type="button" data-pz-filter="' + f + '" aria-pressed="' + (filter === f) + '">' + f + '</button>').join('') + '</div>' : '';
+        box.innerHTML = chips + '<div class="pz-copy-note" role="status" aria-live="polite"></div>' + (h || '<div class="pz-rn">' + empty + '</div>');
+        if (focusedFilter) box.querySelector('[data-pz-filter="' + focusedFilter + '"]')?.focus({ preventScroll: true });
         act = -1; if (floating) box.classList.add('is-open');
       };
       const SUG_M = ['cancel subscription', 'change password', 'download my data', 'update payment card', 'upload photo', 'verify certificate', 'find a photographer', 'start free trial', 'notification settings', 'edit my profile', 'delete photo', 'contest results'];
@@ -1356,23 +1412,35 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       const idle2 = () => {
         const quick = ['/help/', '/photographers', '/contests', '/certificates/verify', '/membership', '/site/reviews'].map(h => pagesIndex().find(i => i.h === h)).filter(Boolean).map(i => ({ t: i.t, l: i.l, h: i.h, ic: i.ic, s: i.s, noHl: 1 }));
         const sug = (window.PZGSX && PZGSX.sugRows && PZGSX.sugRows()) || (isIn() ? SUG_M : SUG_G).slice().sort(() => Math.random() - .5).slice(0, 5).map(x => ({ t: 'help', l: x, ic: 'search', h: '#', sq: x, noHl: 1, tag: 'Try' }));
-        const rv = visits(3).map(r => ({ t: 'page', l: r.t, h: r.p, ic: 'clock', s: rel(r.ts), noHl: 1 }));
+        const rv = visits(3).filter(r => !/^\/legal(?:[/?#]|$)/i.test(r.p)).map(r => ({ t: 'page', l: r.t, h: r.p, ic: 'clock', s: rel(r.ts), noHl: 1 }));
         paint([{ t: 'page', label: 'Recent searches', clear: recents().length, rows: recents().map(q => ({ t: 'page', l: q, ic: 'search', h: '#', q, noHl: 1, tag: null })) }, { t: 'help', label: 'Try searching for', rows: sug }, { t: 'page', label: 'Recently visited', rows: rv }, { t: 'page', label: 'Quick links', rows: quick }], [], '');
       };
 
       const buildBase = (q, toks, remote) => {
         const nq = norm(q), by = { set: [], page: [], help: [], contest: [], team: [] }, groups = [], hits = new Set();
-        const sh = new Set(), best = INTENTS.filter(x => x[0].test(nq) && (x[4] !== 'g' || !isIn()) && (x[4] !== 'a' || isIn()) && !sh.has(x[2]) && sh.add(x[2])).slice(0, 3), dg = q.replace(/[\s\-]/g, '');
+        const sh = new Set(), best = INTENTS.filter(x => !/^\/legal(?:[/?#]|$)/i.test(x[2]) && x[0].test(nq) && (x[4] !== 'g' || !isIn()) && (x[4] !== 'a' || isIn()) && !sh.has(x[2]) && sh.add(x[2])).slice(0, 3), dg = q.replace(/[\s\-]/g, '');
         if (/^\d{10}$/.test(dg)) { hits.add('/certificates/verify/' + dg); hits.add('/help/?q=Invalid+Certificate+ID'); groups.push({ t: 'cert', label: 'Looks like a certificate ID', sc: 97, rows: [{ t: 'cert', l: 'Verify certificate ' + dg, s: 'Open the verification page for this ID', h: '/certificates/verify/' + dg, ic: 'badge', tag: 'Verify', noHl: 1 }, { t: 'help', l: 'Certificate ID not working? Read the guide', s: 'Help Center article', h: '/help/?q=Invalid+Certificate+ID', ic: 'help', tag: 'Help', noHl: 1 }] }); }
         if (best.length) { best.forEach(x => hits.add(x[2])); groups.push({ t: 'page', label: 'Best match', sc: 90, rows: best.map(x => ({ t: 'page', l: x[1], s: 'Quick answer', h: x[2], ic: x[3], tag: 'Go', noHl: 1 })) }); }
-        searchLocal(toks).sort((a, b) => b.s - a.s).forEach(x => { const g = by[x.it.t]; if (g && g.length < CAP[x.it.t] && !hits.has(x.it.h)) g.push({ t: x.it.t, l: x.it.l, s: x.it.s, h: x.it.h, ic: x.it.ic, tag: x.it.tag, _s: x.s }); });
+        searchLocal(toks).sort((a, b) => b.s - a.s).forEach(x => { const g = by[x.it.t]; if (g && !/^\/legal(?:[/?#]|$)/i.test(x.it.h) && g.length < CAP[x.it.t] && !hits.has(x.it.h)) g.push({ t: x.it.t, l: x.it.l, s: x.it.s, h: x.it.h, ic: x.it.ic, tag: x.it.tag, _s: x.s }); });
         Object.keys(by).filter(k => by[k].length).forEach(k => groups.push({ t: k, label: TY[k].g, rows: by[k], sc: by[k][0]._s }));
         if (remote) {
+          if (remote.legal.length) groups.push({ t: 'page', label: 'Legal pages', sc: 25, rows: remote.legal });
           if (remote.cert) groups.push({ t: 'cert', label: TY.cert.g, sc: 99, rows: [{ t: 'cert', l: remote.cert.l, s: remote.cert.s, h: remote.cert.h, noHl: 1 }] });
           if (remote.users.length) {
-            const ur = remote.users.map(u => ({ t: 'user', l: u.n, s: '@' + u.u + (u.l ? ' \u00B7 ' + u.l : ''), h: '/@' + encodeURIComponent(u.u), av: u.a, pro: u.p, max: u.m, ver: u.v, tag: null }));
+            const ur = remote.users.map(u => {
+              const subtitle = ['@' + u.u];
+              if (u.exact && u.uid) subtitle.push('UID ' + u.uid.match(/.{4}/g).join(' '));
+              if (u.l) subtitle.push(u.l);
+              return {
+                t: 'user', l: u.n, s: subtitle.join(' \u00B7 '),
+                h: u.uid ? '/profile?uid=' + u.uid : '/@' + encodeURIComponent(u.u),
+                exact: u.exact, uid: u.uid, av: u.a, pro: u.p, max: u.m, ver: u.v, tag: null
+              };
+            });
             if (remote.more) ur.push({ t: 'user', l: 'See all photographers for \u201C' + q + '\u201D', h: '/photographers?q=' + encodeURIComponent(q), ic: 'arrowr', more: 1, noHl: 1, tag: null });
-            groups.push({ t: 'user', label: TY.user.g, rows: ur, sc: 5.5 });
+            const exact = ur.filter(r => r.exact);
+            if (exact.length) groups.push({ t: 'user', label: 'Exact profile match', exact: true, rows: exact, sc: 110 });
+            groups.push({ t: 'user', label: TY.user.g, rows: ur.filter(r => !r.exact), sc: 5.5 });
           }
         }
         const here2 = pageText().map(it => ({ it, s: scoreHere(it, toks) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 4).map(x => ({ t: 'here', l: snip(x.it.raw, toks), ic: 'search', h: '#', el: x.it.el }));
@@ -1382,7 +1450,12 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         return groups;
       };
       // the smart layer (rules, dictionary, typo repair) wraps the base search once navbar-search.js has loaded
-      const build = (q, toks, remote) => (window.PZGSX && window.PZGSX.build) ? window.PZGSX.build(q, toks, remote, buildBase) : buildBase(q, toks, remote);
+      const build = (q, toks, remote) => {
+        const groups = window.PZGSX?.build ? window.PZGSX.build(q, toks, remote, buildBase, filter) : buildBase(q, toks, remote);
+        // Legal pages come from the current publication, including visibility and search settings.
+        return groups.map(g => ({ ...g, rows: g.rows.filter(r => r.legal || !/^\/legal(?:[/?#]|$)/i.test(r.h || '')) }))
+          .filter(g => g.rows.length).sort((a, b) => Number(!!b.exact) - Number(!!a.exact));
+      };
 
       const run = () => {
         refreshHelpSwitch();
@@ -1390,13 +1463,17 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         if (sbOn()) { showBlocked(); return; }
         const q = input.value.trim();
 
-        if (!q) { idle2(); return; }
+        if (!q) { filter = 'All'; clearTimeout(timer); ++seq; idle2(); return; }
         loadIndex().then(() => { if (input.value.trim() === q) paintFor(q, false); });
         paintFor(q, true);
       };
       const paintFor = (q, allowFetch) => {
         if (sbOn()) { showBlocked(); return; }
-        const toks = tokens(q), key = q.toLowerCase(), hit = RC.get(key);
+        const toks = tokens(q), key = q.toLowerCase(), hit = cached(key);
+        if (hit && hit.profile_lookup === 'uid' && !hit.users.length && (filter === 'People' || (filter === 'All' && !hit.cert))) {
+          paint([], toks, 'No public profile found for this UID.');
+          return;
+        }
         const groups = build(q, toks, hit);
         const ai = { t: 'help', label: 'Ask AI', rows: [{ t: 'help', l: 'Ask PhotoZone AI', s: 'Get an answer from the Help Center and our policies', h: '#', ask: true, ai: 1, noHl: 1, cls: 'pz-act pz-aiRow', tag: 'AI' }] };
         if (helpEnabled && !aiBlocked) {
@@ -1405,34 +1482,37 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         }
         paint(groups, toks, 'No matches for \u201C' + esc(q) + '\u201D');
         if (!allowFetch || q.length < 2 || hit) return;
-        const idLike = /\d/.test(q) && q.replace(/[^A-Za-z0-9]/g, '').length >= 6;   // certificate IDs always go to the server
-        if (!idLike && [...RC].some(([k, v]) => !v.users.length && !v.cert && key.startsWith(k))) return;   // a shorter start already found nobody
         clearTimeout(timer);
         const my = ++seq;
         timer = setTimeout(() => {
-          if (ctrl) ctrl.abort();
-          ctrl = new AbortController();
-          fetch(API + '?a=search&q=' + encodeURIComponent(q), { credentials: 'same-origin', signal: ctrl.signal, headers: { Accept: 'application/json' } })
-            .then(r => r.ok ? r.json() : null)
-            .then(d => {
-              if (!d || !Array.isArray(d.users)) return;
-              const clean = {
-                more: !!d.more, users: d.users.slice(0, 5).filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({ u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '', l: String(u.l || '').slice(0, 80), p: !!u.p, m: !!u.m, v: !!u.v })),
-                cert: d.cert && safeHref(d.cert.h) ? { l: String(d.cert.l).slice(0, 60), s: String(d.cert.s || '').slice(0, 100), h: d.cert.h } : null
-              };
-              RC.set(key, clean);
-              if (my === seq && input.value.trim() === q) paintFor(q, false);
-            }).catch(() => { });
+          lookup(q).then(() => { if (my === seq && input.value.trim() === q) paintFor(q, false); })
+            .catch(err => { if (err.name !== 'AbortError' && input.value.trim() === q) note('Online results are temporarily unavailable.'); });
         }, 140);
       };
       let kt = 0; const wrapEl = input.parentNode, neon = () => { wrapEl.classList.toggle('is-typing', !sbOn() && !!input.value.trim() && document.activeElement === input); wrapEl.classList.add('pz-key'); clearTimeout(kt); kt = setTimeout(() => wrapEl.classList.remove('pz-key'), 140); };
       input.addEventListener('input', neon); input.addEventListener('focus', neon); input.addEventListener('blur', () => wrapEl.classList.remove('is-typing'));
       input.addEventListener('input', run);
       if (floating) input.addEventListener('focus', run);
-      input.addEventListener('keydown', (e) => {
-        const els = [...box.querySelectorAll('.pz-ri')];
+      input.addEventListener('keydown', async (e) => {
+        let els = [...box.querySelectorAll('.pz-ri')];
         if (e.key === 'Escape') { if (floating) { hide(); input.blur(); } return; }
-        if (!els.length) return;
+        if (e.key === 'Enter' && !e.isComposing && act < 0 && input.value.trim().length >= 2 && !sbOn()) {
+          e.preventDefault();
+          const submitted = input.value.trim(), selected = filter;
+          if (!cached(submitted.toLowerCase()) || (selected === 'Photos' && !els.length)) {
+            clearTimeout(timer);
+            try {
+              await lookup(submitted);
+              if (selected === 'Photos') { await needSX(); await window.PZGSX?.settle(submitted); }
+            } catch (err) {
+              if (err.name !== 'AbortError' && input.value.trim() === submitted) note('Search could not finish. Try again.');
+              return;
+            }
+            if (input.value.trim() !== submitted || filter !== selected || document.activeElement !== input || sbOn()) return;
+            paintFor(submitted, false); els = [...box.querySelectorAll('.pz-ri')];
+          }
+        }
+        if (!els.length || e.isComposing) return;
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           act = e.key === 'ArrowDown' ? (act + 1) % els.length : (act - 1 + els.length) % els.length;
@@ -1443,6 +1523,23 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       box.addEventListener('click', (e) => {
         if (e.target.closest('[data-pz-askai]')) { e.preventDefault(); closeAll(); hide(); openHelpChat(''); return; }
         if (sbOn()) { e.preventDefault(); e.stopPropagation(); return; }
+        const tab = e.target.closest('[data-pz-filter]');
+        if (tab) { e.stopPropagation(); filter = tab.dataset.pzFilter; run(); return; }
+        const copy = e.target.closest('[data-copy-profile]');
+        if (copy) {
+          const row = rows[Number(copy.dataset.copyProfile)];
+          if (!row || row.t !== 'user') return;
+          const url = 'https://photozonegraphy.com' + (row.uid ? '/profile?uid=' + row.uid : row.h);
+          const copied = () => note(row.uid ? 'Permanent profile link copied.' : 'Profile link copied.');
+          const fallback = () => {
+            const text = document.createElement('textarea'); text.value = url;
+            text.style.position = 'fixed'; text.style.opacity = '0'; document.body.appendChild(text); text.select();
+            let ok = false; try { ok = document.execCommand('copy'); } catch (err) { } text.remove(); copy.focus();
+            if (ok) copied(); else window.prompt('Copy this profile link', url);
+          };
+          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(copied, fallback); else fallback();
+          return;
+        }
         if (e.target.closest('[data-rclr]')) { e.preventDefault(); store.del(K.recent); run(); return; }
         const a = e.target.closest('.pz-ri'); if (!a) return;
         const r = rows[+a.dataset.i]; if (!r) return;
@@ -1461,13 +1558,9 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
               if (a.dataset.i === '0') {
                 await Promise.all([loadIndex(), needSX()]);
                 if (!IDX.items.length || !window.PZGSX?.settle) throw Error('Search is still loading.');
-                const response = await fetch(API + '?a=search&q=' + encodeURIComponent(submitted));
-                if (!response.ok) throw Error('Search is temporarily unavailable.');
-                const remote = await response.json();
-                if (!Array.isArray(remote.users)) throw Error('Search unavailable.');
+                await lookup(submitted);
                 await window.PZGSX.settle(submitted);
                 if (input.value.trim() !== submitted) return;
-                RC.set(submitted.toLowerCase(), remote);
                 paintFor(submitted, false);
                 if (rows[0] && !rows[0].ask) { input.focus(); return; }
               }

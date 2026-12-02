@@ -40,7 +40,7 @@
   function escHtml(s) {
     var d = document.createElement('div');
     d.textContent = s == null ? '' : s;
-    return d.innerHTML;
+    return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function altText(u) {
@@ -64,6 +64,14 @@
   // infinite-scroll cards and server-rendered cards must look identical.
   function cardHtml(u, source) {
     var tier = u.is_lifetime ? 'lifetime' : (u.pro_active ? 'pro' : 'standard');
+    var name = u.full_name || ('@' + u.username);
+    var profilePath = '/@' + encodeURIComponent(u.username);
+    var publicUid = typeof u.uid === 'string' && /^[1-9][0-9]{15}$/.test(u.uid) ? u.uid : '';
+    if (source === 'search' && publicUid) profilePath = '/profile?uid=' + publicUid;
+    var uidRow = source === 'search' && publicUid
+      ? '<div class="ph-public-uid">UID <span>' + publicUid.match(/.{4}/g).join(' ') + '</span></div>' : '';
+    var share = source === 'search' ? '<button type="button" class="ph-copy-profile" data-share-path="' +
+      (publicUid ? '/profile?uid=' + publicUid : profilePath) + '">Copy profile link</button>' : '';
 
     var verifiedTag = u.is_verified
       ? '<span class="ph-tag ph-tag-verified" tabindex="0">' + ICON_CHECK + '<span class="ph-tooltip">Verified photographer</span></span>'
@@ -92,7 +100,7 @@
       (u.is_verified ? '. Verified photographer on PhotoZone Graphy' : '') +
       (tier === 'lifetime' ? '. Lifetime member' : (tier === 'pro' ? '. Pro member' : '')) + '.';
 
-    var cardLabel = escHtml(u.full_name || '') +
+    var cardLabel = escHtml(name) +
       (u.country ? ', photographer from ' + escHtml(u.country) : ', photographer') +
       (u.is_verified ? ' — Verified' : '') +
       (tier === 'lifetime' ? ' — Lifetime member' : (tier === 'pro' ? ' — Pro member' : ''));
@@ -113,15 +121,15 @@
     }
 
     return (
-      '<a href="/@' + encodeURIComponent(u.username) + '" class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') +
+      '<article class="ph-card tier-' + tier + (u.is_verified ? ' is-verified' : '') +
       '" style="--hue:' + ((u.id * 47) % 360) + '" data-uid="' + u.id + '" data-imgt-ent="profile" data-imgt-surface="directory" data-imgt-id="' + u.id + '" data-imgt-src="' + escHtml(source || 'grid') + '" data-impression-source="' + escHtml(source || 'grid') +
-      '" aria-label="' + cardLabel + '">' +
+      '">' +
       '<div class="ph-card-photo">' + photoHtml + tierMarkHtml + '</div>' +
       '<div class="ph-card-body">' +
       '<span class="ph-sr-only">' + srText + '</span>' +
-      '<div class="ph-card-name-row"><span class="ph-card-name">' + escHtml(u.full_name) + '</span>' + verifiedTag + '</div>' +
-      countryHtml + statsHtml + followBtnHtml +
-      '</div></a>'
+      '<div class="ph-card-name-row"><a class="ph-card-name ph-profile-link" href="' + profilePath + '" aria-label="' + cardLabel + '">' + escHtml(name) + '</a>' + verifiedTag + '</div>' +
+      uidRow + countryHtml + statsHtml + followBtnHtml + share +
+      '</div></article>'
     );
   }
 
@@ -144,7 +152,7 @@
   }
 
   function fetchPage(page, append) {
-    if (state.isLoading) return;
+    if (append && state.isLoading) return;
     state.isLoading = true;
     var myToken = ++state.requestToken;
 
@@ -152,6 +160,8 @@
       spinner.style.display = 'flex';
     } else {
       grid.innerHTML = skeletonHtml(10);
+      state.hasMore = false;
+      spinner.style.display = 'none';
       endMsg.style.display = 'none';
     }
 
@@ -159,7 +169,7 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (myToken !== state.requestToken) return;
-        if (!data.success) return;
+        if (!data.success || !Array.isArray(data.users)) throw new Error('Search failed');
 
         if (!append) grid.innerHTML = '';
 
@@ -168,7 +178,8 @@
             '<div class="ph-empty">' +
             '<div class="ph-empty-icon">' + ICON_PERSON + '</div>' +
             '<p class="ph-empty-title">No photographers found</p>' +
-            '<p class="ph-empty-sub">Try a different search or browse all photographers.</p>' +
+            '<p class="ph-empty-sub">' + (state.query ? 'Check the name, username or all 16 digits of the UID. ' : '') +
+            '<a href="/photographers">Browse all photographers</a></p>' +
             '</div>';
         } else {
           var cardSource = state.query ? 'search' : 'grid';
@@ -197,7 +208,8 @@
   }
 
   function switchView(newView) {
-    if (newView === state.view && !state.query) return;
+    clearTimeout(debounceTimer);
+    if (newView === state.view && !state.query && !searchInput.value) return;
     state.view = newView;
     state.query = '';
     state.page = 1;
@@ -264,10 +276,24 @@
   }
   if (searchClear) {
     searchClear.addEventListener('click', function () {
+      clearTimeout(debounceTimer);
       searchInput.value = '';
       runSearch('');
     });
   }
+
+  if (grid) grid.addEventListener('click', function (event) {
+    var button = event.target.closest('.ph-copy-profile');
+    if (!button) return;
+    var url = new URL(button.dataset.sharePath, location.origin).href;
+    var manualCopy = function () { window.prompt('Copy this profile link', url); };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { manualCopy(); return; }
+    navigator.clipboard.writeText(url).then(function () {
+      button.textContent = 'Link copied';
+      button.setAttribute('aria-live', 'polite');
+      setTimeout(function () { button.textContent = 'Copy profile link'; }, 1800);
+    }, manualCopy);
+  });
 
   var loadMoreObserver = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
