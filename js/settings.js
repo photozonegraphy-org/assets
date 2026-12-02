@@ -820,22 +820,52 @@
       rv.textContent = open ? 'Reveal email' : 'Hide email';
     });
 
-    /* profile QR code */
+    /* profile QR code (permanent uid link, shown under the profile link).
+       Uses qrcode-1.5.1.js when it loaded; if that file is missing or blocked (CDN 404, SRI mismatch, ad blocker) it loads
+       qrcode-generator from cdnjs instead. The box is hidden only when both fail. */
     var qr = $('#profileQr');
     if (qr) {
-      var drawQr = function () {
-        if (!window.QRCode) { qr.parentNode.hidden = true; return; }
-        QRCode.toCanvas(qr, qr.dataset.url, { width: 180, margin: 2, errorCorrectionLevel: 'M' }, function (e) { if (e) qr.parentNode.hidden = true; });
+      var QR_FALLBACK = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+      var qrLoading = null;
+      var loadFallback = function () {
+        if (window.qrcode) return Promise.resolve();
+        if (qrLoading) return qrLoading;
+        qrLoading = new Promise(function (ok, no) {
+          var s = document.createElement('script'); s.src = QR_FALLBACK; s.async = true;
+          s.onload = function () { window.qrcode ? ok() : no(); }; s.onerror = no; document.head.appendChild(s);
+        });
+        return qrLoading;
       };
-      if (window.QRCode) drawQr(); else window.addEventListener('load', drawQr);
+      var paintModules = function (cv, url, size, quiet) {
+        var m = window.qrcode(0, 'M'); m.addData(url); m.make();
+        var n = m.getModuleCount(), cell = Math.max(1, Math.floor(size / (n + quiet * 2))), off = Math.floor((size - cell * n) / 2);
+        cv.width = cv.height = size;
+        var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#121417';
+        for (var r = 0; r < n; r++) for (var q = 0; q < n; q++) if (m.isDark(r, q)) c.fillRect(off + q * cell, off + r * cell, cell, cell);
+      };
+      /* draw(canvas, size, quiet) -> Promise */
+      var drawTo = function (cv, size, quiet) {
+        var url = qr.dataset.url;
+        var viaLib = new Promise(function (ok, no) {
+          if (!window.QRCode || !QRCode.toCanvas) return no();
+          QRCode.toCanvas(cv, url, { width: size, margin: quiet, errorCorrectionLevel: 'M' }, function (e) { e ? no(e) : ok(); });
+        });
+        return viaLib.catch(function () { return loadFallback().then(function () { paintModules(cv, url, size, quiet); }); });
+      };
+      qr.parentNode.hidden = false;
+      var start = function () { drawTo(qr, 180, 2).catch(function () { qr.parentNode.hidden = true; }); };
+      if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
       $('#qrDownload').addEventListener('click', function () {
+        var btn = this; btn.disabled = true;
         var big = document.createElement('canvas');
-        QRCode.toCanvas(big, qr.dataset.url, { width: 800, margin: 3, errorCorrectionLevel: 'M' }, function () {
+        drawTo(big, 800, 3).then(function () {
           big.toBlob(function (b) {
+            if (!b) { btn.disabled = false; return; }
             var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'photozone-profile-qr.png';
             document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+            btn.disabled = false;
           });
-        });
+        }).catch(function () { btn.disabled = false; });
       });
     }
 

@@ -231,7 +231,8 @@
     }
   };
 
-  function pushCard(el) {
+  /* variant 's' = the flat row used in Settings (matches settings.css); default = the box used on the notifications page */
+  function pushCard(el, variant) {
     async function paint() {
       var s = 'unavailable'; try { s = await push.state(); } catch (e) { }
       var text = {
@@ -242,6 +243,12 @@
         unsupported: ['Not supported in this browser', 'This browser cannot show web notifications. Try Chrome, Edge, Firefox or Safari.'],
         unavailable: ['Browser alerts are not enabled yet', 'This feature is being set up. In-app notifications still work.']
       }[s];
+      if (variant === 's') {
+        var pill = { on: '<span class="pill ok">On</span>', off: '<span class="pill">Off</span>', denied: '<span class="pill warn">Blocked</span>' }[s] || '';
+        var sb = s === 'on' ? '<button type="button" class="btn btn-sm" data-p="test">Send test</button><button type="button" class="btn btn-sm btn-danger-outline" data-p="off">Turn off</button>' : (s === 'off' ? '<button type="button" class="btn btn-sm btn-primary" data-p="on">Turn on</button>' : '');
+        el.innerHTML = '<div class="row row-btn"><div class="row-text"><div class="row-title">' + text[0] + ' ' + pill + '</div><div class="row-desc">' + text[1] + '</div></div><div class="row-actions">' + sb + '</div></div>';
+        return;
+      }
       var btn = s === 'on' ? '<button class="pzn-btn" data-p="test">Send test</button><button class="pzn-btn" data-p="off">Turn off</button>' : (s === 'off' ? '<button class="pzn-btn p" data-p="on">Turn on</button>' : '');
       el.innerHTML = '<div class="pzn-box"><span class="pzn-ic t-' + (s === 'on' ? 'green' : (s === 'off' ? 'blue' : 'gray')) + '">' + icon(s === 'denied' ? 'lock' : 'bell', 18) + '</span><span class="pzn-tx"><b>' + text[0] + '</b><span>' + text[1] + '</span></span><span style="display:flex;gap:8px;flex-wrap:wrap">' + btn + '</span></div>';
     }
@@ -251,7 +258,7 @@
       try {
         if (b.dataset.p === 'on') await push.enable();
         else if (b.dataset.p === 'off') await push.disable();
-        else { await push.test(); b.textContent = 'Test requested'; return setTimeout(paint, 1500); }
+        else { await push.test(); b.textContent = 'Test sent'; return setTimeout(paint, 1500); }
       } catch (err) { alert(err.message || 'Something went wrong.'); }
       paint();
     };
@@ -259,49 +266,61 @@
   }
 
   /* ---------------------------------------------------------------- preferences */
+  function sw(k, on, off, label) {
+    return '<label class="np-tg"><span>' + label + '</span><span class="sw sm"><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(label) + '"><span class="sw-track"></span><span class="sw-thumb"></span></span></label>';
+  }
+  /* Settings > Notifications. Uses the same flat rows and green switches as the rest of the Settings page (classes from settings.css). */
   async function mountPrefs(root) {
-    root.innerHTML = '<div class="pzn-page" style="padding:0"><div id="pznPushCard"></div><button type="button" class="pzn-btn p" id="pznAcceptAll" disabled>Accept all in-app and push notifications</button><p role="status" id="pznAcceptStatus"></p><div class="pzn-card" id="pznPrefList">' + skeleton(4) + '</div><p class="pzn-note">Security and announcement messages always appear in your notification list. Browser alerts are per category and apply to every device you turned alerts on for.</p></div>';
+    root.innerHTML =
+      '<div class="group"><h3 class="group-title">This device</h3><p class="group-desc">Browser alerts reach you even when PhotoZone is closed.</p>' +
+      '<div class="list"><div class="np-push" id="pznPushCard"></div>' +
+      '<div class="row row-btn"><div class="row-text"><div class="row-title">Turn on all notifications</div><div class="row-desc">In-app and browser alerts for every kind of message below, starting with this device.</div></div>' +
+      '<div class="row-actions"><button type="button" class="btn btn-sm btn-primary" id="pznAcceptAll" disabled>Turn on all</button></div></div></div>' +
+      '<div class="status-line" id="pznAcceptStatus" role="status" hidden></div></div>' +
+      '<div class="group"><h3 class="group-title">What you hear about</h3><p class="group-desc">Choose where each kind of message shows up.</p>' +
+      '<div class="list" id="pznPrefList">' + skeleton(4) + '</div>' +
+      '<p class="foot-note">Security and announcement messages always appear in your notification list. Browser alerts apply to every device you turned alerts on for.</p></div>';
     await meta();
-    pushCard(root.querySelector('#pznPushCard'));
+    pushCard(root.querySelector('#pznPushCard'), 's');
     var d = await call('prefs_get');
     var list = root.querySelector('#pznPrefList');
-    list.innerHTML = '<div class="pzn-prefs">' + Object.keys(META.cats).map(function (k) {
+    list.innerHTML = Object.keys(META.cats).map(function (k) {
       var c = META.cats[k], p = d.prefs[k];
-      return '<div class="pzn-pref" data-cat="' + k + '"><span class="pzn-ic t-gray">' + icon(c.icon, 18) + '</span><span class="pzn-tx"><b>' + esc(c.label) + '</b><span>' + esc(c.desc) + '</span></span>' +
-        '<label class="pzn-tg">In app<span class="pzn-sw"><input type="checkbox" data-k="in_app"' + (p.in ? ' checked' : '') + (c.lock ? ' disabled' : '') + '><i></i></span></label>' +
-        '<label class="pzn-tg">Push<span class="pzn-sw"><input type="checkbox" data-k="push"' + (p.push ? ' checked' : '') + '><i></i></span></label></div>';
-    }).join('') + '</div>';
+      return '<div class="row np-pref" data-cat="' + k + '"><div class="row-text"><div class="row-title">' + esc(c.label) + '</div><div class="row-desc">' + esc(c.desc) + '</div></div>' +
+        '<div class="np-sws">' + sw('in_app', p.in, c.lock, 'In app') + sw('push', p.push, false, 'Push') + '</div></div>';
+    }).join('');
     const accept = root.querySelector('#pznAcceptAll');
     const status = root.querySelector('#pznAcceptStatus');
+    const say = function (msg, kind) { status.hidden = !msg; status.className = 'status-line' + (kind ? ' ' + kind : ''); status.textContent = msg || ''; };
     accept.disabled = false;
     accept.onclick = async function () {
-      accept.disabled = true;
+      accept.disabled = true; accept.textContent = 'Turning on';
       list.inert = true;
       root.querySelector('#pznPushCard').inert = true;
-      status.textContent = 'Saving your choices…';
+      say('Saving your choices');
       // Start permission handling directly from the member's click.
       const device = push.enable().then(() => '', error => error.message);
       try {
         await call('prefs_enable_all', {});
         list.querySelectorAll('input[data-k]').forEach(input => { input.checked = true; });
         const issue = await device;
-        status.textContent = issue ? 'All categories are enabled. ' + issue : 'All in-app and push notifications are on for this device.';
+        if (issue) say('Every category is on. This device is not set up for alerts yet: ' + issue, 'warn'); else say('Every category is on, and this device will get alerts.', 'ok');
       } catch (error) {
         const issue = await device;
-        status.textContent = 'Could not save category preferences. ' + (issue || 'This device is registered for push.') + ' Please try again.';
+        say('Could not save your choices. ' + (issue || 'Please try again.'), 'err');
       } finally {
-        accept.disabled = false;
+        accept.disabled = false; accept.textContent = 'Turn on all';
         list.inert = false;
         root.querySelector('#pznPushCard').inert = false;
-        pushCard(root.querySelector('#pznPushCard'));
+        pushCard(root.querySelector('#pznPushCard'), 's');
       }
     };
     list.onchange = async function (e) {
       var i = e.target.closest('input[data-k]'); if (!i) return;
-      var row = i.closest('.pzn-pref'), body = { cat: row.dataset.cat }; body[i.dataset.k] = i.checked ? 1 : 0;
+      var row = i.closest('.np-pref'), body = { cat: row.dataset.cat }; body[i.dataset.k] = i.checked ? 1 : 0;
       list.inert = true; accept.disabled = true;
-      try { await call('prefs_set', body); status.textContent = ''; }
-      catch (error) { i.checked = !i.checked; status.textContent = 'Could not save. Please try again.'; }
+      try { await call('prefs_set', body); say(''); }
+      catch (error) { i.checked = !i.checked; say('Could not save that. Please try again.', 'err'); }
       finally { list.inert = false; accept.disabled = false; }
     };
   }
