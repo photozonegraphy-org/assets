@@ -1301,7 +1301,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     function openHelpChat(q, restore) {
       const go = () => { if (!aiUI) aiUI = window.PZGAI.create(aiCtx()); aiUI.open(q, restore); };
       if (window.PZGAI) return go();
-      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=1', () => !!window.PZGAI).then(go).catch(() => { });
+      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=2', () => !!window.PZGAI).then(go).catch(() => { });
     }
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) { try { sessionStorage.removeItem(AI_KEY); } catch (err) { } } });
     function aiCtx() {

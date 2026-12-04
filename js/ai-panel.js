@@ -344,6 +344,7 @@
         function lockLimit(kind, qt) {
             var monthly = kind === 'month', has = !!(qt && qt.limit > 0), resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;
             var cta = !monthly && qt && qt.next ? '<a class="go" href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '</a> <small style="color:#59636e">Up to ' + qt.next.limit + ' questions a day</small>' : '';
+            if (qt && qt.plan && qt.plan !== 'guest') cta += ' <a class="go" href="/checkout#ai">Get an AI pack</a>';
             var left = lockWith(kind, monthly ? 'AI help is at capacity' : has ? 'Daily AI limit reached' : 'AI help needs an account',
                 monthly ? 'PhotoZone AI reached its limit for this month. It returns on the 1st.' : has ? 'You used all ' + qt.limit + ' of today’s questions.' : 'Create a free account to ask PhotoZone AI questions.', cta);
             if (!monthly && has) {
@@ -367,7 +368,7 @@
                     if (configSig !== d.ui.revision) { configSig = d.ui.revision; turnsMem.forEach(function (t) { repaint(t); }); var h = chat.querySelector('.pza-hello'); if (h) h.replaceWith(welcome()); persist(); }
                 }
                 if (!d.quota) return;
-                var qt = d.quota, reason = d.monthFull ? 'month' : qt.left <= 0 ? 'daily' : '', changed = !quota || quota.limit !== qt.limit || quota.used !== qt.used;
+                var qt = d.quota, reason = d.monthFull ? 'month' : qt.left <= 0 ? 'daily' : '', changed = !quota || quota.limit !== qt.limit || quota.used !== qt.used || quota.pack !== qt.pack;
                 paintQuota(qt);
                 if (reason && (lockKind !== reason || changed)) lockLimit(reason, qt);
                 if (!reason && locked) unlock();
@@ -545,8 +546,9 @@
             return s + '</svg>';
         }
         function useNumbers(qt) {
-            var pct = Math.max(0, Math.min(100, qt.left / qt.limit * 100)), secs = Math.max(60, (qt.reset || 0) - (Date.now() - quotaAt) / 1000);
-            return { head: qt.left + ' of ' + qt.limit + ' left today', pct: pct, sub: 'Resets in ' + fmtLeft(secs) + ' (00:00 UTC). Greetings and quick answers are free and not counted.' };
+            var pack = qt.pack || 0, own = Math.max(0, qt.left - pack);
+            var pct = Math.max(0, Math.min(100, own / qt.limit * 100)), secs = Math.max(60, (qt.reset || 0) - (Date.now() - quotaAt) / 1000);
+            return { head: own + ' of ' + qt.limit + ' left today' + (pack ? ', plus ' + pack + ' in your AI pack' : ''), pct: pct, sub: 'Resets in ' + fmtLeft(secs) + ' (00:00 UTC). Greetings and quick answers are free and not counted.' };
         }
         function updateUsageNumbers() {   // the chart is drawn once; polling only touches these numbers
             var h = setEl.querySelector('[data-use-head]'); if (!h || !quota || !(quota.limit > 0)) return;
@@ -559,7 +561,8 @@
                 var top = !(qt.limit > 0) ? '<div class="pza-use"><b>No AI questions on this plan</b><span class="pza-fineprint">Quick answers are still free.</span></div>'
                     : '<div class="pza-use"><b data-use-head></b><div class="pza-meter"><i data-use-meter></i></div><p class="pza-fineprint" data-use-sub></p></div>';
                 el.innerHTML = top + '<h4>Last 14 days</h4><div data-chart><p class="pza-fineprint">Loading chart</p></div><p class="pza-fineprint">Plan: ' + esc(qt.plan === 'guest' ? 'Not signed in' : qt.plan.charAt(0).toUpperCase() + qt.plan.slice(1)) + '</p>' +
-                    (qt.next ? '<p><a href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '</a> for up to ' + qt.next.limit + ' questions a day.</p>' : '');
+                    (qt.next ? '<p><a href="' + esc(qt.next.href) + '">' + esc(qt.next.cta) + '</a> for up to ' + qt.next.limit + ' questions a day.</p>' : '') +
+                    (qt.plan !== 'guest' ? '<p><a href="/checkout#ai">Get an AI pack</a> for extra requests.</p>' : '');
                 updateUsageNumbers();
                 return api('usage').then(function (d) {
                     var box = el.querySelector('[data-chart]'); if (!box) return;

@@ -109,8 +109,18 @@ function loadGensokiSettings() {
 }
 function saveGensokiSettings(settings) {
   try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { console.warn('Could not save AI settings:', e); }
+  // keep Settings > AI in step, so every upload page uses the same choice
+  const token = document.getElementById('csrf_token');
+  if (token) fetch('/ai_settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: token.value, content: settings }) }).catch(() => { });
 }
 let gensokiSettings = loadGensokiSettings();
+fetch('/ai_settings', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || !d.success || !d.saved) return;
+  ['altText', 'captions', 'tags', 'categories'].forEach(k => { gensokiSettings[k] = !!d.content[k]; });
+  try { localStorage.setItem(GENSOKI_SETTINGS_KEY, JSON.stringify(gensokiSettings)); } catch (e) { /* ignore */ }
+  const panel = document.getElementById('gensokiSettingsPanel');
+  if (panel) panel.querySelectorAll('input[type=checkbox]').forEach(el => el.dispatchEvent(new CustomEvent('pzg-ai-sync')));
+}).catch(() => { });
 
 let selectedLocationId = null;
 let selectedLocationName = null;
@@ -524,6 +534,7 @@ function initGensokiSettingsUI() {
     const el = document.getElementById('gsToggle' + domKey);
     if (!el) return;
     el.checked = !!gensokiSettings[map[domKey]];
+    el.addEventListener('pzg-ai-sync', function () { this.checked = !!gensokiSettings[map[domKey]]; });
     el.addEventListener('change', function () { gensokiSettings[map[domKey]] = this.checked; saveGensokiSettings(gensokiSettings); });
   });
 }

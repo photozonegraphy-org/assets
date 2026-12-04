@@ -4584,3 +4584,76 @@ html:not(.js) .res {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Notes as flat text with a star: no box, icon or side bar */
+.value-note,
+.notice-box,
+.notice-box.warn,
+.notice-box.info,
+.page .block .notice-box {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+}
+
+.value-note::before,
+.notice-box::before {
+  content: "* ";
+  font-weight: 700;
+}
+
+.value-note > .ic,
+.notice-box > .ic {
+  display: none;
+}
+
+.value-note {
+  color: var(--accent);
+}
+
+.notice-box.warn,
+.page .block .notice-box.warn {
+  color: #b03a2e;
+}
+
+.notice-box.info {
+  color: var(--accent);
+}
+
+.value-note strong,
+.notice-box strong,
+.notice-box a,
+.value-note a {
+  color: inherit;
+}
+
+.disclaimer {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.disclaimer p::before {
+  content: "* ";
+}
+
+.disclaimer-icons {
+  gap: 6px 18px;
+}
+
+.disclaimer-icons li {
+  gap: 4px;
+}
+
+.disclaimer-icons li::before {
+  content: "*";
+  color: var(--accent);
+}
+
+.disclaimer-icons .ic {
+  display: none;
+}

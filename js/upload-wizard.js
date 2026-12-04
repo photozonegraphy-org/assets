@@ -599,6 +599,13 @@ body.pzu-lock{overflow:hidden;}
     if (scrollbar > 0) document.body.style.paddingRight = scrollbar + 'px';
     isOpen = true;
     window.__pzgUploadWizardOpen = true;
+    /* Settings > AI: the same choice on every upload page */
+    getJson('/ai_settings').then(function (d) {
+      if (!d || !d.success || !d.saved) return;
+      ['altText', 'captions', 'tags', 'categories'].forEach(function (k) { W.ai.settings[k] = !!d.content[k]; });
+      try { localStorage.setItem(CONFIG.aiKey, JSON.stringify(W.ai.settings)); } catch (e) { /* ignore */ }
+      renderAi();
+    }).catch(function () { /* keep the local choice */ });
     emit('shown');
 
     /* save_image.php starts a new security token after every successful upload, so the wizard asks for the current one. */
@@ -1281,7 +1288,8 @@ body.pzu-lock{overflow:hidden;}
         W.altEdit = t.checked; var al = main.querySelector('#pzuAltIn'); if (al) { al.readOnly = !t.checked; if (t.checked) al.focus(); }
         if (t.checked && W.altAiOriginal !== null) W.altSource = 'ai_edited'; else if (!t.checked && W.altAiOriginal !== null && W.alt === W.altAiOriginal) W.altSource = 'ai_generated';
       }
-      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.aiKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ } }
+      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.aiKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ }
+        fetch('/ai_settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: W.csrf, content: W.ai.settings }) }).catch(function () { }); }
       else if (id === 'pzuMonthly') { W.monthlyOn = t.checked; if (!t.checked) W.themeId = ''; var b = main.querySelector('#pzuMonthlyBox'); if (b) b.innerHTML = monthlyHtml(); refreshNav(); }
       else if (id === 'pzuTheme') { W.themeId = t.value; refreshNav(); }
     });
