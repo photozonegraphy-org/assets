@@ -139,7 +139,7 @@ function renderEmpty() {
     favorites: ['No favorites yet', 'Tap the star on any photo to keep it here.'],
     trash: ['Trash is empty', 'Deleted items stay here for ' + C.trashDays + ' days before they are removed for good.'],
   }[S.view] || ['Nothing here', ''];
-  const box = h('div', { class: 'pzc-empty' }, h('h2', { text: S.q ? 'Nothing matches “' + S.q + '”' : m[0] }), h('p', { text: S.q ? 'Try fewer words, a tag (tag:holiday), a year (2024) or a type (type:video).' : m[1] }));
+  const box = h('div', { class: 'pzc-empty' }, h('h2', { text: S.q ? 'Nothing matches “' + S.q + '”' : m[0] }), h('p', { text: S.q ? 'Try fewer words, or something like videos last month, june 2025, over 20mb or a person’s name.' : m[1] }));
   if (!S.q && (S.view === 'photos' || S.view === 'folders')) box.append(h('button', { class: 'pzc-btn pzc-btn-primary', onclick: () => openUploadDialog() }, PZC.icon('upload', 18), 'Upload files'));
   el.content.append(box);
 }
@@ -1432,6 +1432,7 @@ function generalCard(row, select, toggle) {
     row('Enable PhotoZone Hosting', 'Public links, folders and analytics. Details: photozonegraphy.com/pricing/hosting', st.showHosting
       ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Turn off', onclick: act(async () => { if (await PZC.confirm('This turns off every public link and hides Hosting. You can turn it on again later.', { title: 'Turn off Hosting?', ok: 'Turn off' })) { await PZC.api('hosting.php', { body: { action: 'pause_all' } }); st.showHosting = false; savePrefs(); applyAppearance(); route(); } }) })
       : h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Turn on', onclick: act(async () => { if (await hostEnsure()) { st.showHosting = true; savePrefs(); applyAppearance(); route(); } }) })),
+    window.PZCPwa && !PZCPwa.installed() ? row('Install as app', 'Open Cloud from your home screen or desktop.', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Install', onclick: act(() => PZCPwa.install()) })) : null,
     row('Activity', 'Uploads, imports, exports and hosting changes.', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Open activity', onclick: () => { location.hash = '#/activity'; } })),
     row('Archive', 'Items you moved out of your timeline.', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Open archive', onclick: () => { location.hash = '#/archive'; } })),
     row('Import and export', 'Move files in from, or out to, this device, Google Drive, Google Photos and Dropbox.', h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Import', onclick: () => PZCIntegrations.hub('import') }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Export', onclick: () => PZCIntegrations.hub('export') }))));
@@ -1913,7 +1914,7 @@ document.addEventListener('keydown', (e) => {
 
 const moreBtn = document.querySelector('.pzc-tabbar [data-more]');
 if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Shared links', icon: 'link', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
-  { label: 'Import from this device', icon: 'upload', onClick: () => importDevice() }, { label: 'Codespace', icon: 'file', onClick: () => { location.hash = '#/codespace'; } }, { label: 'People & pets', icon: 'sparkle', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
+  { label: 'Import from this device', icon: 'upload', onClick: () => importDevice() }, ...(window.PZCPwa && !PZCPwa.installed() ? [{ label: 'Install as app', icon: 'download', onClick: () => PZCPwa.install() }] : []), { label: 'Codespace', icon: 'file', onClick: () => { location.hash = '#/codespace'; } }, { label: 'People & pets', icon: 'sparkle', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'copy', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
 PZC.hydrateIcons();
 applyAppearance();
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('.pzc-tile,.pzc-folder,.pzc-cs-row,[data-ctx]')) e.preventDefault(); }, true);   // only Cloud's own menus open

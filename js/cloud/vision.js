@@ -154,7 +154,9 @@ async function scanLibrary(opts) {
       if (!r.has_more || !cursor) break;
     }
     await flush();
-    peopleCache = null; await syncPeople(o.strict);
+    peopleCache = null;
+    // A stopped scan is only part of the library, so it must not replace a People list that is already saved.
+    if (!state.stop || !(((await summary()).people || []).length)) await syncPeople(o.strict);
   } catch (e) { state.error = e.message; try { await flush(); } catch (_) {} throw e; }
   finally { state.running = false; peopleCache = null; }
 }
