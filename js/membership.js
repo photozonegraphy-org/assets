@@ -179,23 +179,27 @@
     /* Highlight the section you are reading in the sticky bar. */
     function initScrollSpy() {
         const links = $$('.subnav a[href^="#"]');
-        if (!links.length || !('IntersectionObserver' in window)) return;
+        if (!links.length) return;
         const items = links.map(link => ({ link, section: document.getElementById(link.getAttribute('href').slice(1)) })).filter(i => i.section);
-        const setCurrent = link => links.forEach(other => {
-            if (other === link) {
-                other.setAttribute('aria-current', 'true');
-                const bar = other.parentElement;
-                if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: other.offsetLeft - (bar.clientWidth - other.offsetWidth) / 2, behavior: 'smooth' });
-            } else other.removeAttribute('aria-current');
-        });
-        const seen = new Map();
-        const io = new IntersectionObserver(entries => {
-            entries.forEach(e => seen.set(e.target, e.isIntersecting ? e.intersectionRatio : 0));
-            let best = null, bestRatio = 0;
-            items.forEach(i => { const r = seen.get(i.section) || 0; if (r > bestRatio) { best = i; bestRatio = r; } });
-            if (best) setCurrent(best.link);
-        }, { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.1, 0.25, 0.5, 1] });
-        items.forEach(i => io.observe(i.section));
+        let current = null, queued = false;
+        const update = () => {
+            queued = false;
+            // The current section is the last one whose top has passed the upper third of the screen.
+            const mark = window.innerHeight * 0.35;
+            let best = null;
+            items.forEach(i => { if (i.section.getBoundingClientRect().top <= mark) best = i; });
+            if (best === current) return;
+            current = best;
+            links.forEach(l => l.removeAttribute('aria-current'));
+            if (!best) return;
+            best.link.setAttribute('aria-current', 'true');
+            const bar = best.link.parentElement;
+            if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: best.link.offsetLeft - (bar.clientWidth - best.link.offsetWidth) / 2, behavior: 'smooth' });
+        };
+        const queue = () => { if (!queued) { queued = true; window.requestAnimationFrame(update); } };
+        window.addEventListener('scroll', queue, { passive: true });
+        window.addEventListener('resize', queue, { passive: true });
+        update();
     }
 
     function initModal() {

@@ -4246,3 +4246,59 @@ html:not(.js) .res {
 .allowance-max strong {
     color: var(--ink);
 }
+
+/* ═════════ Layout fixes: top section, plan cards, comparison table, flat look ═════════ */
+
+/* Top section: one column, read from top to bottom */
+.hero { display: block; max-width: none; padding: 28px 0 32px; border-bottom: 1px solid var(--line); }
+.hero-title { max-width: none; margin: 0 0 12px; }
+.hero-sub { max-width: 76ch; margin: 0; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.hero.split { display: grid; }
+
+/* Plan cards: every row lines up across Free, Pro and Max */
+.plan-cards.plan-cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(8, auto) 1fr; row-gap: 0; align-items: stretch; }
+.plan-cards-3 .plan-card.plan-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: span 9; row-gap: 0; align-content: start; padding: 24px; }
+.plan-cards-3 .plan-card > * { grid-column: 1; min-width: 0; }
+.plan-cards-3 .plan-card > .plan-ribbon { grid-row: 1; justify-self: start; align-self: start; }
+.plan-cards-3 .plan-card > .plan-name { grid-row: 2; display: flex; align-items: center; gap: 10px; }
+.plan-cards-3 .plan-card > .plan-tag { grid-row: 3; min-height: 0; }
+.plan-cards-3 .plan-card > .price-block { grid-row: 4; min-height: 0; margin: 18px 0 0; }
+.plan-cards-3 .plan-card > .chips { grid-row: 5; align-content: start; margin-top: 12px; }
+.plan-cards-3 .plan-card > .plan-cta { grid-row: 6; align-self: end; justify-content: center; text-align: center; width: 100%; max-width: none; margin-top: 16px; }
+.plan-cards-3 .plan-card > .plan-note-link { grid-row: 7; margin-top: 8px; text-align: center; }
+.plan-cards-3 .plan-card > .plan-fine { grid-row: 8; margin-top: 10px; }
+.plan-cards-3 .plan-card > .plan-list { grid-row: 9; align-content: start; margin-top: 18px; }
+
+/* Comparison table header: names, prices and buttons start and end on the same lines */
+.cmp3 .pt-head-cell { height: 1px; }
+.cmp3 .pt-head-cell .pt-tagline { min-height: 3em; }
+.cmp3 .pt-compare-label { vertical-align: top !important; padding-top: 26px !important; }
+
+/* Flat look: no gradients or drop shadows */
+.plan-pro, .tier-card.is-featured, .hub-card.is-main, .tier.hot { background: #fff; box-shadow: none; }
+.subnav { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+@media (max-width: 1100px) {
+  .plan-cards.plan-cards-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; row-gap: 20px; }
+  .plan-cards-3 .plan-card.plan-card { grid-template-rows: none; grid-row: auto; }
+  .plan-cards-3 .plan-card > * { grid-row: auto !important; }
+  .plan-cards-3 .plan-card > .plan-cta { align-self: start; }
+  .plan-cards-3 .plan-card.plan-free { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .plan-cards.plan-cards-3 { grid-template-columns: minmax(0, 1fr); }
+  .js .plan-cards-3 .plan-card.plan-card:not(.is-active) { display: none; }
+  .plan-cards-3 .plan-card.plan-free { grid-column: auto; }
+  .hero { padding: 16px 0 22px; }
+  .hero-actions .pt-cta { flex: 1 1 100%; max-width: none; }
+  .cmp3 .pt-head-cell { height: auto; }
+  .cmp3 .pt-head-cell .pt-tagline { min-height: 0; }
+}
+
+/* Phones: the three billing buttons stay inside the screen */
+@media (max-width: 700px) {
+  .plans-bar .bill-toggle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .plans-bar .bill-toggle .bt-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 8px 4px; white-space: normal; text-align: center; }
+  .plans-bar .bill-toggle .bt-save { margin: 0; white-space: nowrap; font-size: .64rem; padding: 2px 6px; }
+}
