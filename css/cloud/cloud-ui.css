@@ -1,0 +1,203 @@
+/* PhotoZone Cloud — interface layer, loaded after cloud.css. Remove its <link> in cloud/index.php to go back to the old look.
+   Flat and quiet: thin lines, one accent (your choice in Settings), no gradients, no heavy cards. Sizes use rem and clamp() so browser zoom works. */
+
+:root, :root[data-pzc-theme="light"] {
+  
+  --line: #e7e9e7; --line-strong: #d3d7d4; --bg-sunk: #f5f6f5; --bg-hover: #eef0ee; --ink: #101311; --ink-2: #3b413d; --ink-3: #626862; --ink-4: #6d736e;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-pzc-theme="light"]) { --line: #26292b; --line-strong: #383c3f; --bg-sunk: #0d0e0f; --bg-hover: #1e2123; --ink: #f2f4f3; --ink-2: #c8ccca; --ink-3: #99a09b; --ink-4: #8d948f; } }
+:root {
+  --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --top: 4rem; --side: 14rem; --ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+html.pz-cloud body .pzc-app { background: var(--bg); }
+
+/* ---------- top: search + upload ---------- */
+html body .pzc-app .pzc-top { background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none; padding: 0 clamp(.6rem, 2vw, 1.5rem); gap: .75rem; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html body .pzc-app .pzc-search { flex: 1; max-width: 44rem; margin: 0 auto; height: 2.75rem; border-radius: 99px; border: 1px solid transparent; background: var(--bg-sunk); box-shadow: none; transition: border-color .2s, background .2s; position: relative; }
+html body .pzc-app .pzc-search:focus-within { background: var(--bg); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+.pzc-btn { border-radius: .6rem; transition: background .15s, border-color .15s, transform .12s var(--ease); }
+.pzc-btn:active { transform: scale(.97); }
+html body .pzc-app #pzcUploadBtn { border-radius: 99px; height: 2.75rem; padding: 0 1.25rem; }
+.pzc-suggest { position: absolute; left: 0; right: 0; top: calc(100% + .4rem); z-index: 60; background: var(--bg); border: 1px solid var(--line); border-radius: 1rem; padding: .4rem; box-shadow: 0 14px 34px -16px rgba(0, 0, 0, .28); max-height: min(22rem, 60vh); overflow: auto; animation: pzu-drop .18s var(--ease); }
+.pzc-suggest[hidden] { display: none; }
+.pzc-suggest b { display: block; padding: .4rem .7rem; font-size: .75rem; color: var(--ink-4); font-weight: 700; }
+.pzc-suggest button { display: flex; width: 100%; align-items: center; gap: .65rem; border: 0; background: none; text-align: left; padding: .55rem .7rem; border-radius: .6rem; color: var(--ink); font: 600 .9rem var(--font); cursor: pointer; }
+.pzc-suggest button:hover, .pzc-suggest button.on { background: var(--bg-hover); }
+.pzc-suggest button small { margin-left: auto; color: var(--ink-4); font-weight: 500; }
+
+/* ---------- sidebar ---------- */
+html body .pzc-app .pzc-side { background: var(--bg); border-right: 1px solid var(--line); box-shadow: none; padding: .75rem .6rem; gap: 1px; }
+.pzc-side-h { display: block; margin: .9rem .75rem .3rem; font-size: .75rem; font-weight: 700; color: var(--ink-4); }
+html body .pzc-side .pzc-nav { border-radius: .6rem; min-height: 2.4rem; font-size: .875rem; font-weight: 600; color: var(--ink-2); background: none; box-shadow: none; transition: background .15s, color .15s; position: relative; }
+html body .pzc-side .pzc-nav:hover { background: var(--bg-hover); color: var(--ink); }
+html body .pzc-side .pzc-nav.active { background: var(--accent-tint); color: var(--accent-ink); font-weight: 700; }
+html body .pzc-side .pzc-nav .pzc-i { width: 1.15rem; height: 1.15rem; }
+html body .pzc-side .pzc-storage { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; margin-top: auto; padding: .9rem .75rem .25rem; }
+
+/* ---------- main: heading, filters ---------- */
+html body .pzc-app .pzc-main { background: var(--bg); padding-left: clamp(.6rem, 2vw, 1.75rem); padding-right: clamp(.6rem, 2vw, 1.75rem); padding-top: 1rem; min-width: 0; }
+.pzc-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; }
+.pzc-title { font-size: clamp(1.25rem, 1.05rem + .8vw, 1.65rem); letter-spacing: -.02em; }
+#pzcHead > .pzc-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: .15rem 0; margin: .5rem 0 .75rem; gap: .4rem; }
+#pzcHead > .pzc-tools::-webkit-scrollbar, .pzc-head .pzc-tools::-webkit-scrollbar { display: none; }
+#pzcHead > .pzc-tools:empty { display: none; }
+.pzc-chip { flex: none; border: 1px solid transparent; background: var(--bg-sunk); color: var(--ink-2); border-radius: 99px; padding: .4rem .85rem; box-shadow: none; transition: background .15s, color .15s; }
+.pzc-chip:hover { background: var(--bg-hover); }
+.pzc-chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pzc-head .pzc-select { border-radius: 99px; height: 2.25rem; background-color: var(--bg); }
+.pzc-density { border-radius: 99px; overflow: hidden; }
+
+/* ---------- photo grid ---------- */
+.d-s { --tile: clamp(6rem, 9vw, 8rem); }
+.d-m { --tile: clamp(7rem, 13vw, 11.5rem); }
+.d-l { --tile: clamp(9rem, 20vw, 17rem); }
+.pzc-day { margin-bottom: 1.5rem; }
+.pzc-day-head h3 { font-size: .95rem; }
+.pzc-day-grid, .pzc-flat-grid:not(.list) { gap: 4px; }
+html body .pzc-tile { border-radius: .4rem; overflow: hidden; box-shadow: none; animation: pzu-in .35s var(--ease) backwards; }
+html body .pzc-tile:hover { transform: none; box-shadow: none; }
+.pzc-tile .pzc-tile-media { transition: opacity .25s, transform .45s var(--ease); }
+@media (hover: hover) { .pzc-tile:hover .pzc-tile-media.ok { transform: scale(1.045); } }
+.pzc-tile.sel { background: var(--accent-tint-2); }
+.pzc-tile.sel .pzc-tile-media { transform: scale(.9); border-radius: .4rem; }
+.pzc-folder { border-radius: .7rem; box-shadow: none; border: 1px solid var(--line); background: var(--bg); transition: border-color .15s, background .15s, transform .15s var(--ease); animation: pzu-in .3s var(--ease) backwards; }
+.pzc-folder:hover { border-color: var(--line-strong); background: var(--bg-sunk); transform: translateY(-1px); }
+.pzc-empty { animation: pzu-in .35s var(--ease) backwards; }
+
+/* ---------- selection bar, dialogs, menus, settings ---------- */
+html body .pzc-selbar:not([hidden]) { border-radius: .8rem; border: 1px solid var(--line); box-shadow: 0 10px 28px -16px rgba(0, 0, 0, .35); animation: pzu-drop .22s var(--ease); }
+.pzc-modal-back { animation: pzu-fade .18s; }
+.pzc-modal { border-radius: 1rem; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .45); animation: pzu-pop .24s var(--ease); }
+html body .pzc-menu { border-radius: .8rem; border: 1px solid var(--line); animation: pzu-pop .18s var(--ease); }
+html body .pzc-menu button { border-radius: .5rem; }
+.pzc-set-card { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none; padding-left: 0; padding-right: 0; }
+.pzc-table-wrap { border-radius: .7rem; box-shadow: none; }
+.pzc-toasts > * { animation: pzu-drop .25s var(--ease); }
+
+/* ---------- bottom bar (phones) ---------- */
+.pzc-tabbar .pzc-tab-add { display: none; }
+@media (min-width: 768px) and (max-width: 1000px) {
+  :root { --side: 5rem; }
+  .pzc-side-h { display: none; }
+  html body .pzc-side .pzc-nav { font-size: .68rem; padding: .55rem .15rem; }
+}
+@media (max-width: 767.98px) {
+  html.pz-cloud { --pz-bn: 0px; }
+  html.pz-cloud body .pz-bnav { display: none !important; }                       /* one bottom bar inside Cloud, not two */
+  html.pz-cloud body.pz-has-bnav { padding-bottom: 0; }
+  html.pz-cloud body .pzc-tabbar { display: flex !important; align-items: center; bottom: 0 !important; height: calc(3.9rem + env(safe-area-inset-bottom)); padding: .25rem .25rem env(safe-area-inset-bottom) !important; box-shadow: none !important; border-top: 1px solid var(--line); background: var(--bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html.pz-cloud body .pzc-tabbar a { background: none; gap: .15rem; font-size: .68rem; transition: color .15s; }
+  html.pz-cloud body .pzc-tabbar a .pzc-i { padding: .2rem .8rem; box-sizing: content-box; border-radius: 99px; transition: background .2s var(--ease); }
+  html.pz-cloud body .pzc-tabbar a.active .pzc-i { background: var(--accent-tint-2); }
+  .pzc-tabbar .pzc-tab-add { display: grid; place-items: center; flex: none; width: 3.25rem; height: 2.75rem; margin: 0 .25rem; border: 0; border-radius: 1rem; background: var(--accent); color: var(--bg); cursor: pointer; transition: transform .15s var(--ease); }
+  .pzc-tab-add:active { transform: scale(.92); }
+  html body .pzc-app #pzcUploadBtn, html body .pzc-app .pzc-storage-pill { display: none !important; }
+  html.pz-cloud body .pzc-main { padding: .75rem .5rem calc(6rem + env(safe-area-inset-bottom)) !important; }
+  html.pz-cloud body .pzc-tray { bottom: calc(4.4rem + env(safe-area-inset-bottom)) !important; }
+  html.pz-cloud body .pzc-toasts { bottom: calc(4.8rem + env(safe-area-inset-bottom)) !important; }
+  .pzc-head { gap: .4rem; }
+  .pzc-head .pzc-tools { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .pzc-head .pzc-tools > * { flex: none; }
+  .pzc-day-grid, .pzc-flat-grid:not(.list) { grid-template-columns: repeat(auto-fill, minmax(max(6.5rem, 31%), 1fr)); gap: 2px; }
+  .d-s .pzc-day-grid, .d-s.pzc-flat-grid:not(.list) { grid-template-columns: repeat(auto-fill, minmax(max(4.5rem, 23%), 1fr)); }
+  .d-l .pzc-day-grid, .d-l.pzc-flat-grid:not(.list) { grid-template-columns: repeat(auto-fill, minmax(max(9rem, 47%), 1fr)); }
+  html body .pzc-tile { border-radius: 3px; }
+  .pzc-day-head h3 { font-size: .9rem; }
+  html body .pzc-modal-back { align-items: flex-end; padding: 0; }
+  html body .pzc-modal, html body .pzc-modal.wide { width: 100%; max-width: 100%; max-height: 92dvh; border-radius: 1.1rem 1.1rem 0 0; margin: 0; animation: pzu-sheet .3s var(--ease); padding-bottom: env(safe-area-inset-bottom); }
+  html body .pzc-menu { position: fixed !important; left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-width: 100%; max-height: 70dvh; overflow: auto; border-radius: 1.1rem 1.1rem 0 0; padding: .6rem .6rem calc(.8rem + env(safe-area-inset-bottom)); z-index: 200; animation: pzu-sheet .28s var(--ease); box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, .35), 0 0 0 100vmax rgba(0, 0, 0, .28); }
+  html body .pzc-menu button { min-height: 3rem; font-size: .95rem; }
+  html body .pzc-menu.pzc-menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; }
+  html body .pzc-menu.pzc-menu-grid button { flex-direction: column; justify-content: center; text-align: center; gap: .4rem; min-height: 4.75rem; font-size: .78rem; background: var(--bg-sunk); }
+  html body .pzc-menu.pzc-menu-grid hr { display: none; }
+}
+@media (hover: none) {                                                            /* touch: press and hold a photo to start selecting */
+  html body #pzcContent .pzc-tile-check { opacity: 0 !important; pointer-events: none; }
+  html body #pzcContent:has(.pzc-tile.sel) .pzc-tile-check { opacity: 1 !important; pointer-events: auto; }
+}
+
+@keyframes pzu-in { from { opacity: 0; } }
+@keyframes pzu-fade { from { opacity: 0; } }
+@keyframes pzu-drop { from { opacity: 0; transform: translateY(-.4rem); } }
+@keyframes pzu-pop { from { opacity: 0; transform: translateY(.5rem) scale(.98); } }
+@keyframes pzu-sheet { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .pzc-app *, .pzc-modal, .pzc-modal-back, .pzc-menu { animation: none !important; transition: none !important; } }
+
+/* ---------- duplicates ---------- */
+.pzd-summary { font-weight: 700; margin: .25rem 0 1rem; }
+.pzd-list .pzc-dupcard { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 1rem 0; margin: 0; animation: pzu-in .3s var(--ease) backwards; }
+.pzd-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.pzd-head > span { margin-right: auto; }
+.pzd-versions { display: flex; flex-wrap: wrap; gap: 1rem 1.75rem; }
+.pzd-version h4 { margin: 0 0 .4rem; font-size: .8rem; color: var(--ink-3); }
+.pzd-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.pzd-item { margin: 0; width: clamp(8.5rem, 15vw, 12rem); }
+.pzd-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 2px solid transparent; border-radius: .6rem; overflow: hidden; background: var(--bg-sunk); cursor: zoom-in; transition: border-color .15s; }
+.pzd-thumb img { width: 100%; height: 100%; object-fit: contain; transition: transform .35s var(--ease); }
+.pzd-thumb:hover img { transform: scale(1.04); }
+.pzd-item.marked .pzd-thumb { border-color: #d8334a; }
+.pzd-item figcaption { display: flex; flex-direction: column; gap: .1rem; font-size: .78rem; padding-top: .35rem; min-width: 0; }
+.pzd-item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pzd-item small { color: var(--ink-4); }
+.pzd-item em { font-style: normal; font-weight: 800; color: var(--accent-ink); }
+.pzd-item em.edited, .pzd-item em.different { color: #b45309; }
+.pzd-pick { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; cursor: pointer; font-weight: 700; }
+.pzd-pick input { width: 1.05rem; height: 1.05rem; accent-color: #d8334a; }
+
+.pzd-viewer { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); animation: pzu-fade .2s; padding-bottom: env(safe-area-inset-bottom); }
+.pzd-bar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; padding: .6rem .75rem; border-bottom: 1px solid var(--line); }
+.pzd-seg { display: flex; margin-right: auto; overflow-x: auto; max-width: 100%; }
+.pzd-seg button { flex: none; border: 0; background: none; padding: .45rem .75rem; border-radius: 99px; font: 700 .85rem var(--font); color: var(--ink-3); cursor: pointer; }
+.pzd-seg button.on { background: var(--ink); color: var(--bg); }
+.pzd-verdict { margin: 0; padding: .5rem .75rem; font-weight: 800; font-size: .9rem; }
+.pzd-stage { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: #0c0d0e; touch-action: none; user-select: none; }
+.pzd-pane { position: relative; overflow: hidden; min-width: 0; min-height: 0; cursor: grab; }
+.pzd-move { position: absolute; inset: 0; transform-origin: center; }
+.pzd-move img { width: 100%; height: 100%; object-fit: contain; }
+.pzd-marks { position: absolute; pointer-events: none; }
+.pzd-tag { position: absolute; left: .5rem; top: .5rem; max-width: calc(100% - 1rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0, 0, 0, .65); color: #fff; padding: .2rem .55rem; border-radius: .35rem; font-size: .75rem; font-weight: 700; pointer-events: none; }
+.pzd-over { position: absolute; inset: 0; background: #0c0d0e; }
+.pzd-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+.pzd-range { position: absolute; left: 0; right: 0; bottom: .75rem; width: 100%; margin: 0; }
+.pzd-strip { display: flex; align-items: center; gap: .4rem; padding: .4rem .75rem; overflow-x: auto; }
+.pzd-strip[hidden] { display: none; }
+.pzd-strip small { flex: none; color: var(--ink-4); }
+.pzd-strip button { flex: none; width: 3.25rem; height: 2.5rem; padding: 0; border: 2px solid transparent; border-radius: .4rem; overflow: hidden; background: var(--bg-sunk); cursor: pointer; }
+.pzd-strip button.on { border-color: var(--accent); }
+.pzd-strip button.a { opacity: .45; }
+.pzd-strip img { width: 100%; height: 100%; object-fit: cover; }
+.pzd-info { border-top: 1px solid var(--line); padding: .25rem .75rem .6rem; max-height: 32vh; overflow: auto; }
+.pzd-info table { width: 100%; border-collapse: collapse; font-size: .8rem; table-layout: fixed; }
+.pzd-info th, .pzd-info td { text-align: left; padding: .2rem .25rem; overflow-wrap: anywhere; }
+.pzd-info th:first-child { width: 6.5rem; color: var(--ink-4); font-weight: 600; }
+.pzd-info tr.diff td { color: #b45309; font-weight: 800; }
+@media (max-width: 640px) {
+  .pzd-stage[data-mode="side"], .pzd-stage[data-mode="diff"] { grid-auto-flow: row; grid-auto-rows: 1fr; grid-auto-columns: auto; }
+  .pzd-item { width: calc(50vw - 1rem); }
+}
+
+/* small screens: heading tools stay inside the screen */
+@media (max-width: 767.98px) {
+  .pzc-head > .pzc-tools { width: 100%; }
+  .pzc-head .pzc-select { max-width: 11rem; }
+  .pzc-head input[type="date"] { max-width: 9rem; }
+}
+
+/* narrow laptop / zoomed browser: icon rail with the label under each icon */
+@media (min-width: 768px) and (max-width: 1000px) {
+  html body .pzc-side .pzc-nav { flex: none; flex-direction: column; justify-content: center; height: auto; min-height: 3.4rem; gap: .2rem; text-align: center; }
+  html body .pzc-app .pzc-side { overflow-y: auto; scrollbar-width: none; }
+}
+@media (max-width: 767.98px) {
+  .pzc-head > .pzc-tools { gap: .35rem; }
+  .pzc-head .pzc-select { max-width: 9.5rem; }
+  .pzc-head input[type="date"] { max-width: 8.25rem; padding-left: .6rem; padding-right: .4rem; }
+}
+
+/* phones: the selection bar floats above the bottom bar, so nothing on the page jumps while you pick photos */
+@media (max-width: 767.98px) {
+  html.pz-cloud body .pzc-app .pzc-selbar:not([hidden]) { position: fixed !important; left: .5rem; right: .5rem; top: auto !important; bottom: calc(4.4rem + env(safe-area-inset-bottom)); margin: 0; z-index: 97; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; background: var(--bg); }
+  .pzc-selbar > * { flex: none; }
+}

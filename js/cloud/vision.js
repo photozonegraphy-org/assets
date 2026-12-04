@@ -114,26 +114,41 @@ async function previewBitmap(url, maxSide) {                 // decoded and, if 
 }
 const canFull = (f) => /\.(jpe?g|png|webp)$/i.test(f.name || '') && (f.size_bytes || 0) <= 25 * 1048576;
 
+/* In the background the scan waits while Cloud is hidden and rests between photos, so the page stays smooth. */
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+async function breathe() {
+  while (state.background && document.hidden && !state.stop) await sleep(2000);
+  if (!state.background) return sleep(0);
+  await sleep(350);
+  if (window.requestIdleCallback) await new Promise((res) => requestIdleCallback(res, { timeout: 2000 }));
+}
 async function scanLibrary(opts) {
   const o = opts || {}, models = Object.assign({ centernet: true, nanodet: true, faceapi: true }, o.models || {});
   if (state.running) return;
-  Object.assign(state, { running: true, stop: false, done: 0, total: 0, error: '' });
+  Object.assign(state, { running: true, stop: false, done: 0, total: 0, error: '', background: !!o.background });
+  let analysed = 0;
   const pend = [], petTags = {};
   const flush = async () => {
     while (pend.length) { try { await api({ action: 'scans', items: pend.splice(0, 200) }); } catch (_) {} }
     if (o.autoTag) for (const [sp, ids] of Object.entries(petTags)) while (ids.length) { try { await PZC.api('bulk.php', { body: { action: 'add_tags', file_ids: ids.splice(0, 200), tags: [sp] } }); } catch (_) {} }
   };
   try {
-    for (const n of ORDER) if (models[n]) await getEngine(n);                               // load everything first so we know which models are alive
-    const want = ORDER.filter((n) => models[n] && live[n]);
-    if (!want.length) throw new Error('PhotoZone models could not start. Please try again later.');
+    // Models are large, so they are only loaded once there is a photo that still needs them.
+    let want = null;
+    const loadModels = async () => {
+      if (want) return;
+      for (const n of ORDER) if (models[n]) await getEngine(n);
+      want = ORDER.filter((n) => models[n] && live[n]);
+      if (!want.length) throw new Error('PhotoZone models could not start. Please try again later.');
+    };
     let cursor = '';
     for (;;) {
       if (state.stop) break;
       const r = await PZC.api('browse.php', { method: 'GET', query: { scope: 'all', type: 'media', sort: 'added', dir: 'desc', limit: 60, cursor } });
       if (!cursor) state.total = r.total || 0;
       const todo = new Set(), urls = {};
-      for (const f of r.files) { if (!f.preview_url) continue; const rec = await idb.get('scans', f.id); if (!(rec && rec.v === DATA_V && want.every((n) => (rec.eng || []).includes(n)))) todo.add(f.id); }
+      for (const f of r.files) { if (!f.preview_url) continue; const rec = await idb.get('scans', f.id); if (!(rec && rec.v === DATA_V && ORDER.every((n) => !models[n] || (rec.eng || []).includes(n) || (status[n] || '').startsWith('failed')))) todo.add(f.id); }
+      if (todo.size) await loadModels();
       const ids = r.files.filter((f) => todo.has(f.id) && canFull(f)).map((f) => f.id);
       for (let i = 0; i < ids.length; i += 50) { try { (await PZC.api('download.php', { body: { file_ids: ids.slice(i, i + 50), mode: 'download' } })).items.forEach((x) => { urls[x.id] = x.url; }); } catch (_) {} }
       for (const f of r.files) {
@@ -146,9 +161,10 @@ async function scanLibrary(opts) {
           await idb.put('scans', { id: f.id, v: DATA_V, m: res.m, t: Date.now(), eng: res.used, faces: res.faces, pets: res.pets });
           pend.push({ id: f.id, f: res.faces.length, p: res.pets.map((p) => p.l) });
           res.pets.forEach((p) => { (petTags[p.l] = petTags[p.l] || []).push(f.id); });
+          analysed++;
         } catch (e) { state.error = e.message; if (/PhotoZone models/.test(e.message)) throw e; }
-        if (pend.length >= 100) await flush();
-        await new Promise((res) => setTimeout(res, 0));
+        if (pend.length >= (state.background ? 20 : 100)) await flush();
+        await breathe();
       }
       cursor = r.next_cursor || '';
       if (!r.has_more || !cursor) break;
@@ -156,9 +172,10 @@ async function scanLibrary(opts) {
     await flush();
     peopleCache = null;
     // A stopped scan is only part of the library, so it must not replace a People list that is already saved.
-    if (!state.stop || !(((await summary()).people || []).length)) await syncPeople(o.strict);
+    const saved = ((await summary()).people || []).length;
+    if (!state.stop ? (analysed || !saved || !o.background) : !saved) await syncPeople(o.strict);
   } catch (e) { state.error = e.message; try { await flush(); } catch (_) {} throw e; }
-  finally { state.running = false; peopleCache = null; }
+  finally { state.running = false; state.background = false; peopleCache = null; }
 }
 
 /* ---------- grouping ---------- */

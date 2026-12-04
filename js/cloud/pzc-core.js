@@ -27,6 +27,7 @@ PZC.h = function (tag, attrs, ...kids) {
 const h = PZC.h;
 
 const ICONS = {
+  code: 'M9 8l-4 4 4 4M15 8l4 4-4 4', people: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 3.5a4 4 0 010 7M18 14a7 7 0 014 7', dup: 'M8 8h12v12H8zM4 16V4h12',
   check: 'M5 12l5 5L20 7', x: 'M6 6l12 12M18 6L6 18', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 19h16',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z',
   move: 'M5 12h14m0 0l-5-5m5 5l-5 5', share: 'M4 12v7h16v-7M12 16V4m0 0L8 8m4-4l4 4',
