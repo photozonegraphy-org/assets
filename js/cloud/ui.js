@@ -52,3 +52,34 @@ input.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter') box.hidden = true;
 });
 })();
+
+/* One top bar on wide screens: Cloud's search and Upload move into the site header. If the header never loads, Cloud keeps its own bar. */
+(function () {
+'use strict';
+const PZC = window.PZC; if (!PZC) return;
+const top = document.querySelector('.pzc-top'), form = document.getElementById('pzcSearchForm'), up = document.getElementById('pzcUploadBtn');
+if (!top || !form || !up) return;
+const wide = window.matchMedia('(min-width: 768px)');
+const home = { form: [form.parentNode, form.nextSibling], up: [up.parentNode, up.nextSibling] };
+const back = (node, [parent, next]) => parent.insertBefore(node, next && next.parentNode === parent ? next : null);
+const LINKS = [['Home', '/'], ['Gallery', '/gallery'], ['Contests', '/contests'], ['Community', '/community'], ['Pricing', '/pricing'], ['Help', '/help/']];
+let apps = null;
+function place() {
+  const actions = document.querySelector('.pz-header .pz-actions'); if (!actions) return false;
+  if (!apps) {
+    apps = PZC.h('button', { type: 'button', class: 'pzc-apps', 'aria-label': 'PhotoZone pages', title: 'PhotoZone pages' }, PZC.icon('apps', 20));
+    apps.addEventListener('click', () => PZC.menu(apps, LINKS.map(([label, url]) => ({ label, onClick: () => { location.href = url; } }))));
+  }
+  if (wide.matches) {
+    actions.prepend(form, up);
+    const auth = actions.querySelector('#pzAuth'); actions.insertBefore(apps, auth || null);
+    document.documentElement.classList.add('pz-docked');
+  } else {
+    back(up, home.up); back(form, home.form); apps.remove();
+    document.documentElement.classList.remove('pz-docked');
+  }
+  return true;
+}
+if (!place()) { const mo = new MutationObserver(() => { if (place()) mo.disconnect(); }); mo.observe(document.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 20000); }
+wide.addEventListener('change', place);
+})();

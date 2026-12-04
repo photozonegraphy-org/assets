@@ -201,3 +201,112 @@ html body .pzc-menu button { border-radius: .5rem; }
   html.pz-cloud body .pzc-app .pzc-selbar:not([hidden]) { position: fixed !important; left: .5rem; right: .5rem; top: auto !important; bottom: calc(4.4rem + env(safe-area-inset-bottom)); margin: 0; z-index: 97; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; background: var(--bg); }
   .pzc-selbar > * { flex: none; }
 }
+
+/* =================== one top bar (desktop): Cloud's search and Upload sit inside the site header =================== */
+html.pz-docked { --pz-h: 4rem; }
+html.pz-docked body .pzc-top { display: none !important; }
+html.pz-docked .pz-header { background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none; }
+html.pz-docked .pz-header .pz-bar { display: flex; gap: .75rem; padding: 0 clamp(.75rem, 1.5vw, 1.5rem); }
+html.pz-docked .pz-header .pz-nav, html.pz-docked .pz-header .pz-search, html.pz-docked .pz-header .pz-sep, html.pz-docked .pz-header #pzSearchBtn,
+html.pz-docked .pz-header .pz-auth > .pz-btn.pz-d-only, html.pz-docked .pz-header .pz-auth > a.pz-ic[href="/cloud"] { display: none !important; }
+html.pz-docked .pz-header .pz-l { flex: none; width: calc(var(--side) - clamp(.75rem, 1.5vw, 1.5rem)); gap: 0; }
+html.pz-docked .pz-header .pz-actions { display: flex; flex: 1; align-items: center; gap: .35rem; margin: 0; justify-content: flex-end; min-width: 0; }
+html.pz-docked .pz-header .pzc-search { flex: 1; max-width: 40rem; margin: 0 auto 0 0; height: 2.6rem; display: flex; align-items: center; gap: .5rem; padding: 0 .9rem; border-radius: 99px; background: var(--bg-sunk); border: 1px solid var(--line); position: relative; color: var(--ink-3); }
+html.pz-docked .pz-header .pzc-search:focus-within { border-color: var(--accent); background: var(--bg); box-shadow: 0 0 0 3px var(--accent-tint); }
+html.pz-docked .pz-header .pzc-search input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; box-shadow: none; color: var(--ink); font: 500 .9rem var(--font); height: 100%; padding: 0; }
+html.pz-docked .pz-header .pzc-search .pzc-icon-btn[hidden] { display: none; }
+html.pz-docked .pz-header #pzcUploadBtn { display: inline-flex; align-items: center; gap: .45rem; height: 2.6rem; padding: 0 1.1rem; border-radius: 99px; margin-right: .5rem; flex: none; }
+html.pz-docked .pz-header .pzc-apps { flex: none; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; border: 0; background: none; border-radius: .7rem; color: var(--ink-2); cursor: pointer; }
+html.pz-docked .pz-header .pzc-apps:hover { background: var(--bg-hover); }
+html.pz-docked .pz-header :is(.pz-bell, .pz-ic) { color: var(--ink-2); }
+html.pz-docked .pz-header :is(.pz-bell, .pz-ic):hover { background: var(--bg-hover); }
+:root[data-pzc-theme="dark"].pz-docked .pz-logo img { filter: invert(1) hue-rotate(180deg); }
+@media (prefers-color-scheme: dark) { :root:not([data-pzc-theme="light"]).pz-docked .pz-logo img { filter: invert(1) hue-rotate(180deg); } }
+html.pz-docked body .pzc-app { min-height: calc(100dvh - 4rem) !important; }
+html.pz-docked body .pzc-side { top: 4rem !important; height: calc(100dvh - 4rem) !important; max-height: calc(100dvh - 4rem); overflow-y: auto; scrollbar-width: thin; }
+html.pz-docked body .pzc-selbar { top: calc(4rem + 8px) !important; }
+html.pz-docked body .pzc-newchip { top: 4.5rem !important; }
+
+/* =================== page fixes =================== */
+/* the page title is already above: no second "Hosting" / "Codespace" / "Activity" */
+html body #pzcContent .pzc-gal-bar .pzc-title { display: none; }
+html body #pzcContent .pzc-gal-bar { margin: .25rem 0 1rem; align-items: center; flex-wrap: wrap; gap: .75rem; }
+
+/* usage meters (they were drawn with the thin sidebar-meter style, which hid their text) */
+html body #pzcContent .pzc-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .75rem; height: auto; overflow: visible; background: none; border-radius: 0; margin: 0 0 .85rem; font-size: .84rem; }
+html body #pzcContent .pzc-meter > span { color: var(--ink-3); }
+html body #pzcContent .pzc-meter > b { text-align: right; font-weight: 700; }
+html body #pzcContent .pzc-meter > .pzc-bar { grid-column: 1 / -1; height: 6px; margin: 0; border-radius: 9px; background: var(--bg-hover); overflow: hidden; }
+html body #pzcContent .pzc-meter .pzc-bar-fill { height: 100%; }
+html body #pzcContent .pzc-hmeters { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .5rem 1.5rem; margin-bottom: .5rem; }
+html body #pzcContent .pzc-hmeters .pzc-meter { border: 0; padding: 0; box-shadow: none; }
+
+/* tabs */
+html body #pzcContent .pzn-tabs { display: inline-flex; gap: .25rem; padding: 0; margin: 0; background: none; border-radius: 0; box-shadow: none; max-width: 100%; overflow-x: auto; }
+html body #pzcContent .pzn-tabs button { flex: none; min-height: 2.4rem; padding: 0 1rem; border-radius: 99px; background: none; box-shadow: none; opacity: 1; color: var(--ink-3); font: 700 .88rem var(--font); }
+html body #pzcContent .pzn-tabs button:hover { background: var(--bg-hover); }
+html body #pzcContent .pzn-tabs button.on { background: var(--ink); color: var(--bg); }
+
+/* on/off switches, also inside tables */
+.pzc-tgl { display: inline-block; position: relative; width: 42px; height: 24px; flex: none; vertical-align: middle; }
+.pzc-tgl input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; z-index: 1; cursor: pointer; }
+.pzc-tgl span { position: absolute; inset: 0; border-radius: 99px; background: var(--line-strong); }
+.pzc-tgl span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+.pzc-tgl input:checked + span { background: var(--accent); }
+.pzc-tgl input:checked + span::after { transform: translateX(18px); }
+.pzc-tgl input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* hosting overview */
+html body #pzcContent .pzc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+html body #pzcContent .pzc-hgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; margin-top: .75rem; }
+html body #pzcContent :is(.pzc-kpi, .pzc-hcard) { border: 1px solid var(--line); border-radius: .8rem; box-shadow: none; background: var(--bg); min-width: 0; }
+html body #pzcContent .pzc-table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); }
+
+/* settings: use the width, two columns on wide screens */
+html body #pzcContent .pzc-set { display: block; max-width: 78rem; columns: 26rem 2; column-gap: 1rem; }
+html body #pzcContent .pzc-set > * { break-inside: avoid; margin: 0 0 1rem; }
+html body #pzcContent .pzc-set-card { border: 1px solid var(--line); border-radius: .9rem; padding: .25rem 1.1rem .5rem; background: var(--bg); }
+html body #pzcContent .pzc-set-row { flex-wrap: wrap; }
+html body #pzcContent .pzc-set-row > div:first-child { flex: 1 1 11rem; min-width: 0; }
+
+/* galleries: every cover the same shape, whatever the photo */
+.pzc-gal-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); align-items: start; }
+html body .pzc-gcover { flex: none; aspect-ratio: 16 / 10; min-height: 0; overflow: hidden; }
+html body .pzc-gcover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .45s var(--ease); }
+.pzc-gcard:hover .pzc-gcover > img { transform: scale(1.04); }
+html body .pzc-gcover .pzc-badge { z-index: 1; background: rgba(0, 0, 0, .65); color: #fff; }
+
+/* shared links on phones: each link becomes a small block */
+@media (max-width: 767.98px) {
+  html.pz-cloud body .pz-header .pzc-apps { display: none; }
+  html body #pzcContent .pzc-set { columns: auto; }
+}
+
+/* site header follows Cloud's dark theme (phone and laptop) */
+:root[data-pzc-theme="dark"].pz-cloud .pz-header { background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none; }
+:root[data-pzc-theme="dark"].pz-cloud .pz-header :is(.pz-ic, .pz-bell, #pzMenuBtn, #pzSearchBtn, .pz-auth > a:not(.pz-btn-p):not([class*="signup"])) { color: var(--ink-2); }
+:root[data-pzc-theme="dark"].pz-cloud .pz-logo img { filter: invert(1) hue-rotate(180deg); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-pzc-theme="light"]).pz-cloud .pz-header { background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: none; }
+  :root:not([data-pzc-theme="light"]).pz-cloud .pz-header :is(.pz-ic, .pz-bell, #pzMenuBtn, #pzSearchBtn, .pz-auth > a:not(.pz-btn-p):not([class*="signup"])) { color: var(--ink-2); }
+  :root:not([data-pzc-theme="light"]).pz-cloud .pz-logo img { filter: invert(1) hue-rotate(180deg); }
+}
+
+@media (max-width: 767.98px) {
+  /* sorting, size and date controls wrap instead of running off the screen */
+  html body .pzc-head .pzc-tools { flex-wrap: wrap; overflow: visible; }
+  /* shared links: one block per link instead of a table that is cut off */
+  html body #pzcContent .pzc-table-wrap:has(.pzc-shares) { border: 0; background: none; }
+  .pzc-shares, .pzc-shares tbody { display: block; width: 100%; min-width: 0 !important; }
+  .pzc-shares thead, .pzc-shares tr:has(th) { display: none; }
+  html body .pzc-shares tr { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; margin-bottom: .75rem; }
+  html body .pzc-shares td { display: block; border: 0; padding: 0; font-size: .82rem; }
+  html body .pzc-shares td:first-child, html body .pzc-shares td:last-child { flex: 1 0 100%; min-width: 0; }
+  .pzc-shares td:nth-child(3)::before { content: "Expires: "; color: var(--ink-3); }
+  .pzc-shares td:nth-child(4)::before { content: "Views: "; color: var(--ink-3); }
+  .pzc-shares td:nth-child(5)::before { content: "Downloads: "; color: var(--ink-3); }
+  .pzc-shares input { flex: 1; min-width: 0; }
+}
+
+/* phone selection bar: the close button stays visible while the actions scroll */
+@media (max-width: 767.98px) { html body .pzc-selbar .pzc-selx { position: sticky; right: 0; margin-left: auto; flex: none; background: var(--ink); color: var(--bg); border-radius: 99px; z-index: 1; } }

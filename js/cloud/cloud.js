@@ -350,7 +350,7 @@ function renderSelBar() {
   const n = S.sel.size;
   el.sel.hidden = n === 0;
   if (!n) return;
-  const bar = [h('b', { text: plural(n, 'selected') })];
+  const bar = [h('b', { text: n + ' selected' })];
   if (S.total != null && S.total > n && !NOBROWSE.includes(S.view)) bar.push(h('button', { type: 'button', class: 'pzc-link-btn', text: 'Select all ' + S.total.toLocaleString(), onclick: () => selectAllMatching() }));
   if (S.view === 'trash') {
     bar.push(selButton('restore', 'Restore', () => doRestore(selIds())), selButton('trash', 'Delete forever', () => doDelete(selIds()), 'pzc-btn-danger'));
@@ -363,7 +363,7 @@ function renderSelBar() {
       ...(S.only && S.only.person ? [selButton('users', 'Move to…', () => movePerson(selIds())), selButton('x', 'Not them', () => notThem(selIds()))] : []),
       selButton('trash', 'Trash', () => doTrash(selIds())));
   }
-  bar.push(h('button', { type: 'button', class: 'pzc-icon-btn', 'aria-label': 'Clear selection', onclick: () => applySel(selIds(), false) }, PZC.icon('x')));
+  bar.push(h('button', { type: 'button', class: 'pzc-icon-btn pzc-selx', 'aria-label': 'Clear selection', onclick: () => applySel(selIds(), false) }, PZC.icon('x')));
   el.sel.replaceChildren(...bar);
 }
 
@@ -1747,7 +1747,7 @@ const renderShares = act(async () => {
       s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Share…', onclick: () => PZCShare.show({ id: s.id, url: s.url, expires_ts: s.expires_ts, item_count: s.item_count }, shareCtx()) }) : null,
       ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', title: 'Let visitors open, play and run files in the page', text: openMap[s.id] === false ? 'Opening: off' : 'Opening: on', onclick: act(async (e) => { const on = !(openMap[s.id] === false); await PZC.api('share-options.php', { body: { share_id: s.id, allow_open: !on } }); openMap[s.id] = !on; e.target.textContent = !on ? 'Opening: on' : 'Opening: off'; }) }) : null, ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Revoke', onclick: act(async () => { if (!(await PZC.confirm('Anyone with this link will lose access immediately.', { title: 'Revoke link?', ok: 'Revoke', danger: true }))) return; await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } }); renderShares(); }) }) : null,
       ' ', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Remove', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'delete', share_id: s.id } }); renderShares(); }) })));
-  el.content.replaceChildren(h('div', { class: 'pzc-table-wrap' }, h('table', { class: 'pzc-table' },
+  el.content.replaceChildren(h('div', { class: 'pzc-table-wrap' }, h('table', { class: 'pzc-table pzc-shares' },
     h('thead', null, h('tr', null, ['Link', 'Status', 'Expires', 'Views', 'Downloads', ''].map((t) => h('th', { text: t })))), h('tbody', null, r.shares.map(row)))));
 });
 
@@ -1909,7 +1909,7 @@ document.addEventListener('keydown', (e) => {
 
 const moreBtn = document.querySelector('.pzc-tabbar [data-more]');
 if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Galleries', icon: 'gallery', onClick: () => { location.hash = '#/galleries'; } }, { label: 'Shared links', icon: 'share', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
-  { label: 'Import from this device', icon: 'upload', onClick: () => importDevice() }, ...(window.PZCPwa && !PZCPwa.installed() ? [{ label: 'Install as app', icon: 'download', onClick: () => PZCPwa.install() }] : []), { label: 'Codespace', icon: 'code', onClick: () => { location.hash = '#/codespace'; } }, { label: 'People & pets', icon: 'people', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'dup', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
+  { label: 'Import from this device', icon: 'upload', onClick: () => importDevice() }, ...(window.PZCPwa && !PZCPwa.installed() ? [{ label: 'Install as app', icon: 'download', onClick: () => PZCPwa.install() }] : []), ...(settings().showHosting ? [{ label: 'Hosting', icon: 'link', onClick: () => { location.hash = '#/hosting'; } }] : []), { label: 'Codespace', icon: 'code', onClick: () => { location.hash = '#/codespace'; } }, { label: 'People & pets', icon: 'people', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'dup', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
 PZC.hydrateIcons();
 applyAppearance();
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest || !e.target.closest('.pzc-tile,.pzc-folder,.pzc-cs-row,[data-ctx]')) e.preventDefault(); }, true);   // only Cloud's own menus open
