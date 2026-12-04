@@ -310,3 +310,39 @@ html body .pzc-gcover .pzc-badge { z-index: 1; background: rgba(0, 0, 0, .65); c
 
 /* phone selection bar: the close button stays visible while the actions scroll */
 @media (max-width: 767.98px) { html body .pzc-selbar .pzc-selx { position: sticky; right: 0; margin-left: auto; flex: none; background: var(--ink); color: var(--bg); border-radius: 99px; z-index: 1; } }
+
+/* ---------- publish a website, domains, scanned photos, section picker ---------- */
+.pzc-ok { color: #16784a; }
+.pzc-warntext { color: #a85a00; }
+:root[data-pzc-theme="dark"] .pzc-ok { color: #5fd39b; }
+:root[data-pzc-theme="dark"] .pzc-warntext { color: #f0b45a; }
+@media (prefers-color-scheme: dark) { :root:not([data-pzc-theme="light"]) .pzc-ok { color: #5fd39b; } :root:not([data-pzc-theme="light"]) .pzc-warntext { color: #f0b45a; } }
+
+.pzc-pub-drop { border: 1.5px dashed var(--line-strong); border-radius: .75rem; padding: 1.25rem .75rem; text-align: center; margin: .75rem 0; transition: border-color .15s, background .15s; }
+.pzc-pub-drop.on { border-color: var(--accent); background: var(--accent-tint); }
+.pzc-pub-drop p { margin: 0 0 .6rem; font-weight: 600; }
+.pzc-pub-drop button { margin: .2rem; }
+.pzc-pub-info p { margin: .35rem 0; overflow-wrap: anywhere; }
+
+.pzc-dom-add { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; max-width: 28rem; }
+.pzc-dom-add .pzc-btn { align-self: flex-start; margin-top: .4rem; }
+.pzc-dom-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; }
+.pzc-hcard .pzc-dom-head h4 { margin: 0; overflow-wrap: anywhere; text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--ink); }
+.pzc-dns-rec { border-top: 1px solid var(--line); padding: .7rem 0; }
+.pzc-dns-rec > b { display: block; font-size: .75rem; color: var(--ink-4); margin-bottom: .25rem; }
+.pzc-dns-row { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; min-width: 0; }
+.pzc-dns-row > span { flex: none; width: 3rem; color: var(--ink-3); font-size: .8rem; }
+.pzc-dns-row code { flex: 1; min-width: 0; background: var(--bg-sunk); border-radius: .45rem; padding: .4rem .6rem; font-size: .8rem; overflow-wrap: anywhere; user-select: all; }
+.pzc-dns-row .pzc-btn { flex: none; }
+.pzc-dns-status p { margin: .25rem 0; font-size: .85rem; }
+
+.pzc-scanned:not(:empty) { margin-top: 1rem; }
+.pzc-scan-grid, .pzc-pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); gap: 4px; }
+.pzc-scan-grid figure { margin: 0; min-width: 0; }
+.pzc-scan-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .4rem; background: var(--bg-sunk); }
+.pzc-scan-grid figcaption { font-size: .7rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: .15rem; }
+.pzc-pickgrid { max-height: 40vh; overflow-y: auto; margin-top: .6rem; }
+.pzc-pickgrid button { position: relative; padding: 0; border: 0; border-radius: .4rem; overflow: hidden; aspect-ratio: 1; background: var(--bg-sunk); cursor: pointer; font-size: .7rem; color: var(--ink-3); }
+.pzc-pickgrid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pzc-pickgrid button.on { outline: 3px solid var(--accent); outline-offset: -3px; }
+.pzc-pickgrid button.on::after { content: "✓"; position: absolute; top: .25rem; right: .25rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: .8rem; line-height: 1.25rem; }

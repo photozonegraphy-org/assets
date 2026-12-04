@@ -118,7 +118,7 @@ const canFull = (f) => /\.(jpe?g|png|webp)$/i.test(f.name || '') && (f.size_byte
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 async function breathe() {
   while (state.background && document.hidden && !state.stop) await sleep(2000);
-  if (!state.background) return sleep(0);
+  if (!state.background) return sleep((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 ? 180 : 0);   // weak devices get a breather between photos
   await sleep(350);
   if (window.requestIdleCallback) await new Promise((res) => requestIdleCallback(res, { timeout: 2000 }));
 }
@@ -158,12 +158,12 @@ async function scanLibrary(opts) {
         try {
           let bmp; try { bmp = urls[f.id] ? await previewBitmap(urls[f.id], 1600) : await previewBitmap(f.preview_url); } catch (_) { bmp = await previewBitmap(f.preview_url); }
           const res = await analyze(bmp, models); if (bmp.close) bmp.close();
-          await idb.put('scans', { id: f.id, v: DATA_V, m: res.m, t: Date.now(), eng: res.used, faces: res.faces, pets: res.pets });
+          await idb.put('scans', { id: f.id, n: f.name, v: DATA_V, m: res.m, t: Date.now(), eng: res.used, faces: res.faces, pets: res.pets });
           pend.push({ id: f.id, f: res.faces.length, p: res.pets.map((p) => p.l) });
           res.pets.forEach((p) => { (petTags[p.l] = petTags[p.l] || []).push(f.id); });
           analysed++;
         } catch (e) { state.error = e.message; if (/PhotoZone models/.test(e.message)) throw e; }
-        if (pend.length >= (state.background ? 20 : 100)) await flush();
+        if (pend.length >= 10) await flush();              // saved as it goes: pausing or closing the page loses nothing
         await breathe();
       }
       cursor = r.next_cursor || '';
@@ -171,9 +171,10 @@ async function scanLibrary(opts) {
     }
     await flush();
     peopleCache = null;
-    // A stopped scan is only part of the library, so it must not replace a People list that is already saved.
-    const saved = ((await summary()).people || []).length;
-    if (!state.stop ? (analysed || !saved || !o.background) : !saved) await syncPeople(o.strict);
+    // A paused scan is saved too. The only exception: this device knows far less than the account already does
+    // (another device did the scanning), so its small list must not replace the bigger saved one.
+    const server = await summary(), local = await idb.count('scans');
+    if (!(server.people || []).length || ((analysed || !state.stop) && local >= (server.scanned || 0) * 0.9)) await syncPeople(o.strict);
   } catch (e) { state.error = e.message; try { await flush(); } catch (_) {} throw e; }
   finally { state.running = false; state.background = false; peopleCache = null; }
 }
@@ -240,5 +241,8 @@ async function crop(url, box) {
 async function clearAll() { await idb.clear('scans'); await idb.clear('meta'); peopleCache = null; try { await api({ action: 'clear' }); } catch (_) {} }
 async function info() { let n = 0; try { n = await idb.count('scans'); } catch (_) {} return { scanned: n, status: Object.assign({}, status), running: state.running, error: state.error }; }
 
-window.PZCVision = { mergePeople, moveFiles, dropFiles, suggestMerges, answerSame, scanLibrary, buildPeople, syncPeople, summary, crop, setName, clearAll, info, stop: () => { state.stop = true; }, state, LABELS, ORDER, supported: () => !!(window.indexedDB && window.createImageBitmap) };
+/** The photos this device has already looked at, newest first. */
+async function recent(limit) { const all = await idb.all('scans'); return { total: all.length, items: all.sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, limit || 60).map((x) => ({ id: x.id, name: x.n || '', faces: (x.faces || []).length, pets: (x.pets || []).length })) }; }
+
+window.PZCVision = { recent, mergePeople, moveFiles, dropFiles, suggestMerges, answerSame, scanLibrary, buildPeople, syncPeople, summary, crop, setName, clearAll, info, stop: () => { state.stop = true; }, state, LABELS, ORDER, supported: () => !!(window.indexedDB && window.createImageBitmap) };
 })();

@@ -9,6 +9,7 @@
 'use strict';
 const PZC = window.PZC, C = PZC.config;
 const MAX_CONN = 10, PART_LANES = 6, SIGN_BATCH = 16, FIN_BATCH = 100, REG_DELAY = 100, MAX_INFLIGHT = 200;
+const PREP_LANES = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 3;   // weak devices prepare one photo at a time
 const QUOTA_MSG = 'Not enough storage left. Free up space (empty the trash too) or add storage.';
 const ISSUES = {
   original_not_uploaded: 'The file did not arrive completely. Please retry.',
@@ -121,7 +122,7 @@ U.enqueue = enqueue;
 /* ---------- 2) prepare (EXIF + preview) ---------- */
 function pumpPrep() {
   for (const item of U.items) {
-    if (prepActive >= 3) break;
+    if (prepActive >= PREP_LANES) break;
     if (item.status !== 'queued') continue;
     if (item.category === 'raw' && rawActive >= 1) continue;     // RAW files are read fully: one at a time
     runPrep(item);

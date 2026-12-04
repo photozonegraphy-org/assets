@@ -14,7 +14,9 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem('pzc_prefs') || '{}') || {}; } catch (_) {}
 const prefs = Object.assign({ density: 'm', group: true, sort: 'added', dir: 'desc', types: { photos: 'media' } }, saved);
 const savePrefs = () => { try { localStorage.setItem('pzc_prefs', JSON.stringify(prefs)); } catch (_) {} };
-prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true, theme: 'auto', accent: 'blue', round: 'soft', fit: 'cover', gap: 'normal', motion: 'full', showNames: false, confirmTrash: true, codeColors: true, vision: false, visionAuto: true, visionPaused: false, visionStrict: 'balanced', visionTag: true, review: 'daily', visionLevel: 'best', showHosting: false, startPage: 'photos' }, prefs.settings || {});
+prefs.settings = Object.assign({ autoplay: true, endAction: 'loop', muted: false, volume: 1, rate: 1, showCamera: true, theme: 'auto', accent: 'blue', round: 'soft', fit: 'cover', gap: 'normal', motion: 'full', showNames: false, confirmTrash: true, codeColors: true, vision: false, visionAuto: false, visionPaused: false, visionStrict: 'balanced', visionTag: true, review: 'off', visionLevel: 'best', showHosting: false, startPage: 'photos' }, prefs.settings || {});
+// Background work is opt-in. Devices that saved the old "on" defaults are switched off once; people can turn it on again in Settings.
+if (!prefs.settings.optInV2) { prefs.settings.optInV2 = true; prefs.settings.visionAuto = false; prefs.settings.review = 'off'; }
 const settings = () => prefs.settings;
 const S = { view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
   loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {}, only: null, onlyNext: null };
@@ -1023,7 +1025,7 @@ const renderDuplicates = act(async () => {
 const PET_LABEL = { dog: 'Dogs', cat: 'Cats', bird: 'Birds', horse: 'Horses', sheep: 'Sheep', cow: 'Cows', elephant: 'Elephants', bear: 'Bears', zebra: 'Zebras', giraffe: 'Giraffes' };
 function showOnly(spec, title) { S.onlyNext = Object.assign({ title }, spec); if (location.hash === '#/photos') route(); else location.hash = '#/photos'; }
 async function enableVision() {
-  const ok = await PZC.confirm('Cloud will look for faces and pets in your photos using small open-source models that run on YOUR device. Face fingerprints stay on this device and are never uploaded. After you turn it on, new photos are scanned by themselves while Cloud is open (you can switch that off in Settings). Your account keeps only the results (which photos each person is in, the names you give, and labels like “dog”) so all your devices match. You can switch this off and delete everything at any time.', { title: 'Turn on People & pets?', ok: 'Turn on' });
+  const ok = await PZC.confirm('Cloud will look for faces and pets in your photos using small open-source models that run on YOUR device. Face fingerprints stay on this device and are never uploaded. Scanning only runs when you press “Scan my photos”, unless you switch on automatic scanning in Settings. Your account keeps only the results (which photos each person is in, the names you give, and labels like “dog”) so all your devices match. You can switch this off and delete everything at any time.', { title: 'Turn on People & pets?', ok: 'Turn on' });
   if (!ok) return false;
   settings().vision = true; savePrefs(); return true;
 }
@@ -1039,7 +1041,7 @@ function visionCard(row, toggle, select) {
   const models = h('div', { class: 'pzc-models' }, PZCVision.ORDER.map((n) => h('label', { class: 'pzc-switch' }, (() => { const i = h('input', { type: 'checkbox' }); i.checked = st.visionModels[n] !== false; i.addEventListener('change', () => { st.visionModels[n] = i.checked; savePrefs(); }); return i; })(), PZCVision.LABELS[n])));
   return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'People & pets' }),
     row('Find faces and pets in my photos', 'Runs on your device. Face fingerprints never leave it.', h('label', { class: 'pzc-tgl' }, sw, h('span'))),
-    row('Scan new photos automatically', 'Only while Cloud is open on this device, and not on mobile data.', toggle(st, 'visionAuto')),
+    row('Scan new photos in the background', 'Off by default. It can make slower phones and computers lag. Not on mobile data.', toggle(st, 'visionAuto')),
     row('Accuracy', 'Best checks every photo with all PhotoZone models. Fast is quicker.', select(st, 'visionLevel', [['best', 'Best'], ['balanced', 'Balanced'], ['fast', 'Fast']])),
     row('How strict is “same person”', 'Strict mixes people up less; loose merges more.', select(st, 'visionStrict', [['strict', 'Strict'], ['balanced', 'Balanced'], ['loose', 'Loose']])),
     row('Add tags like “dog” to photos', 'Normal tags you can search (tag:dog) and remove.', toggle(st, 'visionTag')), row('Status', null, status),
@@ -1053,15 +1055,26 @@ const renderPeople = act(async () => {
   if (!st.vision) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'People & pets' }), h('p', { text: 'Group photos by who is in them and find your pets. It runs on your device and stays off until you turn it on.' }),
     h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Turn on…', onclick: act(async () => { if (await enableVision()) renderPeople(); }) })));
   const msg = h('p', { class: 'pzc-hint', style: 'margin:0' }), fill = h('div', { class: 'pzc-bar-fill' }), prog = h('div', { class: 'pzc-bar', style: 'max-width:340px;display:none;margin-top:8px' }, fill);
+  const scanned = h('div', { class: 'pzc-scanned' });
+  async function paintScanned(count) {
+    const r = await PZCVision.recent(count); if (!r.total) return PZC.fill(scanned);
+    const urls = {};
+    for (const part of chunks(r.items.map((x) => x.id), 100)) { try { (await PZC.api('download.php', { body: { file_ids: part, mode: 'preview' } })).items.forEach((x) => { urls[x.id] = x.url; }); } catch (_) {} }
+    if (tok !== S.token) return;
+    PZC.fill(scanned, h('h4', { class: 'pzc-sec', text: 'Already scanned (' + r.total + ')' }),
+      h('div', { class: 'pzc-scan-grid' }, r.items.filter((x) => urls[x.id]).map((x) => h('figure', { title: x.name }, h('img', { src: urls[x.id], alt: x.name, loading: 'lazy' }),
+        h('figcaption', { text: [x.faces ? plural(x.faces, 'face') : '', x.pets ? plural(x.pets, 'pet') : ''].filter(Boolean).join(' · ') || 'No faces' })))),
+      r.total > count ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Show more', onclick: act(() => paintScanned(count + 60)) }) : null);
+  }
   const btn = h('button', { class: 'pzc-btn pzc-btn-primary' }), regroup = h('button', { class: 'pzc-btn', text: 'Re-group' });
   const paintBtn = () => { btn.textContent = PZCVision.state.running ? 'Pause scanning' : 'Scan my photos'; };
   btn.addEventListener('click', act(async () => {
-    if (PZCVision.state.running) { st.visionPaused = true; savePrefs(); PZCVision.stop(); return; }
+    if (PZCVision.state.running) { st.visionPaused = true; savePrefs(); PZCVision.stop(); btn.textContent = 'Pausing…'; return; }
     st.visionPaused = false; savePrefs();
     prog.style.display = ''; paintBtn();
     try { await PZCVision.scanLibrary({ autoTag: st.visionTag !== false, strict: st.visionStrict, models: levelModels(st.visionLevel), onProgress: (d, t) => { fill.style.width = (t ? (d / t) * 100 : 0) + '%'; msg.textContent = 'Scanning… ' + d + ' of ' + t; paintBtn(); } }); }
     catch (e) { PZC.toast(e.message, 'err', 10000); }
-    prog.style.display = 'none'; paintBtn(); if (tok === S.token) renderPeople();
+    prog.style.display = 'none'; paintBtn(); if (PZCVision.state.stop) PZC.toast('Paused. Everything scanned so far is saved.', 'ok'); if (tok === S.token) renderPeople();
   }));
   regroup.addEventListener('click', act(async () => { await PZCVision.syncPeople(st.visionStrict); PZC.toast('Re-grouped', 'ok'); renderPeople(); }));
   paintBtn();
@@ -1075,7 +1088,7 @@ const renderPeople = act(async () => {
   let sum = await PZCVision.summary();
   if (!sum.people.length && (await PZCVision.info()).scanned) { try { await PZCVision.syncPeople(st.visionStrict); sum = await PZCVision.summary(); } catch (_) {} }
   if (tok !== S.token) return;
-  msg.textContent = sum.scanned ? sum.scanned + ' photos analysed · ' + plural(sum.people.length, 'person') + ' and ' + plural(sum.pets.length, 'kind of pet') + ' found' : 'Nothing scanned yet. It starts by itself while Cloud is open, or press “Scan my photos”. The first scan takes a while.';
+  msg.textContent = sum.scanned ? sum.scanned + ' photos analysed · ' + plural(sum.people.length, 'person') + ' and ' + plural(sum.pets.length, 'kind of pet') + ' found' : 'Nothing scanned yet. Press “Scan my photos”. The first scan takes a while.';
   const people = h('div', { class: 'pzc-people' });
   sum.people.forEach((p) => {
     const img = h('img', { alt: '', class: 'pzc-pimg' });
@@ -1086,7 +1099,8 @@ const renderPeople = act(async () => {
   const pets = h('div', { class: 'pzc-pets' }, sum.pets.map((p) => h('button', { type: 'button', class: 'pzc-pet', onclick: () => showOnly({ pet: p.label }, PET_LABEL[p.label] || p.label) }, h('b', { text: PET_LABEL[p.label] || p.label }), h('small', { text: plural(p.count, 'photo') }))));
   PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, msg, prog), h('div', { class: 'pzc-row' }, regroup, btn)),
     sum.people.length ? [h('h4', { class: 'pzc-sec', text: 'People' }), people] : null, sum.pets.length ? [h('h4', { class: 'pzc-sec', text: 'Pets & animals' }), pets] : null,
-    !sum.people.length && !sum.pets.length && sum.scanned ? h('div', { class: 'pzc-empty' }, h('p', { text: 'No repeated faces or pets found yet. People appear once they show up in at least two photos.' })) : null);
+    !sum.people.length && !sum.pets.length && sum.scanned ? h('div', { class: 'pzc-empty' }, h('p', { text: 'No repeated faces or pets found yet. People appear once they show up in at least two photos.' })) : null, scanned);
+  paintScanned(60).catch(() => {});
 });
 
 /* =========================================================== photo editor hook */
@@ -1209,7 +1223,7 @@ function storageCard(row) {
       await loadQuota(); PZC.toast(r.changed ? 'Fixed: ' + PZC.fmtBytes(r.before) + ' → ' + PZC.fmtBytes(r.used) : 'Your storage count is correct (' + PZC.fmtBytes(r.used) + ')', 'ok');
     }) })));
 }
-function reviewCard(row, select) { return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Quick review' }), row('How often', 'A short check for duplicates and people.', select(settings(), 'review', [['always', 'Every time I open Cloud'], ['twice_daily', 'Twice a day'], ['daily', 'Once a day'], ['twice_weekly', 'Twice a week'], ['weekly', 'Once a week'], ['monthly', 'Once a month'], ['off', 'Never']])), row('Show it now', null, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Open quick review', onclick: act(() => dailyReview(true)) }))); }
+function reviewCard(row, select) { return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Quick review' }), row('How often', 'A short check for duplicates and people. Off by default, because it can slow down weaker devices.', select(settings(), 'review', [['always', 'Every time I open Cloud'], ['twice_daily', 'Twice a day'], ['daily', 'Once a day'], ['twice_weekly', 'Twice a week'], ['weekly', 'Once a week'], ['monthly', 'Once a month'], ['off', 'Never']])), row('Show it now', null, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Open quick review', onclick: act(() => dailyReview(true)) }))); }
 
 /* =========================================================== quick review (duplicates + people), at most once a day */
 async function dailyReview(force) {
@@ -1562,8 +1576,8 @@ async function hostSite() {                                                // ho
   if (!(await hostEnsure())) return;
   try { const root = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'list', path: '' } }); if (!root.exists) return PZC.toast('Open Codespace and create your workspace first.');
     const opts = [h('option', { value: root.folder_id, text: 'htdocs (the whole workspace)' }), ...root.folders.map((f) => h('option', { value: f.id, text: 'htdocs/' + f.name }))], sel = h('select', { class: 'pzc-select', style: 'width:100%' }, ...opts);
-    PZC.modal({ title: 'Host a website from Codespace', body: h('div', null, h('p', { class: 'pzc-hint', text: 'Choose the folder that holds your index.html. HTML, CSS, JavaScript, images and fonts inside it are served together, so your links between files keep working. PHP and server code are not run.' }), sel),
-      actions: [{ label: 'Cancel' }, { label: 'Host it', primary: true, onClick: async () => { const x = await PZC.api('hosting.php', { body: { action: 'create_site', folder_id: +sel.value } }); PZC.toast(x.created ? 'Website hosted. Its address is in the list.' : 'This folder is already hosted.', 'ok'); S.hostTab = 'files'; renderHosting(); } }] });
+    PZC.modal({ title: 'Publish from Codespace', body: h('div', null, h('p', { class: 'pzc-hint', text: 'Choose the folder that holds your index.html. HTML, CSS, JavaScript, images and fonts inside it are served together, so your links between files keep working. PHP and server code are not run.' }), sel),
+      actions: [{ label: 'Cancel' }, { label: 'Publish', primary: true, onClick: async () => { const x = await PZC.api('hosting.php', { body: { action: 'create_site', folder_id: +sel.value } }); PZC.toast(x.index === false ? 'Published, but there is no index.html in that folder.' : x.created ? 'Website published' : 'This website is already published', 'ok'); S.hostTab = 'files'; renderHosting(); } }] });
   } catch (e) { PZC.toast(e.message, 'err'); }
 }
 const itemSettings = (it) => { const exp = h('input', { class: 'pzc-input', type: 'datetime-local', value: it.exp_ts ? new Date(it.exp_ts * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '' }), doms = h('input', { class: 'pzc-input', placeholder: 'example.com, mysite.org (leave empty for any website)', value: it.domains || '' });
@@ -1633,13 +1647,37 @@ async function renderHostFiles(head) {                                      // l
 }
 async function renderHostDomains(head) {
   const [d, fl] = await Promise.all([PZC.api('hosting.php', { method: 'GET', query: { mode: 'domains' } }), PZC.api('hosting.php', { method: 'GET', query: { mode: 'folders_all' } })]), refresh = () => renderHosting(), names = {}; fl.folders.forEach((f) => { names[f.id] = f.name; });
-  const dom = h('input', { class: 'pzc-input', placeholder: 'files.yourdomain.com' }), root = h('select', { class: 'pzc-select' }, h('option', { value: 0, text: 'Everything (top level)' }), ...fl.folders.map((f) => h('option', { value: f.id, text: f.name })));
-  const add = h('div', { class: 'pzc-hcard' }, h('h4', { text: 'Connect your own domain' }), d.limit ? h('div', null, h('p', { class: 'pzc-hint', text: 'Files then open as files.yourdomain.com/Folder/file.jpg. Your plan allows ' + d.limit + ' domain' + (d.limit === 1 ? '' : 's') + '.' }), dom, h('label', { class: 'pzc-label', text: 'Serve this folder at the top of the domain' }), root,
-    h('div', { class: 'pzc-row', style: 'margin-top:10px' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Add domain', onclick: act(async () => { if (!(await hostEnsure())) return; await PZC.api('hosting.php', { body: { action: 'domain_add', domain: dom.value, root_folder: +root.value } }); logActivity('hosting', 'Added the domain ' + dom.value); refresh(); }) })))
+  const copy = window.PZCPublish.copyButton;
+  const siteSelect = (value) => { const s = h('select', { class: 'pzc-select' }, h('option', { value: 0, text: 'My hosted files (no website)' }), ...d.sites.map((x) => h('option', { value: x.id, text: 'Website: ' + x.name }))); s.value = String(value || 0); return s; };
+  const dom = h('input', { class: 'pzc-input', placeholder: 'www.yourdomain.com', autocapitalize: 'none', spellcheck: 'false' }), site = siteSelect(d.sites.length ? d.sites[0].id : 0);
+  const add = h('div', { class: 'pzc-hcard' }, h('h4', { text: 'Connect your own domain' }), d.limit ? h('div', { class: 'pzc-dom-add' }, h('label', { class: 'pzc-label', text: 'Domain' }), dom, h('label', { class: 'pzc-label', text: 'What should it show?' }), site,
+    h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Add domain', onclick: act(async () => { if (!(await hostEnsure())) return; await PZC.api('hosting.php', { body: { action: 'domain_add', domain: dom.value, site: +site.value } }); logActivity('hosting', 'Added the domain ' + dom.value); refresh(); }) })),
+    h('small', { class: 'pzc-hint', text: 'Your plan allows ' + d.limit + ' domain' + (d.limit === 1 ? '' : 's') + '. Use a name like www.yourdomain.com; a bare yourdomain.com only works if your DNS provider supports “CNAME flattening”.' }))
     : h('p', { class: 'pzc-hint', text: 'Custom domains are included with Verified, Pro, Max and add-on storage plans.' }));
-  PZC.fill(el.content, head, add, h('div', { class: 'pzc-hgrid' }, d.domains.map((x) => card2(x.domain, h('small', { class: x.verified ? 'pzc-ok' : 'pzc-hint', text: x.verified ? 'Connected' : 'Waiting for DNS' }), h('small', { class: 'pzc-hint', text: 'Serves: ' + (x.root_folder_id ? names[x.root_folder_id] || 'folder' : 'everything') }),
-    x.verified ? null : h('div', { class: 'pzc-hint' }, h('p', { text: 'At your DNS provider add:' }), h('code', { text: 'CNAME  ' + x.domain + '  →  ' + d.host }), h('br'), h('code', { text: 'TXT    _pzhosting.' + x.domain + '  =  pzhosting=' + x.token })),
-    h('div', { class: 'pzc-row' }, x.verified ? null : h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Check now', onclick: act(async () => { await PZC.api('hosting.php', { body: { action: 'domain_verify', domain: x.domain } }); PZC.toast('Domain verified', 'ok'); refresh(); }) }), h('button', { class: 'pzc-link-btn', text: 'Remove', onclick: act(async () => { await PZC.api('hosting.php', { body: { action: 'domain_remove', domain: x.domain } }); refresh(); }) }))))));
+  const record = (type, name, value) => h('div', { class: 'pzc-dns-rec' }, h('b', { text: type }),
+    h('div', { class: 'pzc-dns-row' }, h('span', { text: 'Name' }), h('code', { text: name }), copy(name)),
+    h('div', { class: 'pzc-dns-row' }, h('span', { text: 'Value' }), h('code', { text: value }), copy(value)));
+  const card = (x) => {
+    const status = h('div', { class: 'pzc-dns-status' }), pick = siteSelect(x.site_id);
+    pick.addEventListener('change', act(async () => { await PZC.api('hosting.php', { body: { action: 'domain_site', domain: x.domain, site: +pick.value } }); PZC.toast('Saved. It can take 5 minutes to show.', 'ok'); }));
+    const line = (ok, text) => h('p', { class: ok ? 'pzc-ok' : 'pzc-warntext', text: (ok ? '✓ ' : '* ') + text });
+    const check = act(async () => {
+      PZC.fill(status, h('p', { class: 'pzc-hint', text: 'Checking…' }));
+      let r; try { r = await PZC.api('hosting.php', { body: { action: 'domain_verify', domain: x.domain } }); } catch (e) { PZC.fill(status); throw e; }
+      PZC.fill(status, line(r.txt, r.txt ? 'Ownership proven (TXT record found)' : 'TXT record not found yet'),
+        line(r.cname, r.cname ? 'Domain points here (CNAME record found)' : r.seen ? 'CNAME points to ' + r.seen + ' instead of ' + d.host : 'CNAME record not found yet'),
+        r.ssl ? line(r.ssl === 'active', r.ssl === 'active' ? 'HTTPS certificate is active' : 'HTTPS certificate is being made (' + r.ssl.replace(/_/g, ' ') + ')') : d.auto_https || !r.txt ? null : line(false, 'HTTPS for this domain is switched on by PhotoZone support. Contact us after both records show ✓.'),
+        !r.txt || !r.cname ? h('p', { class: 'pzc-hint', text: 'New DNS records usually appear within minutes, sometimes a few hours.' }) : null);
+    });
+    return h('section', { class: 'pzc-hcard pzc-dom' }, h('div', { class: 'pzc-dom-head' }, h('h4', { text: x.domain }), h('small', { class: x.verified ? 'pzc-ok' : 'pzc-hint', text: x.verified ? 'Verified' : 'Waiting for DNS' })),
+      h('label', { class: 'pzc-label', text: 'Shows' }), pick, x.root_folder_id && !x.site_id ? h('small', { class: 'pzc-hint', text: 'Files from the folder ' + (names[x.root_folder_id] || '') }) : null,
+      h('p', { class: 'pzc-hint', text: 'Add these two records where you bought the domain (DNS settings). Some providers want the name without “.' + x.domain.split('.').slice(-2).join('.') + '” at the end.' }),
+      record('CNAME', x.domain, d.host), record('TXT', '_pzhosting.' + x.domain, 'pzhosting=' + x.token), status,
+      h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Check records', onclick: check }),
+        x.verified ? h('a', { class: 'pzc-btn pzc-btn-sm', href: 'https://' + x.domain + '/', target: '_blank', rel: 'noopener', text: 'Open' }) : null,
+        h('button', { class: 'pzc-link-btn', text: 'Remove', onclick: act(async () => { if (!(await PZC.confirm(x.domain + ' will stop working.', { title: 'Remove domain?', ok: 'Remove', danger: true }))) return; await PZC.api('hosting.php', { body: { action: 'domain_remove', domain: x.domain } }); refresh(); }) })));
+  };
+  PZC.fill(el.content, head, add, h('div', { class: 'pzc-hgrid' }, d.domains.map(card)));
 }
 const renderActivity = act(async () => {
   const page = S.actPage || 1, r = await PZC.api('activity.php', { method: 'GET', query: { page } }), ic = { upload: 'UP', import: 'IN', export: 'OUT', hosting: 'HOST', share: 'LINK', delete: 'DEL' };
@@ -1651,7 +1689,7 @@ const renderHosting = act(async () => {
   const mFile = location.hash.match(/^#\/hosting\/(\d+)/); if (mFile) return renderHostFile(+mFile[1]);
   const tab = S.hostTab || 'overview', days = S.hostDays || 30;
   const tabs = h('div', { class: 'pzn-tabs pzc-htabs' }, [['overview', 'Overview'], ['files', 'Files'], ['domains', 'Domains']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', text: l, onclick: () => { S.hostTab = k; renderHosting(); } })));
-  const actions = h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Upload and host', onclick: act(uploadAndHost) }), h('button', { class: 'pzc-btn', text: 'Host a website', onclick: act(hostSite) }));
+  const actions = h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Upload and host', onclick: act(uploadAndHost) }), h('button', { class: 'pzc-btn', text: 'Publish a website', onclick: act(async () => { if (!(await hostEnsure())) return; window.PZCPublish.open(() => { S.hostTab = 'files'; S.hostOv = null; renderHosting(); }); }) }), h('button', { class: 'pzc-btn', text: 'From Codespace', onclick: act(hostSite) }));
   const head = h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: 'Hosting' }), tabs), actions);
   if (tab === 'files') return renderHostFiles(head);
   if (tab === 'domains') return renderHostDomains(head);
@@ -1662,7 +1700,7 @@ const renderHosting = act(async () => {
   PZC.fill(el.content, head, warn, h('div', { class: 'pzc-hrow' }, per, h('small', { class: 'pzc-hint', text: 'Plan: ' + L.tier.charAt(0).toUpperCase() + L.tier.slice(1) + (L.addon_gb ? ' + ' + L.addon_gb + ' GB add-on' : '') + ' · numbers update every minute · bandwidth is an estimate' })),
     h('div', { class: 'pzc-kpis' }, kpi('Views', abbr(N.views), PZC.fmtBytes(N.bytes) + ' served', chg(N.views, B.views)), kpi('Downloads', abbr(N.downloads), null, chg(N.downloads, B.downloads)), kpi('Visitors (7 days, est.)', abbr(o.uv7)), kpi('Requests', abbr(N.requests), null, chg(N.requests, B.requests)), kpi('Errors', abbr(N.fails), N.requests ? Math.round((N.fails / (N.requests + N.fails)) * 100) + '% of requests' : null), kpi('Hosted', abbr(o.files) + ' files', o.sites + ' code projects')),
     h('div', { class: 'pzc-hgrid' },
-      card2('This month’s allowance', meter('Bandwidth', o.usage.bytes, L.bandwidth_bytes, PZC.fmtBytes), meter('Requests', o.usage.requests, L.requests, abbr), meter('Files', o.files, L.files, abbr), meter('Code projects', o.sites, L.sites, abbr), h('small', { class: 'pzc-hint', text: 'Projected this month: ' + PZC.fmtBytes(o.projected_bytes) + ' · biggest hosted file: ' + L.max_file_mb + ' MB' })),
+      card2('This month’s allowance', meter('Bandwidth (resets on the 1st)', o.usage.bytes, L.bandwidth_bytes, PZC.fmtBytes), meter('Requests', o.usage.requests, L.requests, abbr), meter('Files', o.files, L.files, abbr), meter('Code projects', o.sites, L.sites, abbr), h('small', { class: 'pzc-hint', text: 'Projected this month: ' + PZC.fmtBytes(o.projected_bytes) + ' · biggest hosted file: ' + L.max_file_mb + ' MB' })),
       card2('Views per day', box(lineSvg(vals('views'), 'var(--accent)')), h('small', { class: 'pzc-hint', text: 'Total this period: ' + abbr(N.views) + ' (before: ' + abbr(B.views) + ')' })),
       card2('Bandwidth per day', box(barSvg(vals('bytes'), 'var(--accent)')), h('small', { class: 'pzc-hint', text: PZC.fmtBytes(N.bytes) + ' this period' })),
       card2('Last 24 hours', box(barSvg(hrs, 'var(--accent)')), h('small', { class: 'pzc-hint', text: abbr(hrs.reduce((a, b) => a + b, 0)) + ' views' })),
@@ -1670,7 +1708,6 @@ const renderHosting = act(async () => {
       card2('Embedded or direct', box(stackBar([['Embedded', N.embeds, 'var(--accent)'], ['Direct', N.direct, 'var(--ink-4)']])), h('h4', { text: 'Photos, video, other', style: 'margin-top:14px' }), box(stackBar([['Images', N.v_image, '#2f7dd1'], ['Video', N.v_video, '#d1782f'], ['Other', N.v_doc, '#7a8494']]))),
       card2('Top files', topList(o.top, (r) => r.name, (r) => abbr(r.views) + ' views')), card2('Top websites', topList(o.refs, (r) => r.host, (r) => abbr(r.v))),
       card2('Smart optimization', h('b', { class: 'pzc-big', text: PZC.fmtBytes(o.saved_bytes) }), h('small', { class: 'pzc-hint', text: 'saved so far across ' + plural(o.optimized, 'optimized file') + ' (original size minus web copy, per view).' })),
-      card2('Delivery', h('small', { class: 'pzc-hint', text: 'Cache hit rate and exact delivered bytes need the edge worker, which is not connected yet. Views, downloads and requests are counted separately here, so a video fetched in many pieces is one view.' })),
       card2('Recent activity', recentList(o.recent))));
 });
 const renderHostFile = async (id) => {
@@ -1920,7 +1957,7 @@ lockGate().then(() => { refreshQuota(); route(); startIdleLock(); setTimeout(dai
 /* People & pets: after you turn it on once, new photos are scanned by themselves while Cloud is open. */
 async function autoScan(force) {
   const st = settings();
-  if (!st.vision || st.visionAuto === false || st.visionPaused || !window.PZCVision || !PZCVision.supported() || PZCVision.state.running || document.hidden) return;
+  if (!st.vision || st.visionAuto !== true || st.visionPaused || !window.PZCVision || !PZCVision.supported() || PZCVision.state.running || document.hidden) return;
   const net = navigator.connection;
   if (net && (net.saveData || net.type === 'cellular')) return;                      // never spend mobile data on its own
   let last = 0; try { last = +localStorage.getItem('pzc_scan_at') || 0; } catch (_) {}

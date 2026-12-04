@@ -27,7 +27,7 @@ function stat(icon, n, title) { return h('span', { class: 'pzc-gstat', title }, 
 function card(g) {
   const cover = g.cover_url ? h('img', { src: g.cover_url, alt: '', loading: 'lazy' }) : h('div', { class: 'pzc-gcover-empty' }, PZC.icon('gallery', 30));
   const menu = (e) => PZC.menu(e.currentTarget, [
-    { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(g) }, { label: 'Arrange photos & cover', icon: 'image', onClick: () => arrangeDialog(g) }, { label: 'Review selections & comments', icon: 'check', onClick: () => reviewDialog(g) }, { label: 'Analytics', icon: 'clock', onClick: () => analyticsDialog(g) },
+    { label: 'Design & branding', icon: 'image', onClick: () => designDialog(g) }, { label: 'Sections', icon: 'folder', onClick: act(() => sectionsDialog(g)) }, { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(g) }, { label: 'Arrange photos & cover', icon: 'image', onClick: () => arrangeDialog(g) }, { label: 'Review selections & comments', icon: 'check', onClick: () => reviewDialog(g) }, { label: 'Analytics', icon: 'clock', onClick: () => analyticsDialog(g) },
     { label: 'Preview as client', icon: 'image', onClick: () => window.open(g.url, '_blank', 'noopener') }, '-',
     g.status === 'published' || g.status === 'expired' ? { label: 'Unpublish (back to draft)', icon: 'lock', onClick: () => setStatus(g, 'draft') } : { label: 'Publish', icon: 'upload', onClick: () => setStatus(g, 'published') },
     { label: 'Extend expiry by 7 days', icon: 'clock', onClick: act(async () => { await call({ action: 'extend', id: g.id, days: 7 }); PZC.toast('Extended', 'ok'); reload(); }) },
@@ -41,7 +41,7 @@ function card(g) {
     h('div', { class: 'pzc-gbody' }, h('h3', { text: g.title }), h('p', { class: 'pzc-hint', text: plural(g.items, 'photo') + (g.expires_ts ? ' · expires ' + PZC.fmtTs(g.expires_ts) : ' · no expiry') + (g.has_password ? ' · password' : '') }),
       h('div', { class: 'pzc-gstats' }, stat('image', g.view_count, 'Views'), stat('team', g.visitors, 'Visitors'), stat('star', g.reactions, 'Reactions'), stat('info', g.comments, 'Comments'), stat('check', g.selected + (g.selection_limit ? '/' + g.selection_limit : ''), 'Selected'), stat('download', g.download_count, 'Downloads')),
       h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', onclick: async (e) => { if (await PZC.copyText(g.url)) { e.currentTarget.textContent = 'Copied ✓'; } } }, PZC.icon('link', 14), 'Copy link'),
-        h('button', { class: 'pzc-btn pzc-btn-sm', onclick: () => reviewDialog(g) }, 'Review'), h('button', { class: 'pzc-icon-btn', 'aria-label': 'More', onclick: menu }, PZC.icon('dots')))));
+        h('button', { class: 'pzc-btn pzc-btn-sm', onclick: () => designDialog(g) }, 'Design'), h('button', { class: 'pzc-btn pzc-btn-sm', onclick: () => reviewDialog(g) }, 'Review'), h('button', { class: 'pzc-icon-btn', 'aria-label': 'More', onclick: menu }, PZC.icon('dots')))));
 }
 const setStatus = act(async (g, status) => { await call({ action: 'status', id: g.id, status }); PZC.toast(status === 'published' ? 'Gallery is live — copy the link and send it.' : 'Updated', 'ok'); reload(); });
 
@@ -86,6 +86,71 @@ function settingsDialog(g) {
     } }] });
 }
 
+/* ---- design: how the gallery looks and behaves for clients ---- */
+const PRESETS = {
+  'Clean': { theme: 'light', layout: 'masonry', font: 'sans', gap: 'small', corners: 'soft', cover: 'banner', align: 'center' },
+  'Dark studio': { theme: 'dark', layout: 'rows', font: 'sans', gap: 'small', corners: 'square', cover: 'full', align: 'left' },
+  'Wedding': { theme: 'sand', layout: 'masonry', font: 'serif', gap: 'large', corners: 'square', cover: 'full', align: 'center' },
+  'Contact sheet': { theme: 'light', layout: 'grid', font: 'mono', gap: 'small', corners: 'square', cover: 'none', align: 'left', show_names: true, size: 's' },
+};
+function designDialog(g) {
+  const d = Object.assign({}, g.design), fields = {};
+  const select = (key, label, options) => { const s = h('select', { class: 'pzc-select', style: 'width:100%' }, options.map(([v, t]) => h('option', { value: v, text: t }))); s.value = String(d[key]); fields[key] = () => s.value; s.dataset.k = key; return h('div', null, h('label', { class: 'pzc-label', text: label }), s); };
+  const input = (key, label, placeholder, max) => { const i = h('input', { class: 'pzc-input', maxlength: String(max), placeholder, value: d[key] || '' }); fields[key] = () => i.value; return h('div', null, h('label', { class: 'pzc-label', text: label }), i); };
+  const check = (key, label) => { const i = h('input', { type: 'checkbox' }); i.checked = !!d[key]; i.dataset.k = key; fields[key] = () => i.checked; return h('label', { class: 'pzc-switch' }, i, label); };
+  const form = h('div', { class: 'pzc-set-form' },
+    h('label', { class: 'pzc-label', text: 'Start from a style' }),
+    h('div', { class: 'pzc-row' }, Object.keys(PRESETS).map((name) => h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: name, onclick: () => {
+      for (const [k, v] of Object.entries(PRESETS[name])) { const el = form.querySelector('[data-k="' + k + '"]'); if (el) { if (el.type === 'checkbox') el.checked = v; else el.value = v; } }
+      PZC.toast(name + ' applied. Press Save to keep it.'); } }))),
+    h('h4', { class: 'pzc-sec', text: 'Layout' }),
+    h('div', { class: 'pzc-grid2' },
+      select('theme', 'Theme', [['auto', 'Follow the client’s device'], ['light', 'Light'], ['dark', 'Dark'], ['sand', 'Warm paper']]),
+      select('layout', 'Photo layout', [['masonry', 'Columns'], ['rows', 'Even rows'], ['grid', 'Square grid']]),
+      select('size', 'Photo size', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]),
+      select('gap', 'Spacing', [['none', 'None'], ['small', 'Small'], ['large', 'Wide']]),
+      select('corners', 'Corners', [['soft', 'Rounded'], ['square', 'Square']]),
+      select('font', 'Font', [['sans', 'Modern'], ['serif', 'Classic serif'], ['mono', 'Typewriter']]),
+      select('cover', 'Cover', [['banner', 'Banner'], ['full', 'Full screen'], ['none', 'No cover']]),
+      select('cover_pos', 'Cover focus', [['center', 'Middle'], ['top', 'Top'], ['bottom', 'Bottom']]),
+      select('align', 'Titles', [['center', 'Centred'], ['left', 'Left']]),
+      select('slide_seconds', 'Slideshow speed', [['3', '3 seconds'], ['4', '4 seconds'], ['6', '6 seconds'], ['10', '10 seconds']])),
+    h('p', { class: 'pzc-hint', text: 'The cover is the first photo. Change it under “Arrange photos & cover”.' }),
+    h('h4', { class: 'pzc-sec', text: 'Your studio' }),
+    h('div', { class: 'pzc-grid2' }, input('studio', 'Studio name', 'e.g. Noor Studio', 80), input('subtitle', 'Date or subtitle', 'e.g. 12 December 2026', 80), input('website', 'Website', 'yourstudio.com', 200), input('email', 'Contact email', 'hello@yourstudio.com', 120)),
+    input('footer', 'Footer text', 'Thank you for choosing us', 200),
+    h('h4', { class: 'pzc-sec', text: 'What clients see' }),
+    check('slideshow', 'Slideshow button'), check('filters', 'Filters: my choices, liked, commented'), check('share', 'Share button'), check('show_names', 'File names under photos'), check('powered', 'Show “Gallery by PhotoZone Graphy”'),
+    h('h4', { class: 'pzc-sec', text: 'Privacy and proofing' }),
+    check('require_name', 'Ask for the client’s name before showing the photos'), check('ask_email', 'Also ask for their email'), check('protect', 'Make saving photos harder (blocks right-click and long-press)'),
+    input('watermark', 'Watermark over the large view', 'e.g. © Noor Studio (empty = none)', 40),
+    h('p', { class: 'pzc-hint', text: '* These two only discourage copying; a screenshot is always possible. For real protection also choose “Small previews only” and turn downloads off in Settings.' }));
+  PZC.modal({ title: 'Design · ' + g.title, wide: true, body: form, actions: [{ label: 'Cancel' }, { label: 'Preview', onClick: () => { window.open(g.url, '_blank', 'noopener'); return false; } }, { label: 'Save', primary: true, onClick: async () => {
+    const out = Object.assign({}, d); for (const [k, get] of Object.entries(fields)) out[k] = get();
+    await call({ action: 'update', id: g.id, design: out }); PZC.toast('Design saved', 'ok'); reload();
+  } }] });
+}
+
+/* ---- sections: group photos into parts such as Ceremony, Reception ---- */
+async function sectionsDialog(g) {
+  const r = await PZC.api('gallery-order.php', { method: 'GET', query: { gallery_id: g.id } });
+  const sections = (g.design.sections || []).map((s) => ({ name: s.name, ids: new Set(s.ids) }));
+  let cur = 0;
+  const box = h('div');
+  const draw = () => {
+    const s = sections[cur];
+    PZC.fill(box, h('p', { class: 'pzc-hint', text: 'Add a section, then tap the photos that belong in it. Clients see one tab per section.' }),
+      h('div', { class: 'pzc-row' }, sections.map((x, n) => h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm' + (n === cur ? ' pzc-btn-primary' : ''), text: x.name + ' (' + x.ids.size + ')', onclick: () => { cur = n; draw(); } })),
+        h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: '+ Section', onclick: act(async () => { if (sections.length >= 20) return PZC.toast('20 sections at most.'); const n = await PZC.prompt('New section', '', { label: 'Name', ok: 'Add', maxlength: 40 }); if (n && n.trim()) { sections.push({ name: n.trim(), ids: new Set() }); cur = sections.length - 1; draw(); } }) })),
+      s ? h('div', { class: 'pzc-row', style: 'margin:10px 0' }, h('button', { type: 'button', class: 'pzc-link-btn', text: 'Rename', onclick: act(async () => { const n = await PZC.prompt('Rename section', s.name, { label: 'Name', ok: 'Save', maxlength: 40 }); if (n && n.trim()) { s.name = n.trim(); draw(); } }) }), h('button', { type: 'button', class: 'pzc-link-btn', text: 'Delete section', onclick: () => { sections.splice(cur, 1); cur = 0; draw(); } })) : null,
+      s ? h('div', { class: 'pzc-pickgrid' }, r.items.map((it) => { const b = h('button', { type: 'button', class: s.ids.has(it.id) ? 'on' : '', 'aria-pressed': s.ids.has(it.id) ? 'true' : 'false', title: it.name }, it.preview ? h('img', { src: it.preview, alt: it.name, loading: 'lazy' }) : h('span', { text: it.name }));
+        b.addEventListener('click', () => { const on = !s.ids.has(it.id); if (on) s.ids.add(it.id); else s.ids.delete(it.id); b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); }); return b; })) : null);
+  };
+  draw();
+  PZC.modal({ title: 'Sections · ' + g.title, wide: true, body: box, actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: async () => {
+    await call({ action: 'update', id: g.id, design: Object.assign({}, g.design, { sections: sections.map((s) => ({ name: s.name, ids: [...s.ids] })) }) }); PZC.toast('Sections saved', 'ok'); reload(); } }] });
+}
+
 /* ---- review ---- */
 function printReview(g, r) {
   const w = window.open('', '_blank'); if (!w) return PZC.toast('Allow pop-ups to print or save as PDF.', 'err');
@@ -117,6 +182,7 @@ async function reviewDialog(g) {
   const r = await call({ action: 'review', id: g.id });
   const names = r.selections.map((s) => s.name);
   const body = h('div', null,
+    (r.people || []).length ? [h('h4', { class: 'pzc-sec', text: 'Visitors and their notes' }), h('div', { class: 'pzc-comments' }, r.people.map((p) => h('div', { class: 'pzc-cmt' }, h('b', { text: p.name || 'Guest' }), h('small', { text: (p.email ? ' · ' + p.email : '') + ' · ' + PZC.fmtTs(p.ts) }), p.note ? h('p', { text: p.note }) : null)))] : null,
     h('h4', { class: 'pzc-sec', text: 'Selected photos (' + r.selections.length + ')' }),
     r.selections.length ? h('div', { class: 'pzc-thumbs' }, r.selections.slice(0, 200).map((s) => h('figure', { title: s.name }, s.url ? h('img', { src: s.url, alt: '', loading: 'lazy' }) : h('div', { class: 'pzc-gcover-empty' }), h('figcaption', { text: s.name })))) : h('p', { class: 'pzc-hint', text: 'Nothing selected yet.' }),
     r.favorites.length ? [h('h4', { class: 'pzc-sec', text: 'Most loved' }), h('p', { class: 'pzc-hint', text: r.favorites.slice(0, 8).map((f) => f.name + ' (' + f.n + ')').join(' · ') })] : null,
