@@ -1,0 +1,611 @@
+/* membership-plans.css
+   Load AFTER your original membership.css, which stays exactly as it is.
+   This file only adds what the original does not have: a third plan (Max), three billing periods, the phone plan switch,
+   the find-your-plan questions, and the product tables. It reuses your colours, radius, fonts and spacing. */
+
+.hero .hero-actions {
+    grid-column: 1 / -1;
+}
+
+/* ───────── three billing periods (the original handles monthly and yearly) ───────── */
+.pv+.pv {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line-strong);
+}
+
+.js .pv+.pv {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.js [data-billing="monthly"] .pv-4month,
+.js [data-billing="4month"] .pv-monthly,
+.js [data-billing="4month"] .pv-yearly,
+.js [data-billing="yearly"] .pv-4month {
+    display: none;
+}
+
+/* ───────── three plan cards ───────── */
+.plan-cards-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.plan-cards-3 .plan-card.plan-pro {
+    display: flex;
+    flex-direction: column;
+    order: 0;
+    gap: 0;
+}
+
+.plan-cards-3 .plan-tag {
+    min-height: 2.9em;
+}
+
+.plan-cards-3 .price-block {
+    min-height: 11rem;
+}
+
+.plan-cards-3 .plan-ribbon {
+    align-self: flex-start;
+}
+
+.plan-max {
+    border: 2px solid var(--ink);
+}
+
+.plan-max .plan-name,
+.plan-max .price-num {
+    color: var(--ink);
+}
+
+.plan-max .plan-list .ic {
+    color: var(--ink);
+}
+
+.plan-max .chip-gold {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+
+.plan-ribbon-ink {
+    background: var(--ink);
+}
+
+.pt-cta-ink {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+
+.pt-cta-ink:hover {
+    background: #2b3550;
+    border-color: #2b3550;
+    color: #fff;
+}
+
+.pt-cta-off {
+    background: var(--soft);
+    border-color: var(--line-strong);
+    color: var(--muted);
+    cursor: default;
+}
+
+.pt-cta-off:hover {
+    background: var(--soft);
+    color: var(--muted);
+}
+
+.plan-cards-3 .plan-cta,
+.plan-cards-3 .pt-cta {
+    margin-top: auto;
+}
+
+.plan-cards-3 .plan-list {
+    margin-top: 18px;
+}
+
+.plan-note-link {
+    margin-top: 8px;
+    font-size: .84rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.plan-switch {
+    display: none;
+}
+
+.mine {
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--accent);
+    margin-left: 8px;
+}
+
+@media (max-width: 1100px) {
+    .plan-cards-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .plan-cards-3 .plan-card.plan-pro {
+        order: 1;
+    }
+
+    .plan-cards-3 .plan-max {
+        order: 2;
+    }
+
+    .plan-cards-3 .plan-free {
+        order: 3;
+        grid-column: 1 / -1;
+    }
+
+    .plan-cards-3 .plan-tag,
+    .plan-cards-3 .price-block {
+        min-height: 0;
+    }
+
+    .plans-bar {
+        position: sticky;
+        top: var(--site-nav-h);
+        z-index: 15;
+        background: #fff;
+        padding: 10px 0;
+        margin-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+    }
+}
+
+/* phones: one plan at a time, with a switch (or swipe) */
+@media (max-width: 700px) {
+    .plan-cards-3 {
+        grid-template-columns: 1fr;
+    }
+
+    .js .plan-cards-3 .plan-card:not(.is-active) {
+        display: none;
+    }
+
+    .plan-cards-3 .plan-free {
+        grid-column: auto;
+    }
+
+    .js .plan-switch {
+        display: flex;
+        width: 100%;
+        gap: 4px;
+        padding: 3px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r);
+        background: #fff;
+    }
+
+    .ps-btn {
+        flex: 1;
+        min-height: 44px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text);
+        font-size: .92rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .ps-btn.active {
+        background: var(--accent);
+        color: #fff;
+    }
+
+    .ps-btn[data-plan="max"].active {
+        background: var(--ink);
+    }
+
+    .ps-btn[data-plan="free"].active {
+        background: var(--text);
+    }
+
+    .plans-bar .bill-toggle {
+        width: 100%;
+    }
+}
+
+/* ───────── comparison table with three plans ───────── */
+.cmp3 .pt-compare-label {
+    width: 31%;
+}
+
+.cmp3 .pt-head-cell {
+    width: 23%;
+}
+
+.cmp3 .pt-head-max {
+    background: #eef0f3;
+}
+
+.cmp3 .pt-pro {
+    font-weight: 400;
+    color: var(--text);
+}
+
+.cmp3 td:nth-child(4) {
+    background: #f7f8fa;
+}
+
+.cmp3 .pt-slim th:nth-child(4) {
+    background: var(--ink);
+    color: #fff;
+}
+
+.cmp3 .pt-slim th:nth-child(3) {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+}
+
+.cmp3 .pt-head-price .pv-line {
+    display: block;
+    font-size: .74rem;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0;
+    margin-top: 2px;
+}
+
+.cmp3 .pt-head-price .pv-big {
+    font-size: 1.5rem;
+}
+
+@media (max-width: 760px) {
+    .js .price-table-wrap.cmp3:not([data-tabs-ready]) {
+        overflow-x: visible;
+    }
+
+    .js .price-table-wrap.cmp3:not([data-tabs-ready]) .price-table {
+        min-width: 0;
+    }
+
+    .js .price-table-wrap.cmp3 .pt-slim {
+        display: none;
+    }
+
+    .js .price-table-wrap.cmp3[data-active3="free"] :is(th, td):nth-child(n+3) {
+        display: none;
+    }
+
+    .js .price-table-wrap.cmp3[data-active3="pro"] :is(th, td):nth-child(2),
+    .js .price-table-wrap.cmp3[data-active3="pro"] :is(th, td):nth-child(4) {
+        display: none;
+    }
+
+    .js .price-table-wrap.cmp3[data-active3="max"] :is(th, td):nth-child(2),
+    .js .price-table-wrap.cmp3[data-active3="max"] :is(th, td):nth-child(3) {
+        display: none;
+    }
+
+    .cmp3 .pt-compare-label {
+        width: 54%;
+    }
+
+    .cmp3 .pt-head-cell {
+        width: 46%;
+    }
+
+    .cmp3 td:nth-child(4) {
+        background: #f7f8fa;
+    }
+}
+
+/* ───────── find your plan ───────── */
+.finder {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.finder fieldset {
+    min-width: 0;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+}
+
+.finder legend {
+    padding: 0 6px;
+    font-size: .92rem;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.finder .opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.finder .opt {
+    position: relative;
+}
+
+.finder .opt input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+.finder .opt span {
+    display: block;
+    padding: 8px 14px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--r);
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--text);
+    background: #fff;
+}
+
+.finder .opt input:hover+span {
+    background: var(--soft);
+}
+
+.finder .opt input:checked+span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.finder .opt input:focus-visible+span {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.finder-bar {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 10px 0;
+    font-size: .84rem;
+    color: var(--muted);
+}
+
+.res {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 16px 20px;
+    border: 1px solid var(--accent-line);
+    border-radius: var(--r);
+    background: var(--accent-tint);
+}
+
+.res[hidden] {
+    display: none;
+}
+
+.res.free {
+    background: var(--soft);
+    border-color: var(--line-strong);
+}
+
+.res.max {
+    background: #eef0f3;
+    border-color: var(--ink);
+}
+
+.res-main {
+    flex: 1 1 24rem;
+    min-width: 0;
+}
+
+.res h3 {
+    font-family: var(--head);
+    font-size: 1.1rem;
+    color: var(--ink);
+}
+
+.res p {
+    margin-top: 4px;
+    font-size: .9rem;
+}
+
+.res .why {
+    margin-top: 8px;
+    display: grid;
+    gap: 3px;
+    font-size: .88rem;
+}
+
+.res .why li::before {
+    content: "– ";
+}
+
+.res .pt-cta {
+    width: auto;
+    min-width: 170px;
+    max-width: none;
+}
+
+html:not(.js) .finder,
+html:not(.js) .finder-bar,
+html:not(.js) .res {
+    display: none;
+}
+
+/* ───────── product tables and lists ───────── */
+.gloss .hub-table td {
+    color: var(--text);
+    font-weight: 400;
+    background: none;
+    vertical-align: top;
+}
+
+.gloss .hub-table td:last-child {
+    font-weight: 400;
+    background: none;
+    color: var(--text);
+}
+
+.gloss .hub-table th {
+    vertical-align: top;
+}
+
+.gloss .hub-table thead th:last-child {
+    background: var(--soft);
+}
+
+.gloss .hub-table tbody th {
+    color: var(--ink);
+    font-weight: 600;
+    min-width: 9rem;
+}
+
+.gloss .hub-table td strong {
+    color: var(--ink);
+}
+
+.limits-tbl .hub-table td,
+.limits-tbl .hub-table th {
+    text-align: center;
+}
+
+.limits-tbl .hub-table th:first-child,
+.limits-tbl .hub-table td:first-child {
+    text-align: left;
+}
+
+.limits-tbl .hub-table td:last-child {
+    background: #f7f8fa;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.pay-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.pay-list li {
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    font-size: .9rem;
+    line-height: 1.6;
+}
+
+.prod-note {
+    margin-top: 14px;
+}
+
+.prod-points {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: .9rem;
+}
+
+.prod-points li {
+    padding-left: 16px;
+    position: relative;
+    line-height: 1.65;
+}
+
+.prod-points li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .7em;
+    width: 7px;
+    height: 2px;
+    background: var(--accent);
+}
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 40px;
+}
+
+.cta-band-actions .pt-cta-ink {
+    background: var(--ink);
+    color: #fff;
+}
+
+@media (max-width: 860px) {
+
+    .finder,
+    .grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .res {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .res .pt-cta {
+        width: 100%;
+    }
+}
+
+@media (max-width: 640px) {
+    .gloss .hub-table thead {
+        display: none;
+    }
+
+    .gloss .hub-table,
+    .gloss .hub-table tbody,
+    .gloss .hub-table tr,
+    .gloss .hub-table th,
+    .gloss .hub-table td {
+        display: block;
+        width: auto;
+    }
+
+    .gloss .hub-table tr {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .gloss .hub-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .gloss .hub-table th,
+    .gloss .hub-table td {
+        padding: 2px 0;
+        border: 0;
+    }
+
+    .gloss .hub-table td::before {
+        content: attr(data-label) ": ";
+        font-weight: 600;
+        color: var(--muted);
+    }
+
+    .limits-tbl .hub-table td {
+        text-align: left;
+    }
+
+    .limits-tbl .hub-table td:last-child {
+        background: none;
+    }
+}
+
+.allowance-max {
+    border-color: var(--ink);
+}
+
+.allowance-max strong {
+    color: var(--ink);
+}
