@@ -1,11 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Manrope:wght@400;500;600;700&display=swap');
 /* Certificate not found. This page has no navbar, so it styles itself. */
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#34434c;color:#1b1e21;font:1rem/1.65 'Manrope',system-ui,sans-serif;text-align:center}
-.box{box-sizing:border-box;width:100%;max-width:500px;background:#fff;border:16px solid #241d19;padding:46px 28px;box-shadow:0 40px 50px -24px rgba(0,0,0,.7)}
+body{margin:0;min-height:100vh;display:flex;align-items:center;padding:30px clamp(20px,10vw,160px);background:#fff;color:#17191b;font:1rem/1.65 'Manrope',system-ui,sans-serif}
+.box{width:100%;max-width:640px}
 .ic{display:none}
-h2{font:400 2.2rem 'Newsreader',Georgia,serif;margin:0 0 10px}
-p{margin:0 0 6px;color:#5f676d}
-code{font:500 1.5rem 'Newsreader',Georgia,serif;letter-spacing:.05em;color:#1b1e21;overflow-wrap:anywhere}
-.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:24px}
-.btns a{padding:11px 20px;border:1px solid #1b1e21;color:#1b1e21;font-weight:700;font-size:.9rem;text-decoration:none}
-.btns a.a-p{background:#1b1e21;color:#fff}
+h2{font:400 clamp(2.4rem,6vw,4rem)/1.1 'Newsreader',Georgia,serif;margin:0 0 18px}
+p{margin:0 0 6px;color:#5f666c}
+code{font:500 1.7rem 'Newsreader',Georgia,serif;letter-spacing:.05em;color:#17191b;overflow-wrap:anywhere}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px;border-top:1px solid #e1e3e4;padding-top:24px}
+.btns a{padding:12px 22px;border:1px solid #17191b;color:#17191b;font-weight:700;font-size:.9rem;text-decoration:none}
+.btns a.a-p{background:#0a7a4b;border-color:#0a7a4b;color:#fff}
