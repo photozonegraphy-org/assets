@@ -131,6 +131,7 @@
     const top = [head, h('p', null, h('a', { href: '#/hosting/websites', text: 'All websites' })),
       h('div', null, h('b', { text: w.slug }), h('small', { class: 'pzc-hint', text: ' · ' + (STATUS[w.status] || w.status) + (w.reason && w.status !== 'live' ? ': ' + w.reason : '') })),
       link(w.url), w.sub_url ? link(w.sub_url) : null,
+      hint('* PhotoZone addresses are not listed in search engines and cannot be verified as your property. Connect your own domain for that.'),
       h('div', { class: 'pzc-row' }, btn(w.status === 'live' ? 'Open website' : 'Preview', () => open(w.status === 'live' ? w.url : w.preview)))];
     if (held || !d.allowed) return PZC.fill(content, ...top.filter(Boolean), hint(held ? '* This website was taken offline by PhotoZone. Please contact support.' : '* Website hosting is for Pro and Max, so this website is offline.', true));
 
@@ -178,7 +179,8 @@
       const row = h('div', { class: 'pzc-rule' }, from, to, code); row.append(remover(row)); row.get = () => ({ from: from.value, to: to.value, code: +code.value }); redirects.append(row);
     };
     d.protect.forEach((p) => addProtect(p, true)); d.redirects.forEach(addRedirect);
-    const save = () => act({ action: 'site_config', maintenance: maint.checked ? 1 : 0, message: message.value, protect: [...protect.children].map((r) => r.get()), redirects: [...redirects.children].map((r) => r.get()) }, 'Saved. Visitors see it within 5 minutes.');
+    const save = () => act({ action: 'site_config', maintenance: maint.checked ? 1 : 0, message: message.value, protect: [...protect.children].map((r) => r.get()), redirects: [...redirects.children].map((r) => r.get()) }, 'Saved. Visitors see it in about a minute.');
+    maint.addEventListener('change', save);          // switching maintenance mode saves at once
     const settings = !d.live_version ? [title('Settings'), hint('Publish the website once more to use maintenance mode, passwords and redirects.')] : [
       title('Maintenance mode'), h('label', { class: 'pzn-opt' }, maint, h('span', null, 'Show a “back soon” page instead of the website')), message,
       title('Password protection'), hint('Visitors are asked for the password by their browser; any user name works. On PhotoZone addresses, JavaScript modules and fetch() do not work inside a protected folder.'), protect,

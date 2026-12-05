@@ -84,10 +84,16 @@ function newState(d, ext) {
   });
 }
 /* suggests your own files inside src="…", href="…" and url(…) */
+function relative(from, to) {
+  const a = from ? from.split('/') : [], b = to.split('/');
+  while (a.length && b.length > 1 && a[0] === b[0]) { a.shift(); b.shift(); }
+  return '../'.repeat(a.length) + b.join('/');
+}
 function pathComplete(ctx) {
   const m = ctx.matchBefore(/(?:src|href|poster)\s*=\s*["'][^"']*|url\(\s*["']?[^"')]*|(?:from|import)\s+["'][^"']*/); if (!m) return null;
   const at = m.text.search(/[^"'(\s=]*$/), from = m.from + (at < 0 ? m.text.length : at);
-  const options = [...S.files.keys()].slice(0, 500).map((p) => ({ label: '/' + p, type: 'text' }));
+  const cur = byId(S.cur), dir = cur ? dirOf(cur.path) : '';
+  const options = [...S.files.keys()].slice(0, 500).map((p) => ({ label: relative(dir, p), type: 'text' }));
   return { from, options, validFor: /^[^"'()\s]*$/ };
 }
 function show(id) {
@@ -102,7 +108,7 @@ function showMedia(f) {
   S.cur = null; S.el.welcome.hidden = true; S.el.edit.hidden = true; S.el.media.hidden = false;
   PZC.fill(S.el.media, h('b', { text: f.path }), h('small', { text: PZC.fmtBytes(f.size) }),
     IMG.test(f.path) ? h('img', { src: f.url, alt: nameOf(f.path) }) : h('p', { text: TEXT.has(extOf(f.path)) ? 'This file is too large to edit here.' : 'This kind of file cannot be edited here.' }),
-    h('div', { class: 'cs-row' }, h('button', { type: 'button', class: 'cs-btn', text: 'Copy path', onclick: async () => { await PZC.copyText('/' + f.path); toast('Copied /' + f.path, 'ok'); } })));
+    h('div', { class: 'cs-row' }, h('button', { type: 'button', class: 'cs-btn', text: 'Copy path', onclick: async () => { await PZC.copyText(f.path); toast('Copied ' + f.path, 'ok'); } })));
   paintTabs(); paintTree(); status();
 }
 function status(msg) {
@@ -215,14 +221,15 @@ async function renameItem(it) {
 async function deleteItem(it) {
   if (!(await PZC.confirm('Move “' + nameOf(it.path) + '”' + (it.dir ? ' and everything in it' : '') + ' to the trash? A published website stops showing it.', { title: 'Delete?', ok: 'Delete', danger: true }))) return;
   const ids = it.dir ? [...S.files.values()].filter((f) => f.path.startsWith(it.path + '/')).map((f) => f.id) : [S.files.get(it.path).id];
-  for (const id of ids) if (S.docs.has(id)) { const d = S.docs.get(id); clearTimeout(d.timer); d.saved = d.text; store.del('draft_' + id); }
+  for (const id of ids) if (S.docs.has(id)) clearTimeout(S.docs.get(id).timer);      // no autosave into a file being deleted
   try {
     if (it.dir) await PZC.api('folders.php', { body: { action: 'trash', folder_id: S.folders.get(it.path).id } });
     else await PZC.api('bulk.php', { body: { action: 'trash', file_ids: ids } });
+    for (const id of ids) { const d = S.docs.get(id); if (d) { d.saved = d.text; store.del('draft_' + id); } }
   } finally { await refreshTree(); }                      // the list always shows what is really there
 }
 function itemMenu(it) {
-  const acts = it.dir ? [['New file here', () => newFile(it.path)], ['New folder here', () => newFolder(it.path)]] : [['Open', () => openFile(it.path)], ['Copy path', async () => { await PZC.copyText('/' + it.path); toast('Copied /' + it.path, 'ok'); }]];
+  const acts = it.dir ? [['New file here', () => newFile(it.path)], ['New folder here', () => newFolder(it.path)]] : [['Open', () => openFile(it.path)], ['Copy path', async () => { await PZC.copyText(it.path); toast('Copied ' + it.path, 'ok'); }]];
   menu(nameOf(it.path), [...acts, ['Rename', () => renameItem(it)], ['Delete', () => deleteItem(it)]]);
 }
 /** A small list of actions; also the command palette and quick open. */
@@ -297,8 +304,8 @@ const BRIDGE = "(function(){function send(k,a){try{parent.postMessage({pzcLog:k,
   + "addEventListener('unhandledrejection',function(e){send('error',['Unhandled: '+(e.reason&&e.reason.message||e.reason)])});"
   + "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-pz-page]');if(a){e.preventDefault();parent.postMessage({pzcPage:a.getAttribute('data-pz-page')},'*')}},true)})();";
 async function buildPage(path) {
-  const doc = new DOMParser().parseFromString(await textOf(path), 'text/html'), missing = [];
-  const need = (n, attr) => { const raw = n.getAttribute(attr); if (!raw || raw.startsWith('#') || /^([a-z][a-z0-9+.-]*:)?\/\//i.test(raw) || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return null; const p = resolve(path, raw); if (!p) { missing.push(raw); n.removeAttribute(attr); } return p; };
+  const doc = new DOMParser().parseFromString(await textOf(path), 'text/html'), missing = [], rooted = [];
+  const need = (n, attr) => { const raw = n.getAttribute(attr); if (raw && /^\/(?!\/)/.test(raw)) rooted.push(raw); if (!raw || raw.startsWith('#') || raw.startsWith('?') || /^([a-z][a-z0-9+.-]*:)?\/\//i.test(raw) || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return null; const p = resolve(path, raw); if (!p) { missing.push(raw); n.removeAttribute(attr); } return p; };
   for (const n of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]) { const p = need(n, 'href'); if (p) { const s = doc.createElement('style'); s.textContent = cssUrls(await textOf(p), p); n.replaceWith(s); } }
   for (const n of [...doc.querySelectorAll('script[src]')]) { const p = need(n, 'src'); if (p) { const s = doc.createElement('script'); if (n.type) s.type = n.type; s.textContent = (await textOf(p)).replace(/<\/script/gi, '<\\/script'); if (n.hasAttribute('defer')) doc.body.append(s); else n.replaceWith(s); if (n.hasAttribute('defer')) n.remove(); } }
   for (const n of doc.querySelectorAll('style')) n.textContent = cssUrls(n.textContent, path);
@@ -306,9 +313,12 @@ async function buildPage(path) {
   for (const n of doc.querySelectorAll('video[poster]')) { const p = need(n, 'poster'); if (p) n.setAttribute('poster', S.files.get(p).url); }
   for (const n of doc.querySelectorAll('img[srcset],source[srcset]')) n.setAttribute('srcset', n.getAttribute('srcset').split(',').map((part) => { const [u, ...rest] = part.trim().split(/\s+/); const p = resolve(path, u); return (p ? S.files.get(p).url : isLocal(u) ? 'data:,' : u) + ' ' + rest.join(' '); }).join(', '));
   for (const n of doc.querySelectorAll('link[rel~="icon"][href]')) { const p = need(n, 'href'); if (p) n.setAttribute('href', S.files.get(p).url); }
-  for (const n of doc.querySelectorAll('a[href]')) { const p = need(n, 'href'); if (p && /\.html?$/i.test(p)) n.setAttribute('data-pz-page', p); }
+  for (const n of doc.querySelectorAll('a[href]')) { const p = need(n, 'href'); if (!p) continue; if (/\.html?$/i.test(p)) n.setAttribute('data-pz-page', p); else { n.setAttribute('href', S.files.get(p).url); n.setAttribute('target', '_blank'); } }
+  for (const n of doc.querySelectorAll('[style*="url("]')) n.setAttribute('style', cssUrls(n.getAttribute('style'), path));
+  for (const n of doc.querySelectorAll('iframe[src],embed[src],input[type="image"][src]')) { const p = need(n, 'src'); if (p) n.setAttribute('src', S.files.get(p).url); }
+  for (const n of doc.querySelectorAll('link[href]:not([rel~="stylesheet"]):not([rel~="icon"]):not([rel~="canonical"])')) { const p = need(n, 'href'); if (p) n.setAttribute('href', S.files.get(p).url); }
   const bridge = doc.createElement('script'); bridge.textContent = BRIDGE; doc.head.prepend(bridge);
-  return { html: '<!doctype html>\n' + doc.documentElement.outerHTML, missing };
+  return { html: '<!doctype html>\n' + doc.documentElement.outerHTML, missing, rooted };
 }
 let runT = 0, runSeq = 0, pending = null;
 const runSoon = (ms) => { clearTimeout(runT); runT = setTimeout(safe(runPreview), ms); };
@@ -321,6 +331,7 @@ async function runPreview() {
   if (!S.page) { S.el.stage.replaceChildren(h('p', { class: 'cs-note', text: 'Add an index.html to see a preview.' })); S.frame = null; return; }
   const seq = ++runSeq, built = await buildPage(S.page); if (seq !== runSeq) return;
   built.missing.forEach((m) => log('warn', 'File not found: ' + m + ' (create it, or remove the line that uses it)'));
+  if (built.rooted.length) log('warn', 'Paths starting with / (such as ' + built.rooted[0] + ') do not work on websites.photozonegraphy.com addresses. Remove the first slash.');
   pending = built.html;
   if (!S.frame || !S.frame.isConnected) { S.frame = h('iframe', { sandbox: 'allow-scripts allow-forms allow-modals allow-popups', title: 'Preview', src: RUN }); S.el.stage.replaceChildren(S.frame); sizeFrame(); }
   else S.frame.src = RUN;
@@ -423,7 +434,7 @@ function build() {
     el.save, btn('Format', formatCurrent, { title: 'Format (Shift+Alt+F)' }), btn('Find', () => S.cur && S.ed.find(), { title: 'Find and replace (Ctrl+F)' }), btn('Run', () => togglePreview(), { title: 'Preview (Ctrl+Enter)' }), btn('Publish', publish, { class: 'cs-btn cs-primary' }));
   el.edit = h('div', { class: 'cs-edit', hidden: true });
   el.welcome = h('div', { class: 'cs-welcome' }, h('b', { text: 'Codespace' }), h('p', { text: 'Open a file from the list, or create one.' }),
-    h('ul', null, h('li', { text: 'Ctrl+P opens a file by name' }), h('li', { text: 'Ctrl+Shift+F searches all files' }), h('li', { text: 'Shift+Alt+F formats' }), h('li', { text: '/css/style.css starts at your htdocs folder' })));
+    h('ul', null, h('li', { text: 'Ctrl+P opens a file by name' }), h('li', { text: 'Ctrl+Shift+F searches all files' }), h('li', { text: 'Shift+Alt+F formats' }), h('li', { text: 'Link files without a leading slash: css/style.css' })));
   el.media = h('div', { class: 'cs-media', hidden: true });
   /* extra keys for touch screens, where symbols are hard to reach */
   const keys = h('div', { class: 'cs-keys' }, ...[['Tab', '  ', 0], ['<', '<', 0], ['>', '>', 0], ['/', '/', 0], ['{ }', '{}', 1], ['( )', '()', 1], ['[ ]', '[]', 1], ['" "', '""', 1], ["' '", "''", 1], ['=', '=', 0], [';', ';', 0], [':', ':', 0], ['-', '-', 0], ['#', '#', 0], ['.', '.', 0]].map(([label, text, back]) => h('button', { type: 'button', text: label, onmousedown: (e) => e.preventDefault(), onclick: () => S.cur && S.ed.insert(text, back) })),
@@ -452,6 +463,11 @@ function hide() {
   S.el.wrap.remove(); document.documentElement.classList.remove('cs-open'); if (S.previewOn) togglePreview();
 }
 window.addEventListener('hashchange', () => { if (!here()) hide(); });
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey || !S.el || !S.el.wrap.isConnected) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); safe(saveCurrent)(); } else if (k === 'p') { e.preventDefault(); if (e.shiftKey) palette(); else quickOpen(); } else if (k === 'f' && e.shiftKey) { e.preventDefault(); setSide('search'); }
+});
 window.addEventListener('beforeunload', (e) => { if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
