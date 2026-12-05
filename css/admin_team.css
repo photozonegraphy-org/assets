@@ -244,3 +244,22 @@ th {
 a:hover {
     text-decoration: underline
 }
+
+.warn {
+    color: #e8b4a0
+}
+
+button.danger {
+    color: #ff8f80;
+    border-color: #6b3a34
+}
+
+button.pic {
+    padding: 2px
+}
+
+input.pick {
+    width: 18px;
+    height: 18px;
+    flex: none
+}

@@ -83,16 +83,40 @@
       var title = l.title === null ? null : el('input', { value: l.title });
       var order = el('input', { type: 'number', value: l.order }), shown = check('Shown', l.active);
       var base = { id: id, tbl: l.tbl, row_id: l.row_id };
-      var kids = [el('div', { style: 'min-width:150px', textContent: l.label }), title && field('Title', title), field('Order', order), shown[0],
+      var pick = el('input', { type: 'checkbox', className: 'pick', title: 'Tick to separate this page' }); pick.value = JSON.stringify([l.tbl, l.row_id]);
+      var thumb = el('img', { className: 'face', alt: '' }); if (l.img) thumb.src = l.img;
+      var who = el('div', { style: 'min-width:170px' }, [el('div', { textContent: l.label }), el('div', { className: l.differs ? 'warn' : 'muted', textContent: (l.differs ? '* Different name: ' : '') + l.name })]);
+      var kids = [pick, thumb, who, title && field('Title', title), field('Order', order), shown[0],
       btn('Save', async function () {
         var d = Object.assign({ order: order.value, active: shown[1].checked ? 1 : '' }, base); if (title) d.title = title.value;
         await post('link_save', d); say('Saved.');
       })];
       if (l.tbl === 'team_jury_current' || l.tbl === 'team_jury_past') kids.push(btn(l.tbl === 'team_jury_current' ? 'Move to past jury' : 'Move to current jury', async function () { await post('move', base); await again('Moved.'); }));
-      if (ADDABLE.indexOf(l.tbl) >= 0) kids.push(btn('Remove', async function () { if (!confirm('Remove "' + l.label + '" from ' + p.name + '?')) return; await post('remove', base); await again('Removed.'); }));
+      var del = btn('Delete', async function () {
+        if (!confirm('Delete the ' + l.label.toLowerCase() + ' of "' + l.name + '"? It leaves the website. You can restore it from History.')) return;
+        await post('remove', base); await again('Deleted. Restore it from History if needed.');
+      }); del.className = 'danger'; kids.push(del);
       if (l.edit) kids.push(el('a', { href: l.edit, textContent: 'Edit page content' }));
       box.append(el('div', { className: 'link row' }, kids));
     });
+    if (j.links.length) {
+      var sName = el('input', { maxLength: 190 }), sCountry = el('input', { maxLength: 100 }), sPic = el('input', { placeholder: 'https://img.photozonegraphy.com/...' });
+      var old = el('div', { className: 'row' }, (j.pictures || []).map(function (u) {
+        var b = el('button', { type: 'button', className: 'pic', title: u }, [el('img', { className: 'face', alt: 'Earlier picture', src: u })]);
+        b.onclick = function () { sPic.value = u; }; return b;
+      }));
+      box.append(el('h3', { textContent: 'A page belongs to someone else?' }),
+        el('p', { className: 'note', textContent: '* Tick those pages above, write the correct person\'s details and separate them. Only the ticked pages change.' }),
+        el('div', { className: 'row' }, [field('Correct name', sName), field('Country', sCountry), field('Correct picture address (optional)', sPic)]), old,
+        el('div', { className: 'row' }, [btn('Separate ticked pages', async function () {
+          var rows = Array.prototype.map.call(box.querySelectorAll('.pick:checked'), function (c) { return JSON.parse(c.value); });
+          if (!rows.length) { say('Tick at least one page.'); return; }
+          if (!sName.value.trim()) { say('Write the correct name.'); return; }
+          if (!confirm('Write "' + sName.value.trim() + '" on ' + rows.length + ' ticked page(s) and make them a separate person?')) return;
+          var r = await post('separate', { id: id, rows: JSON.stringify(rows), name: sName.value, country: sCountry.value, picture: sPic.value });
+          say('Separated.'); await list(true); await open(+r.id);
+        })]));
+    }
     var have = j.links.map(function (l) { return l.tbl; });
     var add = el('select', {}, ADDABLE.filter(function (t) { return have.indexOf(t) < 0; }).map(function (t) { return el('option', { value: t, textContent: LABELS[t] }); }));
     var addTitle = el('input', { placeholder: 'Title, for example Juror' });
@@ -108,8 +132,21 @@
           await post('merge', { id: id, from: x.id }); await again('Merged.');
         })]);
       }));
-    })]), found, el('h3', { textContent: 'Send again' }), btn('Write these details to all linked pages', async function () { await post('push', { id: id }); say('Done.'); }),
+    })]), found, el('h3', { textContent: 'Send again' }), btn('Write these details to all linked pages', async function () {
+      var other = j.links.filter(function (l) { return l.differs; }).map(function (l) { return l.name; });
+      if (!confirm((other.length ? 'Warning: this replaces the name and picture on pages of ' + other.join(', ') + '. ' : '') + 'Write "' + p.name + '" to all linked pages?')) return;
+      await post('push', { id: id }); await again('Done.');
+    }),
+      el('h3', { textContent: 'Delete' }), el('p', {}, [delPerson()]),
       el('h3', { textContent: 'History' }));
+    function delPerson() {
+      var b = btn('Delete this person and all their pages', async function () {
+        if (prompt('This takes ' + j.links.length + ' page(s) of ' + p.name + ' off the website. Type DELETE to continue.') !== 'DELETE') return;
+        await post('delete_person', { id: id }); current = 0; await list(true);
+        $('detail').replaceChildren(el('p', { className: 'muted', textContent: 'Deleted. Restore pages from History if needed.' }));
+      });
+      b.className = 'danger'; return b;
+    }
     var h = el('div'); box.append(h);
     h.append(btn('Show history', async function () { var r = await get('history', { id: id }); h.replaceChildren(r.rows.length ? table(r.rows) : el('p', { className: 'muted', textContent: 'No changes recorded yet.' })); }));
   }
@@ -151,6 +188,7 @@
       var changes = {}; try { changes = JSON.parse(r.changes || '{}'); } catch (e) { /* shortened entry */ }
       var what = el('td', {}, [r.action + (r.tbl ? ' (' + (LABELS[r.tbl] || r.tbl) + ')' : '')]);
       Object.keys(changes).forEach(function (k) { what.append(el('div', { className: 'muted', textContent: k + ': ' + (changes[k][0] || 'empty') + ' → ' + (changes[k][1] || 'empty') })); });
+      if (r.restore) what.append(btn('Restore', async function () { await post('restore', { history_id: r.id }); say('Restored.'); await list(true); if (current) await open(current).catch(function () { }); }));
       body.append(el('tr', {}, [el('td', { textContent: r.created_at }), el('td', { textContent: r.name || '' }), el('td', { textContent: r.actor || '' }), what]));
     });
     return el('table', {}, [el('thead', {}, [el('tr', {}, ['When', 'Person', 'By', 'Change'].map(function (t) { return el('th', { textContent: t }); }))]), body]);
