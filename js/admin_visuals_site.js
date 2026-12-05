@@ -22,7 +22,7 @@
       });
     });
   }
-  function busy(on) { ['vsGenerate', 'vsSave', 'vsSkip'].forEach(function (b) { $(b).disabled = on; }); }
+  function busy(on) { ['vsGenerate', 'vsSave', 'vsSkip'].forEach(function (b) { if ($(b)) $(b).disabled = on; }); }
   $('vsGenerate').addEventListener('click', function () {
     busy(true); $('vsGenLabel').textContent = 'Generating…'; status('Reading the picture…');
     send('generate').then(function (d) {
@@ -36,14 +36,14 @@
   function done(d, msg) {
     if (!d.ok) { toast(d.error || 'Could not save.', 'error'); status(d.error || 'Could not save.', 'error'); busy(false); return; }
     toast(d.warn || msg, d.warn ? 'info' : 'success');
-    setTimeout(function () { location.href = 'admin_visuals_site?src=' + encodeURIComponent(src); }, d.warn ? 2500 : 600);
+    setTimeout(function () { location.href = item.getAttribute('data-edit') ? 'admin_visuals_history' : 'admin_visuals_site?src=' + encodeURIComponent(src); }, d.warn ? 2500 : 600);
   }
   function fail() { toast('Could not reach the server.', 'error'); busy(false); }
   $('vsSave').addEventListener('click', function () {
     busy(true);
     send('save', { alt_text: $('vsAlt').value, visuals: $('vsVisuals').value, summary: $('vsSummary').value, subjects: $('vsSubjects').value, mood: $('vsMood').value, time_of_day: $('vsTime').value, composition: $('vsComp').value, colors: $('vsColors').value }).then(function (d) { done(d, 'Saved'); }, fail);
   });
-  $('vsSkip').addEventListener('click', function () {
+  if ($('vsSkip')) $('vsSkip').addEventListener('click', function () {
     if (!confirm('Skip this picture? It leaves the queue.')) return;
     busy(true);
     send('skip').then(function (d) { done(d, 'Skipped'); }, fail);
