@@ -414,7 +414,7 @@
         el.setAttribute('data-imgt-id', img.id); el.setAttribute('data-imgt-surface', 'profile'); el.setAttribute('data-imgt-src', surface); el.setAttribute('data-imgt-variant', 'thumb'); el.setAttribute('data-imgt-pos', pos);
         el.setAttribute('aria-label', (img.title || 'Photo') + (ok ? '' : ' (' + img.status + ')'));
         var chip = ok ? '' : '<span class="pv-chip pv-chip-' + esc(img.status) + '">' + (img.status === 'pending' ? 'Pending review' : img.status === 'rejected' ? 'Not approved' : esc(img.status)) + '</span>';
-        el.innerHTML = '<img alt="' + esc(img.title || '') + '" loading="lazy" decoding="async" width="' + w + '" height="' + h + '">' + chip +
+        el.innerHTML = '<img alt="' + esc(img.alt || img.title || '') + '" loading="lazy" decoding="async" width="' + w + '" height="' + h + '">' + chip +
             '<span class="pv-card-meta"><span class="pv-card-t">' + esc(img.title || '') + '</span>' + (ok ? '<span class="pv-card-l"><i class="fa-solid fa-heart" aria-hidden="true"></i><span data-likes>' + fmt(img.likes) + '</span></span>' : '') + '</span>';
         var im = el.firstChild; im.onload = function () { im.classList.add('is-in'); }; im.onerror = function () { if (img.full && im.src !== img.full) im.src = img.full; };
         im.src = img.thumb || img.full; if (im.complete && im.naturalWidth) im.classList.add('is-in');
@@ -498,7 +498,7 @@
         current = +id; var i = idxOf(id), item = i >= 0 ? viewList[i] : null;
         V.prev.disabled = !(i > 0); V.next.disabled = !(i >= 0 && i < viewList.length - 1);
         V.stage.classList.remove('is-loaded'); V.full.classList.remove('is-in');
-        V.thumb.src = (item && (item.thumb || item.full)) || ''; V.thumb.alt = ''; V.full.alt = (item && item.title) || 'Photo';
+        V.thumb.src = (item && (item.thumb || item.full)) || ''; V.thumb.alt = ''; V.full.alt = (item && (item.alt || item.title)) || 'Photo';
         var token = current, src = item && item.full;
         var onFull = function (url) { var im = new Image(); im.onload = function () { if (current !== token) return; V.full.src = url; V.full.classList.add('is-in'); V.stage.classList.add('is-loaded'); }; im.onerror = function () { if (current === token) V.stage.classList.add('is-loaded'); }; im.src = url; };
         if (src) onFull(src);

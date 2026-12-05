@@ -300,7 +300,8 @@
     const img = await loadSourceImage(file);
     const canvas = drawResized(img, FULL_MAX_DIMENSION);
     const year = resolveOpt(opts.year);
-    await applyWatermark(canvas, opts.photographerName || '', year);
+    // serverWatermark: the page sends this clean copy to the server, which adds the gallery watermark and Photo ID
+    if (!opts.serverWatermark) await applyWatermark(canvas, opts.photographerName || '', year);
 
     const webpBlob = await compressCanvasToTarget(canvas, FULL_TARGET_BYTES, FULL_MIN_QUALITY, 0.90);
 

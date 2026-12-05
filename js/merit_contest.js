@@ -108,7 +108,8 @@
     var ar = (o.w && o.h) ? o.w / o.h : 1.5;
     stage.innerHTML = '<div class="mm-frame" style="--ar:' + ar + '">' +
       '<img class="mm-photo" alt="" draggable="false" decoding="async">' +
-      '<div class="mm-wm" style="' + wmVars(o.w, o.h, ar) + '" aria-hidden="true"><img class="mm-wm-c" src="' + LOGO + '" alt="" draggable="false"><div class="mm-wm-in"><img src="' + LOGO + '" alt="" draggable="false"><span>' + esc(wmText(o)) + '</span></div></div></div>';
+      // pictures with the gallery watermark need no drawn cover: the preview shows until the full picture is ready
+      (o.gal ? '' : '<div class="mm-wm" style="' + wmVars(o.w, o.h, ar) + '" aria-hidden="true"><img class="mm-wm-c" src="' + LOGO + '" alt="" draggable="false"><div class="mm-wm-in"><img src="' + LOGO + '" alt="" draggable="false"><span>' + esc(wmText(o)) + '</span></div></div>') + '</div>';
     var frame = stage.firstChild, img = frame.querySelector('.mm-photo');
     if (!(o.w && o.h)) img.onload = function () { if (img.naturalWidth && !frame.classList.contains('is-full')) frame.style.setProperty('--ar', img.naturalWidth / img.naturalHeight); };
     if (o.src) img.src = o.src;
@@ -118,13 +119,14 @@
     var ar = (wm.w && wm.h) ? wm.w / wm.h : null;
     if (ar) frame.style.setProperty('--ar', ar);
     var box = frame.querySelector('.mm-wm');
-    if (box) { box.setAttribute('style', wmVars(wm.w, wm.h, ar || 1.5)); var sp = box.querySelector('span'); if (sp) sp.textContent = wmText(wm); }
+    if (box && wm.gal) box.remove();
+    else if (box) { box.setAttribute('style', wmVars(wm.w, wm.h, ar || 1.5)); var sp = box.querySelector('span'); if (sp) sp.textContent = wmText(wm); }
   }
 
   /* ═════════ modal ═════════ */
   function visibleCards() { return Array.prototype.filter.call(document.querySelectorAll('.mc-card'), function (c) { return c.offsetParent !== null; }); }
   function idxOf(list) { if (!cur) return -1; for (var i = 0; i < list.length; i++) if (list[i].getAttribute('data-k') === cur.key) return i; return -1; }
-  function metaOf(el) { return { src: el.getAttribute('data-preview') || (el.querySelector('img') && (el.querySelector('img').currentSrc || el.querySelector('img').src)) || '', name: el.getAttribute('data-wm-name') || '', year: el.getAttribute('data-wm-year') || '', w: +el.getAttribute('data-w') || 0, h: +el.getAttribute('data-h') || 0 }; }
+  function metaOf(el) { return { src: el.getAttribute('data-preview') || (el.querySelector('img') && (el.querySelector('img').currentSrc || el.querySelector('img').src)) || '', name: el.getAttribute('data-wm-name') || '', year: el.getAttribute('data-wm-year') || '', w: +el.getAttribute('data-w') || 0, h: +el.getAttribute('data-h') || 0, gal: el.getAttribute('data-wm-gal') === '1' }; }
   function updateNav() {
     var list = visibleCards(), i = idxOf(list), show = i >= 0;
     bPrev.style.display = bNext.style.display = show ? 'flex' : 'none';
@@ -232,7 +234,7 @@
         e.preventDefault();
         var im = s.querySelector('img');
         openEntry(s.getAttribute('data-type'), s.getAttribute('data-id'), s.getAttribute('data-url'),
-          { src: im ? (im.currentSrc || im.src) : '', name: s.getAttribute('data-wm-name') || '', year: s.getAttribute('data-wm-year') || '', w: +s.getAttribute('data-w') || 0, h: +s.getAttribute('data-h') || 0 }, 'replace');
+          { src: im ? (im.currentSrc || im.src) : '', name: s.getAttribute('data-wm-name') || '', year: s.getAttribute('data-wm-year') || '', w: +s.getAttribute('data-w') || 0, h: +s.getAttribute('data-h') || 0, gal: s.getAttribute('data-wm-gal') === '1' }, 'replace');
       }
       return;
     }
