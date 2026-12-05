@@ -1948,7 +1948,7 @@ $('pzcSearchForm').addEventListener('submit', (e) => { e.preventDefault(); runSe
 el.clear.addEventListener('click', () => { el.search.value = ''; runSearch(); el.search.focus(); });
 
 document.addEventListener('keydown', (e) => {
-  if (lb.root || document.querySelector('.pzc-modal-back') || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) { return; }
+  if (lb.root || document.querySelector('.pzc-modal-back') || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '') || (e.target || {}).isContentEditable || document.documentElement.classList.contains('cs-open')) { return; }      // never while typing, or in Codespace
   if (e.key === 'Escape' && S.sel.size) applySel(selIds(), false);
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && S.files.length && !NOBROWSE.includes(S.view)) { e.preventDefault(); selectAllMatching(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.size) { e.preventDefault(); (S.view === 'trash' ? doDelete : doTrash)(selIds()); }

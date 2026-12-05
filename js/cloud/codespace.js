@@ -9,6 +9,7 @@ const PZC = window.PZC; if (!PZC) return;
 const h = PZC.h, C = PZC.config;
 const SELF = document.currentScript ? document.currentScript.src : '';
 const BUNDLE = SELF.replace(/codespace\.js/, 'vendor/codemirror.js');
+const TOOLS = SELF.replace(/codespace\.js/, 'codespace-tools.js');
 const RUN = String(C.apiBase || '/cloud/api/').replace(/api\/$/, '') + 'run.php';
 const TEXT = new Set(C.editableExt || []), MAX = C.textMax || 5 * 1048576;
 const IMG = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
@@ -22,10 +23,15 @@ const safe = (fn) => (...a) => Promise.resolve().then(() => fn(...a)).catch((e) 
 const darkNow = () => { const t = document.documentElement.getAttribute('data-theme'); if (t === 'dark') return true; if (t === 'light') return false; const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(document.body).backgroundColor); if (m && !/rgba\(.*,\s*0\)/.test(getComputedStyle(document.body).backgroundColor)) return (+m[1] + +m[2] + +m[3]) < 300; return matchMedia('(prefers-color-scheme: dark)').matches; };
 
 let bundle = null;
+const script = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { s.remove(); rej(new Error('The editor could not be loaded. Check your connection and try again.')); }; document.head.append(s); });
 function loadBundle() {
-  if (window.PZCCodeEditor) return Promise.resolve();
-  return bundle || (bundle = new Promise((res, rej) => { const s = document.createElement('script'); s.src = BUNDLE; s.onload = res; s.onerror = () => { bundle = null; s.remove(); rej(new Error('The editor could not be loaded. Check your connection and try again.')); }; document.head.append(s); }));
+  if (window.PZCCodeEditor && window.PZCTools) return Promise.resolve();
+  return bundle || (bundle = Promise.all([window.PZCCodeEditor || script(BUNDLE), window.PZCTools || script(TOOLS)]).catch((e) => { bundle = null; throw e; }));
 }
+/* ---------------------------------------------------------- settings and built-in extensions */
+const DEFAULTS = { theme: 'auto', font: 13, family: '', tab: 2, numbers: true };
+const settings = () => Object.assign({}, DEFAULTS, store.get('set', {}));
+const extOn = (id) => { const own = store.get('ext', {}); if (id in own) return !!own[id]; const row = window.PZCTools.LIST.find((x) => x[0] === id); return !!row && row[3]; };
 
 const S = { root: 0, files: new Map(), folders: new Map(), open: [], cur: null, docs: new Map(), openDirs: new Set(store.get('dirs', ['css', 'js'])), el: null, ed: null, side: 'files', previewOn: false, page: 'index.html', size: 'full', logs: 0 };
 
@@ -100,7 +106,7 @@ function show(id) {
   const d = S.docs.get(id); if (!d) { S.cur = null; S.el.edit.hidden = true; S.el.welcome.hidden = false; S.el.media.hidden = true; paintTabs(); paintTree(); status(); return; }
   const prev = S.docs.get(S.cur); if (prev && S.cur !== id) prev.state = S.ed.view.state;        // keeps folds and cursor
   S.cur = id; S.el.welcome.hidden = true; S.el.media.hidden = true; S.el.edit.hidden = false;
-  S.ed.show(d.state); paintTabs(); paintTree(); status();
+  S.ed.show(d.state, extOf((byId(id) || { path: '' }).path)); paintTabs(); paintTree(); status(); if (S.side === 'tools') toolsSoon();
   if (!matchMedia('(pointer: coarse)').matches) S.ed.view.focus();
   const f = byId(id); if (f) { S.el.lang.textContent = (extOf(f.path) || 'text').toUpperCase(); if (/\.html?$/i.test(f.path)) { S.page = f.path; if (S.previewOn) runSoon(0); } }
 }
@@ -120,27 +126,34 @@ function changed(d) {
   paintTabs(); status();
   if (dirty(d)) store.set('draft_' + d.id, d.text.length < 500000 ? d.text : null); else store.del('draft_' + d.id);
   clearTimeout(d.timer);
-  // Autosave waits for a pause, and saves one file at most every 15 seconds.
-  if (store.get('autosave', true) && dirty(d)) d.timer = setTimeout(() => safe(save)(d), Math.max(4000, 15000 - (Date.now() - (d.at || 0))));
+  // Autosave waits for a pause, and saves one file at most every 15 seconds (10 with live sync).
+  if (store.get('autosave', true) && dirty(d)) d.timer = setTimeout(() => safe(save)(d), (Y.sites.some((x) => x.status === 'live' && liveOn(x)) ? Math.max(2500, 10000 - (Date.now() - (d.at || 0))) : Math.max(4000, 15000 - (Date.now() - (d.at || 0)))));
   if (S.previewOn) runSoon(700);
+  paintSync(); if (S.side === 'tools') toolsSoon();
 }
 async function save(d) {
   clearTimeout(d.timer);
   if (d.saving) { await d.saving.catch(() => {}); }
   if (!dirty(d)) return;
-  const text = d.text;
+  const text = d.text, before = d.saved;
   if (new Blob([text]).size > MAX) throw new Error('This file is larger than ' + PZC.fmtBytes(MAX) + '.');
   d.saving = (async () => {
     const r = await PZC.api('save-text.php', { body: { file_id: d.id, content: text } });
     d.saved = text; d.at = Date.now(); const f = byId(d.id); if (f) f.size = r.size;
+    remember(d.id, before);
     if (!dirty(d)) store.del('draft_' + d.id);
     S.changedSincePublish = true;
   })();
   status();
   try { await d.saving; } finally { d.saving = null; paintTabs(); status(); }
+  scheduleSync(2500);
   if (dirty(d)) changed(d);
 }
-const saveCurrent = async () => { const d = S.docs.get(S.cur); if (d) { await save(d); status(); } };
+const saveCurrent = async () => {
+  const d = S.docs.get(S.cur); if (!d) return;
+  if (extOn('formatsave')) { const f = byId(d.id); try { const out = f && window.PZCCodeEditor.format(d.text, extOf(f.path)); if (out && out !== d.text) S.ed.replaceAll(out); } catch (_) {} }     // a file with a mistake is saved as it is
+  await save(d); status();
+};
 async function saveAll() { for (const d of [...S.docs.values()]) if (dirty(d)) await save(d); }
 async function closeTab(id) {
   const d = S.docs.get(id); if (!d) return;
@@ -192,6 +205,7 @@ async function refreshTree() {
   await loadTree(); cache.clear();
   for (const id of [...S.open]) if (!byId(id)) { const d = S.docs.get(id); clearTimeout(d.timer); S.docs.delete(id); S.open.splice(S.open.indexOf(id), 1); if (S.cur === id) S.cur = null; }
   paintTree(); if (!S.docs.has(S.cur)) show(S.open[0]); else paintTabs();
+  scheduleSync(1500);
 }
 const TEMPLATES = {          // a new page is complete on its own: it never points at files that may not exist
   html: (n) => '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + n.replace(/\.\w+$/, '').replace(/[<>&"]/g, '') + '</title>\n  <style>\n    body {\n      font-family: system-ui, sans-serif;\n      margin: 40px auto;\n      max-width: 640px;\n      padding: 0 16px;\n      line-height: 1.6;\n    }\n  </style>\n</head>\n<body>\n  <h1>Hello</h1>\n  <script>\n    console.log(\'The page is running\');\n  </script>\n</body>\n</html>\n',
@@ -258,7 +272,173 @@ const palette = () => menu('Type a command', [
   ['New file', () => newFile('')], ['New folder', () => newFolder('')], ['Toggle comment', () => S.cur && S.ed.comment()], ['Show or hide preview', () => togglePreview()],
   [(store.get('wrap', false) ? 'Turn word wrap off' : 'Turn word wrap on'), () => { store.set('wrap', !store.get('wrap', false)); S.ed.setWrap(store.get('wrap', false)); }],
   [(store.get('autosave', true) ? 'Turn autosave off' : 'Turn autosave on'), () => { store.set('autosave', !store.get('autosave', true)); paintAuto(); }],
+  ['Sync the website now', () => runSync(true)], ['Tools', () => setSide('tools')], ['Settings and extensions', () => setSide('settings')], ['Pick a colour', pickColour], ['Insert a snippet', snippetMenu], ['File history', showHistory],
   ['Reload file list', refreshTree], ['Download .zip', downloadZip], ['Publish website', publish], ['Close the editor', leave]], true);
+
+/* ---------------------------------------------------------- live sync with the website */
+const Y = { sites: [], allowed: true, loaded: false, busy: false, error: '', held: '', timer: 0, last: 0, okSecrets: new Set() };
+const folderPaths = () => new Map([[S.root, ''], ...[...S.folders.values()].map((f) => [f.id, f.path])]);
+const liveOn = (site) => store.get('live_' + site.id, true);
+async function loadSync() {
+  const paths = folderPaths();
+  const r = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'sync', folders: [...paths.keys()].filter(Boolean).slice(0, 300).join(',') } });
+  Y.allowed = r.allowed; Y.loaded = true;
+  Y.sites = r.sites.filter((s) => paths.has(s.folder_id)).map((s) => { const base = paths.get(s.folder_id); return Object.assign({}, s, { base, changed: s.changed.map((p) => (base ? base + '/' : '') + p) }); });
+}
+/** Files that are changed here but not yet on a website. */
+function pendingFiles() {
+  const out = new Set(); Y.sites.forEach((s) => s.changed.forEach((p) => out.add(p)));
+  for (const [id, d] of S.docs) { const f = byId(id); if (f && dirty(d) && (!Y.sites.length || Y.sites.some((s) => !s.base || f.path.startsWith(s.base + '/')))) out.add(f.path); }
+  return [...out];
+}
+function paintSync() {
+  if (!S.el || !S.el.sync) return;
+  const n = pendingFiles().length, b = S.el.sync, live = Y.sites.filter((s) => s.status === 'live');
+  const text = Y.busy ? 'Syncing…' : Y.error ? 'Sync failed' : Y.held ? 'Sync paused' : !Y.loaded ? 'Checking…' : !Y.sites.length ? 'No website yet' : n ? (live.some(liveOn) ? 'Waiting to sync' : 'Not synced') : live.length ? 'Synced' : 'Not online yet';
+  b.classList.toggle('busy', Y.busy); b.classList.toggle('bad', !!(Y.error || Y.held));
+  S.el.syncText.textContent = text; S.el.syncCount.textContent = String(n); S.el.syncCount.hidden = !n;
+  b.title = Y.error || Y.held || (n ? n + (n === 1 ? ' file' : ' files') + ' not on the website yet' : text);
+  b.setAttribute('aria-label', 'Website sync: ' + b.title);
+}
+function scheduleSync(ms) { clearTimeout(Y.timer); Y.timer = setTimeout(() => runSync(false).catch(() => {}), ms); }
+/** The first possible secret in the files that are about to go online. */
+async function secretIn(paths) {
+  if (!extOn('secrets')) return null;
+  for (const p of paths) {
+    const f = S.files.get(p); if (!f || !editable(f) || f.size > 600000) continue;
+    cache.delete(f.id);
+    const hit = window.PZCTools.secrets(await textOf(p))[0];
+    if (hit && !Y.okSecrets.has(p + '|' + hit.what)) return Object.assign({ path: p, key: p + '|' + hit.what }, hit);
+  }
+  return null;
+}
+/** Sends saved changes to the website. By hand it syncs every site; by itself only sites with live sync on. */
+async function runSync(byHand) {
+  clearTimeout(Y.timer);
+  if (Y.busy) { scheduleSync(3000); return; }
+  if (byHand) await saveAll();
+  try {
+    await loadSync(); Y.held = '';
+    const due = Y.sites.filter((s) => s.changed.length && s.status === 'live' && (byHand || liveOn(s)));
+    if (!due.length || !Y.allowed) { Y.error = ''; return; }
+    if (!byHand && Date.now() - Y.last < 15000) { scheduleSync(15000 - (Date.now() - Y.last)); return; }      // at most one update every 15 seconds
+    for (const s of due) {
+      const hit = await secretIn(s.changed);
+      if (hit) {
+        const msg = hit.path + ', line ' + hit.line + ', looks like it has ' + hit.what + '. Anyone can read files on a website.';
+        if (!byHand) { Y.held = msg; toast('Sync paused. ' + msg, 'err'); return; }
+        if (!(await PZC.confirm(msg + ' Publish it anyway?', { title: 'Possible secret', ok: 'Publish anyway', danger: true }))) { Y.held = msg; return; }
+        Y.okSecrets.add(hit.key);
+      }
+      Y.busy = true; paintSync(); Y.last = Date.now();
+      await PZC.api('hosting.php', { body: { action: 'site_publish', id: s.id, live_sync: 1 } });
+    }
+    await loadSync(); Y.error = '';
+    if (byHand) toast('Synced. The website shows the new files in about a minute.', 'ok');
+  } catch (e) {
+    Y.error = e.message || 'Could not reach the website.'; if (byHand) throw e;
+  } finally { Y.busy = false; paintSync(); }
+}
+function syncMenu() {
+  if (!Y.sites.length) return menu('Website sync', [['Publish a website from these files', publish], ['Check again', () => runSync(false)]]);
+  const items = [['Sync now', () => runSync(true)]];
+  Y.sites.forEach((s) => {
+    if (s.status === 'live') {
+      items.push([(liveOn(s) ? 'Turn live sync off for ' : 'Turn live sync on for ') + s.slug, () => { store.set('live_' + s.id, !liveOn(s)); paintSync(); if (liveOn(s)) scheduleSync(500); }]);
+      items.push(['Open ' + s.slug, () => window.open(s.url, '_blank', 'noopener')]);
+    }
+  });
+  const waiting = pendingFiles();
+  menu(Y.error || Y.held || (waiting.length ? 'Not on the website yet: ' + waiting.slice(0, 6).join(', ') + (waiting.length > 6 ? '…' : '') : 'Everything is on the website'), items);
+}
+
+/* ---------------------------------------------------------- file history (kept on this device) */
+function remember(id, text) {
+  if (!extOn('history') || !text || text.length > 100000) return;
+  const list = store.get('hist_' + id, []);
+  if (list.length && (Date.now() - list[0].t < 60000 || list[0].text === text)) return;
+  list.unshift({ t: Date.now(), text }); store.set('hist_' + id, list.slice(0, 8));
+}
+function showHistory() {
+  const id = S.cur; if (!id) return toast('Open a file first.');
+  const list = store.get('hist_' + id, []); if (!list.length) return toast('No earlier saves of this file on this device yet.');
+  menu('Bring back an earlier save (you can undo it)', list.map((v) => [new Date(v.t).toLocaleString() + ' · ' + PZC.fmtBytes(new Blob([v.text]).size), () => { if (S.cur === id) S.ed.replaceAll(v.text); }]));
+}
+
+/* ---------------------------------------------------------- tools panel */
+let toolsTimer = 0;
+const toolsSoon = () => { clearTimeout(toolsTimer); toolsTimer = setTimeout(safe(paintTools), 600); };
+function pickColour() {
+  if (!S.cur) return toast('Open a file first.');
+  const at = S.ed.colorAt(), input = h('input', { type: 'color', class: 'cs-hidden-color' });
+  if (at && at.text.length === 7) input.value = at.text.toLowerCase();
+  input.addEventListener('change', () => { if (at) S.ed.replaceRange(at.from, at.to, input.value); else S.ed.insert(input.value); input.remove(); });
+  S.el.wrap.append(input); input.click();
+}
+function snippetMenu() {
+  if (!S.cur) return toast('Open a file first.');
+  const own = store.get('snips', []);
+  menu('Insert a snippet', [...own.map((x) => ['Mine: ' + x.name, () => S.ed.insert(x.text)]), ...window.PZCTools.snippets.map(([name, text]) => [name, () => S.ed.insert(text)])], true);
+}
+async function saveSnippet() {
+  if (!S.cur) return toast('Open a file first.');
+  const sel = S.ed.view.state.selection.main, text = S.ed.view.state.sliceDoc(sel.from, sel.to);
+  if (!text || text.length > 5000) return toast('Select some code first (up to 5000 characters).');
+  const name = await PZC.prompt('Save as my snippet', '', { label: 'Name', ok: 'Save' }); if (!name) return;
+  const own = store.get('snips', []).filter((x) => x.name !== name.trim()); own.unshift({ name: name.trim().slice(0, 60), text }); store.set('snips', own.slice(0, 30)); paintTools();
+}
+async function paintTools() {
+  const box = S.el && S.el.toolsBody; if (!box || S.el.tools.hidden) return;
+  const run = (S.toolsRun = (S.toolsRun || 0) + 1), out = [], T = window.PZCTools;
+  const action = (text, fn) => h('button', { type: 'button', class: 'cs-btn cs-row-btn', text, onclick: safe(fn) });
+  const head = (text) => h('div', { class: 'cs-sub', text });
+  const hit = (path, line, msg) => h('button', { type: 'button', class: 'cs-hit', onclick: safe(() => openFile(path, { line, col: 0, len: 0 })) }, h('i', { text: String(line) }), h('span', { text: msg }));
+  if (extOn('colour')) out.push(action('Pick a colour', pickColour));
+  if (extOn('snippets')) { out.push(action('Insert a snippet', snippetMenu), action('Save selection as my snippet', saveSnippet)); if (store.get('snips', []).length) out.push(action('Delete one of my snippets', () => menu('Delete which snippet?', store.get('snips', []).map((x) => [x.name, () => { store.set('snips', store.get('snips', []).filter((y) => y.name !== x.name)); paintTools(); }])))); }
+  if (extOn('history')) out.push(action('File history', showHistory));
+  const f = S.cur && byId(S.cur), d = f && S.docs.get(f.id);
+  if (extOn('check') || extOn('secrets')) {
+    out.push(head(f ? 'Problems in ' + nameOf(f.path) : 'Problems'));
+    if (!d) out.push(h('p', { class: 'cs-note', text: 'Open a file to check it.' }));
+    else {
+      const found = [...(extOn('secrets') ? T.secrets(d.text).map((x) => ({ line: x.line, msg: 'This looks like ' + x.what + '. Do not put it on a website.' })) : []),
+        ...(extOn('check') ? T.check(f.path, d.text, (u) => !!resolve(f.path, u)) : [])];
+      out.push(...(found.length ? found.map((x) => hit(f.path, x.line, x.msg)) : [h('p', { class: 'cs-note', text: 'No problems found.' })]));
+    }
+  }
+  if (extOn('todo')) {
+    const rows = [];
+    for (const file of [...S.files.values()].filter(editable).slice(0, 80)) { if (file.size > 200000) continue; let text; try { text = await textOf(file.path); } catch (_) { continue; } if (run !== S.toolsRun) return; rows.push(...T.todos(file.path, text)); }
+    out.push(head('TODO'), ...(rows.length ? rows.slice(0, 80).map((x) => hit(x.path, x.line, x.path + ': ' + x.msg)) : [h('p', { class: 'cs-note', text: 'No TODO or FIXME notes.' })]));
+  }
+  if (run === S.toolsRun) PZC.fill(box, ...out);
+}
+
+/* ---------------------------------------------------------- settings panel */
+function applySettings() {
+  const s = settings(), w = S.el.wrap;
+  w.style.setProperty('--cs-font', Math.min(24, Math.max(11, +s.font || 13)) + 'px');
+  w.style.setProperty('--cs-mono', s.family ? s.family + ', monospace' : 'ui-monospace, "Cascadia Code", Consolas, Menlo, monospace');
+  S.ed.setPrefs({ theme: ['midnight', 'contrast', 'sepia'].includes(s.theme) ? s.theme : '', tab: +s.tab === 4 ? 4 : 2, numbers: !!s.numbers, emmet: extOn('emmet') });
+  applyTheme();
+}
+function paintSettings() {
+  const s = settings(), set = (k, v) => { store.set('set', Object.assign(settings(), { [k]: v })); applySettings(); };
+  const pick = (label, key, options) => h('label', { class: 'cs-field' }, h('span', { text: label }), h('select', { class: 'cs-in', onchange: (e) => set(key, e.target.value) }, ...options.map(([v, text]) => h('option', { value: v, text, selected: String(s[key]) === String(v) }))));
+  const tick = (label, on, fn, note) => h('label', { class: 'cs-tick' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => fn(e.target.checked) }), h('span', null, label, note ? h('small', { text: note }) : null));
+  PZC.fill(S.el.settingsBody,
+    h('div', { class: 'cs-sub', text: 'Editor' }),
+    pick('Theme', 'theme', [['auto', 'Same as the site'], ['light', 'Light'], ['dark', 'Dark'], ['midnight', 'Midnight blue'], ['contrast', 'High contrast'], ['sepia', 'Sepia']]),
+    pick('Text size', 'font', [11, 12, 13, 14, 15, 16, 18, 20, 24].map((n) => [n, n + ' px'])),
+    pick('Font', 'family', [['', 'Standard'], ['Consolas', 'Consolas'], ['"Courier New"', 'Courier New'], ['Menlo', 'Menlo'], ['"Cascadia Code"', 'Cascadia Code']]),
+    pick('Indent', 'tab', [[2, '2 spaces'], [4, '4 spaces']]),
+    tick('Line numbers', !!s.numbers, (v) => set('numbers', v)),
+    tick('Word wrap', store.get('wrap', false), (v) => { store.set('wrap', v); S.ed.setWrap(v); }),
+    tick('Autosave', store.get('autosave', true), (v) => { store.set('autosave', v); paintAuto(); const d = S.docs.get(S.cur); if (d) changed(d); }),
+    h('div', { class: 'cs-sub', text: 'Built-in extensions' }),
+    ...window.PZCTools.LIST.map(([id, name, note]) => tick(name, extOn(id), (v) => { store.set('ext', Object.assign(store.get('ext', {}), { [id]: v })); applySettings(); }, note)),
+    h('p', { class: 'cs-note', text: '* Extensions are part of PhotoZone. Nothing is downloaded from other people. Settings are kept on this device.' }));
+}
 
 /* ---------------------------------------------------------- search in all files */
 async function searchAll(q, caseSensitive, box) {
@@ -376,8 +556,11 @@ async function publish() {
   };
   const again = async (s) => {
     if (s.status === 'rejected') return window.PZCSites.publish(s.folder_id, s.slug, () => {});
+    const hit = await secretIn([...S.files.keys()].filter((p) => !paths.get(s.folder_id) || p.startsWith(paths.get(s.folder_id) + '/')).slice(0, 200));
+    if (hit && !(await PZC.confirm(hit.path + ', line ' + hit.line + ', looks like it has ' + hit.what + '. Anyone can read files on a website. Publish it anyway?', { title: 'Possible secret', ok: 'Publish anyway', danger: true }))) return;
     await PZC.api('hosting.php', { body: { action: 'site_publish', id: s.id } });
-    toast((s.status === 'pending' ? 'Updated. It goes online after approval.' : 'Published. It can take a few minutes to appear.'), 'ok');
+    scheduleSync(500);
+    toast((s.status === 'pending' ? 'Updated. It goes online after approval.' : 'Published. It shows in about a minute.'), 'ok');
   };
   const folders = [[S.root, ''], ...[...S.folders.values()].map((f) => [f.id, f.path])].filter(([id, p]) => [...S.files.values()].some((f) => f.folder_id === id && /^index\.html?$/i.test(nameOf(f.path))) && !sites.some((s) => s.folder_id === id));
   const items = [...sites.map((s) => ['Update ' + s.slug + ' (' + label(s.folder_id) + ')', () => again(s)]), ...folders.map(([id, p]) => ['New website from ' + label(id), () => first(id, p ? nameOf(p) : '')])];
@@ -396,8 +579,10 @@ async function downloadZip() {
 /* ---------------------------------------------------------- shell */
 function setSide(which) {
   S.side = which; const w = S.el.wrap; w.classList.add('side-open'); w.classList.remove('side-off');
-  S.el.files.hidden = which !== 'files'; S.el.search.hidden = which !== 'search';
+  S.el.files.hidden = which !== 'files'; S.el.search.hidden = which !== 'search'; S.el.tools.hidden = which !== 'tools'; S.el.settings.hidden = which !== 'settings';
   if (which === 'search') S.el.query.focus();
+  if (which === 'tools') safe(paintTools)();
+  if (which === 'settings') paintSettings();
   paintAct();
 }
 const narrowNow = () => matchMedia('(max-width: 800px)').matches;
@@ -426,12 +611,20 @@ function build() {
   let st = 0; const go = () => { clearTimeout(st); st = setTimeout(safe(() => searchAll(el.query.value, caseBox.checked, results)), 300); };
   el.query.addEventListener('input', go); caseBox.addEventListener('change', go);
   el.search = h('div', { class: 'cs-panel', hidden: true }, h('div', { class: 'cs-head' }, h('span', { text: 'Search' })), el.query, h('label', { class: 'cs-check' }, caseBox, ' Match case'), results);
+  el.toolsBody = h('div', { class: 'cs-tree' }); el.settingsBody = h('div', { class: 'cs-tree' });
+  el.tools = h('div', { class: 'cs-panel', hidden: true }, h('div', { class: 'cs-head' }, h('span', { text: 'Tools' }), btn('↻', paintTools, { 'aria-label': 'Check again', title: 'Check again' })), el.toolsBody);
+  el.settings = h('div', { class: 'cs-panel', hidden: true }, h('div', { class: 'cs-head' }, h('span', { text: 'Settings' })), el.settingsBody);
   const bar = h('nav', { class: 'cs-activity', 'aria-label': 'Editor panels' },
-    btn('Files', () => sideButton('files'), { 'data-side': 'files', class: 'cs-act on' }), btn('Search', () => sideButton('search'), { 'data-side': 'search', class: 'cs-act' }), btn('Preview', () => togglePreview(), { 'data-side': 'preview', class: 'cs-act' }), btn('Menu', palette, { class: 'cs-act' }));
+    btn('Files', () => sideButton('files'), { 'data-side': 'files', class: 'cs-act on' }), btn('Search', () => sideButton('search'), { 'data-side': 'search', class: 'cs-act' }), btn('Tools', () => sideButton('tools'), { 'data-side': 'tools', class: 'cs-act' }), btn('Settings', () => sideButton('settings'), { 'data-side': 'settings', class: 'cs-act' }),
+    btn('Preview', () => togglePreview(), { 'data-side': 'preview', class: 'cs-act' }), btn('Menu', palette, { class: 'cs-act' }));
   el.tabs = h('div', { class: 'cs-tabs' });
   el.save = btn('Save', saveCurrent, { title: 'Save (Ctrl+S)' });
+  el.syncText = h('span', { class: 'cs-sync-text' }); el.syncCount = h('b', { class: 'cs-sync-count', hidden: true });
+  const icon = h('i', { class: 'cs-sync-ic', 'aria-hidden': 'true' });          // two arrows in a circle; turns while syncing
+  icon.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 13a8 8 0 0 0 14.6 4.5"/><path d="M5 2.5v4.2h4.2M19 21.5v-4.2h-4.2"/></svg>';
+  el.sync = h('button', { type: 'button', class: 'cs-btn cs-sync', onclick: safe(syncMenu) }, icon, el.syncText, el.syncCount);
   const tools = h('div', { class: 'cs-tools' }, btn('‹ Back', leave, { title: 'Back to the Codespace page' }), h('b', { class: 'cs-title', text: 'Codespace' }), h('span', { class: 'cs-grow' }),
-    el.save, btn('Format', formatCurrent, { title: 'Format (Shift+Alt+F)' }), btn('Find', () => S.cur && S.ed.find(), { title: 'Find and replace (Ctrl+F)' }), btn('Run', () => togglePreview(), { title: 'Preview (Ctrl+Enter)' }), btn('Publish', publish, { class: 'cs-btn cs-primary' }));
+    el.sync, el.save, btn('Format', formatCurrent, { title: 'Format (Shift+Alt+F)', class: 'cs-btn cs-wide' }), btn('Find', () => S.cur && S.ed.find(), { title: 'Find and replace (Ctrl+F)', class: 'cs-btn cs-wide' }), btn('Run', () => togglePreview(), { title: 'Preview (Ctrl+Enter)' }), btn('Publish', publish, { class: 'cs-btn cs-primary' }));
   el.edit = h('div', { class: 'cs-edit', hidden: true });
   el.welcome = h('div', { class: 'cs-welcome' }, h('b', { text: 'Codespace' }), h('p', { text: 'Open a file from the list, or create one.' }),
     h('ul', null, h('li', { text: 'Ctrl+P opens a file by name' }), h('li', { text: 'Ctrl+Shift+F searches all files' }), h('li', { text: 'Shift+Alt+F formats' }), h('li', { text: 'Link files without a leading slash: css/style.css' })));
@@ -448,13 +641,17 @@ function build() {
   const preview = h('section', { class: 'cs-preview' }, h('div', { class: 'cs-head' }, el.page, sizes, btn('×', () => togglePreview(), { 'aria-label': 'Close preview' })), el.stage,
     h('div', { class: 'cs-head' }, h('span', null, 'Console ', el.errors), btn('Clear', clearLog)), el.log);
   el.wrap = h('div', { class: 'cs', role: 'application', 'aria-label': 'Codespace editor' }, tools,
-    h('div', { class: 'cs-body' }, bar, h('aside', { class: 'cs-side' }, el.files, el.search), h('main', { class: 'cs-main' }, el.tabs, el.edit, el.welcome, el.media, keys), preview), foot);
+    h('div', { class: 'cs-body' }, bar, h('aside', { class: 'cs-side' }, el.files, el.search, el.tools, el.settings), h('main', { class: 'cs-main' }, el.tabs, el.edit, el.welcome, el.media, keys), preview), foot);
   S.el = el; paintAuto();
-  S.ed = window.PZCCodeEditor.create(el.edit); S.ed.setWrap(store.get('wrap', false));
+  S.ed = window.PZCCodeEditor.create(el.edit); S.ed.setWrap(store.get('wrap', false)); applySettings();
   new ResizeObserver(sizeFrame).observe(el.stage);
 }
 
-function applyTheme() { if (!S.el) return; const d = darkNow(); S.el.wrap.classList.toggle('dark', d); S.ed.setDark(d); }
+function applyTheme() {
+  if (!S.el || !S.ed) return;
+  const t = settings().theme, d = ['dark', 'midnight', 'contrast'].includes(t) ? true : ['light', 'sepia'].includes(t) ? false : darkNow();
+  S.el.wrap.classList.toggle('dark', d); S.ed.setDark(d);
+}
 const here = () => /^#\/codespace\/editor/.test(location.hash);
 let wanted = null;                 // file picked on the overview page
 function hide() {
@@ -480,7 +677,7 @@ async function catchUp() {
     const f = byId(id); if (!f || dirty(d) || d.saving) continue;
     const text = await fetchText(f).catch(() => null);
     if (text === null || dirty(d) || text === d.saved) continue;
-    d.text = d.saved = text; d.state = newState(d, extOf(f.path)); if (S.cur === id) S.ed.show(d.state);
+    d.text = d.saved = text; d.state = newState(d, extOf(f.path)); if (S.cur === id) S.ed.show(d.state, extOf(f.path));
   }
 }
 /** Opens the editor over the app. Open files and unsaved text stay while you visit other pages. */
@@ -495,6 +692,7 @@ async function open() {
   if (first) { const start = S.files.get('index.html'); if (start && !narrowNow()) await openFile('index.html'); else if (narrowNow()) setSide('files'); }
   else await catchUp();
   if (wanted) { const p = wanted; wanted = null; if (S.files.has(p)) await openFile(p); }
+  paintSync(); scheduleSync(800);
   return true;
 }
 

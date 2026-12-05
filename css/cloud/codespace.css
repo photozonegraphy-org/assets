@@ -692,3 +692,30 @@ html.cs-open .pzc-toasts {
     font-size: 13px;
   }
 }
+/* website sync */
+.cs-sync { display: inline-flex; align-items: center; gap: 6px; }
+.cs-sync-ic { display: inline-flex; width: 15px; height: 15px; }
+.cs-sync.busy .cs-sync-ic { animation: cs-spin 1s linear infinite; }
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+.cs-sync.bad { color: var(--cs-err); }
+.cs-sync-count { min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--cs-status); color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
+
+/* tools and settings panels */
+.cs-sub { padding: 12px 12px 4px; font-weight: 600; }
+.cs-row-btn { display: block; width: 100%; text-align: left; border-radius: 0; padding: 5px 12px; }
+.cs-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 12px; }
+.cs-field select { max-width: 60%; }
+.cs-tick { display: flex; gap: 8px; align-items: flex-start; padding: 4px 12px; }
+.cs-tick small { display: block; color: var(--cs-soft); }
+.cs-hidden-color { position: absolute; left: 50%; top: 60px; width: 1px; height: 1px; opacity: 0; }
+.cs .cs-edit .cm-editor { font-size: var(--cs-font, 13px); }
+.cs .cs-edit .cm-scroller { font-family: var(--cs-mono); }
+@media (max-width: 800px) {
+  .cs-sync-text, .cs-title, .cs .cs-wide { display: none; }
+}
+@media (pointer: coarse) {
+  .cs .cs-edit .cm-editor { font-size: max(16px, var(--cs-font, 16px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-sync.busy .cs-sync-ic { animation-duration: 3s; }
+}
