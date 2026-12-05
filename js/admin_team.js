@@ -30,7 +30,7 @@
   function act(button, fn) {
     button.addEventListener('click', async function () {
       button.disabled = true;
-      try { await fn(); } catch (e) { say(e.message); } finally { button.disabled = false; }
+      try { await fn(); } catch (e) { say(e.message); alert(e.message); } finally { button.disabled = false; }
     });
     return button;
   }
@@ -71,6 +71,7 @@
       try { await publish(id, file.files[0], say); await again('Picture saved on all pages.'); } catch (e) { say(e.message); }
     };
     box.replaceChildren(
+      j.mixed ? repair(id, j.mixed, j.pictures) : '',
       el('div', { className: 'row' }, [face, el('div', {}, [el('h2', { textContent: p.name }), field('New picture (JPG, PNG or WebP)', file)])]),
       el('div', { className: 'row' }, [field('Name', name), field('Country', country), active[0],
       btn('Save', async function () { await post('save', { id: id, name: name.value, country: country.value, active: active[1].checked ? 1 : '' }); await again('Saved on all pages.'); })]),
@@ -149,6 +150,51 @@
     }
     var h = el('div'); box.append(h);
     h.append(btn('Show history', async function () { var r = await get('history', { id: id }); h.replaceChildren(r.rows.length ? table(r.rows) : el('p', { className: 'muted', textContent: 'No changes recorded yet.' })); }));
+  }
+
+  /* one panel that puts a mixed record right */
+  function repair(id, m, pictures) {
+    var name = el('input', { value: m.mine.name }), country = el('input', { value: m.mine.country });
+    var pic = el('input', { placeholder: 'Click your picture below' });
+    var theirName = el('input', { value: m.theirs.name }), theirCountry = el('input', { value: m.theirs.country, placeholder: 'Their country' });
+    var shots = el('div', { className: 'row' });
+    [m.mine.picture_guess].concat(pictures || []).filter(function (u, i, all) { return u && all.indexOf(u) === i; }).forEach(function (u) {
+      var img = el('img', { className: 'face big', alt: 'Choose this picture', src: u });
+      var b = el('button', { type: 'button', className: 'pic' }, [img]);
+      img.onerror = function () { b.remove(); };
+      b.onclick = function () { pic.value = u; shots.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+      shots.append(b);
+    });
+    var picks = m.rows.map(function (r) {
+      var c = check(r.label + (r.title ? ' (' + r.title + ')' : ''), r.yours);
+      return { box: c[1], label: c[0], value: [r.tbl, r.row_id] };
+    });
+    return el('div', { className: 'repair' }, [
+      el('h3', { textContent: 'Repair this mixed record' }),
+      el('p', { className: 'note', textContent: '* This record is named ' + m.theirs.name + ' but is connected to the account of ' + m.mine.name + '. Check the three parts, then press Repair.' }),
+      el('p', { textContent: '1. Pages that belong to ' + m.mine.name + ' (@' + m.mine.username + ')' }),
+      el('div', { className: 'row' }, picks.map(function (x) { return x.label; })),
+      el('p', { textContent: '2. Details for those pages. Click the correct picture.' }),
+      el('div', { className: 'row' }, [field('Name', name), field('Country', country), field('Picture address', pic)]), shots,
+      el('p', { textContent: '3. The unticked pages go back to ' + m.theirs.name + (m.theirs.username ? ' (@' + m.theirs.username + ')' : '') + (m.theirs.twin ? ' and join their other record.' : '.') }),
+      el('div', { className: 'row' }, [field('Name', theirName), field('Country', theirCountry)]),
+      el('div', { className: 'row' }, [btn('Repair', async function () {
+        var rows = picks.filter(function (x) { return x.box.checked; }).map(function (x) { return x.value; });
+        if (!rows.length) throw new Error('Tick the pages that are yours.');
+        if (!pic.value.trim()) throw new Error('Click your picture first.');
+        if (!theirCountry.value.trim()) throw new Error('Write the country of ' + theirName.value + '.');
+        if (!confirm('Repair now? ' + rows.length + ' page(s) go to ' + name.value + ', the rest to ' + theirName.value + '.')) return;
+        await post('repair', { id: id, rows: JSON.stringify(rows), name: name.value, country: country.value, picture: pic.value, their_name: theirName.value, their_country: theirCountry.value });
+        say('Repaired.'); current = 0; $('detail').replaceChildren(el('p', { className: 'muted', textContent: 'Repaired. Open each person to check.' })); await list(true); await mixed();
+      })])
+    ]);
+  }
+  async function mixed() {
+    var r = await get('mixed'), box = $('mixed');
+    if (!box) { box = el('p', { id: 'mixed', className: 'warn' }); $('count').before(box); }
+    box.replaceChildren.apply(box, r.rows.length ? ['* Mixed up, press to repair: '].concat(r.rows.map(function (x) {
+      return btn(x.name, async function () { await open(+x.id); $('detail').scrollIntoView(); });
+    })) : []);
   }
 
   function account(id, p, acc, again) {
@@ -274,5 +320,6 @@
     var j = await post('create', { name: name, country: prompt('Country') || '' });
     $('q').value = name; await list(true); await open(+j.id);
   });
+  mixed().catch(fail);
   list(true).then(function () { var id = +new URLSearchParams(location.search).get('id'); if (id) return open(id); }).catch(fail);
 })();

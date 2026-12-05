@@ -263,3 +263,17 @@ input.pick {
     height: 18px;
     flex: none
 }
+
+.repair {
+    margin-bottom: 26px;
+    padding-bottom: 18px;
+    border-bottom: 2px solid #d9a84a
+}
+
+.repair p {
+    margin: 12px 0 6px
+}
+
+button.pic.on {
+    outline: 3px solid #d9a84a
+}
