@@ -239,7 +239,7 @@ PZC.prompt = (title, value, { label = '', ok = 'Save', placeholder = '', maxleng
   input.value = value || '';
   const m = PZC.modal({ title, body: h('div', null, label ? h('label', { class: 'pzc-label', text: label }) : null, input), onClose: () => { if (!done) res(null); },
     actions: [{ label: 'Cancel' }, { label: ok, primary: true, onClick: () => { done = true; res(input.value.trim()); } }] });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { done = true; res(input.value.trim()); m.close(); } });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done = true; res(input.value.trim()); m.close(); } });   // preventDefault: or the same Enter also presses the button that opened this
   setTimeout(() => input.select(), 40);
 });
 

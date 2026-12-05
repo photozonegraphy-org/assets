@@ -134,7 +134,15 @@ async function manage(content, head, id) {
       w.status === 'rejected' ? btn('Send for approval again', () => publish(w.folder_id, w.name, again), 'pzc-btn-primary') : btn('Upload a new ZIP or folder', () => window.PZCPublish.open(again, { id, name: w.slug })),
       d.folder !== null ? btn('Save a backup now', () => act({ action: 'site_backup' }, 'Backup saved')) : null)];
 
-  const versions = [title('Versions and backups'), hint('The last ' + d.keep + ' are kept. Removing a file from your Cloud does not remove it from these: delete the old versions too.'),
+  const history = h('input', { type: 'checkbox', checked: d.history, onchange: async (e) => {
+    const box = e.currentTarget, on = box.checked, set = () => act({ action: 'site_history', on: on ? 1 : 0 }, on ? 'Longer history is on' : 'Only the latest 2 versions are kept');
+    if (!on && d.versions.length > 2) { box.checked = true; PZC.modal({ title: 'Keep only 2 versions?', body: 'Older versions are deleted now and cannot be brought back.', actions: [{ label: 'Cancel' }, { label: 'Delete older versions', danger: true, onClick: set }] }); return; }
+    try { await set(); } catch (x) { box.checked = !on; PZC.toast(x.message, 'err'); }
+  } });
+  const versions = [title('Versions and backups'),
+    h('label', { class: 'pzn-opt' }, history, h('span', null, 'Keep longer history (up to ' + d.history_max + ' versions)')),
+    hint((d.history ? 'Up to ' + d.keep + ' versions are kept.' : 'The latest 2 versions are always kept; older ones are deleted automatically.') + ' Old copies of edited files count towards your storage' + (d.kept_bytes ? ' (now ' + PZC.fmtBytes(d.kept_bytes) + ' across your websites)' : '') + '.'),
+    hint('* A file you move to the trash goes offline, and deleting it for good removes it from every version too.', true),
     ...d.versions.map((v) => { const live = v.id === d.live_version;
       return h('div', { class: 'pzc-site-row' },
         h('div', null, h('b', { text: 'Version ' + v.n }), h('small', { class: 'pzc-hint', text: ' · ' + when(v.ts) + ' · ' + v.files + ' files · ' + PZC.fmtBytes(v.bytes) + ' · ' + v.note + (live ? ' · Live now' : '') })),

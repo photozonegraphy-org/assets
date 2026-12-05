@@ -1345,61 +1345,18 @@ window.PZCCode = {
     if (missing.length && doc.body) { const d = doc.createElement('div'); d.setAttribute('style', 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;padding:8px 12px;border-radius:8px;background:#fff4f2;color:#9b1c1c;font:12px system-ui;box-shadow:0 2px 10px #0003'); d.textContent = 'Not found in your htdocs folder: ' + missing.join(', '); doc.body.append(d); }
   }
 };
-const csCrumb = () => (S.csPath ? S.csPath.split('/') : []);
-const csExt = (n) => (String(n).split('.').pop() || '').toLowerCase();
-const CS_BADGE = { html: 'HTML', htm: 'HTML', css: 'CSS', js: 'JS', mjs: 'JS', json: 'JSON', md: 'MD', svg: 'SVG', txt: 'TXT', py: 'PY', ts: 'TS', xml: 'XML', sql: 'SQL' };
-async function csProjectPreview() {
-  try {
-    const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'resolve', paths: 'index.html' } });
-    if (!r.items['index.html']) return PZC.toast('Add an index.html to the top of htdocs first.');
-    const text = await (await fetch(r.items['index.html'].url)).text(); window.PZCCode.base = '';
-    showRun('Project preview', await buildRunDoc('html', 'index.html', text, null));
-  } catch (e) { PZC.toast(e.message, 'err'); }
-}
-async function csDownloadZip() {
-  try {
-    const t = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'tree' } });
-    if (!t.files.length) return PZC.toast('Nothing to download yet.');
-    const parts = [], zw = new PZCDownload.ZipWriter(async (u8) => { parts.push(u8.slice()); });
-    for (const f of t.files) { const buf = new Uint8Array(await (await fetch(f.url)).arrayBuffer()); await zw.addFile(f.path, (async function* () { yield buf; })(), new Date(), buf.length); }
-    await zw.finish(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: 'application/zip' })); a.download = 'htdocs.zip'; document.body.append(a); a.click(); a.remove();
-  } catch (e) { PZC.toast(e.message, 'err'); }
-}
-const renderCodespace = act(async () => {
-  const tok = S.token, path = S.csPath || '';
-  const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'list', path } });
-  if (tok !== S.token) return;
-  const guide = h('details', { class: 'pzc-cs-guide' }, h('summary', { text: 'Linking files' }),
-    h('ul', null, h('li', null, h('code', { text: '/css/style.css' }), ' starts at your htdocs folder.'), h('li', null, h('code', { text: '../js/app.js' }), ' starts at the current file.'), h('li', null, h('code', { text: 'https://…' }), ' loads from the web.'), h('li', { text: 'Edit a page and the preview updates as you type.' })));
-  if (!r.exists) {
-    return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Codespace' }), h('p', { text: 'Build web pages with linked HTML, CSS and JavaScript files.' }), guide,
-      h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Create workspace', onclick: act(async (e) => {
-        e.target.disabled = true; e.target.textContent = 'Setting up…';
-        const ids = await PZC.api('codespace.php', { body: { action: 'init' } });
-        renderCodespace();                                                   // the folders show up at once; starter files arrive a moment later, all together
-        await Promise.all([[ids.root, 'html'], [ids.css, 'css'], [ids.js, 'js']].map(([dir, key]) => PZC.api('save-text.php', { body: { name: CS_TEMPLATES[key][0], content: CS_TEMPLATES[key][1], folder_id: dir } }).catch(() => {})));
-        renderCodespace();
-      }) })));
-  }
-  const go = (p) => { S.csPath = p; renderCodespace(); };
-  const crumbs = h('div', { class: 'pzc-cs-crumbs' }, h('button', { type: 'button', text: 'htdocs', onclick: () => go('') }), ...csCrumb().map((seg, i, a) => [h('span', { text: '/' }), h('button', { type: 'button', text: seg, onclick: () => go(a.slice(0, i + 1).join('/')) })]).flat());
-  const newFile = () => {
-    const kind = h('select', { class: 'pzc-select', style: 'width:100%' }, [['html', 'HTML page'], ['css', 'CSS stylesheet'], ['js', 'JavaScript'], ['md', 'Markdown'], ['blank', 'Empty file']].map(([v, t]) => h('option', { value: v, text: t }))), name = h('input', { class: 'pzc-input', maxlength: '100', value: CS_TEMPLATES.html[0] });
-    kind.addEventListener('change', () => { name.value = CS_TEMPLATES[kind.value][0]; });
-    PZC.modal({ title: 'New file', body: h('div', null, h('label', { class: 'pzc-label', text: 'Type' }), kind, h('label', { class: 'pzc-label', text: 'Name' }), name),
-      actions: [{ label: 'Cancel' }, { label: 'Create', primary: true, onClick: async () => { await PZC.api('save-text.php', { body: { name: name.value.trim(), content: CS_TEMPLATES[kind.value][1], folder_id: r.folder_id } }); renderCodespace(); } }] });
-  };
-  const newFolder = async () => { const n = await PZC.prompt('New folder', '', { label: 'Folder name', ok: 'Create' }); if (!n) return; await PZC.api('folders.php', { body: { action: 'create', name: n, parent_id: r.folder_id } }); renderCodespace(); };
-  const tiny = (t, fn) => h('span', { class: 'pzc-cs-act', role: 'button', tabindex: '0', text: t, onclick: (e) => { e.stopPropagation(); fn(); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); fn(); } } });
-  const entry = (badge, label, sub, open, acts) => { const b = h('div', { class: 'pzc-cs-row', 'data-ctx': '1', role: 'button', tabindex: '0', onclick: open, onkeydown: (e) => { if (e.key === 'Enter') open(); } }, h('i', { class: 'pzc-cs-badge', text: badge }), h('span', { text: label }), h('small', { text: sub }), h('span', { class: 'pzc-cs-acts' }, ...acts)); b.dataset.name = label.toLowerCase(); return b; };
-  const list = h('div', { class: 'pzc-cs-list' },
-    ...(path ? [entry('..', 'Up one level', '', () => go(csCrumb().slice(0, -1).join('/')), [])] : []),
-    ...r.folders.map((f) => entry('DIR', f.name, 'folder', () => go((path ? path + '/' : '') + f.name), [tiny('Rename', async () => { const n = await PZC.prompt('Rename folder', f.name, { label: 'Name', ok: 'Rename' }); if (n) { await PZC.api('folders.php', { body: { action: 'rename', folder_id: f.id, name: n } }); renderCodespace(); } }), tiny('Delete', async () => { if (await PZC.confirm('Move “' + f.name + '” and everything in it to the trash?', { title: 'Delete folder?', ok: 'Delete', danger: true })) { await PZC.api('folders.php', { body: { action: 'trash', folder_id: f.id } }); renderCodespace(); } })])),
-    ...r.files.map((f) => entry(CS_BADGE[csExt(f.name)] || 'FILE', f.name, PZC.fmtBytes(f.size_bytes), () => openNotepad({ id: f.id, name: f.name, size_bytes: f.size_bytes, _codeBase: path }), [tiny('Rename', async () => { const n = await PZC.prompt('Rename file', f.name, { label: 'Name', ok: 'Rename' }); if (n) { await PZC.api('update-file.php', { body: { file_id: f.id, name: n } }); renderCodespace(); } }), tiny('Delete', async () => { if (await PZC.confirm('Move “' + f.name + '” to the trash?', { title: 'Delete file?', ok: 'Delete', danger: true })) { await bulk('trash', [f.id]); renderCodespace(); } })])),
-    !r.folders.length && !r.files.length ? h('p', { class: 'pzc-hint', text: 'This folder is empty.' }) : null);
-  const find = h('input', { class: 'pzc-input', type: 'search', placeholder: 'Filter files', 'aria-label': 'Filter files', style: 'max-width:240px' });
-  find.addEventListener('input', () => { const q = find.value.trim().toLowerCase(); list.querySelectorAll('.pzc-cs-row').forEach((x) => { x.hidden = !!q && !x.dataset.name.includes(q); }); });
-  PZC.fill(el.content, h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: 'Codespace' }), crumbs), h('div', { class: 'pzc-row' }, find, h('button', { class: 'pzc-btn', text: 'Preview project', onclick: act(csProjectPreview) }), h('button', { class: 'pzc-btn', text: 'Download .zip', onclick: act(csDownloadZip) }), h('button', { class: 'pzc-btn', text: 'New folder', onclick: act(newFolder) }), h('button', { class: 'pzc-btn pzc-btn-primary', text: 'New file', onclick: newFile }))), guide, list);
+const renderCodespace = act(async () => {                                   // the editor itself is in codespace.js
+  const tok = S.token;
+  if (!window.PZCCodespace) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Codespace' }), h('p', { text: 'The editor did not load. Reload the page.' })));
+  const ready = await window.PZCCodespace.open();
+  if (tok !== S.token || ready) return;
+  PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Codespace' }), h('p', { text: 'Build web pages with linked HTML, CSS and JavaScript files.' }),
+    h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Create workspace', onclick: act(async (e) => {
+      e.target.disabled = true; e.target.textContent = 'Setting up…';
+      const ids = await PZC.api('codespace.php', { body: { action: 'init' } });
+      await Promise.all([[ids.root, 'html'], [ids.css, 'css'], [ids.js, 'js']].map(([dir, key]) => PZC.api('save-text.php', { body: { name: CS_TEMPLATES[key][0], content: CS_TEMPLATES[key][1], folder_id: dir } }).catch(() => {})));
+      renderCodespace();
+    }) })));
 });
 
 /* =========================================================== motion: files glide into place, uploads fly into the grid */
@@ -1573,6 +1530,7 @@ async function uploadAndHost() {                                            // o
     const ids = mine.filter((i) => i.status === 'done').map((i) => i.fileId); if (ids.length) hostSelected(ids, (S.hf || {}).folder || 0); }); inp.click();
 }
 function goHostTab(k) { const to = k === 'overview' ? '#/hosting' : '#/hosting/' + k; if (location.hash === to) renderHosting(); else location.hash = to; }
+window.PZCHostEnsure = () => hostEnsure();                                // Codespace asks for the hosting agreement too
 async function hostSite() {                                                // host a website from Codespace: the person picks which folder
   if (!(await hostEnsure())) return;
   if (!(await window.PZCSites.guard())) return;
