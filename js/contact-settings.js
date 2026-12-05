@@ -18,9 +18,11 @@
   var MTL = { online: 'Online meeting', call: 'Phone call', offline: 'In person' };
   var PRESET_DUR = [15, 20, 30, 45, 60, 90, 120];
   var TABS = [['general', 'General'], ['form', 'Form'], ['avail', 'Availability'], ['meet', 'Meetings'], ['hire', 'Hiring'], ['mail', 'Email and safety']];
-  var S = { tab: 'general', cfg: null, hiring: null, enabled: true, eligible: false, saved: false, busy: false, msg: '', ok: true, avatar: '', img: { key: '', folder: '' },
-            opts: { platforms: [], templates: [], topic_presets: {} }, from: 'clients@photozonegraphy.com', support: 'info@photozonegraphy.com', loc: { city: '', country: '' },
-            received: { sent: 0, d7: 0 }, imgMsg: '', imgBusy: false, email: null, emailBusy: false, modal: '', tzRes: null, tzBusy: false, tzMsg: '' };
+  var S = {
+    tab: 'general', cfg: null, hiring: null, enabled: true, eligible: false, saved: false, busy: false, msg: '', ok: true, avatar: '', img: { key: '', folder: '' },
+    opts: { platforms: [], templates: [], topic_presets: {} }, from: 'clients@photozonegraphy.com', support: 'info@photozonegraphy.com', loc: { city: '', country: '' },
+    received: { sent: 0, d7: 0 }, imgMsg: '', imgBusy: false, email: null, emailBusy: false, modal: '', tzRes: null, tzBusy: false, tzMsg: ''
+  };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -120,7 +122,8 @@
     h += '<div class="group"><h3 class="group-title">Topics <span class="hint" style="margin-left:6px">' + c.topics.length + ' / 12</span></h3><p class="group-desc">Visitors pick one. Tap to add or remove, or add your own.</p>';
     Object.keys(S.opts.topic_presets).forEach(function (g) {
       h += '<div class="pzb-sub">' + esc(g) + '</div><div class="chips">' + S.opts.topic_presets[g].map(function (t) {
-        presetTopics.push(t); return '<button type="button" class="chip' + (c.topics.indexOf(t) > -1 ? ' active' : '') + '" data-topic="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+        presetTopics.push(t); return '<button type="button" class="chip' + (c.topics.indexOf(t) > -1 ? ' active' : '') + '" data-topic="' + esc(t) + '">' + esc(t) + '</button>';
+      }).join('') + '</div>';
     });
     var mine = c.topics.filter(function (t) { return presetTopics.indexOf(t) < 0; });
     if (mine.length) h += '<div class="pzb-sub">Your own topics</div><div class="chips">' + mine.map(function (t) { return '<button type="button" class="chip active" data-topic="' + esc(t) + '">' + esc(t) + '<span class="pzb-x">&times;</span></button>'; }).join('') + '</div>';
@@ -333,8 +336,10 @@
       fetch(API + '?action=email_preview', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) {
         S.emailBusy = false; if (r.success) S.email = { subject: r.subject, html: r.html }; draw();
       }).catch(function () { S.emailBusy = false; draw(); });
-    } else if (a === 'inst-on') { c.instant_on = true; S.modal = ''; draw();
-    } else if (a === 'inst-off') { c.instant_on = false; S.modal = ''; draw();
+    } else if (a === 'inst-on') {
+      c.instant_on = true; S.modal = ''; draw();
+    } else if (a === 'inst-off') {
+      c.instant_on = false; S.modal = ''; draw();
     } else if (a === 'preview') {
       if (window.PZBContact) window.PZBContact.open(USER, { preview: true });
     } else if (a === 'save') {

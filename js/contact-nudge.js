@@ -38,8 +38,10 @@
   /* ---------------- helpers ---------------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function emit(action, extra) {
-    try { var d = { action: action }; if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
-      window.dispatchEvent(new CustomEvent('pzg:contact-nudge', { detail: d })); } catch (e) { /* old browsers */ }
+    try {
+      var d = { action: action }; if (extra) Object.keys(extra).forEach(function (k) { d[k] = extra[k]; });
+      window.dispatchEvent(new CustomEvent('pzg:contact-nudge', { detail: d }));
+    } catch (e) { /* old browsers */ }
   }
   function myTz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
   function tzName(z) { return String(z || '').replace(/_/g, ' '); }
@@ -222,7 +224,7 @@ body.pzb-lock{overflow:hidden}
       '<aside class="pzb-visual" aria-hidden="true"><div class="pzb-bgi" id="pzbBgi"></div><div class="pzb-ini" id="pzbIni"></div><img class="pzb-logo" src="' + CONFIG.logoUrl + '" alt=""><div class="pzb-side" id="pzbSide"></div></aside>' +
       '<div class="pzb-body"><div class="pzb-inner"><div class="pzb-main" aria-live="polite"><div class="pzb-spin"></div></div></div></div></div></div>';
     var ov = wrap.firstChild, card = ov.firstChild, side = card.querySelector('#pzbSide'), bgi = card.querySelector('#pzbBgi'), ini = card.querySelector('#pzbIni'),
-        body = card.querySelector('.pzb-body'), main = card.querySelector('.pzb-main');
+      body = card.querySelector('.pzb-body'), main = card.querySelector('.pzb-main');
     var logo = card.querySelector('.pzb-logo'); logo.addEventListener('error', function () { logo.style.display = 'none'; });
     var sb = window.innerWidth - document.documentElement.clientWidth, prevPad = document.body.style.paddingRight;
     document.body.classList.add('pzb-lock', 'pzg-nudge-lock');
@@ -231,8 +233,10 @@ body.pzb-lock{overflow:hidden}
     requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('pzb-in'); try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); } }); });
     emit('shown', { preview: !!opts.preview });
 
-    var S = { api: null, cfg: null, hire: null, ph: null, mode: 'load', stepI: 0, reached: 0, err: '', busy: false, result: null, cal: null, sent: false, blocked: null, pub: null, tz: myTz(), tzOpen: false,
-      d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, cDate: '', cTime: '', area: '', lcity: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', subjKey: 'p0', subject: '', phone: '', budget: '', attach: '', consent: false, deadline: '', hloc: '', remote: true } };
+    var S = {
+      api: null, cfg: null, hire: null, ph: null, mode: 'load', stepI: 0, reached: 0, err: '', busy: false, result: null, cal: null, sent: false, blocked: null, pub: null, tz: myTz(), tzOpen: false,
+      d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, cDate: '', cTime: '', area: '', lcity: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', subjKey: 'p0', subject: '', phone: '', budget: '', attach: '', consent: false, deadline: '', hloc: '', remote: true }
+    };
     var clockTimer = null, closed = false;
 
     function close() {

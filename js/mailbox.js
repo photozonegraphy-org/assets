@@ -12,14 +12,17 @@
   var C = window.MB, root = document.getElementById('mb');
   if (!C || !root) return;
 
-  var FOLD = [['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['sent', 'Sent', 'send'], ['meetings', 'Meetings', 'cal'], ['archive', 'Archive', 'archive'], ['spam', 'Spam', 'shield'], ['bin', 'Bin', 'trash']];
-  var NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', meetings: 'Meetings', archive: 'Archive', spam: 'Spam and suspicious', bin: 'Bin', analytics: 'Analytics', blocked: 'Blocked senders' };
+  var FOLD = [['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['sent', 'Sent', 'send'], ['meetings', 'Meetings', 'cal'], ['drafts', 'Drafts', 'edit'], ['archive', 'Archive', 'archive'], ['spam', 'Spam', 'shield'], ['bin', 'Bin', 'trash']];
+  var NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', meetings: 'Meetings', archive: 'Archive', drafts: 'Drafts', compose: 'Compose', settings: 'Settings', spam: 'Spam and suspicious', bin: 'Bin', analytics: 'Analytics', blocked: 'Blocked senders' };
   var KIND = { hire: 'Hiring request', meeting: 'Meeting request', message: 'Message' };
   var MT = { online: 'Online meeting', call: 'Phone call', offline: 'In person' };
   var STAGES = [['new', 'New'], ['replied', 'Replied'], ['booked', 'Booked'], ['done', 'Done'], ['passed', 'Passed']];
   var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   var S = { f: C.folder || 'inbox', page: 1, q: '', filter: '', past: 0, rows: [], total: 0, pages: 1, per: 50, sel: {}, open: C.open || 0, cur: null, counts: {}, loading: false, plan: 'free', eligible: !!C.eligible, pane: C.open ? 'view' : 'list', menu: false, drawer: false, limits: null };
-  var reqSeq = 0, t_search = null;
+  var reqSeq = 0, t_search = null, CACHE = {};
+  function cget(k) { var v = CACHE[k]; return v && Date.now() - v.t < 300000 ? v.d : null; }       // kept 5 minutes, dropped on every change
+  function cput(k, d) { CACHE[k] = { t: Date.now(), d: d }; }
+  function cclear() { CACHE = {}; }
 
   /* ---------------- helpers ---------------- */
   function $(s, el) { return (el || root).querySelector(s); }
@@ -46,6 +49,7 @@
     mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>', reply: '<path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
     more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>', undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
     brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>', clip: '<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>', menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', check: '<path d="M20 6 9 17l-5-5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
   };
@@ -78,8 +82,8 @@
     root.innerHTML =
       '<div class="mb-app" id="mbApp" data-pane="list" data-wide="0">' +
       '<aside class="mb-side" id="mbSide"><div class="mb-brand">' + LOGO + '<div><b>Clients</b><small>Requests and hiring</small></div></div>' +
-      '<a class="mb-cta" href="/photographers">' + ic('search') + 'Find photographers</a><nav id="mbNav" aria-label="Folders"></nav>' +
-      '<div id="mbLim"></div><div class="mb-sidefoot"><a href="' + esc(C.settingsUrl) + '">' + ic('gear') + 'Form and hiring settings</a><a href="/@' + encodeURIComponent(C.username) + '">' + ic('user') + 'My profile</a></div></aside>' +
+      '<a class="mb-cta" href="/clients/compose" data-go="compose">' + ic('edit') + 'Compose</a><nav id="mbNav" aria-label="Folders"></nav>' +
+      '<div id="mbLim"></div><div class="mb-sidefoot"><a href="/clients/settings" data-go="settings">' + ic('gear') + 'Mailbox settings</a><a href="/photographers">' + ic('search') + 'Find photographers</a><a href="' + esc(C.settingsUrl) + '">' + ic('gear') + 'Form and hiring settings</a><a href="/@' + encodeURIComponent(C.username) + '">' + ic('user') + 'My profile</a></div></aside>' +
       '<section class="mb-list" id="mbListPane"><header class="mb-lh"><button type="button" class="mb-ibtn mb-only-m" data-act="drawer" aria-label="Folders">' + ic('menu') + '</button><h1 id="mbTitle">Inbox</h1><span class="mb-sub" id="mbSub"></span></header>' +
       '<div class="mb-search">' + ic('search') + '<input id="mbQ" type="search" placeholder="Search name, email, subject, message or reference" autocomplete="off" aria-label="Search"><select id="mbFilter" aria-label="Filter"><option value="">All</option><option value="unread">Unread</option><option value="hire">Hiring requests</option><option value="meeting">With a meeting</option><option value="starred">Starred</option></select></div>' +
       '<div class="mb-tools" id="mbTools"></div><div class="mb-banner" id="mbBanner" hidden></div><div class="mb-rows" id="mbRows" role="list"></div><footer class="mb-pager" id="mbPager"></footer></section>' +
@@ -94,13 +98,13 @@
     if (S.f === 'spam') { b.hidden = false; b.innerHTML = '<b>These requests were rejected because they looked suspicious.</b> Further contact with these senders is outside PhotoZone Graphy\u2019s policies and is entirely up to you. You were not notified about them. They stay here until you delete them.'; }
     else b.hidden = true;
   }
-  function special() { return S.f === 'analytics' || S.f === 'blocked'; }
+  function special() { return ['analytics', 'blocked', 'compose', 'drafts', 'settings'].indexOf(S.f) > -1; }
   function setPane(p) { S.pane = p; var a = $('#mbApp'); a.dataset.pane = p; a.dataset.wide = special() ? '1' : '0'; a.classList.toggle('drawer', S.drawer); }
 
   function drawNav() {
     var c = S.counts, h = '';
     FOLD.forEach(function (f) {
-      var n = f[0] === 'inbox' ? c.unread : (f[0] === 'bin' || f[0] === 'archive' || f[0] === 'spam') ? c[f[0]] : 0;
+      var n = f[0] === 'inbox' ? c.unread : f[0] === 'drafts' ? c.drafts : (f[0] === 'bin' || f[0] === 'archive' || f[0] === 'spam') ? c[f[0]] : 0;
       h += '<a class="mb-nav ' + (S.f === f[0] ? 'on' : '') + '" href="/clients/' + f[0] + '" data-go="' + f[0] + '">' + ic(f[2]) + '<span>' + f[1] + '</span>' + (n ? '<em class="' + (f[0] === 'inbox' ? 'hot' : '') + '">' + n + '</em>' : '') + '</a>';
     });
     h += '<div class="mb-sep"></div>' +
@@ -121,6 +125,7 @@
     $('#mbQ').parentNode.style.display = special() ? 'none' : '';
     if (f === 'analytics') { setPane('view'); loadAnalytics(); return; }
     if (f === 'blocked') { setPane('view'); loadBlocked(); return; }
+    if (f === 'compose' || f === 'drafts' || f === 'settings') { setPane('view'); var tries = 0, go2 = function () { if (window.MBX) window.MBX.show(f, id); else if (++tries < 40) setTimeout(go2, 60); else $('#mbView').innerHTML = topbar(NAMES[f] || 'Clients') + '<div class="mb-empty"><h2>Not installed yet</h2><p>Upload mailbox-extra.js to the CDN to turn this on.</p></div>'; }; go2(); return; }
     if (!id) { $('#mbView').innerHTML = '<div class="mb-empty">' + ART + '<h2>Select a message</h2><p>Pick a message on the left to read it here.</p></div>'; }
     setPane(id ? 'view' : 'list');
     var changed = S.listFolder !== f;
@@ -150,6 +155,7 @@
   ['click', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach(function (ev) { window.addEventListener(ev, function () { Poll.last = Date.now(); }, { passive: true }); });
   function pollDelay() {          // 30 s while you are active, 60 s after 3 idle minutes, 2 min after 10, longer after errors. Hidden tabs do not ask at all.
     var idle = Date.now() - Poll.last, base = idle < 180000 ? 30000 : (idle < 600000 ? 60000 : 120000);
+    if (C.prefs && C.prefs.refresh_sec) base = C.prefs.refresh_sec * 1000;
     if (navigator.connection && navigator.connection.saveData) base *= 2;
     base *= 0.85 + Math.random() * 0.3;
     return Math.min(300000, base * Math.pow(2, Math.min(Poll.errs, 3)));
@@ -162,6 +168,7 @@
     var c = r.counts || {}; S.counts = c; if (r.limits) S.limits = r.limits; if (r.plan) S.plan = r.plan; S.eligible = !!r.eligible; if (r.csrf) C.csrf = r.csrf;
     drawNav(); drawLimits();
     if (live && Poll.rev !== null && c.rev !== Poll.rev) {
+      cclear();
       if ((c.unread || 0) > (Poll.unread || 0)) toast('New message');
       if (!special() && S.page === 1 && !S.q && !S.filter && !selIds().length) loadList(true);   // quietly, no flicker, scroll position kept
     }
@@ -169,7 +176,7 @@
   }
   function pollTick() {
     clearTimeout(Poll.t);
-    if (!document.hidden && leader()) {
+    if (!document.hidden && leader() && !(C.prefs && C.prefs.auto_refresh === false)) {
       api('counts').then(function (r) {
         if (!r.success) { Poll.errs++; return; }
         Poll.errs = 0; Poll.at = Date.now();
@@ -183,29 +190,31 @@
 
   /* ---------------- list ---------------- */
   function loadList(silent) {
-    var my = ++reqSeq, keep = $('#mbRows') ? $('#mbRows').scrollTop : 0;
-    if (!silent) { S.loading = true; drawRows(); }
+    var my = ++reqSeq, keep = $('#mbRows') ? $('#mbRows').scrollTop : 0, ck = 'L|' + S.f + '|' + S.page + '|' + S.q + '|' + S.filter + '|' + S.past, hit = silent ? null : cget(ck);
+    if (hit) { S.rows = hit.rows; S.total = hit.total; S.pages = hit.pages; S.page = hit.page; S.per = hit.per; S.loading = false; drawRows(); drawPager(); drawTools(); }
+    else if (!silent) { S.loading = true; drawRows(); }
     api('list', { folder: S.f, page: S.page, q: S.q, filter: S.filter, past: S.past }).then(function (r) {
       if (my !== reqSeq) return; S.loading = false;
-      if (!r.success) { $('#mbRows').innerHTML = '<div class="mb-none"><p>' + esc(r.error || 'Could not load.') + '</p></div>'; return; }
-      S.rows = r.rows; S.total = r.total; S.pages = r.pages; S.page = r.page; S.per = r.per; drawRows(); drawPager(); drawTools(); if (silent) $('#mbRows').scrollTop = keep;
-    }).catch(function () { S.loading = false; $('#mbRows').innerHTML = '<div class="mb-none"><p>Network error. <button class="mb-link" data-act="refresh">Try again</button></p></div>'; });
+      if (!r.success) { if (!hit) $('#mbRows').innerHTML = '<div class="mb-none"><p>' + esc(r.error || 'Could not load.') + '</p></div>'; return; }
+      cput(ck, r); S.rows = r.rows; S.total = r.total; S.pages = r.pages; S.page = r.page; S.per = r.per; drawRows(); drawPager(); drawTools(); if (silent || hit) $('#mbRows').scrollTop = keep;
+    }).catch(function () { S.loading = false; if (!hit) $('#mbRows').innerHTML = '<div class="mb-none"><p>Network error. <button class="mb-link" data-act="refresh">Try again</button></p></div>'; });
   }
   function rowHtml(r) {
-    var o = r.other || {}, out = r.side === 'out', t = S.f === 'meetings' && r.meeting_ts ? r.meeting_ts : (out ? r.created_ts : (r.sent_ts || r.created_ts));
+    var o = r.other || {}, out = r.side === 'out', t = S.f === 'meetings' && r.meeting_ts ? r.meeting_ts : (r.ts || r.created_ts);
     var chips = '';
     if (r.kind === 'hire') chips += '<span class="mb-chip mb-hire">' + ic('brief') + 'Hire</span>';
     if (r.meeting_type && r.meeting_type !== 'none') chips += '<span class="mb-chip mb-cal">' + ic('cal') + esc(S.f === 'meetings' && r.meeting_ts ? tlong(r.meeting_ts).replace(/, \d{4}/, '') : MT[r.meeting_type] || 'Meeting') + '</span>';
     if (r.has_attach) chips += '<span class="mb-chip">' + ic('clip') + 'Files</span>';
+    if (r.muted) chips += '<span class="mb-chip">Muted</span>';
     if (r.spam) chips += '<span class="mb-chip mb-st-bad">Suspicious</span>';
     if (out) chips += '<span class="mb-chip mb-st-' + esc(r.status_class) + '">' + esc(r.status_label) + '</span>';
     if (r.folder === 'archive' && S.f === 'starred') chips += '<span class="mb-chip">Archived</span>';
     return '<div class="mb-row' + (r.unread ? ' unread' : '') + (S.open === r.id ? ' on' : '') + (S.sel[r.id] ? ' sel' : '') + '" data-id="' + r.id + '" role="listitem" tabindex="0">' +
       '<label class="mb-ck"><input type="checkbox" data-ck="' + r.id + '"' + (S.sel[r.id] ? ' checked' : '') + ' aria-label="Select"></label>' +
       '<button type="button" class="mb-star' + (r.starred ? ' on' : '') + '" data-star="' + r.id + '" aria-label="' + (r.starred ? 'Unstar' : 'Star') + '">' + ic('star') + '</button>' + av(o) +
-      '<div class="mb-rb"><div class="mb-r1"><span class="mb-name">' + (out ? '<small>To</small> ' : '') + esc(o.name || 'Member') + '</span>' + (!out && o.email ? '<span class="mb-mail">' + esc(o.email) + '</span>' : (o.username ? '<span class="mb-mail">@' + esc(o.username) + '</span>' : '')) + tierChip(o.tier) + '<time>' + esc(tshort(t)) + '</time></div>' +
+      '<div class="mb-rb"><div class="mb-r1"><span class="mb-name">' + (out && !r.replies ? '<small>To</small> ' : '') + esc(o.name || 'Member') + (r.replies ? ' <span class="mb-ctag">' + (r.replies + 1) + '</span>' : '') + '</span>' + (!out && o.email ? '<span class="mb-mail">' + esc(o.email) + '</span>' : (o.username ? '<span class="mb-mail">@' + esc(o.username) + '</span>' : '')) + tierChip(o.tier) + '<time>' + esc(tshort(t)) + '</time></div>' +
       '<div class="mb-r2"><span class="mb-subj">' + esc(r.subject || r.topic) + '</span></div>' +
-      '<div class="mb-r3"><span class="mb-snip">' + esc(r.snippet || '') + '</span>' + (chips ? '<span class="mb-chips">' + chips + '</span>' : '') + '</div></div></div>';
+      '<div class="mb-r3"><span class="mb-snip">' + (r.last_mine ? '<span class="mb-you">You: </span>' : '') + esc(r.snippet || '') + '</span>' + (chips ? '<span class="mb-chips">' + chips + '</span>' : '') + '</div></div></div>';
   }
   function drawRows() {
     var el = $('#mbRows');
@@ -252,7 +261,7 @@
   }
 
   /* ---------------- actions ---------------- */
-  var WORD = { archive: 'Archived', unarchive: 'Moved back', delete: 'Moved to the bin (kept 30 days)', restore: 'Restored', purge: 'Deleted for good', star: 'Starred', unstar: 'Star removed', read: 'Marked as read', unread: 'Marked as unread', cancel: 'Request withdrawn', block: 'Sender blocked', unblock: 'Sender unblocked' };
+  var WORD = { archive: 'Archived', unarchive: 'Moved back', delete: 'Moved to the bin (kept 30 days)', restore: 'Restored', purge: 'Deleted for good', star: 'Starred', unstar: 'Star removed', mute: 'Conversation muted', unmute: 'Conversation unmuted', read: 'Marked as read', unread: 'Marked as unread', cancel: 'Request withdrawn', block: 'Sender blocked', unblock: 'Sender unblocked' };
   var UNDO = { archive: 'unarchive', delete: 'restore', star: 'unstar', unstar: 'star', read: 'unread', unread: 'read' };
   function act(op, ids, quiet) {
     if (!ids.length) return Promise.resolve();
@@ -264,21 +273,28 @@
       refreshAll();
     });
   }
-  function refreshAll() { loadCounts(); if (!special()) loadList(); }
+  function refreshAll() { cclear(); loadCounts(); if (!special()) loadList(); }
 
   /* ---------------- message view ---------------- */
+  function paintMsg(r) {
+    S.cur = r; $('#mbView').innerHTML = r.side === 'in' ? viewIn(r) : viewOut(r);
+    var st = $('#mbStage'); if (st) st.value = r.lead.stage;
+    if (window.MBX && window.MBX.afterOpen) window.MBX.afterOpen(r);
+  }
   function openMsg(id) {
     S.open = id; setPane('view');
     Array.prototype.forEach.call(root.querySelectorAll('.mb-row.on'), function (e) { e.classList.remove('on'); });
     var row = root.querySelector('.mb-row[data-id="' + id + '"]'); if (row) { row.classList.add('on'); row.classList.remove('unread'); }
-    $('#mbView').innerHTML = '<div class="mb-vload"><div class="sk-l w40"></div><div class="sk-l w70"></div><div class="sk-l w55"></div></div>';
+    var hit = cget('M|' + id);
+    if (hit) { paintMsg(hit); } else $('#mbView').innerHTML = '<div class="mb-vload"><div class="sk-l w40"></div><div class="sk-l w70"></div><div class="sk-l w55"></div></div>';
     api('message', { id: id }).then(function (r) {
       if (S.open !== id) return;
       if (!r.success) { $('#mbView').innerHTML = '<div class="mb-empty">' + ART + '<h2>Not available</h2><p>' + esc(r.error || 'This message could not be opened.') + '</p><button class="mb-btn" data-act="back">Back to the list</button></div>'; return; }
-      S.cur = r; $('#mbView').innerHTML = r.side === 'in' ? viewIn(r) : viewOut(r); $('#mbView').scrollTop = 0;
+      cput('M|' + id, r);
+      var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mb-composer');
+      if (!hit || !typing) { var y = $('#mbView').scrollTop; paintMsg(r); $('#mbView').scrollTop = hit ? y : 0; }
       if (r.side === 'in' && !r.mb.read_ts) loadCounts();
-      var st = $('#mbStage'); if (st) st.value = r.lead.stage;
-    }).catch(function () { $('#mbView').innerHTML = '<div class="mb-empty"><h2>Network error</h2><button class="mb-btn" data-act="reopen">Try again</button></div>'; });
+    }).catch(function () { if (!hit) $('#mbView').innerHTML = '<div class="mb-empty"><h2>Network error</h2><button class="mb-btn" data-act="reopen">Try again</button></div>'; });
   }
   function bar(r, extra) {
     var mbx = r.mb, bin = mbx.folder === 'bin', arc = mbx.folder === 'archive', id = r.req.id;
@@ -376,8 +392,10 @@
     h += '<div class="mb-foot"><button class="mb-link" data-act="report">Contact the team about this message</button></div></div>';
     return h;
   }
-  var RSN = { 'in': [['spam', 'Spam or unwanted promotion'], ['scam', 'Scam or phishing'], ['adult', 'Adult or inappropriate content'], ['harassment', 'Harassment or threats'], ['impersonation', 'Pretending to be someone else'], ['other', 'Something else']],
-              out: [['delivery', 'My message was not delivered'], ['edit', 'I disagree with an edit by the team'], ['question', 'I have a question about this message'], ['other', 'Something else']] };
+  var RSN = {
+    'in': [['spam', 'Spam or unwanted promotion'], ['scam', 'Scam or phishing'], ['adult', 'Adult or inappropriate content'], ['harassment', 'Harassment or threats'], ['impersonation', 'Pretending to be someone else'], ['other', 'Something else']],
+    out: [['delivery', 'My message was not delivered'], ['edit', 'I disagree with an edit by the team'], ['question', 'I have a question about this message'], ['other', 'Something else']]
+  };
   function reportModal() {
     var d = S.cur; if (!d) return; var side = d.side === 'in' ? 'in' : 'out', el = document.createElement('div'); el.className = 'mb-modal';
     el.innerHTML = '<div class="mb-mcard" role="dialog" aria-modal="true" aria-labelledby="mbRt"><h3 id="mbRt">' + (side === 'in' ? 'Report this sender' : 'Contact the team about this message') + '</h3><p class="mb-hint">Your report goes straight to our team. We never open your mailbox or your email.</p><div class="mb-radios">' +
@@ -473,6 +491,7 @@
     if (k === 'j' || k === 'k') { var n = S.rows[i + (k === 'j' ? 1 : -1)] || (i < 0 ? S.rows[0] : null); if (n) { go(S.f, n.id); var el = root.querySelector('.mb-row[data-id="' + n.id + '"]'); if (el) el.scrollIntoView({ block: 'nearest' }); } }
     else if (k === 'Enter' && document.activeElement && document.activeElement.classList.contains('mb-row')) go(S.f, +document.activeElement.getAttribute('data-id'));
     else if (k === 'Escape') { if (S.open) go(S.f, 0); }
+    else if (k === 'c') { go('compose'); }
     else if (k === '/') { e.preventDefault(); var q = $('#mbQ'); if (q) q.focus(); }
     else if (S.cur && !special()) {
       var id = S.cur.req.id;
@@ -484,6 +503,7 @@
   Poll.t = setTimeout(pollTick, pollDelay());
 
   /* ---------------- start ---------------- */
+  window.MBH = { S: S, C: C, api: api, esc: esc, ic: ic, toast: toast, go: go, loadCounts: loadCounts, drawNav: drawNav, topbar: topbar, av: av, tshort: tshort, tlong: tlong, cclear: cclear, refreshAll: refreshAll, openMsg: openMsg, setPane: setPane, ART: ART, act: act, drawLimits: drawLimits };
   shell();
   loadCounts().then(function () { go(S.f, S.open, false); try { history.replaceState({ f: S.f, m: S.open }, '', location.pathname + location.search); } catch (e) { /* ignore */ } });
 })();
