@@ -13,7 +13,14 @@
     var fd = new FormData();
     fd.append('action', action); fd.append('src', src); fd.append('id', id); fd.append('csrf_token', csrf);
     Object.keys(extra || {}).forEach(function (k) { fd.append(k, extra[k]); });
-    return fetch('admin_visuals_site', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+    return fetch('admin_visuals_site', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) {
+      return r.text().then(function (t) {
+        try { return JSON.parse(t); } catch (e) {
+          var said = t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+          return { ok: 0, error: 'Server error ' + r.status + (said ? ': ' + said : '. Look at the PHP error log.') };
+        }
+      });
+    });
   }
   function busy(on) { ['vsGenerate', 'vsSave', 'vsSkip'].forEach(function (b) { $(b).disabled = on; }); }
   $('vsGenerate').addEventListener('click', function () {
@@ -27,7 +34,7 @@
       .then(function () { busy(false); $('vsGenLabel').textContent = 'Generate with GenSoki Expendro'; });
   });
   function done(d, msg) {
-    if (!d.ok) { toast(d.error || 'Could not save.', 'error'); busy(false); return; }
+    if (!d.ok) { toast(d.error || 'Could not save.', 'error'); status(d.error || 'Could not save.', 'error'); busy(false); return; }
     toast(d.warn || msg, d.warn ? 'info' : 'success');
     setTimeout(function () { location.href = 'admin_visuals_site?src=' + encodeURIComponent(src); }, d.warn ? 2500 : 600);
   }
