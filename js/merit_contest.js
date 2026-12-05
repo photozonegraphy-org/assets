@@ -162,6 +162,10 @@
     if (!photo) return;
     refineWatermark(data.wm);
     photo.alt = data.alt_text;
+    /* image analytics: img_track.js counts the open and the viewing time, and ends it when the stage is cleared */
+    photo.setAttribute('data-imgt-ent', data.type === 'honor' ? 'honor' : 'merit');
+    photo.setAttribute('data-imgt-surface', 'merit_modal');
+    photo.setAttribute('data-imgt-view', data.id);
     photo.setAttribute('data-fullview', data.image_url); photo.setAttribute('data-alt', data.alt_text);
     bExp.setAttribute('data-fullview', data.image_url); bExp.setAttribute('data-alt', data.alt_text);
     if (!photo.getAttribute('src')) photo.src = data.image_url_preview || data.image_url;

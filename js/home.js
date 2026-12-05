@@ -136,7 +136,7 @@
                 '<span class="feed-card-time" data-ts="' + img.created_timestamp + '"></span>' +
                 '</div></div></div>' +
                 '<div class="feed-card-img-wrap" data-action="open-lightbox" role="button" tabindex="0" aria-label="View full size">' +
-                '<img class="feed-card-img" src="' + eh(img.image_url) + '" alt="' + eh(img.alt_text || img.title || ('Photo by ' + img.full_name)) + '" loading="lazy" decoding="async">' +
+                '<img class="feed-card-img" src="' + eh(img.thumb_url || img.image_url) + '" data-full="' + eh(img.image_url) + '" alt="' + eh(img.alt_text || img.title || ('Photo by ' + img.full_name)) + '" loading="lazy" decoding="async">' +
                 '</div>' +
                 '<div class="feed-card-actions">' +
                 '<button class="feed-action-btn feed-like-btn' + (img.user_liked ? ' liked' : '') + '" data-action="like" data-img="' + img.id + '">' +
@@ -161,7 +161,7 @@
                 el.dataset.bound = '1';
                 const open = function () {
                     const img = el.querySelector('img');
-                    if (img) openLightbox(img.src, img.alt);
+                    if (img) openLightbox(img.getAttribute('data-full') || img.src, img.alt);
                 };
                 el.addEventListener('click', open);
                 el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });

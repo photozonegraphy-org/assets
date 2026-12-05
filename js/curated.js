@@ -307,7 +307,7 @@ function placeItem(img, idx) {
   const item = document.createElement('div');
   item.className = 'gal-item';
   item.dataset.id = img.id;
-  item.dataset.imgtId = img.id; item.dataset.imgtVariant = 'main'; item.dataset.imgtSurface = 'curated'; item.dataset.imgtSrc = feedMode; item.dataset.imgtPos = idx;
+  item.dataset.imgtId = img.id; item.dataset.imgtVariant = img.thumb_url ? 'thumb' : 'main'; item.dataset.imgtSurface = 'curated'; item.dataset.imgtSrc = feedMode; item.dataset.imgtPos = idx;
   item.style.aspectRatio = ratio;
 
   const likeBtnHtml = isOwner ? '' :
@@ -316,7 +316,7 @@ function placeItem(img, idx) {
 
   item.innerHTML =
     '<div class="gal-img-w" style="aspect-ratio:' + ratio + '">' +
-    '<img class="gal-img" data-src="' + eh(img.image_url) + '" alt="' + eh(img.alt_text || img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
+    '<img class="gal-img" data-src="' + eh(img.thumb_url || img.image_url) + '" alt="' + eh(img.alt_text || img.title || 'Photo by ' + img.full_name) + '" loading="lazy" decoding="async"/></div>' +
     (cats[0] ? '<div class="gh-cat">' + eh(cats[0]) + '</div>' : '') +
     '<div class="gh-actions">' + likeBtnHtml +
     '<button class="gh-btn" title="Copy link" aria-label="Copy link" data-action="copy"><i class="fas fa-link"></i></button>' +

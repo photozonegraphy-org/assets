@@ -117,11 +117,15 @@
     var jvImg = $('#jvImg'), jvInfo = $('#jvInfo'), jvPrev = $('#jvPrev'), jvNext = $('#jvNext');
     var V = { list: [], i: 0, tok: 0, last: null };
 
+    function photoLink(it) { return location.origin + location.pathname + '?photo=' + encodeURIComponent(it.k); }
     function row(dl, k, v) { if (!v) return; var d = el('div'); d.appendChild(el('dt', '', k)); d.appendChild(el('dd', '', v)); dl.appendChild(d); }
     function renderInfo(it) {
       jvInfo.textContent = '';
       jvInfo.appendChild(el('h2', '', it.ti || 'Photograph'));
-      jvInfo.appendChild(el('p', 'jv-by', 'by ' + (P.name || '')));
+      var person = el('div', 'jv-person'), who = el('div');
+      if (P.avatar) { var av = el('img'); av.src = P.avatar; av.alt = ''; person.appendChild(av); }
+      who.appendChild(el('b', '', P.name || '')); who.appendChild(el('small', '', P.role || '')); person.appendChild(who);
+      jvInfo.appendChild(person);
       if (it.su) jvInfo.appendChild(el('p', 'jv-sum', it.su));
       if (it.vi) jvInfo.appendChild(el('p', 'jv-desc', it.vi));
       if (it.sj) {
@@ -149,10 +153,15 @@
       if (it.k) {
         var cp = el('button', 'btn ghost sm', 'Copy link'); cp.type = 'button';
         cp.addEventListener('click', function () {
-          var url = location.href.split('#')[0] + '#photo-' + it.k;
+          var url = photoLink(it);
           if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { cp.textContent = 'Link copied'; }, function () { });
         });
         acts.appendChild(cp);
+        if (navigator.share) {
+          var sh = el('button', 'btn ghost sm', 'Share'); sh.type = 'button';
+          sh.addEventListener('click', function () { navigator.share({ title: (it.ti || 'Photograph') + ' | ' + (P.name || ''), url: photoLink(it) }).then(function () { }, function () { }); });
+          acts.appendChild(sh);
+        }
       }
       jvInfo.appendChild(acts);
     }
@@ -162,8 +171,10 @@
     var warm = {};
     function preload(u) { if (!u || warm[u]) return warm[u]; var im = new Image(); im.decoding = 'async'; warm[u] = new Promise(function (res) { im.onload = function () { res(true); }; im.onerror = function () { res(false); }; }); im.src = u; return warm[u]; }
     var stage = $('.jv-stage');
-    function show() {
+    var jvCount = el('span', 'jv-count'); stage.appendChild(jvCount);
+    function show(how) {
       var it = V.list[V.i], tok = ++V.tok;
+      jvCount.textContent = V.list.length > 1 ? (V.i + 1) + ' of ' + V.list.length : '';
       jvImg.classList.remove('rdy');
       jvImg.removeAttribute('src');
       jvImg.alt = it.a || '';
@@ -180,29 +191,31 @@
       jvPrev.hidden = jvNext.hidden = !multi;
       jv.classList.toggle('single', !!it.single);
       if (!it.single) renderInfo(it);
-      if (it.k) { try { history.replaceState(null, '', '#photo-' + it.k); } catch (e) { } }
+      if (it.k) { try { history.replaceState(null, '', photoLink(it)); } catch (e) { } }
       if (it.t && it.i) track(it.t, it.i, 'click');
       if (V.seen) { V.seen.end(); V.seen = null; }
-      if (P.track && window.ImgTrack && imgEnt(it.t) && it.i) V.seen = window.ImgTrack.view({ id: it.i, ent: imgEnt(it.t), el: jvImg, surface: 'juror', src: 'viewer' });
+      if (P.track && window.ImgTrack && imgEnt(it.t) && it.i) V.seen = window.ImgTrack.view({ id: it.i, ent: imgEnt(it.t), el: jvImg, surface: 'juror', src: 'viewer', nav: how || 'open' });
     }
-    function openV(list, i, trigger) {
+    function openV(list, i, trigger, how) {
       V.list = list; V.i = i; V.last = trigger || document.activeElement;
       jv.hidden = false; document.documentElement.classList.add('jv-open');
       requestAnimationFrame(function () { jv.classList.add('op'); });
-      show(); $('#jvClose').focus();
+      show(how); $('#jvClose').focus();
     }
     function closeV() {
       if (V.seen) { V.seen.end(); V.seen = null; }
       jv.classList.remove('op'); jv.hidden = true; document.documentElement.classList.remove('jv-open'); jvImg.removeAttribute('src');
+      var here = new URL(location.href);
+      if (here.searchParams.has('photo')) { here.searchParams.delete('photo'); here.hash = ''; try { history.replaceState(null, '', here.toString()); } catch (e) { } }
       if (location.hash.indexOf('#photo-') === 0) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
       if (V.last && V.last.focus) V.last.focus();
     }
-    function nav(d) { V.i = (V.i + d + V.list.length) % V.list.length; show(); }
+    function nav(d) { V.i = (V.i + d + V.list.length) % V.list.length; show(d > 0 ? 'next' : 'prev'); }
 
     $('#jvClose').addEventListener('click', closeV);
     jvPrev.addEventListener('click', function () { nav(-1); });
     jvNext.addEventListener('click', function () { nav(1); });
-    jv.addEventListener('click', function (e) { if (e.target === jv || e.target.className === 'jv-stage') closeV(); });
+    jv.addEventListener('click', function (e) { if (e.target === jv) closeV(); });
     jvImg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     var sx = null;
     jv.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
@@ -221,17 +234,16 @@
 
     $$('.gal-item').forEach(function (n) {
       function go() { openV(G, +n.getAttribute('data-idx'), n); }
-      function warmUp() { var it = G[+n.getAttribute('data-idx')]; if (it) preload(it.u); }
-      n.addEventListener('pointerenter', warmUp); n.addEventListener('touchstart', warmUp, { passive: true }); n.addEventListener('focus', warmUp);
       n.addEventListener('click', go);
       n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     });
     $$('.jaward-cert').forEach(function (b) {
       b.addEventListener('click', function () { openV([{ u: b.getAttribute('data-cert'), a: b.getAttribute('data-alt'), single: true }], 0, b); });
     });
-    if (location.hash.indexOf('#photo-') === 0) {
-      var key = location.hash.slice(7);
-      for (var gi = 0; gi < G.length; gi++) if (G[gi].k === key) { openV(G, gi, null); break; }
+    /* a shared link or a search result: ?photo=jg12 (older links use #photo-jg12) */
+    var key = new URL(location.href).searchParams.get('photo') || (location.hash.indexOf('#photo-') === 0 ? location.hash.slice(7) : '');
+    if (key) {
+      for (var gi = 0; gi < G.length; gi++) if (G[gi].k === key) { openV(G, gi, null, 'deeplink'); break; }
     }
   }
 

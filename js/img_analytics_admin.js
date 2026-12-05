@@ -55,7 +55,7 @@
     if (['1', '7', '14', '30', '90', '180', '365', 'custom'].includes(sv.days)) S.days = sv.days;
     if (/^\d{4}-\d{2}-\d{2}$/.test(sv.from || '')) S.from = sv.from;
     if (/^\d{4}-\d{2}-\d{2}$/.test(sv.to || '')) S.to = sv.to;
-    if (/^\d$/.test(sv.ent || '')) S.ent = sv.ent;
+    if (/^\d{1,2}$/.test(sv.ent || '')) S.ent = sv.ent;
   } catch (e) { /* ignore */ }
   const saveS = () => { try { localStorage.setItem('pzg_ia_f', JSON.stringify(S)); } catch (e) { /* ignore */ } };
   const IF = { q: '', owner: 0, ownerName: '', cat: '', sort: 'views' };       // Images-tab filters

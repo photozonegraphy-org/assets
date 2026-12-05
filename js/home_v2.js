@@ -123,6 +123,14 @@
             img.src = img.getAttribute('data-src'); img.removeAttribute('data-src');
           }
         }
+        /* the certificate in the middle is the one being looked at: it gets the full picture */
+        if (d === 0) {
+          var big = c.querySelector('img[data-full]');
+          if (big && !big.getAttribute('data-src')) {
+            var full = big.getAttribute('data-full'); big.removeAttribute('data-full');
+            if (full && big.getAttribute('src') !== full) { var pre = new Image(); pre.onload = function () { big.src = full; }; pre.src = full; }
+          }
+        }
       });
       place();
       var d = cards[cur].dataset;
