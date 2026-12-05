@@ -145,11 +145,8 @@ function open(done) {
       while (mine.some((i) => !['done', 'error', 'canceled'].includes(i.status))) { say('Uploading ' + mine.filter((i) => i.status === 'done').length + ' of ' + mine.length + '…'); await new Promise((r) => setTimeout(r, 600)); }
       const failed = mine.filter((i) => i.status !== 'done');
       if (failed.length) throw new Error(failed.length + ' file(s) did not upload (' + failed[0].name + ': ' + (failed[0].error || 'stopped') + '). Press Publish to try again.');
-      say('Publishing…');
-      const x = await PZC.api('hosting.php', { body: { action: 'create_site', folder_id: map[base] } });
       modal.close(true);
-      published(x.url, site);
-      if (done) done();
+      await window.PZCSites.publish(map[base], site, done);                       // address name, questions the first time, result
       return false;
     } catch (e) { paint(); throw e; } finally { busy = false; }
   }
@@ -162,14 +159,6 @@ function open(done) {
   });
 }
 
-function published(url, site) {
-  PZC.modal({
-    title: 'Your website is live',
-    body: h('div', null, h('p', { class: 'pzc-hint', text: site }), h('div', { class: 'pzc-dns-row' }, h('code', { text: url }), copyButton(url)),
-      h('p', { class: 'pzc-hint', text: 'To use your own address, open the Domains tab and connect it to this website.' })),
-    actions: [{ label: 'Close' }, { label: 'Open website', primary: true, onClick: () => { window.open(url, '_blank', 'noopener'); } }],
-  });
-}
 function copyButton(text) { return h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Copy', onclick: async () => { await PZC.copyText(text); PZC.toast('Copied', 'ok'); } }); }
 
 window.PZCPublish = { open, copyButton, cleanPath, readZip, unwrap };

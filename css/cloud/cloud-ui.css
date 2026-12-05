@@ -1835,3 +1835,6 @@ html body .pzc-gcover .pzc-badge {
 :root {
   --bg-solid: var(--bg);
 }
+
+/* hosting: websites tab */
+.pzc-site-row { border-bottom: 1px solid var(--line, rgba(128,128,128,.25)); padding: 14px 0; display: grid; gap: 8px; }

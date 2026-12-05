@@ -1562,7 +1562,7 @@ async function hostSelected(ids, hostFolder) {
   const r = await PZC.api('hosting.php', { body: { action: 'create', file_ids: ids, host_folder: hostFolder || 0 } });
   if (r.limit_reached) PZC.toast('Hosting limit reached (' + abbr(r.limit) + ' files). Remove some or add storage.', 'err');
   else if (!r.created) PZC.toast(r.refused.length ? 'Only photos, videos, audio and PDFs within your size limit can be hosted.' : 'Already hosted.', r.refused.length ? 'err' : '');
-  else { PZC.toast(plural(r.created, 'file') + ' hosted. Optimizing…', 'ok'); S.hostOv = null; location.hash = '#/hosting'; logActivity('hosting', plural(r.created, 'file') + ' hosted'); optimizeForHosting(r.file_ids).then((n) => { if (S.view === 'hosting') renderHosting(); }); }
+  else { PZC.toast(plural(r.created, 'file') + ' hosted. Optimizing…', 'ok'); S.hostOv = null; location.hash = '#/hosting/files'; logActivity('hosting', plural(r.created, 'file') + ' hosted'); optimizeForHosting(r.file_ids).then((n) => { if (S.view === 'hosting') renderHosting(); }); }
 }
 async function uploadAndHost() {                                            // one button: upload to Cloud and prepare for hosting
   if (!(await hostEnsure())) return;
@@ -1572,12 +1572,14 @@ async function uploadAndHost() {                                            // o
     while (mine.some((i) => !['done', 'error', 'canceled'].includes(i.status))) await new Promise((r) => setTimeout(r, 700));
     const ids = mine.filter((i) => i.status === 'done').map((i) => i.fileId); if (ids.length) hostSelected(ids, (S.hf || {}).folder || 0); }); inp.click();
 }
+function goHostTab(k) { const to = k === 'overview' ? '#/hosting' : '#/hosting/' + k; if (location.hash === to) renderHosting(); else location.hash = to; }
 async function hostSite() {                                                // host a website from Codespace: the person picks which folder
   if (!(await hostEnsure())) return;
+  if (!(await window.PZCSites.guard())) return;
   try { const root = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'list', path: '' } }); if (!root.exists) return PZC.toast('Open Codespace and create your workspace first.');
     const opts = [h('option', { value: root.folder_id, text: 'htdocs (the whole workspace)' }), ...root.folders.map((f) => h('option', { value: f.id, text: 'htdocs/' + f.name }))], sel = h('select', { class: 'pzc-select', style: 'width:100%' }, ...opts);
     PZC.modal({ title: 'Publish from Codespace', body: h('div', null, h('p', { class: 'pzc-hint', text: 'Choose the folder that holds your index.html. HTML, CSS, JavaScript, images and fonts inside it are served together, so your links between files keep working. PHP and server code are not run.' }), sel),
-      actions: [{ label: 'Cancel' }, { label: 'Publish', primary: true, onClick: async () => { const x = await PZC.api('hosting.php', { body: { action: 'create_site', folder_id: +sel.value } }); PZC.toast(x.index === false ? 'Published, but there is no index.html in that folder.' : x.created ? 'Website published' : 'This website is already published', 'ok'); S.hostTab = 'files'; renderHosting(); } }] });
+      actions: [{ label: 'Cancel' }, { label: 'Continue', primary: true, onClick: () => { const o = sel.options[sel.selectedIndex].text.replace(/^htdocs\/?| \(.*\)$/g, ''); setTimeout(() => window.PZCSites.publish(+sel.value, o, () => goHostTab('websites')).catch((e) => PZC.toast(e.message, 'err')), 0); } }] });
   } catch (e) { PZC.toast(e.message, 'err'); }
 }
 const itemSettings = (it) => { const exp = h('input', { class: 'pzc-input', type: 'datetime-local', value: it.exp_ts ? new Date(it.exp_ts * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '' }), doms = h('input', { class: 'pzc-input', placeholder: 'example.com, mysite.org (leave empty for any website)', value: it.domains || '' });
@@ -1715,12 +1717,13 @@ const renderActivity = act(async () => {
 });
 const renderHosting = act(async () => {
   const mFile = location.hash.match(/^#\/hosting\/(\d+)/); if (mFile) return renderHostFile(+mFile[1]);
-  const tab = S.hostTab || 'overview', days = S.hostDays || 30;
-  const tabs = h('div', { class: 'pzn-tabs pzc-htabs' }, [['overview', 'Overview'], ['files', 'Files'], ['domains', 'Domains']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', text: l, onclick: () => { S.hostTab = k; renderHosting(); } })));
-  const actions = h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Upload and host', onclick: act(uploadAndHost) }), h('button', { class: 'pzc-btn', text: 'Publish a website', onclick: act(async () => { if (!(await hostEnsure())) return; window.PZCPublish.open(() => { S.hostTab = 'files'; S.hostOv = null; renderHosting(); }); }) }), h('button', { class: 'pzc-btn', text: 'From Codespace', onclick: act(hostSite) }));
+  const mTab = location.hash.match(/^#\/hosting\/(files|websites|domains)/), tab = mTab ? mTab[1] : 'overview', days = S.hostDays || 30;   // each section has its own address, so a reload stays there
+  const tabs = h('div', { class: 'pzn-tabs pzc-htabs' }, [['overview', 'Overview'], ['files', 'Files'], ['websites', 'Websites'], ['domains', 'Domains']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', text: l, onclick: () => goHostTab(k) })));
+  const actions = h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Upload and host', onclick: act(uploadAndHost) }), h('button', { class: 'pzc-btn', text: 'Publish a website', onclick: act(async () => { if (!(await hostEnsure())) return; if (!(await window.PZCSites.guard())) return; window.PZCPublish.open(() => { S.hostOv = null; goHostTab('websites'); }); }) }), h('button', { class: 'pzc-btn', text: 'From Codespace', onclick: act(hostSite) }));
   const head = h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: 'Hosting' }), tabs), actions);
   if (tab === 'files') return renderHostFiles(head);
   if (tab === 'domains') return renderHostDomains(head);
+  if (tab === 'websites') return window.PZCSites.render(el.content, head, () => renderHosting(), hostSite);
   const o = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'overview', days } }); S.hostOv = o; const L = o.limits, N = o.now, B = o.before;
   const per = h('select', { class: 'pzc-select', onchange: (e) => { S.hostDays = +e.target.value; renderHosting(); } }, [7, 30, 90].map((d) => h('option', { value: d, text: 'Last ' + d + ' days', selected: d === days })));
   const warn = !o.consent ? h('div', { class: 'pzc-hnote' }, h('span', { text: 'Hosting is off until you accept the agreement.' }), h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Review and turn on', onclick: act(async () => { if (await hostConsent()) renderHosting(); }) })) : null;
