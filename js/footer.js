@@ -325,8 +325,7 @@
       '<div class="ft-brand">' +
       '<div class="ft-brand-top"><a href="/" aria-label="PhotoZone Graphy home">' +
       '<img class="ft-logo" src="' + IMG + '/assets/photozonegraphy-logo.svg" alt="PhotoZone Graphy" decoding="async"></a></div>' +
-      '<p class="ft-desc">Bangladesh\'s first youth-led international photography platform.' +
-      '<span> Connecting photographers across 16+ countries through contests, multinational juries, creative tools and digital services.</span></p>' +
+      '<p class="ft-desc">International Photography Platform For Portfolios, Contests, Private Client Galleries, Cloud Storage, Web And Image Hosting, Large-File Transfer, AI Tools And Open-Source Creative Software.' +
       '<div class="ft-auth" hidden>' +
       link('Sign up', AUTH.signup, ' class="ft-btn ft-fill"') +
       link('Log in', AUTH.login, ' class="ft-btn"') +
