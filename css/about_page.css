@@ -166,3 +166,6 @@
   html.js [data-r]:nth-child(3){transition-delay:.16s}
   html.js [data-r]:nth-child(4){transition-delay:.24s}
 }
+
+/* People set like a contact sheet: square pictures, thin rules, no cards. */
+.juror-photo,.juror-photo img{border-radius:0!important;box-shadow:none!important}
