@@ -99,10 +99,12 @@ function loadVideoFrame(file) {
   return new Promise((resolve) => {
     const video = document.createElement('video');
     video.preload = 'metadata'; video.muted = true; video.playsInline = true;
-    const url = URL.createObjectURL(file);
+    // Many .mov files play when the browser is told they are MP4. A server file arrives as {url} instead of a File.
+    const url = file.url || URL.createObjectURL(/\.(mov|m4v|qt)$/i.test(file.name) ? file.slice(0, file.size, 'video/mp4') : file);
+    if (file.url) video.crossOrigin = 'anonymous';
     let settled = false;
-    const finish = (v) => { if (settled) return; settled = true; clearTimeout(timer); URL.revokeObjectURL(url); video.removeAttribute('src'); video.load(); resolve(v); };
-    const timer = setTimeout(() => finish(null), 12000);
+    const finish = (v) => { if (settled) return; settled = true; clearTimeout(timer); if (!file.url) URL.revokeObjectURL(url); video.removeAttribute('src'); video.load(); resolve(v); };
+    const timer = setTimeout(() => finish(null), 20000);
     video.addEventListener('loadedmetadata', () => { video.currentTime = isFinite(video.duration) ? Math.min(1, video.duration / 2) : 0.1; });
     video.addEventListener('seeked', () => {
       try {
@@ -209,9 +211,43 @@ async function textInfo(file) {
   return { src: c, w: W, h: H, o: 1, exif: null, close() {} };
 }
 
+/** PDF: the first page. The reader is loaded only when a PDF actually needs a thumbnail. */
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfReady = null;
+function pdfReader() {
+  return pdfReady || (pdfReady = (async () => {
+    if (!root.pdfjsLib) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PDFJS + 'pdf.min.js'; s.onload = res; s.onerror = () => rej(new Error('PDF reader blocked')); document.head.append(s); });
+    if (!root.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      const code = await (await fetch(PDFJS + 'pdf.worker.min.js')).text();
+      root.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    }
+    return root.pdfjsLib;
+  })().catch((e) => { pdfReady = null; throw e; }));
+}
+async function pdfInfo(file) {
+  if (file.size > 60 * 1048576) return null;
+  const lib = await pdfReader();
+  const task = lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false });
+  try {
+    const page = await (await task.promise).getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const view = page.getViewport({ scale: Math.min(3, 960 / Math.max(base.width, base.height)) });
+    const c = document.createElement('canvas'); c.width = Math.round(view.width); c.height = Math.round(view.height);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: view }).promise;
+    return { src: c, w: c.width, h: c.height, o: 1, exif: null, close() {} };
+  } finally { task.destroy(); }
+}
+
 async function generate(file, category, rawOrientation) {
   let info = null;
   try {
+    if (category === 'document' && /\.pdf$/i.test(file.name)) {
+      info = await pdfInfo(file);
+      const enc = info && await encodeSmart(info);
+      return enc ? { blob: enc.blob, mime: enc.mime, width: enc.width, height: enc.height, srcWidth: null, srcHeight: null, embeddedExif: null } : null;
+    }
+    if (category === 'document' && !/\.(txt|md|csv|tsv|log|rtf|tex|srt|vtt)$/i.test(file.name)) return null;      // office files are not text
     if (category === 'code' || category === 'document') {
       info = await textInfo(file);
       if (!info) return null;

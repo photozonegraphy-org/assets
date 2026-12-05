@@ -27,6 +27,7 @@ const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : 
 const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (e && /Cloud is locked/.test(e.message || '')) return location.reload(); if (!(e && e.aborted)) PZC.toast(e.message || 'Something went wrong.', 'err'); } };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const uploadFolder = () => (S.view === 'folders' ? S.folderId : null);
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
 /* =========================================================== routing */
 function parseHash() {
@@ -51,7 +52,7 @@ function browseQuery() {
 
 function reload() {
   hideNewChip();
-  S.token++; S.loading = false; S.files = []; S.byId = new Map(); S.folders = []; S.crumbs = []; S.cursor = null; S.hasMore = false;
+  S.token++; S.loading = false; S.fails = 0; clearTimeout(S.retry); S.files = []; S.byId = new Map(); S.folders = []; S.crumbs = []; S.cursor = null; S.hasMore = false;
   S.groups = new Map(); S.tiles = new Map(); S.pos = new Map(); S.dayCounts = {}; S.dayIds = {}; S.total = null; S.sel.clear(); S.anchor = -1; S.dirty = false;
   el.content.replaceChildren(); el.mem.replaceChildren(); updateSelUI();
   el.content.className = 'd-' + prefs.density + (settings().showNames ? ' names-on' : '');
@@ -67,10 +68,13 @@ const skeleton = () => h('div', { class: 'pzc-skel', id: 'pzcSkel' }, Array.from
 async function loadMore(first) {
   if (S.loading || (!first && !S.hasMore)) return;
   S.loading = true;
-  const tok = S.token;
+  clearTimeout(S.retry);
+  const tok = S.token, stop = new AbortController(), limit = setTimeout(() => stop.abort(), 30000);      // a request that never answers must not block the next ones
+  let failed = false;
   try {
-    const r = await PZC.api('browse.php', { method: 'GET', query: browseQuery() });
+    const r = await PZC.api('browse.php', { method: 'GET', query: browseQuery(), signal: stop.signal });
     if (tok !== S.token) return;
+    S.fails = 0; const again = $('pzcMoreFail'); if (again) again.remove();
     if (first) { const sk = $('pzcSkel'); if (sk) sk.remove(); S.folders = r.folders || []; S.crumbs = r.breadcrumbs || []; S.total = r.total; renderHead(); }
     S.grouped = !!r.grouped && prefs.group; S.groupField = r.group_field; S.searching = !!r.searching;
     S.cursor = r.next_cursor; S.hasMore = !!r.has_more;
@@ -80,14 +84,26 @@ async function loadMore(first) {
     if (first && !r.files.length && !S.folders.length) renderEmpty();
   } catch (e) {
     if (tok !== S.token) return;
+    failed = true;
     const sk = $('pzcSkel'); if (sk) sk.remove();
-    if (first) el.content.append(h('div', { class: 'pzc-empty' }, h('h2', { text: 'Could not load' }), h('p', { text: e.message }), h('button', { class: 'pzc-btn', text: 'Try again', onclick: () => reload() })));
-    else PZC.toast(e.message, 'err');
-  } finally { if (tok === S.token) S.loading = false; }
-  if (tok === S.token && S.hasMore && sentinelVisible()) loadMore();
+    const message = e.name === 'AbortError' ? 'The server took too long to answer.' : e.message;
+    if (first) el.content.append(h('div', { class: 'pzc-empty' }, h('h2', { text: 'Could not load' }), h('p', { text: message }), h('button', { class: 'pzc-btn', text: 'Try again', onclick: () => reload() })));
+    else {
+      S.fails = (S.fails || 0) + 1;
+      if (S.fails <= 3) S.retry = setTimeout(() => { if (tok === S.token) loadMore(); }, [2000, 5000, 12000][S.fails - 1]);      // try again by itself
+      else if (!$('pzcMoreFail')) el.content.append(h('p', { class: 'pzc-morefail', id: 'pzcMoreFail' }, 'More files could not be loaded: ' + message + ' ', h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Try again', onclick: () => { S.fails = 0; loadMore(); } })));
+    }
+  } finally { clearTimeout(limit); if (tok === S.token) S.loading = false; }
+  if (!failed && tok === S.token && S.hasMore && sentinelVisible()) loadMore();
 }
-const sentinelVisible = () => el.sentinel.getBoundingClientRect().top < window.innerHeight + 800;
-new IntersectionObserver((es) => { if (es[0].isIntersecting) loadMore(); }, { rootMargin: '900px' }).observe(el.sentinel);
+/* One distance for the watcher and the check: with two different ones the list could stop in the gap between them. */
+const AHEAD = 900;
+const sentinelVisible = () => !el.sentinel.hidden && el.sentinel.getBoundingClientRect().top < window.innerHeight + AHEAD;
+const moreIfNear = () => { if (S.hasMore && !S.loading && !S.fails && sentinelVisible()) loadMore(); };
+new IntersectionObserver((es) => { if (es[0].isIntersecting && !S.fails) loadMore(); }, { rootMargin: AHEAD + 'px' }).observe(el.sentinel);
+let scrollWait = 0;
+document.addEventListener('scroll', () => { if (!scrollWait) scrollWait = setTimeout(() => { scrollWait = 0; moreIfNear(); }, 200); }, { capture: true, passive: true });
+window.addEventListener('online', () => { S.fails = 0; moreIfNear(); });
 
 /* =========================================================== head, filters */
 function renderHead() {
@@ -269,13 +285,141 @@ function makeTile(f, hero) {
   t.append(h('div', { class: 'pzc-tile-shade' }), h('button', { type: 'button', class: 'pzc-tile-check', 'data-act': 'check', 'aria-label': 'Select' }, PZC.icon('check')));
   if (!trash) t.append(h('button', { type: 'button', class: 'pzc-tile-star' + (f.is_favorite ? ' on' : ''), 'data-act': 'star', 'aria-label': 'Favorite' }, PZC.icon('star', 18)));
   const badges = h('div', { class: 'pzc-tile-badge' });
-  if (hero) badges.append(h('span', { class: 'pzc-tag spot' }, PZC.icon('sparkle', 11), 'Spotlight'));
+  if (hero) badges.append(h('span', { class: 'pzc-spot', title: 'Pick of the day', role: 'img', 'aria-label': 'Pick of the day' }, PZC.icon('star', 14)));
   if (f.file_type === 'video') badges.append(h('span', { class: 'pzc-tag' }, 'Video'));
   if (f.file_type === 'raw') badges.append(h('span', { class: 'pzc-tag', text: 'RAW' }));
   t.append(badges, h('div', { class: 'pzc-tile-cap', text: f.title || f.name }), h('button', { type: 'button', class: 'pzc-tile-more', 'data-act': 'more', 'aria-label': 'More options' }, PZC.icon('dots', 18)));
   S.tiles.set(f.id, t);
   return t;
 }
+
+/* ---------- open any code file in Codespace (files outside htdocs are copied there first) ---------- */
+async function openInCodespace(file) {
+  const tree = () => PZC.api('codespace.php', { method: 'GET', query: { mode: 'tree' } });
+  let t = await tree();
+  if (t.exists === false) { PZC.toast('Create your Codespace first, then open the file again.'); location.hash = '#/codespace'; return; }
+  let found = t.files.find((x) => x.id === file.id);
+  if (!found) {
+    if (!(await PZC.confirm('Codespace works with the files in your htdocs folder. Copy “' + file.name + '” there and open the copy? The original stays where it is.', { title: 'Edit in Codespace', ok: 'Copy and open' }))) return;
+    const had = new Set(t.files.map((x) => x.id));
+    await bulk('copy', [file.id], { folder_id: t.root });
+    t = await tree(); found = t.files.find((x) => !had.has(x.id) && x.folder_id === t.root);
+    if (!found) throw new Error('The copy could not be found. Open Codespace and look in htdocs.');
+  }
+  closeLightbox();
+  PZCCodespace.want(found.path); location.hash = '#/codespace/editor';
+}
+
+/* ---------- QR code: open this file on your own phone (5 minutes, same account only) ---------- */
+let qrLib = null;
+const loadQr = () => qrLib || (qrLib = new Promise((res, rej) => {
+  if (window.QRCode) return res(window.QRCode);
+  const me = document.querySelector('script[src*="/cloud/cloud.js"]');
+  const s = h('script', { src: me.src.replace(/cloud\/cloud\.js.*$/, 'qrcode-1.5.1.js') });
+  s.onload = () => res(window.QRCode); s.onerror = () => { qrLib = null; rej(new Error('Could not load the QR code maker.')); };
+  document.head.append(s);
+}));
+async function showQr(file) {
+  const lib = await loadQr();
+  const canvas = h('canvas', { class: 'pzc-qr', role: 'img', 'aria-label': 'QR code' }), left = h('p', { class: 'pzc-qr-left' }), again = h('button', { type: 'button', class: 'pzc-btn', text: 'Make a new code', hidden: true });
+  let timer = 0;
+  const make = async () => {
+    const r = await PZC.api('qr-link.php', { body: { file_id: file.id } });
+    await lib.toCanvas(canvas, r.url, { width: 240, margin: 2 });
+    const end = Date.now() + r.seconds * 1000;
+    canvas.hidden = false; again.hidden = true; clearInterval(timer);
+    const tick = () => {
+      const s = Math.max(0, Math.round((end - Date.now()) / 1000));
+      left.textContent = s ? 'Works for ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : 'This code has expired.';
+      if (!s) { clearInterval(timer); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); canvas.hidden = true; again.hidden = false; }
+    };
+    tick(); timer = setInterval(tick, 1000);
+  };
+  again.addEventListener('click', act(make));
+  await make();
+  PZC.modal({ title: 'Open on your phone', body: h('div', { class: 'pzc-qrbox' }, h('b', { text: file.name }), canvas, left, again,
+    h('p', { class: 'pzc-hint', text: 'Scan with your phone camera. The phone must be signed in to this same account. Nobody else can open it, and the file does not become public.' })),
+    onClose: () => clearInterval(timer), actions: [{ label: 'Close', primary: true }] });
+}
+
+/* ---------- small information card when the mouse rests on a file ---------- */
+let peek = null, peekWait = 0, peekId = 0;
+const hidePeek = () => { clearTimeout(peekWait); peekId = 0; if (peek) { peek.remove(); peek = null; } };
+function showPeek(id, tile) {
+  const f = S.byId.get(id); if (!f || !tile.isConnected || document.querySelector('.pzc-modal-back,.pzc-menu')) return;
+  const row = (k, v) => (v ? [h('dt', { text: k }), h('dd', { text: v })] : []);
+  peek = h('div', { class: 'pzc-peek', role: 'tooltip' },
+    f.preview_url ? h('img', { src: f.preview_url, alt: '' }) : null,
+    h('b', { text: f.name }), f.title && f.title !== f.name ? h('span', { text: f.title }) : null,
+    h('dl', null, ...row('Type', (PZC.extOf(f.name) || f.file_type || '').toUpperCase()), ...row('Size', PZC.fmtBytes(f.size_bytes)),
+      ...row('Dimensions', f.width && f.height ? f.width + ' × ' + f.height : ''), ...row('Date', f.sort_at ? PZC.fmtDateTime(f.sort_at) : ''),
+      ...row('Uploaded', f.created_ts ? PZC.fmtTs(f.created_ts) : ''), ...row('Tags', (f.tags || []).slice(0, 6).join(', ')), ...row('Favorite', f.is_favorite ? 'Yes' : '')));
+  document.body.append(peek);
+  const a = tile.getBoundingClientRect(), w = peek.offsetWidth, ht = peek.offsetHeight;
+  const left = a.right + 10 + w <= innerWidth ? a.right + 10 : a.left - 10 - w >= 0 ? a.left - 10 - w : Math.max(8, Math.min(innerWidth - w - 8, a.left));
+  peek.style.left = left + 'px'; peek.style.top = Math.max(8, Math.min(innerHeight - ht - 8, a.top)) + 'px';
+}
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  el.content.addEventListener('mouseover', (e) => {
+    const tile = e.target.closest('.pzc-tile'), id = tile ? +tile.dataset.id : 0;
+    if (id === peekId) return;
+    hidePeek(); peekId = id;
+    if (id) peekWait = setTimeout(() => showPeek(id, tile), 650);
+  });
+  el.content.addEventListener('mouseleave', hidePeek);
+  ['mousedown', 'keydown', 'scroll', 'contextmenu', 'dragstart', 'wheel'].forEach((ev) => document.addEventListener(ev, hidePeek, { capture: true, passive: true }));
+  window.addEventListener('hashchange', hidePeek);
+}
+
+/* ---------- missing thumbnails are made quietly in the background, one file at a time ---------- */
+const NOPV = 'pzc_nopreview_v1';
+let backfilling = false;
+async function backfillPreviews() {
+  const net = navigator.connection;
+  if (backfilling || !window.PZCPreview || (net && net.saveData) || (navigator.deviceMemory && navigator.deviceMemory < 2)) return;
+  backfilling = true;
+  let skip; try { skip = new Set(JSON.parse(localStorage.getItem(NOPV) || '[]')); } catch (_) { skip = new Set(); }
+  const giveUp = (id) => { skip.add(id); try { localStorage.setItem(NOPV, JSON.stringify([...skip].slice(-2000))); } catch (_) {} };
+  let cursor = 0, count = 40, bytes = 250 * 1048576;                    // a modest amount per visit; the rest follows next time
+  try {
+    while (count > 0 && bytes > 0) {
+      const r = await PZC.api('set-preview.php', { method: 'GET', query: { cursor } });
+      for (const f of r.files) {
+        if (count <= 0 || bytes <= 0) break;
+        if (skip.has(f.id)) continue;
+        while (U.isBusy() || document.hidden) await sleep(10000);       // uploads and the page you are looking at come first
+        count--;
+        let source;
+        if (f.file_type === 'video') source = { name: f.name, url: f.url, size: f.size };
+        else {
+          if (f.size > bytes) continue;
+          const res = await fetch(f.url); if (!res.ok) continue;
+          source = new File([await res.blob()], f.name); bytes -= f.size;
+        }
+        let out = await PZCPreview.generate(source, f.file_type, 1);
+        if (!out && f.file_type === 'video' && f.size <= Math.min(bytes, 120 * 1048576)) {     // some .mov files only play from a local copy
+          const res = await fetch(f.url);
+          if (res.ok) { bytes -= f.size; out = await PZCPreview.generate(new File([await res.blob()], f.name), 'video', 1); }
+        }
+        if (!out) { giveUp(f.id); continue; }                            // this browser cannot read it
+        try {
+          const p = await PZC.api('set-preview.php', { body: { action: 'prepare', file_id: f.id, size: out.blob.size, mime: out.mime } });
+          const put = await fetch(p.upload_url, { method: 'PUT', headers: { 'Content-Type': out.mime }, body: out.blob });
+          if (!put.ok) continue;
+          await PZC.api('set-preview.php', { body: { action: 'commit', file_id: f.id, key: p.key, token: p.token, mime: out.mime } });
+        } catch (e) { if (e.status === 429) return; continue; }
+        const mine = S.byId.get(f.id), old = S.tiles.get(f.id);
+        if (mine) { mine.preview_url = URL.createObjectURL(out.blob); mine.has_preview = true; if (old && old.isConnected) old.replaceWith(makeTile(mine, old.classList.contains('hero'))); }
+        await sleep(400);
+      }
+      if (!r.next) break;
+      cursor = r.next;
+    }
+  } catch (_) { /* tried again on the next visit */ } finally { backfilling = false; }
+}
+setTimeout(backfillPreviews, 6000);
+let backfillSoon = 0;
+window.addEventListener('pzc:uploads-done', () => { clearTimeout(backfillSoon); backfillSoon = setTimeout(backfillPreviews, 8000); });
 
 /* signed URLs expire: refresh previews that failed to load, once, in one batch */
 const refreshQ = new Set(), refreshed = new Set();
@@ -441,9 +585,11 @@ function tileMenu(id, anchor) {
     { label: f.is_favorite ? 'Remove favorite' : 'Add to favorites', icon: 'star', onClick: () => doFavorite(ids, !f.is_favorite) },
     { label: 'Move to…', icon: 'move', onClick: () => doMove(ids) }, { label: 'Copy to…', icon: 'copy', onClick: () => doCopy(ids) }, { label: 'Add tags…', icon: 'tag', onClick: () => doTags(ids) }, '-',
     { label: 'Export to…', icon: 'download', onClick: () => PZCIntegrations.hub('export', { ids }) },
+    ...(ids.length === 1 && S.view !== 'trash' ? [{ label: 'Open on phone (QR code)', icon: 'qr', onClick: act(() => showQr(f)) }] : []),
+    ...(ids.length === 1 && isEditable(f) ? [{ label: 'Edit in Codespace', icon: 'code', onClick: act(() => openInCodespace(f)) }] : []),
     ...(settings().showHosting ? [{ label: 'Host publicly…', icon: 'link', onClick: () => hostSelected(ids) }] : []),
     ...(ids.length === 1 && /\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/i.test((S.byId.get(ids[0]) || {}).name || '') ? [{ label: 'Set thumbnail…', icon: 'image', onClick: () => pickThumb(ids[0]) }] : []),
-    ...(ids.length === 1 && /\.(jpe?g|png|webp|gif|bmp|avif|heic|pdf)$/i.test((S.byId.get(ids[0]) || {}).name || '') ? [{ label: 'Compress / convert…', icon: 'sliders', onClick: () => PZCTransform.open(S.byId.get(ids[0]), { getUrl: async (f) => { const x = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); }, upload: (files) => startUploads(files) }) }] : []),
+    ...(ids.length === 1 && /\.(jpe?g|png|webp|bmp|avif|pdf)$/i.test((S.byId.get(ids[0]) || {}).name || '') ? [{ label: 'Compress / convert…', icon: 'sliders', onClick: () => PZCTransform.open(S.byId.get(ids[0]), { getUrl: async (f) => { const x = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); }, upload: (files) => startUploads(files) }) }] : []),
     { label: S.only && S.only.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => doArchive(ids, !(S.only && S.only.archived)) },
     { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => doTrash(ids) }]);
 }
@@ -795,6 +941,8 @@ async function openNotepad(file) {
     else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); act(run)(); }
   });
   const acts = [{ label: 'Close' }];
+  if (file) acts.push({ label: 'QR code', onClick: async () => { await showQr({ id: curId, name: curName }); return false; } });
+  if (file) acts.push({ label: 'Edit in Codespace', onClick: async () => { if (dirty()) await save(); await openInCodespace({ id: curId, name: curName }); } });
   acts.push({ label: 'Save', primary: true, onClick: async () => { await save(); return false; } });
   PZC.modal({ title: file ? 'Edit file' : 'New text file', wide: true,
     body: h('div', { class: 'pzc-np' }, h('div', { class: 'pzc-np-bar' }, nameIn, status, liveBtn, colorBtn), h('div', { class: 'pzc-np-split' }, box, pane), h('p', { class: 'pzc-hint', text: 'Ctrl+S saves' })),
@@ -828,7 +976,7 @@ function openLightbox(list, index, showInfo) {
   lb.root = h('div', { class: 'pzc-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Viewer' },
     h('div', { class: 'pzc-lb-main' }, h('div', { class: 'pzc-lb-bar' }, btn('x', 'Close', () => closeLightbox()), lb.title, lb.favBtn, btn('share', 'Share link', () => doShare([lbFile().id])),
       btn('download', 'Download', () => doDownload([lbFile().id], 'each')), btn('edit', 'Edit photo', () => editCurrent()), btn('info', 'Details', () => toggleInfo()),
-      btn('trash', S.view === 'trash' ? 'Delete forever' : 'Move to trash', async () => { const f = lbFile(); await (S.view === 'trash' ? doDelete([f.id]) : doTrash([f.id])); afterLbRemoval(f.id); })), stage), lb.panel);
+      btn('qr', 'Generate QR code', () => showQr(lbFile())), btn('trash', S.view === 'trash' ? 'Delete forever' : 'Move to trash', async () => { const f = lbFile(); await (S.view === 'trash' ? doDelete([f.id]) : doTrash([f.id])); afterLbRemoval(f.id); })), stage), lb.panel);
   if (isMobile()) { lb.panel.classList.add('sheet'); lb.panel.hidden = false; lb.sheet = false; } else lb.panel.hidden = !lb.info;
   document.body.append(lb.root); document.body.style.overflow = 'hidden';
   document.addEventListener('keydown', lbKey, true);
@@ -956,6 +1104,7 @@ function drawPanel(d, f) {
   const exifBlock = settings().showCamera ? kv(rows) : null;
   PZC.fill(lb.panel, h('h4', { text: 'Details' }), summary, toggle, form,
     isEditable(d) ? h('button', { class: 'pzc-btn', onclick: act(() => openNotepad(d)) }, PZC.icon('edit', 16), 'Open in notepad') : null,
+    isEditable(d) ? h('button', { class: 'pzc-btn', onclick: act(() => openInCodespace(d)) }, PZC.icon('code', 16), 'Edit in Codespace') : null,
     h('label', { class: 'pzc-label', text: 'File' }),
     kv([['Type', d.mime_type], ['Size', PZC.fmtBytes(d.size_bytes)], ['Dimensions', d.width ? d.width + ' × ' + d.height + ' px' : null],
       ['Taken', d.sort_at ? PZC.fmtDateTime(d.sort_at) : null], ['Uploaded', PZC.fmtTs(d.created_ts)], ['Folder', d.folder_path && d.folder_path.length ? d.folder_path.map((p) => p.name).join(' › ') : 'Library']]),
@@ -1868,9 +2017,9 @@ U.onChange = renderTray;
 /* The list is refreshed calmly: after at least 6 files are verified and 12 s apart, plus once when everything finished. */
 let committedSince = 0, lastRefresh = 0, lastQuota = 0, chip = null, wasBusy = false;
 function hideNewChip() { if (chip) { chip.remove(); chip = null; } }
-function showNewChip() {
+function showNewChip(message) {
   if (!chip) { chip = h('button', { type: 'button', class: 'pzc-newchip', onclick: () => { window.scrollTo({ top: 0 }); reloadFresh(); } }); document.body.append(chip); }
-  chip.textContent = plural(committedSince, 'new file') + ' added · Show';
+  chip.textContent = message || plural(committedSince, 'new file') + ' added · Show';
 }
 function reloadFresh() { committedSince = 0; lastRefresh = Date.now(); hideNewChip(); reload(); }
 function maybeRefresh(final) {
@@ -1880,6 +2029,29 @@ function maybeRefresh(final) {
   if (lb.root || S.sel.size || document.querySelector('.pzc-modal-back') || window.scrollY >= 400) return showNewChip();
   reloadFresh();
 }
+/* ---------- device sync: pick up changes made on your other devices ---------- */
+const SYNCED = ['photos', 'folders', 'favorites', 'trash', 'shares', 'galleries'];
+let syncRev = null, syncBusy = false, lastTouch = Date.now(), lastSync = 0;
+async function checkSync() {
+  if (syncBusy || document.hidden || Date.now() - lastTouch > 30 * 60000 || Date.now() - lastSync < 8000) return;
+  syncBusy = true; lastSync = Date.now();
+  try {
+    const r = await PZC.api('sync.php', { method: 'GET', query: { device: PZC.deviceId } });
+    if (r.locked) return;
+    const changed = syncRev !== null && r.rev !== syncRev;
+    syncRev = r.rev;
+    if (!changed) return;
+    refreshQuota();
+    if (!SYNCED.includes(S.view)) return;
+    if (lb.root || S.sel.size || U.isBusy() || document.querySelector('.pzc-modal-back,.pzn-overlay') || window.scrollY >= 400) return showNewChip('Changed on another device · Show');
+    reloadFresh();
+  } catch (_) { /* offline or signed out: tried again later */ } finally { syncBusy = false; }
+}
+setInterval(checkSync, 30000);
+['focus', 'online', 'visibilitychange'].forEach((ev) => window.addEventListener(ev, () => { lastTouch = Date.now(); checkSync(); }));
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => { lastTouch = Date.now(); }, { capture: true, passive: true }));
+setTimeout(checkSync, 2000);
+
 U.onCommitted = (n) => {
   committedSince += n || 0;
   if (Date.now() - lastQuota > 10000) { lastQuota = Date.now(); refreshQuota(); }

@@ -1916,3 +1916,26 @@ html body .pzc-gcover .pzc-badge {
     display: none;
   }
 }
+/* pick of the day: a small quiet star */
+.pzc-spot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, .45); color: #ffd36b; }
+.pzc-spot svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
+
+/* file information on hover */
+.pzc-peek { position: fixed; z-index: 1100; width: 260px; max-width: calc(100vw - 16px); padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .22); font-size: .82rem; pointer-events: none; }
+.pzc-peek img { display: block; width: 100%; max-height: 150px; object-fit: contain; margin-bottom: 8px; border-radius: 6px; }
+.pzc-peek b, .pzc-peek span { display: block; overflow-wrap: anywhere; }
+.pzc-peek dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; }
+.pzc-peek dt { color: var(--ink-4); }
+.pzc-peek dd { margin: 0; overflow-wrap: anywhere; }
+.pzc-morefail { text-align: center; padding: 16px; }
+
+/* analytics lists never spill out of their card */
+html body .pzc-hcard .pzc-toplist, html body .pzc-hcard .pzc-toplist div { min-width: 0; }
+html body .pzc-hcard .pzc-toplist { grid-template-columns: minmax(0, 1fr); }
+html body .pzc-hcard .pzc-toplist span { flex: 1; min-width: 0; }
+
+/* QR code window */
+.pzc-qrbox { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.pzc-qrbox b { overflow-wrap: anywhere; }
+.pzc-qr { max-width: 100%; border-radius: 8px; background: #fff; }
+.pzc-qr-left { margin: 0; font-variant-numeric: tabular-nums; }

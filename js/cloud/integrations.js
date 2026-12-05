@@ -15,7 +15,7 @@ function card(tab, ctx) {
   const ov = h('div', { class: 'pzn-overlay', role: 'presentation' }), box = h('div', { class: 'pzn-card', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' });
   const body = h('div', { class: 'pzn-body' }), tabs = h('div', { class: 'pzn-tabs', role: 'tablist' });
   const close = () => { ov.classList.remove('in'); document.removeEventListener('keydown', esc, true); setTimeout(() => ov.remove(), 220); };
-  const esc = (e) => { if (e.key === 'Escape') close(); };
+  const esc = (e) => { if (e.key === 'Escape' && !document.querySelector('.pzc-modal-back')) close(); };      // a window opened on top closes first
   const side = h('aside', { class: 'pzn-visual' }, h('div', { class: 'pzn-logo', text: 'PhotoZone Cloud' }), h('div', { class: 'pzn-perks' }, h('p', { text: 'Move your files, your way' }), h('ul', null, ...['Import from this device, Google Drive, Google Photos and Dropbox', 'Export whole folders or just what you pick', 'Folders and file names stay as they are', 'You approve access on each service’s own page'].map((t) => h('li', { text: t })))));
   box.append(h('button', { class: 'pzn-x', 'aria-label': 'Close', onclick: close, text: '×' }), side, h('div', { class: 'pzn-main' }, tabs, body));
   ov.append(box); ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); }); document.body.append(ov); document.addEventListener('keydown', esc, true);

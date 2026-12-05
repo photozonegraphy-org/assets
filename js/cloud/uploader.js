@@ -137,7 +137,7 @@ async function runPrep(item) {
     if (!item.prepared) {
       const meta = await window.PZCExif.read(item.file);
       item.exif = meta.exif; item.takenAt = meta.takenAt;
-      if (['image', 'raw', 'video', 'code'].includes(item.category) || (item.category === 'document' && /\.(txt|md|csv)$/i.test(item.name))) {
+      if (['image', 'raw', 'video', 'code'].includes(item.category) || (item.category === 'document' && /\.(txt|md|csv|pdf)$/i.test(item.name))) {
         const p = await window.PZCPreview.generate(item.file, item.category, item.exif.orientation);
         if (p) {
           item.previewBlob = p.blob; item.previewMime = p.mime;
@@ -323,6 +323,7 @@ async function flushFinalize() {
         });
         const doneNow = batch.filter((i) => i.status === 'done').length;
         if (doneNow && U.onCommitted) U.onCommitted(doneNow);
+        if (doneNow) window.dispatchEvent(new CustomEvent('pzc:uploads-done'));
       }
       notify();
       scheduleRegister();

@@ -28,7 +28,7 @@
 
   const ICONS = {
     apps: 'M5 5h3v3H5zM10.5 5h3v3h-3zM16 5h3v3h-3zM5 10.5h3v3H5zM10.5 10.5h3v3h-3zM16 10.5h3v3h-3zM5 16h3v3H5zM10.5 16h3v3h-3zM16 16h3v3h-3z', team: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 3.5a4 4 0 010 7M18 14a7 7 0 014 7',
-    code: 'M9 8l-4 4 4 4M15 8l4 4-4 4', people: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 3.5a4 4 0 010 7M18 14a7 7 0 014 7', dup: 'M8 8h12v12H8zM4 16V4h12',
+    code: 'M9 8l-4 4 4 4M15 8l4 4-4 4', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2', people: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 3.5a4 4 0 010 7M18 14a7 7 0 014 7', dup: 'M8 8h12v12H8zM4 16V4h12',
     check: 'M5 12l5 5L20 7', x: 'M6 6l12 12M18 6L6 18', download: 'M12 3v12m0 0l-4-4m4 4l4-4M4 19h16',
     trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z',
     move: 'M5 12h14m0 0l-5-5m5 5l-5 5', share: 'M4 12v7h16v-7M12 16V4m0 0L8 8m4-4l4 4',
@@ -64,6 +64,12 @@
     });
   };
 
+  /* a random name for this browser, so device sync can tell its own changes from another device's */
+  PZC.deviceId = (() => {
+    const make = () => Math.random().toString(36).slice(2, 14);
+    try { let v = localStorage.getItem('pzc_device'); if (!v) { v = make(); localStorage.setItem('pzc_device', v); } return v; } catch (_) { return make(); }
+  })();
+
   /* ---------- API ---------- */
   PZC.api = async function (name, opts) {
     const { method = 'POST', body, query, signal } = opts || {};
@@ -75,6 +81,7 @@
       if (s) url += '?' + s;
     }
     const init = { method, signal, credentials: 'same-origin', headers: {} };
+    if (method !== 'GET') init.headers['X-PZC-Device'] = PZC.deviceId;
     if (method !== 'GET') {
       init.headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(Object.assign({}, body, C.csrf ? { csrf_token: C.csrf } : {}));
@@ -192,6 +199,19 @@
   };
 
   /* ---------- modal ---------- */
+  /* The newest window is always on top, whichever part of the Cloud opened it. */
+  const LAYERS = '.pzc-modal-back,.pzn-overlay,.pzc-lb,.pzs-v,.pzd-viewer,.pzc-menu,.pzc-pop,.cs';
+  PZC.raise = function (node) {
+    let top = 0;
+    document.querySelectorAll(LAYERS).forEach((x) => { if (x !== node && x.getClientRects().length) top = Math.max(top, +getComputedStyle(x).zIndex || 0); });
+    if (top >= (+getComputedStyle(node).zIndex || 0)) node.style.zIndex = String(top + 2);
+    const toasts = document.getElementById('pzcToasts');
+    if (toasts && top + 4 > (+getComputedStyle(toasts).zIndex || 0)) toasts.style.zIndex = String(top + 4);
+  };
+  const stacker = new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.matches(LAYERS)) PZC.raise(n); })));
+  const watchLayers = () => { stacker.observe(document.body, { childList: true }); const o = document.getElementById('pzcOverlays'); if (o) stacker.observe(o, { childList: true }); };
+  if (document.body) watchLayers(); else document.addEventListener('DOMContentLoaded', watchLayers);
+
   PZC.modal = function ({ title, body, actions, wide, onClose, canClose }) {
     const host = document.getElementById('pzcOverlays') || document.body;
     const prevFocus = document.activeElement;
