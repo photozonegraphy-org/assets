@@ -85,6 +85,7 @@ async function render(content, head, again, fromFolder) {
       w.url ? link(w.url) : null, w.sub_url ? link(w.sub_url) : null,
       h('div', { class: 'pzc-row' },
         h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: live ? 'Open' : 'Preview', onclick: () => open(live ? w.url : w.preview) }),
+        w.slug ? h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Manage', onclick: () => { location.hash = '#/hosting/websites/' + w.id; } }) : null,
         h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Analytics', onclick: () => { location.hash = '#/hosting/' + w.id; } }),
         (live || w.status === 'off') ? h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: live ? 'Turn off' : 'Turn on', onclick: async () => { try { await PZC.api('hosting.php', { body: { action: 'toggle', id: w.id, enabled: live ? 0 : 1 } }); again(); } catch (e) { PZC.toast(e.message, 'err'); } } }) : null,
         s.allowed && (live || w.status === 'rejected' || w.status === 'new') ? h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Publish again', onclick: () => publish(w.folder_id, w.name, again).catch((e) => PZC.toast(e.message, 'err')) }) : null,
@@ -95,5 +96,79 @@ async function render(content, head, again, fromFolder) {
     h('p', { class: 'pzc-hint' }, h('a', { href: '/cloud/report-hosting.php', target: '_blank', rel: 'noopener', text: 'Report abuse' })));
 }
 
-window.PZCSites = { guard, publish, render };
+/* ---------- one website: publish, versions and backups, maintenance, passwords, redirects (#/hosting/websites/<id>) ---------- */
+const when = (ts) => new Date(ts * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+async function backup(siteName, id, v) {
+  PZC.toast('Preparing the backup…');
+  const x = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'version_files', id, version: v.id } });
+  const parts = [], zip = new window.PZCDownload.ZipWriter(async (u8) => { parts.push(u8.slice()); });
+  for (const f of x.files) {
+    const r = await fetch(f.url); if (!r.ok) throw new Error('Could not read ' + f.path);
+    const buf = new Uint8Array(await r.arrayBuffer()); await zip.addFile(f.path, (async function* () { yield buf; })(), new Date(), buf.length);
+  }
+  await zip.finish();
+  const a = h('a', { href: URL.createObjectURL(new Blob(parts, { type: 'application/zip' })), download: siteName + '-version-' + v.n + '.zip' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+async function manage(content, head, id) {
+  const d = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'site', id } }), w = d.site;
+  const again = () => manage(content, head, id).catch((e) => PZC.toast(e.message, 'err'));
+  const held = w.status === 'blocked' || w.status === 'quarantine';
+  const btn = (text, fn, cls) => h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm' + (cls ? ' ' + cls : ''), text, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await fn(); } catch (x) { PZC.toast(x.message, 'err'); } b.disabled = false; } });
+  const act = async (body, msg) => { await PZC.api('hosting.php', { body: Object.assign({ id }, body) }); if (msg) PZC.toast(msg, 'ok'); again(); };
+  const hint = (text, warn) => h('p', { class: 'pzc-hint' + (warn ? ' pzc-warntext' : ''), text });
+  const title = (text) => h('h3', { class: 'pzc-site-h', text });
+
+  const top = [head, h('p', null, h('a', { href: '#/hosting/websites', text: 'All websites' })),
+    h('div', null, h('b', { text: w.slug }), h('small', { class: 'pzc-hint', text: ' · ' + (STATUS[w.status] || w.status) + (w.reason && w.status !== 'live' ? ': ' + w.reason : '') })),
+    link(w.url), w.sub_url ? link(w.sub_url) : null,
+    h('div', { class: 'pzc-row' }, btn(w.status === 'live' ? 'Open website' : 'Preview', () => open(w.status === 'live' ? w.url : w.preview)))];
+  if (held || !d.allowed) return PZC.fill(content, ...top.filter(Boolean), hint(held ? '* This website was taken offline by PhotoZone. Please contact support.' : '* Website hosting is for Pro and Max, so this website is offline.', true));
+
+  const publishRow = [title('Publish'),
+    hint(d.folder === null ? 'The website folder is gone from your Cloud. The published version stays online. Upload the website again to change it.' : 'Visitors see the version you published. Changes in the folder “' + d.folder + '” go online only when you publish.'),
+    d.changed ? hint('* You changed files since the last publish.', true) : null,
+    h('div', { class: 'pzc-row' },
+      d.folder !== null && w.status !== 'rejected' ? btn(d.changed === false ? 'Publish again' : 'Publish changes', () => act({ action: 'site_publish' }, 'Published. It can take a few minutes to appear.'), d.changed ? 'pzc-btn-primary' : '') : null,
+      w.status === 'rejected' ? btn('Send for approval again', () => publish(w.folder_id, w.name, again), 'pzc-btn-primary') : btn('Upload a new ZIP or folder', () => window.PZCPublish.open(again, { id, name: w.slug })),
+      d.folder !== null ? btn('Save a backup now', () => act({ action: 'site_backup' }, 'Backup saved')) : null)];
+
+  const versions = [title('Versions and backups'), hint('The last ' + d.keep + ' are kept. Removing a file from your Cloud does not remove it from these: delete the old versions too.'),
+    ...d.versions.map((v) => { const live = v.id === d.live_version;
+      return h('div', { class: 'pzc-site-row' },
+        h('div', null, h('b', { text: 'Version ' + v.n }), h('small', { class: 'pzc-hint', text: ' · ' + when(v.ts) + ' · ' + v.files + ' files · ' + PZC.fmtBytes(v.bytes) + ' · ' + v.note + (live ? ' · Live now' : '') })),
+        h('div', { class: 'pzc-row' }, live ? null : btn('Make live', () => act({ action: 'site_rollback', version: v.id }, 'Version ' + v.n + ' is live again')),
+          btn('Download ZIP', () => backup(w.slug, id, v)),
+          live ? null : btn('Delete', () => PZC.modal({ title: 'Delete version ' + v.n + '?', body: 'It cannot be brought back.', actions: [{ label: 'Cancel' }, { label: 'Delete', danger: true, onClick: () => act({ action: 'site_version_delete', version: v.id }) }] }), 'pzc-btn-danger'))); }),
+    d.versions.length ? null : hint('No versions yet. Publish once to start the history.')];
+
+  /* settings: one Save button for the three */
+  const maint = h('input', { type: 'checkbox', checked: d.maintenance }), message = h('textarea', { class: 'pzc-input', rows: '2', maxlength: '300', placeholder: 'This website is being updated. Please come back soon.' }); message.value = d.message;
+  const protect = h('div', { class: 'pzc-rules' }), redirects = h('div', { class: 'pzc-rules' });
+  const remover = (row) => h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Remove', onclick: () => row.remove() });
+  const addProtect = (path, existing) => {
+    const f = h('input', { class: 'pzc-input', placeholder: 'Folder, e.g. clients (empty = whole website)', value: path ? path.replace(/\/$/, '') : '', readOnly: !!existing, 'aria-label': 'Folder' });
+    const p = h('input', { class: 'pzc-input', type: 'password', autocomplete: 'new-password', placeholder: existing ? 'Password unchanged' : 'Password (8 or more)', 'aria-label': 'Password' });
+    const row = h('div', { class: 'pzc-rule' }, f, p); row.append(remover(row)); row.get = () => ({ path: f.value, password: p.value }); protect.append(row);
+  };
+  const addRedirect = (r) => {
+    const from = h('input', { class: 'pzc-input', placeholder: '/old-page', value: (r && r.from) || '', 'aria-label': 'Old address' }), to = h('input', { class: 'pzc-input', placeholder: '/new-page', value: (r && r.to) || '', 'aria-label': 'New address' });
+    const code = h('select', { class: 'pzc-select', 'aria-label': 'Kind' }, h('option', { value: 302, text: 'Temporary', selected: !r || r.code === 302 }), h('option', { value: 301, text: 'Permanent', selected: !!r && r.code === 301 }));
+    const row = h('div', { class: 'pzc-rule' }, from, to, code); row.append(remover(row)); row.get = () => ({ from: from.value, to: to.value, code: +code.value }); redirects.append(row);
+  };
+  d.protect.forEach((p) => addProtect(p, true)); d.redirects.forEach(addRedirect);
+  const save = () => act({ action: 'site_config', maintenance: maint.checked ? 1 : 0, message: message.value, protect: [...protect.children].map((r) => r.get()), redirects: [...redirects.children].map((r) => r.get()) }, 'Saved. Visitors see it within 5 minutes.');
+  const settings = !d.live_version ? [title('Settings'), hint('Publish the website once more to use maintenance mode, passwords and redirects.')] : [
+    title('Maintenance mode'), h('label', { class: 'pzn-opt' }, maint, h('span', null, 'Show a “back soon” page instead of the website')), message,
+    title('Password protection'), hint('Visitors are asked for the password by their browser; any user name works. On PhotoZone addresses, JavaScript modules and fetch() do not work inside a protected folder.'), protect,
+    h('div', { class: 'pzc-row' }, btn('Add a protected folder', () => addProtect('', false))),
+    title('Redirects'), hint('Old address: starts with /, and may end with * (for example /blog/*). New address: a page of this website, or an https address on your own connected domain or PhotoZone website' + (d.targets.length ? ' (' + d.targets.join(', ') + ')' : '') + '.'), redirects,
+    h('div', { class: 'pzc-row' }, btn('Add a redirect', () => addRedirect(null))),
+    h('div', { class: 'pzc-row pzc-site-save' }, btn('Save settings', save, 'pzc-btn-primary'))];
+
+  PZC.fill(content, ...[...top, ...publishRow, ...versions, ...settings].filter(Boolean));
+}
+
+window.PZCSites = { guard, publish, render, manage };
 })();

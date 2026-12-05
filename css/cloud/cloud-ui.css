@@ -1838,3 +1838,8 @@ html body .pzc-gcover .pzc-badge {
 
 /* hosting: websites tab */
 .pzc-site-row { border-bottom: 1px solid var(--line, rgba(128,128,128,.25)); padding: 14px 0; display: grid; gap: 8px; }
+.pzc-site-h { margin: 22px 0 4px; font-size: 16px; }
+.pzc-rules { display: grid; gap: 8px; margin: 8px 0; }
+.pzc-rule { display: flex; gap: 8px; flex-wrap: wrap; }
+.pzc-rule .pzc-input { flex: 1; min-width: 180px; }
+.pzc-site-save { margin: 18px 0 40px; }

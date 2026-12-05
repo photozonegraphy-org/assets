@@ -82,9 +82,11 @@ function fromFiles(files) {
   return list;
 }
 
-function open(done) {
+/* replace = { id, name } uploads a new version of an existing website into a fresh folder; the address stays the same. */
+function open(done, replace) {
   let items = [], skipped = [], busy = false;
   const name = h('input', { class: 'pzc-input', maxlength: '60', placeholder: 'my-website' });
+  if (replace) { name.value = replace.name; name.readOnly = true; }
   const info = h('div', { class: 'pzc-pub-info' });
   const pick = (attrs, handler) => { const i = h('input', Object.assign({ type: 'file', hidden: true }, attrs)); i.addEventListener('change', () => { const f = [...i.files]; i.remove(); if (f.length) handler(f); }); document.body.append(i); i.click(); };
 
@@ -130,7 +132,8 @@ function open(done) {
     busy = true;
     const say = (t) => PZC.fill(info, h('p', { class: 'pzc-hint', text: t }));
     try {
-      const base = 'Websites/' + site, dirOf = (p) => (p.includes('/') ? base + '/' + p.slice(0, p.lastIndexOf('/')) : base);
+      const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+      const base = 'Websites/' + site + (replace ? '-' + stamp : ''), dirOf = (p) => (p.includes('/') ? base + '/' + p.slice(0, p.lastIndexOf('/')) : base);
       const paths = [...new Set([base, ...items.map((x) => dirOf(x.path))])];
       say('Making folders…');
       const map = (await PZC.api('folders.php', { body: { action: 'ensure_paths', paths } })).map;
@@ -146,15 +149,18 @@ function open(done) {
       const failed = mine.filter((i) => i.status !== 'done');
       if (failed.length) throw new Error(failed.length + ' file(s) did not upload (' + failed[0].name + ': ' + (failed[0].error || 'stopped') + '). Press Publish to try again.');
       modal.close(true);
-      await window.PZCSites.publish(map[base], site, done);                       // address name, questions the first time, result
+      if (replace) {
+        await PZC.api('hosting.php', { body: { action: 'site_replace', id: replace.id, folder_id: map[base] } });
+        PZC.toast('New version published. It can take a few minutes to appear.', 'ok'); if (done) done();
+      } else await window.PZCSites.publish(map[base], site, done);                 // address name, questions the first time, result
       return false;
     } catch (e) { paint(); throw e; } finally { busy = false; }
   }
 
   PZC.modal({
-    title: 'Publish a website',
+    title: replace ? 'Upload a new version' : 'Publish a website',
     body: h('div', null, h('label', { class: 'pzc-label', text: 'Website name' }), name, drop, info,
-      h('p', { class: 'pzc-hint', text: 'HTML, CSS, JavaScript, pictures and fonts. PHP and other server code are not run. Publishing the same name again updates the website.' })),
+      h('p', { class: 'pzc-hint', text: replace ? 'Upload the whole website again (ZIP or folder). It goes into a new Cloud folder under “Websites”, and the old version stays in the history. You can delete the old Cloud folder later.' : 'HTML, CSS, JavaScript, pictures and fonts. PHP and other server code are not run. Publishing the same name again updates the website.' })),
     actions: [{ label: 'Cancel' }, { label: 'Publish', primary: true, onClick: publish }],
   });
 }

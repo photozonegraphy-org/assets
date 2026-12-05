@@ -1717,12 +1717,14 @@ const renderActivity = act(async () => {
 });
 const renderHosting = act(async () => {
   const mFile = location.hash.match(/^#\/hosting\/(\d+)/); if (mFile) return renderHostFile(+mFile[1]);
+  const mSite = location.hash.match(/^#\/hosting\/websites\/(\d+)/);
   const mTab = location.hash.match(/^#\/hosting\/(files|websites|domains)/), tab = mTab ? mTab[1] : 'overview', days = S.hostDays || 30;   // each section has its own address, so a reload stays there
   const tabs = h('div', { class: 'pzn-tabs pzc-htabs' }, [['overview', 'Overview'], ['files', 'Files'], ['websites', 'Websites'], ['domains', 'Domains']].map(([k, l]) => h('button', { type: 'button', class: k === tab ? 'on' : '', text: l, onclick: () => goHostTab(k) })));
   const actions = h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Upload and host', onclick: act(uploadAndHost) }), h('button', { class: 'pzc-btn', text: 'Publish a website', onclick: act(async () => { if (!(await hostEnsure())) return; if (!(await window.PZCSites.guard())) return; window.PZCPublish.open(() => { S.hostOv = null; goHostTab('websites'); }); }) }), h('button', { class: 'pzc-btn', text: 'From Codespace', onclick: act(hostSite) }));
   const head = h('div', { class: 'pzc-gal-bar' }, h('div', null, h('div', { class: 'pzc-title', text: 'Hosting' }), tabs), actions);
   if (tab === 'files') return renderHostFiles(head);
   if (tab === 'domains') return renderHostDomains(head);
+  if (mSite) return window.PZCSites.manage(el.content, head, +mSite[1]);
   if (tab === 'websites') return window.PZCSites.render(el.content, head, () => renderHosting(), hostSite);
   const o = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'overview', days } }); S.hostOv = o; const L = o.limits, N = o.now, B = o.before;
   const per = h('select', { class: 'pzc-select', onchange: (e) => { S.hostDays = +e.target.value; renderHosting(); } }, [7, 30, 90].map((d) => h('option', { value: d, text: 'Last ' + d + ' days', selected: d === days })));
