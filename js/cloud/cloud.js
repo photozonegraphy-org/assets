@@ -1654,30 +1654,58 @@ async function renderHostDomains(head) {
     h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-primary', text: 'Add domain', onclick: act(async () => { if (!(await hostEnsure())) return; await PZC.api('hosting.php', { body: { action: 'domain_add', domain: dom.value, site: +site.value } }); logActivity('hosting', 'Added the domain ' + dom.value); refresh(); }) })),
     h('small', { class: 'pzc-hint', text: 'Your plan allows ' + d.limit + ' domain' + (d.limit === 1 ? '' : 's') + '. Use a name like www.yourdomain.com; a bare yourdomain.com only works if your DNS provider supports “CNAME flattening”.' }))
     : h('p', { class: 'pzc-hint', text: 'Custom domains are included with Verified, Pro, Max and add-on storage plans.' }));
-  const record = (type, name, value) => h('div', { class: 'pzc-dns-rec' }, h('b', { text: type }),
-    h('div', { class: 'pzc-dns-row' }, h('span', { text: 'Name' }), h('code', { text: name }), copy(name)),
-    h('div', { class: 'pzc-dns-row' }, h('span', { text: 'Value' }), h('code', { text: value }), copy(value)));
-  const card = (x) => {
-    const status = h('div', { class: 'pzc-dns-status' }), pick = siteSelect(x.site_id);
-    pick.addEventListener('change', act(async () => { await PZC.api('hosting.php', { body: { action: 'domain_site', domain: x.domain, site: +pick.value } }); PZC.toast('Saved. It can take 5 minutes to show.', 'ok'); }));
-    const line = (ok, text) => h('p', { class: ok ? 'pzc-ok' : 'pzc-warntext', text: (ok ? '✓ ' : '* ') + text });
-    const check = act(async () => {
-      PZC.fill(status, h('p', { class: 'pzc-hint', text: 'Checking…' }));
-      let r; try { r = await PZC.api('hosting.php', { body: { action: 'domain_verify', domain: x.domain } }); } catch (e) { PZC.fill(status); throw e; }
-      PZC.fill(status, line(r.txt, r.txt ? 'Ownership proven (TXT record found)' : 'TXT record not found yet'),
-        line(r.cname, r.cname ? 'Domain points here (CNAME record found)' : r.seen ? 'CNAME points to ' + r.seen + ' instead of ' + d.host : 'CNAME record not found yet'),
-        r.ssl ? line(r.ssl === 'active', r.ssl === 'active' ? 'HTTPS certificate is active' : 'HTTPS certificate is being made (' + r.ssl.replace(/_/g, ' ') + ')') : d.auto_https || !r.txt ? null : line(false, 'HTTPS for this domain is switched on by PhotoZone support. Contact us after both records show ✓.'),
-        !r.txt || !r.cname ? h('p', { class: 'pzc-hint', text: 'New DNS records usually appear within minutes, sometimes a few hours.' }) : null);
-    });
-    return h('section', { class: 'pzc-hcard pzc-dom' }, h('div', { class: 'pzc-dom-head' }, h('h4', { text: x.domain }), h('small', { class: x.verified ? 'pzc-ok' : 'pzc-hint', text: x.verified ? 'Verified' : 'Waiting for DNS' })),
-      h('label', { class: 'pzc-label', text: 'Shows' }), pick, x.root_folder_id && !x.site_id ? h('small', { class: 'pzc-hint', text: 'Files from the folder ' + (names[x.root_folder_id] || '') }) : null,
-      h('p', { class: 'pzc-hint', text: 'Add these two records where you bought the domain (DNS settings). Some providers want the name without “.' + x.domain.split('.').slice(-2).join('.') + '” at the end.' }),
-      record('CNAME', x.domain, d.host), record('TXT', '_pzhosting.' + x.domain, 'pzhosting=' + x.token), status,
-      h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Check records', onclick: check }),
-        x.verified ? h('a', { class: 'pzc-btn pzc-btn-sm', href: 'https://' + x.domain + '/', target: '_blank', rel: 'noopener', text: 'Open' }) : null,
-        h('button', { class: 'pzc-link-btn', text: 'Remove', onclick: act(async () => { if (!(await PZC.confirm(x.domain + ' will stop working.', { title: 'Remove domain?', ok: 'Remove', danger: true }))) return; await PZC.api('hosting.php', { body: { action: 'domain_remove', domain: x.domain } }); refresh(); }) })));
+  // "www.example.com.bd" -> name "www" under "example.com.bd": most DNS providers ask only for the first part.
+  const split = (full) => { const p = full.split('.'), n = p.length > 2 && p[p.length - 1].length === 2 && ['com', 'co', 'net', 'org', 'gov', 'edu', 'ac'].includes(p[p.length - 2]) ? 3 : 2; return { name: p.slice(0, -n).join('.') || '@', zone: p.slice(-n).join('.') }; };
+  const record = (type, full, value) => {
+    const s = split(full);
+    return h('div', { class: 'pzc-dns-rec' }, h('b', { text: type + ' record' }),
+      h('div', { class: 'pzc-dns-row' }, h('span', { text: 'Type' }), h('code', { text: type })),
+      h('div', { class: 'pzc-dns-row' }, h('span', { text: 'Name' }), h('code', { text: s.name }), copy(s.name)),
+      h('div', { class: 'pzc-dns-row' }, h('span', { text: type === 'TXT' ? 'Value' : 'Target' }), h('code', { text: value }), copy(value)),
+      h('small', { class: 'pzc-hint', text: 'Full name: ' + full + ' · TTL: Auto' + (type === 'CNAME' ? ' · If your DNS is on Cloudflare, set it to “DNS only”' : '') }));
   };
-  PZC.fill(el.content, head, add, h('div', { class: 'pzc-hgrid' }, d.domains.map(card)));
+  const card = (x) => {
+    const status = h('ol', { class: 'pzc-dom-steps' }), note = h('div', { class: 'pzc-dns-status' }), badge = h('small', { class: x.verified ? 'pzc-ok' : 'pzc-hint', text: x.verified ? 'Ownership proven' : 'Waiting for DNS' }), pick = siteSelect(x.site_id);
+    pick.addEventListener('change', act(async () => { await PZC.api('hosting.php', { body: { action: 'domain_site', domain: x.domain, site: +pick.value } }); PZC.toast('Saved. It can take 5 minutes to show.', 'ok'); }));
+    // state: 'done' | 'now' (being set up or needs you) | 'wait' (starts after the step before it)
+    const step = (state, title, text) => h('li', { class: state }, h('i', { text: state === 'done' ? '✓' : state === 'now' ? '…' : '' }), h('div', null, h('b', { text: title }), h('small', { text })));
+    const draw = (r) => {
+      const t = !!(r && r.txt), c = !!(r && r.cname), auto = r ? r.auto : d.auto_https, reg = t && !!(r && r.registered && r.registered !== 'error'), https = !!(r && r.ssl === 'active');
+      PZC.fill(status,
+        step(t ? 'done' : 'now', 'Prove the domain is yours', t ? 'TXT record found.' : 'Add the TXT record below.'),
+        step(c ? 'done' : 'now', 'Point the domain here', c ? 'CNAME record found.' : r && r.seen ? 'It points to ' + r.seen + '. Change the target to ' + d.host + '.' : 'Add the CNAME record below.'),
+        step(reg ? 'done' : t ? 'now' : 'wait', 'Register the domain', reg ? 'Registered.' : !t ? 'Starts after step 1.' : !auto ? 'PhotoZone support does this. Contact us after steps 1 and 2.' : 'Could not register yet. We will try again at the next check.'),
+        step(https ? 'done' : reg && c ? 'now' : 'wait', 'Secure it with HTTPS', https ? 'Certificate is active.' : reg && c ? 'Certificate is being made' + (r.ssl ? ' (' + r.ssl.replace(/_/g, ' ') + ')' : '') + '. This usually takes a few minutes.' : 'Starts after steps 2 and 3.'));
+      if (t) { badge.className = https && c ? 'pzc-ok' : 'pzc-warntext'; badge.textContent = https && c ? 'Live' : 'Setting up'; }
+      return t && c && https;
+    };
+    let tries = 0, timer = 0, busy = false;
+    const run = async () => {
+      clearTimeout(timer); if (busy) return; busy = true;
+      PZC.fill(note, h('p', { class: 'pzc-hint', text: 'Checking…' }));
+      try {
+        const r = await PZC.api('hosting.php', { body: { action: 'domain_verify', domain: x.domain } }), done = draw(r);
+        const again = !done && ++tries < 10 && (r.auto || !r.txt || !r.cname);
+        PZC.fill(note, ...(r.errors || []).map((m) => h('p', { class: 'pzc-warntext', text: '* ' + m })),
+          h('p', { class: done ? 'pzc-ok' : 'pzc-hint', text: done ? '✓ Your domain is live.' : 'Last checked ' + new Date().toLocaleTimeString() + '. ' + (again ? 'Checking again in 45 seconds.' : 'Press “Check now” to look again.') + ' DNS changes can take a few hours.' }));
+        if (again) timer = setTimeout(() => { if (status.isConnected && !document.hidden) run().catch(() => {}); }, 45000);
+      } catch (e) { PZC.fill(note); throw e; } finally { busy = false; }
+    };
+    draw(null);
+    setTimeout(() => { if (status.isConnected) run().catch(() => {}); }, 300);
+    const s = split(x.domain);
+    return h('section', { class: 'pzc-hcard pzc-dom' }, h('div', { class: 'pzc-dom-head' }, h('h4', { text: x.domain }), badge),
+      h('label', { class: 'pzc-label', text: 'Shows' }), pick, x.root_folder_id && !x.site_id ? h('small', { class: 'pzc-hint', text: 'Files from the folder ' + (names[x.root_folder_id] || '') }) : null,
+      status, note,
+      h('p', { class: 'pzc-hint', text: 'Open the DNS settings where you bought ' + s.zone + ' and add these two records:' }),
+      s.name === '@' ? h('p', { class: 'pzc-warntext', text: '* A bare domain only works if your DNS provider supports “CNAME flattening”. Using www.' + x.domain + ' is easier.' }) : null,
+      record('TXT', '_pzhosting.' + x.domain, 'pzhosting=' + x.token), record('CNAME', x.domain, d.host),
+      h('div', { class: 'pzc-row' }, h('button', { class: 'pzc-btn pzc-btn-sm pzc-btn-primary', text: 'Check now', onclick: act(async () => { tries = 0; await run(); }) }),
+        h('a', { class: 'pzc-btn pzc-btn-sm', href: 'https://' + x.domain + '/', target: '_blank', rel: 'noopener', text: 'Open' }),
+        h('button', { class: 'pzc-link-btn', text: 'Remove', onclick: act(async () => { if (!(await PZC.confirm(x.domain + ' will stop working.', { title: 'Remove domain?', ok: 'Remove', danger: true }))) return; clearTimeout(timer); await PZC.api('hosting.php', { body: { action: 'domain_remove', domain: x.domain } }); refresh(); }) })));
+  };
+  PZC.fill(el.content, head, add, h('div', { class: 'pzc-hgrid' }, d.domains.map(card)),
+    h('p', { class: 'pzc-hint', text: '* Your websites get no trackers, cookies or visitor statistics from us. We only count total bandwidth and requests for your plan limit.' }));
 }
 const renderActivity = act(async () => {
   const page = S.actPage || 1, r = await PZC.api('activity.php', { method: 'GET', query: { page } }), ic = { upload: 'UP', import: 'IN', export: 'OUT', hosting: 'HOST', share: 'LINK', delete: 'DEL' };
