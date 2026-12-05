@@ -1,0 +1,46 @@
+/* Team Admin (admin/admin_team_page). Loaded after admin_team.css. */
+.ta h1 { font-size: 24px; margin-bottom: 14px }
+.ta button.main { background: #d9a84a; border-color: #d9a84a; color: #15130d }
+.ta input[type=text], .ta input[type=email], .ta input[type=url], .ta textarea { font: inherit; color: #d6dade; background: #171b20; border: 1px solid #303840; border-radius: 2px; padding: 6px 10px; width: 100% }
+.ta textarea { min-height: 96px; resize: vertical }
+.ta input::placeholder, .ta textarea::placeholder { color: #66707a }
+.ta :focus-visible { outline: 2px solid #d9a84a; outline-offset: 1px }
+.ta #list li { cursor: default; padding: 6px 4px }
+.ta #list .who { flex: 1; min-width: 0; cursor: pointer; background: none; border: 0; text-align: left; padding: 0; display: flex; gap: 11px; align-items: center }
+.ta #list .who > span { min-width: 0; overflow-wrap: anywhere }
+.ta #list .who span span { display: block }
+.ta #list li.off .who { opacity: .55 }
+.ta #list .move { display: flex; flex-direction: column; gap: 2px }
+.ta #list .move button { padding: 0 8px; font-size: 12px; line-height: 1.7 }
+.ta .face { display: inline-block; text-align: center; line-height: 52px; color: #66707a }
+.ta .warn { font-size: 12.5px }
+.ta .note { margin: 8px 0 }
+.ta .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-bottom: 12px }
+.ta .fields label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #808a93 }
+.ta .fields .wide { grid-column: 1 / -1 }
+.ta label.tick { display: flex; flex-direction: row; align-items: center; color: #d6dade; font-size: 14px; gap: 4px; margin: 4px 14px 4px 0 }
+.ta fieldset { border: 0; border-top: 1px solid #252b31; padding: 12px 0 4px; min-width: 0 }
+.ta legend { font: 400 17px Georgia, serif; padding-right: 10px }
+.ta .choices { display: flex; flex-wrap: wrap; margin-bottom: 8px }
+.ta .results { margin: 4px 0 10px }
+.ta .results button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; margin-bottom: 4px }
+.ta .results img { width: 30px; height: 38px; object-fit: cover }
+.ta .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 }
+.ta .picture { display: flex; gap: 14px; align-items: start; margin-bottom: 12px }
+.ta .picture > div { flex: 1; min-width: 0 }
+.ta .picture input[type=file] { margin: 8px 0; max-width: 100% }
+.ta .nums { display: flex; flex-wrap: wrap; gap: 26px; margin: 4px 0 10px }
+.ta .nums b { display: block; font: 400 22px Georgia, serif }
+.ta .nums span { font-size: 12px; color: #808a93 }
+.ta .scroll { overflow-x: auto }
+.ta #pages td.n, .ta #pages th.n { text-align: right }
+.ta #pages img, .ta #pages .face { width: 30px; height: 38px; line-height: 38px; object-fit: cover; margin-right: 8px; vertical-align: middle }
+.ta #texts { max-width: 720px }
+.ta #texts label { display: block; font-size: 12px; color: #808a93; margin-bottom: 12px }
+.ta #msg.bad { border-color: #6b3a34; color: #ffb0a4 }
+.ta #msg { max-width: min(520px, calc(100vw - 32px)); z-index: 5 }
+@media (max-width: 600px) { .ta .fields { grid-template-columns: 1fr } .ta main { padding: 14px } }
+.ta .picture > div:first-child { flex: none }
+.ta .picture label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #808a93 }
+.ta #editor p a { margin-right: 16px }
+.ta #pages td { vertical-align: middle }

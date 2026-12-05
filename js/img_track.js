@@ -1,5 +1,5 @@
 /*!
- * img_track.js v1.0.2  -  PhotoZone Graphy universal image tracker   (host on https://cdn.photozonegraphy.com/js/img_track.js)
+ * img_track.js v1.0.3  -  PhotoZone Graphy universal image tracker   (host on https://cdn.photozonegraphy.com/js/img_track.js)
  *
  * ONE tracker for every page. A page never writes its own tracking: it only labels its images.
  *
@@ -60,7 +60,7 @@
   try { if (W.localStorage.getItem('pzg_notrack') === '1') off = true; } catch (e) { }
   var NOH = { id: 0, end: function () { } };
   if (off || !('IntersectionObserver' in W) || !W.JSON) {
-    W.ImgTrack = { version: '1.0.2', off: true, fmt: fmt, applyCounts: applyCounts, on: function () { }, view: function () { return NOH; }, endView: function () { }, act: function () { }, scan: function () { }, flush: function () { } };
+    W.ImgTrack = { version: '1.0.3', off: true, fmt: fmt, applyCounts: applyCounts, on: function () { }, view: function () { return NOH; }, endView: function () { }, act: function () { }, scan: function () { }, flush: function () { } };
     return;
   }
 
@@ -164,9 +164,9 @@
       var host = a.closest('[data-imgt-id]'); if (!host) return;
       var id = parseInt(host.getAttribute('data-imgt-id'), 10); if (!(id > 0)) return;
       var c = ctxOf(host);
-      if (c.ent === 'profile') {
+      if (c.ent === 'profile' || /^(juror|staff|amb)page$/.test(c.ent)) {
         if (e.target.closest('button') || (e.type === 'auxclick' && e.button !== 1)) return;
-        act('profile_open', id, { ent: 'profile', surface: c.sf, src: c.sc });
+        act('profile_open', id, { ent: c.ent, surface: c.sf, src: c.sc });
         flush();
       }
       W.localStorage.setItem(OKEY, JSON.stringify({ id: id, e: c.ent, sf: c.sf, sc: c.sc, t: Date.now() }));
@@ -353,7 +353,7 @@
   W.addEventListener('pagehide', leaving);
 
   W.ImgTrack = {
-    version: '1.0.2', stats: function () { return STAT; }, did: did, fmt: fmt, applyCounts: applyCounts, on: on,
+    version: '1.0.3', stats: function () { return STAT; }, did: did, fmt: fmt, applyCounts: applyCounts, on: on,
     view: startView, endView: function (h) { if (h && h.end) h.end(); }, act: act, scan: scan, flush: function () { flush(); }
   };
 })(window, document);

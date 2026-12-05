@@ -135,9 +135,10 @@
 
   const ith = i => i && i.thumb ? '<img class="ith" loading="lazy" alt="" src="' + esc(i.thumb) + '">' : '<span class="ith none"></span>';
   const hrefD = (e, id) => '#detail:' + (e || 0) + ':' + id;
+  const entTag = e => Number(e) === 0 ? '#' : ((CFG.ents || {})[e] || 'Item') + ' #';
   const imgCell = r => {
     const i = r.info || {}, who = i.owner_name || i.username || '';
-    return '<div class="il">' + ith(i) + '<div class="tx"><a href="' + hrefD(r.ent, r.id) + '">' + esc(i.title || ('Image #' + r.id)) + '</a><small>' + esc((who ? who + ' · ' : '') + (Number(r.ent) === 2 ? 'Profile #' : (Number(r.ent) === 1 ? 'Juror #' : '#')) + r.id + (i.code ? ' · ' + i.code : '')) + '</small></div></div>';
+    return '<div class="il">' + ith(i) + '<div class="tx"><a href="' + hrefD(r.ent, r.id) + '">' + esc(i.title || ('Image #' + r.id)) + '</a><small>' + esc((who ? who + ' · ' : '') + entTag(r.ent) + r.id + (i.code ? ' · ' + i.code : '')) + '</small></div></div>';
   };
 
   /* ------------------------------------------------------------ chrome helpers */
@@ -367,7 +368,7 @@
     api('image', { id: D.id, e: D.e }).then(d => {
       const i = d.info || {}, pub = i.code ? (i.curated ? '/curated/' : '/gallery/') + i.code : '';
       let h = '<div class="card"><div class="dh">' + (i.thumb ? '<img class="ith lg" alt="" src="' + esc(i.thumb) + '">' : '<span class="ith lg none"></span>') +
-        '<div class="meta"><h2>' + esc(i.title || ('Image #' + d.id)) + '</h2><div class="muted">' + (Number(d.ent) === 2 ? 'Member profile' : (Number(d.ent) === 1 ? 'Juror image' : 'Gallery image')) + ' #' + d.id + (i.code ? ' · ' + esc(i.code) : '') + (i.status ? ' · ' + esc(i.status) : '') + (i.created ? ' · uploaded ' + esc(String(i.created).slice(0, 10)) : '') + '</div>' +
+        '<div class="meta"><h2>' + esc(i.title || ('Image #' + d.id)) + '</h2><div class="muted">' + esc((CFG.ents || {})[d.ent] || 'Gallery image') + ' #' + d.id + (i.code ? ' · ' + esc(i.code) : '') + (i.status ? ' · ' + esc(i.status) : '') + (i.created ? ' · uploaded ' + esc(String(i.created).slice(0, 10)) : '') + '</div>' +
         (i.owner ? '<div style="margin-top:4px">By <a href="#images" data-owner="' + i.owner + '" data-oname="' + esc(i.owner_name || i.username) + '">' + esc(i.owner_name || i.username || ('user #' + i.owner)) + '</a>' + (i.username ? ' <span class="muted">@' + esc(i.username) + '</span>' : '') + '</div>' : '') +
         '<div class="chips tags">' + (i.cats ? i.cats.split(',').map(x => x.trim()).filter(Boolean).slice(0, 6).map(x => '<span class="chip ac">' + esc(x) + '</span>').join('') : '') + (i.tags ? i.tags.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => '<span class="chip">#' + esc(x) + '</span>').join('') : '') + '</div>' +
         (i.ai ? '<p class="muted" style="margin:8px 0 0;font-size:13px">' + esc(i.ai) + '</p>' : '') + '</div>' +
@@ -626,7 +627,7 @@
 
   /* ---- global search: id, short code, link, title, photographer, tags, categories, AI text ---- */
   const gs = $('#gs'), gr = $('#gsRes'); let gt = null, gSeq = 0;
-  const hit = (r) => { const i = r.info || {}, who = i.owner_name || i.username || ''; return '<button type="button" class="res" data-e="' + r.ent + '" data-id="' + r.id + '">' + ith(i) + '<span class="tx"><b>' + esc(i.title || ('Image #' + r.id)) + '</b><small>' + esc((who ? who + ' · ' : '') + (Number(r.ent) === 2 ? 'Profile #' : (Number(r.ent) === 1 ? 'Juror #' : '#')) + r.id + (i.code ? ' · ' + i.code : '') + (i.status && i.status !== 'approved' ? ' · ' + i.status : '')) + '</small>' + (r.exact ? '<span class="chips"><span class="chip ac">exact match</span></span>' : (r.chips && r.chips.length ? '<span class="chips">' + r.chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('') + '</span>' : '')) + '</span><span class="nums">' + F(r.views) + ' views<br>' + F(r.imp) + ' impr.</span></button>'; };
+  const hit = (r) => { const i = r.info || {}, who = i.owner_name || i.username || ''; return '<button type="button" class="res" data-e="' + r.ent + '" data-id="' + r.id + '">' + ith(i) + '<span class="tx"><b>' + esc(i.title || ('Image #' + r.id)) + '</b><small>' + esc((who ? who + ' · ' : '') + entTag(r.ent) + r.id + (i.code ? ' · ' + i.code : '') + (i.status && i.status !== 'approved' ? ' · ' + i.status : '')) + '</small>' + (r.exact ? '<span class="chips"><span class="chip ac">exact match</span></span>' : (r.chips && r.chips.length ? '<span class="chips">' + r.chips.map(c => '<span class="chip">' + esc(c) + '</span>').join('') + '</span>' : '')) + '</span><span class="nums">' + F(r.views) + ' views<br>' + F(r.imp) + ' impr.</span></button>'; };
   gs.addEventListener('input', () => {
     clearTimeout(gt); const q = gs.value.trim();
     if (q.length < 2) { gr.hidden = true; return; }

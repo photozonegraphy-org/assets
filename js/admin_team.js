@@ -122,8 +122,7 @@
     var add = el('select', {}, ADDABLE.filter(function (t) { return have.indexOf(t) < 0; }).map(function (t) { return el('option', { value: t, textContent: LABELS[t] }); }));
     var addTitle = el('input', { placeholder: 'Title, for example Juror' });
     if (add.options.length) box.append(el('div', { className: 'row', style: 'margin-top:12px' }, [add, addTitle, btn('Add role', async function () { await post('add_role', { id: id, tbl: add.value, title: addTitle.value }); await again('Role added.'); })]));
-    box.append(el('p', { className: 'muted' }, ['New profile pages are created in ', el('a', { href: '/admin/admin_jurors', textContent: 'Jurors' }), ', ', el('a', { href: '/admin/admin_staff', textContent: 'Staff' }),
-      ' or ', el('a', { href: '/admin/admin_ambassadors', textContent: 'Ambassadors' }), '. They join the matching person here by account or by name and country.']));
+    box.append(el('p', { className: 'muted' }, ['New profile pages are made and connected in ', el('a', { href: '/admin/admin_team_page', textContent: 'Team Admin' }), '. They join the matching person here by account or by name and country.']));
     var mq = el('input', { placeholder: 'Search the duplicate by name' }), found = el('div');
     box.append(el('h3', { textContent: 'Same person twice?' }), el('div', { className: 'row' }, [mq, btn('Find', async function () {
       var r = await get('list', { q: mq.value.trim() });

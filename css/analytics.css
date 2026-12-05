@@ -1553,3 +1553,12 @@ input[type=color] {
     border: 0
   }
 }
+
+/* visits per page: member profile, juror, staff and ambassador pages */
+.reach-pages { margin: 0 0 28px; overflow-x: auto; }
+.reach-pages h2 { font-size: 1rem; margin: 0 0 8px; }
+.reach-pages table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.reach-pages th, .reach-pages td { padding: 8px 10px; text-align: right; border-bottom: 1px solid rgba(128, 128, 128, .25); white-space: nowrap; }
+.reach-pages th:first-child, .reach-pages td:first-child { text-align: left; padding-left: 0; }
+.reach-pages a { color: inherit; text-decoration: underline; }
+.reach-note { font-size: .8rem; margin: 8px 0 0; color: #8a6a1f; }

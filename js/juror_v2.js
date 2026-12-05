@@ -68,7 +68,11 @@
       track(e.target.getAttribute('data-tt'), e.target.getAttribute('data-ti'), 'view');
     });
   }, { threshold: 0.5 }) : null;
+  /* the same photos in the site's image tracker (img_track.js): 'image' = member upload, 'juror_image' = juror gallery */
+  function imgEnt(t) { return t === 'image' ? 'img' : (t === 'juror_image' ? 'juror' : ''); }
   $$('.gal-item').forEach(function (n) {
+    var ent = P.track ? imgEnt(n.getAttribute('data-tt')) : '';
+    if (ent) { n.setAttribute('data-imgt-ent', ent); n.setAttribute('data-imgt-surface', 'juror'); n.setAttribute('data-imgt-id', n.getAttribute('data-ti')); }
     if (imgIO) imgIO.observe(n); else { var im = $('img[data-src]', n); if (im) { im.src = im.getAttribute('data-src'); im.classList.add('lz'); } }
     if (viewIO) viewIO.observe(n);
   });
@@ -178,6 +182,8 @@
       if (!it.single) renderInfo(it);
       if (it.k) { try { history.replaceState(null, '', '#photo-' + it.k); } catch (e) { } }
       if (it.t && it.i) track(it.t, it.i, 'click');
+      if (V.seen) { V.seen.end(); V.seen = null; }
+      if (P.track && window.ImgTrack && imgEnt(it.t) && it.i) V.seen = window.ImgTrack.view({ id: it.i, ent: imgEnt(it.t), el: jvImg, surface: 'juror', src: 'viewer' });
     }
     function openV(list, i, trigger) {
       V.list = list; V.i = i; V.last = trigger || document.activeElement;
@@ -186,6 +192,7 @@
       show(); $('#jvClose').focus();
     }
     function closeV() {
+      if (V.seen) { V.seen.end(); V.seen = null; }
       jv.classList.remove('op'); jv.hidden = true; document.documentElement.classList.remove('jv-open'); jvImg.removeAttribute('src');
       if (location.hash.indexOf('#photo-') === 0) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
       if (V.last && V.last.focus) V.last.focus();
