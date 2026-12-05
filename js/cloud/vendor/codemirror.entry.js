@@ -61,15 +61,17 @@ function create(parent) {
     const lang = language(ext);
     const extra = completions && lang.language ? [lang.language.data.of({ autocomplete: completions })] : [];
     if (!lang.language) extra.push(EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }]));
-    return EditorState.create({ doc, extensions: [
-      keymap.of(keys || []), lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(),
-      EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), rectangularSelection(), crosshairCursor(),
-      highlightActiveLine(), highlightSelectionMatches(), indentUnit.of('  '), EditorState.tabSize.of(2),
-      keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
-      lang, extra, themeBox.of(skin(dark)), wrapBox.of(wrap ? EditorView.lineWrapping : []),
-      EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'Code editor' }),
-      EditorView.updateListener.of((u) => { if (u.docChanged && onChange) onChange(u.state); if ((u.selectionSet || u.docChanged) && onCursor) onCursor(u.state); })
-    ] });
+    return EditorState.create({
+      doc, extensions: [
+        keymap.of(keys || []), lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(),
+        EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), autocompletion(), rectangularSelection(), crosshairCursor(),
+        highlightActiveLine(), highlightSelectionMatches(), indentUnit.of('  '), EditorState.tabSize.of(2),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
+        lang, extra, themeBox.of(skin(dark)), wrapBox.of(wrap ? EditorView.lineWrapping : []),
+        EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'Code editor' }),
+        EditorView.updateListener.of((u) => { if (u.docChanged && onChange) onChange(u.state); if ((u.selectionSet || u.docChanged) && onCursor) onCursor(u.state); })
+      ]
+    });
   };
   const refresh = () => view.dispatch({ effects: [themeBox.reconfigure(skin(dark)), wrapBox.reconfigure(wrap ? EditorView.lineWrapping : [])] });
   return {
