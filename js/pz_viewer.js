@@ -48,7 +48,7 @@
       if (ul.children.length) panel.appendChild(ul);
     }
     var dl = el('dl', 'pzv-specs');
-    spec(dl, 'Camera', it.cam); spec(dl, 'Lens', it.ln); spec(dl, 'Views', it.v > 0 ? it.v.toLocaleString() : '');
+    spec(dl, 'Camera', it.cam); spec(dl, 'Lens', it.ln); spec(dl, 'Views', it.v > 0 ? (W.ImgTrack && W.ImgTrack.fmt ? W.ImgTrack.fmt(it.v) : String(it.v)) : '');
     if (dl.children.length) panel.appendChild(dl);
     var acts = el('div', 'pzv-btns');
     if (it.key && it.id) {

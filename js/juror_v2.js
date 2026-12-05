@@ -8,6 +8,7 @@
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function nf(n) { try { return Number(n).toLocaleString(); } catch (e) { return String(n); } }
+  function short(n) { return window.ImgTrack && window.ImgTrack.fmt ? window.ImgTrack.fmt(n) : nf(n); }     // 1258 -> 1.2k
 
   /* ───────── universal tracking (same endpoint and definitions on every page) ─────────
      view  = item on screen (>=50%) / page opened — once per visitor per 30 min
@@ -48,7 +49,7 @@
   if (P.showViews && $('#pvLine')) {
     counts([['juror', P.jurorId]]).then(function (t) {
       var v = (t['juror:' + P.jurorId] || {}).v || 0;
-      if (v > 0) { var n = $('#pvLine'); n.textContent = nf(v) + ' profile view' + (v === 1 ? '' : 's'); n.hidden = false; }
+      if (v > 0) { var n = $('#pvLine'); n.textContent = short(v) + ' profile view' + (v === 1 ? '' : 's'); n.hidden = false; }
     });
   }
 
@@ -71,7 +72,7 @@
   /* the same photos in the site's image tracker (img_track.js): 'image' = member upload, 'juror_image' = juror gallery */
   function imgEnt(t) { return t === 'image' ? 'img' : (t === 'juror_image' ? 'juror' : ''); }
   $$('.gal-item').forEach(function (n) {
-    var ent = P.track ? imgEnt(n.getAttribute('data-tt')) : '';
+    var ent = imgEnt(n.getAttribute('data-tt'));        // signed-in owners and admins are counted too; the server labels them
     if (ent) { n.setAttribute('data-imgt-ent', ent); n.setAttribute('data-imgt-surface', 'juror'); n.setAttribute('data-imgt-id', n.getAttribute('data-ti')); }
     if (imgIO) imgIO.observe(n); else { var im = $('img[data-src]', n); if (im) { im.src = im.getAttribute('data-src'); im.classList.add('lz'); } }
     if (viewIO) viewIO.observe(n);
@@ -144,7 +145,7 @@
         counts([[it.t, it.i]]).then(function (t) {
           if (tok !== V.tok) return;
           var r = t[key] || { v: 0, c: 0 };
-          vw.textContent = nf(r.v) + ' view' + (r.v === 1 ? '' : 's') + ' · ' + nf(r.c) + ' open' + (r.c === 1 ? '' : 's');
+          vw.textContent = short(r.v) + ' view' + (r.v === 1 ? '' : 's') + ' · ' + short(r.c) + ' open' + (r.c === 1 ? '' : 's');
         });
       }
       if (it.wm === 1) jvInfo.appendChild(el('p', 'jv-wm', 'Watermark' + (it.ws ? ': ' + it.ws : '') + ' (the photographer\u2019s choice). The grid thumbnail is unmarked.'));
@@ -194,7 +195,7 @@
       if (it.k) { try { history.replaceState(null, '', photoLink(it)); } catch (e) { } }
       if (it.t && it.i) track(it.t, it.i, 'click');
       if (V.seen) { V.seen.end(); V.seen = null; }
-      if (P.track && window.ImgTrack && imgEnt(it.t) && it.i) V.seen = window.ImgTrack.view({ id: it.i, ent: imgEnt(it.t), el: jvImg, surface: 'juror', src: 'viewer', nav: how || 'open' });
+      if (window.ImgTrack && imgEnt(it.t) && it.i) V.seen = window.ImgTrack.view({ id: it.i, ent: imgEnt(it.t), el: jvImg, surface: 'juror', src: 'viewer', nav: how || 'open' });
     }
     function openV(list, i, trigger, how) {
       V.list = list; V.i = i; V.last = trigger || document.activeElement;

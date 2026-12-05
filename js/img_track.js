@@ -25,7 +25,7 @@
  *      data-imgt-variant="thumb|main"   (default thumb for impressions)
  *      data-imgt-surface, data-imgt-src, data-imgt-pos
  *
- *  Numbers for display:  ImgTrack.fmt(52823) -> "52.8k"     ImgTrack.applyCounts(root) formats every [data-imgt-count].
+ *  Numbers for display:  ImgTrack.fmt(1258) -> "1.2k"     ImgTrack.applyCounts(root) formats every [data-imgt-count].
  *  Opt a browser out:    localStorage.setItem('pzg_notrack','1')
  */
 (function (W, D) {
@@ -43,7 +43,7 @@
     var U = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']];
     for (var i = 0; i < U.length; i++) {
       var u = U[i][0]; if (n < u) continue;
-      var whole = Math.floor(n / u), dec = whole < 10 ? 2 : (whole < 100 ? 1 : 0), p = Math.pow(10, dec);
+      var whole = Math.floor(n / u), dec = whole < 100 ? 1 : 0, p = Math.pow(10, dec);
       var scaled = Math.floor(n * p / u), s = String(Math.floor(scaled / p));
       if (dec) { var f = String(scaled % p); while (f.length < dec) f = '0' + f; f = f.replace(/0+$/, ''); if (f) s += '.' + f; }
       return s + U[i][1];

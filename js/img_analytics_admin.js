@@ -236,7 +236,7 @@
       kpi('Avg view time', SEC(t.avg_s), 'active viewing only', t.avg_s != null && p.avg_s != null ? '<span class="k-d ' + (t.avg_s >= p.avg_s ? 'up' : 'down') + '">' + (t.avg_s >= p.avg_s ? '+' : '') + (t.avg_s - p.avg_s).toFixed(1) + ' s vs previous</span>' : '') +
       kpi('Interactions', N(t.act_n), 'likes, shares and more · ' + PCT(t.eng) + ' of views', delta(t.act_n, p.act_n)) +
       kpi('Flagged', PCT(t.susp_pct), N(t.susp_n) + ' events kept apart, never counted as valid') + '</div>';
-    h += '<p class="muted" style="margin:-4px 2px 14px">' + (d.pending ? N(d.pending) + ' recent events are waiting to be counted (they count a few minutes after they happen). ' : '') + N(d.raw_rows) + ' raw events stored. Public pages show the <b>valid</b> numbers, shortened like 1.25k.</p>';
+    h += '<p class="muted" style="margin:-4px 2px 14px">' + (d.pending ? N(d.pending) + ' recent events are waiting to be counted (they count a few minutes after they happen). ' : '') + N(d.raw_rows) + ' raw events stored. Public pages show the <b>valid</b> numbers, shortened like 1.2k.</p>';
     h += card('Trend', trendChart(), 'valid impressions and views per day, dashed = previous period');
     h += protectCard(d.protect);
     const fun = [['Shown in a list', t.imp_valid, 'valid impressions'], ['Opened', t.view_valid, PCT(t.ctr) + ' of impressions'], ['Qualified views', t.view_qual, t.view_valid ? PCT(t.view_qual / t.view_valid * 100) + ' of views' : '-'], ['Interactions', t.act_n, PCT(t.eng) + ' of views']];

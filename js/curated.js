@@ -719,8 +719,9 @@ function panelHtml(d, full) {
 
   h += '<div id="photoQr" hidden><canvas aria-label="Scan to open this photo"></canvas><p>Scan to open this photo.</p></div>';
   h += '<div class="gm-more"><div id="gmBy" hidden><h3 class="gm-rowh">More by ' + eh(d.full_name) + '</h3><div class="gm-row" id="gmByRow"></div></div>' +
-    '<div id="similarSection" hidden><h3 class="gm-rowh">More like this</h3><div class="gm-sim" id="similarGrid"></div>' +
-    '<div class="pzg-modal-spinner" id="similarSpinner"></div><div class="pzg-modal-end" id="similarEnd">That\'s all for now</div></div></div>';
+    '<div id="similarSection" hidden><h3 class="gm-rowh">More like this</h3><div class="gm-sim" id="similarGrid"></div></div>' +
+    '<div id="pickedSection" hidden><h3 class="gm-rowh">Check out more photographs picked from our gallery</h3><div class="gm-sim" id="pickedGrid"></div></div>' +
+    '<div class="pzg-modal-spinner" id="similarSpinner"></div><div class="pzg-modal-end" id="similarEnd">That\'s all for now</div></div>';
   return h;
 }
 
@@ -824,17 +825,19 @@ function loadMoreSimilar() {
     .then(function (r) { return r.json(); })
     .then(function (data) {
       if (similarState.imageId !== forId) return;
-      const grid = document.getElementById('similarGrid');
-      if (!grid) return;
+      const grid = document.getElementById('similarGrid'), picked = document.getElementById('pickedGrid');
+      if (!grid || !picked) return;
       if (!data.success || !data.images || !data.images.length) {
         similarState.hasMore = false;
         const end = document.getElementById('similarEnd');
-        if (end && grid.children.length) end.classList.add('show');
+        if (end && (grid.children.length || picked.children.length)) end.classList.add('show');
         return;
       }
-      const section = document.getElementById('similarSection');
-      if (section) section.hidden = false;
-      data.images.forEach(function (im) { grid.appendChild(buildSimilarCard(im)); });
+      data.images.forEach(function (im) {
+        const box = im.picked ? picked : grid;        // "picked" photographs are not matches, so they get their own heading
+        box.appendChild(buildSimilarCard(im));
+        box.parentElement.hidden = false;
+      });
       similarState.offset = data.next_offset;
       similarState.hasMore = data.has_more;
       if (!similarState.hasMore) { const end = document.getElementById('similarEnd'); if (end) end.classList.add('show'); }
@@ -860,10 +863,10 @@ function buildSimilarCard(im) {
 }
 function setupSimilarSentinel() {
   if (similarObserver) return;
-  const grid = document.getElementById('similarGrid');
-  if (!grid) return;
-  let sentinel = grid.parentElement.querySelector('.pzg-modal-sentinel');
-  if (!sentinel) { sentinel = document.createElement('div'); sentinel.className = 'pzg-modal-sentinel'; grid.after(sentinel); }
+  const end = document.getElementById('similarEnd');
+  if (!end) return;
+  let sentinel = end.parentElement.querySelector('.pzg-modal-sentinel');
+  if (!sentinel) { sentinel = document.createElement('div'); sentinel.className = 'pzg-modal-sentinel'; end.before(sentinel); }
   similarObserver = new IntersectionObserver(function (entries) { if (entries[0].isIntersecting) loadMoreSimilar(); }, { root: mbody, rootMargin: '300px' });
   similarObserver.observe(sentinel);
 }
