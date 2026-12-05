@@ -1,937 +1,447 @@
 (function () {
   'use strict';
 
+  var IMG = 'https://img.photozonegraphy.com';
+
+  var AUTH = { signup: '/auth/signup', login: '/auth/login' };
+
+  var COLUMNS = [
+    {
+      title: 'Explore', links: [
+        ['About us', '/about'],
+        ['Gallery', '/gallery'],
+        ['Curated gallery', '/curated'],
+        ['Photographers', '/photographers']
+      ]
+    },
+    {
+      title: 'Contests', links: [
+        ['All contests', '/contests'],
+        ['Merit list', '/merit_list'],
+        ['Jurors', '/Juror'],
+        ['Archives', '/archives']
+      ]
+    },
+    {
+      title: 'Services', links: [
+        ['Membership', '/membership'],
+        ['Cloud', '/pricing/cloud'],
+        ['Transfer', '/pricing/transfer'],
+        ['Upload photos', '/upload_image']
+      ]
+    },
+    {
+      title: 'Platform', fullRow: true, links: [
+        ['Our team', '/Team'],
+        ['About Us', '/about'],
+        ['Help centre', '/help/'],
+        ['Contact', '/contact']
+      ]
+    },
+    {
+      title: 'Free tools', desktopOnly: true, links: [
+        ['Image compressor', '/tools/imagecompressor'],
+        ['Background remover', '/tools/bg-remover'],
+        ['PDF to image', '/tools/converter/pdf2img'],
+        ['Image to PDF', '/tools/converter/img2pdf'],
+        ['QR generator', '/tools/qr-generator'],
+        ['EXIF extractor', '/tools/exif-extractor']
+      ]
+    }
+  ];
+
+  var CONTACT = [
+    { title: 'Email us', text: 'info@photozonegraphy.com', href: 'mailto:info@photozonegraphy.com' },
+    { title: 'Call us', text: '+880 15772 56859', href: 'tel:+8801577256859' },
+    { title: 'Based in', text: 'Sylhet, Bangladesh' }
+  ];
+
+  var SOCIALS = [
+    ['Facebook', 'fa-facebook-f', 'https://www.facebook.com/photozonegraphy'],
+    ['Instagram', 'fa-instagram', 'https://www.instagram.com/photozonegraphy'],
+    ['YouTube', 'fa-youtube', 'https://www.youtube.com/@PhotoZoneGraphy'],
+    ['GitHub', 'fa-github', 'https://github.com/photozonegraphy-org'],
+    ['LinkedIn', 'fa-linkedin-in', 'https://www.linkedin.com/company/photozonegraphy']
+  ];
+
+  var PARTNERS = [
+    { href: '/go/faaphotography', src: IMG + '/partners/FAAPhotography_logo.webp', alt: 'FAAPhotography Romania' },
+    { href: '/go/george-wade-photography', src: IMG + '/partners/georgewadephotography_logo.svg', alt: 'George Wade Photography Canada' },
+    { href: '/go/terjhazavandor', src: IMG + '/partners/terjhazavandor_logo.svg', alt: 'Terjhazavandor Romania' },
+    { href: '/go/nexteca', src: IMG + '/partners/nextECA_logo.svg', alt: 'nextECA Bangladesh' }
+  ];
+
+  var RATINGS = [
+    { href: '/go/trustpilot', src: IMG + '/partners/Trustpilot_reviews_logo.svg', alt: 'Trustpilot' },
+    { href: '/go/facebook-reviews', src: IMG + '/partners/Facebook_reviews_logo.svg', alt: 'Facebook' },
+    { href: '/go/simple-reviews-photozone-graphy', src: IMG + '/partners/simple-review-logo-photozone.svg', alt: 'PhotoZone reviews' }
+  ];
+
+  var PACKAGES = [
+    ['Support these Projects', 'https://photozonegraphy.com/membership/'],
+    ['Write Reviews', 'https://photozonegraphy.com/site/reviews/']
+  ];
+
+  var OPEN_SOURCE_BUTTONS = [
+    ['npm', 'fab fa-npm', 'https://www.npmjs.com/~imozumder'],
+    ['GitHub', 'fab fa-github', 'https://github.com/photozonegraphy-org/open-source'],
+    ['Website', 'fa-solid fa-globe', 'https://opensource.photozonegraphy.com/']
+  ];
+
+  var LEGAL = [
+    ['Privacy', '/legal/privacy-policy', ' policy'],
+    ['Terms', '/legal/terms'],
+    ['Refunds', '/legal/refund-policy'],
+    ['AI policy', '/legal/ai-policy'],
+    ['Contest policy', '/legal/contest-guidelines']
+  ];
+
+
   var CSS = `
-  #pzg-footer *,
-  #pzg-footer *::before,
-  #pzg-footer *::after {
-    box-sizing: border-box;
-  }
-
-  #pzg-footer {
-    --ft-marquee-duration: 38s;
-    --ft-bg: #ffffff;
-    --ft-panel: #fbfaf9;
-    --ft-ink: #17120d;
-    --ft-ink3: #47392e;
-    --ft-ink4: #756253;
-    --ft-ink5: #a3927f;
-    --ft-terra: #a83a15;
-    --ft-terra-dark: #8c2f10;
-    --ft-terra-dim: rgba(168, 58, 21, .08);
-    --ft-terra-glow: rgba(168, 58, 21, .25);
-    --ft-border: rgba(23, 18, 13, .08);
-    --ft-border-strong: rgba(23, 18, 13, .13);
-    --ft-spring: cubic-bezier(.34, 1.56, .64, 1);
-    --ft-font-sans: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    --ft-font-serif: 'Lora', Georgia, 'Times New Roman', serif;
-    background: var(--ft-bg);
-    border-top: 1px solid var(--ft-border);
-    padding: 52px 0 0;
-    font-family: var(--ft-font-sans);
-    color: var(--ft-ink);
-    position: relative;
-    contain: layout style;
-    overflow: hidden;
-  }
-
   #pzg-footer-totop {
     display: block;
     width: 100%;
-    background: var(--ft-panel, #fbfaf9);
-    border-top: 1px solid rgba(23, 18, 13, .08);
-    border-bottom: 1px solid rgba(23, 18, 13, .08);
-    color: #47392e;
-    font-family: 'Nunito', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    font-size: .78rem;
-    font-weight: 700;
+    margin: 0;
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid #e5e5e5;
+    background: #f6f6f6;
+    color: #111;
+    font: 700 13px/1.5 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     text-align: center;
-    padding: 14px 0;
     cursor: pointer;
-    transition: background .18s;
   }
+  #pzg-footer-totop:hover { background: #eee; }
+  #pzg-footer-totop i { margin-right: 6px; }
 
-  #pzg-footer-totop:hover { background: #f2ece3; }
-  #pzg-footer-totop i { margin-right: 6px; font-size: .72rem; }
-
-  #pzg-footer .ft-wrap {
-    width: 100%;
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 0 clamp(20px, 5vw, 64px);
-  }
-
-  #pzg-footer .ft-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: clamp(20px, 3vw, 40px);
-    padding-bottom: 36px;
-    border-bottom: 1px solid var(--ft-border);
-  }
-
-  #pzg-footer .ft-col-brand { grid-column: span 2; min-width: 260px; }
-
-  #pzg-footer .ft-col-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-  }
-
-  #pzg-footer .ft-brand-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-
-  #pzg-footer .ft-logo-img {
-    height: 30px;
-    width: auto;
+  #pzg-footer {
+    --ft-ink: #111;
+    --ft-mute: #55555a;
+    --ft-line: #e5e5e5;
+    --ft-head: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --ft-marquee-duration: 46s;
+    container: pzgfooter / inline-size;
     display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #fff;
+    border-top: 1px solid var(--ft-line);
+    color: var(--ft-ink);
+    font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: left;
+    -webkit-font-smoothing: antialiased;
   }
+  #pzg-footer *, #pzg-footer *::before, #pzg-footer *::after { box-sizing: border-box; }
+  #pzg-footer div, #pzg-footer p, #pzg-footer span { margin: 0; padding: 0; }
+  #pzg-footer a { color: inherit; text-decoration: none; }
+  #pzg-footer a:focus-visible { outline: 2px solid var(--ft-ink); outline-offset: 2px; }
+  #pzg-footer img { display: block; width: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; object-fit: contain; }
 
-  #pzg-footer .ft-brand-desc {
-    font-family: var(--ft-font-serif);
-    font-size: .8rem;
-    color: var(--ft-ink4);
-    line-height: 1.75;
-    margin-bottom: 18px;
-    max-width: 270px;
+  #pzg-footer .ft-wrap { width: 100%; max-width: 1440px; margin: 0 auto; padding-left: clamp(16px, 4cqw, 52px); padding-right: clamp(16px, 4cqw, 52px); }
+  #pzg-footer .ft-title { font-family: var(--ft-head); font-size: 16px; font-weight: 600; line-height: 1.3; margin-bottom: 10px; }
+
+  #pzg-footer .ft-main {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.7fr) repeat(5, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: 26px;
+    padding-top: 36px;
+    padding-bottom: 30px;
   }
-
-  #pzg-footer .ft-socials {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  #pzg-footer .ft-social {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    background: var(--ft-panel);
-    border: 1px solid var(--ft-border-strong);
-    display: flex;
+  #pzg-footer .ft-brand { grid-row: 1 / span 2; }
+  #pzg-footer .ft-logo { height: 32px; max-width: 100%; }
+  #pzg-footer .ft-brand-top { display: flex; }
+  #pzg-footer .ft-desc { max-width: 340px; margin: 14px 0 0; color: var(--ft-mute); line-height: 1.65; }
+  #pzg-footer .ft-auth { display: flex; gap: 8px; margin-top: 16px; }
+  #pzg-footer .ft-auth[hidden] { display: none; }
+  #pzg-footer .ft-btn {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--ft-ink4);
-    font-size: .8rem;
-    text-decoration: none;
-    will-change: transform;
-    transition: background .22s var(--ft-spring),
-                border-color .22s,
-                color .22s,
-                transform .22s var(--ft-spring),
-                box-shadow .22s;
+    gap: 7px;
+    padding: 8px 18px;
+    border: 1px solid var(--ft-ink);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
   }
+  #pzg-footer .ft-btn:hover { background: #f1f1f1; }
+  #pzg-footer .ft-btn.ft-fill { background: var(--ft-ink); color: #fff; }
+  #pzg-footer .ft-btn.ft-fill:hover { background: #333; }
+  #pzg-footer .ft-social { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+  #pzg-footer .ft-social a { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--ft-line); border-radius: 50%; font-size: 14px; transition: background .15s, color .15s; }
+  #pzg-footer .ft-social a:hover { background: var(--ft-ink); border-color: var(--ft-ink); color: #fff; }
 
-  #pzg-footer .ft-social:hover {
-    color: #fff;
-    transform: translateY(-3px);
-    box-shadow: 0 8px 16px rgba(23, 18, 13, .18);
-  }
-
-  #pzg-footer .ft-social.fb:hover { background: #1877F2; border-color: #1877F2; }
-  #pzg-footer .ft-social.ig:hover { background: linear-gradient(45deg,#F58529,#DD2A7B,#8134AF,#515BD4); border-color: transparent; }
-  #pzg-footer .ft-social.yt:hover { background: #FF0000; border-color: #FF0000; }
-  #pzg-footer .ft-social.gh:hover { background: #181717; border-color: #181717; }
-  #pzg-footer .ft-social.li:hover { background: #0A66C2; border-color: #0A66C2; }
-
-  #pzg-footer .ft-col-title {
-    font-size: .62rem;
-    font-weight: 800;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: var(--ft-ink3);
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  #pzg-footer .ft-col-title::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--ft-border);
-  }
-
-  #pzg-footer .ft-links {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-
-  #pzg-footer .ft-links a {
-    font-size: .8rem;
-    font-weight: 600;
-    color: var(--ft-ink4);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 1px 0;
-    text-decoration: none;
-    transition: color .18s;
-  }
-
-  #pzg-footer .ft-links a i {
-    font-size: .5rem;
-    color: var(--ft-ink5);
-    transition: color .18s, transform .18s;
-  }
-
-  #pzg-footer .ft-links a:hover { color: var(--ft-terra-dark); }
-  #pzg-footer .ft-links a:hover i { color: var(--ft-terra-dark); transform: translateX(3px); }
-
-  #pzg-footer .ft-contacts {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
+  #pzg-footer .ft-col a { display: block; width: fit-content; max-width: 100%; padding: 3px 0; color: var(--ft-mute); }
+  #pzg-footer .ft-col a:hover, #pzg-footer .ft-contact a:hover, #pzg-footer .ft-legal a:hover { color: var(--ft-ink); text-decoration: underline; text-underline-offset: 3px; }
 
   #pzg-footer .ft-contact {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  #pzg-footer .ft-c-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    flex-shrink: 0;
-    background: var(--ft-panel);
-    border: 1px solid var(--ft-border-strong);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--ft-terra-dark);
-    font-size: .7rem;
-  }
-
-  #pzg-footer .ft-c-text {
-    font-size: .78rem;
-    color: var(--ft-ink4);
-    line-height: 1.55;
-    padding-top: 3px;
-  }
-
-  #pzg-footer .ft-c-text strong {
-    display: block;
-    font-size: .58rem;
-    font-weight: 800;
-    letter-spacing: .1em;
-    text-transform: uppercase;
-    color: var(--ft-ink5);
-    margin-bottom: 2px;
-  }
-
-  #pzg-footer .ft-partners {
-    padding: 32px 0;
-    border-bottom: 1px solid var(--ft-border);
-  }
-
-  #pzg-footer .ft-partners-title {
-    font-size: .62rem;
-    font-weight: 800;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: var(--ft-ink3);
-    margin-bottom: 20px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  #pzg-footer .ft-partners-title::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--ft-border);
-  }
-
-  #pzg-footer .ft-marquee {
-    position: relative;
-    width: 100%;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 92%, transparent 100%);
-  }
-
-  #pzg-footer .ft-marquee-track {
-    display: flex;
-    align-items: center;
-    width: max-content;
-    gap: 96px;
-    animation: none;
-    will-change: transform;
-  }
-
-  #pzg-footer .ft-partner-logo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 56px;
-    flex-shrink: 0;
-    opacity: .8;
-    filter: grayscale(.2);
-    will-change: transform;
-    transition: transform .22s var(--ft-spring), opacity .22s, filter .22s;
-  }
-
-  #pzg-footer .ft-partner-logo:hover {
-    opacity: 1;
-    filter: none;
-    transform: translateY(-3px) scale(1.05);
-  }
-
-  #pzg-footer .ft-partner-logo img {
-    display: block;
-    height: 100%;
-    width: auto;
-    max-width: 150px;
-    object-fit: contain;
-  }
-
-  #pzg-footer .ft-rate {
-    padding: 28px 0;
-    border-bottom: 1px solid var(--ft-border);
-    display: flex;
-    align-items: center;
-    gap: clamp(16px, 3.5vw, 44px);
-    flex-wrap: wrap;
-  }
-
-  #pzg-footer .ft-rate-label {
-    font-size: .62rem;
-    font-weight: 800;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: var(--ft-ink3);
-    white-space: nowrap;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  #pzg-footer .ft-rate-label::after {
-    content: '';
-    width: 1px;
-    height: 24px;
-    background: var(--ft-border);
-  }
-
-  #pzg-footer .ft-rate-logos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    flex: 1;
-    min-width: 0;
-  }
-
-  #pzg-footer .ft-rate-logo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 52px;
-    padding: 4px 6px;
-    text-decoration: none;
-    flex-shrink: 0;
-    will-change: transform;
-    transition: transform .22s var(--ft-spring), opacity .2s, filter .2s;
-    opacity: .85;
-    filter: grayscale(.1);
-  }
-
-  #pzg-footer .ft-rate-logo:hover {
-    transform: translateY(-2px) scale(1.05);
-    opacity: 1;
-    filter: none;
-  }
-
-  #pzg-footer .ft-rate-logo img {
-    display: block;
-    height: 30px;
-    width: auto;
-    max-width: 140px;
-    object-fit: contain;
-  }
-
-  #pzg-footer .ft-payments {
-    padding: 30px 0;
-    border-bottom: 1px solid var(--ft-border);
-    display: flex;
-    align-items: center;
-    gap: clamp(16px, 3.5vw, 44px);
-    flex-wrap: wrap;
-  }
-
-  #pzg-footer .ft-payments-label {
-    font-size: .62rem;
-    font-weight: 800;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: var(--ft-ink3);
-    white-space: nowrap;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  #pzg-footer .ft-payments-label::after {
-    content: '';
-    width: 1px;
-    height: 24px;
-    background: var(--ft-border);
-  }
-
-  #pzg-footer .ft-payment-logos {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: clamp(18px, 3vw, 34px);
-    flex: 1;
-  }
-
-  #pzg-footer .ft-payment-logo {
-    height: 68px;
-    width: 84px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    text-decoration: none;
-    flex-shrink: 0;
-    opacity: .92;
-    will-change: transform;
-    transition: transform .22s var(--ft-spring), opacity .2s;
-  }
-
-  #pzg-footer .ft-payment-logo:hover {
-    transform: translateY(-3px) scale(1.06);
-    opacity: 1;
-  }
-
-  #pzg-footer .ft-payment-logo img {
-    display: block;
-    height: 100%;
-    width: 100%;
-    object-fit: contain;
-  }
-
-  #pzg-footer .ft-bottom {
+    grid-column: 2 / -1;
+    align-self: end;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 12px;
-    padding: 18px 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 26px;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid var(--ft-line);
+  }
+  #pzg-footer .ft-contact .ft-title { margin-bottom: 2px; }
+  #pzg-footer .ft-contact a, #pzg-footer .ft-contact .ft-value { color: var(--ft-mute); overflow-wrap: anywhere; }
+
+  #pzg-footer .ft-partners { border-top: 1px solid var(--ft-line); padding-top: 20px; padding-bottom: 20px; }
+  #pzg-footer .ft-marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  #pzg-footer .ft-track { display: flex; align-items: center; width: max-content; animation: pzg-ft-move var(--ft-marquee-duration) linear infinite !important; animation-play-state: running !important; }
+  #pzg-footer .ft-track a { display: flex; flex-shrink: 0; align-items: center; height: 52px; margin-right: 72px; font-size: 12px; white-space: nowrap; }
+  #pzg-footer .ft-track img { height: 52px; max-width: 150px; }
+  @keyframes pzg-ft-move { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  #pzg-footer .ft-pair { display: grid; grid-template-columns: 1fr 1.5fr; border-top: 1px solid var(--ft-line); }
+  #pzg-footer .ft-rate { padding: 20px 30px 20px 0; border-right: 1px solid var(--ft-line); }
+  #pzg-footer .ft-rates { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+  #pzg-footer .ft-rates a { display: flex; align-items: center; min-height: 36px; font-size: 13px; }
+  #pzg-footer .ft-rates img { height: 28px; max-width: 130px; }
+  #pzg-footer .ft-open { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 20px 30px; }
+  #pzg-footer .ft-open .ft-title { margin-bottom: 4px; }
+  #pzg-footer .ft-packages { color: var(--ft-mute); font-size: 13px; }
+  #pzg-footer .ft-packages a { color: var(--ft-ink); text-decoration: underline; text-underline-offset: 3px; }
+  #pzg-footer .ft-buttons { display: flex; gap: 8px; }
+  #pzg-footer .ft-buttons .ft-btn { border-color: var(--ft-line); }
+  #pzg-footer .ft-buttons .ft-btn:hover { border-color: var(--ft-ink); }
+  #pzg-footer .ft-buttons i { font-size: 15px; }
+  #pzg-footer .ft-buttons .fa-npm { font-size: 22px; }
+
+  #pzg-footer .ft-bottom-line { border-top: 1px solid var(--ft-line); }
+  #pzg-footer .ft-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-top: 16px; padding-bottom: 16px; color: var(--ft-mute); font-size: 13px; }
+  #pzg-footer .ft-bottom strong { color: var(--ft-ink); font-weight: 700; }
+  #pzg-footer .ft-legal { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+  @container pzgfooter (max-width: 1100px) {
+    #pzg-footer .ft-main { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; column-gap: 16px; }
+    #pzg-footer .ft-brand { grid-column: 1 / -1; grid-row: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 30px; align-items: end; margin-bottom: 22px; padding-bottom: 20px; border-bottom: 1px solid var(--ft-line); }
+    #pzg-footer .ft-brand-top { grid-column: 1; }
+    #pzg-footer .ft-desc { grid-column: 1; max-width: 460px; }
+    #pzg-footer .ft-auth { grid-column: 2; grid-row: 1; justify-content: flex-end; align-self: start; margin: 0; }
+    #pzg-footer .ft-social { grid-column: 2; grid-row: 2; justify-content: flex-end; margin: 0; }
+    #pzg-footer .ft-contact { grid-column: 1 / -1; }
+  }
+  @container pzgfooter (max-width: 860px) {
+    #pzg-footer .ft-pair { grid-template-columns: 1fr; }
+    #pzg-footer .ft-open { order: 1; padding: 18px 0; }
+    #pzg-footer .ft-rate { order: 2; padding: 18px 0; border-right: 0; border-top: 1px solid var(--ft-line); }
   }
 
-  #pzg-footer .ft-origin {
-    font-size: .72rem;
-    font-weight: 600;
-    color: var(--ft-ink5);
-    justify-self: start;
+  @container pzgfooter (max-width: 700px) {
+    #pzg-footer .ft-main { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; row-gap: 16px; padding-top: 20px; padding-bottom: 18px; }
+    #pzg-footer .ft-brand { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; margin: 0; padding-bottom: 16px; }
+    #pzg-footer .ft-brand-top { grid-area: 1 / 1; }
+    #pzg-footer .ft-logo { height: 27px; }
+    #pzg-footer .ft-auth { grid-area: 1 / 2; gap: 6px; align-self: center; }
+    #pzg-footer .ft-auth .ft-btn { padding: 7px 13px; font-size: 12px; }
+    #pzg-footer .ft-desc { grid-column: 1 / -1; max-width: none; margin-top: 12px; font-size: 13px; line-height: 1.55; }
+    #pzg-footer .ft-desc span, #pzg-footer .ft-legal span { display: none; }
+    #pzg-footer .ft-social { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; margin-top: 12px; }
+    #pzg-footer .ft-title { font-size: 15px; margin-bottom: 5px; }
+    #pzg-footer .ft-col a { padding: 4px 0; font-size: 12.5px; line-height: 1.35; }
+    #pzg-footer .ft-col.ft-desktop { display: none; }
+    #pzg-footer .ft-col.ft-wide { grid-column: 1 / -1; }
+    #pzg-footer .ft-col.ft-wide .ft-links { display: flex; flex-wrap: wrap; column-gap: 18px; }
+
+    #pzg-footer .ft-contact { grid-template-columns: 1fr; gap: 6px; margin: 0; padding-top: 14px; font-size: 13px; }
+    #pzg-footer .ft-contact > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; column-gap: 10px; }
+    #pzg-footer .ft-contact .ft-title { margin: 0; font-size: 14px; }
+
+    #pzg-footer .ft-partners { padding-top: 15px; padding-bottom: 15px; }
+    #pzg-footer .ft-partners .ft-title { margin-bottom: 8px; }
+    #pzg-footer .ft-track a { height: 34px; margin-right: 36px; }
+    #pzg-footer .ft-track img { height: 34px; max-width: 96px; }
+
+    #pzg-footer .ft-open { display: block; padding: 15px 0; }
+    #pzg-footer .ft-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 11px; }
+    #pzg-footer .ft-buttons .ft-btn { padding: 0 4px; height: 38px; gap: 6px; }
+    #pzg-footer .ft-rate { padding: 15px 0; }
+    #pzg-footer .ft-rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    #pzg-footer .ft-rates a { justify-content: center; min-width: 0; text-align: center; font-size: 12px; line-height: 1.3; }
+    #pzg-footer .ft-rates img { height: 26px; max-width: 100%; }
+
+    #pzg-footer .ft-bottom { flex-direction: column; gap: 9px; padding-top: 14px; padding-bottom: 16px; font-size: 12px; text-align: center; }
+    #pzg-footer .ft-legal { order: -1; justify-content: center; gap: 6px 11px; }
+    #pzg-footer-totop { padding: 11px 0; font-size: 12.5px; }
   }
 
-  #pzg-footer .ft-copy {
-    font-size: .72rem;
-    font-weight: 500;
-    color: var(--ft-ink5);
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-    justify-self: center;
-    white-space: nowrap;
-  }
-
-  #pzg-footer .ft-copy strong { color: var(--ft-ink3); font-weight: 700; }
-
-  #pzg-footer .ft-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: var(--ft-terra-dim);
-    border: 1px solid rgba(168, 58, 21, .2);
-    font-size: .64rem;
-    font-weight: 800;
-    color: var(--ft-terra-dark);
-  }
-
-  #pzg-footer .ft-legal { display: flex; gap: 14px; flex-wrap: wrap; justify-self: end; }
-
-  #pzg-footer .ft-legal a {
-    font-size: .7rem;
-    font-weight: 600;
-    color: var(--ft-ink5);
-    text-decoration: none;
-    transition: color .18s;
-  }
-
-  #pzg-footer .ft-legal a:hover { color: var(--ft-terra-dark); }
-
-  @media (max-width: 640px) {
-    #pzg-footer { padding-top: 32px; }
-
-    #pzg-footer .ft-payments {
-      padding: 20px 0;
-      gap: 12px;
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    #pzg-footer .ft-payments-label::after { display: none; }
-    #pzg-footer .ft-payment-logos { justify-content: flex-start; gap: 16px; }
-    #pzg-footer .ft-payment-logo { height: 52px; width: 66px; }
-
-    #pzg-footer .ft-grid {
-      grid-template-columns: 1fr;
-      gap: 0;
-      padding-bottom: 0;
-      border-bottom: none;
-    }
-
-    #pzg-footer .ft-col-brand { grid-column: span 1; min-width: 0; }
-
-    #pzg-footer .ft-col {
-      padding: 16px 0;
-      border-bottom: 1px solid rgba(23, 18, 13, .07);
-    }
-
-    #pzg-footer .ft-col:last-child { border-bottom: none; }
-
-    #pzg-footer .ft-col-stack { gap: 16px; }
-
-    #pzg-footer .ft-logo-img { height: 25px; }
-
-    #pzg-footer .ft-brand-desc {
-      max-width: 100%;
-      font-size: .76rem;
-      margin-bottom: 13px;
-    }
-
-    #pzg-footer .ft-socials { gap: 7px; }
-    #pzg-footer .ft-social { width: 32px; height: 32px; font-size: .76rem; }
-    #pzg-footer .ft-col-title { margin-bottom: 11px; }
-
-    #pzg-footer .ft-links {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px 12px;
-    }
-
-    #pzg-footer .ft-col-stack .ft-links { grid-template-columns: 1fr; }
-
-    #pzg-footer .ft-links a {
-      font-size: .76rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    #pzg-footer .ft-contacts { gap: 10px; }
-    #pzg-footer .ft-contact { align-items: center; }
-    #pzg-footer .ft-c-icon { width: 28px; height: 28px; font-size: .66rem; }
-    #pzg-footer .ft-c-text { font-size: .74rem; padding-top: 0; }
-
-    #pzg-footer .ft-partners { padding: 24px 0; }
-    #pzg-footer .ft-partners-title {
-      font-size: .56rem;
-      letter-spacing: .1em;
-      margin-bottom: 14px;
-    }
-    #pzg-footer .ft-marquee-track { gap: 32px; }
-    #pzg-footer .ft-partner-logo { height: 38px; }
-    #pzg-footer .ft-partner-logo img { max-width: 96px; }
-
-    #pzg-footer .ft-rate {
-      padding: 22px 0;
-      gap: 12px;
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    #pzg-footer .ft-rate-label::after { display: none; }
-    #pzg-footer .ft-rate-logos { gap: 8px; }
-    #pzg-footer .ft-rate-logo { height: 42px; padding: 5px 10px; }
-    #pzg-footer .ft-rate-logo img { height: 24px; max-width: 110px; }
-
-    #pzg-footer .ft-bottom {
-      grid-template-columns: 1fr;
-      justify-items: center;
-      text-align: center;
-      gap: 9px;
-      padding: 16px 0 8px;
-    }
-
-    #pzg-footer .ft-origin { justify-self: center; }
-    #pzg-footer .ft-copy { justify-content: center; justify-self: center; font-size: .7rem; }
-    #pzg-footer .ft-legal { justify-content: center; justify-self: center; gap: 12px; }
-    #pzg-footer .ft-badge { font-size: .62rem; padding: 4px 10px; }
-    #pzg-footer-totop { font-size: .74rem; padding: 12px 0; }
-  }
-
-  @media (max-width: 400px) {
-    #pzg-footer .ft-wrap { padding: 0 16px; }
-    #pzg-footer .ft-links { grid-template-columns: 1fr; }
-    #pzg-footer .ft-marquee-track { gap: 24px; }
-    #pzg-footer .ft-partner-logo { height: 32px; }
-    #pzg-footer .ft-partner-logo img { max-width: 76px; }
-    #pzg-footer .ft-rate-logo { height: 38px; padding: 4px 9px; }
-    #pzg-footer .ft-rate-logo img { height: 20px; max-width: 96px; }
-    #pzg-footer .ft-payment-logo { height: 46px; width: 58px; }
-    #pzg-footer .ft-brand-desc { font-size: .72rem; }
-    #pzg-footer .ft-social { width: 30px; height: 30px; font-size: .72rem; }
-    #pzg-footer .ft-col-title { font-size: .58rem; }
-    #pzg-footer .ft-copy { font-size: .66rem; }
-    #pzg-footer .ft-legal a { font-size: .66rem; }
-    #pzg-footer .ft-origin { font-size: .66rem; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    #pzg-footer .ft-social,
-    #pzg-footer .ft-partner-logo,
-    #pzg-footer .ft-rate-logo,
-    #pzg-footer .ft-payment-logo,
-    #pzg-footer .ft-links a i {
-      transition: none !important;
-    }
+  @container pzgfooter (max-width: 359px) {
+    #pzg-footer .ft-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #pzg-footer .ft-col.ft-wide { grid-column: auto; }
+    #pzg-footer .ft-col.ft-wide .ft-links { display: block; }
+    #pzg-footer .ft-logo { height: 23px; }
+    #pzg-footer .ft-auth .ft-btn { padding: 6px 9px; }
+    #pzg-footer .ft-buttons i { display: none; }
+    #pzg-footer .ft-legal { font-size: 11.5px; gap: 5px 8px; }
   }
   `;
 
-  var PARTNERS = [
-    { href: '/go/faaphotography', src: 'https://img.photozonegraphy.com/partners/FAAPhotography_logo.webp', alt: 'FAAPhotography Romania' },
-    { href: '/go/george-wade-photography', src: 'https://img.photozonegraphy.com/partners/georgewadephotography_logo.svg', alt: 'George Wade Photography Canada' },
-    { href: '/go/terjhazavandor', src: 'https://img.photozonegraphy.com/partners/terjhazavandor_logo.svg', alt: 'Terjhazavandor Romania' },
-    { href: '/go/nexteca', src: 'https://img.photozonegraphy.com/partners/nextECA_logo.svg', alt: 'nextECA Bangladesh' }
-  ];
 
-  function partnerLogoHTML(p) {
-    return '<a class="ft-partner-logo" href="' + p.href + '" target="_blank" rel="noopener noreferrer">' +
-      '<img src="' + p.src + '" alt="' + p.alt + '" width="150" height="56" loading="eager" decoding="async" fetchpriority="low" /></a>';
+  var NEW_TAB = ' target="_blank" rel="noopener noreferrer"';
+
+  function link(text, href, attrs) {
+    var external = /^https?:/.test(href);
+    return '<a href="' + href + '"' + (external ? NEW_TAB : '') + (attrs || '') + '>' + text + '</a>';
   }
 
-  function buildMarqueeHTML() {
-    var MIN_HALF_WIDTH_PX = 2600;
-    var approxLogoWidth = 150;   
-    var gapWidth = 96;   
-    var perLogoSpace = approxLogoWidth + gapWidth;
-    var perListWidth = PARTNERS.length * perLogoSpace;
-    var repeats = Math.max(2, Math.ceil(MIN_HALF_WIDTH_PX / perListWidth));
-    var block = PARTNERS.map(partnerLogoHTML).join('');
-    var blocks = [];
-    for (var r = 0; r < repeats; r++) blocks.push(block);
-    var run = blocks.join('');
-    return run + run;
+  function icon(name) {
+    return '<i class="' + name + '" aria-hidden="true"></i>';
   }
 
-  function startMarquee(marqueeEl, track) {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-
-    var runWidth = 0;
-    var frame = null;
-    var lastTime = null;
-    var offset = 0;
-    var pxPerSecond = 0;
-
-    function measure() {
-      runWidth = track.scrollWidth / 2;
-      pxPerSecond = runWidth / getDurationSeconds();
-    }
-
-    function getDurationSeconds() {
-      var raw = getComputedStyle(marqueeEl.closest('#pzg-footer') || document.documentElement)
-        .getPropertyValue('--ft-marquee-duration').trim();
-      var seconds = parseFloat(raw);
-      return (seconds > 0) ? seconds : 38;
-    }
-
-    function tick(now) {
-      frame = requestAnimationFrame(tick);
-      if (track.classList.contains('ft-paused')) { lastTime = now; return; }
-      if (lastTime === null) { lastTime = now; return; }
-      var dt = (now - lastTime) / 1000;
-      lastTime = now;
-      if (!runWidth) return;
-      offset -= pxPerSecond * dt;
-      if (offset <= -runWidth) offset += runWidth; 
-      track.style.transform = 'translateX(' + offset + 'px)';
-    }
-
-    measure();
-    setTimeout(measure, 500);
-    var resizeTimer = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(measure, 200);
-    });
-
-    frame = requestAnimationFrame(tick);
-    marqueeEl.addEventListener('mouseenter', function () { track.classList.add('ft-paused'); });
-    marqueeEl.addEventListener('mouseleave', function () { track.classList.remove('ft-paused'); });
-    document.addEventListener('visibilitychange', function () {
-      track.classList.toggle('ft-paused', document.hidden);
-    });
+  function heading(text) {
+    return '<div class="ft-title" role="heading" aria-level="2">' + text + '</div>';
   }
 
-  var HTML = `
-  <div class="ft-wrap">
-    <div class="ft-grid">
-      <div class="ft-col ft-col-brand">
-        <div class="ft-brand-row">
-          <a href="/" aria-label="PhotoZone Graphy home">
-            <img class="ft-logo-img" src="https://img.photozonegraphy.com/assets/photozonegraphy-logo.svg"
-                 alt="PhotoZone Graphy" width="150" height="30"
-                 loading="eager" fetchpriority="high" decoding="async" />
-          </a>
-        </div>
-        <p class="ft-brand-desc">Bangladesh's First Youth-Led International Photography Platform<br>Connecting Photographers Across 16+ Countries Through Contests, Multinational Juries, Creative Tools &amp; Digital Services</p>
-        <div class="ft-socials">
-          <a href="https://www.facebook.com/photozonegraphy" class="ft-social fb" title="Facebook" rel="noopener noreferrer" target="_blank"><i class="fab fa-facebook-f"></i></a>
-          <a href="https://www.instagram.com/photozonegraphy" class="ft-social ig" title="Instagram" rel="noopener noreferrer" target="_blank"><i class="fab fa-instagram"></i></a>
-          <a href="https://www.youtube.com/@PhotoZoneGraphy" class="ft-social yt" title="YouTube" rel="noopener noreferrer" target="_blank"><i class="fab fa-youtube"></i></a>
-          <a href="https://github.com/photozonegraphy-org" class="ft-social gh" title="GitHub" rel="noopener noreferrer" target="_blank"><i class="fab fa-github"></i></a>
-          <a href="https://www.linkedin.com/company/photozonegraphy" class="ft-social li" title="LinkedIn" rel="noopener noreferrer" target="_blank"><i class="fab fa-linkedin-in"></i></a>
-        </div>
-      </div>
-
-      <div class="ft-col">
-        <div class="ft-col-title">Explore</div>
-        <div class="ft-links">
-          <a href="/about"><i class="fa-solid fa-chevron-right"></i> About Us</a>
-          <a href="/contests"><i class="fa-solid fa-chevron-right"></i> Contests</a>
-          <a href="/gallery"><i class="fa-solid fa-chevron-right"></i> Gallery</a>
-          <a href="/curated_gallery"><i class="fa-solid fa-chevron-right"></i> Curated Gallery</a>
-        </div>
-      </div>
-
-      <div class="ft-col ft-col-stack">
-        <div>
-          <div class="ft-col-title">Certificates</div>
-          <div class="ft-links">
-            <a href="/certificates/my_certificates"><i class="fa-solid fa-chevron-right"></i> Claim</a>
-            <a href="/certificates/verify"><i class="fa-solid fa-chevron-right"></i> Verify</a>
-          </div>
-        </div>
-        <div class="ft-col-substack">
-          <div class="ft-col-title">Platform</div>
-          <div class="ft-links">
-            <a href="/auth/signup"><i class="fa-solid fa-chevron-right"></i> Create an Account</a>
-            <a href="/upload_image"><i class="fa-solid fa-chevron-right"></i> Upload Photos</a>
-            <a href="/archives"><i class="fa-solid fa-chevron-right"></i> Archives</a>
-            <a href="/contact"><i class="fa-solid fa-chevron-right"></i> Contact</a>
-          </div>
-        </div>
-      </div>
-
-      <div class="ft-col">
-        <div class="ft-col-title">Legal</div>
-        <div class="ft-links">
-          <a href="/legal/privacy-policy"><i class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
-          <a href="/legal/privacy-policy#sec-cookies"><i class="fa-solid fa-chevron-right"></i> Cookie Policy</a>
-          <a href="/legal/terms"><i class="fa-solid fa-chevron-right"></i> Terms &amp; Conditions</a>
-          <a href="/legal/refund-policy"><i class="fa-solid fa-chevron-right"></i> Refund Policy</a>
-        </div>
-      </div>
-
-      <div class="ft-col">
-        <div class="ft-col-title">Contact</div>
-        <div class="ft-contacts">
-          <div class="ft-contact">
-            <div class="ft-c-icon"><i class="fa-solid fa-envelope"></i></div>
-            <div class="ft-c-text"><strong>Email</strong>info@photozonegraphy.com</div>
-          </div>
-          <div class="ft-contact">
-            <div class="ft-c-icon"><i class="fa-solid fa-phone"></i></div>
-            <div class="ft-c-text"><strong>Phone</strong>+880 15772 56859</div>
-          </div>
-          <div class="ft-contact">
-            <div class="ft-c-icon"><i class="fa-solid fa-location-dot"></i></div>
-            <div class="ft-c-text"><strong>Location</strong>Sylhet, Bangladesh</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="ft-partners">
-      <div class="ft-partners-title">Our Partners</div>
-      <div class="ft-marquee" id="pzg-partner-marquee">
-        <div class="ft-marquee-track" id="pzg-partner-track">__PARTNER_LOGOS__</div>
-      </div>
-    </div>
-
-    <div class="ft-rate">
-      <div class="ft-rate-label">Rate Us On</div>
-      <div class="ft-rate-logos">
-        <a class="ft-rate-logo" href="/go/trustpilot" target="_blank" rel="noopener noreferrer" title="Rate us on Trustpilot">
-          <img src="https://img.photozonegraphy.com/partners/Trustpilot_reviews_logo.svg" alt="Trustpilot"
-               width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
-        </a>
-        <a class="ft-rate-logo" href="/go/facebook-reviews" target="_blank" rel="noopener noreferrer" title="Rate us on Facebook">
-          <img src="https://img.photozonegraphy.com/partners/Facebook_reviews_logo.svg" alt="Facebook"
-               width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
-        </a>
-        <a class="ft-rate-logo" href="/go/simple-reviews-photozone-graphy" target="_blank" rel="noopener noreferrer" title="Rate us on PhotoZone Graphy">
-          <img src="https://img.photozonegraphy.com/partners/simple-review-logo-photozone.svg" alt="PhotoZone Graphy Reviews"
-               width="110" height="22" loading="lazy" decoding="async" fetchpriority="low" />
-        </a>
-      </div>
-    </div>
-
-    <div class="ft-payments">
-      <div class="ft-payments-label">
-        We Accept
-      </div>
-      <div class="ft-payment-logos">
-        <a class="ft-payment-logo" href="/membership" title="Visa">
-          <img src="https://img.photozonegraphy.com/payments/visa.svg" alt="Visa" loading="lazy" decoding="async">
-        </a>
-        <a class="ft-payment-logo" href="/membership" title="Mastercard">
-          <img src="https://img.photozonegraphy.com/payments/mastercard.svg" alt="Mastercard" loading="lazy" decoding="async">
-        </a>
-        <a class="ft-payment-logo" href="/membership" title="Apple Pay">
-          <img src="https://img.photozonegraphy.com/payments/apple-pay.svg" alt="Apple Pay" loading="lazy" decoding="async">
-        </a>
-        <a class="ft-payment-logo" href="/membership" title="Google Pay">
-          <img src="https://img.photozonegraphy.com/payments/gpay.svg" alt="Google Pay" loading="lazy" decoding="async">
-        </a>
-        <a class="ft-payment-logo" href="/membership" title="PayPal">
-          <img src="https://img.photozonegraphy.com/payments/paypal.svg" alt="PayPal" loading="lazy" decoding="async">
-        </a>
-        <a class="ft-payment-logo" href="/membership" title="bKash">
-          <img src="https://img.photozonegraphy.com/payments/bkash.svg" alt="bKash" loading="lazy" decoding="async">
-        </a>
-        <a class="ft-payment-logo" href="/membership" title="Nagad">
-          <img src="https://img.photozonegraphy.com/payments/nagad.svg" alt="Nagad" loading="lazy" decoding="async">
-        </a>
-      </div>
-    </div>
-
-    <div class="ft-bottom">
-      <div class="ft-origin">Operated from Bangladesh</div>
-      <div class="ft-copy">
-        <i class="fa-regular fa-copyright" style="font-size:.66rem"></i>
-        <span id="pzg-year"></span>&nbsp;<strong>PhotoZone Graphy</strong> — Connecting the World Through Photography
-      </div>
-      <div class="ft-legal">
-        <a href="/legal/privacy-policy">Privacy</a>
-        <a href="/legal/terms">Terms</a>
-        <a href="/legal/refund-policy">Refund Policy</a>
-        <a href="/legal/privacy-policy#sec-cookies">Cookies</a>
-      </div>
-    </div>
-  </div>
-  `;
-
-  function injectCSS() {
-    if (document.getElementById('pzg-footer-css')) return;
-    var style = document.createElement('style');
-    style.id = 'pzg-footer-css';
-    style.textContent = CSS;
-    document.head.appendChild(style);
+  function logoLink(item, hidden) {
+    return '<a href="' + item.href + '"' + NEW_TAB + (hidden ? ' tabindex="-1" aria-hidden="true"' : '') + '>' +
+      '<img src="' + item.src + '" alt="' + item.alt + '" decoding="async" draggable="false"></a>';
   }
 
-  function loadStylesheetAsync(id, href, crossorigin) {
+  function marqueeHTML() {
+    var html = '';
+    for (var i = 0; i < 8; i++) {
+      html += PARTNERS.map(function (p) { return logoLink(p, i > 0); }).join('');
+    }
+    return html;
+  }
+
+  function columnHTML(col) {
+    return '<div class="ft-col' + (col.desktopOnly ? ' ft-desktop' : '') + (col.fullRow ? ' ft-wide' : '') + '" role="navigation" aria-label="' + col.title + '">' +
+      heading(col.title) +
+      '<div class="ft-links">' + col.links.map(function (l) { return link(l[0], l[1]); }).join('') + '</div></div>';
+  }
+
+  function footerHTML() {
+    var brand =
+      '<div class="ft-brand">' +
+      '<div class="ft-brand-top"><a href="/" aria-label="PhotoZone Graphy home">' +
+      '<img class="ft-logo" src="' + IMG + '/assets/photozonegraphy-logo.svg" alt="PhotoZone Graphy" decoding="async"></a></div>' +
+      '<p class="ft-desc">Bangladesh\'s first youth-led international photography platform.' +
+      '<span> Connecting photographers across 16+ countries through contests, multinational juries, creative tools and digital services.</span></p>' +
+      '<div class="ft-auth" hidden>' +
+      link('Sign up', AUTH.signup, ' class="ft-btn ft-fill"') +
+      link('Log in', AUTH.login, ' class="ft-btn"') +
+      '</div>' +
+      '<div class="ft-social">' + SOCIALS.map(function (s) {
+        return link(icon('fab ' + s[1]), s[2], ' aria-label="' + s[0] + '" title="' + s[0] + '"');
+      }).join('') + '</div>' +
+      '</div>';
+
+    var contact = '<div class="ft-contact">' + CONTACT.map(function (c) {
+      var value = c.href ? link(c.text, c.href) : '<span class="ft-value">' + c.text + '</span>';
+      return '<div>' + heading(c.title) + value + '</div>';
+    }).join('') + '</div>';
+
+    var rate =
+      '<div class="ft-rate">' + heading('Rate us on') +
+      '<div class="ft-rates">' + RATINGS.map(function (r) { return logoLink(r); }).join('') + '</div></div>';
+
+    var open =
+      '<div class="ft-open"><div>' + heading('Try our open source projects') +
+      '<p class="ft-packages">' + PACKAGES.map(function (p) { return link(p[0], p[1]); }).join(' and ') + '</p></div>' +
+      '<div class="ft-buttons">' + OPEN_SOURCE_BUTTONS.map(function (b) {
+        return link(icon(b[1]) + b[0], b[2], ' class="ft-btn"');
+      }).join('') + '</div></div>';
+
+    var legal = '<div class="ft-legal" role="navigation" aria-label="Legal">' + LEGAL.map(function (l) {
+      return link(l[0] + (l[2] ? '<span>' + l[2] + '</span>' : ''), l[1]);
+    }).join('') + '</div>';
+
+    return '<div class="ft-wrap ft-main">' + brand + COLUMNS.map(columnHTML).join('') + contact + '</div>' +
+      '<div class="ft-wrap ft-partners">' + heading('Our partners') +
+      '<div class="ft-marquee"><div class="ft-track">' + marqueeHTML() + '</div></div></div>' +
+      '<div class="ft-wrap"><div class="ft-pair">' + rate + open + '</div></div>' +
+      '<div class="ft-bottom-line"><div class="ft-wrap ft-bottom">' +
+      '<span>© ' + new Date().getFullYear() + ' <strong>PhotoZone Graphy</strong> — Connecting the world through photography</span>' +
+      legal +
+      '</div></div>';
+  }
+
+  function watchLogin(footer) {
+    var auth = footer.querySelector('.ft-auth');
+    var known = false;
+
+    function apply(user) {
+      known = true;
+      auth.hidden = !!(user && user.loggedIn);
+    }
+
+    window.addEventListener('pzg:user', function (e) { apply(e.detail); });
+    window.addEventListener('pzg:auth-changed', function (e) { apply(e.detail); });
+    if (window.PZGUser) { apply(window.PZGUser); return; }
+
+    setTimeout(function () {
+      if (known) return;
+      fetch('/auth/nav-ajax.php?a=me', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (user) { if (!known) apply(user); })
+        .catch(function () { if (!known) apply(null); });
+    }, 2500);
+  }
+
+
+  function loadStylesheet(id, href) {
     if (document.getElementById(id)) return;
+    var el = document.createElement('link');
+    el.id = id;
+    el.rel = 'stylesheet';
+    el.href = href;
+    el.crossOrigin = 'anonymous';
+    document.head.appendChild(el);
+  }
 
-    var preconnectHref = null;
-    try { preconnectHref = new URL(href).origin; } catch (e) { }
-    if (preconnectHref && !document.querySelector('link[rel="preconnect"][href="' + preconnectHref + '"]')) {
-      var pre = document.createElement('link');
-      pre.rel = 'preconnect';
-      pre.href = preconnectHref;
-      if (crossorigin) pre.crossOrigin = 'anonymous';
-      document.head.appendChild(pre);
+  function injectAssets() {
+    if (!document.getElementById('pzg-footer-css')) {
+      var style = document.createElement('style');
+      style.id = 'pzg-footer-css';
+      style.textContent = CSS;
+      document.head.appendChild(style);
     }
 
-    var link = document.createElement('link');
-    link.id = id;
-    link.rel = 'stylesheet';
-    link.href = href;
-    if (crossorigin) link.crossOrigin = 'anonymous';
-    link.media = 'print';
-    link.onload = function () { this.media = 'all'; };
-    document.head.appendChild(link);
-
-    var noscript = document.createElement('noscript');
-    var fallback = document.createElement('link');
-    fallback.rel = 'stylesheet';
-    fallback.href = href;
-    noscript.appendChild(fallback);
-    document.head.appendChild(noscript);
+    loadStylesheet('pzg-google-fonts', 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital@0;1&display=swap');
+    loadStylesheet('pzg-footer-fonts', 'https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
+    if (!document.querySelector('link[href*="font-awesome"]')) {
+      loadStylesheet('pzg-font-awesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css');
+    }
   }
 
-  function injectFonts() {
-    loadStylesheetAsync(
-      'pzg-google-fonts',
-      'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital@0;1&display=swap',
-      true
-    );
-  }
-
-  function injectFontAwesome() {
-    if (document.querySelector('link[href*="font-awesome"]')) return;
-    loadStylesheetAsync(
-      'pzg-font-awesome',
-      'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css',
-      true
-    );
-  }
-
-  function mountFooter() {
+  function mount() {
     if (document.getElementById('pzg-footer')) return;
+    injectAssets();
 
-    var toTop = document.createElement('div');
+    var toTop = document.createElement('button');
+    toTop.type = 'button';
     toTop.id = 'pzg-footer-totop';
-    toTop.setAttribute('role', 'button');
-    toTop.setAttribute('tabindex', '0');
-    toTop.innerHTML = '<i class="fa-solid fa-angle-up" aria-hidden="true"></i>Back to top';
-    var scrollTop = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
-    toTop.addEventListener('click', scrollTop);
-    toTop.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scrollTop(); }
-    });
+    toTop.innerHTML = icon('fa-solid fa-angle-up') + 'Back to top';
+    toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
     document.body.appendChild(toTop);
 
     var footer = document.createElement('footer');
     footer.id = 'pzg-footer';
     footer.setAttribute('aria-label', 'Site footer');
-    footer.innerHTML = HTML.replace('__PARTNER_LOGOS__', buildMarqueeHTML());
-    var yearEl = footer.querySelector('#pzg-year');
-    if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+    footer.innerHTML = footerHTML();
     document.body.appendChild(footer);
-    var track = footer.querySelector('#pzg-partner-track');
-    var marqueeEl = footer.querySelector('#pzg-partner-marquee');
-    if (track && marqueeEl) {
-      startMarquee(marqueeEl, track);
-    }
+    watchLogin(footer);
   }
 
   window.pzgFooter = window.pzgFooter || {};
   window.pzgFooter.setMarqueeSpeed = function (seconds) {
     var footer = document.getElementById('pzg-footer');
-    if (footer && seconds > 0) {
-      footer.style.setProperty('--ft-marquee-duration', seconds + 's');
-    }
+    if (footer && seconds > 0) footer.style.setProperty('--ft-marquee-duration', seconds + 's');
   };
 
-  function init() {
-    injectCSS();
-    mountFooter();
-    injectFonts();
-    injectFontAwesome();
-  }
-
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', mount);
   } else {
-    init();
+    mount();
   }
 })();

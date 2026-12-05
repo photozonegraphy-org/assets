@@ -1029,7 +1029,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       fetch('/get_greeting?multi=navbar,sidebar&nofb=1&hour=' + h + '&tzo=' + new Date().getTimezoneOffset() + '&lang=' + encodeURIComponent(lang) + '&device=' + (window.innerWidth < 768 ? 'mobile' : 'desktop'), { credentials: 'same-origin', cache: 'no-store' })
         .then(r => r.ok ? r.json() : null).then(d => { if (d && d.items) { store.set(K.greet, { k: key, t: Date.now(), items: d.items }); apply(d.items); } }).catch(() => { });
     };
-    const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; if (isIn()) sess.set(K.user, u); renderAll(); ntCount(); if (Side) Side.sync(); loadGreet(); };
+    const setUser = (u) => { U.user = (u && u.loggedIn) ? u : { loggedIn: false }; U.ready = true; if (isIn()) sess.set(K.user, u); window.PZGUser = U.user; window.dispatchEvent(new CustomEvent('pzg:user', { detail: U.user })); renderAll(); ntCount(); if (Side) Side.sync(); loadGreet(); };
 
     /* ---------- dropdowns ---------- */
     const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
