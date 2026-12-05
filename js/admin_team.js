@@ -44,7 +44,7 @@
       var roles = (p.roles || '').split(',').filter(Boolean).map(function (r) { return LABELS[r] || r; });
       var img = el('img', { alt: '', loading: 'lazy' }); if (p.img_sm) img.src = p.img_sm;
       var li = el('li', { tabIndex: 0 }, [img, el('div', {}, [el('div', { textContent: p.name + (+p.is_active ? '' : ' (inactive)') }),
-      el('div', { className: 'muted', textContent: [p.country].concat(roles).filter(Boolean).join(' · ') })])]);
+      el('div', { className: 'muted', textContent: [p.username ? '@' + p.username : '', p.country].concat(roles).filter(Boolean).join(', ') })])]);
       li.dataset.id = p.id;
       li.onclick = function () { open(+p.id).catch(fail); };
       li.onkeydown = function (e) { if (e.key === 'Enter') li.onclick(); };
@@ -75,6 +75,8 @@
       el('div', { className: 'row' }, [field('Name', name), field('Country', country), active[0],
       btn('Save', async function () { await post('save', { id: id, name: name.value, country: country.value, active: active[1].checked ? 1 : '' }); await again('Saved on all pages.'); })]),
       el('p', { className: 'note', textContent: '* Name, country and picture are the same everywhere. Titles can differ for each role.' }),
+      el('h3', { textContent: 'PhotoZone account' }),
+      account(id, p, j.account, again),
       el('h3', { textContent: 'Roles and pages' })
     );
     j.links.forEach(function (l) {
@@ -110,6 +112,37 @@
       el('h3', { textContent: 'History' }));
     var h = el('div'); box.append(h);
     h.append(btn('Show history', async function () { var r = await get('history', { id: id }); h.replaceChildren(r.rows.length ? table(r.rows) : el('p', { className: 'muted', textContent: 'No changes recorded yet.' })); }));
+  }
+
+  function account(id, p, acc, again) {
+    var box = el('div', { className: 'account' });
+    if (acc) box.append(el('div', { className: 'row' }, [el('a', { href: '/@' + encodeURIComponent(acc.username), target: '_blank', textContent: '@' + acc.username }),
+      el('span', { className: 'muted', textContent: [acc.full_name, acc.email].filter(Boolean).join(', ') }),
+      btn('Disconnect', async function () {
+        if (!confirm('Disconnect @' + acc.username + '? That account will no longer be able to edit ' + p.name + "'s pages.")) return;
+        await post('account', { id: id, user_id: 0 }); await again('Account disconnected.');
+      })]));
+    var q = el('input', { placeholder: 'Username, name or email', autocomplete: 'off' }), found = el('div'), t;
+    q.addEventListener('input', function () {
+      clearTimeout(t);
+      t = setTimeout(async function () {
+        try {
+          var asked = q.value.trim(), r = await get('users', { q: asked });
+          if (asked !== q.value.trim()) return;
+          found.replaceChildren.apply(found, r.rows.map(function (u) {
+            return el('div', { className: 'row found' }, [el('b', { textContent: '@' + u.username }), el('span', { className: 'muted', textContent: [u.full_name, u.email].filter(Boolean).join(', ') }),
+              btn('Connect', async function () {
+                if (!confirm('Connect @' + u.username + ' to ' + p.name + '? The account will be able to edit all of this person\'s profile pages.')) return;
+                await post('account', { id: id, user_id: u.id }); await again('Account connected.');
+              })]);
+          }));
+          if (asked.length >= 2 && !r.rows.length) found.replaceChildren(el('p', { className: 'muted', textContent: 'No account found.' }));
+        } catch (e) { say(e.message); }
+      }, 300);
+    });
+    box.append(el('div', { className: 'row' }, [field(acc ? 'Connect a different account' : 'Connect an account', q)]), found,
+      el('p', { className: 'note', textContent: '* The username shows on the juror, staff and ambassador pages of this person.' }));
+    return box;
   }
 
   function table(rows) {

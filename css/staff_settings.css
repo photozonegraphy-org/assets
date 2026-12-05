@@ -1,0 +1,17 @@
+/* Staff page settings (owner only) */
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:640px;padding:32px 20px 70px;background:#0e1114;color:#d6dade;font:15px/1.6 system-ui,"Segoe UI",Arial,sans-serif}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.25}
+h1{font-size:1.8rem;margin:10px 0 6px}
+h2{font-size:1.15rem;margin:32px 0 12px;padding-bottom:7px;border-bottom:1px solid #252b31}
+a{color:#d9a84a;text-underline-offset:3px}
+label{display:block;margin:10px 0}
+input,select,button{font:inherit;color:#d6dade;background:#171b20;border:1px solid #303840;border-radius:2px;padding:8px 11px}
+input[type=text],input[type=url],input[type=number]{display:block;width:100%;margin-top:4px}
+input[type=checkbox]{width:16px;height:16px;margin:0 8px 0 0;vertical-align:-3px;accent-color:#d9a84a}
+input[type=color]{width:56px;height:38px;padding:3px;vertical-align:middle;margin-left:8px}
+select{margin-left:8px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #d9a84a;outline-offset:2px}
+button{cursor:pointer;margin-top:24px;padding:10px 26px;background:#d9a84a;border-color:#d9a84a;color:#14110a;font-weight:600}
+button:hover{background:#e8bb62}
+.note{color:#d9a84a;font-size:.88rem;margin:8px 0}

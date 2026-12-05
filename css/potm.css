@@ -1,0 +1,13 @@
+/* Photo of the Month page */
+[hidden]{display:none!important}
+.pm-open{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.pm-open img{display:block;width:100%;height:auto}
+.pm-hero-win{margin:0 auto;max-width:980px;text-align:center}
+.pm-hero-win img{max-height:75vh;object-fit:contain;margin:0 auto}
+.pm-by{font-weight:700}.pm-desc{max-width:60ch;margin:10px auto}
+.pm-grid{margin-top:26px}
+.pm-mosaic{columns:3 280px;column-gap:20px}.pm-mosaic .fcard{break-inside:avoid;margin:0 0 20px}
+.pm-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+.pm-rows .fcard img{aspect-ratio:4/3;object-fit:cover}
+.sec .chips{justify-content:center}.cdn{text-align:center}
+.pm-how{text-align:left}

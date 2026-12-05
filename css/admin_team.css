@@ -225,3 +225,22 @@ th {
 #msg:empty {
     display: none
 }
+
+.account .found {
+    align-items: center;
+    margin-bottom: 0;
+    padding: 6px 0;
+    border-bottom: 1px solid #20262c
+}
+
+.account .row {
+    align-items: center
+}
+
+.account input {
+    min-width: 260px
+}
+
+a:hover {
+    text-decoration: underline
+}
