@@ -7,16 +7,40 @@
   let T = null, FILES = [], view = localStorage.getItem('pztView') || 'grid'; const sel = new Set();
 
   function shell(inner) {
-    clear(root); root.dataset.tpl = (T && T.template) || 'clean';
-    if (T && T.accent) root.style.setProperty('--pzt-accent', T.accent);
+    clear(root);
     root.append(h('div', { class: 'pzt-rwrap' },
+      T && T.banner ? h('div', { class: 'pzt-banner' }, h('img', { src: T.banner, alt: '' })) : null,
       h('header', { class: 'pzt-rhead' }, T && T.logo ? h('img', { class: 'pzt-rlogo', src: T.logo, alt: '' }) : h('img', { class: 'pzt-rlogo pz', src: 'https://img.photozonegraphy.com/assets/light_logo.png', alt: 'PhotoZone Graphy' }), T ? h('span', { class: 'pzt-rsender' }, T.sender) : null),
       h('main', { class: 'pzt-rmain' }, inner),
       h('footer', { class: 'pzt-rfoot' }, h('span', null, 'Sent with ', h('a', { href: C.app + '/', rel: 'noopener' }, 'PhotoZone Transfer')), T ? h('button', { type: 'button', class: 'pzt-link', onclick: report }, 'Report this') : null)));
   }
+  const GONE = {
+    expired: ['This link has expired', 'The files were removed after the sender\u2019s time limit. Ask the sender to send them again.'],
+    revoked: ['The sender turned this link off', 'You cannot get these files any more. Ask the sender if you need them again.'],
+    limit: ['Download limit reached', 'This link was set to work a limited number of times, and that number was reached.'],
+    blocked: ['This transfer was removed', 'It broke our rules and is no longer available.'],
+    missing: ['This transfer is gone', 'The sender closed it, or the link is not right. Ask the sender for a new one.'],
+  };
   function gone(kind, msg) {
-    const m = { expired: ['This link has expired', 'The files were removed after the sender’s time limit. Ask the sender to send them again.'], limit: ['Download limit reached', 'This link was set to work a limited number of times, and that number was reached.'], blocked: ['This transfer was removed', 'It broke our rules and is no longer available.'], missing: ['We could not find this transfer', 'The link may be wrong, or the sender deleted it.'] }[kind] || ['Not available', msg || ''];
-    T = null; shell(h('div', { class: 'pzt-gone' }, h('span', { class: 'pzt-done-ic mute' }, icon(kind === 'expired' ? 'clock' : 'x', 28)), h('h1', null, m[0]), h('p', { class: 'pzt-sub' }, m[1]), h('a', { class: 'pzt-btn', href: C.app + '/' }, 'Send your own files')));
+    stopPing(); const m = GONE[kind] || ['This link does not work', msg || 'Please ask the sender for a new link.'];
+    const keep = T; T = keep && { sender: keep.sender, logo: keep.logo, banner: keep.banner }; shell(h('div', { class: 'pzt-gone' }, h('span', { class: 'pzt-done-ic mute' }, icon(kind === 'expired' ? 'clock' : kind === 'revoked' ? 'pause' : 'x', 28)), h('h1', null, m[0]), h('p', { class: 'pzt-sub' }, m[1]), h('a', { class: 'pzt-btn', href: C.app + '/' }, 'Send your own files')));
+    const rf = $('.pzt-rfoot button'); if (rf) rf.remove(); T = null;
+  }
+  /* The page asks every 7 seconds whether it still has access. If the sender closed, turned off or deleted it, or it expired, the message appears at once. */
+  let pingT = null, lastFiles = -1;
+  function stopPing() { if (pingT) { clearInterval(pingT); pingT = null; } }
+  function startPing(onChange) {
+    stopPing();
+    pingT = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const r = await api(C.mode === 'request' ? 'col_info' : 'pub_ping', { slug: C.slug });
+        const x = r.transfer || r; if (T) { T.expires_at = x.expires_at || T.expires_at; }
+        if (C.mode === 'request') return;
+        if (x.allow_download !== undefined && T && x.allow_download !== T.allow_download) { T.allow_download = x.allow_download; onChange && onChange('flags'); }
+        if (T && lastFiles >= 0 && x.files !== lastFiles) { lastFiles = x.files; onChange && onChange('files'); }
+      } catch (e) { if (e.data && e.data.gone) gone(e.data.gone, e.message); }
+    }, 7000);
   }
   async function report() {
     const why = h('select', { class: 'pzt-input' }, [['illegal', 'Illegal content'], ['malware', 'Virus or harmful files'], ['copyright', 'Copyright'], ['private', 'Private information'], ['other', 'Something else']].map(([v, l]) => h('option', { value: v }, l)));
@@ -39,47 +63,62 @@
   function phoneQr() { modal({ title: 'Open on your phone', body: h('div', { class: 'pzt-share' }, P.qrCard(location.origin + location.pathname, 'Scan to open'), h('p', { class: 'pzt-muted center' }, 'Scan this with your phone camera to get the files there.')), actions: [{ label: 'Done' }] }); }
 
   /* ---------- receive ---------- */
+  const RP = 24;
   function receiveView() {
-    const needLogin = T.needs_login, count = FILES.length, total = FILES.reduce((a, f) => a + f.size, 0);
-    const list = h('div'), bar = h('div', { class: 'pzt-bulk', hidden: true });
-    const dl = (ids) => (ids.length === 1 && FILES.length ? P.fileDownload({ slug: C.slug, r: C.r }, FILES.find((f) => f.id === ids[0])) : P.zipDownload({ slug: C.slug, r: C.r, fileIds: ids.length === count ? [] : ids, name: T.title || 'photozone-transfer' }));
-    const sv = (ids) => (C.uid ? P.saveToCloud({ slug: C.slug, r: C.r, fileIds: ids.length === count ? [] : ids }) : (location.href = C.login));
-    function drawBar() { clear(bar); bar.hidden = !sel.size; if (!sel.size) return; const ids = [...sel]; bar.append(h('b', null, sel.size + ' selected'), h('button', { type: 'button', class: 'pzt-btn pzt-sm pzt-primary', onclick: () => dl(ids), disabled: needLogin }, icon('download', 15), 'Download'),
-      T.allow_cloud ? h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => sv(ids), disabled: needLogin }, icon('cloud', 15), 'Save to my Cloud') : null, h('button', { type: 'button', class: 'pzt-link', onclick: () => { sel.clear(); drawList(); } }, 'Clear')); }
+    let page = 0, q = '';
+    const mode = () => ({ needLogin: T.needs_login, canDl: T.allow_download && !T.needs_login });
+    const list = h('div'), bar = h('div', { class: 'pzt-bulk', hidden: true }), head = h('div'), actions = h('div', { class: 'pzt-ractions' });
+    const shown = () => FILES.filter((f) => !q || (f.dir + '/' + f.name).toLowerCase().includes(q));
+    const total = () => FILES.reduce((a, f) => a + f.size, 0);
+    const dl = (ids) => { const all = ids.length === FILES.length; return ids.length === 1 && FILES.length > 1 ? P.fileDownload({ slug: C.slug, r: C.r }, FILES.find((f) => f.id === ids[0])) : P.zipDownload({ slug: C.slug, r: C.r, fileIds: all ? [] : ids, name: T.title || 'photozone-transfer' }); };
+    const sv = (ids) => (C.uid ? P.saveToCloud({ slug: C.slug, r: C.r, fileIds: ids.length === FILES.length ? [] : ids }) : (location.href = C.login));
+    function drawBar() {
+      clear(bar); bar.hidden = !sel.size; if (!sel.size) return; const ids = [...sel], m = mode();
+      bar.append(h('b', null, sel.size + ' selected'), m.canDl ? h('button', { type: 'button', class: 'pzt-btn pzt-sm pzt-primary', onclick: () => dl(ids) }, icon('download', 15), 'Download') : null,
+        T.allow_cloud && m.canDl ? h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => sv(ids) }, icon('cloud', 15), 'Save to my Cloud') : null, h('button', { type: 'button', class: 'pzt-link', onclick: () => { sel.clear(); drawList(); } }, 'Clear'));
+    }
     function viewer(i) {
-      const f = FILES[i], box = h('div', { class: 'pzt-view' }); const nav = (d) => { a2.close(); setTimeout(() => viewer((i + d + FILES.length) % FILES.length), 0); };
-      const a2 = modal({ title: f.name, wide: true, body: box, actions: [{ label: 'Download', primary: true, onClick: async () => { if (needLogin) { location.href = C.login; return false; } P.fileDownload({ slug: C.slug, r: C.r }, f); return false; } }, { label: 'Close' }] });
+      const f = FILES[i], box = h('div', { class: 'pzt-view' }), m = mode(); const nav = (d) => { a2.close(); setTimeout(() => viewer((i + d + FILES.length) % FILES.length), 0); };
+      const a2 = modal({ title: f.name, wide: true, body: box, actions: [m.canDl ? { label: 'Download', primary: true, onClick: async () => { P.fileDownload({ slug: C.slug, r: C.r }, f); return false; } } : null, { label: 'Close' }].filter(Boolean) });
       box.append(h('div', { class: 'pzt-vnav' }, h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Previous file', onclick: () => nav(-1) }, icon('left', 20)), h('span', { class: 'pzt-muted' }, (i + 1) + ' of ' + FILES.length + ' · ' + fmtBytes(f.size)), h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Next file', onclick: () => nav(1) }, icon('right', 20))));
-      if (!f.inline || needLogin) return box.append(h('div', { class: 'pzt-empty' }, f.thumb && !needLogin ? h('img', { src: f.thumb, alt: '' }) : icon(P.kindIcon(f.kind), 36), h('p', null, needLogin ? 'Sign in to open this file.' : 'This type cannot be previewed here. You can download it.')));
-      api('pub_file', { slug: C.slug, file_id: f.id, inline: true }).then((r) => box.append(h('div', { class: 'pzt-vmedia' }, f.kind === 'video' ? h('video', { src: r.url, controls: true, playsinline: true, preload: 'metadata' }) : f.kind === 'audio' ? h('audio', { src: r.url, controls: true }) : f.kind === 'pdf' ? h('iframe', { src: r.url, title: f.name, class: 'pdf' }) : h('img', { src: r.url, alt: f.name })))).catch((e) => box.append(h('p', { class: 'pzt-err' }, e.message)));
+      if (!f.inline) return box.append(h('div', { class: 'pzt-empty' }, f.thumb ? h('img', { src: f.thumb, alt: '' }) : icon(P.kindIcon(f.kind), 36), h('p', null, 'This type cannot be previewed here.' + (m.canDl ? ' You can download it.' : ''))));
+      api('pub_file', { slug: C.slug, file_id: f.id, inline: true }).then((r) => box.append(h('div', { class: 'pzt-vmedia' }, f.kind === 'video' ? h('video', { src: r.url, controls: true, playsinline: true, preload: 'metadata', controlsList: m.canDl ? '' : 'nodownload' }) : f.kind === 'audio' ? h('audio', { src: r.url, controls: true, controlsList: m.canDl ? '' : 'nodownload' }) : f.kind === 'pdf' ? h('iframe', { src: r.url, title: f.name, class: 'pdf' }) : h('img', { src: r.url, alt: f.name })))).catch((e) => { if (e.data && e.data.gone) { a2.close(); gone(e.data.gone, e.message); } else box.append(h('p', { class: 'pzt-err' }, e.message)); });
       const onk = (e) => { if (e.key === 'ArrowRight') nav(1); else if (e.key === 'ArrowLeft') nav(-1); }; document.addEventListener('keydown', onk); const oc = a2.close; a2.close = (v) => { document.removeEventListener('keydown', onk); oc(v); };
     }
     function drawList() {
-      clear(list); drawBar();
-      const dirs = new Map(); FILES.forEach((f, i) => { const d = f.dir || ''; if (!dirs.has(d)) dirs.set(d, []); dirs.get(d).push([f, i]); });
-      for (const [d, arr] of dirs) {
-        if (dirs.size > 1 || d) list.append(h('h3', { class: 'pzt-dir' }, icon('folder', 16), d || 'Files'));
-        const wrap = h('div', { class: view === 'grid' ? 'pzt-fgrid' : 'pzt-fl' });
-        arr.slice(0, 800).forEach(([f, i]) => {
-          const cb = h('input', { type: 'checkbox', checked: sel.has(f.id), 'aria-label': 'Select ' + f.name, onchange: (e) => { e.target.checked ? sel.add(f.id) : sel.delete(f.id); drawBar(); } });
-          const dlb = h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Download ' + f.name, onclick: () => (needLogin ? (location.href = C.login) : P.fileDownload({ slug: C.slug, r: C.r }, f)) }, icon('download', 16));
-          if (view === 'grid') wrap.append(h('div', { class: 'pzt-fcard' + (sel.has(f.id) ? ' on' : '') }, h('label', { class: 'pzt-fsel' }, cb), h('button', { type: 'button', class: 'pzt-fimg', onclick: () => viewer(i), 'aria-label': 'Open ' + f.name }, f.thumb ? h('img', { src: f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ic' }, icon(P.kindIcon(f.kind), 30))), h('div', { class: 'pzt-fcap' }, h('span', { class: 'n', title: f.name }, f.name), h('span', { class: 'm' }, fmtBytes(f.size)), dlb)));
-          else wrap.append(h('div', { class: 'pzt-frow' }, cb, f.thumb ? h('img', { class: 'pzt-th', src: f.thumb, alt: '' }) : h('span', { class: 'pzt-th ic' }, icon(P.kindIcon(f.kind), 18)), h('button', { type: 'button', class: 'pzt-fn link', onclick: () => viewer(i) }, f.name), h('span', { class: 'pzt-fs' }, fmtBytes(f.size)), dlb));
-        });
-        list.append(wrap);
-      }
+      clear(list); drawBar(); const fs = shown(), m = mode(); if (page * RP >= fs.length) page = 0;
+      if (!fs.length) return list.append(h('div', { class: 'pzt-empty' }, h('p', null, FILES.length ? 'No file matches.' : 'There are no files in this transfer.')));
+      const wrap = h('div', { class: view === 'grid' ? 'pzt-fgrid' : 'pzt-fl' });
+      fs.slice(page * RP, page * RP + RP).forEach((f) => {
+        const i = FILES.indexOf(f);
+        const cb = m.canDl ? h('input', { type: 'checkbox', checked: sel.has(f.id), 'aria-label': 'Select ' + f.name, onchange: (e) => { e.target.checked ? sel.add(f.id) : sel.delete(f.id); drawBar(); } }) : null;
+        const dlb = m.canDl ? h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Download ' + f.name, onclick: () => P.fileDownload({ slug: C.slug, r: C.r }, f) }, icon('download', 16)) : null;
+        const sub = fmtBytes(f.size) + (f.dir ? ' · ' + f.dir : '');
+        if (view === 'grid') wrap.append(h('div', { class: 'pzt-fcard' + (sel.has(f.id) ? ' on' : '') }, cb ? h('label', { class: 'pzt-fsel' }, cb) : null, h('button', { type: 'button', class: 'pzt-fimg', onclick: () => viewer(i), 'aria-label': 'Open ' + f.name }, f.thumb ? h('img', { src: f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ic' }, icon(P.kindIcon(f.kind), 30))), h('div', { class: 'pzt-fcap' }, h('span', { class: 'n', title: f.name }, f.name), h('span', { class: 'm' }, sub), dlb)));
+        else wrap.append(h('div', { class: 'pzt-frow' }, cb, f.thumb ? h('img', { class: 'pzt-th', src: f.thumb, alt: '' }) : h('span', { class: 'pzt-th ic' }, icon(P.kindIcon(f.kind), 18)), h('button', { type: 'button', class: 'pzt-fn link', onclick: () => viewer(i) }, (f.dir ? f.dir + '/' : '') + f.name), h('span', { class: 'pzt-fs' }, fmtBytes(f.size)), dlb));
+      });
+      list.append(wrap);
+      const pages = Math.ceil(fs.length / RP);
+      if (pages > 1) list.append(h('div', { class: 'pzt-pager' }, h('button', { type: 'button', class: 'pzt-btn pzt-sm', disabled: page === 0, onclick: () => { page--; drawList(); window.scrollTo(0, 0); } }, icon('left', 15), 'Previous'), h('span', { class: 'pzt-muted' }, 'Page ' + (page + 1) + ' of ' + pages), h('button', { type: 'button', class: 'pzt-btn pzt-sm', disabled: page >= pages - 1, onclick: () => { page++; drawList(); window.scrollTo(0, 0); } }, 'Next', icon('right', 15))));
     }
-    const savedBtn = T.allow_cloud ? h('button', { type: 'button', class: 'pzt-btn', disabled: needLogin, onclick: () => sv([]) }, icon('cloud', 16), 'Save all to my Cloud') : null;
-    const links = (T.links || []).length ? h('div', { class: 'pzt-ilinks' }, T.links.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.label, icon('external', 13)))) : null;
-    shell(h('div', { class: 'pzt-recv-card' },
-      T.template === 'photo' && T.cover ? h('div', { class: 'pzt-cover', style: { backgroundImage: 'url("' + T.cover + '")' }, role: 'img', 'aria-label': 'Cover picture' }) : null,
-      h('div', { class: 'pzt-rtitle' }, h('h1', null, T.title || T.sender + ' sent you ' + plural(count, 'file')), h('p', { class: 'pzt-sub' }, plural(count, 'file') + ' · ' + fmtBytes(total) + ' · ' + timeLeft(T.expires_at) + (T.downloads_left !== null ? ' · ' + plural(T.downloads_left, 'download') + ' left' : ''))),
-      T.message ? h('p', { class: 'pzt-msg' }, T.message) : null, links, needLogin ? loginCard() : null,
-      h('div', { class: 'pzt-ractions' }, h('button', { type: 'button', class: 'pzt-btn pzt-primary pzt-lg', disabled: needLogin, onclick: () => dl(FILES.map((f) => f.id)) }, icon('download', 18), count === 1 ? 'Download' : 'Download all'), savedBtn,
-        h('button', { type: 'button', class: 'pzt-btn', onclick: phoneQr }, icon('phone', 16), 'Open on my phone'),
-        h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': view === 'grid' ? 'Show as list' : 'Show as grid', onclick: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.setItem('pztView', view); drawList(); } }, icon(view === 'grid' ? 'list' : 'grid', 18))),
-      T.allow_cloud && !C.uid && !needLogin ? star('Sign in to save these files straight to your PhotoZone Cloud.') : null, bar, list));
-    drawList();
+    function drawHead() {
+      clear(head); clear(actions); const m = mode(), n = FILES.length;
+      head.append(h('div', { class: 'pzt-rtitle' }, h('h1', null, T.title || T.sender + ' sent you ' + plural(n, 'file')), h('p', { class: 'pzt-sub' }, plural(n, 'file') + ' · ' + fmtBytes(total()) + ' · ' + timeLeft(T.expires_at) + (T.downloads_left !== null && T.downloads_left !== undefined ? ' · ' + plural(T.downloads_left, 'download') + ' left' : ''))),
+        T.message ? h('p', { class: 'pzt-msg' }, T.message) : null, (T.links || []).length ? h('div', { class: 'pzt-ilinks' }, T.links.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.label, icon('external', 13)))) : null,
+        m.needLogin ? loginCard() : null, !T.allow_download && !m.needLogin ? star('The sender turned off downloads for this link. You can preview the files here.') : null);
+      if (m.needLogin) return;
+      if (m.canDl) actions.append(h('button', { type: 'button', class: 'pzt-btn pzt-primary pzt-lg', onclick: () => dl(FILES.map((f) => f.id)) }, icon('download', 18), n === 1 ? 'Download' : 'Download all'), T.allow_cloud ? h('button', { type: 'button', class: 'pzt-btn', onclick: () => sv([]) }, icon('cloud', 16), 'Save all to my Cloud') : null);
+      actions.append(h('button', { type: 'button', class: 'pzt-btn', onclick: phoneQr }, icon('phone', 16), 'Open on my phone'),
+        FILES.length > RP ? h('input', { class: 'pzt-input sm', type: 'search', placeholder: 'Find a file', 'aria-label': 'Find a file', oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); page = 0; drawList(); }, 200) }) : null,
+        h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': view === 'grid' ? 'Show as list' : 'Show as grid', onclick: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.setItem('pztView', view); drawList(); } }, icon(view === 'grid' ? 'list' : 'grid', 18)));
+    }
+    shell(h('div', { class: 'pzt-recv-card' }, head, actions, T.allow_cloud && !C.uid && !T.needs_login && T.allow_download ? star('Sign in to save these files straight to your PhotoZone Cloud.') : null, bar, list));
+    drawHead(); if (!T.needs_login) drawList(); lastFiles = T.needs_login ? -1 : FILES.length;
+    startPing(async (what) => {
+      if (what === 'files') { try { const r = await api('pub_view', { slug: C.slug, r: C.r }); T = Object.assign(T, r.transfer); FILES = r.files || FILES; sel.clear(); lastFiles = FILES.length; drawHead(); drawList(); } catch (e) { if (e.data && e.data.gone) gone(e.data.gone, e.message); } }
+      else { sel.clear(); drawHead(); drawList(); }
+    });
+    setInterval(() => { const s = $('.pzt-rtitle .pzt-sub'); if (s && T) s.textContent = plural(FILES.length, 'file') + ' · ' + fmtBytes(total()) + ' · ' + timeLeft(T.expires_at) + (T.downloads_left !== null && T.downloads_left !== undefined ? ' · ' + plural(T.downloads_left, 'download') + ' left' : ''); }, 30000);
   }
 
   /* ---------- request: guests send files to the owner ---------- */
@@ -124,9 +163,9 @@
 
   async function boot() {
     try {
-      if (C.mode === 'request') { const r = await api('col_info', { slug: C.slug }); T = r.transfer; if (T.locked) return unlockView(); return requestView(); }
-      const r = await api('pub_view', { slug: C.slug, r: C.r }); T = r.transfer; if (T.locked) return unlockView(); FILES = r.files; sel.clear(); return receiveView();
-    } catch (e) { gone(e.data && e.data.gone || 'missing', e.message); }
+      if (C.mode === 'request') { const r = await api('col_info', { slug: C.slug }); T = r.transfer; startPing(); if (T.locked) return unlockView(); return requestView(); }
+      const r = await api('pub_view', { slug: C.slug, r: C.r }); T = r.transfer; if (T.locked) return unlockView(); FILES = r.files || []; sel.clear(); return receiveView();
+    } catch (e) { gone((e.data && e.data.gone) || 'other', e.message); }
   }
   boot();
 })();

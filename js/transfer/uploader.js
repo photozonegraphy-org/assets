@@ -24,12 +24,27 @@
     }
     return null;
   }
+  /* The PDF reader is loaded only when a PDF is added (same pinned version Cloud uses). */
+  let pdfP;
+  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+  const loadPdf = () => pdfP || (pdfP = new Promise((res, rej) => {
+    if (window.pdfjsLib) return res(window.pdfjsLib);
+    const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';
+    sc.onload = () => { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob(["importScripts('" + PDFJS + "pdf.worker.min.js');"], { type: 'text/javascript' })); } catch (e) { /* falls back to the main thread */ } res(window.pdfjsLib); };
+    sc.onerror = () => { pdfP = null; rej(new Error('pdf')); }; document.head.append(sc);
+  }));
   async function makeThumb(file, kind, max) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
     try {
       if (kind === 'image' && ext !== 'svg' && file.size < 150 * 1048576 && !/^(heic|heif|tif|tiff)$/.test(ext)) {
         const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
         const b = await fit(bmp, bmp.width, bmp.height, max); const out = { blob: b, w: bmp.width, h: bmp.height }; bmp.close && bmp.close(); return out;
+      }
+      if (kind === 'pdf' && file.size < 80 * 1048576) {
+        const lib = await loadPdf(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, page = await doc.getPage(1), vp = page.getViewport({ scale: 1 }), sc = 480 / Math.max(vp.width, vp.height), v2 = page.getViewport({ scale: sc });
+        const cv = document.createElement('canvas'); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: g, viewport: v2 }).promise; try { doc.destroy(); } catch (e) { /* done */ }
+        return { blob: await fit(cv, cv.width, cv.height, max), w: cv.width, h: cv.height };
       }
       if (kind === 'video') {
         return await new Promise((res) => {
@@ -45,6 +60,8 @@
     } catch (e) { /* the picture is optional */ }
     return { blob: null };
   }
+
+  const kindOf = (n) => (/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(n) ? 'image' : /\.(mp4|mov|m4v|webm|mkv)$/i.test(n) ? 'video' : /\.pdf$/i.test(n) ? 'pdf' : '');
 
   /* ---------- remove photo data (location, camera) from a JPEG, keep the picture turned the right way ---------- */
   async function stripJpeg(file) {
@@ -140,7 +157,7 @@
           const it = q.shift(); if (this.paused || this.aborted) return;
           try {
             if (this.stripExif && /\.(jpe?g)$/i.test(it.name)) { it.blob = await stripJpeg(it.file); it.size = it.blob.size; }
-            const kind = /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(it.name) ? 'image' : /\.(mp4|mov|m4v|webm|mkv)$/i.test(it.name) ? 'video' : '';
+            const kind = kindOf(it.name);
             if (kind) { const t = await makeThumb(it.file, kind, this.thumbMax); it.thumb = t.blob; it.w = t.w || 0; it.h = t.h || 0; }
           } catch (e) { /* optional */ }
         }
@@ -336,6 +353,6 @@
     } catch (e) { card.close(); if (e.data && e.data.login) { location.href = PZT.cfg.login; return; } PZT.toast(e.message, 'err'); }
   }
 
-  window.PZT.Uploader = Uploader; window.PZT.runCopy = runCopy; window.PZT.REASONS = REASONS; window.PZT.progressCard = progressCard;
+  window.PZT.makeThumb = makeThumb; window.PZT.kindOf = kindOf; window.PZT.Uploader = Uploader; window.PZT.runCopy = runCopy; window.PZT.REASONS = REASONS; window.PZT.progressCard = progressCard;
   window.PZT.zipDownload = zipDownload; window.PZT.fileDownload = fileDownload; window.PZT.saveToCloud = saveToCloud;
 })();

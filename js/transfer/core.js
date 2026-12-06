@@ -123,11 +123,13 @@
     };
     const body = h('div', { class: 'pzt-modal-body' });
     add(body, [o.body]);
-    const acts = (o.actions || []).map((a) => h('button', { type: 'button', class: 'pzt-btn' + (a.primary ? ' pzt-primary' : '') + (a.danger ? ' pzt-danger' : ''), onclick: async (e) => {
-      if (!a.onClick) return close(a.value);
-      const b = e.currentTarget; b.disabled = true;
-      try { const r = await a.onClick(api2); if (r !== false) close(r); } catch (er) { toast(er.message, 'err'); } finally { b.disabled = false; }
-    } }, a.label));
+    const acts = (o.actions || []).map((a) => h('button', {
+      type: 'button', class: 'pzt-btn' + (a.primary ? ' pzt-primary' : '') + (a.danger ? ' pzt-danger' : ''), onclick: async (e) => {
+        if (!a.onClick) return close(a.value);
+        const b = e.currentTarget; b.disabled = true;
+        try { const r = await a.onClick(api2); if (r !== false) close(r); } catch (er) { toast(er.message, 'err'); } finally { b.disabled = false; }
+      }
+    }, a.label));
     const box = h('div', { class: 'pzt-modal' + (o.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || 'Dialog' },
       h('div', { class: 'pzt-modal-head' }, h('h2', null, o.title || ''), o.locked ? null : h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Close', onclick: () => close() }, icon('x'))),
       body, acts.length ? h('div', { class: 'pzt-modal-foot' }, acts) : null);
@@ -139,8 +141,10 @@
     return api2;
   }
   function confirmBox(title, text, okLabel, danger) {
-    return new Promise((res) => modal({ title, body: h('p', { class: 'pzt-p' }, text), onClose: (v) => res(v === true),
-      actions: [{ label: 'Cancel', value: false }, { label: okLabel || 'Confirm', primary: !danger, danger: !!danger, value: true }] }));
+    return new Promise((res) => modal({
+      title, body: h('p', { class: 'pzt-p' }, text), onClose: (v) => res(v === true),
+      actions: [{ label: 'Cancel', value: false }, { label: okLabel || 'Confirm', primary: !danger, danger: !!danger, value: true }]
+    }));
   }
 
   /* ---------- menu (the three dots) ---------- */
@@ -188,11 +192,13 @@
     drawQr(cv, link, 220).catch((e) => cv.replaceWith(h('p', { class: 'pzt-muted' }, e.message)));
     return h('div', { class: 'pzt-qrbox' }, cv, h('div', { class: 'pzt-qr-actions' },
       h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => { const a = h('a', { href: cv.toDataURL('image/png'), download: 'photozone-transfer-qr.png' }); document.body.append(a); a.click(); a.remove(); } }, icon('download', 15), 'Save PNG'),
-      h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => {
-        const w = window.open('', '_blank', 'noopener,width=520,height=680'); if (!w) return toast('Allow pop-ups to print.', 'err');
-        const d = w.document; d.title = 'QR code'; const st = d.createElement('style'); st.textContent = 'body{font-family:system-ui,sans-serif;text-align:center;padding:40px}img{width:360px;height:360px}p{font-size:16px;word-break:break-all}h1{font-size:22px}';
-        d.head.append(st); const t = d.createElement('h1'); t.textContent = title || 'Scan to open'; const im = d.createElement('img'); im.src = cv.toDataURL('image/png'); const p = d.createElement('p'); p.textContent = link; d.body.append(t, im, p); im.onload = () => w.print();
-      } }, icon('file', 15), 'Print')));
+      h('button', {
+        type: 'button', class: 'pzt-btn pzt-sm', onclick: () => {
+          const w = window.open('', '_blank', 'noopener,width=520,height=680'); if (!w) return toast('Allow pop-ups to print.', 'err');
+          const d = w.document; d.title = 'QR code'; const st = d.createElement('style'); st.textContent = 'body{font-family:system-ui,sans-serif;text-align:center;padding:40px}img{width:360px;height:360px}p{font-size:16px;word-break:break-all}h1{font-size:22px}';
+          d.head.append(st); const t = d.createElement('h1'); t.textContent = title || 'Scan to open'; const im = d.createElement('img'); im.src = cv.toDataURL('image/png'); const p = d.createElement('p'); p.textContent = link; d.body.append(t, im, p); im.onload = () => w.print();
+        }
+      }, icon('file', 15), 'Print')));
   }
 
   /* ---------- ZIP tool (the same one Cloud uses) ---------- */
