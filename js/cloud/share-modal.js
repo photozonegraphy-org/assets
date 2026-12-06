@@ -126,11 +126,13 @@
       soc('SMS', 'fa-solid fa-comment-sms', '#47705a', (u) => { location.href = 'sms:?&body=' + enc(t + ' ' + u); }), soc('More', 'fa-solid fa-ellipsis', '#5b6168', async (u) => { if (navigator.share) { try { await navigator.share({ title: t, url: u }); } catch (_) { } } else { await PZC.copyText(u); PZC.toast('Link copied'); } }));
     const qr = h('canvas', { class: 'pzs-qr', role: 'img', 'aria-label': 'QR code of the share link', hidden: true });
     const openBtn = h('button', { type: 'button', class: 'pzs-ghost', text: 'Open page', onclick: () => { if (link()) { S.used = true; go(link()); } } });
-    const qrBtn = h('button', { type: 'button', class: 'pzs-ghost', text: 'QR code', hidden: !ctx.qr, onclick: async () => {
-      if (!qr.hidden) { qr.hidden = true; return; }
-      if (!link()) return;
-      try { await ctx.qr(link(), qr); S.used = true; qr.hidden = false; } catch (_) { PZC.toast('Could not make the QR code.', 'err'); }
-    } });
+    const qrBtn = h('button', {
+      type: 'button', class: 'pzs-ghost', text: 'QR code', hidden: !ctx.qr, onclick: async () => {
+        if (!qr.hidden) { qr.hidden = true; return; }
+        if (!link()) return;
+        try { await ctx.qr(link(), qr); S.used = true; qr.hidden = false; } catch (_) { PZC.toast('Could not make the QR code.', 'err'); }
+      }
+    });
     shortT.addEventListener('change', () => { qr.hidden = true; });
     const pLink = h('div', { class: 'pzs-panel' }, h('div', { class: 'pzs-linkrow' }, linkIn, copy),
       h('div', { class: 'pzs-linkopts' }, h('label', { class: 'pzs-sw' }, shortT, h('span', { text: 'Short link' })), h('span', null, openBtn, ' ', qrBtn)), qr, cutNote,
