@@ -582,9 +582,9 @@
       inp.onchange = async () => {
         try {
           const f0 = inp.files[0]; if (!f0) return; toast('Optimising the picture…');
-          const blob = await toWebp(f0, which === 'banner' ? 1600 : 512); const p = await api('brand_logo', { which, size: blob.size });
-          const res = await fetch(p.put, { method: 'PUT', body: blob, headers: { 'Content-Type': 'image/webp' } }); if (!res.ok) throw new Error('The picture did not upload.');
-          const d = await api('brand_logo', { which, size: blob.size, done: true }); b[which] = d.url; drawBrand(); toast((which === 'banner' ? 'Banner' : 'Logo') + ' saved.', 'ok');
+          const blob = await toWebp(f0, which === 'banner' ? 1600 : 512);
+          const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(new Error('The picture did not upload.')); fr.readAsDataURL(blob); });
+          const d = await api('brand_logo', { which, data }); b[which] = d.url; drawBrand(); toast((which === 'banner' ? 'Banner' : 'Logo') + ' saved.', 'ok');
         } catch (e) { toast(e.message, 'err'); } finally { inp.remove(); }
       }; inp.click();
     }
