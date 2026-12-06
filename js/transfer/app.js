@@ -15,30 +15,44 @@
   const dayChoices = () => { const m = plan().days, base = [1, 3, 7, 14, 21, 30, 45, 60].filter((d) => d < m); base.push(m); return base; };
   const dayLabel = (d) => (d === 1 ? '1 day' : d + ' days');
   const upgradeNote = (msg) => modal({ title: 'Upgrade for more', body: h('div', null, h('p', { class: 'pzt-p' }, msg), h('p', { class: 'pzt-p' }, 'Pro and Max give you larger transfers, longer links, passwords, your own logo and banner, recovery of expired files and more.')), actions: [{ label: 'Not now' }, { label: 'See plans', primary: true, onClick: async () => { location.href = P.cfg.membership; return false; } }] });
-  function startPoll(fn, ms) { stopPoll(); poll = setInterval(() => { if (!document.hidden) fn().catch(() => {}); }, ms || 7000); }
-  function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+  let pollFn = null;
+  const pollNow = () => { if (pollFn && !document.hidden) pollFn().catch(() => {}); };
+  function startPoll(fn, ms) { stopPoll(); pollFn = fn; poll = setInterval(pollNow, ms || 5000); }
+  function stopPoll() { if (poll) { clearInterval(poll); poll = null; } pollFn = null; }
+  document.addEventListener('visibilitychange', pollNow); addEventListener('focus', pollNow); addEventListener('online', pollNow);
 
   /* ---------- shell and router ---------- */
   async function init() {
     try { B = await api('boot'); } catch (e) { clear(root).append(h('div', { class: 'pzt-empty' }, h('p', null, e.message))); return; }
     clear(root);
     const nav = [['#/', 'Send', 'send'], ['#/transfers', 'Transfers', 'folder'], ['#/requests', 'Requests', 'inbox'], ['#/received', 'Received', 'download'], ['#/settings', 'Settings', 'sliders']];
-    root.append(h('header', { class: 'pzt-top' }, h('a', { class: 'pzt-brand', href: '#/' }, 'PhotoZone ', h('b', null, 'Transfer')),
-      h('nav', { class: 'pzt-nav', 'aria-label': 'Transfer' }, nav.map(([href, label, ic]) => h('a', { href, 'data-nav': href }, icon(ic, 16), h('span', null, label)))),
-      h('div', { class: 'pzt-usage', id: 'pztUsage' })), h('main', { class: 'pzt-main', id: 'pztMain' }));
+    const side = h('aside', { class: 'pzt-side', 'aria-label': 'Transfer menu' },
+      h('a', { class: 'pzt-sbrand', href: '#/' }, h('span', { class: 'pzt-sbadge' }, icon('send', 18)), h('span', null, h('b', null, 'Transfer'), h('small', null, 'PhotoZone Graphy'))),
+      h('a', { class: 'pzt-newbtn', href: '#/', 'data-nav': '#/' }, icon('plus', 17), 'New transfer'),
+      h('nav', { class: 'pzt-nav', 'aria-label': 'Transfer' }, nav.slice(1).map(([href, label, ic]) => h('a', { href, 'data-nav': href }, icon(ic, 18), h('span', null, label)))),
+      h('div', { class: 'pzt-lim', id: 'pztUsage' }));
+    root.append(h('div', { class: 'pzt-shell' }, side, h('main', { class: 'pzt-main', id: 'pztMain' })));
     usage(); addEventListener('hashchange', route); route();
+  }
+  function ring(pct, big, small, tone) {
+    const r = 26, c = 2 * Math.PI * r, ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 64 64'); s.setAttribute('width', 64); s.setAttribute('height', 64); s.setAttribute('class', 'pzt-ringsvg'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<circle cx="32" cy="32" r="' + r + '" class="t"/><circle cx="32" cy="32" r="' + r + '" class="v ' + (tone || '') + '" stroke-dasharray="' + (c * Math.min(100, pct) / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 32 32)"/>';
+    return h('div', { class: 'pzt-ring', role: 'img', 'aria-label': big + ' ' + small }, s, h('div', null, h('b', null, big), h('span', null, small)));
   }
   function usage() {
     const u = $('#pztUsage'); if (!u) return; clear(u);
-    const L = plan(), lim = L.month_bytes;
-    if (lim === null) return u.append(h('span', null, fmtBytes(B.used_month) + ' sent this month'));
-    const pct = Math.min(100, (B.used_month / lim) * 100);
-    u.append(h('div', { class: 'pzt-bar sm' + (pct > 90 ? ' warn' : ''), title: 'Monthly allowance' }, h('i', { style: { width: pct + '%' } })), h('span', null, fmtBytes(B.used_month) + ' of ' + fmtBytes(lim)));
+    const L = plan(), lim = L.month_bytes, tone = (p) => (p >= 100 ? 'bad' : p > 85 ? 'warn' : '');
+    u.append(h('div', { class: 'pzt-limh' }, 'Your limits'));
+    if (lim === null) u.append(ring(0, fmtBytes(B.used_month), 'Sent this month'));
+    else { const pct = Math.min(100, (B.used_month / lim) * 100); u.append(ring(pct, Math.round(pct) + '%', fmtBytes(B.used_month) + ' of ' + fmtBytes(lim), tone(pct))); }
+    if (L.active_links) { const pa = Math.min(100, ((B.active || 0) / L.active_links) * 100); u.append(ring(pa, (B.active || 0) + '/' + L.active_links, 'Active links', tone(pa))); }
+    u.append(h('p', { class: 'pzt-limn' }, 'Up to ' + (L.bytes === null ? 'no limit' : fmtBytes(L.bytes)) + ' per transfer. Links last up to ' + dayLabel(L.days) + '.'));
   }
   function route() {
     stopPoll();
     const hs = location.hash.replace(/^#/, '') || '/', seg = hs.split('/').filter(Boolean);
-    $$('.pzt-nav a').forEach((a) => a.classList.toggle('on', (a.dataset.nav === '#/' && !seg.length) || (seg.length && a.dataset.nav === '#/' + (seg[0] === 't' ? 'transfers' : seg[0] === 'c' ? 'requests' : seg[0]))));
+    $$('.pzt-nav a, .pzt-newbtn').forEach((a) => a.classList.toggle('on', (a.dataset.nav === '#/' && !seg.length) || (seg.length && a.dataset.nav === '#/' + (seg[0] === 't' ? 'transfers' : seg[0] === 'c' ? 'requests' : seg[0]))));
     const main = clear($('#pztMain')); window.scrollTo(0, 0);
     const go = { '': vSend, transfers: vList, requests: vList, received: vReceived, settings: vSettings, t: vDetail, c: vDetail }[seg[0] || ''] || vSend;
     Promise.resolve(go(main, seg)).catch((e) => main.append(h('div', { class: 'pzt-empty' }, h('p', null, e.message))));
@@ -175,7 +189,7 @@
     }
     const addFiles = (arr) => { arr.filter((x) => x.file).forEach((x) => S.items.push({ t: 'file', file: x.file, dir: x.dir, name: x.file.name })); S.page = Math.max(0, Math.ceil(S.items.length / PAGE) - 1); draw(); };
     filesIn.onchange = () => { addFiles(fromInput(filesIn)); filesIn.value = ''; }; dirIn.onchange = () => { addFiles(fromInput(dirIn)); dirIn.value = ''; };
-    const sourceBtn = (p, label) => B.sources[p] ? h('button', { type: 'button', class: 'pzt-btn', onclick: () => extPicker(p, (sel) => { const have = new Set(S.items.filter((x) => x.t === 'ext').map((x) => x.prov + x.id)); sel.forEach((s) => { if (!have.has(s.prov + s.id)) S.items.push(s); }); draw(); }) }, icon('external', 16), label) : null;
+    const sourceBtn = (p, label) => B.sources[p] ? h('button', { type: 'button', class: 'pzt-btn', onclick: () => extPicker(p, (sel) => { const have = new Set(S.items.filter((x) => x.t === 'ext').map((x) => x.prov + x.id)); sel.forEach((s) => { if (!have.has(s.prov + s.id)) S.items.push(s); }); draw(); }) }, (P.brandIcon || (() => null))(p, 17), label) : null;
     const drop = h('div', { class: 'pzt-drop', tabindex: 0, role: 'button', 'aria-label': 'Add files', onclick: (e) => { if (!e.target.closest('button')) filesIn.click(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); filesIn.click(); } } },
       h('span', { class: 'pzt-drop-ic' }, icon('upload', 28)), h('h2', null, 'Drop files or a folder here'), h('p', null, 'Photos, videos, RAW files, documents. Up to ' + (L.bytes === null ? 'any size' : fmtBytes(L.bytes)) + ' in one transfer.'),
       h('div', { class: 'pzt-drop-btns' }, h('button', { type: 'button', class: 'pzt-btn pzt-primary', onclick: () => filesIn.click() }, icon('plus', 16), 'Add files'), h('button', { type: 'button', class: 'pzt-btn', onclick: () => dirIn.click() }, icon('folder', 16), 'Add folder'),
@@ -405,7 +419,7 @@
     main.append(h('div', { class: 'pzt-h row' }, h('div', null, h('h1', null, kind === 'send' ? 'Transfers' : 'Requests'), h('p', { class: 'pzt-sub' }, kind === 'send' ? 'Everything you sent.' : 'Share a link or QR code and people send files to you. New files appear here by themselves.')),
       kind === 'send' ? h('a', { class: 'pzt-btn pzt-primary', href: '#/' }, icon('plus', 16), 'New transfer') : h('button', { type: 'button', class: 'pzt-btn pzt-primary', onclick: newRequest }, icon('plus', 16), 'New request')),
       h('div', { class: 'pzt-toolbar' }, tabs, search, folderSel), bulk, listEl, h('div', { class: 'pzt-center' }, moreBtn), tot);
-    await load(true); startPoll(tick, 7000);
+    await load(true); startPoll(tick, 5000);
   }
   function recoverModal(t, after) {
     const sel = h('select', { class: 'pzt-input' }, dayChoices().filter((d) => d <= 14).map((d) => h('option', { value: d }, dayLabel(d))));
@@ -533,7 +547,7 @@
       more.append(h('button', { type: 'button', class: 'pzt-btn', onclick: () => fi.click() }, icon('plus', 16), 'Add more files'), fi);
       fi.onchange = async () => { const arr = Array.from(fi.files).map((x) => ({ file: x, dir: '' })); fi.value = ''; if (!arr.length) return; const u = new P.Uploader({ mode: 'owner', ctx: { id }, thumbMax: B.thumb_max, onUpdate: () => {} }); u.add(arr); const card = P.progressCard('Uploading'); const iv = setInterval(() => { const s = u.stats(); card.set((s.bytesDone / Math.max(1, s.bytesTotal)) * 100, s.done + ' of ' + s.total + ' files'); }, 400); await u.run(); clearInterval(iv); const s = u.stats(); u.destroy(); card.done(s.failed ? s.failed + ' failed.' : 'Added.'); if (s.failed) toast(u.items.find((x) => x.state === 'error').error, 'err'); await reload(); refreshBoot(); };
     }
-    main.append(more); head(); drawFiles(); startPoll(tick, 7000);
+    main.append(more); head(); drawFiles(); startPoll(tick, 5000);
   }
 
   /* ---------- Received ---------- */

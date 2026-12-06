@@ -53,6 +53,17 @@
     chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', moon: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
   };
+  /* Brand marks (coloured, simplified) for the cloud sources. */
+  const BRAND = {
+    google: '<path fill="#0066da" d="M2.6 17.3l1.5 2.6c.3.5.7.9 1.2 1.2l4.8-8.3H3.7z"/><path fill="#00ac47" d="M12 6.6L9.6 2.4c-.5.3-.9.7-1.2 1.2L2.7 13.5c-.3.5-.4 1-.4 1.6h4.8z"/><path fill="#ea4335" d="M18.7 21.1c.5-.3.9-.7 1.2-1.2l.6-1 2.8-4.9c.3-.5.4-1.1.4-1.6h-4.8l-1.6 3.2z"/><path fill="#00832d" d="M12 6.6l2.4-4.2c-.5-.3-1-.4-1.6-.4h-1.6c-.6 0-1.1.2-1.6.4z"/><path fill="#2684fc" d="M16.3 15.5H7.7l-2.4 4.2c.5.3 1 .4 1.6.4h10.2c.6 0 1.1-.2 1.6-.4z"/><path fill="#ffba00" d="M18.6 7.9l-2.8-4.9c-.3-.5-.7-.9-1.2-1.2L12 6.6l4.3 8.9h4.8c0-.5-.1-1.1-.4-1.6z"/>',
+    dropbox: '<path fill="#0061ff" d="M6 3L1.5 6l4.5 3 4.5-3zM15 3l-4.5 3L15 9l4.5-3zM1.5 12l4.5 3 4.5-3L6 9zM15 9l-4.5 3 4.5 3 4.5-3zM6.2 16.2L10.5 19l4.5-2.8-4.5-3z"/>',
+    gphotos: '<path fill="#ea4335" d="M12 2a5 5 0 0 1 5 5v5h-5a5 5 0 0 1 0-10z" transform="rotate(0 12 12)" opacity="0"/><path fill="#ea4335" d="M12 2.2c2.6 0 4.7 2.1 4.7 4.7v4.7H12a4.7 4.7 0 0 1 0-9.4z"/><path fill="#4285f4" d="M21.8 12c0 2.6-2.1 4.7-4.7 4.7h-4.7V12a4.7 4.7 0 0 1 9.4 0z"/><path fill="#34a853" d="M12 21.8c-2.6 0-4.7-2.1-4.7-4.7v-4.7H12a4.7 4.7 0 0 1 0 9.4z"/><path fill="#fbbc04" d="M2.2 12c0-2.6 2.1-4.7 4.7-4.7h4.7V12a4.7 4.7 0 0 1-9.4 0z"/>',
+  };
+  function brandIcon(name, size) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size || 18); s.setAttribute('height', size || 18); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'pzt-ic');
+    s.innerHTML = BRAND[name] || ''; return s;
+  }
   function icon(name, size) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size || 18); s.setAttribute('height', size || 18);
@@ -123,13 +134,11 @@
     };
     const body = h('div', { class: 'pzt-modal-body' });
     add(body, [o.body]);
-    const acts = (o.actions || []).map((a) => h('button', {
-      type: 'button', class: 'pzt-btn' + (a.primary ? ' pzt-primary' : '') + (a.danger ? ' pzt-danger' : ''), onclick: async (e) => {
-        if (!a.onClick) return close(a.value);
-        const b = e.currentTarget; b.disabled = true;
-        try { const r = await a.onClick(api2); if (r !== false) close(r); } catch (er) { toast(er.message, 'err'); } finally { b.disabled = false; }
-      }
-    }, a.label));
+    const acts = (o.actions || []).map((a) => h('button', { type: 'button', class: 'pzt-btn' + (a.primary ? ' pzt-primary' : '') + (a.danger ? ' pzt-danger' : ''), onclick: async (e) => {
+      if (!a.onClick) return close(a.value);
+      const b = e.currentTarget; b.disabled = true;
+      try { const r = await a.onClick(api2); if (r !== false) close(r); } catch (er) { toast(er.message, 'err'); } finally { b.disabled = false; }
+    } }, a.label));
     const box = h('div', { class: 'pzt-modal' + (o.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': o.title || 'Dialog' },
       h('div', { class: 'pzt-modal-head' }, h('h2', null, o.title || ''), o.locked ? null : h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Close', onclick: () => close() }, icon('x'))),
       body, acts.length ? h('div', { class: 'pzt-modal-foot' }, acts) : null);
@@ -141,10 +150,8 @@
     return api2;
   }
   function confirmBox(title, text, okLabel, danger) {
-    return new Promise((res) => modal({
-      title, body: h('p', { class: 'pzt-p' }, text), onClose: (v) => res(v === true),
-      actions: [{ label: 'Cancel', value: false }, { label: okLabel || 'Confirm', primary: !danger, danger: !!danger, value: true }]
-    }));
+    return new Promise((res) => modal({ title, body: h('p', { class: 'pzt-p' }, text), onClose: (v) => res(v === true),
+      actions: [{ label: 'Cancel', value: false }, { label: okLabel || 'Confirm', primary: !danger, danger: !!danger, value: true }] }));
   }
 
   /* ---------- menu (the three dots) ---------- */
@@ -192,13 +199,11 @@
     drawQr(cv, link, 220).catch((e) => cv.replaceWith(h('p', { class: 'pzt-muted' }, e.message)));
     return h('div', { class: 'pzt-qrbox' }, cv, h('div', { class: 'pzt-qr-actions' },
       h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => { const a = h('a', { href: cv.toDataURL('image/png'), download: 'photozone-transfer-qr.png' }); document.body.append(a); a.click(); a.remove(); } }, icon('download', 15), 'Save PNG'),
-      h('button', {
-        type: 'button', class: 'pzt-btn pzt-sm', onclick: () => {
-          const w = window.open('', '_blank', 'noopener,width=520,height=680'); if (!w) return toast('Allow pop-ups to print.', 'err');
-          const d = w.document; d.title = 'QR code'; const st = d.createElement('style'); st.textContent = 'body{font-family:system-ui,sans-serif;text-align:center;padding:40px}img{width:360px;height:360px}p{font-size:16px;word-break:break-all}h1{font-size:22px}';
-          d.head.append(st); const t = d.createElement('h1'); t.textContent = title || 'Scan to open'; const im = d.createElement('img'); im.src = cv.toDataURL('image/png'); const p = d.createElement('p'); p.textContent = link; d.body.append(t, im, p); im.onload = () => w.print();
-        }
-      }, icon('file', 15), 'Print')));
+      h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => {
+        const w = window.open('', '_blank', 'noopener,width=520,height=680'); if (!w) return toast('Allow pop-ups to print.', 'err');
+        const d = w.document; d.title = 'QR code'; const st = d.createElement('style'); st.textContent = 'body{font-family:system-ui,sans-serif;text-align:center;padding:40px}img{width:360px;height:360px}p{font-size:16px;word-break:break-all}h1{font-size:22px}';
+        d.head.append(st); const t = d.createElement('h1'); t.textContent = title || 'Scan to open'; const im = d.createElement('img'); im.src = cv.toDataURL('image/png'); const p = d.createElement('p'); p.textContent = link; d.body.append(t, im, p); im.onload = () => w.print();
+      } }, icon('file', 15), 'Print')));
   }
 
   /* ---------- ZIP tool (the same one Cloud uses) ---------- */
@@ -208,5 +213,5 @@
     const s = h('script', { src: cfg.zipTool }); s.onload = () => (window.PZCDownload ? res(window.PZCDownload) : rej(new Error('The download tool did not load.'))); s.onerror = () => { zipP = null; rej(new Error('Could not load the download tool.')); }; document.head.append(s);
   }));
 
-  window.PZT = { cfg, h, $, $$, clear, add, icon, kindIcon, fmtBytes, fmtDate, timeLeft, ago, fmtSpeed, fmtEta, plural, debounce, api, toast, modal, confirmBox, menu, copyText, drawQr, qrCard, loadZip, utc };
+  window.PZT = { cfg, h, $, $$, clear, add, icon, brandIcon, kindIcon, fmtBytes, fmtDate, timeLeft, ago, fmtSpeed, fmtEta, plural, debounce, api, toast, modal, confirmBox, menu, copyText, drawQr, qrCard, loadZip, utc };
 })();
