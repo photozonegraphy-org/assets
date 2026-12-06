@@ -339,9 +339,33 @@
       Y.error = e.message || 'Could not reach the website.'; if (byHand) throw e;
     } finally { Y.busy = false; paintSync(); }
   }
+  /* ---------- live device sync: only when switched on here. Two devices on the same account see each other's saved files within seconds. ---------- */
+  const D = { on: false, timer: 0, sig: null, warned: new Set(), busy: false };
+  const devOn = () => store.get('devsync', false);
+  async function devPulse() {
+    if (D.busy || document.hidden || !devOn() || !S.el) return;
+    D.busy = true;
+    try {
+      const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'pulse' } }), now = r.sig || {}, was = D.sig; D.sig = now;
+      if (!was) return;
+      const added = Object.keys(now).some((k) => !(k in was)), gone = Object.keys(was).some((k) => !(k in now)), changedIds = Object.keys(now).filter((k) => k in was && was[k] !== now[k]).map(Number);
+      if (added || gone) { await loadTree(); paintTree(); paintSync(); toast('Files were added or removed on another device.', 'ok'); }
+      for (const id of changedIds) {
+        const f = byId(id); if (!f) continue; cache.delete(id);
+        const d = S.docs.get(id); if (!d) continue;
+        const text = await fetchText(f); if (text === d.text) { d.saved = text; continue; }
+        if (dirty(d)) { if (!D.warned.has(id + ':' + now[id])) { D.warned.add(id + ':' + now[id]); toast(nameOf(f.path) + ' was changed on another device, and you have unsaved changes here. Save to keep yours, or reload the file.', 'err'); } continue; }
+        d.text = d.saved = text; d.state = newState(d, extOf(f.path)); if (S.cur === id) S.ed.show(d.state, extOf(f.path));
+        paintTabs(); toast(nameOf(f.path) + ' was updated from another device.', 'ok');
+      }
+    } catch (e) { /* the next check tries again */ } finally { D.busy = false; }
+  }
+  function devStart() { clearInterval(D.timer); D.sig = null; if (devOn()) { devPulse(); D.timer = setInterval(devPulse, 6000); } }
+  const devItem = () => [devOn() ? 'Live device sync is on (turn off)' : 'Turn on live device sync', () => { store.set('devsync', !devOn()); devStart(); toast(devOn() ? 'Live device sync is on for this device. Turn it on on the other device too.' : 'Live device sync is off.', 'ok'); }];
+  devStart();
   function syncMenu() {
-    if (!Y.sites.length) return menu('Website sync', [['Publish a website from these files', publish], ['Check again', () => runSync(false)]]);
-    const items = [['Sync now', () => runSync(true)]];
+    if (!Y.sites.length) return menu('Website sync', [['Publish a website from these files', publish], ['Check again', () => runSync(false)], devItem()]);
+    const items = [['Sync now', () => runSync(true)], devItem()];
     Y.sites.forEach((s) => {
       if (s.status === 'live') {
         items.push(['Open ' + s.slug, () => window.open(s.url, '_blank', 'noopener')]);
