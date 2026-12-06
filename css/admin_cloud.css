@@ -20,3 +20,26 @@
 .card.err{color:var(--bad)}
 .g21{display:grid;grid-template-columns:2fr 1fr;gap:14px}
 @media (max-width:900px){.g21{grid-template-columns:1fr}.t .tr{max-width:200px}}
+
+/* file previews: list thumbnails, grid, and the viewer with previous / next */
+.seg.fv{width:auto;flex:none}.seg.fv button{padding:0 12px;white-space:nowrap}
+.bar-tools .grow{flex:1 1 auto}
+.th{display:block;width:56px;height:56px;object-fit:cover;border-radius:8px;background:var(--inp);border:1px solid var(--bd)}
+.th.none,.fi.none{display:grid;place-items:center;color:var(--mu);font-size:10px;letter-spacing:.04em;text-align:center}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+.fcard{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.fcard.sel{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.fth{position:relative;display:block;aspect-ratio:1/1;background:var(--inp)}
+.fi{width:100%;height:100%;object-fit:cover;display:block}
+.fb{position:absolute;left:8px;bottom:8px}
+.fck{position:absolute;top:8px;left:8px;z-index:2;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:rgba(0,0,0,.55);cursor:pointer}
+.fck input{width:18px;height:18px;margin:0;accent-color:var(--ac)}
+.fmeta{padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.fn{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fa{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fa .btn{height:28px;padding:0 8px;font-size:12px}
+.pvwrap{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.pvwrap .pvbox{margin:12px 0}
+.pvn{width:44px;height:44px;border-radius:50%;border:1px solid var(--bd2);background:var(--card2);color:var(--tx);font-size:26px;line-height:1;cursor:pointer}
+.pvn:hover:not(:disabled){background:var(--hover)}.pvn:disabled{opacity:.3;cursor:default}
+.pvn:focus-visible,.fck input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media (max-width:640px){.pvwrap{grid-template-columns:36px minmax(0,1fr) 36px;gap:4px}.pvn{width:36px;height:36px;font-size:22px}.fgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.th{width:48px;height:48px}}

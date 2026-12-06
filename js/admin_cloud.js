@@ -255,8 +255,22 @@
   }
 
   /* --------------------------------------------------------------- files */
+  const pgInfo = { more: false };
   const FQ = { q: '', type: '', state: '', sort: 'new', page: 1 }; let selected = new Set(), curRows = [];
-  V.files = (v, _d, id) => {
+    /* how the files are shown: names only, list with small previews, or a grid of big previews. The choice is remembered. */
+  const FV = { mode: 'list' };
+  try { const m = localStorage.getItem('pzc_adm_fv'); if (['names', 'list', 'grid'].includes(m)) FV.mode = m; } catch (e) { }
+  const thumbImg = (r, cls) => r.thumb ? '<img class="' + cls + '" src="' + esc(r.thumb) + '" alt="" loading="lazy" decoding="async" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'' + cls + ' none\',textContent:\'No preview\'}))">' : '<span class="' + cls + ' none">' + esc((r.file_type || 'file').toUpperCase()) + '</span>';
+  const rowActs = r => '<button type="button" class="btn sm" data-view="' + r.id + '">View</button> <button type="button" class="btn sm" data-dl="' + r.id + '">Download</button> <button type="button" class="btn sm danger" data-del="' + r.id + '">Delete</button>';
+  const fileCols = withThumb => [
+    { h: '<input type="checkbox" id="fall" aria-label="Select all on this page">', f: r => '<input type="checkbox" class="fcb" data-id="' + r.id + '"' + (selected.has(+r.id) ? ' checked' : '') + ' aria-label="Select">' }]
+    .concat(withThumb ? [{ h: 'Preview', f: r => '<a href="#" data-view="' + r.id + '" class="thl" aria-label="View">' + thumbImg(r, 'th') + '</a>' }] : [])
+    .concat([{ h: 'Name', c: 'tr', f: r => '<a href="#" data-view="' + r.id + '"><b>' + esc(r.original_name) + '</b></a>' + (+r.is_trashed ? ' <span class="badge b-warn">Trash</span>' : '') }, { h: 'Type', f: r => esc(r.file_type || '') },
+      { h: 'Size', r: 1, f: r => B(r.size) }, { h: 'Added', f: r => esc(String(r.sort_at || '').slice(0, 16)) }, { h: '', r: 1, f: rowActs }]);
+  const gridView = rows => rows.length ? '<div class="fgrid">' + rows.map(r => '<div class="fcard' + (selected.has(+r.id) ? ' sel' : '') + '"><label class="fck"><input type="checkbox" class="fcb" data-id="' + r.id + '"' + (selected.has(+r.id) ? ' checked' : '') + ' aria-label="Select ' + esc(r.original_name) + '"></label>' +
+    '<a href="#" data-view="' + r.id + '" class="fth" aria-label="View ' + esc(r.original_name) + '">' + thumbImg(r, 'fi') + (+r.is_trashed ? '<span class="badge b-warn fb">Trash</span>' : '') + '</a>' +
+    '<div class="fmeta"><div class="fn" title="' + esc(r.original_name) + '">' + esc(r.original_name) + '</div><div class="soft">' + esc(r.file_type || '') + ' · ' + B(r.size) + '</div><div class="fa">' + rowActs(r) + '</div></div></div>').join('') + '</div>' : empty();
+V.files = (v, _d, id) => { FQ.uid = id;
     selected = new Set();
     v.innerHTML = head('Files', '<span id="fSub"></span>', '<a class="btn sm" href="#user/' + id + '">Back to person</a>') +
       '<div class="bar-tools"><input class="grow" id="fq" type="search" placeholder="Search by file name" value="' + esc(FQ.q) + '">' +
@@ -266,15 +280,11 @@
       '<div class="bar-tools" id="fa"></div><div id="fl">' + skeleton() + '</div>';
     const act = () => {
       const n = selected.size; $('#fa').innerHTML = (n ? '<span class="badge b-ac">' + n + ' selected</span>' + btn('Download selected (ZIP)', 'data-a="zipsel"', 'sm') + btn('Delete selected…', 'data-a="delsel"', 'sm danger') + btn('Clear', 'data-a="clr"', 'sm') :
-        btn('Download this list (ZIP)', 'data-a="ziplist"', 'sm')) + '';
+        btn('Download this list (ZIP)', 'data-a="ziplist"', 'sm')) + '<span class="grow"></span><div class="seg fv" role="group" aria-label="How to show files">' + [['names', 'Names'], ['list', 'List with previews'], ['grid', 'Grid']].map(m => '<button type="button" data-fv="' + m[0] + '" class="' + (FV.mode === m[0] ? 'on' : '') + '" aria-pressed="' + (FV.mode === m[0]) + '">' + m[1] + '</button>').join('') + '</div>';
     };
     const run = () => api('files', { user: id, q: FQ.q, type: FQ.type, state: FQ.state, sort: FQ.sort, page: FQ.page }).then(d => {
-      curRows = d.rows; $('#fSub').textContent = d.user + ' · ' + N(d.total.n) + ' files, ' + B(d.total.b);
-      $('#fl').innerHTML = card('', table([
-        { h: '<input type="checkbox" id="fall" aria-label="Select all on this page">', f: r => '<input type="checkbox" class="fcb" data-id="' + r.id + '"' + (selected.has(+r.id) ? ' checked' : '') + ' aria-label="Select">' },
-        { h: 'Name', c: 'tr', f: r => '<a href="#" data-view="' + r.id + '"><b>' + esc(r.original_name) + '</b></a>' + (+r.is_trashed ? ' <span class="badge b-warn">Trash</span>' : '') }, { h: 'Type', f: r => esc(r.file_type || '') },
-        { h: 'Size', r: 1, f: r => B(r.size) }, { h: 'Added', f: r => esc(String(r.sort_at || '').slice(0, 16)) },
-        { h: '', r: 1, f: r => '<button type="button" class="btn sm" data-view="' + r.id + '">View</button> <button type="button" class="btn sm" data-dl="' + r.id + '">Download</button> <button type="button" class="btn sm danger" data-del="' + r.id + '">Delete</button>' }], d.rows)) +
+      curRows = d.rows; pgInfo.more = d.more; $('#fSub').textContent = d.user + ' · ' + N(d.total.n) + ' files, ' + B(d.total.b);
+      $('#fl').innerHTML = (FV.mode === 'grid' ? gridView(d.rows) : card('', table(fileCols(FV.mode === 'list'), d.rows))) +
         '<div class="pager">' + (FQ.page > 1 ? btn('Previous', 'data-pg="-1"', 'sm') : '') + '<span class="soft">Page ' + FQ.page + '</span>' + (d.more ? btn('Next', 'data-pg="1"', 'sm') : '') + '</div>';
       act();
     }).catch(e => { $('#fl').innerHTML = '<div class="card err">' + esc(e.message) + '</div>'; });
@@ -285,7 +295,8 @@
     };
     v.onclick = e => {
       const t = e.target.closest('button,a'); if (!t) return;
-      if (t.dataset.view) { e.preventDefault(); viewFile(t.dataset.view, byId(t.dataset.view)); }
+      if (t.dataset.fv) { FV.mode = t.dataset.fv; try { localStorage.setItem('pzc_adm_fv', FV.mode); } catch (er) { } run(); return; }
+      if (t.dataset.view) { e.preventDefault(); viewFile(+t.dataset.view, () => curRows, () => { if (!pgInfo.more) return null; FQ.page++; return run().then(() => curRows); }, () => { if (FQ.page <= 1) return null; FQ.page--; return run().then(() => curRows); }); }
       else if (t.dataset.dl) api('download', { id: t.dataset.dl }).then(j => { const a = document.createElement('a'); a.href = j.url; a.rel = 'noopener'; a.click(); }).catch(er => toast(er.message, true));
       else if (t.dataset.del) { const r = byId(t.dataset.del); deleteDialog(id, '"' + r.original_name + '" (' + B(r.size) + ')', 'ids', [r.id], run); }
       else if (t.dataset.pg) { FQ.page += +t.dataset.pg; run(); }
@@ -298,17 +309,40 @@
     $('#ft').addEventListener('change', e => { FQ.type = e.target.value; FQ.page = 1; run(); }); $('#fs2').addEventListener('change', e => { FQ.state = e.target.value; FQ.page = 1; run(); }); $('#fo').addEventListener('change', e => { FQ.sort = e.target.value; FQ.page = 1; run(); });
     run();
   };
-  function viewFile(id, row) {
-    api('view', { id }).then(j => {
-      const ty = (j.mime || '').split('/')[0], u = esc(j.url); let body;
-      if (ty === 'image' && !/svg|html/.test(j.mime)) body = '<img class="pv" src="' + u + '" alt="">';
-      else if (ty === 'video') body = '<video class="pv" src="' + u + '" controls playsinline></video>';
-      else if (ty === 'audio') body = '<audio src="' + u + '" controls></audio>';
-      else if (j.mime === 'application/pdf') body = '<iframe class="pvf" src="' + u + '" sandbox></iframe>';
-      else body = '<p class="soft">This type has no preview here. Download it to open it.</p>';
-      const m = modal('<h3 class="tr">' + esc(j.name) + '</h3><p class="soft">' + esc(j.mime || '') + ' · ' + B(j.size) + '</p><div class="pvbox">' + body + '</div><div class="mf"><a class="btn sm" href="' + u + '" target="_blank" rel="noopener">Open in a tab</a>' + btn('Close', 'data-x', 'sm') + '</div>');
-      $('[data-x]', m.box).onclick = m.close;
-    }).catch(e => toast(e.message, true));
+  /* viewer with previous / next (buttons, arrow keys and swipe); crosses to the next page of the list at the end */
+  function viewFile(id, getRows, nextPage, prevPage) {
+    let rows = getRows(), i = rows.findIndex(r => +r.id === +id), m = null, tok = 0;
+    const show = () => {
+      const r = rows[i], my = ++tok; if (!r) return;
+      const pos = (FQ.page - 1) * 60 + i + 1;
+      api('view', { id: r.id }).then(j => {
+        if (my !== tok) return;
+        const ty = (j.mime || '').split('/')[0], u = esc(j.url); let body;
+        if (ty === 'image' && !/svg|html/.test(j.mime)) body = '<img class="pv" src="' + u + '" alt="">';
+        else if (ty === 'video') body = '<video class="pv" src="' + u + '" controls playsinline></video>';
+        else if (ty === 'audio') body = '<audio src="' + u + '" controls></audio>';
+        else if (j.mime === 'application/pdf') body = '<iframe class="pvf" src="' + u + '" sandbox></iframe>';
+        else body = '<p class="soft">This type has no preview here. Download it to open it.</p>';
+        const html = '<h3 class="tr">' + esc(j.name) + '</h3><p class="soft">' + esc(j.mime || '') + ' · ' + B(j.size) + ' · file ' + N(pos) + '</p><div class="pvwrap"><button type="button" class="pvn prev" data-go="-1" aria-label="Previous file">&#8249;</button><div class="pvbox">' + body + '</div><button type="button" class="pvn next" data-go="1" aria-label="Next file">&#8250;</button></div>' +
+          '<div class="mf"><a class="btn sm" href="' + u + '" target="_blank" rel="noopener">Open in a tab</a>' + btn('Download', 'data-dl', 'sm') + btn('Delete', 'data-del', 'sm danger') + btn('Close', 'data-x', 'sm') + '</div>';
+        if (!m) { m = modal(html); const old = m.close; m.close = () => { document.removeEventListener('keydown', key, true); old(); }; document.addEventListener('keydown', key, true); } else $('.modal-box', m.el).innerHTML = html;
+        const bx = m.box; $('[data-x]', bx).onclick = m.close;
+        $('[data-dl]', bx).onclick = () => api('download', { id: r.id }).then(d => { const a = document.createElement('a'); a.href = d.url; a.rel = 'noopener'; a.click(); }).catch(er => toast(er.message, true));
+        $('[data-del]', bx).onclick = () => { m.close(); deleteDialog(+FQ.uid || r.user_id || 0, '"' + r.original_name + '" (' + B(r.size) + ')', 'ids', [r.id], () => $('#fq') && $('#fq').dispatchEvent(new Event('input'))); };
+        $$('[data-go]', bx).forEach(x => x.onclick = () => go(+x.dataset.go));
+        let sx = null; const wrap = $('.pvwrap', bx); wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true }); wrap.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); }, { passive: true });
+        $('.prev', bx).disabled = i === 0 && FQ.page <= 1; $('.next', bx).disabled = i >= rows.length - 1 && !pgInfo.more;
+        const nr = rows[i + 1]; if (nr && nr.thumb) { const im = new Image(); im.src = nr.thumb; }
+      }).catch(e => toast(e.message, true));
+    };
+    const go = d => {
+      const n = i + d;
+      if (n >= 0 && n < rows.length) { i = n; show(); return; }
+      const p = d > 0 ? nextPage() : prevPage(); if (!p) return;
+      p.then(rs => { if (!rs || !rs.length) return; rows = rs; i = d > 0 ? 0 : rs.length - 1; show(); });
+    };
+    const key = e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } };
+    show();
   }
 
   /* ------------------------------------------------------------- deleted */
