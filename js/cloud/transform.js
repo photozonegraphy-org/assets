@@ -77,9 +77,10 @@ async function open(file, ctx) {
   }
   const sched = () => { qv.textContent = q.value + '%'; clearTimeout(timer); timer = setTimeout(estimate, 220); };
   [fmt, side].forEach((c) => c.addEventListener('change', () => { q.disabled = type() === 'image/png'; sched(); })); q.addEventListener('input', sched);
-  async function make(toDevice) {
-    const button = toDevice ? dl : go, label = button.textContent;
-    go.disabled = dl.disabled = true; button.textContent = 'Working…';
+  const away = h('button', { type: 'button', class: 'pzc-btn', text: 'Send to another cloud' });
+  async function make(toDevice, toCloud) {
+    const button = toCloud ? away : toDevice ? dl : go, label = button.textContent;
+    go.disabled = dl.disabled = away.disabled = true; button.textContent = 'Working…';
     try {
       const out = [];
       if (isPdf) {
@@ -98,18 +99,23 @@ async function open(file, ctx) {
         const bytes = type() === 'application/pdf' ? makePdf([{ w: canv.width, h: canv.height, jpg: last }]) : last;
         out.push(new File([bytes], base + '-' + (type() === 'application/pdf' ? 'converted' : 'compressed') + '.' + ext(), { type: type() }));
       }
+      if (toCloud) {
+        await window.PZCIntegrations.sendFiles(out);
+        go.disabled = dl.disabled = away.disabled = false; button.textContent = label; return;
+      }
       if (toDevice) {
         for (const f of out) { const a = h('a', { href: URL.createObjectURL(f), download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-        go.disabled = dl.disabled = false; button.textContent = label; return;
+        go.disabled = dl.disabled = away.disabled = false; button.textContent = label; return;
       }
       ctx.upload(out); document.querySelectorAll('.pzc-modal-back').forEach((m) => { if (m.contains(read)) m.remove(); });
-    } catch (e) { PZC.toast(e.message, 'err'); go.disabled = dl.disabled = false; button.textContent = label; }
+    } catch (e) { PZC.toast(e.message, 'err'); go.disabled = dl.disabled = away.disabled = false; button.textContent = label; }
   }
   go.addEventListener('click', () => make(false));
   dl.addEventListener('click', () => make(true));
+  away.addEventListener('click', () => make(false, true));
   PZC.modal({ title: (isPdf ? 'PDF · ' : 'Compress & convert · ') + file.name, wide: true, body: h('div', { class: 'pzs-m' }, h('div', { class: 'pzs-l', text: isPdf ? 'Make' : 'Convert to' }), fmt, h('div', { class: 'pzs-l', text: 'Quality' }), h('div', { class: 'pzs-qrow' }, q, qv),
-    h('div', { class: 'pzs-l', text: isPdf ? 'Detail' : 'Size' }), side, read, prev, h('p', { class: 'pzs-hint', text: 'Your original stays as it is. The result is saved as a new file.' }), h('div', { class: 'pzs-actions' }, dl, go)), actions: [{ label: 'Close' }] });
+    h('div', { class: 'pzs-l', text: isPdf ? 'Detail' : 'Size' }), side, read, prev, h('p', { class: 'pzs-hint', text: 'Your original stays as it is. The result is saved as a new file.' }), h('div', { class: 'pzs-actions' }, dl, away, go)), actions: [{ label: 'Close' }] });
   estimate();
 }
-window.PZCTransform = { open };
+window.PZCTransform = { open, pdfjs };
 })();

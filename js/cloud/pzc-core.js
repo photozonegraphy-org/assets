@@ -217,7 +217,7 @@
     const prevFocus = document.activeElement;
     const foot = h('div', { class: 'pzc-modal-foot' });
     const box = h('div', { class: 'pzc-modal' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Dialog' },
-      title ? h('div', { class: 'pzc-modal-head', text: title }) : null,
+      title && title.trim() ? h('div', { class: 'pzc-modal-head' }, h('span', { text: title })) : null,
       h('div', { class: 'pzc-modal-body' }, typeof body === 'string' ? h('p', { text: body }) : body),
       foot);
     const back = h('div', { class: 'pzc-modal-back' }, box);
@@ -244,6 +244,9 @@
       });
       foot.append(btn);
     });
+    const x = h('button', { type: 'button', class: 'pzc-modal-x', 'aria-label': 'Close window', title: 'Close', onclick: () => api.close() }, PZC.icon('x', 18));
+    const head = box.querySelector(':scope > .pzc-modal-head');
+    if (head) head.append(x); else { x.classList.add('float'); box.prepend(x); }
     host.append(back);
     PZC.hydrateIcons(box);
     const first = box.querySelector('input:not([type=hidden]),select') || foot.querySelector('.pzc-btn-primary,.pzc-btn-danger') || foot.lastChild;

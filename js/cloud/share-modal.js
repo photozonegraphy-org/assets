@@ -2,12 +2,11 @@
  * PhotoZone Cloud — the share window.  Tabs: Email · Link · Settings · Design.   Every tab stays alive, so nothing you type is lost when you switch.
  * The link is made as soon as the window opens (with your saved choices) and is removed again if you close the window without using it.
  * PZCShare.open(ids, opts, ctx) — new share      PZCShare.show(share, ctx) — an existing share from the Shared list
- * Brand logos load from ICON_BASE (instagram.png, facebook.png, linkedin.png, x.png, whatsapp.png, telegram.png); a letter shows if one is missing.
+ * Social icons come from Font Awesome, which cloud/index.php loads.
  */
 (function () {
   'use strict';
   const PZC = window.PZC, h = PZC.h;
-  const ICON_BASE = 'https://files.photozonegraphy.com/icons/';
   const HOURS = [[1, '1 hour'], [24, '1 day'], [168, '7 days'], [720, '30 days'], [4320, '6 months'], [8760, '1 year']];
   const EXTEND = [[24, '1 day'], [168, '7 days'], [720, '30 days'], [4320, '6 months'], [8760, '1 year']];
   const TEMPLATES = [[1, 'Clean'], [2, 'Dark'], [3, 'Glass'], [4, 'Studio']];
@@ -39,7 +38,7 @@
 
   function build(init, ctx) {
     const st = ctx.settings(), d0 = Object.assign({ hours: 168, allow: true, open: true, short: false, remember: true }, st.shareDefaults || {});
-    const S = { share: init.share || null, existing: !!init.share, items: init.ids || [], opts: init.opts || {}, tab: 'email', lim: null, short: '', used: false, busy: false, hasPass: !!(init.share && init.share.has_password), design: { tpl: 1, accent: '#2855a0', title: '', message: '', logo: 'keep' } };
+    const S = { share: init.share || null, existing: !!init.share, items: init.ids || [], opts: init.opts || {}, tab: 'link', lim: null, short: '', used: false, busy: false, hasPass: !!(init.share && init.share.has_password), design: { tpl: 1, accent: '#2855a0', title: '', message: '', logo: 'keep' } };
     const root = h('div', { class: 'pzs-m' });
     const title = h('h3'), sub = h('p', { class: 'pzs-sub' });
     const in_ = (type, ph, extra) => h('input', Object.assign({ class: 'pzs-in', type, placeholder: ph }, extra || {}));
@@ -118,15 +117,24 @@
     const shortT = h('input', { type: 'checkbox' }); shortT.checked = !!d0.short;
     const copy = h('button', { type: 'button', class: 'pzs-primary', text: 'Copy link', onclick: async (e) => { if (!link()) return; if (await PZC.copyText(link())) { S.used = true; e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = 'Copy link'; }, 1600); } } });
     shortT.addEventListener('change', async () => { if (shortT.checked) { if (S.share) await shortLink(); } else { S.short = ''; paint(); } });
-    const logo = (file, fallback) => { const i = h('img', { src: ICON_BASE + file, alt: '', width: 26, height: 26, class: 'pzs-logo' }); i.addEventListener('error', () => i.replaceWith(h('b', { class: 'pzs-fallback', text: fallback }))); return i; };
     const t = 'Files shared with you on PhotoZone Cloud', go = (u) => window.open(u, '_blank', 'noopener');
-    const soc = (name, file, fb, fn) => h('button', { type: 'button', class: 'pzs-soc', onclick: () => { if (!link()) return; S.used = true; fn(link()); } }, logo(file, fb), h('span', { text: name }));
+    const soc = (name, icon, color, fn) => h('button', { type: 'button', class: 'pzs-soc', onclick: () => { if (!link()) return; S.used = true; fn(link()); } }, h('span', { class: 'pzs-ico', style: '--c:' + color }, h('i', { class: icon, 'aria-hidden': 'true' })), h('span', { text: name }));
     const socials = h('div', { class: 'pzs-socials' },
-      soc('WhatsApp', 'whatsapp.png', 'W', (u) => go('https://wa.me/?text=' + enc(t + ' ' + u))), soc('Telegram', 'telegram.png', 'T', (u) => go('https://t.me/share/url?url=' + enc(u) + '&text=' + enc(t))),
-      soc('Facebook', 'facebook.png', 'f', (u) => go('https://www.facebook.com/sharer/sharer.php?u=' + enc(u))), soc('X', 'x.png', 'X', (u) => go('https://twitter.com/intent/tweet?url=' + enc(u) + '&text=' + enc(t))),
-      soc('LinkedIn', 'linkedin.png', 'in', (u) => go('https://www.linkedin.com/sharing/share-offsite/?url=' + enc(u))), soc('Instagram', 'instagram.png', 'IG', async (u) => { await PZC.copyText(u); PZC.toast('Link copied — paste it in an Instagram message'); go('https://www.instagram.com/direct/inbox/'); }),
-      soc('SMS', 'sms.png', '✉', (u) => { location.href = 'sms:?&body=' + enc(t + ' ' + u); }), soc('More', 'more.png', '⋯', async (u) => { if (navigator.share) { try { await navigator.share({ title: t, url: u }); } catch (_) { } } else { await PZC.copyText(u); PZC.toast('Link copied'); } }));
-    const pLink = h('div', { class: 'pzs-panel' }, h('div', { class: 'pzs-linkrow' }, linkIn, copy), h('label', { class: 'pzs-sw' }, shortT, h('span', { text: 'Short link' })), cutNote, socials);
+      soc('WhatsApp', 'fa-brands fa-whatsapp', '#128c4b', (u) => go('https://wa.me/?text=' + enc(t + ' ' + u))), soc('Telegram', 'fa-brands fa-telegram', '#1c87c4', (u) => go('https://t.me/share/url?url=' + enc(u) + '&text=' + enc(t))),
+      soc('Facebook', 'fa-brands fa-facebook-f', '#1565d8', (u) => go('https://www.facebook.com/sharer/sharer.php?u=' + enc(u))), soc('X', 'fa-brands fa-x-twitter', '#111418', (u) => go('https://twitter.com/intent/tweet?url=' + enc(u) + '&text=' + enc(t))),
+      soc('LinkedIn', 'fa-brands fa-linkedin-in', '#0a5fad', (u) => go('https://www.linkedin.com/sharing/share-offsite/?url=' + enc(u))), soc('Instagram', 'fa-brands fa-instagram', '#b8307a', async (u) => { await PZC.copyText(u); PZC.toast('Link copied — paste it in an Instagram message'); go('https://www.instagram.com/direct/inbox/'); }),
+      soc('SMS', 'fa-solid fa-comment-sms', '#47705a', (u) => { location.href = 'sms:?&body=' + enc(t + ' ' + u); }), soc('More', 'fa-solid fa-ellipsis', '#5b6168', async (u) => { if (navigator.share) { try { await navigator.share({ title: t, url: u }); } catch (_) { } } else { await PZC.copyText(u); PZC.toast('Link copied'); } }));
+    const qr = h('canvas', { class: 'pzs-qr', role: 'img', 'aria-label': 'QR code of the share link', hidden: true });
+    const openBtn = h('button', { type: 'button', class: 'pzs-ghost', text: 'Open page', onclick: () => { if (link()) { S.used = true; go(link()); } } });
+    const qrBtn = h('button', { type: 'button', class: 'pzs-ghost', text: 'QR code', hidden: !ctx.qr, onclick: async () => {
+      if (!qr.hidden) { qr.hidden = true; return; }
+      if (!link()) return;
+      try { await ctx.qr(link(), qr); S.used = true; qr.hidden = false; } catch (_) { PZC.toast('Could not make the QR code.', 'err'); }
+    } });
+    shortT.addEventListener('change', () => { qr.hidden = true; });
+    const pLink = h('div', { class: 'pzs-panel' }, h('div', { class: 'pzs-linkrow' }, linkIn, copy),
+      h('div', { class: 'pzs-linkopts' }, h('label', { class: 'pzs-sw' }, shortT, h('span', { text: 'Short link' })), h('span', null, openBtn, ' ', qrBtn)), qr, cutNote,
+      h('div', { class: 'pzs-l', text: 'Share to' }), socials);
 
     /* ===== SETTINGS ===== */
     const extSel = h('select', { class: 'pzs-in' }, EXTEND.map(([v, t2]) => h('option', { value: v, text: t2 })));
@@ -163,7 +171,7 @@
       })));
 
     /* ===== tabs ===== */
-    const P = { email: pEmail, link: pLink, settings: pSettings, design: pDesign }, labels = [['email', 'Email'], ['link', 'Link'], ['settings', 'Settings'], ['design', 'Design']], nav = h('div', { class: 'pzs-tabs', role: 'tablist' }), btns = {};
+    const P = { email: pEmail, link: pLink, settings: pSettings, design: pDesign }, labels = [['link', 'Link'], ['email', 'Email'], ['settings', 'Settings'], ['design', 'Design']], nav = h('div', { class: 'pzs-tabs', role: 'tablist' }), btns = {};
     labels.forEach(([k, n]) => { btns[k] = h('button', { type: 'button', role: 'tab', text: n, onclick: () => show(k) }); nav.append(btns[k]); });
     const show = (k) => { S.tab = k; labels.forEach(([key]) => { P[key].hidden = key !== k; btns[key].classList.toggle('on', key === k); }); };
     function paint() {
@@ -174,14 +182,16 @@
       if (S.existing) { [allow, openT, pass, max, label].forEach((c) => { c.disabled = true; }); }
       sendBtn.disabled = !S.share; copy.disabled = !S.share;
     }
-    root.append(h('div', { class: 'pzs-head' }, title, sub), nav, pEmail, pLink, pSettings, pDesign);
-    show('email'); paint();
+    const pics = !S.opts.folderId && ctx.previews ? ctx.previews(S.items).slice(0, 4) : [];
+    const strip = pics.length ? h('div', { class: 'pzs-strip' }, pics.map((u) => h('img', { src: u, alt: '' })), S.items.length > pics.length ? h('span', { text: '+' + (S.items.length - pics.length) }) : null) : null;
+    root.append(h('div', { class: 'pzs-head' }, strip, h('div', null, title, sub)), nav, pLink, pEmail, pSettings, pDesign);
+    show('link'); paint();
     root._onClose = async () => { if (!S.existing && S.share && !S.used) { try { await PZC.api('shares.php', { body: { action: 'delete', share_id: S.share.id } }); } catch (_) { } } };
     if (!S.existing) create();
     return root;
   }
 
-  function open(ids, opts, ctx) { const body = build({ ids, opts }, ctx); PZC.modal({ title: ' ', body, onClose: () => body._onClose && body._onClose(), actions: [{ label: 'Done', primary: true }] }); }
-  function show(share, ctx) { const body = build({ share, ids: [], opts: {} }, ctx); PZC.modal({ title: ' ', body, actions: [{ label: 'Done', primary: true }] }); }
+  function open(ids, opts, ctx) { const body = build({ ids, opts }, ctx); PZC.modal({ title: '', body, onClose: () => body._onClose && body._onClose(), actions: [{ label: 'Done', primary: true }] }); }
+  function show(share, ctx) { const body = build({ share, ids: [], opts: {} }, ctx); PZC.modal({ title: '', body, actions: [{ label: 'Done', primary: true }] }); }
   window.PZCShare = { open, show };
 })();

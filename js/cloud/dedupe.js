@@ -190,6 +190,34 @@ async function show(root, head, groups, ctx) {
   if (!ctx.alive()) return;
   const list = h('div', { class: 'pzd-list' }), summary = h('p', { class: 'pzd-summary' });
   let copies = 0, bytes = 0;
+  /* where each copy is used: filled in after the cards are drawn */
+  let usage = null;
+  const redraws = [];
+  const linked = (id) => ((usage && usage[id] && usage[id].uses) || []).filter((u) => u.live);
+  const usageBox = (f) => {
+    if (!usage) return h('div', { class: 'pzd-uses' }, h('span', { class: 'pzd-use quiet', text: 'Checking where it is used…' }));
+    const u = usage[f.id] || { uses: [] };
+    const rows = u.uses.map((x) => (x.url ? h('a', { class: 'pzd-use' + (x.live ? ' live' : ''), href: x.url, target: '_blank', rel: 'noopener', title: 'Open to check', text: x.label }) : h('span', { class: 'pzd-use' + (x.live ? ' live' : ''), text: x.label })));
+    if (rows.length > 4) {                                   // long lists stay folded
+      const rest = rows.splice(3);
+      const more = h('button', { type: 'button', class: 'pzd-more', text: '+ ' + rest.length + ' more', onclick: () => more.replaceWith(...rest) });
+      rows.push(more);
+    }
+    if (!u.uses.some((x) => x.type !== 'import' && x.type !== 'favorite')) rows.push(h('span', { class: 'pzd-use quiet', text: 'Not shared or in a gallery' }));
+    return h('div', { class: 'pzd-uses' }, h('span', { class: 'pzd-use quiet', text: 'Folder: ' + (u.folder || 'top level') }), rows);
+  };
+  /* before a shared file goes to the trash: show the links so they can be opened and checked */
+  const checkLinks = (picked) => new Promise((res) => {
+    const hit = picked.filter((f) => linked(f.id).length);
+    if (!hit.length) return res('none');
+    let answer = false;
+    const body = h('div', { class: 'pzd-warn' }, h('p', { text: 'These files can be seen by other people right now. Open a link to check it first. Moving a file to the trash removes it from that link.' }),
+      hit.map((f) => h('div', { class: 'pzd-warn-file' }, h('b', { text: f.name }), linked(f.id).map((u) => h('div', { class: 'pzc-row' }, h('span', { text: u.label }),
+        u.url ? h('a', { class: 'pzc-btn pzc-btn-sm', href: u.url, target: '_blank', rel: 'noopener', text: 'Open' }) : null,
+        u.id ? h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Settings', onclick: () => { m.close(); ctx.openAccess(u.type, u.id); } }) : null)))));
+    const m = PZC.modal({ title: 'Part of a shared link', body, onClose: () => { if (!answer) res(false); },
+      actions: [{ label: 'Keep for now' }, { label: 'Move to trash anyway', danger: true, onClick: () => { answer = true; res(true); } }] });
+  });
   groups.forEach((grp) => {
     const vs = versions(grp.files), files = vs.flatMap((v) => v.map((e) => e.file)), marks = new Map();
     vs.forEach((v) => v.forEach((e, i) => { const mark = i > 0 && (cache.get(e.file.id) || {}).full === true; marks.set(e.file.id, mark); if (mark) { copies++; bytes += e.file.size_bytes; } }));
@@ -207,7 +235,7 @@ async function show(root, head, groups, ctx) {
           const fig = h('figure', { class: 'pzd-item' + (marks.get(f.id) ? ' marked' : '') },
             h('button', { type: 'button', class: 'pzd-thumb', 'aria-label': 'Compare ' + f.name, onclick: () => openAt(f) }, f.preview_url ? h('img', { src: f.preview_url, alt: '', loading: 'lazy' }) : h('span', { text: 'No preview' })),
             h('figcaption', null, h('em', { class: s && i > 0 ? e.result.tier : '', text: tag + (s && !s.full ? ' (preview only)' : '') }), h('b', { text: f.name }),
-              h('small', { text: PZC.fmtBytes(f.size_bytes) + (f.width ? ' · ' + f.width + '×' + f.height : '') }), h('label', { class: 'pzd-pick' }, cb, 'Remove')));
+              h('small', { text: PZC.fmtBytes(f.size_bytes) + (f.width ? ' · ' + f.width + '×' + f.height : '') }), usageBox(f), h('label', { class: 'pzd-pick' }, cb, 'Remove')));
           return fig;
         })))));
     }
@@ -215,16 +243,24 @@ async function show(root, head, groups, ctx) {
       const ids = files.filter((f) => marks.get(f.id)).map((f) => f.id);
       if (ids.length >= files.length) return PZC.toast('Keep at least one photo.', 'err');
       go.disabled = true;
-      try { if (await ctx.trash(ids)) { card.remove(); PZC.toast(ids.length + (ids.length === 1 ? ' file' : ' files') + ' moved to trash', 'ok'); } }
+      try {
+        const said = await checkLinks(files.filter((f) => marks.get(f.id)));
+        if (said && await ctx.trash(ids, said === true)) { card.remove(); PZC.toast(ids.length + (ids.length === 1 ? ' file' : ' files') + ' moved to trash', 'ok'); }
+      }
       catch (e) { PZC.toast(e.message || 'Something went wrong.', 'err'); }
       finally { go.disabled = false; }
     });
+    redraws.push(render);
     render(); sync();
     card.append(h('div', { class: 'pzd-head' }, count, h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Compare', onclick: () => openAt(vs.length > 1 ? vs[1][0].file : files[1]) }), go), grid);
     list.append(card);
   });
   summary.textContent = copies ? copies + (copies === 1 ? ' true copy' : ' true copies') + ' found · removing them frees about ' + PZC.fmtBytes(bytes) : 'No true copies. The groups below only look alike, so nothing is selected.';
   PZC.fill(root, head, summary, list);
+  if (ctx.usage) {
+    try { usage = await ctx.usage(all.map((f) => f.id)); } catch (e) { usage = {}; PZC.toast('Could not check where the copies are used.', 'err'); }
+    if (ctx.alive()) redraws.forEach((r) => r());
+  }
 }
 
 window.PZCDedupe = { show, compare, signature };

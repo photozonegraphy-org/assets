@@ -20,7 +20,7 @@ if (!prefs.settings.optInV2) { prefs.settings.optInV2 = true; prefs.settings.vis
 const settings = () => prefs.settings;
 const S = { view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
   loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {}, only: null, onlyNext: null };
-const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared links', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets', archive: 'Archive', codespace: 'Codespace', hosting: 'Hosting', activity: 'Activity' };
+const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared access', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets', archive: 'Archive', codespace: 'Codespace', hosting: 'Hosting', activity: 'Activity' };
 const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates', 'people', 'codespace', 'hosting', 'activity'];
 const TYPE_CHIPS = [['', 'Everything'], ['media', 'Photos & videos'], ['image', 'Images'], ['raw', 'RAW'], ['video', 'Videos'], ['document', 'Documents'], ['code', 'Code'], ['archive', 'Archives'], ['audio', 'Audio']];
 const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : '');
@@ -205,13 +205,13 @@ const folderAct = act(async (id, name, action) => {
 function folderMenu(id, name, anchor) {
   const items = S.view === 'trash'
     ? [{ label: 'Restore', icon: 'restore', onClick: () => folderAct(id, name, 'restore') }, { label: 'Delete forever', icon: 'trash', danger: true, onClick: () => folderAct(id, name, 'delete') }]
-    : [{ label: 'Open', icon: 'folder', onClick: () => { location.hash = '#/folders/' + id; } }, { label: 'Share folder…', icon: 'share', onClick: () => doShare([], { folderId: id, name }) }, { label: 'Rename', icon: 'edit', onClick: () => folderAct(id, name, 'rename') },
+    : [{ label: 'Open', icon: 'folder', onClick: () => { location.hash = '#/folders/' + id; } }, { label: 'Share folder…', icon: 'share', onClick: () => doShare([], { folderId: id, name }) }, { label: 'Export copies with a preset…', icon: 'sliders', onClick: act(() => PZCTools.exportCopies({ folderId: id, name }, toolCtx())) }, { label: 'Rename', icon: 'edit', onClick: () => folderAct(id, name, 'rename') },
       { label: 'Move to…', icon: 'move', onClick: () => folderAct(id, name, 'move') }, '-', { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => folderAct(id, name, 'trash') }];
   PZC.menu(anchor, items);
 }
 
 /** Folder picker. Resolves to a folder id, null (root) or undefined (cancelled). */
-async function pickFolder({ title, exclude }) {
+async function pickFolder({ title, exclude, ok }) {
   const tree = await loadTree();
   return new Promise((resolve) => {
     let chosen = null, finished = false;
@@ -233,7 +233,7 @@ async function pickFolder({ title, exclude }) {
       chosen = +r.id; draw();
     }) }, PZC.icon('plus', 16), 'New folder here');
     PZC.modal({ title, body: h('div', null, box, newBtn), onClose: () => { if (!finished) resolve(undefined); },
-      actions: [{ label: 'Cancel' }, { label: 'Move here', primary: true, onClick: () => { finished = true; resolve(chosen); } }] });
+      actions: [{ label: 'Cancel' }, { label: ok || 'Move here', primary: true, onClick: () => { finished = true; resolve(chosen); } }] });
   });
 }
 
@@ -504,7 +504,7 @@ function renderSelBar() {
     bar.push(
       selButton('download', 'Download', (e) => PZC.menu(e.currentTarget, [{ label: 'Download as ZIP', icon: 'zip', onClick: () => doDownload(selIds(), 'zip') }, { label: 'Download individually', icon: 'download', onClick: () => doDownload(selIds(), 'each') }])),
       selButton('share', 'Share', () => doShare(selIds())), selButton('gallery', 'Gallery', () => PZC.galleries.addTo(selIds())), selButton('move', 'Move', () => doMove(selIds())), selButton('copy', 'Copy', () => doCopy(selIds())),
-      selButton('star', 'Favorite', () => doFavorite(selIds(), !selIds().every((i) => (S.byId.get(i) || {}).is_favorite))), selButton('tag', 'Tags', () => doTags(selIds())), selButton('image', 'Watermark', () => watermarkDialog(selIds())),
+      selButton('star', 'Favorite', () => doFavorite(selIds(), !selIds().every((i) => (S.byId.get(i) || {}).is_favorite))), selButton('tag', 'Tags', () => doTags(selIds())), selButton('sliders', 'PDF and export', (e) => PZC.menu(e.currentTarget, toolItems(selIds()))), selButton('image', 'Watermark', () => watermarkDialog(selIds())),
       (S.only && S.only.archived ? selButton('archive', 'Unarchive', () => doArchive(selIds(), false)) : selButton('archive', 'Archive', () => doArchive(selIds(), true))),
       ...(S.only && S.only.person ? [selButton('users', 'Move to…', () => movePerson(selIds())), selButton('x', 'Not them', () => notThem(selIds()))] : []),
       selButton('trash', 'Trash', () => doTrash(selIds())));
@@ -536,6 +536,8 @@ el.content.addEventListener('click', (e) => {
   openItem(id);
 });
 el.content.addEventListener('contextmenu', (e) => {
+  const folder = e.target.closest('.pzc-folder');
+  if (folder) { e.preventDefault(); return folderMenu(+folder.dataset.folder, folder.dataset.name, { x: e.clientX, y: e.clientY }); }
   const tile = e.target.closest('.pzc-tile'); if (!tile) return;
   e.preventDefault(); if (matchMedia('(hover: none)').matches) return;          // on touch, press and hold selects; the menu is on the selection bar
   tileMenu(+tile.dataset.id, { x: e.clientX, y: e.clientY });
@@ -585,6 +587,7 @@ function tileMenu(id, anchor) {
     { label: f.is_favorite ? 'Remove favorite' : 'Add to favorites', icon: 'star', onClick: () => doFavorite(ids, !f.is_favorite) },
     { label: 'Move to…', icon: 'move', onClick: () => doMove(ids) }, { label: 'Copy to…', icon: 'copy', onClick: () => doCopy(ids) }, { label: 'Add tags…', icon: 'tag', onClick: () => doTags(ids) }, '-',
     { label: 'Export to…', icon: 'download', onClick: () => PZCIntegrations.hub('export', { ids }) },
+    ...toolItems(ids),
     ...(ids.length === 1 && S.view !== 'trash' ? [{ label: 'Open on phone (QR code)', icon: 'qr', onClick: act(() => showQr(f)) }] : []),
     ...(ids.length === 1 && isEditable(f) ? [{ label: 'Edit in Codespace', icon: 'code', onClick: act(() => openInCodespace(f)) }] : []),
     ...(settings().showHosting ? [{ label: 'Host publicly…', icon: 'link', onClick: () => hostSelected(ids) }] : []),
@@ -592,6 +595,25 @@ function tileMenu(id, anchor) {
     ...(ids.length === 1 && /\.(jpe?g|png|webp|bmp|avif|pdf)$/i.test((S.byId.get(ids[0]) || {}).name || '') ? [{ label: 'Compress / convert…', icon: 'sliders', onClick: () => PZCTransform.open(S.byId.get(ids[0]), { getUrl: async (f) => { const x = await PZC.api('download.php', { body: { file_id: f.id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); }, upload: (files) => startUploads(files) }) }] : []),
     { label: S.only && S.only.archived ? 'Unarchive' : 'Archive', icon: 'archive', onClick: () => doArchive(ids, !(S.only && S.only.archived)) },
     { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => doTrash(ids) }]);
+}
+
+/* what the photo tools (create PDF, extract pages, export copies) may use */
+const toolCtx = () => ({
+  file: (id) => S.byId.get(id),
+  pickFolder, loadTree, invalidateTree,
+  url: async (id) => { const x = await PZC.api('download.php', { body: { file_id: id, mode: 'view' } }); return x.url || (x.items && x.items[0].url); },
+  fetchItems: (ids) => fetchDownloadItems(ids),
+  upload: async (files, folderId) => { const r = await U.enqueue(files, folderId); el.tray.classList.remove('min'); renderTray(); if (r.rejected) throw new Error('The file was not accepted.'); },
+  pending: () => U.items.filter((i) => !['done', 'error', 'canceled'].includes(i.status)).length,
+});
+const nameOf = (id) => (S.byId.get(id) || {}).name || '';
+function toolItems(ids) {
+  const T = window.PZCTools; if (!T) return [];
+  const out = [];
+  if (ids.every((id) => !nameOf(id) || T.PDF_IMG.test(nameOf(id)))) out.push({ label: 'Create PDF', icon: 'copy', onClick: act(() => T.createPdf(ids, toolCtx())) });
+  if (ids.length === 1 && /\.pdf$/i.test(nameOf(ids[0]))) out.push({ label: 'Extract pages as images…', icon: 'image', onClick: act(() => T.extractPages(S.byId.get(ids[0]), toolCtx())) });
+  if (ids.some((id) => !nameOf(id) || T.EXPORTABLE.test(nameOf(id)))) out.push({ label: 'Export copies with a preset…', icon: 'sliders', onClick: act(() => T.exportCopies({ ids }, toolCtx())) });
+  return out;
 }
 
 /* =========================================================== actions */
@@ -715,7 +737,8 @@ const doTags = (ids) => {
 };
 
 /* share */
-const shareCtx = () => ({ settings, save: savePrefs, previews: (ids) => ids.map((id) => (S.byId.get(id) || {}).preview_url).filter(Boolean).slice(0, 6) });
+const shareCtx = () => ({ settings, save: savePrefs, previews: (ids) => ids.map((id) => (S.byId.get(id) || {}).preview_url).filter(Boolean).slice(0, 6),
+  qr: async (url, canvas) => (await loadQr()).toCanvas(canvas, url, { width: 200, margin: 2 }) });
 function doShare(ids, opts) { return PZCShare.open(ids, opts, shareCtx()); }
 
 /* downloads */
@@ -1122,7 +1145,7 @@ function applyAppearance() {
   let hex = (ACCENTS.find((a) => a[0] === st.accent) || ACCENTS[0])[1];
   if (dark) hex = mixHex(hex, '#ffffff', 0.38);
   const [r, g, b] = hexRgb(hex), set = (k, v) => de.style.setProperty(k, v);
-  set('--accent', hex); set('--accent-ink', dark ? mixHex(hex, '#ffffff', 0.2) : mixHex(hex, '#000000', 0.22)); set('--accent-tint', 'rgba(' + r + ',' + g + ',' + b + ',.09)'); set('--accent-tint-2', 'rgba(' + r + ',' + g + ',' + b + ',.18)');
+  set('--accent-solid', (ACCENTS.find((a) => a[0] === st.accent) || ACCENTS[0])[1]); set('--accent', hex); set('--accent-ink', dark ? mixHex(hex, '#ffffff', 0.2) : mixHex(hex, '#000000', 0.22)); set('--accent-tint', 'rgba(' + r + ',' + g + ',' + b + ',.09)'); set('--accent-tint-2', 'rgba(' + r + ',' + g + ',' + b + ',.18)');
   if (el.content) el.content.classList.toggle('names-on', !!st.showNames);
   const hn = document.querySelector('[data-view="hosting"]'); if (hn) hn.hidden = !st.showHosting;
 }
@@ -1163,8 +1186,14 @@ const renderDuplicates = act(async () => {
   if (!r.groups.length || !window.PZCDedupe) return PZC.fill(el.content, head, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Nothing to clean up' }), h('p', { text: 'Try “Wide search” to catch edited or resized copies.' })));
   await PZCDedupe.show(el.content, head, r.groups, {
     alive: () => tok === S.token,
-    trash: async (ids) => {
-      if (settings().confirmTrash !== false && !(await PZC.confirm('These ' + plural(ids.length, 'file') + ' will be moved to the trash. If you do not restore them within ' + C.trashDays + ' days they are deleted permanently. Files in the trash still count toward your storage.', { title: 'Move to trash?', ok: 'Move to trash', danger: true }))) return false;
+    usage: async (ids) => {
+      const out = {};
+      for (let i = 0; i < ids.length; i += 300) Object.assign(out, (await PZC.api('duplicates.php', { body: { action: 'usage', ids: ids.slice(i, i + 300) } })).usage);
+      return out;
+    },
+    openAccess: (kind, id) => { SA.focus = { kind, id }; location.hash = '#/shares'; },
+    trash: async (ids, checked) => {
+      if (!checked && settings().confirmTrash !== false && !(await PZC.confirm('These ' + plural(ids.length, 'file') + ' will be moved to the trash. If you do not restore them within ' + C.trashDays + ' days they are deleted permanently. Files in the trash still count toward your storage.', { title: 'Move to trash?', ok: 'Move to trash', danger: true }))) return false;
       await bulk('trash', ids); refreshQuota(); return true;
     },
   });
@@ -1887,7 +1916,7 @@ async function hostedWarn(ids) {
 let hubShown = false;
 function hubNudge(rc) {                                                    // once a day, when the Cloud holds less than 200 MB: offer Import
   try { const day = new Date().toDateString(); if (hubShown || !rc || rc.skipped || rc.used >= 200 * 1048576 || localStorage.getItem('pzc_hub_day') === day || document.querySelector('.pzn-overlay,.pzc-modal-back')) return;
-    hubShown = true; localStorage.setItem('pzc_hub_day', day); setTimeout(() => window.PZCIntegrations && PZCIntegrations.hub('import'), 900); } catch (_) {}
+    hubShown = true; localStorage.setItem('pzc_hub_day', day); setTimeout(() => window.PZCIntegrations && !document.querySelector('.pzn-overlay,.pzc-modal-back') && PZCIntegrations.hub('import'), 900); /* never on top of something already open */ } catch (_) {}
 }
 function helpCard() {
   return h('section', { class: 'pzc-set-card' }, h('h3', { text: 'Help' }), h('p', { class: 'pzc-hint', style: 'margin:6px 0 0' }, 'Having trouble? Visit our ', h('a', { href: '/help', target: '_blank', rel: 'noopener', text: 'Help Centre' }), ' or ', h('a', { href: '/contact', target: '_blank', rel: 'noopener', text: 'contact PhotoZone Graphy' }), '.'));
@@ -1930,22 +1959,94 @@ function renderSettings() {
 const linkLine = (s) => s.url
   ? h('div', { class: 'pzc-linkline' }, h('input', { class: 'pzc-input', readonly: true, value: s.url, 'aria-label': 'Share link', onfocus: (e) => e.target.select() }), h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Copy', onclick: async (e) => { if (await PZC.copyText(s.url)) e.target.textContent = 'Copied ✓'; } }))
   : h('div', { class: 'pzc-hint', text: 'This link was made before links were stored.' });
+/* Shared access: Cloud share links, client galleries and Transfers in one place */
+const SA = { show: 'live', kind: '', page: 0, focus: null };
+const SA_KIND = { share: 'Cloud Share', gallery: 'Client gallery', transfer: 'Transfer' };
+const SA_STATUS = { active: 'Active', soon: 'Expiring soon', expired: 'Expired', off: 'Turned off' };
+const SA_PER_PAGE = 15;
+const saExpiry = (s) => (s.expires_ts ? (s.status === 'expired' ? 'Expired ' : 'Expires ') + PZC.fmtTs(s.expires_ts) : 'No expiry date');
+const saDownloads = (s) => (!s.download ? 'Downloads not allowed' : 'Downloads allowed' + (s.download_limit ? ' (limit ' + s.download_limit + (s.kind === 'transfer' ? ' per file)' : ')') : ''));
+
+async function saRevoke(s) {
+  const what = s.kind === 'gallery' ? 'Clients can no longer open this gallery. You can publish it again later.' : 'Anyone with this link will lose access immediately.';
+  if (!(await PZC.confirm(what, { title: 'Turn off “' + s.title + '”?', ok: 'Turn off', danger: true }))) return false;
+  if (s.kind === 'share') await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } });
+  else if (s.kind === 'gallery') await PZC.api('galleries.php', { body: { action: 'status', id: s.id, status: 'disabled' } });
+  else {                                                    // Transfer's own endpoint: same sign-in, same CSRF token
+    const res = await fetch('/transfer/api/manage-transfer.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: C.csrf, transfer_id: s.id, action: 'revoke' }) });
+    const d = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((d && d.error) || 'The transfer could not be turned off.');
+  }
+  logActivity('share', 'Turned off ' + SA_KIND[s.kind].toLowerCase() + ' “' + s.title + '”');
+  PZC.toast('Turned off', 'ok');
+  return true;
+}
+
+function saContents(s) {
+  const box = h('div', { class: 'pzc-sa-files' }, h('p', { class: 'pzc-hint', text: 'Loading…' }));
+  PZC.modal({ title: s.title, body: box, actions: [{ label: 'Close', primary: true }] });
+  PZC.api('shared-access.php', { method: 'GET', query: { contents: s.kind, id: s.id } }).then((r) => {
+    if (!r.files.length) return box.replaceChildren(h('p', { class: 'pzc-hint', text: 'No files.' }));
+    box.replaceChildren(h('ul', null, r.files.map((f) => h('li', null, h('span', { text: f.name }), h('small', { text: (f.trashed ? 'In trash · ' : '') + PZC.fmtBytes(f.size) })))),
+      r.more ? h('p', { class: 'pzc-hint', text: 'The first 100 files are listed.' }) : null);
+  }).catch((e) => box.replaceChildren(h('p', { class: 'pzc-hint', text: e.message })));
+}
+
 const renderShares = act(async () => {
-  const openMap = ((await PZC.api('share-options.php', { method: 'GET' }).catch(() => ({ open: {} }))).open) || {};
   const tok = S.token;
-  const r = await PZC.api('shares.php', { method: 'GET' });
+  const [r, openRes] = await Promise.all([PZC.api('shared-access.php', { method: 'GET' }), PZC.api('share-options.php', { method: 'GET' }).catch(() => ({ open: {} }))]);
   if (tok !== S.token) return;
-  if (!r.shares.length) return el.content.replaceChildren(h('div', { class: 'pzc-empty' }, h('h2', { text: 'No shared links' }), h('p', { text: 'Select photos and choose Share to create a temporary link. Links expire automatically.' })));
-  const row = (s) => h('tr', null,
-    h('td', null, h('b', { style: 'color:var(--ink)', text: s.label || s.first_name || 'Shared files' }), h('div', { class: 'pzc-hint', text: plural(s.item_count, 'item') + (s.has_password ? ' · password' : '') + (s.allow_download ? '' : ' · view only') }), linkLine(s)),
-    h('td', null, h('span', { class: 'pzc-badge ' + s.status, text: s.status })), h('td', { text: PZC.fmtTs(s.expires_ts) }), h('td', { text: String(s.view_count) }),
-    h('td', { text: s.download_count + (s.max_downloads ? ' / ' + s.max_downloads : '') }),
-    h('td', { style: 'white-space:nowrap' },
-      s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Share…', onclick: () => PZCShare.show({ id: s.id, url: s.url, expires_ts: s.expires_ts, item_count: s.item_count }, shareCtx()) }) : null,
-      ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', title: 'Let visitors open, play and run files in the page', text: openMap[s.id] === false ? 'Opening: off' : 'Opening: on', onclick: act(async (e) => { const on = !(openMap[s.id] === false); await PZC.api('share-options.php', { body: { share_id: s.id, allow_open: !on } }); openMap[s.id] = !on; e.target.textContent = !on ? 'Opening: on' : 'Opening: off'; }) }) : null, ' ', s.status === 'active' ? h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Revoke', onclick: act(async () => { if (!(await PZC.confirm('Anyone with this link will lose access immediately.', { title: 'Revoke link?', ok: 'Revoke', danger: true }))) return; await PZC.api('shares.php', { body: { action: 'revoke', share_id: s.id } }); renderShares(); }) }) : null,
-      ' ', h('button', { class: 'pzc-btn pzc-btn-sm', text: 'Remove', onclick: act(async () => { await PZC.api('shares.php', { body: { action: 'delete', share_id: s.id } }); renderShares(); }) })));
-  el.content.replaceChildren(h('div', { class: 'pzc-table-wrap' }, h('table', { class: 'pzc-table pzc-shares' },
-    h('thead', null, h('tr', null, ['Link', 'Status', 'Expires', 'Views', 'Downloads', ''].map((t) => h('th', { text: t })))), h('tbody', null, r.shares.map(row)))));
+  const openMap = openRes.open || {};
+  const live = (s) => s.status === 'active' || s.status === 'soon';
+  const test = { live, soon: (s) => s.status === 'soon', expired: (s) => !live(s), all: () => true };
+  const list = h('div', { class: 'pzc-sa-list' }), bar = h('div', { class: 'pzc-sa-bar' }), pager = h('div', { class: 'pzc-sa-pager' });
+  const kind = h('select', { class: 'pzc-select', 'aria-label': 'Service' }, [['', 'All services'], ['share', 'Cloud Share'], ['gallery', 'Client galleries'], ['transfer', 'Transfers']].map(([v, t]) => h('option', { value: v, text: t })));
+  kind.value = SA.kind;
+  kind.addEventListener('change', () => { SA.kind = kind.value; SA.page = 0; paint(); });
+  const focus = SA.focus; SA.focus = null;
+  if (focus) { SA.show = 'all'; SA.kind = kind.value = ''; const i = r.items.findIndex((s) => s.kind === focus.kind && s.id === focus.id); SA.page = i < 0 ? 0 : Math.floor(i / SA_PER_PAGE); }
+
+  function card(s) {
+    const act2 = (label, fn, cls) => h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm' + (cls || ''), text: label, onclick: act(fn) });
+    const buttons = [act2('Contents', async () => saContents(s))];
+    if (s.kind === 'share') {
+      if (live(s)) {
+        buttons.push(act2('Settings and email', async () => PZCShare.show({ id: s.id, url: s.url, expires_ts: s.expires_ts, item_count: s.count }, shareCtx())));
+        const open = act2(openMap[s.id] === false ? 'Opening: off' : 'Opening: on', async () => { const on = openMap[s.id] === false; await PZC.api('share-options.php', { body: { share_id: s.id, allow_open: on } }); openMap[s.id] = on; open.textContent = on ? 'Opening: on' : 'Opening: off'; });
+        open.title = 'Let visitors open, play and run files in the page';
+        buttons.push(open);
+      }
+    } else if (s.kind === 'gallery') buttons.push(act2('Gallery settings', async () => PZC.galleries.openSettings(s.id, renderShares)));
+    else buttons.push(act2(r.analytics ? 'Open analytics' : 'Open in Transfer', async () => window.open(r.analytics ? '/transfer/analytics.php?id=' + s.id : '/transfer/create', '_blank', 'noopener')));
+    if (live(s)) buttons.push(act2('Turn off', async () => { if (await saRevoke(s)) renderShares(); }, ' pzc-btn-danger'));
+    else if (s.kind === 'share') buttons.push(act2('Remove from list', async () => { await PZC.api('shares.php', { body: { action: 'delete', share_id: s.id } }); renderShares(); }));
+    const meta = [plural(s.count, 'file'), saExpiry(s), saDownloads(s)];
+    if (s.password) meta.push('Password');
+    if (s.views !== null) meta.push(plural(s.views, 'view'));
+    if (s.downloads) meta.push(plural(s.downloads, 'download'));
+    return h('article', { class: 'pzc-sa-item' + (focus && focus.kind === s.kind && focus.id === s.id ? ' focus' : '') },
+      h('div', { class: 'pzc-sa-top' }, h('b', { text: s.title }), h('span', { class: 'pzc-sa-kind', text: SA_KIND[s.kind] }), h('span', { class: 'pzc-sa-status ' + s.status, text: SA_STATUS[s.status] })),
+      h('p', { class: 'pzc-sa-meta', text: meta.join(' · ') }),
+      s.url && live(s) ? linkLine(s) : (live(s) ? h('p', { class: 'pzc-hint', text: s.kind === 'transfer' ? 'The full link was shown when this transfer was created.' : 'This link was made before links were stored.' }) : null),
+      h('div', { class: 'pzc-sa-actions' }, buttons));
+  }
+
+  function paint() {
+    const pool = r.items.filter((s) => !SA.kind || s.kind === SA.kind);
+    bar.replaceChildren(...[['live', 'Active'], ['soon', 'Expiring soon'], ['expired', 'Expired or off'], ['all', 'All']].map(([k, t]) =>
+      h('button', { type: 'button', class: 'pzc-chip' + (SA.show === k ? ' on' : ''), 'aria-pressed': String(SA.show === k), text: t + ' (' + pool.filter(test[k]).length + ')', onclick: () => { SA.show = k; SA.page = 0; paint(); } })), kind);
+    const rows = pool.filter(test[SA.show]), pages = Math.max(1, Math.ceil(rows.length / SA_PER_PAGE));
+    SA.page = Math.min(SA.page, pages - 1);
+    list.replaceChildren(...rows.slice(SA.page * SA_PER_PAGE, (SA.page + 1) * SA_PER_PAGE).map(card));
+    if (!rows.length) list.replaceChildren(h('div', { class: 'pzc-empty' }, h('h2', { text: r.items.length ? 'Nothing in this filter' : 'Nothing is shared' }),
+      h('p', { text: r.items.length ? 'Choose another filter above.' : 'Share links, client galleries and transfers you create appear here.' })));
+    pager.hidden = pages < 2;
+    pager.replaceChildren(h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Previous', disabled: SA.page === 0, onclick: () => { SA.page--; paint(); } }),
+      h('span', { class: 'pzc-hint', text: 'Page ' + (SA.page + 1) + ' of ' + pages }), h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Next', disabled: SA.page >= pages - 1, onclick: () => { SA.page++; paint(); } }));
+  }
+  paint();
+  PZC.fill(el.content, bar, list, pager);
+  const f = list.querySelector('.focus'); if (f) f.scrollIntoView({ block: 'center' });
 });
 
 /* =========================================================== buy storage */
@@ -2128,7 +2229,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 const moreBtn = document.querySelector('.pzc-tabbar [data-more]');
-if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Galleries', icon: 'gallery', onClick: () => { location.hash = '#/galleries'; } }, { label: 'Shared links', icon: 'share', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
+if (moreBtn) moreBtn.addEventListener('click', (e) => { e.preventDefault(); PZC.menu(moreBtn, [{ label: 'Galleries', icon: 'gallery', onClick: () => { location.hash = '#/galleries'; } }, { label: 'Shared access', icon: 'share', onClick: () => { location.hash = '#/shares'; } }, { label: 'Trash', icon: 'trash', onClick: () => { location.hash = '#/trash'; } },
   { label: 'Import from this device', icon: 'upload', onClick: () => importDevice() }, ...(window.PZCPwa && !PZCPwa.installed() ? [{ label: 'Install as app', icon: 'download', onClick: () => PZCPwa.install() }] : []), ...(settings().showHosting ? [{ label: 'Hosting', icon: 'link', onClick: () => { location.hash = '#/hosting'; } }] : []), { label: 'Codespace', icon: 'code', onClick: () => { location.hash = '#/codespace'; } }, { label: 'People & pets', icon: 'people', onClick: () => { location.hash = '#/people'; } }, { label: 'Duplicates', icon: 'dup', onClick: () => { location.hash = '#/duplicates'; } }, { label: 'Settings', icon: 'gear', onClick: () => { location.hash = '#/settings'; } }, { label: 'Storage', icon: 'cloud', onClick: () => showStorage() }]); });
 PZC.hydrateIcons();
 applyAppearance();

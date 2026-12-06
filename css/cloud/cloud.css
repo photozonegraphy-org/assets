@@ -3719,18 +3719,6 @@ html.pz-cloud body .pzc-app {
   background: var(--bg-hover)
 }
 
-.pzs-soc i {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--c);
-  color: #fff;
-  font-style: normal;
-  font-weight: 700
-}
-
 .pzs-email {
   border-top: 1px solid var(--line);
   margin-top: 6px;
@@ -4305,18 +4293,6 @@ textarea.pzs-in {
 .pzs-soc:hover {
   background: var(--bg-hover);
   transform: translateY(-1px)
-}
-
-.pzs-soc i {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--c);
-  color: #fff;
-  font-style: normal;
-  font-weight: 700
 }
 
 .pzs-tpls {
@@ -5215,11 +5191,6 @@ html.pz-cloud .pzsb-tab {
   backdrop-filter: none !important
 }
 
-@media (prefers-color-scheme:dark) {
-  html:not([data-theme="light"]) .pzc-modal {
-    background: #171a21 !important
-  }
-}
 
 @media (max-width:560px) {
   .pzc-modal-back {
@@ -5262,8 +5233,8 @@ html.pz-cloud .pzsb-tab {
   width: 100%;
   max-width: 880px;
   max-height: min(92vh, 720px);
-  background: #fff;
-  color: #121620;
+  background: var(--bg-solid);
+  color: var(--ink);
   border-radius: 22px;
   overflow: hidden;
   outline: none;
@@ -5278,12 +5249,6 @@ html.pz-cloud .pzsb-tab {
   opacity: 1
 }
 
-@media (prefers-color-scheme:dark) {
-  html:not([data-theme="light"]) .pzn-card {
-    background: #171a21;
-    color: #eceff4
-  }
-}
 
 .pzn-x {
   position: absolute;
@@ -5390,11 +5355,6 @@ html.pz-cloud .pzsb-tab {
   box-shadow: 0 1px 2px rgba(18, 28, 50, .16)
 }
 
-@media (prefers-color-scheme:dark) {
-  html:not([data-theme="light"]) .pzn-tabs button.on {
-    background: #262a33
-  }
-}
 
 .pzn-sec {
   margin: 0 0 16px

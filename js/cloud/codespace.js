@@ -20,7 +20,7 @@ const nameOf = (p) => p.split('/').pop();
 const editable = (f) => TEXT.has(extOf(f.path)) && f.size <= MAX;
 const toast = (m, k) => PZC.toast(m, k);
 const safe = (fn) => (...a) => Promise.resolve().then(() => fn(...a)).catch((e) => toast(e.message || 'Something went wrong.', 'err'));
-const darkNow = () => { const t = document.documentElement.getAttribute('data-theme'); if (t === 'dark') return true; if (t === 'light') return false; const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(document.body).backgroundColor); if (m && !/rgba\(.*,\s*0\)/.test(getComputedStyle(document.body).backgroundColor)) return (+m[1] + +m[2] + +m[3]) < 300; return matchMedia('(prefers-color-scheme: dark)').matches; };
+const darkNow = () => { const t = document.documentElement.getAttribute('data-pzc-theme') || document.documentElement.getAttribute('data-theme'); if (t === 'dark') return true; if (t === 'light') return false; const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(document.body).backgroundColor); if (m && !/rgba\(.*,\s*0\)/.test(getComputedStyle(document.body).backgroundColor)) return (+m[1] + +m[2] + +m[3]) < 300; return matchMedia('(prefers-color-scheme: dark)').matches; };
 
 let bundle = null;
 const script = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { s.remove(); rej(new Error('The editor could not be loaded. Check your connection and try again.')); }; document.head.append(s); });
@@ -667,7 +667,7 @@ document.addEventListener('keydown', (e) => {
 });
 window.addEventListener('beforeunload', (e) => { if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
-new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-pzc-theme', 'class', 'style'] });
 
 /* Files may have changed elsewhere while the editor was closed: reload the ones with nothing unsaved. */
 async function catchUp() {

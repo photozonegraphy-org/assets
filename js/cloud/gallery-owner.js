@@ -9,10 +9,10 @@ const STATUS = { draft: 'Draft', published: 'Live', expired: 'Expired', archived
 const call = (body) => PZC.api('galleries.php', { body });
 const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { PZC.toast(e.message || 'Something went wrong.', 'err'); } };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-let root = null;
+let root = null, after = null;
 
 async function render(container) {
-  root = container;
+  root = container; after = null;
   PZC.fill(container, h('div', { class: 'pzc-empty' }, h('p', { text: 'Loading galleries…' })));
   const r = await PZC.api('galleries.php', { method: 'GET' });
   const head = h('div', { class: 'pzc-gal-bar' },
@@ -21,7 +21,7 @@ async function render(container) {
   if (!r.galleries.length) return PZC.fill(container, head, h('div', { class: 'pzc-empty' }, h('h2', { text: 'No client galleries yet' }), h('p', { text: 'Create one, add photos from your Cloud, then share the private link.' })));
   PZC.fill(container, head, h('div', { class: 'pzc-gal-grid' }, r.galleries.map(card)));
 }
-const reload = () => root && render(root);
+const reload = () => (after ? after() : root && render(root));
 
 function stat(icon, n, title) { return h('span', { class: 'pzc-gstat', title }, PZC.icon(icon, 14), String(n)); }
 function card(g) {
@@ -217,5 +217,12 @@ async function analyticsDialog(g) {
     h('p', { class: 'pzc-hint', text: r.note + ' Day buckets follow the server clock.' })), actions: [{ label: 'Close', primary: true }] });
 }
 
-PZC.galleries = { render: act(render), addTo: act(addTo) };
+async function openSettings(id, done) {
+  const r = await PZC.api('galleries.php', { method: 'GET' });
+  const g = r.galleries.find((x) => x.id === id);
+  if (!g) return PZC.toast('Gallery not found.', 'err');
+  root = null; after = done || null;
+  settingsDialog(g);
+}
+PZC.galleries = { render: act(render), addTo: act(addTo), openSettings: act(openSettings) };
 })();

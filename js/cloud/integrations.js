@@ -166,5 +166,22 @@ async function importPhotos() {                                                 
   const lane = async () => { while (idx < items.length) { const it = items[idx++]; try { const r = await fetch(it.dl + (it.video ? '=dv' : '=d'), { headers: { Authorization: 'Bearer ' + tok } }); if (!r.ok) throw new Error('refused'); const b = await r.blob(); await U.enqueue([new File([b], it.name, { type: b.type })], dest); n++; } catch (_) { bad++; } fill.style.width = ((n + bad) / items.length) * 100 + '%'; txt.textContent = n + ' of ' + items.length + ' added to your uploads' + (bad ? ' · ' + bad + ' failed' : ''); } };
   await Promise.all([lane(), lane(), lane()]);
 }
-window.PZCIntegrations = { hub: card, open: () => card('import'), send: (ids) => card('export', { ids }) };
+/* files made on this device (for example a compressed copy) -> Google Drive, Dropbox or Google Photos */
+async function sendFiles(list) {
+  const st = await status(), ready = Object.keys(SERVICES).filter((k) => st[k] && st[k].connected);
+  if (!ready.length) { if (await PZC.confirm('Connect Google Drive, Dropbox or Google Photos first.', { title: 'No cloud connected', ok: 'Connect' })) card('import'); return; }
+  const pick = h('select', { class: 'pzc-select', style: 'width:100%' }, ready.map((k) => h('option', { value: k, text: SERVICES[k] })));
+  const dest = await new Promise((res) => PZC.modal({ title: 'Send ' + plural(list.length, 'file') + ' to', body: pick, onClose: () => res(null), actions: [{ label: 'Cancel' }, { label: 'Send', primary: true, onClick: () => res(pick.value) }] }));
+  if (!dest) return;
+  const g = await api(dest, 'export.php');
+  if (g.needs_reconnect) { if (await PZC.confirm('To send files to ' + SERVICES[dest] + ', Cloud needs your permission to add files there. It can only see what it creates.', { title: 'Allow adding files?', ok: 'Continue' })) location.href = g.url; return; }
+  const urls = new Map(list.map((f, i) => [i, URL.createObjectURL(f)])), items = list.map((f, i) => ({ id: i, name: f.name, size: f.size, path: '' }));
+  let ok = 0, problem = '';
+  PZC.toast('Sending to ' + SERVICES[dest] + '…');
+  try { await exportCloud(dest, g.access, items, urls, () => false, (f, b) => { if (b) ok++; }, (f, e) => { problem = e.message; }); }
+  catch (e) { problem = e.message; }
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  PZC.toast(problem ? 'Could not send everything: ' + problem : plural(ok, 'file') + ' sent to ' + SERVICES[dest], problem ? 'err' : 'ok');
+}
+window.PZCIntegrations = { hub: card, open: () => card('import'), send: (ids) => card('export', { ids }), sendFiles };
 })();
