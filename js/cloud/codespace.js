@@ -278,7 +278,7 @@
   /* ---------------------------------------------------------- live sync with the website */
   const Y = { sites: [], allowed: true, loaded: false, busy: false, error: '', held: '', timer: 0, last: 0, okSecrets: new Set() };
   const folderPaths = () => new Map([[S.root, ''], ...[...S.folders.values()].map((f) => [f.id, f.path])]);
-  const liveOn = (site) => store.get('live_' + site.id, true);
+  const liveOn = () => false;                                  // syncing only happens when the person clicks Sync
   async function loadSync() {
     const paths = folderPaths();
     const r = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'sync', folders: [...paths.keys()].filter(Boolean).slice(0, 300).join(',') } });
@@ -334,7 +334,7 @@
         await PZC.api('hosting.php', { body: { action: 'site_publish', id: s.id, live_sync: 1 } });
       }
       await loadSync(); Y.error = '';
-      if (byHand) toast('Synced. The website shows the new files in about a minute.', 'ok');
+      if (byHand) toast('Synced. The website is live with the new files.', 'ok');
     } catch (e) {
       Y.error = e.message || 'Could not reach the website.'; if (byHand) throw e;
     } finally { Y.busy = false; paintSync(); }
@@ -344,7 +344,6 @@
     const items = [['Sync now', () => runSync(true)]];
     Y.sites.forEach((s) => {
       if (s.status === 'live') {
-        items.push([(liveOn(s) ? 'Turn live sync off for ' : 'Turn live sync on for ') + s.slug, () => { store.set('live_' + s.id, !liveOn(s)); paintSync(); if (liveOn(s)) scheduleSync(500); }]);
         items.push(['Open ' + s.slug, () => window.open(s.url, '_blank', 'noopener')]);
       }
     });
@@ -358,6 +357,23 @@
     const list = store.get('hist_' + id, []);
     if (list.length && (Date.now() - list[0].t < 60000 || list[0].text === text)) return;
     list.unshift({ t: Date.now(), text }); store.set('hist_' + id, list.slice(0, 8));
+  }
+  /** Text tools work on the selected text, or on the whole file when nothing is selected. Undo (Ctrl+Z) brings the text back. */
+  function textTools() {
+    if (!S.cur) return toast('Open a file first.');
+    const T = window.PZCTools, sel = S.ed.view.state.selection.main, any = sel.from !== sel.to, from = any ? sel.from : 0, to = any ? sel.to : S.ed.view.state.doc.length, text = S.ed.view.state.sliceDoc(from, to);
+    const apply = (fn) => () => { let out; try { out = fn(text); } catch (e) { return toast('This text cannot be changed that way (' + (e.message || 'wrong format') + ').', 'err'); } if (out !== text) S.ed.replaceRange(from, to, out); };
+    menu(any ? 'Text tools (selected text)' : 'Text tools (whole file)', [
+      ...T.TEXT.map(([name, fn]) => [name, apply(fn)]),
+      ['Count words and characters', () => toast(T.counts(text), 'ok')],
+      ['Show the SHA-256 fingerprint', async () => toast(await T.sha256(text), 'ok')],
+      ['Insert sample text (Lorem ipsum)', () => S.ed.insert(T.LOREM)], ['Insert a unique ID', () => S.ed.insert(T.uuid())],
+      ['Insert today’s date', () => S.ed.insert(new Date().toISOString().slice(0, 10))]
+    ], true);
+  }
+  function sizeReport() {
+    const rows = [...S.files.values()].filter((f) => f.size).sort((a, b) => b.size - a.size).slice(0, 25), total = [...S.files.values()].reduce((a, f) => a + (f.size || 0), 0);
+    menu('Project size: ' + PZC.fmtBytes(total) + ' in ' + S.files.size + ' files', rows.map((f) => [PZC.fmtBytes(f.size) + (/\.(jpe?g|png|webp|gif|avif)$/i.test(f.path) && f.size > 500000 ? ' (large picture, make it smaller)' : '') + ' · ' + f.path, () => openFile(f.path)]), true);
   }
   function showHistory() {
     const id = S.cur; if (!id) return toast('Open a file first.');
@@ -396,6 +412,8 @@
     if (extOn('colour')) out.push(action('Pick a colour', pickColour));
     if (extOn('snippets')) { out.push(action('Insert a snippet', snippetMenu), action('Save selection as my snippet', saveSnippet)); if (store.get('snips', []).length) out.push(action('Delete one of my snippets', () => menu('Delete which snippet?', store.get('snips', []).map((x) => [x.name, () => { store.set('snips', store.get('snips', []).filter((y) => y.name !== x.name)); paintTools(); }])))); }
     if (extOn('history')) out.push(action('File history', showHistory));
+    if (extOn('texttools')) out.push(action('Text tools', textTools));
+    if (extOn('sizes')) out.push(action('Size report', sizeReport));
     const f = S.cur && byId(S.cur), d = f && S.docs.get(f.id);
     if (extOn('check') || extOn('secrets')) {
       out.push(head(f ? 'Problems in ' + nameOf(f.path) : 'Problems'));

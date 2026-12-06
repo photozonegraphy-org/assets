@@ -24,8 +24,8 @@
     view: 'photos', folderId: null, q: '', to: '', files: [], byId: new Map(), folders: [], crumbs: [], cursor: null, hasMore: false,
     loading: false, token: 0, grouped: false, total: null, sel: new Set(), anchor: -1, groups: new Map(), tiles: new Map(), searching: false, tree: null, quota: null, dirty: false, dayCounts: {}, dayIds: {}, only: null, onlyNext: null
   };
-  const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared access', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets', archive: 'Archive', codespace: 'Codespace', hosting: 'Hosting', activity: 'Activity' };
-  const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates', 'people', 'codespace', 'hosting', 'activity'];
+  const VIEW_TITLES = { photos: 'Photos', folders: 'Folders', favorites: 'Favorites', shares: 'Shared access', trash: 'Trash', galleries: 'Client galleries', settings: 'Settings', duplicates: 'Duplicate photos', people: 'People & pets', archive: 'Archive', codespace: 'Codespace', hosting: 'Hosting', activity: 'Activity', access: 'API & access' };
+  const NOBROWSE = ['shares', 'galleries', 'settings', 'duplicates', 'people', 'codespace', 'hosting', 'activity', 'access'];
   const TYPE_CHIPS = [['', 'Everything'], ['media', 'Photos & videos'], ['image', 'Images'], ['raw', 'RAW'], ['video', 'Videos'], ['document', 'Documents'], ['code', 'Code'], ['archive', 'Archives'], ['audio', 'Audio']];
   const typeOf = () => (prefs.types[S.view] !== undefined ? prefs.types[S.view] : '');
   const act = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { if (e && /Cloud is locked/.test(e.message || '')) return location.reload(); if (!(e && e.aborted)) PZC.toast(e.message || 'Something went wrong.', 'err'); } };
@@ -35,7 +35,7 @@
 
   /* =========================================================== routing */
   function parseHash() {
-    const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates|people|archive|codespace|hosting|activity)(?:\/(\d+))?/.exec(location.hash || '');
+    const m = /^#\/(photos|folders|favorites|shares|trash|galleries|settings|duplicates|people|archive|codespace|hosting|activity|access)(?:\/(\d+))?/.exec(location.hash || '');
     return { view: m ? m[1] : 'photos', folderId: m && m[2] ? +m[2] : null };
   }
   function route() {
@@ -61,7 +61,7 @@
     el.content.replaceChildren(); el.mem.replaceChildren(); updateSelUI();
     el.content.className = 'd-' + prefs.density + (settings().showNames ? ' names-on' : '');
     renderHead();
-    if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates, people: renderPeople, codespace: renderCodespace, hosting: renderHosting, activity: renderActivity })[S.view](); }
+    if (NOBROWSE.includes(S.view)) { el.sentinel.hidden = true; return ({ shares: renderShares, galleries: () => PZC.galleries.render(el.content), settings: renderSettings, duplicates: renderDuplicates, people: renderPeople, codespace: renderCodespace, hosting: renderHosting, activity: renderActivity, access: () => window.PZCAccess.render(el.content) })[S.view](); }
     el.sentinel.hidden = false;
     el.content.append(skeleton());
     loadMore(true);

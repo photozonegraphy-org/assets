@@ -134,7 +134,7 @@
       check('slideshow', 'Slideshow button'), check('filters', 'Filters: my choices, liked, commented'), check('share', 'Share button'), check('show_names', 'File names under photos'), check('powered', 'Show “Gallery by PhotoZone Graphy”'),
       h('h4', { class: 'pzc-sec', text: 'Privacy and proofing' }),
       check('require_name', 'Ask for the client’s name before showing the photos'), check('ask_email', 'Also ask for their email'), check('protect', 'Make saving photos harder (blocks right-click and long-press)'),
-      input('watermark', 'Watermark over the large view', 'e.g. © Noor Studio (empty = none)', 40),
+      input('watermark', 'Watermark over the large view', 'e.g. © Elena Studio (empty = none)', 40),
       h('p', { class: 'pzc-hint', text: '* These two only discourage copying; a screenshot is always possible. For real protection also choose “Small previews only” and turn downloads off in Settings.' }));
     PZC.modal({
       title: 'Design · ' + g.title, wide: true, body: form, actions: [{ label: 'Cancel' }, { label: 'Preview', onClick: () => { window.open(g.url, '_blank', 'noopener'); return false; } }, {

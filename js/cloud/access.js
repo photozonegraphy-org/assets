@@ -1,0 +1,94 @@
+/* PhotoZone Cloud — API & access page: API tokens, sharing a Cloud with other accounts by email invitation, Clouds shared with me, and the access log.
+   All checks are made on the server. This page only shows and asks. */
+(function () {
+  'use strict';
+  const PZC = window.PZC; if (!PZC) return;
+  const h = PZC.h;
+  const SCOPE_NAMES = { 'files:read': 'See and download files', 'files:write': 'Create folders, move files to the trash', 'shares:manage': 'Make and turn off share links', 'hosting:read': 'See the list of websites', 'hosting:deploy': 'Publish a website again' };
+  const ROLE_TEXT = { viewer: 'Viewer: see and download', editor: 'Editor: also add folders and move files to the trash', manager: 'Manager: also manage share links' };
+  const when = (t) => (t ? new Date(t * 1000).toLocaleString() : 'never');
+  const sec = (title, note, ...kids) => h('section', { class: 'pzc-hcard', style: 'margin-bottom:16px' }, h('h4', { text: title }), note ? h('small', { class: 'pzc-hint', text: note }) : null, ...kids);
+  const btn = (text, fn, cls) => h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm' + (cls || ''), text, onclick: async (e) => { e.currentTarget.disabled = true; try { await fn(); } catch (err) { PZC.toast(err.message || 'Something went wrong.', 'err'); } finally { e.currentTarget.disabled = false; } } });
+  const table = (head, rows, empty) => rows.length ? h('div', { style: 'overflow-x:auto' }, h('table', { class: 'pzc-table' }, h('thead', null, h('tr', null, head.map((x) => h('th', { text: x })))), h('tbody', null, rows))) : h('p', { class: 'pzc-hint', text: empty });
+  const td = (...k) => h('td', null, ...k);
+  let folders = null;
+  const folderPath = async () => {
+    if (!folders) folders = (await PZC.api('folders.php', { method: 'GET', query: { mode: 'tree' } })).folders;
+    const by = new Map(folders.map((f) => [f.id, f])), name = (f) => { const out = []; for (let x = f, i = 0; x && i < 12; i++, x = by.get(x.parent_id)) out.unshift(x.name); return out.join(' / '); };
+    return folders.map((f) => [f.id, name(f)]).sort((a, b) => a[1].localeCompare(b[1]));
+  };
+  const folderSelect = async (any) => h('select', { class: 'pzc-select' }, h('option', { value: '', text: any }), (await folderPath()).map(([id, n]) => h('option', { value: id, text: n })));
+
+  /* ---------------- invitation opened from the email link ---------------- */
+  async function invitePage(box, token) {
+    PZC.fill(box, h('p', { class: 'pzc-hint', text: 'Checking the invitation…' }));
+    let info; try { info = await PZC.api('access.php', { body: { action: 'invite_info', token } }); } catch (e) { return PZC.fill(box, sec('Invitation', null, h('p', { text: e.message }), btn('Go to my Cloud', () => { location.hash = '#/access'; }))); }
+    PZC.fill(box, sec('Invitation to a Cloud', null,
+      h('p', { text: info.owner + ' invited you to a ' + (info.whole ? 'whole Cloud' : 'folder (' + info.folder + ')') + '.' }), h('p', { class: 'pzc-hint', text: ROLE_TEXT[info.role] || info.role }),
+      h('div', { class: 'pzc-row' }, btn('Accept', async () => { await PZC.api('access.php', { body: { action: 'accept', token } }); PZC.toast('You now have access.', 'ok'); location.hash = '#/access'; }, ' pzc-btn-primary'), btn('Not now', () => { location.hash = '#/access'; }))));
+  }
+
+  /* ---------------- browsing a Cloud that was shared with me ---------------- */
+  async function browse(box, g, folder) {
+    const r = await PZC.api('access.php', { body: { action: 'browse', id: g.id, folder: folder || 0 } });
+    const crumbs = h('div', { class: 'pzc-row', style: 'flex-wrap:wrap' }, btn('‹ Back', () => render(box)), h('b', { text: g.owner + (g.whole ? '' : ' · ' + g.folder) }), ...r.path.slice(g.whole ? 0 : 1).map((c) => btn(c.name, () => browse(box, g, c.id))));
+    const rows = [...r.folders.map((f) => h('tr', null, td(h('button', { type: 'button', class: 'pzc-link-btn', text: '📁 ' + f.name, onclick: () => browse(box, g, f.id).catch((e) => PZC.toast(e.message, 'err')) })), td('Folder'), td(''))),
+      ...r.files.map((f) => h('tr', null, td(f.name), td(PZC.fmtBytes(f.size)), td(btn('Download', async () => { const d = await PZC.api('access.php', { body: { action: 'download', id: g.id, ids: [f.id] } }); if (d.files[0]) { const a = h('a', { href: d.files[0].url, rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); } }), r.can_write ? btn('Move to trash', async () => { if (await PZC.confirm('Move ' + f.name + ' to the trash? The owner can bring it back.', { ok: 'Move to trash', danger: true })) { await PZC.api('access.php', { body: { action: 'trash', id: g.id, ids: [f.id] } }); browse(box, g, r.folder); } }, ' pzc-btn-danger') : null)))];
+    PZC.fill(box, sec('Shared Cloud', ROLE_TEXT[g.role], crumbs, r.can_write ? h('div', { class: 'pzc-row', style: 'margin:8px 0' }, btn('New folder', async () => { const n = await PZC.prompt('New folder', '', { label: 'Folder name', ok: 'Create' }); if (n) { await PZC.api('access.php', { body: { action: 'mkdir', id: g.id, parent: r.folder || 0, name: n } }); browse(box, g, r.folder); } })) : null,
+      table(['Name', 'Size', ''], rows, 'This folder is empty.')));
+  }
+
+  /* ---------------- make a token ---------------- */
+  async function makeToken(done) {
+    const name = h('input', { class: 'pzc-input', maxlength: 60, placeholder: 'For example: Backup script' }), pw = h('input', { class: 'pzc-input', type: 'password', autocomplete: 'current-password' });
+    const boxes = Object.entries(SCOPE_NAMES).map(([k, t]) => h('label', { style: 'display:flex;gap:8px;align-items:center;margin:4px 0' }, h('input', { type: 'checkbox', value: k, checked: k === 'files:read' }), h('span', { text: t })));
+    const sel = await folderSelect('The whole Cloud'), days = h('select', { class: 'pzc-select' }, [[30, '30 days'], [90, '90 days'], [365, '1 year'], [0, 'No end (not recommended)']].map(([v, t]) => h('option', { value: v, text: t, selected: v === 90 })));
+    const ips = h('input', { class: 'pzc-input', placeholder: 'Optional: only these IP addresses, separated by commas' });
+    PZC.modal({ title: 'New API token', wide: true, body: h('div', null, h('label', { text: 'Name' }), name, h('label', { text: 'What may it do?', style: 'display:block;margin-top:10px' }), ...boxes, h('label', { text: 'Which folder?', style: 'display:block;margin-top:10px' }), sel, h('label', { text: 'Works for', style: 'display:block;margin-top:10px' }), days, h('label', { text: 'IP addresses', style: 'display:block;margin-top:10px' }), ips,
+      h('label', { text: 'Your password (to make sure it is you)', style: 'display:block;margin-top:10px' }), pw),
+      actions: [{ label: 'Cancel' }, { label: 'Make token', primary: true, onClick: async (m) => {
+        const r = await PZC.api('tokens.php', { body: { action: 'create', name: name.value, scopes: boxes.map((b) => b.querySelector('input')).filter((i) => i.checked).map((i) => i.value), folder_id: sel.value || 0, days: +days.value, ips: ips.value, password: pw.value } });
+        m.close(true);
+        PZC.modal({ title: 'Copy your token now', wide: true, body: h('div', null, h('p', { text: 'It is shown only once. If you lose it, switch it off and make a new one. Never put it in a website or share it.' }), h('input', { class: 'pzc-input', readonly: true, value: r.token, onfocus: (e) => e.target.select() })), actions: [{ label: 'Copy', primary: true, onClick: async () => { await PZC.copyText(r.token); PZC.toast('Copied.', 'ok'); return false; } }, { label: 'Done' }] });
+        done(); return false;
+      } }] });
+  }
+
+  /* ---------------- invite someone ---------------- */
+  async function invite(done) {
+    const email = h('input', { class: 'pzc-input', type: 'email', maxlength: 190, placeholder: 'name@example.com', autocomplete: 'off' });
+    const role = h('select', { class: 'pzc-select' }, Object.entries(ROLE_TEXT).map(([k, t]) => h('option', { value: k, text: t })));
+    const sel = await folderSelect('The whole Cloud'), days = h('select', { class: 'pzc-select' }, [[0, 'Until I remove it'], [7, '7 days'], [30, '30 days'], [90, '90 days']].map(([v, t]) => h('option', { value: v, text: t })));
+    PZC.modal({ title: 'Share my Cloud', wide: true, body: h('div', null, h('p', { class: 'pzc-hint', text: 'We email a link to this address. The person logs in with the PhotoZone account that uses this email and accepts. You will not be told whether the address has an account.' }),
+      h('label', { text: 'Email address' }), email, h('label', { text: 'Allow', style: 'display:block;margin-top:10px' }), role, h('label', { text: 'Which part?', style: 'display:block;margin-top:10px' }), sel, h('label', { text: 'Access lasts', style: 'display:block;margin-top:10px' }), days),
+      actions: [{ label: 'Cancel' }, { label: 'Send invitation', primary: true, onClick: async () => { const r = await PZC.api('access.php', { body: { action: 'invite', email: email.value, role: role.value, folder_id: sel.value || 0, days: +days.value } }); PZC.toast(r.message, 'ok'); done(); } }] });
+  }
+
+  /* ---------------- the log ---------------- */
+  async function logPanel(box) {
+    let last = 0; const body = h('tbody'), more = btn('Older', () => load());
+    async function load() { const r = await PZC.api('tokens.php', { body: { action: 'log', before: last } }); r.rows.forEach((x) => { last = x.id; body.append(h('tr', null, td(when(x.at)), td(h('span', { class: x.ok ? '' : 'pzc-bad', text: x.action.replace(/_/g, ' ') })), td(x.token ? 'Token: ' + x.token : x.who || 'You'), td(x.detail), td(x.ip))); }); more.hidden = r.rows.length < 60; }
+    await load();
+    box.append(h('div', { style: 'overflow-x:auto' }, h('table', { class: 'pzc-table' }, h('thead', null, h('tr', null, ['Time', 'What', 'By', 'Details', 'IP'].map((x) => h('th', { text: x })))), body)), more);
+  }
+
+  async function render(box) {
+    const m = /^#\/access\/invite\/([A-Za-z0-9_-]{43})/.exec(location.hash || ''); if (m) return invitePage(box, m[1]);
+    PZC.fill(box, h('p', { class: 'pzc-hint', text: 'Loading…' }));
+    const [t, a] = await Promise.all([PZC.api('tokens.php', { body: { action: 'list' } }), PZC.api('access.php', { body: { action: 'overview' } })]);
+    const again = () => render(box).catch((e) => PZC.toast(e.message, 'err'));
+    const logBox = h('div');
+    PZC.fill(box,
+      sec('Shared with me', 'Clouds other people shared with this account.', table(['From', 'Covers', 'Allowed', ''], a.got.map((g) => h('tr', null, td(g.owner), td(g.whole ? 'Whole Cloud' : g.folder), td(g.role), td(btn('Open', () => browse(box, g, 0).catch((e) => PZC.toast(e.message, 'err'))), btn('Leave', async () => { if (await PZC.confirm('Stop using this shared Cloud?', { ok: 'Leave', danger: true })) { await PZC.api('access.php', { body: { action: 'leave', id: g.id } }); again(); } }, ' pzc-btn-danger')))), 'Nothing is shared with you.')),
+      sec('People I share with', 'Only you can add or remove people. You can switch any access off at once.', h('div', { class: 'pzc-row', style: 'margin:8px 0' }, btn('Share my Cloud', () => invite(again), ' pzc-btn-primary')),
+        table(['Person', 'Covers', 'Allowed', 'Status', ''], a.given.map((g) => h('tr', null, td(g.who || '—'), td(g.whole ? 'Whole Cloud' : g.folder || 'One folder'), td(h('select', { class: 'pzc-select', onchange: (e) => PZC.api('access.php', { body: { action: 'role', id: g.id, role: e.target.value } }).then(() => PZC.toast('Saved.', 'ok')).catch((er) => PZC.toast(er.message, 'err')) }, a.roles.map((r) => h('option', { value: r, text: r, selected: r === g.role })))), td(g.status === 'pending' ? 'Waiting for them to accept' : g.status === 'expired' ? 'Invitation ended' : g.expires ? 'Until ' + when(g.expires) : 'Active'),
+          td(btn('Remove', async () => { if (await PZC.confirm('Remove this access now?', { ok: 'Remove', danger: true })) { await PZC.api('access.php', { body: { action: 'revoke', id: g.id } }); again(); } }, ' pzc-btn-danger')))), 'You have not shared your Cloud with anyone.')),
+      sec('API tokens', 'For your own programs and scripts. A token acts like you, but only for what you allow. Address: ' + location.origin + '/cloud/api/v1.php (header "Authorization: Bearer pzc_…").',
+        h('div', { class: 'pzc-row', style: 'margin:8px 0' }, btn('New token', () => makeToken(again).catch((e) => PZC.toast(e.message, 'err')), ' pzc-btn-primary')),
+        table(['Name', 'Allowed', 'Last used', 'Ends', ''], t.tokens.map((k) => h('tr', null, td(k.name, h('br'), h('small', { class: 'pzc-hint', text: k.prefix })), td(k.scopes.map((s) => SCOPE_NAMES[s] || s).join(', ') + (k.folder ? ' · only ' + k.folder : '') + (k.ips ? ' · IP ' + k.ips : '')), td(when(k.used) + (k.last_ip ? ' (' + k.last_ip + ')' : '')), td(k.revoked ? 'Switched off' : k.expires ? when(k.expires) : 'No end'),
+          td(k.revoked ? '' : btn('Switch off', async () => { if (await PZC.confirm('Switch this token off? Programs using it stop working at once.', { ok: 'Switch off', danger: true })) { await PZC.api('tokens.php', { body: { action: 'revoke', id: k.id } }); again(); } }, ' pzc-btn-danger')))), 'No tokens yet.')),
+      sec('Access log', 'Every token use, invitation and shared-access action on your Cloud. Passwords and file contents are never written here.', logBox));
+    await logPanel(logBox);
+  }
+  window.PZCAccess = { render: (box) => render(box).catch((e) => PZC.fill(box, h('p', { text: e.message || 'Could not load this page.' }))) };
+})();

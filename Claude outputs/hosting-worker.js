@@ -72,7 +72,7 @@ async function manifest(env, ctx, host) {
     if (!r.ok) throw new Error('manifest ' + r.status);
     m = await r.json();
   } catch (e) { console.log(String(e)); return { ok: false, error: true }; }
-  ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(m), { headers: { 'Cache-Control': 'max-age=' + (m.maintenance ? 30 : 60) } })));       // short, so maintenance mode and publishing take effect quickly
+  ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(m), { headers: { 'Cache-Control': 'max-age=' + (m.maintenance ? 10 : 8) } })));       // very short, so publishing and maintenance mode show within seconds
   return m;
 }
 // Same rules as pzc_site_resolve() on the server: index.html, clean addresses, 404.html.
@@ -236,9 +236,21 @@ async function serve(req, env, ctx, url, host, label) {
     if (req.method === 'GET') log(meta, !bot && first && !thumb && !(full && dest === 'image') ? (dl ? 'download' : 'view') : 'request', sent, res.status, meta.type);
     return new Response(res.body, { status: res.status, headers: out });
 }
+/* Called by the server right after a website goes live: forgets the cached file list at once (signed, so nobody else can call it). */
+async function purge(req, env) {
+  const body = await req.text();
+  try {
+    const j = JSON.parse(body), ok = (await sign(env.PZ_SECRET, body)) === (req.headers.get('X-PZ-Sig') || '') && Math.abs(Date.now() / 1000 - (+j.ts || 0)) < 120;
+    if (!ok) return new Response('Forbidden', { status: 403 });
+    const hosts = (Array.isArray(j.hosts) ? j.hosts : []).slice(0, 20).filter((x) => typeof x === 'string' && x.length < 200);
+    for (const x of hosts) await caches.default.delete(new Request('https://resolve.invalid/m/' + x.toLowerCase()));
+    return new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  } catch (_) { return new Response('Bad request', { status: 400 }); }
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (req.method === 'POST' && url.pathname === '/__pz_purge') return purge(req, env);
     const label = host.endsWith('.' + ROOT) ? host.slice(0, -ROOT.length - 1) : '';
     if (host === ROOT || OWN.has(label.split('.').pop())) return fetch(req);
     if (!label) return serve(req, env, ctx, url, host, label);                       // the customer's own domain: no restrictions
