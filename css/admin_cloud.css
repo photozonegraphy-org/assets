@@ -1,0 +1,22 @@
+/* admin_cloud.css - small additions on top of admin_analytics.css for the Cloud admin page. */
+.star{margin:14px 0 0;padding:0;border:0;background:none;color:var(--ac);font-size:12.5px;line-height:1.55}
+.soft{color:var(--mu)}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:12px 4px 0}
+.mf{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.stackbtn{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.stackbtn .btn{justify-content:flex-start;height:auto;min-height:36px;padding:8px 14px;text-align:left}
+.fld small{font-size:12px}
+.fld input,.bar-tools input,.bar-tools select{height:36px;padding:0 12px;border:1px solid var(--bd2);background:var(--inp);border-radius:8px;color:var(--tx);min-width:0}
+.fld input:focus,.bar-tools input:focus,.bar-tools select:focus{outline:2px solid rgba(var(--ac-rgb),.45);outline-offset:1px}
+.bar-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.t .tr{max-width:340px}
+.t a{color:var(--tx);text-decoration:none}.t a:hover{color:var(--ac);text-decoration:underline}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:13.5px}.kv dt{color:var(--mu)}.kv dd{margin:0;text-align:right}
+.pvbox{display:grid;place-items:center;margin:12px 0;background:var(--inp);border:1px solid var(--bd);border-radius:10px;padding:8px;min-height:120px}
+.pvbox img,.pvbox video{max-width:100%;max-height:62vh;border-radius:6px}
+.pvf{width:100%;height:62vh;border:0;background:#fff;border-radius:6px}
+.hostframe{width:100%;height:calc(100vh - 190px);min-height:520px;border:1px solid var(--bd);border-radius:var(--r);background:#fff}
+.modal-box h3.tr{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card.err{color:var(--bad)}
+.g21{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+@media (max-width:900px){.g21{grid-template-columns:1fr}.t .tr{max-width:200px}}
