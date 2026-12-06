@@ -192,3 +192,6 @@ canvas.pzt-qr{border-radius:8px;border:1px solid var(--line);background:#fff}.pz
 .pzt-drop{padding:26px 14px}.pzt-drop-btns .pzt-btn{flex:1 1 140px}.pzt-opts{padding:14px}.pzt-trow{gap:8px}
 .pzt-ring span{font-size:11.5px}
 }
+
+/* the site's own Menu button floats at the top left of the page, so the sidebar starts below it */
+@media (min-width:901px){.pzt-side{padding-top:58px}}
