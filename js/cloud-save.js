@@ -42,7 +42,9 @@ async function save(items, opts) {
       const batch = items.slice(i, i + 20), pv = await Promise.all(batch.map((x) => preview(x.blob)));
       const res = await api('create-upload.php', { folder_id: fid, files: batch.map((x, k) => ({ name: /\.[a-z0-9]{2,5}$/i.test(x.name) ? x.name : x.name + '.' + (EXT[x.blob.type] || 'bin'), size: x.blob.size, taken_at: new Date(base - (i + k) * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' '), preview_size: pv[k] ? pv[k].size : 0, preview_mime: 'image/webp' })) });
       const ids = [];
-      for (const p of res.upload_plan) { const x = batch[p.index]; if (p.original.mode === 'multipart') await multipart(p.file_id, p.original, x.blob); else await put(p.original.upload_url, x.blob, p.original.content_type); if (p.preview && pv[p.index]) await put(p.preview.upload_url, pv[p.index], p.preview.content_type); ids.push(p.file_id); }
+      let next = 0;                                                      // several files at once instead of one by one
+      const lane = async () => { while (next < res.upload_plan.length) { const p = res.upload_plan[next++], x = batch[p.index]; if (p.original.mode === 'multipart') await multipart(p.file_id, p.original, x.blob); else await put(p.original.upload_url, x.blob, p.original.content_type); if (p.preview && pv[p.index]) await put(p.preview.upload_url, pv[p.index], p.preview.content_type); ids.push(p.file_id); } };
+      await Promise.all(Array.from({ length: 5 }, lane));
       if (ids.length) { const f = await api('finalize-upload.php', { file_ids: ids }); done += (f.succeeded || []).length; }
       if ((res.rejected || []).length && !done) { const r = res.rejected[0]; throw new Error(r.reason === 'quota' ? 'Not enough space left in your Cloud.' : r.reason === 'type_not_allowed' ? 'This file type is not allowed.' : 'Some files could not be saved.'); }
     }

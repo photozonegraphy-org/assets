@@ -2049,3 +2049,11 @@ html body .pzs-soc:hover { background: var(--bg-hover); transform: none; }
 /* filled buttons keep readable white text in both themes */
 html body .pzc-btn.pzc-btn-primary:not(:disabled), html body .pzs-primary:not(:disabled), html body .pzs-seg button.on { background: var(--accent-solid, var(--accent)); border-color: var(--accent-solid, var(--accent)); color: #fff; }
 html body .pzc-modal-foot .pzc-btn.pzc-btn-danger { background: #b3401f; border-color: #b3401f; color: #fff; }
+
+/* ---- hosting: bar lists ---- */
+.pzc-hbars { display: grid; gap: 8px; }
+.pzc-hb { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: .85rem; }
+.pzc-hb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.pzc-hb-t { height: 8px; border-radius: 4px; background: var(--bg-hover); overflow: hidden; }
+.pzc-hb-t i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.pzc-hb b { color: var(--ink); font-weight: 600; white-space: nowrap; }

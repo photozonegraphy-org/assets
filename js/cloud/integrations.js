@@ -151,7 +151,7 @@ async function transfer(p, name, jobId, total, note) {
   const one = async (it) => { try { const blob = await fetchBlob(it), file = new File([blob], it.name, { type: blob.type }); const rej = (await U.enqueue([file], dest)).rejected, item = U.items[U.items.length - 1]; if (rej) throw new Error(item.error || 'This file type is not allowed.');
       while (!['done', 'error', 'canceled'].includes(item.status)) await sleep(500); if (item.status !== 'done') throw new Error(item.error || 'Upload failed.'); await api(p, 'import.php', { action: 'mark', job_id: jobId, item_id: it.id, status: 'done', cloud_file_id: item.fileId }); done++; }
     catch (e) { failed++; bad.append(h('div', { class: 'pzs-bad', text: it.name + ' — ' + e.message })); try { await api(p, 'import.php', { action: 'mark', job_id: jobId, item_id: it.id, status: 'failed', error: e.message }); } catch (_) {} } paint(); };
-  for (;;) { if (Date.now() - tokAt > 40 * 60000) { tok = (await api(p, 'import.php', { action: 'token' })).access; tokAt = Date.now(); } const r = await api(p, 'import.php', { action: 'next', job_id: jobId, n: 4 }); if (!r.items.length) break; await Promise.all(r.items.map(one)); }
+  for (;;) { if (Date.now() - tokAt > 40 * 60000) { tok = (await api(p, 'import.php', { action: 'token' })).access; tokAt = Date.now(); } const r = await api(p, 'import.php', { action: 'next', job_id: jobId, n: 8 }); if (!r.items.length) break; await Promise.all(r.items.map(one)); }
   PZC.toast('Import finished: ' + done + ' of ' + total + ' imported' + (failed ? ', ' + failed + ' failed' : ''), failed ? 'err' : 'ok'); if (window.PZCLog) PZCLog('import', done + ' of ' + total + ' files imported from ' + name); paint();
 }
 async function importPhotos() {                                                  // Google Photos: pick inside Google's own screen, then the pictures come across
@@ -164,7 +164,7 @@ async function importPhotos() {                                                 
   let dest = null; try { dest = (await PZC.api('folders.php', { body: { action: 'ensure_paths', paths: ['Imported from Google Photos'] } })).map['Imported from Google Photos']; } catch (_) {}
   const tok = (await api('gphotos', 'import.php', { action: 'token' })).access; let n = 0, bad = 0, idx = 0;
   const lane = async () => { while (idx < items.length) { const it = items[idx++]; try { const r = await fetch(it.dl + (it.video ? '=dv' : '=d'), { headers: { Authorization: 'Bearer ' + tok } }); if (!r.ok) throw new Error('refused'); const b = await r.blob(); await U.enqueue([new File([b], it.name, { type: b.type })], dest); n++; } catch (_) { bad++; } fill.style.width = ((n + bad) / items.length) * 100 + '%'; txt.textContent = n + ' of ' + items.length + ' added to your uploads' + (bad ? ' · ' + bad + ' failed' : ''); } };
-  await Promise.all([lane(), lane(), lane()]);
+  await Promise.all([lane(), lane(), lane(), lane(), lane()]);
 }
 /* files made on this device (for example a compressed copy) -> Google Drive, Dropbox or Google Photos */
 async function sendFiles(list) {

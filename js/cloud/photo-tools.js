@@ -1,8 +1,8 @@
 /**
  * PhotoZone Cloud — tools that work with files already in the Cloud. Everything runs on this device and originals are never changed.
- *   PZCTools.createPdf(ids, ctx)        send selected photos, in order, to the Image to PDF editor
- *   PZCTools.extractPages(file, ctx)    chosen PDF pages -> images in a chosen folder
- *   PZCTools.exportCopies(source, ctx)  reusable export presets: width, JPEG quality, file names, watermark, GPS removal
+ *   PZCPhotoTools.createPdf(ids, ctx)        send selected photos, in order, to the Image to PDF editor
+ *   PZCPhotoTools.extractPages(file, ctx)    chosen PDF pages -> images in a chosen folder
+ *   PZCPhotoTools.exportCopies(source, ctx)  reusable export presets: width, JPEG quality, file names, watermark, GPS removal
  */
 (function () {
 'use strict';
@@ -348,5 +348,5 @@ async function exportCopies(source, ctx) {
   fill(); refresh();
 }
 
-window.PZCTools = { createPdf, extractPages, exportCopies, cleanExif, PDF_IMG, EXPORTABLE };
+window.PZCPhotoTools = { createPdf, extractPages, exportCopies, cleanExif, PDF_IMG, EXPORTABLE };
 })();

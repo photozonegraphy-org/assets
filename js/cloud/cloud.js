@@ -205,7 +205,7 @@ const folderAct = act(async (id, name, action) => {
 function folderMenu(id, name, anchor) {
   const items = S.view === 'trash'
     ? [{ label: 'Restore', icon: 'restore', onClick: () => folderAct(id, name, 'restore') }, { label: 'Delete forever', icon: 'trash', danger: true, onClick: () => folderAct(id, name, 'delete') }]
-    : [{ label: 'Open', icon: 'folder', onClick: () => { location.hash = '#/folders/' + id; } }, { label: 'Share folder…', icon: 'share', onClick: () => doShare([], { folderId: id, name }) }, { label: 'Export copies with a preset…', icon: 'sliders', onClick: act(() => PZCTools.exportCopies({ folderId: id, name }, toolCtx())) }, { label: 'Rename', icon: 'edit', onClick: () => folderAct(id, name, 'rename') },
+    : [{ label: 'Open', icon: 'folder', onClick: () => { location.hash = '#/folders/' + id; } }, { label: 'Share folder…', icon: 'share', onClick: () => doShare([], { folderId: id, name }) }, { label: 'Export copies with a preset…', icon: 'sliders', onClick: act(() => PZCPhotoTools.exportCopies({ folderId: id, name }, toolCtx())) }, { label: 'Rename', icon: 'edit', onClick: () => folderAct(id, name, 'rename') },
       { label: 'Move to…', icon: 'move', onClick: () => folderAct(id, name, 'move') }, '-', { label: 'Move to trash', icon: 'trash', danger: true, onClick: () => folderAct(id, name, 'trash') }];
   PZC.menu(anchor, items);
 }
@@ -608,7 +608,7 @@ const toolCtx = () => ({
 });
 const nameOf = (id) => (S.byId.get(id) || {}).name || '';
 function toolItems(ids) {
-  const T = window.PZCTools; if (!T) return [];
+  const T = window.PZCPhotoTools; if (!T) return [];
   const out = [];
   if (ids.every((id) => !nameOf(id) || T.PDF_IMG.test(nameOf(id)))) out.push({ label: 'Create PDF', icon: 'copy', onClick: act(() => T.createPdf(ids, toolCtx())) });
   if (ids.length === 1 && /\.pdf$/i.test(nameOf(ids[0]))) out.push({ label: 'Extract pages as images…', icon: 'image', onClick: act(() => T.extractPages(S.byId.get(ids[0]), toolCtx())) });
@@ -1672,6 +1672,10 @@ const kpi = (label, value, sub, ch) => h('div', { class: 'pzc-kpi' }, h('small',
 const meter = (label, used, max, fmt) => { const pc = Math.min(100, max ? (used / max) * 100 : 0); return h('div', { class: 'pzc-meter' }, h('span', { text: label }), h('b', { text: fmt(used) + ' of ' + fmt(max) }), h('div', { class: 'pzc-bar' }, h('div', { class: 'pzc-bar-fill' + (pc > 85 ? ' warn' : ''), style: 'width:' + pc + '%' }))); };
 const topList = (rows, label, val) => h('div', { class: 'pzc-toplist' }, rows.length ? rows.map((r) => h('div', null, h('span', { text: label(r) }), h('b', { text: val(r) }))) : h('small', { text: 'Nothing yet' }));
 const ago = (ts) => { if (!ts) return 'never'; const m = Math.round((Date.now() / 1000 - ts) / 60); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+const hbars = (rows, label, val, fmt) => { const m = Math.max(1, ...rows.map(val)); return h('div', { class: 'pzc-hbars' }, rows.length ? rows.map((r) => h('div', { class: 'pzc-hb' }, h('span', { class: 'pzc-hb-l', title: label(r), text: label(r) }), h('span', { class: 'pzc-hb-t' }, h('i', { style: 'width:' + Math.max(2, (val(r) / m) * 100) + '%' })), h('b', { text: (fmt || abbr)(val(r)) }))) : h('small', { text: 'Nothing yet' })); };
+const weekdays = (series, n) => { const out = [0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) { const d = new Date(Date.now() - i * 864e5), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), r = series.find((x) => x.day === k); if (r) out[d.getDay()] += +r.views; } return [1, 2, 3, 4, 5, 6, 0].map((i, j) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][j] ? [['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][j], out[i]] : null); };
+const running = (v) => { let t = 0; return v.map((x) => (t += x)); };
+const more = (rows, draw, step) => { let n = step || 8; const wrap = h('div'), btn = h('button', { type: 'button', class: 'pzc-btn pzc-btn-sm', text: 'Show more' }); const paint = () => { wrap.replaceChildren(draw(rows.slice(0, n))); btn.hidden = n >= rows.length; }; btn.onclick = () => { n += step || 8; paint(); }; paint(); return h('div', null, wrap, btn); };
 const card2 = (title, ...k) => h('section', { class: 'pzc-hcard' }, h('h4', { text: title }), ...k);
 const recentList = (rows) => topList(rows.map((r) => r), (r) => (r.name ? r.name + ' · ' : '') + cname(r.cc) + (r.ref ? ' · ' + r.ref : r.embed ? ' · embedded' : ' · direct'), (r) => (r.kind === 'fail' ? 'error ' + r.status : r.kind) + ' · ' + (r.ts || '').slice(11, 16));
 
@@ -1893,11 +1897,14 @@ const renderHosting = act(async () => {
       card2('Views per day', box(lineSvg(vals('views'), 'var(--accent)')), h('small', { class: 'pzc-hint', text: 'Total this period: ' + abbr(N.views) + ' (before: ' + abbr(B.views) + ')' })),
       card2('Bandwidth per day', box(barSvg(vals('bytes'), 'var(--accent)')), h('small', { class: 'pzc-hint', text: PZC.fmtBytes(N.bytes) + ' this period' })),
       card2('Last 24 hours', box(barSvg(hrs, 'var(--accent)')), h('small', { class: 'pzc-hint', text: abbr(hrs.reduce((a, b) => a + b, 0)) + ' views' })),
-      card2('Where it is opened', geoLive(o.countries), topList(o.countries.slice(0, 8), (r) => cname(r.cc), (r) => abbr(r.views) + ' views')),
+      card2('Total views, adding up', box(lineSvg(running(vals('views')), 'var(--accent)')), h('small', { class: 'pzc-hint', text: 'Busiest day: ' + abbr(Math.max(0, ...vals('views'))) + ' views · average ' + abbr(Math.round(N.views / days)) + ' a day' + (N.views ? ' · about ' + PZC.fmtBytes(N.bytes / N.views) + ' per view' : '') })),
+      card2('Busiest weekday', box(barSvg(weekdays(o.series, days).map((x) => x[1]), 'var(--accent)')), h('small', { class: 'pzc-hint', text: 'Mon to Sun, over the last ' + days + ' days' })),
+      card2('Where it is opened', geoLive(o.countries), hbars(o.countries.slice(0, 8), (r) => cname(r.cc), (r) => +r.views, (n) => abbr(n) + ' views')),
+      card2('Bandwidth by country', hbars(o.countries.slice().sort((a, b) => b.bytes - a.bytes).slice(0, 8), (r) => cname(r.cc), (r) => +r.bytes, (n) => PZC.fmtBytes(n))),
       card2('Embedded or direct', box(stackBar([['Embedded', N.embeds, 'var(--accent)'], ['Direct', N.direct, 'var(--ink-4)']])), h('h4', { text: 'Photos, video, other', style: 'margin-top:14px' }), box(stackBar([['Images', N.v_image, '#2f7dd1'], ['Video', N.v_video, '#d1782f'], ['Other', N.v_doc, '#7a8494']]))),
-      card2('Top files', topList(o.top, (r) => r.name, (r) => abbr(r.views) + ' views')), card2('Top websites', topList(o.refs, (r) => r.host, (r) => abbr(r.v))),
+      card2('Top files', hbars(o.top, (r) => r.name, (r) => +r.views, (n) => abbr(n) + ' views')), card2('Top websites', hbars(o.refs, (r) => r.host, (r) => +r.v)),
       card2('Smart optimization', h('b', { class: 'pzc-big', text: PZC.fmtBytes(o.saved_bytes) }), h('small', { class: 'pzc-hint', text: 'saved so far across ' + plural(o.optimized, 'optimized file') + ' (original size minus web copy, per view).' })),
-      card2('Recent activity', recentList(o.recent))));
+      card2('Recent activity', more(o.recent, recentList, 8))));
 });
 const renderHostFile = async (id) => {
   const d = await PZC.api('hosting.php', { method: 'GET', query: { mode: 'file', id, days: S.hostDays || 30 } }), it = d.item, n = d.period, ser = (k) => dayVals(d.series, n, k);
