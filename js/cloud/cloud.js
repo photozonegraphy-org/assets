@@ -1572,6 +1572,7 @@
     const tok = S.token, editor = /^#\/codespace\/editor/.test(location.hash);
     if (!window.PZCCodespace) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Codespace' }), h('p', { text: 'The editor did not load. Reload the page.' })));
     if (editor) { const ready = await window.PZCCodespace.open(); if (tok === S.token && !ready) location.hash = '#/codespace'; return; }
+    PZC.csGrant = null;                                            // the overview is always your own project
     const t = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'tree' } });
     if (tok !== S.token) return;
     if (t.exists === false) return PZC.fill(el.content, h('div', { class: 'pzc-empty' }, h('h2', { text: 'Codespace' }), h('p', { text: 'Build web pages with HTML, CSS and JavaScript.' }),

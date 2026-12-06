@@ -36,14 +36,16 @@
   const S = { root: 0, files: new Map(), folders: new Map(), open: [], cur: null, docs: new Map(), openDirs: new Set(store.get('dirs', ['css', 'js'])), el: null, ed: null, side: 'files', previewOn: false, page: 'index.html', size: 'full', logs: 0 };
 
   /* ---------------------------------------------------------- tree and contents */
+  /** In a shared Codespace every request carries the access it works under; the server checks it again each time. */
+  const gq = (o) => (S.grant ? Object.assign({}, o, { grant: S.grant.id }) : o);
   async function loadTree() {
-    const t = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'tree' } });
+    const t = await PZC.api('codespace.php', { method: 'GET', query: gq({ mode: 'tree' }) });
     S.root = t.root || 0; S.files = new Map(t.files.map((f) => [f.path, f])); S.folders = new Map(t.folders.map((f) => [f.path, f]));
     return t.exists !== false;
   }
   const byId = (id) => [...S.files.values()].find((f) => f.id === id);
   async function fetchText(file) {
-    const r = await PZC.api('download.php', { body: { file_id: file.id, mode: 'text' } });
+    const r = await PZC.api('download.php', { body: gq({ file_id: file.id, mode: 'text' }) });
     const res = await fetch(r.items[0].url); if (!res.ok) throw new Error('Could not open ' + nameOf(file.path) + '.');
     return res.text();
   }
@@ -138,7 +140,7 @@
     const text = d.text, before = d.saved;
     if (new Blob([text]).size > MAX) throw new Error('This file is larger than ' + PZC.fmtBytes(MAX) + '.');
     d.saving = (async () => {
-      const r = await PZC.api('save-text.php', { body: { file_id: d.id, content: text } });
+      const r = await PZC.api('save-text.php', { body: gq({ file_id: d.id, content: text }) });
       d.saved = text; d.at = Date.now(); const f = byId(d.id); if (f) f.size = r.size;
       remember(d.id, before);
       if (!dirty(d)) store.del('draft_' + d.id);
@@ -341,12 +343,12 @@
   }
   /* ---------- live device sync: only when switched on here. Two devices on the same account see each other's saved files within seconds. ---------- */
   const D = { on: false, timer: 0, sig: null, warned: new Set(), busy: false };
-  const devOn = () => store.get('devsync', false);
+  const devOn = () => !!S.grant || store.get('devsync', false);
   async function devPulse() {
     if (D.busy || document.hidden || !devOn() || !S.el) return;
     D.busy = true;
     try {
-      const r = await PZC.api('codespace.php', { method: 'GET', query: { mode: 'pulse' } }), now = r.sig || {}, was = D.sig; D.sig = now;
+      const r = await PZC.api('codespace.php', { method: 'GET', query: gq({ mode: 'pulse' }) }), now = r.sig || {}, was = D.sig; D.sig = now;
       if (!was) return;
       const added = Object.keys(now).some((k) => !(k in was)), gone = Object.keys(was).some((k) => !(k in now)), changedIds = Object.keys(now).filter((k) => k in was && was[k] !== now[k]).map(Number);
       if (added || gone) { await loadTree(); paintTree(); paintSync(); toast('Files were added or removed on another device.', 'ok'); }
@@ -725,6 +727,13 @@
   /** Opens the editor over the app. Open files and unsaved text stay while you visit other pages. */
   async function open() {
     await loadBundle();
+    const g = window.PZC.csGrant || null;                        // set by the "API & access" page when someone opens a Cloud shared with them
+    if ((g ? g.id : 0) !== (S.grant ? S.grant.id : 0)) {         // another project: start clean
+      S.grant = g; S.docs.clear(); S.open = []; S.cur = null; cache.clear(); D.sig = null;
+      if (S.el) { S.el.wrap.remove(); S.el = null; S.ed = null; }
+      if (g) setTimeout(() => toast('You are working in ' + g.owner + '’s Codespace. Saved changes show on both sides within seconds.', 'ok'), 800);
+    }
+    devStart();
     if (!(await loadTree())) return false;
     if (!here()) return true;
     const first = !S.el; if (first) build();
