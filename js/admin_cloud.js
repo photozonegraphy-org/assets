@@ -250,7 +250,7 @@
     let ctlr = new AbortController(), t0 = Date.now();
     toast('Choose where to save the ZIP…');
     window.PZCDownload.downloadZip(() => api('zip_list', Object.assign({ user: id }, extra)).then(j => { if (!j.items.length) throw new Error('Nothing to download.'); toast('Packing ' + N(j.items.length) + ' files…'); return j.items; }), name + '.zip', {
-      signal: ctlr.signal, onProgress: (done, total) => { const p = total ? Math.round(done / total * 100) : 0, sp = done / Math.max(1, (Date.now() - t0) / 1000); $('#toast').textContent = 'ZIP ' + p + '% · ' + B(done) + ' of ' + B(total) + ' · ' + B(sp) + '/s'; $('#toast').hidden = false; }
+      signal: ctlr.signal, refresh: ids => api('zip_list', { user: id, ids: ids.join(','), refresh: 1 }).then(j => j.items), onProgress: (done, total) => { const p = total ? Math.round(done / total * 100) : 0, sp = done / Math.max(1, (Date.now() - t0) / 1000); $('#toast').textContent = 'ZIP ' + p + '% · ' + B(done) + ' of ' + B(total) + ' · ' + B(sp) + '/s'; $('#toast').hidden = false; }
     }).then(() => toast('ZIP finished.')).catch(e => { if (e && e.aborted) toast('ZIP cancelled.'); else toast(e.message || 'ZIP failed.', true); });
   }
 
