@@ -248,7 +248,7 @@
                 var go = mk('button', 'pza-abtn', x.copy ? 'Copy link' : 'Confirm'), no = mk('button', 'pza-abtn ghost', 'Not now');
                 go.type = 'button'; no.type = 'button';
                 c.append(mk('b', '', String(x.label || '')), mk('span', '', String(x.desc || '')), row, res); row.append(go, no);
-                if (x.go && /^\/[A-Za-z0-9_\/-]*$/.test(String(x.go.href || ''))) { var a = mk('a', 'pza-abtn ghost', String(x.go.label || 'Open')); a.href = x.go.href; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:inline-flex;align-items:center;text-decoration:none'; row.insertBefore(a, no); }
+                if (x.go && /^\/[A-Za-z0-9_\/-]*(?:\?(?:section|pz_title)=[A-Za-z0-9%._~-]{1,300})?$/.test(String(x.go.href || ''))) { var a = mk('a', 'pza-abtn' + (x.act === 'open' ? '' : ' ghost'), String(x.go.label || 'Open')); a.href = x.go.href; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:inline-flex;align-items:center;text-decoration:none'; row.insertBefore(a, no); if (x.act === 'open') { go.remove(); no.textContent = 'Close'; } }
                 no.onclick = function () { c.remove(); if (!box.children.length) box.remove(); };
                 go.onclick = function () {
                     if (x.copy) { try { navigator.clipboard.writeText(String(x.copy)).then(function () { res.textContent = 'Copied.'; }, function () { res.textContent = 'Could not copy. Open Transfer to copy it.'; }); } catch (e) { res.textContent = 'Could not copy. Open Transfer to copy it.'; } return; }
