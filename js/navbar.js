@@ -1113,7 +1113,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       let ly = window.scrollY, busy = false;   // the bar slides away while reading, comes back when you scroll up
       window.addEventListener('scroll', () => {
         if (busy) return; busy = true;
-        requestAnimationFrame(() => { const y = window.scrollY, d = y - ly; if (Math.abs(d) > 10) { bnav.classList.toggle('pz-away', d > 0 && y > 140 && !layer); ly = y; } busy = false; });
+        requestAnimationFrame(() => { const y = window.scrollY, d = y - ly; if (Math.abs(d) > 10) { bnav.classList.remove('pz-away'); ly = y; } busy = false; });
       }, { passive: true });
     }
     ['pzg:login-nudge', 'pzg:support-nudge', 'pzg:upload-wizard'].forEach(n => window.addEventListener(n, (e) => { if (e.detail && e.detail.action === 'shown') closeAll(); }));
