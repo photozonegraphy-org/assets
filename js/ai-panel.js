@@ -101,6 +101,8 @@
 .pza-status{position:relative;min-height:28px;padding:6px 0 6px 30px}.pza-status:before{content:"";position:absolute;left:2px;top:8px;width:17px;height:17px;border-radius:50%;background:conic-gradient(from 0deg,var(--n1),var(--n2),var(--n3),var(--n4),var(--n1));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));animation:pzaSpin .9s linear infinite;will-change:transform}
 .pza-new .pza-md>*{opacity:0;transform:translateY(6px);animation:pzaIn .4s cubic-bezier(.22,1,.36,1) forwards}.pza-new .pza-md>:nth-child(2){animation-delay:.05s}.pza-new .pza-md>:nth-child(3){animation-delay:.1s}.pza-new .pza-md>:nth-child(4){animation-delay:.15s}.pza-new .pza-md>:nth-child(5){animation-delay:.2s}.pza-new .pza-md>:nth-child(n+6){animation-delay:.25s}
 .pza-used{margin:8px 0 0;font-size:12px;color:var(--acc)}
+.pza-acts{display:grid;gap:8px;margin-top:10px}.pza-act{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.pza-act b{display:block;font-size:13.5px}.pza-act span{display:block;margin-top:2px;color:var(--mute);font-size:12.5px}.pza-act-r{display:flex;gap:8px;margin-top:8px}.pza-abtn{height:30px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:12.5px;cursor:pointer}.pza-abtn.ghost{background:#f3f4f8;color:#4a5160}.pza-abtn:disabled{opacity:.5;cursor:default}.pza-act-m{margin:6px 0 0;font-size:12.5px;color:var(--acc)}
+.pza-act .pza-abtn{background:var(--acc)!important;color:#fff!important;font-weight:600}.pza-act .pza-abtn.ghost{background:#f3f4f8!important;color:#4a5160!important;font-weight:500}
 .pza-foot{padding:4px 14px calc(10px + env(safe-area-inset-bottom));border-top:0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 24%)}
 .pza-comp{position:relative}.pza-comp:before{content:"";position:absolute;inset:-3px;border-radius:22px;background:linear-gradient(120deg,var(--n1),var(--n2),var(--n3),var(--n4));filter:blur(12px);opacity:0;transition:opacity .3s;pointer-events:none}.pza-comp:focus-within:before{opacity:.26}.pza-busy .pza-comp:before{opacity:.5;animation:pzaGlow 1.6s ease-in-out infinite}
 .pza-in{position:relative;z-index:1;display:block;padding:10px 10px 8px 14px;border:1px solid #d9dde4;border-radius:19px;background:#fff;transition:border-color .18s}
@@ -237,6 +239,27 @@
         grip.onkeydown = function (e) { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) > -1) { e.preventDefault(); setWidth(e.key === 'Home' ? 420 : e.key === 'End' ? maxW() : panel.offsetWidth + (e.key === 'ArrowLeft' ? 24 : -24)); } };
 
         /* ---------- network ---------- */
+        /** Confirm-first actions offered by the server. Nothing runs until the member presses Confirm; emptying the trash asks twice. */
+        function actionBox(list) {
+            var box = mk('div', 'pza-acts');
+            list.slice(0, 4).forEach(function (x) {
+                var c = mk('div', 'pza-act'), row = mk('div', 'pza-act-r'), res = mk('p', 'pza-act-m'), step = 0;
+                res.setAttribute('aria-live', 'polite');
+                var go = mk('button', 'pza-abtn', x.copy ? 'Copy link' : 'Confirm'), no = mk('button', 'pza-abtn ghost', 'Not now');
+                go.type = 'button'; no.type = 'button';
+                c.append(mk('b', '', String(x.label || '')), mk('span', '', String(x.desc || '')), row, res); row.append(go, no);
+                no.onclick = function () { c.remove(); if (!box.children.length) box.remove(); };
+                go.onclick = function () {
+                    if (x.copy) { try { navigator.clipboard.writeText(String(x.copy)).then(function () { res.textContent = 'Copied.'; }, function () { res.textContent = 'Could not copy. Open Transfer to copy it.'; }); } catch (e) { res.textContent = 'Could not copy. Open Transfer to copy it.'; } return; }
+                    if (x.level >= 3 && step === 0) { step = 1; go.textContent = 'Yes, delete for good'; res.textContent = '* This permanently deletes the files in your trash.'; return; }
+                    go.disabled = true; no.disabled = true;
+                    api('act_run', { token: x.token, confirm: true, confirm2: step === 1 }).then(function (d) { res.textContent = d.msg || 'Done.'; row.remove(); })
+                        .catch(function (e) { res.textContent = e.message || 'That could not be done.'; go.disabled = false; no.disabled = false; });
+                };
+                box.append(c);
+            });
+            return box;
+        }
         function api(action, extra, signal) {
             return fetch(EP, { method: 'POST', credentials: 'same-origin', signal: signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Help': '1' }, body: JSON.stringify(Object.assign({ action: action, path: curPath(), save: saveOn(), consent: consentOn() }, extra || {})) })
                 .catch(function (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('Could not reach PhotoZone. Check your connection and try again.'), { data: {} }); })
@@ -361,6 +384,7 @@
             var keys = Object.keys(links);
             if (keys.length) { var sl = mk('p', 'pza-src', 'Sources: '); keys.forEach(function (u) { var l = mk('a', '', links[u]); l.href = u; if (/^https:\/\/(?!photozonegraphy\.com)/.test(u)) { l.target = '_blank'; l.rel = 'noopener noreferrer'; } sl.append(l); }); a.append(sl); }
             if (t.ctx && t.ctx.length) a.append(mk('p', 'pza-used', '* Used: ' + t.ctx.join(', ')));
+            if (t.actions && t.actions.length) a.append(actionBox(t.actions));
             var act = mk('div', 'pza-act');
             if (cfg().copy) {
                 var cp = mk('button', '', 'Copy'); cp.type = 'button';
@@ -569,6 +593,7 @@
                 var d = res[0];
                 thread = d.thread || thread; sb.node.remove();
                 if (d.turn && d.ctx && d.ctx.length) d.turn.ctx = d.ctx;
+                if (d.turn && d.actions && d.actions.length) d.turn.actions = d.actions;
                 if (d.turn && Number.isSafeInteger(d.turn.bookmarkId) && curUser() === bmOwner) {
                     try { ls.set(bmKey, JSON.stringify([d.turn.bookmarkId].concat(saved.filter(function (id) { return id !== d.turn.bookmarkId; })).slice(0, 30))); d.turn.answer += '\n\nSaved on this device.'; } catch (e) { d.turn.answer += '\n\nYour browser could not save this contest.'; }
                 }
