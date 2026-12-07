@@ -2249,35 +2249,43 @@ canvas.pzt-qr {
 .pzt-pid b { background: #111; color: #fff; padding: 2px 5px; border-radius: 4px; font-size: 10.5px }
 .pzt-plogo { flex: none; max-height: 48px; max-width: 160px; object-fit: contain; margin-left: auto }
 .pzt-recv .pzt-rwrap { min-height: 0 }
-/* receiver buttons */
-.pzt-recv .pzt-ractions { gap: 10px; margin: 22px 0 18px }
-.pzt-recv .pzt-ractions .pzt-btn { height: 44px; padding: 0 18px; border-radius: 10px; font-size: 14.5px }
-.pzt-recv .pzt-ractions .pzt-btn.pzt-primary { padding: 0 22px; font-weight: 600 }
-.pzt-recv .pzt-ractions .pzt-icon-btn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line2); margin-left: auto }
-.pzt-recv .pzt-ractions .pzt-input { height: 44px; border-radius: 10px; min-width: 190px }
+/* receiver actions and file toolbar */
+.pzt-recv .pzt-rtitle h1 { font-size: 26px; line-height: 1.25; letter-spacing: -.015em }
+.pzt-recv .pzt-sub { margin: 6px 0 0; color: var(--mut) }
+.pzt-recv .pzt-ractions { display: grid; grid-template-columns: auto auto auto 1fr; gap: 10px; margin: 22px 0 6px; align-items: stretch }
+.pzt-recv .pzt-ractions .pzt-btn { height: 48px; padding: 0 20px; border-radius: 10px; font-size: 15px; font-weight: 500; border: 1px solid var(--line2); background: #fff; color: var(--fg); box-shadow: none }
+.pzt-recv .pzt-ractions .pzt-btn:hover { background: var(--bg2); border-color: #b9c0ca }
+.pzt-recv .pzt-ractions .pzt-btn.pzt-primary { background: var(--pzt-accent); border-color: var(--pzt-accent); color: #fff; font-weight: 600; padding: 0 28px }
+.pzt-recv .pzt-ractions .pzt-btn.pzt-primary:hover { background: #095a4b; border-color: #095a4b }
+.pzt-ltool { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; padding-top: 14px; border-top: 1px solid var(--line) }
+.pzt-ltool:empty { display: none }
+.pzt-tlabel { font-weight: 600; font-size: 14px; color: var(--fg); margin-right: auto }
+.pzt-ltool .pzt-input { height: 40px; border-radius: 10px; width: 220px }
+.pzt-ltool .pzt-icon-btn { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line2); background: #fff }
 @media (max-width:860px) {
-    .pzt-pban { height: 112px }
+    .pzt-pban { height: 108px }
     .pzt-pin { flex-wrap: wrap; padding: 14px 16px 4px; gap: 10px 12px; align-items: center }
-    .pzt-prof.hasban .pzt-pin { margin-top: -38px; align-items: flex-end; padding-top: 0 }
+    .pzt-prof.hasban .pzt-pin { margin-top: -36px; align-items: flex-end; padding-top: 0 }
     .pzt-ppfp { width: 56px; height: 56px }
-    .pzt-prof.hasban .pzt-ppfp { width: 80px; height: 80px; border-width: 3px }
+    .pzt-prof.hasban .pzt-ppfp { width: 76px; height: 76px; border-width: 3px }
     .pzt-pini { font-size: 22px }
     .pzt-prof.hasban .pzt-pwho { flex: 1 1 100%; order: 3; padding-bottom: 0; margin-top: 2px }
     .pzt-prof:not(.hasban) .pzt-pwho { flex: 1 1 0 }
     .pzt-pname { font-size: 21px; flex-wrap: wrap }
     .pzt-pver svg { width: 18px; height: 18px }
     .pzt-puser { font-size: 13.5px }
-    .pzt-plogo { max-height: 40px; max-width: 120px; margin-left: auto }
+    .pzt-plogo { max-height: 36px; max-width: 110px; margin-left: auto }
     .pzt-prof.hasban .pzt-plogo { align-self: flex-end; margin-bottom: 4px }
-    .pzt-recv .pzt-rwrap { padding: 0 12px }
-    .pzt-recv-card { padding: 18px 16px; border-radius: 12px }
-    .pzt-recv .pzt-ractions { gap: 8px; margin: 16px 0 14px }
-    .pzt-recv .pzt-ractions .pzt-btn { flex: 1 1 calc(50% - 4px); min-width: 0; height: 44px; padding: 0 12px }
-    .pzt-recv .pzt-ractions .pzt-btn.pzt-primary { flex: 1 1 100% }
-    .pzt-recv .pzt-ractions .pzt-icon-btn { margin-left: 0; flex: none }
-    .pzt-recv .pzt-ractions .pzt-input { flex: 1 1 100%; min-width: 0 }
-    .pzt-rtitle h1 { font-size: 21px; line-height: 1.25 }
+    .pzt-recv .pzt-rwrap { padding: 0 16px }
+    .pzt-recv-card { border: 0; border-radius: 0; padding: 10px 0 0; background: transparent }
+    .pzt-recv .pzt-rtitle h1 { font-size: 22px }
+    .pzt-recv .pzt-ractions { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px }
+    .pzt-recv .pzt-ractions .pzt-btn { height: 50px; padding: 0 10px; font-size: 14px; white-space: normal; text-align: center; line-height: 1.2; min-width: 0 }
+    .pzt-recv .pzt-ractions .pzt-btn.pzt-primary { grid-column: 1 / -1; height: 52px; font-size: 16px }
+    .pzt-ltool .pzt-input { flex: 1 1 auto; width: auto; min-width: 0 }
+    .pzt-tlabel { margin-right: 0 }
+    .pzt-ltool .pzt-input + .pzt-icon-btn, .pzt-tlabel + .pzt-icon-btn { margin-left: auto }
 }
-@media (max-width:380px) {
-    .pzt-recv .pzt-ractions .pzt-btn { flex: 1 1 100% }
+@media (max-width:360px) {
+    .pzt-recv .pzt-ractions { grid-template-columns: 1fr }
 }
