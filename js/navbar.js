@@ -308,6 +308,8 @@ html.pz-lock{overflow:hidden}
 #pzAiLaunch[aria-expanded=true]{background:#f1effe;box-shadow:inset 0 0 0 1.5px #cdc3fd}
 #pzAiLaunch[aria-expanded=true] .ai-ic{transform:rotate(30deg)}
 #pzAiLaunch:focus-visible{outline:2px solid #7c5cff;outline-offset:2px}
+#pzAiLaunch.pz-hint:after{content:"";position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:#ff5fa8;box-shadow:0 0 0 2px #fff,0 0 10px #ff5fa8;animation:pzHint 1.8s ease-in-out infinite}@keyframes pzHint{50%{transform:scale(.7);opacity:.75}}
+@media(prefers-reduced-motion:reduce){#pzAiLaunch.pz-hint:after{animation:none}}
 @media(min-width:1024px){html.pz-ai-open{--pzai-w:clamp(400px,var(--pz-chat-width,400px),min(680px,60vw))}html.pz-ai-open body{padding-right:var(--pzai-w);overflow-x:clip}html.pz-ai-anim body{transition:padding-right .34s cubic-bezier(.22,1,.36,1)}}
 .pzai{position:fixed;top:var(--pz-h);right:0;bottom:0;width:400px;max-width:100vw;z-index:90;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--pz-line);box-shadow:-18px 0 44px -30px rgba(16,19,17,.35);font:14px/1.55 var(--pz-font);color:var(--pz-ink);overflow:hidden;-webkit-font-smoothing:antialiased}
 .ai-resizer{display:none}
@@ -1301,9 +1303,30 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     function openHelpChat(q, restore) {
       const go = () => { if (!aiUI) aiUI = window.PZGAI.create(aiCtx()); aiUI.open(q, restore); };
       if (window.PZGAI) return go();
-      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=2', () => !!window.PZGAI).then(go).catch(() => { });
+      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=3', () => !!window.PZGAI).then(go).catch(() => { });
     }
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) { try { sessionStorage.removeItem(AI_KEY); } catch (err) { } } });
+    // Stuck hint: a small dot on the AI button when an error message shows on a Cloud, Transfer or upload page.
+    (function () {
+      if (!/^\/(?:cloud|transfer|upload_image)(?:\/|$)/.test(location.pathname)) return;
+      const SEL = '[role="alert"],[aria-live="assertive"],[class*="toast"],[class*="error"],[class*="alert"],[class*="invalid"]';
+      let timer = 0, last = 0;
+      const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+      const scan = () => {
+        timer = 0; last = Date.now();
+        let hit = false;
+        for (const el of document.querySelectorAll(SEL)) {
+          if (el.closest('header,.pza') || !visible(el)) continue;
+          const n = (el.innerText || '').trim().length;
+          if (n > 2 && n < 200 && !el.querySelector(SEL)) { hit = true; break; }
+        }
+        aiLaunch.classList.toggle('pz-hint', hit);
+        if (hit) aiLaunch.title = 'Need help with the message on this page?';
+      };
+      const later = () => { if (!timer) timer = setTimeout(scan, Math.max(800, 2000 - (Date.now() - last))); };
+      new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+      later();
+    })();
     function aiCtx() {
       return {
         launcher: aiLaunch, logo: LOGO,
