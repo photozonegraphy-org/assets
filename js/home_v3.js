@@ -411,4 +411,21 @@
     els.forEach(function (el) { io.observe(el); });
   })();
 
+
+  /* hero: the photo drifts slower than the page while you scroll down; the text rises and fades */
+  (function () {
+    var hero = $('.hero'); if (!hero || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var img = $('.hero-media img', hero), cap = $('.hero-cap', hero), ticking = false, h = hero.offsetHeight || 700;
+    function frame() {
+      ticking = false;
+      var y = Math.max(0, window.pageYOffset || 0);
+      if (y > h) return;
+      var p = y / h;
+      if (img) { img.style.setProperty('--py', (y * 0.3).toFixed(1) + 'px'); img.style.setProperty('--sc', (1.04 + p * 0.1).toFixed(3)); }
+      if (cap) { cap.style.transform = 'translate3d(0,' + (-y * 0.14).toFixed(1) + 'px,0)'; cap.style.opacity = String(Math.max(0, 1 - p * 1.15).toFixed(2)); }
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
+    window.addEventListener('resize', function () { h = hero.offsetHeight || 700; }, { passive: true });
+  })();
+
 })();
