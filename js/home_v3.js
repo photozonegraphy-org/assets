@@ -90,118 +90,17 @@
     setInterval(function () { if (!document.hidden) tick(); }, 1000);
   })();
 
+  /* certificates: the belt moves by CSS; here only the pictures are loaded, and a finger held on it pauses it */
   (function () {
-    var stage = $('#certStage');
-    if (!stage) return;
-    var cards = $$('.cert', stage), n = cards.length;
-    if (!n) return;
-    var el = { type: $('#ciType'), holder: $('#ciHolder'), contest: $('#ciContest'), meta: $('#ciMeta'), profile: $('#ciProfile'), link: $('#ciLink'), count: $('#certCount') };
-    var cur = 0, timer = null, hovering = false, focused = false, inView = true, tabVisible = true, DELAY = parseInt((stage.closest('.cert-wrap') || stage).getAttribute('data-delay'), 10) || 4500;
-
-    function offset(i) { var d = (i - cur + n) % n; if (d > n / 2) d -= n; return d; }
-    function ratio(c) { return parseFloat(c.getAttribute('data-r')) || 1.414; }
-
-    function place() {
-      var W = stage.clientWidth, H = stage.clientHeight;
-      var centerH = H * 0.96, sideH = centerH * 0.76, centerMaxW = W * 0.5, sideMaxW = W * 0.4;
-      var overlap = 46;
-      var r0 = ratio(cards[cur]);
-      var centerW = Math.min(centerMaxW, centerH * r0);
-      var centerLeft = W / 2 - centerW / 2, centerRight = W / 2 + centerW / 2;
-
-      cards.forEach(function (c, i) {
-        var d = offset(i), a = Math.abs(d), r = ratio(c), bh, maxW, cx, op, z;
-        if (d === 0) {
-          bh = centerH; maxW = centerMaxW; cx = W / 2; op = 1; z = 3;
-        } else if (a === 1) {
-          bh = sideH; maxW = sideMaxW; op = 1; z = 2;
-          var w0 = Math.min(maxW, bh * r);                              // this card's own width at target height
-          cx = d < 0 ? centerLeft + overlap - w0 / 2 : centerRight - overlap + w0 / 2;
-        } else {
-          bh = sideH * 0.7; maxW = sideMaxW * 0.7; op = 0; z = 1;
-          cx = d < 0 ? -maxW : W + maxW;
-        }
-        var h = bh, w = Math.min(maxW, h * r);
-        h = w / r;
-        c.style.width = w + 'px'; c.style.height = h + 'px';
-        c.style.left = (cx - w / 2) + 'px'; c.style.top = ((H - h) / 2) + 'px';
-        c.style.opacity = op; c.style.zIndex = z;
-      });
-    }
-
-    function fit(c) {
-      var img = c.querySelector('img');
-      if (img && img.naturalWidth > 0) { c.setAttribute('data-r', (img.naturalWidth / img.naturalHeight).toFixed(4)); place(); }
-    }
-    cards.forEach(function (c) {
-      var img = c.querySelector('img');
-      if (!img) return;
-      if (img.complete && img.naturalWidth) fit(c); else img.addEventListener('load', function () { fit(c); });
-    });
-
-    function render() {
-      cards.forEach(function (c, i) {
-        var d = offset(i), a = Math.abs(d);
-        c.setAttribute('data-o', a <= 1 ? String(d) : 'x');
-        c.setAttribute('aria-current', d === 0 ? 'true' : 'false');
-        c.tabIndex = a <= 1 ? 0 : -1;
-        if (a <= 2) {
-          var img = c.querySelector('img');
-          if (img && img.getAttribute('data-src')) {
-            img.addEventListener('load', function () { fit(c); }, { once: true });
-            img.src = img.getAttribute('data-src'); img.removeAttribute('data-src');
-          }
-        }
-        /* the certificate in the middle is the one being looked at: it gets the full picture */
-        if (d === 0) {
-          var big = c.querySelector('img[data-full]');
-          if (big && !big.getAttribute('data-src')) {
-            var full = big.getAttribute('data-full'); big.removeAttribute('data-full');
-            if (full && big.getAttribute('src') !== full) { var pre = new Image(); pre.onload = function () { big.src = full; }; pre.src = full; }
-          }
-        }
-      });
-      place();
-      var d = cards[cur].dataset;
-      el.type.textContent = d.type || '';
-      el.holder.textContent = d.holder || d.title || '';
-      el.contest.textContent = d.contest || '';
-      el.meta.textContent = d.country || '';
-      if (d.profile) { el.profile.href = d.profile; el.profile.hidden = false; } else el.profile.hidden = true;
-      if (d.link) { el.link.href = d.link; el.link.hidden = false; } else el.link.hidden = true;
-      if (el.count) el.count.textContent = (cur + 1) + ' / ' + n;
-    }
-    function canPlay() { return n > 1 && !hovering && !focused && inView && tabVisible; }
-    function schedule() {
-      clearTimeout(timer);
-      if (!canPlay()) return;
-      timer = setTimeout(function () { go(cur + 1); }, DELAY);
-    }
-    function go(i) { cur = (i % n + n) % n; render(); schedule(); }
-
-    cards.forEach(function (c, i) { c.addEventListener('click', function () { if (i !== cur) go(i); }); });
-    var pv = $('#certPrev'), nx = $('#certNext');
-    if (pv) pv.addEventListener('click', function () { go(cur - 1); });
-    if (nx) nx.addEventListener('click', function () { go(cur + 1); });
-    stage.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
-    });
-    var sx = null;
-    stage.addEventListener('pointerdown', function (e) { sx = e.clientX; });
-    stage.addEventListener('pointerup', function (e) { if (sx === null) return; var dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 50) go(dx < 0 ? cur + 1 : cur - 1); });
-
-    var wrap = stage.closest('.cert-wrap');
-    /* only a real mouse hover or keyboard focus pauses it; a tap or click never leaves it stuck */
-    wrap.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { hovering = true; schedule(); } });
-    wrap.addEventListener('pointerleave', function () { hovering = false; schedule(); });
-    wrap.addEventListener('focusin', function (e) { try { focused = e.target.matches(':focus-visible'); } catch (x) { focused = false; } schedule(); });
-    wrap.addEventListener('focusout', function () { focused = false; schedule(); });
-    document.addEventListener('visibilitychange', function () { tabVisible = !document.hidden; schedule(); });
-    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { inView = en[0].isIntersecting; schedule(); }, { threshold: 0.2 }).observe(stage);
-    if ('ResizeObserver' in window) new ResizeObserver(place).observe(stage); else window.addEventListener('resize', place);
-
-    render(); schedule();
+    var belt = $('.cert-belt');
+    if (!belt) return;
+    function load() { $$('img[data-src]', belt).forEach(function (im) { im.src = im.getAttribute('data-src'); im.removeAttribute('data-src'); }); }
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { load(); io.disconnect(); } }, { rootMargin: '400px' });
+      io.observe(belt);
+    } else load();
+    belt.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') belt.classList.add('held'); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { belt.addEventListener(t, function (e) { if (e.pointerType !== 'mouse') setTimeout(function () { belt.classList.remove('held'); }, 1200); }); });
   })();
 
   (function () {
@@ -375,5 +274,46 @@
       obs = new IntersectionObserver(function (en) { if (en[0].isIntersecting) load(); }, { root: row, rootMargin: '0px 360px 0px 0px' });
       obs.observe(sentinel);
     }
+  })();
+
+  /* ───── effects: reveal on scroll, count-up numbers, hero parallax ───── */
+  (function () {
+    var reduceM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceM || !('IntersectionObserver' in window)) return;
+    var sel = '.head,.promo-text,.promo-media,.vid-media,.vid-text,.certs-head,.cb-i,.fcard,.juror,.month,.co,.rev,.story-photo,.story-text,.faq details,.pcard,.pl-card,.plan,.tools-promo .tool,.gal-end,.stat-row li';
+    var vh = window.innerHeight || 800;
+    var io = new IntersectionObserver(function (en) { en.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    var n = 0;
+    $$(sel).forEach(function (el) {
+      if (el.closest('.cert-track,.rev-track,.imq')) return;
+      var r = el.getBoundingClientRect();
+      if (r.top < vh * 0.95) return;                 /* already on screen: leave it alone, so nothing blinks */
+      el.classList.add('rv'); el.style.setProperty('--d', ((n++ % 4) * 0.07).toFixed(2) + 's'); io.observe(el);
+    });
+  })();
+
+  (function () {
+    var els = $$('.stat-row b');
+    if (!els.length || !('IntersectionObserver' in window)) return;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (e) {
+        if (!e.isIntersecting) return; io.unobserve(e.target);
+        var el = e.target, txt = el.textContent, m = txt.match(/[\d,.]+/); if (!m) return;
+        var end = parseFloat(m[0].replace(/,/g, '')); if (!isFinite(end) || end < 2) return;
+        var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length), t0 = null, dur = 1400;
+        function step(t) { if (t0 === null) t0 = t; var p = Math.min(1, (t - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - p, 3))); el.textContent = pre + v.toLocaleString('en-US') + post; if (p < 1) requestAnimationFrame(step); else el.textContent = txt; }
+        requestAnimationFrame(step);
+      });
+    }, { threshold: 0.4 });
+    els.forEach(function (el) { io.observe(el); });
+  })();
+
+  (function () {
+    var hero = $('.hero-media'); if (!hero) return;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var img = $('img', hero), ticking = false;
+    function upd() { ticking = false; var y = window.scrollY || 0; if (y > hero.offsetHeight * 1.2) return; img.style.setProperty('--py', (y * 0.16).toFixed(1) + 'px'); }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
   })();
 })();
