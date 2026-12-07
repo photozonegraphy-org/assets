@@ -294,23 +294,27 @@
   }
 
   /* ---------- a small progress card (bottom right) ---------- */
-  function progressCard(title) {
+  function progressCard(title, big) {   // big: a long download (ZIP). It gets a Cancel link, a still-working line and a calm note.
     const { h, $, icon } = PZT;
-    const bar = h('i'), txt = h('span', { class: 'pzt-pc-t' }, 'Starting…');
-    const el = h('div', { class: 'pzt-pcard', role: 'status' }, h('b', null, title), h('div', { class: 'pzt-bar' }, bar), txt);
+    const bar = h('i'), txt = h('span', { class: 'pzt-pc-t' }, 'Starting…'), still = h('span', { class: 'pzt-pc-t', style: 'display:none;color:#b45309' }), ctl = new AbortController();
+    const extra = big ? [still, h('span', { class: 'pzt-pc-t', style: 'display:block;margin-top:8px;color:#b45309;line-height:1.5' }, '* Big downloads can look stuck for a minute while large files are prepared. Please do not worry: it continues by itself, even if your internet drops for a while. Keep this tab open until it finishes. If something is really wrong, ', h('a', { href: 'https://photozonegraphy.com/contact', target: '_blank', rel: 'noopener' }, 'tell us on the contact page'), '.'), h('button', { type: 'button', class: 'pzt-link', style: 'margin-top:8px', onclick: () => ctl.abort() }, 'Cancel')] : [];
+    const el = h('div', { class: 'pzt-pcard', role: 'status' }, h('b', null, title), h('div', { class: 'pzt-bar' }, bar), txt, ...extra);
     document.body.append(el);
-    return { set(p, t) { bar.style.width = Math.max(0, Math.min(100, p)) + '%'; if (t) txt.textContent = t; }, done(t) { bar.style.width = '100%'; txt.textContent = t || 'Done.'; setTimeout(() => el.remove(), 4000); }, close() { el.remove(); } };
+    return { signal: ctl.signal, stall(on) { still.style.display = on ? 'block' : 'none'; still.textContent = on ? 'Still working. Waiting for storage or your connection. It will carry on.' : ''; }, set(p, t) { bar.style.width = Math.max(0, Math.min(100, p)) + '%'; if (t) txt.textContent = t; }, done(t) { bar.style.width = '100%'; txt.textContent = t || 'Done.'; setTimeout(() => el.remove(), 4000); }, close() { el.remove(); } };
   }
 
   /* ---------- ZIP or single downloads (receiver and owner) ---------- */
   async function zipDownload(o) {   // o: {slug, r, owner, id, fileIds, name}
     const fetchPage = async (offset, ids) => (o.owner ? PZT.api('zip_items', { id: o.id, file_ids: ids || o.fileIds || [], offset }) : PZT.api('pub_zip', { slug: o.slug, r: o.r || '', file_ids: ids || o.fileIds || [], offset }));
-    const card = progressCard('Preparing your ZIP');
+    const zipName = (o.name || 'photozone-transfer').slice(0, 80) + '.zip';
+    let handle = null;   // asked first, straight from the click, so the browser lets the save dialog open and one ZIP can be written to disk
+    if (window.showSaveFilePicker) { try { handle = await window.showSaveFilePicker({ suggestedName: zipName, types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }] }); } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const card = progressCard('Building your ZIP', true);
     try {
       const Z = await PZT.loadZip();
       await Z.downloadZip(async () => { const all = []; let off = 0, more = true; while (more) { const p = await fetchPage(off); all.push(...p.items); off += 1000; more = p.more; } return all; },
-        (o.name || 'photozone-transfer').slice(0, 80) + '.zip',
-        { onProgress: (d, t) => card.set(t ? (d / t) * 100 : 0, PZT.fmtBytes(d) + (t ? ' of ' + PZT.fmtBytes(t) : '')),
+        zipName,
+        { signal: card.signal, handle: handle || undefined, onProgress: (d, t, st) => { card.set(t ? (d / t) * 100 : 0, Z.statusLine ? Z.statusLine(d, t, st, PZT.fmtBytes) : PZT.fmtBytes(d) + (t ? ' of ' + PZT.fmtBytes(t) : '')); card.stall(!!(st && st.stalled)); },
           refresh: async (ids) => { const out = []; for (let k = 0; k < ids.length; k += 500) { const p = await fetchPage(1, ids.slice(k, k + 500)); out.push(...p.items); } return out; } });
       card.done('Your ZIP is ready.');
     } catch (e) { card.close(); if (!/abort|cancel/i.test(e.name + e.message)) PZT.toast(e.message || 'The download stopped.', 'err'); }
