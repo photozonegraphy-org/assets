@@ -31,7 +31,7 @@
 /* form + side */
 .ct-main{padding:40px 0 56px}
 .ct-grid{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:48px;align-items:start}
-.ct-panel h2,.ct-browse h2{margin:0 0 6px;font-size:26px;line-height:1.2;letter-spacing:-.02em;font-weight:700}
+.ct-panel h1,.ct-panel h2,.ct-browse h2{margin:0 0 6px;font-size:26px;line-height:1.2;letter-spacing:-.02em;font-weight:700}
 .ct-lead{margin:0 0 24px;color:#59636e;font-size:15px}
 .ct-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .ct-f{margin:0 0 18px;min-width:0}
@@ -122,3 +122,10 @@
 @media(max-width:1000px){.ct-grid{grid-template-columns:1fr}.ct-pcs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.ct-pcs{grid-template-columns:1fr}.ct-pc-chip{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.ct-pc-fr{transition:none}}
+
+/* page without the intro block: form first, help cards at the bottom in one row */
+.ct-main{padding-top:40px}
+.ct-chan-s{padding:8px 0 16px}
+.ct-info-s{padding:0 0 56px}
+.ct-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+@media(max-width:1000px){.ct-info{grid-template-columns:1fr}.ct-main{padding-top:28px}}
