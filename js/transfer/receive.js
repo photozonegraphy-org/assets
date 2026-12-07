@@ -9,14 +9,17 @@
   /* The sender's PhotoZone profile as a header: full-width banner, picture on the left, name and @username. Name, username and picture open the profile. */
   function profileHead() {
     const P = T && T.profile; if (!P) return null;
-    const ban = T.banner || P.banner, open = 'Open ' + P.name + ' on PhotoZone';
+    const ban = P.banner || T.banner, open = 'Open ' + P.name + ' on PhotoZone';
     const first = (P.name || P.username || '?').trim().charAt(0).toUpperCase();
+    const tick = h('span', { class: 'pzt-pver', title: 'Verified', html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' });
     return h('section', { class: 'pzt-prof' },
       h('div', { class: 'pzt-pban' + (ban ? '' : ' none') }, ban ? h('img', { src: ban, alt: '' }) : null),
       h('div', { class: 'pzt-pin' },
         h('a', { class: 'pzt-ppfp', href: P.url, 'aria-label': open }, P.pfp ? h('img', { src: P.pfp, alt: '' }) : h('span', { class: 'pzt-pini' }, first)),
-        h('div', { class: 'pzt-pwho' }, h('a', { class: 'pzt-pname', href: P.url }, P.name), h('a', { class: 'pzt-puser', href: P.url }, '@' + P.username)),
-        T.logo ? h('img', { class: 'pzt-rlogo', src: T.logo, alt: '' }) : null));
+        h('div', { class: 'pzt-pwho' },
+          h('h2', { class: 'pzt-pname' }, h('a', { href: P.url }, P.name), P.verified ? tick : null),
+          h('a', { class: 'pzt-puser', href: P.url }, '@' + P.username),
+          P.uid ? h('span', { class: 'pzt-pid' }, h('b', null, 'ID'), P.uid) : null)));
   }
   function shell(inner) {
     clear(root);
@@ -88,28 +91,28 @@
     const sv = (ids) => (C.uid ? P.saveToCloud({ slug: C.slug, r: C.r, fileIds: ids.length === FILES.length ? [] : ids }) : (location.href = C.login));
     function drawBar() {
       clear(bar); bar.hidden = !sel.size; if (!sel.size) return; const ids = [...sel], m = mode();
-      bar.append(h('b', null, sel.size + ' selected'), m.canDl ? h('button', { type: 'button', class: 'pzt-btn pzt-sm pzt-primary', onclick: () => dl(ids) }, icon('download', 15), 'Download') : null,
-        T.allow_cloud && m.canDl ? h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => sv(ids) }, icon('cloud', 15), 'Save to my Cloud') : null, h('button', { type: 'button', class: 'pzt-link', onclick: () => { sel.clear(); drawList(); } }, 'Clear'));
+      P.add(bar, [h('b', null, sel.size + ' selected'), m.canDl ? h('button', { type: 'button', class: 'pzt-btn pzt-sm pzt-primary', onclick: () => dl(ids) }, icon('download', 15), 'Download') : null,
+        T.allow_cloud && m.canDl ? h('button', { type: 'button', class: 'pzt-btn pzt-sm', onclick: () => sv(ids) }, icon('cloud', 15), 'Save to my Cloud') : null, h('button', { type: 'button', class: 'pzt-link', onclick: () => { sel.clear(); drawList(); } }, 'Clear')]);
     }
     function viewer(i) {
       const f = FILES[i], box = h('div', { class: 'pzt-view' }), m = mode(); const nav = (d) => { a2.close(); setTimeout(() => viewer((i + d + FILES.length) % FILES.length), 0); };
       const a2 = modal({ title: f.name, wide: true, body: box, actions: [m.canDl ? { label: 'Download', primary: true, onClick: async () => { P.fileDownload({ slug: C.slug, r: C.r }, f); return false; } } : null, { label: 'Close' }].filter(Boolean) });
       box.append(h('div', { class: 'pzt-vnav' }, h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Previous file', onclick: () => nav(-1) }, icon('left', 20)), h('span', { class: 'pzt-muted' }, (i + 1) + ' of ' + FILES.length + ' · ' + fmtBytes(f.size)), h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Next file', onclick: () => nav(1) }, icon('right', 20))));
-      if (!f.inline) return box.append(h('div', { class: 'pzt-empty' }, f.thumb ? h('img', { src: f.thumb, alt: '' }) : icon(P.kindIcon(f.kind), 36), h('p', null, 'This type cannot be previewed here.' + (m.canDl ? ' You can download it.' : ''))));
-      api('pub_file', { slug: C.slug, file_id: f.id, inline: true }).then((r) => box.append(h('div', { class: 'pzt-vmedia' }, f.kind === 'video' ? h('video', { src: r.url, controls: true, playsinline: true, preload: 'metadata', controlsList: m.canDl ? '' : 'nodownload' }) : f.kind === 'audio' ? h('audio', { src: r.url, controls: true, controlsList: m.canDl ? '' : 'nodownload' }) : f.kind === 'pdf' ? h('iframe', { src: r.url, title: f.name, class: 'pdf' }) : h('img', { src: r.url, alt: f.name })))).catch((e) => { if (e.data && e.data.gone) { a2.close(); gone(e.data.gone, e.message); } else box.append(h('p', { class: 'pzt-err' }, e.message)); });
+      if (!f.inline) return P.add(box, [h('div', { class: 'pzt-empty' }, f.thumb ? h('img', { src: f.thumb, alt: '' }) : icon(P.kindIcon(f.kind), 36), h('p', null, 'This type cannot be previewed here.' + (m.canDl ? ' You can download it.' : '')))]);
+      api('pub_file', { slug: C.slug, file_id: f.id, inline: true }).then((r) => P.add(box, [h('div', { class: 'pzt-vmedia' }, f.kind === 'video' ? h('video', { src: r.url, controls: true, playsinline: true, preload: 'metadata', controlsList: m.canDl ? '' : 'nodownload' }) : f.kind === 'audio' ? h('audio', { src: r.url, controls: true, controlsList: m.canDl ? '' : 'nodownload' }) : f.kind === 'pdf' ? h('iframe', { src: r.url, title: f.name, class: 'pdf' }) : h('img', { src: r.url, alt: f.name }))])).catch((e) => { if (e.data && e.data.gone) { a2.close(); gone(e.data.gone, e.message); } else box.append(h('p', { class: 'pzt-err' }, e.message)); });
       const onk = (e) => { if (e.key === 'ArrowRight') nav(1); else if (e.key === 'ArrowLeft') nav(-1); }; document.addEventListener('keydown', onk); const oc = a2.close; a2.close = (v) => { document.removeEventListener('keydown', onk); oc(v); };
     }
     function drawList() {
       clear(list); drawBar(); const fs = shown(), m = mode(); if (page * RP >= fs.length) page = 0;
-      if (!fs.length) return list.append(h('div', { class: 'pzt-empty' }, h('p', null, FILES.length ? 'No file matches.' : 'There are no files in this transfer.')));
+      if (!fs.length) return P.add(list, [h('div', { class: 'pzt-empty' }, h('p', null, FILES.length ? 'No file matches.' : 'There are no files in this transfer.'))]);
       const wrap = h('div', { class: view === 'grid' ? 'pzt-fgrid' : 'pzt-fl' });
       fs.slice(page * RP, page * RP + RP).forEach((f) => {
         const i = FILES.indexOf(f);
         const cb = m.canDl ? h('input', { type: 'checkbox', checked: sel.has(f.id), 'aria-label': 'Select ' + f.name, onchange: (e) => { e.target.checked ? sel.add(f.id) : sel.delete(f.id); drawBar(); } }) : null;
         const dlb = m.canDl ? h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Download ' + f.name, onclick: () => P.fileDownload({ slug: C.slug, r: C.r }, f) }, icon('download', 16)) : null;
         const sub = fmtBytes(f.size) + (f.dir ? ' · ' + f.dir : '');
-        if (view === 'grid') wrap.append(h('div', { class: 'pzt-fcard' + (sel.has(f.id) ? ' on' : '') }, cb ? h('label', { class: 'pzt-fsel' }, cb) : null, h('button', { type: 'button', class: 'pzt-fimg', onclick: () => viewer(i), 'aria-label': 'Open ' + f.name }, f.thumb ? h('img', { src: f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ic' }, icon(P.kindIcon(f.kind), 30))), h('div', { class: 'pzt-fcap' }, h('span', { class: 'n', title: f.name }, f.name), h('span', { class: 'm' }, sub), dlb)));
-        else wrap.append(h('div', { class: 'pzt-frow' }, cb, f.thumb ? h('img', { class: 'pzt-th', src: f.thumb, alt: '' }) : h('span', { class: 'pzt-th ic' }, icon(P.kindIcon(f.kind), 18)), h('button', { type: 'button', class: 'pzt-fn link', onclick: () => viewer(i) }, (f.dir ? f.dir + '/' : '') + f.name), h('span', { class: 'pzt-fs' }, fmtBytes(f.size)), dlb));
+        if (view === 'grid') P.add(wrap, [h('div', { class: 'pzt-fcard' + (sel.has(f.id) ? ' on' : '') }, cb ? h('label', { class: 'pzt-fsel' }, cb) : null, h('button', { type: 'button', class: 'pzt-fimg', onclick: () => viewer(i), 'aria-label': 'Open ' + f.name }, f.thumb ? h('img', { src: f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ic' }, icon(P.kindIcon(f.kind), 30))), h('div', { class: 'pzt-fcap' }, h('span', { class: 'n', title: f.name }, f.name), h('span', { class: 'm' }, sub), dlb))]);
+        else P.add(wrap, [h('div', { class: 'pzt-frow' }, cb, f.thumb ? h('img', { class: 'pzt-th', src: f.thumb, alt: '' }) : h('span', { class: 'pzt-th ic' }, icon(P.kindIcon(f.kind), 18)), h('button', { type: 'button', class: 'pzt-fn link', onclick: () => viewer(i) }, (f.dir ? f.dir + '/' : '') + f.name), h('span', { class: 'pzt-fs' }, fmtBytes(f.size)), dlb)]);
       });
       list.append(wrap);
       const pages = Math.ceil(fs.length / RP);
@@ -117,14 +120,14 @@
     }
     function drawHead() {
       clear(head); clear(actions); const m = mode(), n = FILES.length;
-      head.append(h('div', { class: 'pzt-rtitle' }, h('h1', null, T.title || T.sender + ' sent you ' + plural(n, 'file')), h('p', { class: 'pzt-sub' }, plural(n, 'file') + ' · ' + fmtBytes(total()) + ' · ' + timeLeft(T.expires_at) + (T.downloads_left !== null && T.downloads_left !== undefined ? ' · ' + plural(T.downloads_left, 'download') + ' left' : ''))),
+      P.add(head, [h('div', { class: 'pzt-rtitle' }, h('h1', null, T.title || ((T.profile && T.profile.name) || T.sender) + ' sent you ' + plural(n, 'file')), h('p', { class: 'pzt-sub' }, plural(n, 'file') + ' · ' + fmtBytes(total()) + ' · ' + timeLeft(T.expires_at) + (T.downloads_left !== null && T.downloads_left !== undefined ? ' · ' + plural(T.downloads_left, 'download') + ' left' : ''))),
         T.message ? h('p', { class: 'pzt-msg' }, T.message) : null, (T.links || []).length ? h('div', { class: 'pzt-ilinks' }, T.links.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, l.label, icon('external', 13)))) : null,
-        m.needLogin ? loginCard() : null, !T.allow_download && !m.needLogin ? star('The sender turned off downloads for this link. You can preview the files here.') : null);
+        m.needLogin ? loginCard() : null, !T.allow_download && !m.needLogin ? star('The sender turned off downloads for this link. You can preview the files here.') : null]);
       if (m.needLogin) return;
-      if (m.canDl) actions.append(h('button', { type: 'button', class: 'pzt-btn pzt-primary pzt-lg', onclick: () => dl(FILES.map((f) => f.id)) }, icon('download', 18), n === 1 ? 'Download' : 'Download all'), T.allow_cloud ? h('button', { type: 'button', class: 'pzt-btn', onclick: () => sv([]) }, icon('cloud', 16), 'Save all to my Cloud') : null);
-      actions.append(h('button', { type: 'button', class: 'pzt-btn', onclick: phoneQr }, icon('phone', 16), 'Open on my phone'),
+      if (m.canDl) P.add(actions, [h('button', { type: 'button', class: 'pzt-btn pzt-primary pzt-lg', onclick: () => dl(FILES.map((f) => f.id)) }, icon('download', 18), n === 1 ? 'Download' : 'Download all'), T.allow_cloud ? h('button', { type: 'button', class: 'pzt-btn', onclick: () => sv([]) }, icon('cloud', 16), 'Save all to my Cloud') : null]);
+      P.add(actions, [h('button', { type: 'button', class: 'pzt-btn', onclick: phoneQr }, icon('phone', 16), 'Open on my phone'),
         FILES.length > RP ? h('input', { class: 'pzt-input sm', type: 'search', placeholder: 'Find a file', 'aria-label': 'Find a file', oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); page = 0; drawList(); }, 200) }) : null,
-        h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': view === 'grid' ? 'Show as list' : 'Show as grid', onclick: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.setItem('pztView', view); drawList(); } }, icon(view === 'grid' ? 'list' : 'grid', 18)));
+        h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': view === 'grid' ? 'Show as list' : 'Show as grid', onclick: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.setItem('pztView', view); drawList(); } }, icon(view === 'grid' ? 'list' : 'grid', 18))]);
     }
     shell(h('div', { class: 'pzt-recv-card' }, head, actions, T.allow_cloud && !C.uid && !T.needs_login && T.allow_download ? star('Sign in to save these files straight to your PhotoZone Cloud.') : null, bar, list));
     drawHead(); if (!T.needs_login) drawList(); lastFiles = T.needs_login ? -1 : FILES.length;
@@ -149,8 +152,8 @@
     fin.onchange = () => { add(fromIn(fin)); fin.value = ''; }; din.onchange = () => { add(fromIn(din)); din.value = ''; };
     function draw() {
       clear(list); const tot = S.files.reduce((a, x) => a + x.file.size, 0), over = room !== null && tot > room;
-      S.files.slice(0, 100).forEach((x, i) => list.append(h('div', { class: 'pzt-frow' }, h('span', { class: 'pzt-th ic' }, icon('file', 18)), h('span', { class: 'pzt-fn' }, (x.dir ? x.dir + '/' : '') + x.file.name), h('span', { class: 'pzt-fs' }, fmtBytes(x.file.size)), h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Remove', onclick: () => { S.files.splice(i, 1); draw(); } }, icon('x', 16)))));
-      if (S.files.length) list.append(h('div', { class: 'pzt-sum-r' }, h('b', null, plural(S.files.length, 'file')), h('span', null, fmtBytes(tot) + (room !== null ? ' of ' + fmtBytes(room) + ' allowed' : ''))), over ? h('p', { class: 'pzt-err' }, 'That is more than ' + T.sender + ' can receive in this request.') : null);
+      S.files.slice(0, 100).forEach((x, i) => P.add(list, [h('div', { class: 'pzt-frow' }, h('span', { class: 'pzt-th ic' }, icon('file', 18)), h('span', { class: 'pzt-fn' }, (x.dir ? x.dir + '/' : '') + x.file.name), h('span', { class: 'pzt-fs' }, fmtBytes(x.file.size)), h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': 'Remove', onclick: () => { S.files.splice(i, 1); draw(); } }, icon('x', 16)))]));
+      if (S.files.length) P.add(list, [h('div', { class: 'pzt-sum-r' }, h('b', null, plural(S.files.length, 'file')), h('span', null, fmtBytes(tot) + (room !== null ? ' of ' + fmtBytes(room) + ' allowed' : ''))), over ? h('p', { class: 'pzt-err' }, 'That is more than ' + T.sender + ' can receive in this request.') : null]);
       btn.disabled = !S.files.length || over || needLogin;
     }
     const drop = h('div', { class: 'pzt-drop', tabindex: 0, role: 'button', 'aria-label': 'Add files', onclick: (e) => { if (!e.target.closest('button')) fin.click(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fin.click(); } } },
@@ -165,8 +168,8 @@
       btn.disabled = true; const prog = h('div', { class: 'pzt-pbox' }); clear(out); out.append(prog);
       up = new P.Uploader({ mode: 'collect', ctx: { slug: C.slug, name: f.name, email: f.email }, thumbMax: 262144, onUpdate: (u) => { const s = u.stats(), pct = Math.min(100, (s.bytesDone / Math.max(1, s.bytesTotal)) * 100); clear(prog); prog.append(h('div', { class: 'pzt-prow' }, h('b', null, Math.floor(pct) + '%'), h('span', null, fmtBytes(s.bytesDone) + ' of ' + fmtBytes(s.bytesTotal)), h('span', { class: 'pzt-muted' }, u.running ? P.fmtSpeed(s.speed) : '')), h('div', { class: 'pzt-bar lg' }, h('i', { style: { width: pct + '%' } })), h('p', { class: 'pzt-muted' }, plural(s.done, 'file') + ' sent' + (s.failed ? ', ' + s.failed + ' failed' : '') + '. Keep this page open.')); } });
       up.add(S.files); await up.run(); const s = up.stats(); const errs = up.items.filter((i) => i.state === 'error'); const ok = s.done; up.destroy();
-      clear(out); out.append(h('div', { class: 'pzt-done' }, h('span', { class: 'pzt-done-ic' }, icon(ok ? 'check' : 'x', 28)), h('h1', null, ok ? 'Sent' : 'Nothing was sent'), h('p', { class: 'pzt-sub' }, ok ? plural(ok, 'file') + ' sent to ' + T.sender + '.' : errs[0] ? errs[0].error : ''), errs.length && ok ? h('p', { class: 'pzt-err' }, errs.length + ' could not be sent: ' + errs[0].error) : null,
-        h('button', { type: 'button', class: 'pzt-btn', onclick: () => { S.files = []; clear(out); btn.disabled = true; draw(); } }, 'Send more')));
+      clear(out); P.add(out, [h('div', { class: 'pzt-done' }, h('span', { class: 'pzt-done-ic' }, icon(ok ? 'check' : 'x', 28)), h('h1', null, ok ? 'Sent' : 'Nothing was sent'), h('p', { class: 'pzt-sub' }, ok ? plural(ok, 'file') + ' sent to ' + T.sender + '.' : errs[0] ? errs[0].error : ''), errs.length && ok ? h('p', { class: 'pzt-err' }, errs.length + ' could not be sent: ' + errs[0].error) : null,
+        h('button', { type: 'button', class: 'pzt-btn', onclick: () => { S.files = []; clear(out); btn.disabled = true; draw(); } }, 'Send more'))]);
     };
     shell(h('div', { class: 'pzt-recv-card' }, h('div', { class: 'pzt-rtitle' }, h('h1', null, T.title || T.sender + ' asked for your files'), h('p', { class: 'pzt-sub' }, 'Open until ' + fmtDate(T.expires_at) + ' · ' + timeLeft(T.expires_at))),
       T.message ? h('p', { class: 'pzt-msg' }, T.message) : null, needLogin ? loginCard() : null,
