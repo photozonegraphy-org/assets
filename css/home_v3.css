@@ -1174,7 +1174,7 @@ to{opacity:1;transform:none}
 85%,100%{transform:translate3d(130%,0,0)}
 }
 .pzr .ipad.pre .tools li{opacity:0;transform:translateY(12px) scale(.94)}
-.pzr .ipad.on .tools li{animation:itin .55s var(--ease) both;animation-delay:calc(var(--i,0) * 70ms)}
+.pzr .ipad.on .tools li{animation:itin .55s var(--ease) backwards;animation-delay:calc(var(--i,0) * 70ms)}
 @keyframes itin{from{opacity:0;transform:translateY(12px) scale(.94)}
 to{opacity:1;transform:none}
 }

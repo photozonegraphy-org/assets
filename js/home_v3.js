@@ -173,7 +173,7 @@
         if (d.avatar) { el.img.hidden = false; if (el.img.getAttribute('src') !== d.avatar) el.img.src = d.avatar; } else { el.img.hidden = true; el.img.removeAttribute('src'); }
       } else el.by.hidden = true;
     }
-    function canPlay() { return n > 1 && !hovering && !focused && inView && tabVisible; }
+    function canPlay() { return n > 1 && !hovering && !focused && tabVisible; }   /* it keeps turning while off screen, so it is already moving when you reach it */
     function schedule() {
       clearTimeout(timer);
       if (!canPlay()) return;
@@ -228,10 +228,10 @@
       looped = loopW > 0;
     }
     function measure() { if (looped) loopW = track.children[kids.length].offsetLeft - track.children[0].offsetLeft; }
-    function paused() { return hover || held || userPaused || !inView || document.hidden || Date.now() < idleUntil; }
+    function paused() { return hover || held || userPaused || document.hidden || Date.now() < idleUntil; }
     function frame(t) {
-      var dt = Math.min(64, t - (last || t)); last = t;
-      if (looped && !paused()) { pos += 0.045 * dt; if (pos >= loopW) pos -= loopW; track.scrollLeft = Math.round(pos); }
+      var dt = Math.min(1000, t - (last || t)); last = t;
+      if (looped && !paused()) { pos += 0.045 * dt; if (pos >= loopW) pos -= loopW; if (inView) track.scrollLeft = Math.round(pos); }
       requestAnimationFrame(frame);
     }
     function sync() { pos = track.scrollLeft; }
@@ -245,7 +245,7 @@
     document.addEventListener('click', function (e) { if (!track.contains(e.target)) { held = false; sync(); } });
     track.addEventListener('wheel', function () { hold(2500); }, { passive: true });
     track.addEventListener('touchstart', function () { held = true; hold(6000); }, { passive: true });
-    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { inView = en[0].isIntersecting; }, { threshold: 0.1 }).observe(track);
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { inView = en[0].isIntersecting; if (inView && looped) track.scrollLeft = Math.round(pos); }, { threshold: 0 }).observe(track);
     window.addEventListener('resize', function () { if (looped) { measure(); sync(); } });
     if (pauseBtn) pauseBtn.addEventListener('click', function () {
       userPaused = !userPaused; sync();
