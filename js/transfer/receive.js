@@ -6,11 +6,25 @@
   const star = (t) => h('p', { class: 'pzt-star' }, '* ' + t);
   let T = null, FILES = [], view = localStorage.getItem('pztView') || 'grid'; const sel = new Set();
 
+  /* The sender's PhotoZone profile as a header: full-width banner, picture on the left, name and @username. Name, username and picture open the profile. */
+  function profileHead() {
+    const P = T && T.profile; if (!P) return null;
+    const ban = T.banner || P.banner, open = 'Open ' + P.name + ' on PhotoZone';
+    const first = (P.name || P.username || '?').trim().charAt(0).toUpperCase();
+    return h('section', { class: 'pzt-prof' },
+      h('div', { class: 'pzt-pban' + (ban ? '' : ' none') }, ban ? h('img', { src: ban, alt: '' }) : null),
+      h('div', { class: 'pzt-pin' },
+        h('a', { class: 'pzt-ppfp', href: P.url, 'aria-label': open }, P.pfp ? h('img', { src: P.pfp, alt: '' }) : h('span', { class: 'pzt-pini' }, first)),
+        h('div', { class: 'pzt-pwho' }, h('a', { class: 'pzt-pname', href: P.url }, P.name), h('a', { class: 'pzt-puser', href: P.url }, '@' + P.username)),
+        T.logo ? h('img', { class: 'pzt-rlogo', src: T.logo, alt: '' }) : null));
+  }
   function shell(inner) {
     clear(root);
+    const prof = profileHead();
+    if (prof) root.append(prof);
     root.append(h('div', { class: 'pzt-rwrap' },
-      T && T.banner ? h('div', { class: 'pzt-banner' }, h('img', { src: T.banner, alt: '' })) : null,
-      h('header', { class: 'pzt-rhead' }, T && T.logo ? h('img', { class: 'pzt-rlogo', src: T.logo, alt: '' }) : h('img', { class: 'pzt-rlogo pz', src: 'https://img.photozonegraphy.com/assets/light_logo.png', alt: 'PhotoZone Graphy' }), T ? h('span', { class: 'pzt-rsender' }, T.sender) : null),
+      !prof && T && T.banner ? h('div', { class: 'pzt-banner' }, h('img', { src: T.banner, alt: '' })) : null,
+      prof ? null : h('header', { class: 'pzt-rhead' }, T && T.logo ? h('img', { class: 'pzt-rlogo', src: T.logo, alt: '' }) : h('img', { class: 'pzt-rlogo pz', src: 'https://img.photozonegraphy.com/assets/light_logo.png', alt: 'PhotoZone Graphy' }), T ? h('span', { class: 'pzt-rsender' }, T.sender) : null),
       h('main', { class: 'pzt-rmain' }, inner),
       h('footer', { class: 'pzt-rfoot' }, h('span', null, 'Sent with ', h('a', { href: C.app + '/', rel: 'noopener' }, 'PhotoZone Transfer')), T ? h('button', { type: 'button', class: 'pzt-link', onclick: report }, 'Report this') : null)));
   }
@@ -23,7 +37,7 @@
   };
   function gone(kind, msg) {
     stopPing(); const m = GONE[kind] || ['This link does not work', msg || 'Please ask the sender for a new link.'];
-    const keep = T; T = keep && { sender: keep.sender, logo: keep.logo, banner: keep.banner }; shell(h('div', { class: 'pzt-gone' }, h('span', { class: 'pzt-done-ic mute' }, icon(kind === 'expired' ? 'clock' : kind === 'revoked' ? 'pause' : 'x', 28)), h('h1', null, m[0]), h('p', { class: 'pzt-sub' }, m[1]), h('a', { class: 'pzt-btn', href: C.app + '/' }, 'Send your own files')));
+    const keep = T; T = keep && { sender: keep.sender, logo: keep.logo, banner: keep.banner, profile: keep.profile }; shell(h('div', { class: 'pzt-gone' }, h('span', { class: 'pzt-done-ic mute' }, icon(kind === 'expired' ? 'clock' : kind === 'revoked' ? 'pause' : 'x', 28)), h('h1', null, m[0]), h('p', { class: 'pzt-sub' }, m[1]), h('a', { class: 'pzt-btn', href: C.app + '/' }, 'Send your own files')));
     const rf = $('.pzt-rfoot button'); if (rf) rf.remove(); T = null;
   }
   /* The page asks every 7 seconds whether it still has access. If the sender closed, turned off or deleted it, or it expired, the message appears at once. */
