@@ -9,17 +9,18 @@
   /* The sender's PhotoZone profile as a header: full-width banner, picture on the left, name and @username. Name, username and picture open the profile. */
   function profileHead() {
     const P = T && T.profile; if (!P) return null;
-    const ban = P.banner || T.banner, open = 'Open ' + P.name + ' on PhotoZone';
+    const ban = T.banner, open = 'Open ' + P.name + ' on PhotoZone';
     const first = (P.name || P.username || '?').trim().charAt(0).toUpperCase();
     const tick = h('span', { class: 'pzt-pver', title: 'Verified', html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d9bf0"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' });
-    return h('section', { class: 'pzt-prof' },
-      h('div', { class: 'pzt-pban' + (ban ? '' : ' none') }, ban ? h('img', { src: ban, alt: '' }) : null),
+    return h('section', { class: 'pzt-prof' + (ban ? ' hasban' : '') },
+      ban ? h('div', { class: 'pzt-pban' }, h('img', { src: ban, alt: '' })) : null,
       h('div', { class: 'pzt-pin' },
         h('a', { class: 'pzt-ppfp', href: P.url, 'aria-label': open }, P.pfp ? h('img', { src: P.pfp, alt: '' }) : h('span', { class: 'pzt-pini' }, first)),
         h('div', { class: 'pzt-pwho' },
           h('h2', { class: 'pzt-pname' }, h('a', { href: P.url }, P.name), P.verified ? tick : null),
           h('a', { class: 'pzt-puser', href: P.url }, '@' + P.username),
-          P.uid ? h('span', { class: 'pzt-pid' }, h('b', null, 'ID'), P.uid) : null)));
+          P.uid ? h('span', { class: 'pzt-pid' }, h('b', null, 'ID'), P.uid) : null),
+        T.logo ? h('img', { class: 'pzt-plogo', src: T.logo, alt: '' }) : null));
   }
   function shell(inner) {
     clear(root);
