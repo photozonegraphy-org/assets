@@ -851,5 +851,47 @@ body.pv .rv{opacity:1;transform:none}
 /* links inside photo overlays stay white (the page-wide link colour would make them unreadable) */
 .pzh3 .fcard-meta a,.pzh3 .fcard-meta .who,.pzh3 .fcard-meta .who *,.pzh3 a.tile,.pzh3 .tile-meta,.pzh3 .tile-meta *{color:#fff}
 .pzh3 .fcard-meta .who-t small{opacity:.9}
-.mq-bleed .imq-img{height:min(var(--h),300px)}
-@media(max-width:640px){.mq-bleed .imq-img{height:min(var(--h),210px)}}
+
+/* ===== round 6 ===== */
+/* chip is hidden until a certificate has an owner (the flex rule above would otherwise show an empty circle) */
+.ci-by[hidden],.ci-av img[hidden]{display:none!important}
+/* section headings use the whole line */
+.head{max-width:none}.head .lede{max-width:min(100%,100ch)}.head.c .lede{max-width:min(100%,90ch)}
+.head h2{text-wrap:pretty}
+/* numbers: same look as the Team page */
+.s-dark.num-sec,.s-dark:has(.numgrid){background:#084b3e;--sbg:#084b3e}
+.num-wrap{position:relative}
+.num-wrap::before{content:"";position:absolute;left:-46px;top:-40px;width:150px;height:150px;border:2px dashed rgba(255,255,255,.25);border-radius:50%;pointer-events:none}
+.numgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.num{position:relative;overflow:hidden;padding:30px 22px 26px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff}
+.num:nth-child(4n+1){border-radius:32px 32px 32px 6px}.num:nth-child(4n+2){border-radius:32px 6px 32px 32px}.num:nth-child(4n+3){border-radius:6px 32px 32px 32px}.num:nth-child(4n){border-radius:32px 32px 6px 32px}
+.num::after{content:"";position:absolute;right:-26px;bottom:-26px;width:86px;height:86px;border-radius:50%;background:var(--film,#f2c230);opacity:.3}
+.num:nth-child(even)::after{border-radius:0;transform:rotate(45deg);background:#fff;opacity:.12}
+.num strong{position:relative;z-index:1;display:block;font:700 clamp(1.9rem,3.6vw,3rem)/1 var(--f-d);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff}
+.num span{position:relative;z-index:1;display:block;margin-top:10px;font:500 1rem var(--f-d);color:rgba(255,255,255,.84)}
+.s-dark:has(.numgrid) .head h2::after{display:none}
+@media(max-width:700px){.numgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.num{padding:22px 16px 20px}.num span{font-size:.9rem}.num-wrap::before{display:none}}
+/* marquee section: the same plain centred heading as the Team page */
+.mq-wrap .head h2::after{display:none}
+/* laptop: keyboard deck */
+.mac-base{height:auto;margin:0 -7%;padding:14px 8% 16px;background:linear-gradient(#e3e7e6,#c9cfcd);border-radius:0 0 26px 26px;border-top:1px solid #aeb4b2;box-shadow:0 22px 34px -16px rgba(14,23,20,.5)}
+.mac-base i{left:50%;top:0;width:16%;height:6px;margin-left:-8%;background:#b3b9b7;border-radius:0 0 9px 9px}
+.mac-base .kb{display:grid;gap:4px;margin-top:2px}
+.mac-base .kb u{display:block;height:9px;border-radius:3px;background:repeating-linear-gradient(90deg,#2a2f2e 0 calc(7.14% - 3px),transparent calc(7.14% - 3px) 7.14%);opacity:.9}
+.mac-base .kb u:nth-child(5){height:10px;background:linear-gradient(90deg,transparent 0 12%,#2a2f2e 12% 20%,transparent 20% 24%,#2a2f2e 24% 76%,transparent 76% 80%,#2a2f2e 80% 88%,transparent 88%)}
+.mac-base .pad{display:block;width:34%;height:30px;margin:8px auto 0;border-radius:8px;background:#d3d8d6;border:1px solid #aeb4b2}
+.tools-screen .tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tools-promo .tool{padding:10px 4px;gap:5px}.tools-promo .tool-ic{width:32px;height:32px;border-radius:9px}.tools-promo .tool-n{font-size:.74rem}
+@media(max-width:520px){.tools-screen .tools{grid-template-columns:repeat(3,minmax(0,1fr))}.mac-base .pad{height:22px}.mac-base{padding:10px 8% 12px}}
+.s-soft.stats-sec,#stats{padding-block:clamp(64px,8vw,110px)}.num-wrap{padding-block:0}
+
+/* reviews */
+.rev{position:relative;background:#fff!important;border:1px solid var(--line)!important;box-shadow:0 10px 26px -18px rgba(14,23,20,.35);padding:26px 24px 22px}
+.rev::before{content:"\201C";position:absolute;right:20px;top:8px;font:700 4.2rem/1 Georgia,serif;color:var(--acs2,var(--acs));pointer-events:none}
+.rev p{font-size:1rem;line-height:1.65;color:var(--ink)}
+.rev-who small{white-space:normal}
+.rev-bleed.rev-few{margin-inline:0;width:auto}
+.rev-bleed.rev-few .rev-track{padding-inline:0;flex-wrap:wrap;overflow:visible}
+.rev-bleed.rev-few .rev{flex:1 1 300px;max-width:440px}
+.head.split{align-items:flex-end}
+@media(max-width:700px){.head.split{align-items:flex-start}.rev::before{font-size:3.4rem}}

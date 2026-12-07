@@ -207,7 +207,7 @@
 
   (function () {
     var track = $('#revTrack');
-    if (!track) return;
+    if (!track || track.getAttribute('data-static') === '1') return;
     var kids = $$('.rev', track), looped = false, loopW = 0, pos = 0;
     var hover = false, held = false, userPaused = false, idleUntil = 0, inView = true, last = 0;
     var pauseBtn = $('#revPause');
@@ -395,7 +395,7 @@
   })();
 
   (function () {
-    var els = $$('.stat-row b');
+    var els = $$('.numgrid strong[data-count]');
     if (!els.length || !('IntersectionObserver' in window)) return;
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var io = new IntersectionObserver(function (en) {
