@@ -26,7 +26,7 @@
     unread: 0, sound: ls('pzg_lc_snd') !== '0', invite: null, invited: false, hist: null, hthread: null, err: '', typedAt: 0, tpSent: 0, opening: false, files: [], fileErr: '', bar: false, pre: '', fe: {} };
   if (!/^[a-f0-9]{32}$/.test(S.vid)) { var rb = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(rb); S.vid = Array.prototype.map.call(rb, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); ls('pzg_lc_v', S.vid); }
 
-  var root, panel, launch, bodyEl, ta, sendBtn, form, menuEl, invEl, foot, tray, linkbar, attBtn, fin, guestEl, lb, headEl;
+  var quick, root, panel, launch, bodyEl, ta, sendBtn, form, menuEl, invEl, foot, tray, linkbar, attBtn, fin, guestEl, lb, headEl;
 
   function api(a, body, signal) {
     return fetch(API + '?a=' + a, { method: 'POST', credentials: 'same-origin', signal: signal, headers: { 'Content-Type': 'application/json', 'X-PZG-Chat': '1' }, body: JSON.stringify(body || {}) })
@@ -69,6 +69,8 @@
     '.lc-why{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;font-size:12px;color:var(--mute);line-height:1.45}.lc-why svg{flex:none;margin-top:1px}' +
     '.lc-alt{margin-top:20px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:2px}.lc-alt>*{display:flex;gap:12px;align-items:center;padding:9px 6px;border:0;border-radius:10px;background:none;text-align:left;text-decoration:none;color:var(--ink);cursor:pointer}.lc-alt>*:hover{background:var(--soft)}' +
     '.lc-alt i{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:var(--soft);color:var(--ink2)}.lc-alt b{display:block;font-size:13.5px;font-weight:600}.lc-alt small{display:block;color:var(--mute);font-size:12px;line-height:1.35}' +
+    '.lc-hero.big{margin:0 0 18px;padding:22px 20px;border-radius:14px;background:var(--a);color:#fff}.lc-hero.big h2{color:#fff;font-size:23px}.lc-hero.big p{margin:0;color:rgba(255,255,255,.88)}.lc-hero.big .lc-team{display:flex;margin:0 0 14px}.lc-hero.big .lc-team i{width:34px;height:34px;margin-right:-8px;border-radius:50%;border:2px solid var(--a);background:#fff;color:var(--a);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}' +
+    '.lc-quick{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff;overflow-x:auto}.lc-quick a,.lc-quick button{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--ink2);font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer}.lc-quick a:hover,.lc-quick button:hover{background:var(--soft);border-color:#cfd5db}' +
     '.lc-day{margin:14px 0 10px;text-align:center;font-size:11.5px;font-weight:600;color:var(--mute)}.lc-evt{margin:10px 0;text-align:center;font-size:12px;color:var(--mute)}' +
     '.lc-row{display:flex;align-items:flex-end;gap:8px;margin:2px 0}.lc-row.me{justify-content:flex-end}.lc-sp{flex:none;width:28px}.lc-av{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--a);color:#fff;font-size:12px;font-weight:700}' +
     '.lc-col{display:flex;flex-direction:column;gap:4px;max-width:82%;min-width:0}.lc-row.me .lc-col{align-items:flex-end}.lc-nm{margin:8px 0 3px 36px;font-size:12px;color:var(--mute);font-weight:600}' +
@@ -129,12 +131,12 @@
       '<section class="lc-panel" role="dialog" aria-label="Live chat with ' + esc(c.brand) + '" hidden>' +
       '<header class="lc-top"><div class="lc-brand" data-head></div>' +
       '<button type="button" class="lc-ib" data-menu aria-label="Chat menu" aria-expanded="false">' + ic('more', 18) + '</button><button type="button" class="lc-ib" data-min aria-label="Close chat">' + ic('x', 20) + '</button></header>' +
-      '<div class="lc-menu" hidden></div><div class="lc-body" data-body aria-live="polite"></div>' +
+      '<div class="lc-menu" hidden></div><div class="lc-quick" hidden></div><div class="lc-body" data-body aria-live="polite"></div>' +
       '<footer class="lc-foot" hidden><p class="lc-guest" hidden></p><div class="lc-tray" hidden></div><div class="lc-linkbar" hidden></div><form data-form novalidate><div class="lc-in"><button type="button" class="lc-att" data-att aria-label="Add pictures" title="Add pictures" hidden>' + ic('clip', 20) + '</button><textarea rows="1" maxlength="' + c.max_len + '" enterkeyhint="send" aria-label="Your message" placeholder="' + esc(c.placeholder) + '"></textarea><button type="submit" class="lc-send" aria-label="Send message" disabled>' + ic('send', 18) + '</button></div><div class="lc-cnt"></div></form><input type="file" data-fin accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>' +
       '<p class="lc-note">' + (c.typing_preview ? 'Our team can see what you type before you send it. ' : '') + 'Chats are saved so we can help you better. <a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy</a></p></footer></section>';
     document.body.appendChild(root);
     panel = $('.lc-panel', root); launch = $('.lc-launch', root); bodyEl = $('[data-body]', root); ta = $('textarea', root); sendBtn = $('.lc-send', root); form = $('[data-form]', root);
-    menuEl = $('.lc-menu', root); invEl = $('.lc-inv', root); foot = $('.lc-foot', root); headEl = $('[data-head]', root);
+    menuEl = $('.lc-menu', root); quick = $('.lc-quick', root); invEl = $('.lc-inv', root); foot = $('.lc-foot', root); headEl = $('[data-head]', root);
     tray = $('.lc-tray', root); linkbar = $('.lc-linkbar', root); attBtn = $('[data-att]', root); fin = $('[data-fin]', root); guestEl = $('.lc-guest', root);
 
     launch.addEventListener('click', function () { setOpen(!S.open); });
@@ -145,7 +147,7 @@
     form.addEventListener('submit', function (e) { e.preventDefault(); send(); });
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });
     ta.addEventListener('input', onInput);
-    bodyEl.addEventListener('click', onBodyClick); bodyEl.addEventListener('submit', onStart);
+    bodyEl.addEventListener('click', onBodyClick); quick.addEventListener('click', onBodyClick); bodyEl.addEventListener('submit', onStart);
     attBtn.addEventListener('click', function () { fin.click(); });
     fin.addEventListener('change', function () { addFiles(fin.files); fin.value = ''; });
     tray.addEventListener('click', onTrayClick); linkbar.addEventListener('click', onLinkClick); guestEl.addEventListener('click', function (e) { if (e.target.closest('button')) signIn(); });
@@ -176,7 +178,11 @@
   }
   function paintBody(keep) {
     var near = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 90, c = S.conv, closed = c && c.status === 'closed', h = '';
-    var inChat = S.view === 'chat' && !!c; foot.hidden = !inChat || !!closed; paintFoot(); paintHead();
+    var inChat = S.view === 'chat' && !!c, qh = '';
+    if (inChat && S.cfg.show_ai && aiOk()) qh += '<button type="button" data-act="ai">' + ic('spark', 15) + 'Ask PhotoZone AI</button>';
+    if (inChat && S.cfg.show_help) qh += '<a href="/help/" target="_blank" rel="noopener">' + ic('book', 15) + 'Help Center</a>';
+    quick.innerHTML = qh; quick.hidden = !qh;
+    foot.hidden = !inChat || !!closed; paintFoot(); paintHead();
     if (S.view === 'history') h = histHtml();
     else if (S.view === 'hthread') h = '<button class="lc-back" data-act="hist">' + ic('back', 16) + 'Past chats</button>' + (S.hthread ? msgsHtml(S.hthread, null) : '<p class="lc-evt">Loading…</p>');
     else if (S.view === 'form' || !c) h = formHtml();
@@ -193,11 +199,11 @@
   }
   function formHtml() {
     var c = S.cfg, me = S.me, on = S.online, sv = saved(), nm = me ? me.n : (sv.n || ''), em = me ? me.e : (sv.e || ''), lock = !!(me && me.n && me.e), fe = S.fe || {};
-    var h = '<div class="lc-hero"><h2>' + esc((on ? c.welcome_title : c.offline_title).replace('{name}', me && me.f ? ', ' + me.f : '')) + '</h2><p>' + esc(on ? c.welcome_text : c.offline_text) + '</p></div>' +
+    var h = '<div class="lc-hero big"><div class="lc-team"><i>P</i><i>Z</i><i>G</i></div><h2>' + esc((on ? c.welcome_title : c.offline_title).replace('{name}', me && me.f ? ', ' + me.f : '')) + '</h2><p>' + esc(on ? c.welcome_text : c.offline_text) + '</p></div>' +
       '<form data-start novalidate><div class="lc-fld' + (fe.n ? ' bad' : '') + '"><label for="lc-n">Full name</label><input id="lc-n" name="name" maxlength="80" autocomplete="name" value="' + esc(nm) + '"' + (lock ? ' readonly' : '') + ' placeholder="Your full name">' + (fe.n ? '<span class="lc-fe">' + esc(fe.n) + '</span>' : '') + '</div>' +
       '<div class="lc-fld' + (fe.e ? ' bad' : '') + '"><label for="lc-e">Email address</label><input id="lc-e" name="email" type="email" maxlength="190" autocomplete="email" value="' + esc(em) + '"' + (lock ? ' readonly' : '') + ' placeholder="you@example.com">' + (fe.e ? '<span class="lc-fe">' + esc(fe.e) + '</span>' : '') + '</div>' +
       '<button type="submit" class="lc-go"' + (S.opening ? ' disabled' : '') + '>' + (S.opening ? 'Starting…' : 'Start chat' + ic('send', 18)) + '</button>' +
-      '<p class="lc-why">' + ic('lock', 14) + '<span>' + (lock ? 'Signed in with your PhotoZone account.' : 'We use your email to reply if you leave this page.') + ' We never share it. <a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy</a></span></p></form>';
+      '<p class="lc-why">' + ic('lock', 14) + '<span>' + (lock ? 'Signed in with your PhotoZone account. We email you if we reply while you are away.' : 'Replies appear in this chat, so keep the page open. We do not send emails to guests. Sign in to get notified.') + ' We never share your details. <a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy</a></span></p></form>';
     var alt = '';
     if (c.show_ai && aiOk()) alt += '<button type="button" data-act="ai"><i>' + ic('spark', 18) + '</i><span><b>Ask PhotoZone AI</b><small>' + esc(c.ai_text) + '</small></span></button>';
     if (c.show_help) alt += '<a href="/help/"><i>' + ic('book', 18) + '</i><span><b>Help Center</b><small>Guides for accounts, contests, Cloud and Transfer.</small></span></a>';
@@ -364,13 +370,15 @@
     var c = S.conv, items = [];
     if (S.cfg.show_ai && aiOk()) items.push(['ai', 'Ask PhotoZone AI']);
     if (S.me) items.push(['hist', 'My past chats']);
-    if (c && S.cfg.transcript && mySent()) items.push(['tr', 'Email me this chat']);
+    if (c && S.cfg.transcript && S.me && mySent()) items.push(['tr', 'Email me this chat']);
+    if (S.cfg.show_help) items.push(['help', 'Help Center']);
     items.push(['snd', S.sound ? 'Turn sound off' : 'Turn sound on']);
     if (c && c.status === 'open' && mySent()) items.push(['end', 'End this chat']);
     menuEl.innerHTML = items.map(function (i) { return '<button type="button" data-m="' + i[0] + '">' + esc(i[1]) + '</button>'; }).join('');
     menuEl.onclick = function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return; var m = b.getAttribute('data-m'); toggleMenu(false);
       if (m === 'ai') { try { window.PZGNavbar.openAI(''); } catch (x) { } if (window.innerWidth < 1024) setOpen(false); }
+      else if (m === 'help') { window.open('/help/', '_blank', 'noopener'); }
       else if (m === 'snd') { S.sound = !S.sound; ls('pzg_lc_snd', S.sound ? '1' : '0'); }
       else if (m === 'hist') { S.view = 'history'; S.hist = null; paintBody(); api('history', {}).then(function (d) { S.hist = d.rows; paintBody(); }).catch(function () { }); }
       else if (m === 'tr') { api('transcript', { t: S.tok }).then(function () { S.msgs.push({ id: 'n' + rid(), s: 's', b: 'A copy of this chat was emailed to you.', ts: Date.now() / 1000 }); paintBody(true); }).catch(function (x) { S.err = x.message; paintBody(true); }); }
