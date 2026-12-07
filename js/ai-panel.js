@@ -102,7 +102,7 @@
             '<footer class="pza-foot"><div data-lock hidden></div>' +
             '<form data-form><div class="pza-tools" data-tools><button type="button" class="pza-btn sm" data-tbtn aria-expanded="false">Tools</button><div class="pza-tmenu" data-tmenu></div></div>' +
             '<div class="pza-in"><span data-host style="flex:1;min-width:0;display:block"></span><button type="submit" class="pza-send" disabled>Send</button></div><div class="pza-cnt" data-cnt></div></form>' +
-            '<p class="pza-fine">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact">Contact</a></p></footer>';
+            '<p class="pza-fine">AI can make mistakes. Check important info. <a href="/legal/ai-policy">AI policy</a> · <a href="/contact" data-human>Talk to a person</a></p></footer>';
         D.body.append(panel);
         var $ = function (s) { return panel.querySelector(s); };
         var host = $('[data-host]'), root = host.attachShadow({ mode: 'open' });
@@ -299,6 +299,7 @@
             var fn = ctx.first(), w = mk('div', 'pza-hello');
             w.append(mk('h2', '', ctx.hi() + (fn ? ', ' + fn : '')), mk('p', '', cfg().hello || 'Ask about PhotoZone, your account, our policies or photography.'));
             var chips = mk('div', 'pza-chips'); w.append(chips);
+            var hb = mk('button', 'pza-chip pza-human'); hb.type = 'button'; hb.setAttribute('data-human', ''); hb.append(D.createTextNode('Talk to a person'), mk('small', '', 'Chat with our team, or send them a message')); w.append(hb);
             api('suggest').then(function (d) {
                 if (!chips.isConnected) return;
                 (d.items || []).forEach(function (s) { var b = mk('button', 'pza-chip'); b.type = 'button'; b.dataset.q = s.q; b.dataset.sid = String(s.id || 0); if (s.page) b.append(mk('small', '', 'On this page')); b.append(D.createTextNode(s.q)); chips.append(b); });
@@ -604,11 +605,27 @@
         });
         setEl.addEventListener('input', function (e) { if (e.target.matches('[data-find]')) { var v = e.target.value.trim().toLowerCase(); setEl.querySelectorAll('.pza-row[data-t]').forEach(function (r) { r.hidden = !!v && r.dataset.t.indexOf(v) < 0; }); } });
 
+        /* ---------- hand off to a person (live chat) ---------- */
+        function loadChat() {
+            return new Promise(function (res) {
+                if (window.PZGLiveChat) return res();
+                if (!D.querySelector('script[src*="/js/livechat.js"]')) { var s = D.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/livechat.js'; s.defer = true; D.head.appendChild(s); }
+                var done = false, fin = function () { if (!done) { done = true; res(); } };
+                window.addEventListener('pzg:livechat-ready', fin, { once: true }); setTimeout(fin, 4000);
+            });
+        }
+        function human() {
+            var qs = turnsMem.slice(-2).map(function (t) { return (t && t.question) || ''; }).filter(Boolean), txt = qs.length ? 'Hi, I asked PhotoZone AI: "' + qs[qs.length - 1].slice(0, 220) + '". I still need help from a person.' : '';
+            var go = function () { if (window.PZGLiveChat) { if (innerWidth < 1024) close(); window.PZGLiveChat.open({ text: txt }); } else location.href = '/contact'; };
+            if (window.PZGLiveChat) go(); else loadChat().then(go);
+        }
+
         /* ---------- wiring ---------- */
         ta.addEventListener('input', function () { onInput(); saveDraft(); });
         ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(); } });
         form.addEventListener('submit', function (e) { e.preventDefault(); ask(); });
         panel.addEventListener('click', function (e) {
+            var hl = e.target.closest('[data-human]'); if (hl) { e.preventDefault(); human(); return; }
             var b = e.target.closest('button'); if (!b) return;
             if (b.hasAttribute('data-close')) close();
             else if (b.hasAttribute('data-new')) { reset(false); if (!locked) ta.focus(); }

@@ -72,11 +72,59 @@
     if (!editedS && s.subject_template) { subj.value = s.subject_template; autoS = s.subject_template; } if (!editedM && s.message_template) { msg.value = s.message_template; autoM = s.message_template; }
   });
 
+  /* pictures (signed-in members): uploaded one by one, never compressed, sent as ids with the form */
+  var F = CFG.files, fDrop = $('ctDrop'), fIn = $('ctFileIn'), fIds = $('ctFileIds'), fThumbs = $('ctThumbs'), fMore = $('ctMore'), fLink = $('ctCloudLink'), fList = [], fErr = null, fToggle = null;
+  function fOk() { return fList.filter(function (x) { return x.st === 'ok'; }); }
+  function fBusy() { return fList.some(function (x) { return x.st === 'up'; }); }
+  function fSync() {
+    fIds.value = fOk().map(function (x) { return x.id; }).join(',');
+    fThumbs.innerHTML = fList.map(function (x) {
+      return '<li class="' + x.st + '" data-k="' + x.k + '" title="' + escHtml(x.err || x.name) + '"><img src="' + x.t + '" alt=""><button type="button" class="rm" data-rm="' + x.k + '" aria-label="Remove ' + escHtml(x.name) + '">&times;</button>' + (x.st === 'up' ? '<span class="bar"><i style="width:' + x.pct + '%"></i></span>' : '') + '</li>';
+    }).join('');
+    var n = fList.length; fCount.textContent = n ? n + ' of ' + F.max + ' added' : '';
+    fMsg.textContent = fErr || ''; fMsg.hidden = !fErr;
+  }
+  if (F && fDrop && fIn) {
+    var fCount = document.createElement('p'), fMsg = document.createElement('p'); fCount.className = 'ct-fcount'; fMsg.className = 'ct-ferr'; fMsg.hidden = true; fThumbs.after(fCount, fMsg);
+    if (F.bar && fMore) { fToggle = document.createElement('button'); fToggle.type = 'button'; fToggle.className = 'ct-link-btn'; fToggle.textContent = 'Need to send more?'; fCount.after(fToggle); fToggle.addEventListener('click', function () { fMore.hidden = !fMore.hidden; }); }
+    var fAdd = function (list) {
+      fErr = null;
+      Array.prototype.forEach.call(list || [], function (f) {
+        if (fList.length >= F.max) { fErr = 'You can add up to ' + F.max + ' pictures. For more, use the Cloud link below.'; if (fMore) fMore.hidden = false; return; }
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) { fErr = 'Only JPG, PNG, WebP and GIF pictures can be added.'; return; }
+        if (f.size > F.mb * 1048576) { fErr = 'Each picture can be up to ' + F.mb + ' MB.'; return; }
+        var it = { k: Math.random().toString(36).slice(2), name: f.name, st: 'up', pct: 0, id: 0, err: '', t: URL.createObjectURL(f) }; fList.push(it); fSend(f, it);
+      });
+      fSync();
+    };
+    var fSend = function (f, it) {
+      var fd = new FormData(); fd.append('file', f, f.name); fd.append('kind', 'form');
+      var x = new XMLHttpRequest(); it.xhr = x; x.open('POST', '/livechat/upload.php'); x.setRequestHeader('X-PZG-Chat', '1'); x.withCredentials = true;
+      x.upload.onprogress = function (e) { if (e.lengthComputable) { it.pct = Math.round(e.loaded / e.total * 100); var b = fThumbs.querySelector('[data-k="' + it.k + '"] .bar i'); if (b) b.style.width = it.pct + '%'; } };
+      x.onload = function () {
+        var d = null; try { d = JSON.parse(x.responseText); } catch (e) { }
+        if (x.status >= 200 && x.status < 300 && d && d.ok) { it.st = 'ok'; it.id = d.file.id; if (d.left <= 0 && fMore) fMore.hidden = false; }
+        else { it.st = 'err'; it.err = (d && d.error) || 'The picture could not be uploaded.'; fErr = it.err; }
+        fSync();
+      };
+      x.onerror = function () { it.st = 'err'; it.err = 'The connection was lost. Please try again.'; fErr = it.err; fSync(); };
+      x.send(fd);
+    };
+    fDrop.addEventListener('click', function () { fIn.click(); });
+    fDrop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fIn.click(); } });
+    fIn.addEventListener('change', function () { fAdd(fIn.files); fIn.value = ''; });
+    ['dragenter', 'dragover'].forEach(function (ev) { fDrop.addEventListener(ev, function (e) { e.preventDefault(); fDrop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { fDrop.addEventListener(ev, function (e) { e.preventDefault(); fDrop.classList.remove('over'); if (ev === 'drop') fAdd(e.dataTransfer.files); }); });
+    fThumbs.addEventListener('click', function (e) { var r = e.target.closest('[data-rm]'); if (!r) return; var it = fList.filter(function (x) { return x.k === r.getAttribute('data-rm'); })[0]; if (!it) return; if (it.xhr && it.st === 'up') it.xhr.abort(); fList = fList.filter(function (x) { return x !== it; }); fErr = null; fSync(); });
+    var msgBox = $('message'); if (msgBox) msgBox.addEventListener('paste', function (e) { var fs = (e.clipboardData && e.clipboardData.files) || []; var im = Array.prototype.filter.call(fs, function (f) { return /^image\//.test(f.type); }); if (im.length) { e.preventDefault(); fAdd(im); } });
+  }
+
   /* validation before submit */
   var form = $('cForm');
   if (form) form.addEventListener('submit', function (e) {
     var name = '', email = '';
     if (!CFG.isLoggedIn) { name = (this.full_name.value || '').trim(); email = (this.email.value || '').trim(); } else if (usingAlt) { name = (altName.value || '').trim(); email = (altEmail.value || '').trim(); } else { name = 'ok'; email = 'ok@ok.com'; }
+    if (typeof fBusy === 'function' && fBusy()) { e.preventDefault(); var tb = $('toast'); $('toastText').textContent = 'Please wait until your pictures have finished uploading.'; tb.classList.add('err', 'show'); setTimeout(function () { tb.classList.remove('show'); }, 3500); return; }
     var ok = name && email && this.message.value.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     if (!ok) { e.preventDefault(); var t = $('toast'); $('toastText').textContent = 'Please fill in all required fields correctly.'; t.classList.add('err', 'show'); setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.classList.remove('err'); }, 400); }, 3500); return; }
     var b = $('submitBtn'); b.disabled = true; b.querySelector('span').textContent = 'Sending…';

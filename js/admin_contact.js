@@ -31,7 +31,7 @@
   }
 
   /* ── Panel switching (sidebar) ── */
-  const PANELS = ['dashboard', 'messages', 'search', 'topics', 'faqs', 'sections', 'settings', 'cache'];
+  const PANELS = ['dashboard', 'messages', 'livechat', 'search', 'topics', 'faqs', 'sections', 'settings', 'cache'];
   window.go = function (name) {
     PANELS.forEach(p => {
       const el = document.getElementById('panel-' + p);
@@ -45,6 +45,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (name === 'dashboard') loadAnalytics();
     if (name === 'cache') loadCacheStatus();
+    if (window.PZGLiveChatAdmin) window.PZGLiveChatAdmin.activate(name === 'livechat');
   };
 
   /* ── Row selection + bulk bar (Tickets panel) ── */
@@ -86,6 +87,19 @@
       else showToast('Bulk update failed.', 'err');
     } catch (_) { showToast('Network error.', 'err'); }
     finally { bulkStatusBtn.disabled = false; }
+  });
+
+  const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+  if (bulkDeleteBtn) bulkDeleteBtn.addEventListener('click', async () => {
+    const ids = getSelectedIds(); if (!ids.length) return;
+    if (!confirm('Delete ' + ids.length + ' enquir' + (ids.length > 1 ? 'ies' : 'y') + ' and their pictures? This cannot be undone.')) return;
+    bulkDeleteBtn.disabled = true;
+    try {
+      const j = await postAction('delete_tickets', { ids: ids.join(',') });
+      if (j.ok) { showToast(j.deleted + ' enquiry(ies) deleted.', 'ok'); setTimeout(() => location.reload(), 800); }
+      else showToast(j.error || 'Delete failed.', 'err');
+    } catch (_) { showToast('Network error.', 'err'); }
+    finally { bulkDeleteBtn.disabled = false; }
   });
 
   const bulkAssignBtn = document.getElementById('bulkAssignBtn');
@@ -151,6 +165,22 @@
         </div>`).join('');
     }
 
+    function filesHtml(files) {
+      if (!files || !files.length) return '';
+      return '<div class="ct-ph" id="ctPh">' + files.map(f => `<div class="pi" data-fid="${f.id}"><img src="${esc(f.t || f.u)}" data-big="${esc(f.u)}" alt="${esc(f.n || 'Picture')}" loading="lazy"><button type="button" class="pd" data-fdel="${f.id}">Delete</button></div>`).join('') + '</div><p class="muted-txt" style="font-size:.72rem;margin:6px 0 0">Pictures are removed from storage automatically after the retention period.</p>';
+    }
+    function senderHtml() {
+      const b = t._blocked, plan = t._member_plan;
+      return `<div class="msec"><div class="msec-t">Sender</div>
+        ${plan ? `<div class="mrow"><span class="mk">Plan</span><span class="mv">${esc(plan.charAt(0).toUpperCase() + plan.slice(1))}${plan !== 'free' ? ' (priority)' : ''}</span></div>` : ''}
+        ${b ? `<div class="mrow"><span class="mk">Blocked</span><span class="mv">${esc(b.kind)}, until ${new Date(b.until * 1000).toLocaleString()} <button class="btn bs sm" id="unblockBtn" style="margin-left:6px">Unblock</button></span></div>` : `<div class="blk-row">
+          <select id="blkKind" class="ssel"><option value="ip">IP address</option><option value="email">Email</option>${t.submitted_as_user_id ? '<option value="user">Member account</option>' : ''}</select>
+          <select id="blkScope" class="ssel"><option value="all">Form and chat</option><option value="form">Form only</option><option value="chat">Chat only</option></select>
+          <select id="blkHrs" class="ssel"><option value="6">6 hours</option><option value="12">12 hours</option><option value="24" selected>1 day</option><option value="72">3 days</option><option value="168">7 days</option></select>
+          <button class="btn bs sm" id="blockBtn">Block</button></div>
+          <p class="muted-txt" style="font-size:.72rem;margin:6px 0 0">* Blocking an IP address blocks every member and guest using it.</p>`}
+        <div style="margin-top:10px"><button class="btn bs sm" id="delTicketBtn" style="color:#b3392c">Delete this enquiry</button></div></div>`;
+    }
     function logHtml(log) {
       if (!log || !log.length) return '<p class="muted-txt" style="font-size:.72rem">No activity yet.</p>';
       return log.map(l => {
@@ -174,7 +204,8 @@
             ${row('From', `${esc(t.full_name)} &lt;<a href="mailto:${esc(t.email)}">${esc(t.email)}</a>&gt;`)}
             ${phoneLine ? row('Phone', esc(phoneLine)) : ''}
             ${row('Subject', esc(t.subject || '(no subject)'))}
-            <div class="txt-block">${esc(t.message || '')}</div>
+            <div class="txt-block">${esc(t.message || '').replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>')}</div>
+            ${filesHtml(t._files)}
           </div>
           <div class="msec">
             <div class="msec-t">Location &amp; Technical</div>
@@ -219,6 +250,7 @@
               <span class="save-ok" id="saveOk">&#10003; Saved</span>
             </div>
           </div>
+          ${senderHtml()}
           <div class="msec">
             <div class="msec-t">Internal Notes</div>
             <div class="notes-list" id="notesList">${notesHtml(t._notes)}</div>
@@ -228,6 +260,24 @@
         </div>
       </div>`;
 
+    const mb = document.getElementById('mbody');
+    mb.querySelectorAll('img[data-big]').forEach(im => im.addEventListener('click', () => { const u = im.dataset.big; if (!/^https:\/\/img\.photozonegraphy\.com\//.test(u)) return; const d = document.createElement('div'); d.className = 'ct-lbx'; d.innerHTML = '<img alt="" src="' + esc(u) + '">'; d.addEventListener('click', () => d.remove()); document.body.appendChild(d); }));
+    mb.querySelectorAll('[data-fdel]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Delete this picture from storage? This cannot be undone.')) return; b.disabled = true;
+      try { const j = await postAction('delete_file', { file_id: b.dataset.fdel }); if (j.ok) { b.closest('.pi').remove(); showToast('Picture deleted.', 'ok'); } else { showToast(j.error || 'Could not delete the picture.', 'err'); b.disabled = false; } } catch (_) { showToast('Network error.', 'err'); b.disabled = false; }
+    }));
+    const blockBtn = document.getElementById('blockBtn');
+    if (blockBtn) blockBtn.addEventListener('click', async () => {
+      blockBtn.disabled = true;
+      try { const j = await postAction('block_sender', { id: t.id, kind: document.getElementById('blkKind').value, scope: document.getElementById('blkScope').value, hours: document.getElementById('blkHrs').value, reason: 'Blocked from enquiry #' + t.id }); showToast(j.ok ? 'Blocked.' : (j.error || 'Could not block.'), j.ok ? 'ok' : 'err'); if (j.ok) openModal(t.id); else blockBtn.disabled = false; } catch (_) { showToast('Network error.', 'err'); blockBtn.disabled = false; }
+    });
+    const unb = document.getElementById('unblockBtn');
+    if (unb) unb.addEventListener('click', async () => { const j = await postAction('unblock_sender', { id: t.id }); showToast(j.ok ? 'Unblocked.' : 'Failed.', j.ok ? 'ok' : 'err'); if (j.ok) openModal(t.id); });
+    const delT = document.getElementById('delTicketBtn');
+    if (delT) delT.addEventListener('click', async () => {
+      if (!confirm('Delete this enquiry and its pictures? This cannot be undone.')) return; delT.disabled = true;
+      try { const j = await postAction('delete_tickets', { ids: String(t.id) }); if (j.ok) { showToast('Deleted.', 'ok'); closeModal(); setTimeout(() => location.reload(), 600); } else { showToast(j.error || 'Delete failed.', 'err'); delT.disabled = false; } } catch (_) { showToast('Network error.', 'err'); delT.disabled = false; }
+    });
     const assignSel = document.getElementById('assignSel');
     assignSel.addEventListener('change', async () => {
       const j = await postAction('assign', { id: t.id, admin_id: assignSel.value || '0' });

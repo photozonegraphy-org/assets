@@ -775,3 +775,41 @@ button {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   v9: plain, flat look (no gradients), pictures and Cloud link bar
+   ========================================================================== */
+.ct-hero { background: var(--canvas-2); }
+.ct-card { box-shadow: none; border-radius: 14px; }
+.ct-card:hover { transform: none; border-color: var(--ink4); box-shadow: none; }
+.ct-card-chat, .ct-card-ai { background: #fff; border: 1px solid var(--border-soft); animation: none; }
+.ct-card-chat .ct-ic, .ct-card-ai .ct-ic { background: var(--accent); color: #fff; }
+.ct-sc-chat { background: var(--canvas-2); border-color: var(--border-soft); }
+.ct-sc-chat .ct-sc-h { color: var(--ink); }
+.ct-btn { background: var(--accent); box-shadow: none; border-radius: 10px; }
+.ct-btn:hover { filter: none; background: var(--accent-ink); text-decoration: none; }
+.ct-panel { border-radius: 14px; box-shadow: none; }
+
+.ct-files { margin-top: 4px; }
+.ct-drop { display: grid; justify-items: center; gap: 4px; padding: 18px 14px; text-align: center; border: 1.5px dashed var(--border); border-radius: 12px; background: var(--canvas-2); color: var(--ink2); cursor: pointer; transition: border-color .15s, background .15s; }
+.ct-drop:hover, .ct-drop.over { border-color: var(--accent); background: var(--accent-tint); }
+.ct-drop b { color: var(--ink); }
+.ct-drop small { color: var(--ink3); font-size: 12px; }
+.ct-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; list-style: none; }
+.ct-thumbs:empty { display: none; }
+.ct-thumbs li { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-soft); background: var(--canvas-3); }
+.ct-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ct-thumbs li.up img { opacity: .55; }
+.ct-thumbs .rm { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: rgba(27, 31, 36, .75); color: #fff; font-size: 15px; line-height: 22px; text-align: center; padding: 0; }
+.ct-thumbs .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(27, 31, 36, .25); }
+.ct-thumbs .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+.ct-thumbs li.err { border-color: var(--red-border); }
+.ct-thumbs li.err::after { content: "!"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(179, 57, 44, .82); color: #fff; font-weight: 700; font-size: 22px; }
+.ct-fcount { margin-top: 6px; font-size: 12.5px; color: var(--ink3); }
+.ct-fcount:empty { display: none; }
+.ct-ferr { margin-top: 6px; font-size: 12.5px; color: var(--red); }
+.ct-more { margin-top: 10px; padding: 12px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--canvas-2); }
+.ct-more p { margin-bottom: 8px; font-size: 13px; color: var(--ink2); }
+.ct-more input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; font: inherit; }
+.ct-signin { font-size: 13px; color: var(--red); }
+.ct-signin a { font-weight: 600; text-decoration: underline; }
