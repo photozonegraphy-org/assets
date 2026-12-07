@@ -78,7 +78,7 @@
     return h('div', { class: 'pzt-signin' }, h('div', null, h('b', null, 'Sign in to PhotoZone to continue'), h('p', { class: 'pzt-muted' }, 'The sender asked that receivers sign in. It is free and takes a minute.')),
       h('div', { class: 'pzt-actions' }, h('a', { class: 'pzt-btn pzt-primary', href: C.login }, 'Sign in'), h('a', { class: 'pzt-btn', href: C.signup }, 'Create an account')));
   }
-  function phoneQr() { modal({ title: 'Open on your phone', body: h('div', { class: 'pzt-share' }, P.qrCard(location.origin + location.pathname, 'Scan to open'), h('p', { class: 'pzt-muted center' }, 'Scan this with your phone camera to get the files there.')), actions: [{ label: 'Done' }] }); }
+  function phoneQr() { modal({ title: 'Open on another device', body: h('div', { class: 'pzt-share' }, P.qrCard(location.origin + location.pathname, 'Scan to open'), h('p', { class: 'pzt-muted center' }, 'Scan this with your phone or tablet camera to open the files there.')), actions: [{ label: 'Done' }] }); }
 
   /* ---------- receive ---------- */
   const RP = 24;
@@ -126,7 +126,7 @@
         m.needLogin ? loginCard() : null, !T.allow_download && !m.needLogin ? star('The sender turned off downloads for this link. You can preview the files here.') : null]);
       if (m.needLogin) return;
       if (m.canDl) P.add(actions, [h('button', { type: 'button', class: 'pzt-btn pzt-primary pzt-lg', onclick: () => dl(FILES.map((f) => f.id)) }, icon('download', 18), n === 1 ? 'Download' : 'Download all'), T.allow_cloud ? h('button', { type: 'button', class: 'pzt-btn', onclick: () => sv([]) }, icon('cloud', 16), 'Save all to my Cloud') : null]);
-      P.add(actions, [h('button', { type: 'button', class: 'pzt-btn', onclick: phoneQr }, icon('phone', 16), 'Open on my phone'),
+      P.add(actions, [h('button', { type: 'button', class: 'pzt-btn', onclick: phoneQr }, icon('phone', 16), 'Open on another device'),
         FILES.length > RP ? h('input', { class: 'pzt-input sm', type: 'search', placeholder: 'Find a file', 'aria-label': 'Find a file', oninput: debounce((e) => { q = e.target.value.trim().toLowerCase(); page = 0; drawList(); }, 200) }) : null,
         h('button', { type: 'button', class: 'pzt-icon-btn', 'aria-label': view === 'grid' ? 'Show as list' : 'Show as grid', onclick: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.setItem('pztView', view); drawList(); } }, icon(view === 'grid' ? 'list' : 'grid', 18))]);
     }

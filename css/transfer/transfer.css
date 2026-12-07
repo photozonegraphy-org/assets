@@ -2256,10 +2256,28 @@ canvas.pzt-qr {
 .pzt-recv .pzt-ractions .pzt-icon-btn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line2); margin-left: auto }
 .pzt-recv .pzt-ractions .pzt-input { height: 44px; border-radius: 10px; min-width: 190px }
 @media (max-width:860px) {
-    .pzt-pban { height: 120px }
-    .pzt-prof.hasban .pzt-pin { margin-top: -36px }
-    .pzt-prof.hasban .pzt-ppfp { width: 80px; height: 80px }
-    .pzt-pname { font-size: 21px }
-    .pzt-plogo { max-height: 36px; max-width: 100px }
-    .pzt-recv .pzt-ractions .pzt-btn { flex: 1 1 auto }
+    .pzt-pban { height: 112px }
+    .pzt-pin { flex-wrap: wrap; padding: 14px 16px 4px; gap: 10px 12px; align-items: center }
+    .pzt-prof.hasban .pzt-pin { margin-top: -38px; align-items: flex-end; padding-top: 0 }
+    .pzt-ppfp { width: 56px; height: 56px }
+    .pzt-prof.hasban .pzt-ppfp { width: 80px; height: 80px; border-width: 3px }
+    .pzt-pini { font-size: 22px }
+    .pzt-prof.hasban .pzt-pwho { flex: 1 1 100%; order: 3; padding-bottom: 0; margin-top: 2px }
+    .pzt-prof:not(.hasban) .pzt-pwho { flex: 1 1 0 }
+    .pzt-pname { font-size: 21px; flex-wrap: wrap }
+    .pzt-pver svg { width: 18px; height: 18px }
+    .pzt-puser { font-size: 13.5px }
+    .pzt-plogo { max-height: 40px; max-width: 120px; margin-left: auto }
+    .pzt-prof.hasban .pzt-plogo { align-self: flex-end; margin-bottom: 4px }
+    .pzt-recv .pzt-rwrap { padding: 0 12px }
+    .pzt-recv-card { padding: 18px 16px; border-radius: 12px }
+    .pzt-recv .pzt-ractions { gap: 8px; margin: 16px 0 14px }
+    .pzt-recv .pzt-ractions .pzt-btn { flex: 1 1 calc(50% - 4px); min-width: 0; height: 44px; padding: 0 12px }
+    .pzt-recv .pzt-ractions .pzt-btn.pzt-primary { flex: 1 1 100% }
+    .pzt-recv .pzt-ractions .pzt-icon-btn { margin-left: 0; flex: none }
+    .pzt-recv .pzt-ractions .pzt-input { flex: 1 1 100%; min-width: 0 }
+    .pzt-rtitle h1 { font-size: 21px; line-height: 1.25 }
+}
+@media (max-width:380px) {
+    .pzt-recv .pzt-ractions .pzt-btn { flex: 1 1 100% }
 }
