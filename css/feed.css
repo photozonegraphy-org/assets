@@ -12,3 +12,8 @@
 .fd-like.liked{color:#d6293e}
 .fd-title{font-size:14px;margin-top:6px;color:#333}
 .fd-load,.fd-end{text-align:center;color:#777;font-size:13px;padding:20px 0}
+
+.fd-hide{background:none;border:0;padding:0;margin-left:auto;font:inherit;font-size:13px;color:#777;cursor:pointer}
+.fd-hide:hover{color:#1a1a1a}
+.fd-foot{text-align:center;font-size:12px;color:#777;padding:6px 0 30px}
+.fd-foot button{background:none;border:0;padding:0;font:inherit;color:#555;text-decoration:underline;cursor:pointer}

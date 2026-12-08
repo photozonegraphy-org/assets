@@ -29,6 +29,25 @@
     if (!navigator.getBattery) return Promise.resolve();
     return Promise.race([navigator.getBattery().then(function (b) { ctx.ch = b.charging ? 1 : 0; ctx.bt = Math.round(b.level * 100); }), new Promise(function (r) { setTimeout(r, 400); })]).catch(function () { });
   }
+  /* what the visitor does: how long a card was really on screen, opens, "not interested". Sent in small batches (and when the page closes). */
+  var queue = [], timer = null, vis = {}, io = null;
+  function push(i, t, ms) { queue.push({ i: i, t: t, ms: ms || 0 }); if (queue.length >= 8) flush(); else if (!timer) timer = setTimeout(flush, 10000); }
+  function flush(beacon) {
+    if (timer) { clearTimeout(timer); timer = null; } if (!queue.length) return;
+    var body = JSON.stringify({ a: 'sig', s: queue.splice(0, 40) });
+    if (beacon && navigator.sendBeacon) { try { navigator.sendBeacon('/feed_api', new Blob([body], { type: 'application/json' })); return; } catch (e) { } }
+    fetch('/feed_api', { method: 'POST', body: body, headers: { 'Content-Type': 'application/json' }, keepalive: true, credentials: 'same-origin' }).catch(function () { });
+  }
+  if ('IntersectionObserver' in window) io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var id = Number(e.target.getAttribute('data-imgt-id'));
+      if (e.isIntersecting) vis[id] = Date.now();
+      else if (vis[id]) { var ms = Date.now() - vis[id]; delete vis[id]; if (ms >= 1500) push(id, 'd', ms); }
+    });
+  }, { threshold: 0.6 });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { var now = Date.now(); Object.keys(vis).forEach(function (k) { var ms = now - vis[k]; if (ms >= 1500) push(Number(k), 'd', ms); vis[k] = now; }); flush(true); } });
+  window.addEventListener('pagehide', function () { flush(true); });
+
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
   function card(it) {
     var url = it.short_code ? '/gallery/' + it.short_code : '/gallery?id=' + it.id, prof = '/@' + encodeURIComponent(it.username || '');
@@ -39,8 +58,10 @@
       '<div><a class="fd-name" href="' + prof + '">' + esc(it.full_name) + '</a><div class="fd-sub">' + esc(it.country || '') + '</div></div></div>' +
       '<a class="fd-img" href="' + url + '"' + ratio + '><img loading="lazy" src="' + esc(it.thumb_url || it.image_url) + '" alt="' + esc(it.alt_text || it.title || '') + '"></a>' +
       (it.title ? '<div class="fd-title">' + esc(it.title) + '</div>' : '') +
-      '<div class="fd-ft"><button type="button" class="fd-like' + (it.user_liked ? ' liked' : '') + '"><i class="fa-' + (it.user_liked ? 'solid' : 'regular') + ' fa-heart"></i> <span>' + (it.like_count || 0) + '</span></button></div>';
-    a.querySelector('.fd-img').addEventListener('click', function () { seen(it.id); });
+      '<div class="fd-ft"><button type="button" class="fd-like' + (it.user_liked ? ' liked' : '') + '"><i class="fa-' + (it.user_liked ? 'solid' : 'regular') + ' fa-heart"></i> <span>' + (it.like_count || 0) + '</span></button><button type="button" class="fd-hide">Not interested</button></div>';
+    a.querySelector('.fd-img').addEventListener('click', function () { seen(it.id); push(it.id, 'o'); flush(true); });
+    a.querySelector('.fd-hide').addEventListener('click', function () { push(it.id, 'h'); flush(); if (io) io.unobserve(a); a.style.opacity = '0.4'; setTimeout(function () { a.remove(); }, 250); });
+    if (io) io.observe(a);
     a.querySelector('.fd-like').addEventListener('click', function () { like(this, it); });
     return a;
   }
@@ -67,6 +88,8 @@
       if (more && document.documentElement.scrollHeight <= window.innerHeight + 200) next();
     }).catch(function () { busy = false; load.hidden = true; });
   }
+  var rs = document.getElementById('fdReset');
+  if (rs) rs.addEventListener('click', function () { fetch('/feed_api', { method: 'POST', body: JSON.stringify({ a: 'reset' }), headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin' }).then(function () { location.reload(); }); });
   gather().then(function () {
     next();
     if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { if (e[0].isIntersecting) next(); }, { rootMargin: '1200px 0px' }).observe(document.getElementById('fdSentinel'));
