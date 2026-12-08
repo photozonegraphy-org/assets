@@ -61,6 +61,13 @@
 .pzc-mn .pzc-av{flex-basis:28px;width:28px;height:28px}
 .pzc-mn-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}.pzc-mn-t strong{font-size:13px}.pzc-mn-t small{font-size:12px;color:var(--pzc-mut)}
 .pzc-mention{color:var(--pzc-acc);font-weight:600;text-decoration:none}
+.pzc-tools{display:inline-flex;gap:10px;margin-left:auto;margin-right:8px;align-items:center}
+.pzc-tool,.pzc-like{font:inherit;font-size:13px;font-weight:600;color:var(--pzc-mut);background:none;border:1px solid var(--pzc-line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.pzc-like.is-my{color:var(--pzc-red);border-color:#f0c9c6}
+.pzc-pill{display:block;margin:0 auto 8px;font:inherit;font-size:13px;font-weight:600;color:#fff;background:var(--pzc-acc);border:0;border-radius:999px;padding:6px 16px;cursor:pointer}
+.pzc-pin{font-size:11px;font-weight:700;color:#8a5a00;background:#fbf0cf;border-radius:999px;padding:1px 8px}
+.pzc-report{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.pzc-report select{font:inherit;margin-left:6px;border:1px solid var(--pzc-line);border-radius:6px;padding:3px 6px}
 .pzc-slot{margin-top:6px}
 .pzc-slot:empty{display:none}
 .pzc-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}

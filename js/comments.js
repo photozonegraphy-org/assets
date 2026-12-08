@@ -29,18 +29,19 @@
   function mount(host, opts) {
     if (!host) return null;
     if (host._pzc) host._pzc.destroy();
-    var S = { type: opts.type, id: String(opts.id), token: 0, csrf: '', can: false, reason: '', reasonText: '', me: null, total: 0, sort: 'newest', next: null, loading: false, max: 1000, kinds: {}, login: '/auth/login', byId: {}, started: false };
+    var S = { type: opts.type, id: String(opts.id), token: 0, csrf: '', can: false, reason: '', reasonText: '', me: null, total: 0, sort: '', isOwner: false, enabled: true, maxid: 0, likes: null, reasons: {}, newCount: 0, poll: null, next: null, loading: false, max: 1000, kinds: {}, login: '/auth/login', byId: {}, started: false };
     var io = null, ioStart = null, dead = false;
     host.classList.add('pzc'); host.removeAttribute('hidden');
     host.innerHTML = '<div class="pzc-top"><h3 class="pzc-title">Comments <span class="pzc-count" data-count></span></h3>' +
-      '<label class="pzc-sort"><span class="pzc-sr">Sort comments</span><select data-sort><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="top">Top</option></select></label></div>' +
-      '<div class="pzc-compose" data-compose></div><div class="pzc-list" data-list role="feed" aria-busy="false"></div>' +
+      '<span class="pzc-tools" data-tools></span><label class="pzc-sort"><span class="pzc-sr">Sort comments</span><select data-sort><option value="relevant">Relevant</option><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="top">Top</option></select></label></div>' +
+      '<div class="pzc-compose" data-compose></div><button type="button" class="pzc-pill" data-pill hidden></button><div class="pzc-list" data-list role="feed" aria-busy="false"></div>' +
       '<div class="pzc-empty" data-empty hidden></div><div class="pzc-sentinel" data-sentinel></div><button type="button" class="pzc-loadmore" data-loadmore hidden>Load more comments</button>';
     var $ = function (sel) { return host.querySelector(sel); };
-    var listEl = $('[data-list]'), compEl = $('[data-compose]'), emptyEl = $('[data-empty]'), sentinel = $('[data-sentinel]'), moreBtn = $('[data-loadmore]'), countEl = $('[data-count]'), sortEl = $('[data-sort]');
+    var listEl = $('[data-list]'), compEl = $('[data-compose]'), emptyEl = $('[data-empty]'), sentinel = $('[data-sentinel]'), moreBtn = $('[data-loadmore]'), countEl = $('[data-count]'), sortEl = $('[data-sort]'), toolsEl = $('[data-tools]'), pillEl = $('[data-pill]');
 
     function setTotal(n) {
       S.total = n; countEl.textContent = n > 0 ? '(' + n + ')' : '';
+      try { document.querySelectorAll('[data-stat="comments"]').forEach(function (e) { e.textContent = n > 0 ? n.toLocaleString() : '\u2014'; }); } catch (x) { }
       try { document.dispatchEvent(new CustomEvent('pzg:comments', { detail: { type: S.type, id: S.id, total: n } })); } catch (e) { }
     }
     function skeleton(n) { var h = ''; for (var i = 0; i < n; i++) h += '<div class="pzc-skel"><span class="pzc-skel-av"></span><span class="pzc-skel-l"><i></i><i></i></span></div>'; return h; }
@@ -65,12 +66,13 @@
       if (c.gone) {
         head = '<div class="pzc-head"><span class="pzc-gone">' + esc(c.gone) + '</span><time class="pzc-time">' + ago(c.ts) + '</time></div>';
         body = '';
+        if (c.can_restore) acts = '<div class="pzc-acts"><button type="button" data-act="unhide">Restore comment</button></div>';
       } else {
         var prof = u.user ? '/@' + enc(u.user) : '#';
         head = '<div class="pzc-head"><a class="pzc-name" href="' + prof + '" target="_blank" rel="noopener">' + esc(u.name || 'Member') + '</a>' +
           (u.ver ? '<i class="fa-solid fa-circle-check pzc-ver" title="Verified" aria-label="Verified"></i>' : '') + (u.plan_html || '') +
           (u.badge && u.badge.label ? '<span class="pzc-badge pzc-m-' + esc(u.badge.material) + '" title="' + esc(u.badge.label) + '">' + (u.badge.glyph ? '<b>' + esc(u.badge.glyph) + '</b>' : '<i class="fa-solid ' + esc(u.badge.icon) + '" aria-hidden="true"></i>') + '<span>' + esc(u.badge.label) + '</span></span>' : '') +
-          (c.owner ? '<span class="pzc-tag">Photographer</span>' : '') +
+          (c.owner ? '<span class="pzc-tag">Photographer</span>' : '') + (c.pinned ? '<span class="pzc-pin">Pinned</span>' : '') +
           '<span class="pzc-user">@' + esc(u.user || '') + '</span><time class="pzc-time" datetime="' + new Date(c.ts * 1000).toISOString() + '">' + ago(c.ts) + '</time>' +
           (c.edited ? '<span class="pzc-edited">Edited</span>' : '') + (c.pending ? '<span class="pzc-wait">Waiting for review</span>' : '') + '</div>';
         body = '<div class="pzc-body">' + c.body_html + '</div>';
@@ -85,6 +87,10 @@
         if (S.can && !c.pending) acts += '<button type="button" data-act="reply">Reply</button>';
         else if (!S.can && S.reason === 'login' && !c.pending) acts += '<a href="' + esc(S.login) + '">Log in to reply</a>';
         if (c.mine) acts += '<button type="button" data-act="edit">Edit</button><button type="button" data-act="del">Delete</button>';
+        if (S.me && c.mine && !c.parent) acts += '<button type="button" data-act="mute">Mute thread</button>';
+        if (S.isOwner && !c.parent && !c.pending) acts += '<button type="button" data-act="pin">' + (c.pinned ? 'Unpin' : 'Pin') + '</button>';
+        if (c.can_hide) acts += '<button type="button" data-act="hide">Hide</button>';
+        if (S.me && !c.mine && !c.pending) acts += '<button type="button" data-act="report">Report</button>';
         acts += '</div>';
       }
       var left = c.gone ? '<span class="pzc-av pzc-av-gone"></span>' : (u.user ? '<a href="/@' + enc(u.user) + '" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">' + avatar(u) + '</a>' : avatar(u));
@@ -109,6 +115,7 @@
       btn.textContent = st.loaded ? 'View more replies' : (c.replies === 1 ? 'View 1 reply' : 'View ' + c.replies + ' replies');
     }
     function addNode(parentList, c, atStart) {
+      if (c.id > S.maxid) S.maxid = c.id;
       if (S.byId[c.id]) { paint(S.byId[c.id], c); return S.byId[c.id]; }
       var n = build(c);
       if (atStart && parentList.firstChild) parentList.insertBefore(n, parentList.firstChild); else parentList.appendChild(n);
@@ -217,6 +224,10 @@
       var c = el._c, slot = el.querySelector(':scope > .pzc-main > .pzc-slot');
       if (act === 'rxopen') { var pp = b.parentNode.querySelector('.pzc-rxp'); var was = pp.hidden; closePickers(); pp.hidden = !was; return; }
       if (act === 'rx') { closePickers(); react(el, c, b.getAttribute('data-k')); return; }
+      if (act === 'report') { openReport(el, c, slot); return; }
+      if (act === 'hide' || act === 'unhide') { modAct(el, c, act); return; }
+      if (act === 'pin') { postJSON({ action: c.pinned ? 'unpin' : 'pin', id: c.id, csrf_token: S.csrf }).then(function (j) { if (j && j.ok) load(true); else flash((j && j.message) || 'Could not do this.'); }); return; }
+      if (act === 'mute') { postJSON({ action: 'mute', id: c.id, csrf_token: S.csrf }).then(function (j) { flash((j && j.message) || 'Could not do this.'); }); return; }
       if (act === 'reply') { openReply(el, c, slot); }
       else if (act === 'edit') { openEdit(el, c, slot); }
       else if (act === 'del') { openDelete(el, c, slot); }
@@ -234,6 +245,44 @@
         c.rx = j.rx; c.my = j.my; paint(el, c);
       }).catch(function () { c.rx = oldRx; c.my = oldMy; paint(el, c); });
     }
+    function modAct(el, c, act) {
+      postJSON({ action: act, id: c.id, csrf_token: S.csrf }).then(function (j) {
+        if (dead) return; if (!j || !j.ok) { flash((j && j.message) || 'Could not do this.'); return; }
+        setTotal(j.total);
+        if (act === 'hide') { c.gone = 'This comment was hidden by the photographer.'; c.can_restore = true; c.can_hide = false; c.body_html = ''; paint(el, c); } else load(true);
+      });
+    }
+    function openReport(el, c, slot) {
+      if (slot.querySelector('.pzc-report')) { slot.innerHTML = ''; return; }
+      var opts = Object.keys(S.reasons || {}).map(function (k) { return '<option value="' + k + '">' + esc(S.reasons[k]) + '</option>'; }).join('');
+      slot.innerHTML = '<div class="pzc-report"><label>Why are you reporting this comment?<select data-r>' + opts + '</select></label><div class="pzc-form-row"><span class="pzc-err"></span><button type="button" class="pzc-btn pzc-btn-g" data-bl>Block this member</button><button type="button" class="pzc-btn pzc-btn-g" data-no>Cancel</button><button type="button" class="pzc-btn" data-yes>Report</button></div></div>';
+      var err = slot.querySelector('.pzc-err');
+      slot.querySelector('[data-no]').onclick = function () { slot.innerHTML = ''; };
+      slot.querySelector('[data-bl]').onclick = function () { postJSON({ action: 'block', id: c.id, csrf_token: S.csrf }).then(function (j) { slot.innerHTML = '<p class="pzc-note">' + esc((j && j.message) || 'Could not do this.') + '</p>'; if (j && j.ok && j.blocked) setTimeout(function () { el.remove(); }, 800); }); };
+      slot.querySelector('[data-yes]').onclick = function () {
+        var b = this; b.disabled = true;
+        postJSON({ action: 'report', id: c.id, reason: slot.querySelector('[data-r]').value, csrf_token: S.csrf }).then(function (j) {
+          if (!j || !j.ok) { b.disabled = false; err.textContent = (j && j.message) || 'Could not send the report.'; return; }
+          slot.innerHTML = '<p class="pzc-note">' + esc(j.message) + '</p>'; if (j.hidden) { c.gone = 'This comment was removed by a moderator.'; c.body_html = ''; paint(el, c); }
+        });
+      };
+    }
+    function renderTools() {
+      var h = '';
+      if (S.likes) h += '<button type="button" class="pzc-like' + (S.likes.mine ? ' is-my' : '') + '" data-tool="like" aria-pressed="' + (S.likes.mine ? 'true' : 'false') + '"><i class="fa-' + (S.likes.mine ? 'solid' : 'regular') + ' fa-heart" aria-hidden="true"></i> <span>' + (S.likes.count || 'Like') + '</span></button>';
+      if (S.isOwner) h += '<button type="button" class="pzc-tool" data-tool="toggle">' + (S.enabled ? 'Turn comments off' : 'Turn comments on') + '</button>';
+      toolsEl.innerHTML = h;
+    }
+    function setLikeStat() { try { document.querySelectorAll('[data-stat="likes"]').forEach(function (e) { e.textContent = S.likes && S.likes.count > 0 ? S.likes.count.toLocaleString() : '\u2014'; }); } catch (x) { } }
+    toolsEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tool]'); if (!b) return; var k = b.getAttribute('data-tool');
+      if (k === 'like') {
+        if (!S.me) { location.href = S.login; return; }
+        postJSON({ action: 'like', type: S.type, id: S.id, csrf_token: S.csrf }).then(function (j) { if (dead || !j) return; if (!j.ok) { flash(j.message || 'Could not like.'); return; } S.likes = { count: j.count, mine: j.mine }; renderTools(); setLikeStat(); });
+      } else if (k === 'toggle') {
+        postJSON({ action: 'toggle', type: S.type, id: S.id, enabled: S.enabled ? '0' : '1', csrf_token: S.csrf }).then(function (j) { if (dead || !j || !j.ok) return; S.enabled = j.enabled; S.can = j.enabled ? S.can : false; if (j.enabled) { load(true); } else { S.reason = 'disabled'; S.reasonText = 'Comments are turned off for this photograph.'; S.can = false; renderCompose(); renderTools(); } });
+      }
+    });
     function closeSlot(slot) { slot.innerHTML = ''; }
     function openReply(el, c, slot) {
       if (slot.querySelector('form')) { slot.querySelector('textarea').focus(); return; }
@@ -305,7 +354,9 @@
           if (first) { listEl.innerHTML = ''; compEl.innerHTML = ''; emptyEl.hidden = false; emptyEl.textContent = (j && j.message) || 'Comments could not be loaded.'; }
           return;
         }
-        if (first) { S.csrf = j.csrf || ''; S.can = !!j.can; S.reason = j.reason || ''; S.reasonText = j.reason_text || ''; S.me = j.me; S.login = j.login || S.login; S.max = j.max || S.max; S.kinds = j.kinds || {}; setTotal(j.total); renderCompose(); }
+        if (first) { S.csrf = j.csrf || ''; S.can = !!j.can; S.reason = j.reason || ''; S.reasonText = j.reason_text || ''; S.me = j.me; S.login = j.login || S.login; S.max = j.max || S.max; S.kinds = j.kinds || {}; S.reasons = j.reasons || {}; S.isOwner = !!j.is_owner; S.enabled = j.enabled !== false; S.likes = j.likes || null; S.maxid = Math.max(S.maxid, j.maxid || 0);
+          if (j.sort) { S.sort = j.sort; sortEl.value = j.sort; } if (!j.me) { var ro = sortEl.querySelector('option[value="relevant"]'); if (ro) ro.remove(); }
+          renderTools(); setLikeStat(); pillEl.hidden = true; S.newCount = 0; setTotal(j.total); renderCompose(); }
         j.items.forEach(function (c) { addNode(listEl, c, false); });
         S.next = j.next; moreBtn.hidden = !(S.next !== null && !('IntersectionObserver' in window));
         checkEmpty();
@@ -323,9 +374,19 @@
     sortEl.addEventListener('change', function () { S.sort = sortEl.value; S.next = null; S.token++; var t = S.token; S.loading = false; load(true); });
     moreBtn.addEventListener('click', function () { load(false); });
 
+    pillEl.addEventListener('click', function () { pillEl.hidden = true; S.newCount = 0; S.sort = S.me ? 'relevant' : 'newest'; sortEl.value = S.sort; S.next = null; S.token++; S.loading = false; load(true); });
+    function poll() {
+      if (dead) return; if (!host.isConnected) { api.destroy(); return; }
+      if (document.hidden || S.loading || !S.started) return;
+      getJSON(API + '?action=since&type=' + enc(S.type) + '&id=' + enc(S.id) + '&after=' + S.maxid).then(function (j) {
+        if (dead || !j || !j.ok) return;
+        if (j.total !== S.total) setTotal(j.total);
+        if (j.new > 0) { S.newCount = j.new; pillEl.textContent = j.new === 1 ? '1 new comment' : j.new + ' new comments'; pillEl.hidden = false; }
+      }).catch(function () { });
+    }
     function start() {
       if (S.started || dead) return; S.started = true;
-      load(true);
+      load(true); S.poll = setInterval(poll, 8000);
       if ('IntersectionObserver' in window) {
         io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) load(false); }, { rootMargin: '500px 0px' });
         io.observe(sentinel);
@@ -337,7 +398,7 @@
       listEl.innerHTML = '';
     } else start();
 
-    var api = { destroy: function () { dead = true; S.token++; if (io) io.disconnect(); if (ioStart) ioStart.disconnect(); host._pzc = null; host.innerHTML = ''; host.classList.remove('pzc'); } };
+    var api = { destroy: function () { dead = true; S.token++; if (S.poll) clearInterval(S.poll); if (io) io.disconnect(); if (ioStart) ioStart.disconnect(); host._pzc = null; host.innerHTML = ''; host.classList.remove('pzc'); } };
     host._pzc = api;
     return api;
   }

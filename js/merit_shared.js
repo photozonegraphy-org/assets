@@ -39,7 +39,7 @@
   function applyStats(s, root) {
     if (!s) return;
     root = root || d;
-    ['views', 'impressions', 'comments'].forEach(function (k) {
+    ['views', 'impressions', 'likes', 'comments'].forEach(function (k) {
       root.querySelectorAll('[data-stat="' + k + '"]').forEach(function (el) { el.textContent = fmt(s[k]); el.classList.remove('is-loading'); });
     });
   }
