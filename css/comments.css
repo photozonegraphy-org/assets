@@ -47,6 +47,13 @@
 .pzc-acts{display:flex;gap:14px;margin-top:3px;font-size:12.5px}
 .pzc-acts button{font:inherit;font-weight:600;color:var(--pzc-mut);background:none;border:0;padding:2px 0;cursor:pointer}
 .pzc-acts button:hover{color:var(--pzc-ink)}
+.pzc-rxw{position:relative}
+.pzc-acts .is-my{color:var(--pzc-acc)}
+.pzc-rxp{position:absolute;left:0;bottom:calc(100% + 4px);z-index:5;display:flex;gap:2px;background:#fff;border:1px solid var(--pzc-line);border-radius:999px;padding:4px 6px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.pzc-acts .pzc-rxp button{font-size:20px;line-height:1;padding:4px;border-radius:50%;transition:transform .12s}
+.pzc-acts .pzc-rxp button:hover{transform:scale(1.25)}
+.pzc-rxs{display:inline-flex;gap:8px;margin-left:auto}
+.pzc-rxc{font-size:12px;color:var(--pzc-mut)}.pzc-rxc.is-my{color:var(--pzc-acc);font-weight:600}
 .pzc-slot{margin-top:6px}
 .pzc-slot:empty{display:none}
 .pzc-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}

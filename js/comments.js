@@ -29,7 +29,7 @@
   function mount(host, opts) {
     if (!host) return null;
     if (host._pzc) host._pzc.destroy();
-    var S = { type: opts.type, id: String(opts.id), token: 0, csrf: '', can: false, reason: '', reasonText: '', me: null, total: 0, sort: 'newest', next: null, loading: false, max: 1000, login: '/auth/login', byId: {}, started: false };
+    var S = { type: opts.type, id: String(opts.id), token: 0, csrf: '', can: false, reason: '', reasonText: '', me: null, total: 0, sort: 'newest', next: null, loading: false, max: 1000, kinds: {}, login: '/auth/login', byId: {}, started: false };
     var io = null, ioStart = null, dead = false;
     host.classList.add('pzc'); host.removeAttribute('hidden');
     host.innerHTML = '<div class="pzc-top"><h3 class="pzc-title">Comments <span class="pzc-count" data-count></span></h3>' +
@@ -75,6 +75,13 @@
           (c.edited ? '<span class="pzc-edited">Edited</span>' : '') + (c.pending ? '<span class="pzc-wait">Waiting for review</span>' : '') + '</div>';
         body = '<div class="pzc-body">' + c.body_html + '</div>';
         acts = '<div class="pzc-acts">';
+        var ks = S.kinds || {}, rx = c.rx || {}, tot = 0, chips = '';
+        Object.keys(ks).forEach(function (k) { if (rx[k] > 0) { tot += rx[k]; chips += '<span class="pzc-rxc' + (c.my === k ? ' is-my' : '') + '" title="' + esc(k) + '">' + ks[k] + ' ' + rx[k] + '</span>'; } });
+        if (!c.pending && S.me && S.reason !== 'closed' && S.reason !== 'disabled') {
+          acts += '<span class="pzc-rxw"><button type="button" data-act="rxopen" class="' + (c.my ? 'is-my' : '') + '" aria-haspopup="true">' + (c.my && ks[c.my] ? ks[c.my] + ' ' + c.my.charAt(0).toUpperCase() + c.my.slice(1) : 'React') + '</button><span class="pzc-rxp" hidden>' +
+            Object.keys(ks).map(function (k) { return '<button type="button" data-act="rx" data-k="' + k + '" title="' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '">' + ks[k] + '</button>'; }).join('') + '</span></span>';
+        } else if (!S.me && chips === '' && !c.pending) acts += '<a href="' + esc(S.login) + '">React</a>';
+        if (chips) acts += '<span class="pzc-rxs">' + chips + '</span>';
         if (S.can && !c.pending) acts += '<button type="button" data-act="reply">Reply</button>';
         else if (!S.can && S.reason === 'login' && !c.pending) acts += '<a href="' + esc(S.login) + '">Log in to reply</a>';
         if (c.mine) acts += '<button type="button" data-act="edit">Edit</button><button type="button" data-act="del">Delete</button>';
@@ -171,10 +178,25 @@
       var act = b.getAttribute('data-act');
       if (b.getAttribute('data-act') === 'replies') { el = b.closest('.pzc-c'); loadReplies(el); return; }
       var c = el._c, slot = el.querySelector(':scope > .pzc-main > .pzc-slot');
+      if (act === 'rxopen') { var pp = b.parentNode.querySelector('.pzc-rxp'); var was = pp.hidden; closePickers(); pp.hidden = !was; return; }
+      if (act === 'rx') { closePickers(); react(el, c, b.getAttribute('data-k')); return; }
       if (act === 'reply') { openReply(el, c, slot); }
       else if (act === 'edit') { openEdit(el, c, slot); }
       else if (act === 'del') { openDelete(el, c, slot); }
     });
+    function closePickers() { host.querySelectorAll('.pzc-rxp').forEach(function (p) { p.hidden = true; }); }
+    document.addEventListener('click', function (e) { if (!dead && !e.target.closest('.pzc-rxw')) closePickers(); });
+    function react(el, c, kind) {
+      var oldRx = c.rx, oldMy = c.my, rx = Object.assign({}, c.rx || {});
+      if (c.my) rx[c.my] = Math.max(0, (rx[c.my] || 1) - 1);
+      if (kind !== c.my) rx[kind] = (rx[kind] || 0) + 1;
+      c.rx = rx; c.my = kind === c.my ? '' : kind; paint(el, c);
+      postJSON({ action: 'react', id: c.id, kind: kind, csrf_token: S.csrf }).then(function (j) {
+        if (dead) return;
+        if (!j || !j.ok) { c.rx = oldRx; c.my = oldMy; paint(el, c); flash((j && j.message) || 'Could not save your reaction.'); return; }
+        c.rx = j.rx; c.my = j.my; paint(el, c);
+      }).catch(function () { c.rx = oldRx; c.my = oldMy; paint(el, c); });
+    }
     function closeSlot(slot) { slot.innerHTML = ''; }
     function openReply(el, c, slot) {
       if (slot.querySelector('form')) { slot.querySelector('textarea').focus(); return; }
@@ -246,7 +268,7 @@
           if (first) { listEl.innerHTML = ''; compEl.innerHTML = ''; emptyEl.hidden = false; emptyEl.textContent = (j && j.message) || 'Comments could not be loaded.'; }
           return;
         }
-        if (first) { S.csrf = j.csrf || ''; S.can = !!j.can; S.reason = j.reason || ''; S.reasonText = j.reason_text || ''; S.me = j.me; S.login = j.login || S.login; S.max = j.max || S.max; setTotal(j.total); renderCompose(); }
+        if (first) { S.csrf = j.csrf || ''; S.can = !!j.can; S.reason = j.reason || ''; S.reasonText = j.reason_text || ''; S.me = j.me; S.login = j.login || S.login; S.max = j.max || S.max; S.kinds = j.kinds || {}; setTotal(j.total); renderCompose(); }
         j.items.forEach(function (c) { addNode(listEl, c, false); });
         S.next = j.next; moreBtn.hidden = !(S.next !== null && !('IntersectionObserver' in window));
         checkEmpty();
