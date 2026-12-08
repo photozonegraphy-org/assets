@@ -26,7 +26,7 @@
   if (!M || !ov) return;
 
   var $ = function (i) { return document.getElementById(i); };
-  var stage = $('mmStageIn'), body = $('mmBody'), bPrev = $('mmPrev'), bNext = $('mmNext'), bExp = $('mmExpand'), cnt = $('mmCount'), bClose = $('mmClose');
+  var stage = $('mmStageIn'), body = $('mmBody'), bPrev = $('mmPrev'), bNext = $('mmNext'), bExp = $('mmExpand') || document.createElement('span'), cnt = $('mmCount'), bClose = $('mmClose');
   var BASE_TITLE = document.title, token = 0, cur = null, isOpen = false, lastFocus = null;
   var store = {}, sug = {}, inflight = {}, statsMap = {};
   var SKEL = '<div class="mm-skel mm-skel-title"></div><div class="mm-skel mm-skel-line"></div><div class="mm-skel mm-skel-line short"></div><div class="mm-skel mm-skel-block"></div>';
@@ -168,7 +168,7 @@
     photo.setAttribute('data-imgt-ent', data.type === 'honor' ? 'honor' : 'merit');
     photo.setAttribute('data-imgt-surface', 'merit_modal');
     photo.setAttribute('data-imgt-view', data.id);
-    photo.setAttribute('data-fullview', data.image_url); photo.setAttribute('data-alt', data.alt_text);
+    
     bExp.setAttribute('data-fullview', data.image_url); bExp.setAttribute('data-alt', data.alt_text);
     if (!photo.getAttribute('src')) photo.src = data.image_url_preview || data.image_url;
 
