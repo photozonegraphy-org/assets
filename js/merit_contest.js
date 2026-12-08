@@ -95,6 +95,15 @@
   });
   document.addEventListener('pointerout', function (e) { var c = e.target.closest && e.target.closest('.mc-card'); if (c && !(e.relatedTarget && c.contains(e.relatedTarget))) clearTimeout(hoverT); });
 
+
+  /* grid photos with no stored size take their real shape from the picture itself, so nothing is stretched or cropped by a wrong guess */
+  document.addEventListener('load', function (e) {
+    var im = e.target; if (!im || im.tagName !== 'IMG' || !im.closest) return;
+    var c = im.closest('.mc-card'); if (!c || !im.naturalWidth) return;
+    if (+c.getAttribute('data-w') && +c.getAttribute('data-h')) return;
+    c.style.setProperty('--r', Math.max(0.55, Math.min(2.4, im.naturalWidth / im.naturalHeight)).toFixed(3));
+  }, true);
+
   /* ═════════ stage: preview + instant watermark overlay ═════════ */
   function wmVars(w, h, ar) {   // same formula as merit_image_pipeline.js applyWatermark()
     if (!(w && h)) { w = ar >= 1 ? 2400 : Math.round(2400 * ar); h = Math.round(w / ar); }

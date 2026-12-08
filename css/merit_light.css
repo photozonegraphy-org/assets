@@ -280,3 +280,36 @@ body.mrt{margin:0;background:#fff;color:var(--ink2);font-family:var(--fb);line-h
 .mrt .ml-card-desc{font-size:.92rem;color:var(--mute);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mrt .ml-card-meta{font-size:.85rem;color:var(--ink2);font-weight:600;margin-top:6px}
 .mrt .rk-x{background:var(--sage);color:var(--teal-d)}
+
+/* contest hero: full cover picture, text on top, 3D card on the right */
+.mrt .mc-hero{position:relative;overflow:hidden;background:var(--fog)}
+.mrt .mc-hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mrt .mc-hero.has-cover::after{content:'';position:absolute;inset:0;background:rgba(7,22,18,.58)}
+.mrt .mc-hero-in{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;padding-top:clamp(48px,7vw,110px);padding-bottom:clamp(40px,5vw,76px)}
+.mrt .mc-hero-in.nocover{grid-template-columns:minmax(0,1fr)}
+.mrt .has-cover .mc-eyebrow{color:#a6e3d3}
+.mrt .has-cover .mc-hero-title{color:#fff}
+.mrt .has-cover .mc-hero-desc{color:rgba(255,255,255,.86)}
+.mrt .has-cover .mc-facts dt{color:rgba(255,255,255,.7)}
+.mrt .has-cover .mc-facts dd{color:#fff}
+.mrt .mc-hero-card{min-width:0}
+.mrt .mc-pc-tilt{position:relative;perspective:1200px;aspect-ratio:1.5;max-width:560px;margin-left:auto}
+.mrt .mc-pc-fr{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e1e8e5;border-radius:14px;overflow:hidden;box-shadow:-18px 24px 44px -18px rgba(0,0,0,.55);transform:rotateX(6deg) rotateY(-12deg);transition:transform .5s ease}
+.mrt .mc-hero-card:hover .mc-pc-fr{transform:rotateX(2deg) rotateY(-3deg)}
+.mrt .mc-pc-bar{flex:none;display:flex;align-items:center;gap:5px;height:26px;padding:0 11px;background:#f3f6f8;border-bottom:1px solid #e1e8e5}
+.mrt .mc-pc-bar i{width:7px;height:7px;border-radius:50%;background:#cfd8dd}
+.mrt .mc-pc-bar span{margin-left:8px;flex:1;max-width:210px;height:16px;line-height:16px;padding:0 8px;border-radius:8px;background:#fff;font-size:10px;color:#65746e;overflow:hidden;white-space:nowrap}
+.mrt .mc-pc-fr img{flex:1;min-height:0;width:100%;object-fit:contain;object-position:top center;display:block;background:#fff}
+.mrt .mc-pc-chip{position:absolute;padding:7px 13px;border-radius:999px;background:#fff;border:1px solid #e1e8e5;font-size:12px;font-weight:700;color:#07493d;box-shadow:0 12px 22px -12px rgba(0,0,0,.55);white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.mrt .mc-pc-chip.c1{left:-8px;top:12%}.mrt .mc-pc-chip.c2{right:-6px;top:46%}.mrt .mc-pc-chip.c3{left:8%;bottom:-10px}
+@media(max-width:860px){.mrt .mc-hero-in{grid-template-columns:1fr}.mrt .mc-pc-tilt{margin:8px auto 0;max-width:460px}.mrt .mc-pc-chip.c1{left:-2px}.mrt .mc-pc-chip.c2{right:-2px}}
+@media(prefers-reduced-motion:reduce){.mrt .mc-pc-fr{transition:none}}
+
+/* grid cards: photographer picture + username */
+.mrt .mc-by{display:flex;align-items:center;gap:10px}
+.mrt .mc-av{width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--sage);color:var(--mute);display:flex;align-items:center;justify-content:center;flex:none;font-size:.85rem}
+.mrt .mc-av img{width:100%;height:100%;object-fit:cover}
+.mrt .mc-by-t{min-width:0;display:flex;flex-direction:column}
+.mrt .mc-un{font-size:.78rem;color:var(--mute);line-height:1.2;font-weight:500}
+.mrt .mc-by .mc-name{font-size:1.02rem}
+.mrt .mc-ttl{margin-top:8px}
