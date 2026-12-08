@@ -8,7 +8,7 @@
   var titleEl = document.getElementById('pageTitle');
   var rangeSel = document.getElementById('rangeSel');
   var toastEl = document.getElementById('toast');
-  var timer = null, cur = 'overview', curArg = '', reqId = 0;
+  var timer = null, cur = 'home', curArg = '', reqId = 0;
 
   /* ---------------------------------------------------------- small helpers */
   function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -39,7 +39,7 @@
     return String.fromCodePoint.apply(null, cc.toUpperCase().split('').map(function (c) { return 127397 + c.charCodeAt(0); })) + ' ';
   }
   var EVT = {
-    logout: ['Signed out', 'info'], password_change: ['Password changed', 'warn'], login_new: ['New device', 'warn'], cloud_use: ['Cloud opened', 'info'], cloud_act: ['Cloud action', ''], cloud_sync: ['Cloud sync', ''], transfer_use: ['Transfer opened', 'info'], transfer_act: ['Transfer action', ''],
+    acct_notme: ['This was not me', 'bad'], logout: ['Signed out', 'info'], password_change: ['Password changed', 'warn'], login_new: ['New device', 'warn'], cloud_use: ['Cloud opened', 'info'], cloud_act: ['Cloud action', ''], cloud_sync: ['Cloud sync', ''], transfer_use: ['Transfer opened', 'info'], transfer_act: ['Transfer action', ''],
     login_ok: ['Signed in', 'good'], login_fail: ['Wrong password', 'bad'], login_blocked: ['Blocked', 'bad'], login_denied: ['Denied', 'warn'], login_2fa_step: ['Password ok, 2FA next', 'info'],
     '2fa_fail': ['Wrong 2FA code', 'bad'], signup_ok: ['Signed up', 'good'], signup_fail: ['Sign-up failed', 'warn'], signup_throttled: ['Sign-up slowed', 'warn'],
     reset_request: ['Reset started', 'info'], reset_ok: ['Password reset', 'good'], reset_fail: ['Reset failed', 'warn'], reset_throttled: ['Reset slowed', 'warn'],
@@ -100,11 +100,15 @@
 
   /* ---------------------------------------------------------- sections */
   var SECTIONS = [
+    ['home', 'Security home', 'M3 11l9-8 9 8M5 10v10h14V10'],
     ['overview', 'Overview', 'M3 12h4l3-8 4 16 3-8h4'],
     ['alerts', 'Alerts', 'M12 3l9 16H3L12 3zM12 10v4M12 17h.01'],
+    ['reports', 'Not me reports', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM12 8v5M12 16h.01'],
     ['events', 'Sign-in log', 'M4 6h16M4 12h16M4 18h10'],
     ['users', 'Members', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5'],
     ['blocks', 'Blocks', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8'],
+    ['access', 'Country and watch lists', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
+    ['audit', 'Admin actions', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'],
     ['traffic', 'Site traffic', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
     ['settings', 'Rules', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-1V5h-4v2l-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1v2h4v-2l2-1 2 1 2-4-2-1z']
   ];
@@ -162,17 +166,24 @@
   /* sign-in log */
   var logF = { event: '', q: '', ip: '', country: '', auto: '', uid: '', device: '', page: 1 };
   function logQuery(extra) { var p = { range: rangeSel.value }; Object.keys(logF).forEach(function (k) { if (logF[k] !== '' && logF[k] != null) p[k] = logF[k]; }); if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; }); return p; }
+  var WHY = { new_device: 'Device never seen on this account', device_not_exact: 'Familiar device, not the same one', new_country: 'First sign-in from this country', impossible_travel: 'Different country within 3 hours', odd_hour: 'An hour this member never signs in', automated_browser: 'Automated browser', many_names_from_ip: 'Many account names tried from this IP', many_wrong_passwords: 'Many wrong passwords in the last hour' };
+  function riskOf(r) { var x = {}; try { x = JSON.parse(r.extra || '{}') || {}; } catch (z) {} return x; }
+  function riskBadge(r) {
+    var x = riskOf(r); if (x.risk == null) return '';
+    var t = Number(x.risk) >= 60 ? 'bad' : Number(x.risk) >= 30 ? 'warn' : 'good';
+    return ' <span class="badge b-' + t + '" title="' + e((x.why || []).map(function (w) { return WHY[w] || w; }).join('; ')) + '">Risk ' + e(x.risk) + '</span>';
+  }
   function eventRow(r) {
     var det = '<dl class="kvs" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 18px;margin:0">'
       + [['Time', r.created_at], ['Screen', r.screen], ['Language', r.lang], ['Timezone', r.tz], ['Device time', r.local_time], ['Connection', r.network],
         ['Battery', r.battery != null ? r.battery + '%' + (r.charging === '1' || r.charging === 1 ? ' (charging)' : r.charging === '0' || r.charging === 0 ? ' (not charging)' : '') : ''],
-        ['Came from', r.referrer], ['Method', r.method], ['Reason', r.reason], ['Known device', Number(r.trusted) ? 'Yes' : 'No'], ['Looks automated', Number(r.automated) ? 'Yes' : 'No'], ['Network', r.net], ['Device id', r.dev_hash ? r.dev_hash.slice(0, 12) : '']]
+        ['Risk score', riskOf(r).risk != null ? riskOf(r).risk + ' out of 100' : ''], ['Risk because', (riskOf(r).why || []).map(function (w) { return WHY[w] || w; }).join('; ')], ['Came from', r.referrer], ['Method', r.method], ['Reason', r.reason], ['Known device', Number(r.trusted) ? 'Yes' : 'No'], ['Looks automated', Number(r.automated) ? 'Yes' : 'No'], ['Network', r.net], ['Device id', r.dev_hash ? r.dev_hash.slice(0, 12) : '']]
         .filter(function (x) { return x[1] !== '' && x[1] != null; }).map(function (x) { return '<div><dt class="muted" style="font-size:12px">' + e(x[0]) + '</dt><dd style="margin:0">' + e(x[1]) + '</dd></div>'; }).join('')
       + '</dl><p class="mono muted" style="margin:10px 0 0;word-break:break-all">' + e(r.ua) + '</p>'
       + '<div class="btnrow" style="margin-top:10px">' + (r.ip ? '<button class="btn sm" data-f="ip=' + e(r.ip) + '">All from this IP</button><button class="btn sm danger" data-blockip="' + e(r.ip) + '">Block IP</button>' : '')
       + (r.dev_hash ? '<button class="btn sm" data-f="device=' + e(r.dev_hash) + '">All from this device</button><button class="btn sm danger" data-blockdev="' + e(r.dev_hash) + '">Block device</button>' : '')
       + (r.user_id ? '<a class="btn sm" href="#users/' + e(r.user_id) + '">Open member</a>' : '') + '</div>';
-    return '<tr class="evr" style="cursor:pointer"><td class="muted" style="white-space:nowrap">' + e(r.created_at) + '<br><small>' + ago(r.ago) + '</small></td><td>' + evBadge(r.event) + (Number(r.automated) ? ' <span class="badge b-warn">bot?</span>' : '') + '</td>'
+    return '<tr class="evr" style="cursor:pointer"><td class="muted" style="white-space:nowrap">' + e(r.created_at) + '<br><small>' + ago(r.ago) + '</small></td><td>' + evBadge(r.event) + (Number(r.automated) ? ' <span class="badge b-warn">bot?</span>' : '') + riskBadge(r) + '</td>'
       + '<td>' + (r.user_id ? '<a href="#users/' + e(r.user_id) + '">' + e(r.ident || 'member') + '</a>' : '<span class="muted">' + e(r.ident || '-') + '</span>') + '</td>'
       + '<td class="mono">' + e(r.ip) + '<br><small class="muted" style="font-family:inherit">' + where(r) + '</small></td><td>' + devLabel(r) + '<br><small class="muted">' + e(r.screen || '') + '</small></td>'
       + '<td class="muted">' + e(r.reason || r.method || '') + (Number(r.trusted) ? '<br><small>known device</small>' : '') + '</td></tr>'
@@ -202,6 +213,7 @@
   }
 
   /* members */
+  function scoreBadge(v) { if (v == null) return '<span class="muted">-</span>'; v = Number(v); return '<span class="badge b-' + (v >= 70 ? 'good' : v >= 40 ? 'warn' : 'bad') + '">' + v + '</span>'; }
   var usrF = { q: '', sort: 'active', page: 1 };
   function users() {
     var my = ++reqId;
@@ -209,14 +221,14 @@
       if (my !== reqId) return;
       var pages = Math.max(1, Math.ceil(d.total / d.per));
       var h = head('Members', n(d.total) + ' accounts. Open one for devices, sessions, attackers and full history.');
-      h += '<div class="fbar"><input id="uQ" class="grow" type="search" placeholder="Search username, name, email, id or last IP" value="' + e(usrF.q) + '"><select id="uSort"><option value="active">Last active</option><option value="new">Newest</option><option value="fails">Most failures (24 h)</option><option value="name">Username</option></select><button class="btn sm pri" id="uGo">Search</button></div>';
-      h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>Member</th><th>Status</th><th>Last active</th><th>Last IP</th><th class="r">Failed (24 h)</th><th class="r">Sign-ins (30 d)</th><th class="r">Devices</th></tr></thead><tbody>'
+      h += '<div class="fbar"><input id="uQ" class="grow" type="search" placeholder="Search username, name, email, id or last IP" value="' + e(usrF.q) + '"><select id="uSort"><option value="active">Last active</option><option value="new">Newest</option><option value="fails">Most failures (24 h)</option><option value="name">Username</option><option value="score">Weakest security score</option></select><button class="btn sm pri" id="uGo">Search</button></div>';
+      h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>Member</th><th>Status</th><th>Last active</th><th>Last IP</th><th class="r">Failed (24 h)</th><th class="r">Sign-ins (30 d)</th><th class="r">Devices</th><th class="r">Score</th></tr></thead><tbody>'
         + (d.rows.map(function (r) {
           return '<tr><td><a href="#users/' + r.id + '"><b>' + e(r.username) + '</b></a><br><small class="muted">' + e(r.full_name) + ' - ' + e(r.email) + '</small></td>'
             + '<td>' + (r.online ? '<span class="badge b-good"><span class="live" style="margin:0"></span>Online</span>' : '<span class="badge">Offline</span>') + (r.account_status && r.account_status !== 'active' ? ' <span class="badge b-bad">' + e(r.account_status) + '</span>' : '') + (r.role && r.role !== 'user' && r.role !== 'member' ? ' <span class="badge b-ac">' + e(r.role) + '</span>' : '') + (Number(r.two_factor_enabled) ? ' <span class="badge b-info">2FA</span>' : '') + '</td>'
             + '<td class="muted">' + (r.last_active ? ago(r.ago) + '<br><small>' + e(r.last_active) + '</small>' : 'Never') + '</td><td class="mono">' + e(r.last_login_ip || '-') + '</td>'
-            + '<td class="r">' + (Number(r.fails) ? '<span style="color:var(--warn)">' + n(r.fails) + '</span>' : '0') + '</td><td class="r">' + n(r.ok30) + '</td><td class="r">' + n(r.devices) + '</td></tr>';
-        }).join('') || '<tr><td colspan="7" class="empty">No members found.</td></tr>') + '</tbody></table></div></div>';
+            + '<td class="r">' + (Number(r.fails) ? '<span style="color:var(--warn)">' + n(r.fails) + '</span>' : '0') + '</td><td class="r">' + n(r.ok30) + '</td><td class="r">' + n(r.devices) + '</td><td class="r">' + scoreBadge(r.score) + '</td></tr>';
+        }).join('') || '<tr><td colspan="8" class="empty">No members found.</td></tr>') + '</tbody></table></div></div>';
       h += '<div class="pager"><button class="btn sm" id="upPrev"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button><span class="muted">Page ' + d.page + ' of ' + pages + '</span><button class="btn sm" id="upNext"' + (d.page >= pages ? ' disabled' : '') + '>Next</button></div>';
       view.innerHTML = h;
       document.getElementById('uSort').value = usrF.sort;
@@ -270,7 +282,16 @@
   function exDetail(x) { try { var j = JSON.parse(x || '{}'); return j.detail || ''; } catch (z) { return ''; } }
 
   function userMore(d) {
-    var h = '', v = d.vstats || {};
+    var h = '', v = d.vstats || {}, sc = d.score || {}, uid = d.user.id;
+    h += '<h2 style="margin:22px 0 10px;font-size:16px">Security</h2>';
+    h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Account security score: ' + scoreBadge(sc.score) + ' out of 100</h3><span>the member sees only the number and tips</span></div>'
+      + '<div class="btnrow" style="margin-bottom:10px"><a class="btn sm" href="' + e(CFG.api) + '?a=export_user&id=' + e(uid) + '">Export this member (CSV)</a>'
+      + (d.watched ? '<span class="badge b-warn">On the watch list</span>' : '<button class="btn sm" data-watchadd="' + e(d.user.username) + '">Watch this member</button>')
+      + (d.forced ? ' <span class="badge b-bad">New password needed at next sign-in</span>' : '') + '</div>'
+      + '<div class="tw"><table class="t"><thead><tr><th>Factor</th><th class="r">Points</th><th>State</th></tr></thead><tbody>'
+      + ((sc.items || []).map(function (i) { return '<tr><td>' + e(i[0]) + '</td><td class="r">' + e(i[1]) + ' / ' + e(i[2]) + '</td><td class="muted">' + e(i[3]) + '</td></tr>'; }).join('')) + '</tbody></table></div>'
+      + ((sc.tips || []).length ? '<p class="muted" style="margin:10px 0 0">Tips the member sees: ' + (sc.tips || []).map(e).join(' ') + '</p>' : '') + '</div>';
+    if ((d.reports || []).length) h += tcard('"This wasn\'t me" reports', '', ['When', 'From', 'Status', 'Note'], d.reports.map(function (r) { return [muted(r.created_at), where(r) + ' ' + mono(r.ip), e(r.status), e(r.note || r.admin_note || '')]; }));
     h += '<h2 style="margin:22px 0 10px;font-size:16px">Page record</h2>';
     h += '<div class="grid g4" style="margin-bottom:14px">' + kpi('Page views', v.views || 0, 'all time, bots left out') + kpi('Days active', v.days || 0, 'first ' + (v.first || '-'))
       + kpi('Average time on a page', v.avg_s || 0, 'seconds. Last seen ' + (v.last || '-')) + kpi('Clicks', v.clicks || 0, 'recorded on pages') + '</div>';
@@ -356,11 +377,87 @@
     }).catch(function (x) { fail(x.message); });
   }
 
+  /* ---------------------------------------------------------- home, reports, access, audit */
+  function home() {
+    var my = ++reqId;
+    api('home').then(function (d) {
+      if (my !== reqId) return;
+      var k = d.kpi;
+      var h = head('Security home', 'What needs you today. Updates every minute.', '');
+      h += '<div class="grid g4" style="margin-bottom:14px">'
+        + kpi('Open "not me" reports', k.reports, 'members who pressed the button', k.reports ? 'bad' : '') + kpi('Risky sign-ins (24 h)', k.risky, 'risk ' + 60 + ' or more', k.risky ? 'warn' : '')
+        + kpi('Accounts under attack (24 h)', k.attacked, '3 or more wrong passwords', k.attacked ? 'warn' : '') + kpi('Impossible travel (24 h)', k.travel, 'different country within 3 hours', k.travel ? 'warn' : '') + '</div>';
+      h += '<div class="grid g4" style="margin-bottom:14px">'
+        + kpi('Active blocks', k.blocks, 'right now') + kpi('Weak accounts', k.weak, 'score under 40') + kpi('Average account score', k.avg, 'out of 100') + kpi('Members scored', k.scored, 'of ' + n(k.members) + ' members. The rest are scored when somebody opens them') + '</div>';
+      h += tcard('Not me reports waiting', 'newest first', ['Member', 'When', 'From', ''], (d.reports || []).map(function (r) { return ['<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username || r.user_id) + '</b></a>', muted(r.created_at), where(r) + ' ' + mono(r.ip), '<a class="btn sm" href="#reports">Open</a>']; }), 'None. Nobody has pressed "This wasn\'t me".');
+      h += tcard('Risky sign-ins (24 h)', 'the sign-in worked, the system did not like it', ['Member', 'When', 'From', 'Risk', 'Because'], (d.risky || []).map(function (r) {
+        var w = []; try { w = JSON.parse(r.why || '[]') || []; } catch (z) {}
+        return ['<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username || r.user_id) + '</b></a>', muted(r.created_at), where(r) + ' ' + mono(r.ip), '<span class="badge b-bad">' + e(r.risk) + '</span>', e(w.map(function (x) { return WHY[x] || x; }).join('; '))]; }), 'None.');
+      h += tcard('Accounts under attack (24 h)', 'wrong passwords on a real account', ['Member', 'Wrong passwords', 'Different IPs', 'Last'], (d.attacked || []).map(function (r) { return ['<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username) + '</b></a>', n(r.fails), n(r.ips), muted(r.last)]; }), 'None.');
+      h += '<div class="grid g2" style="margin-bottom:14px">'
+        + '<div class="card flush"><div class="card-h"><h3>Top attacking countries (7 days)</h3></div><div class="tw"><table class="t"><thead><tr><th>Country</th><th class="r">Tries</th><th class="r">IPs</th></tr></thead><tbody>'
+        + ((d.countries || []).map(function (r) { return '<tr><td>' + flag(r.country) + e(r.country) + '</td><td class="r">' + n(r.n) + '</td><td class="r">' + n(r.ips) + '</td></tr>'; }).join('') || '<tr><td colspan="3" class="muted">None.</td></tr>') + '</tbody></table></div></div>'
+        + '<div class="card flush"><div class="card-h"><h3>Top attacking networks (7 days)</h3></div><div class="tw"><table class="t"><thead><tr><th>Network</th><th class="r">Tries</th><th class="r">IPs</th><th class="r">Names</th></tr></thead><tbody>'
+        + ((d.nets || []).map(function (r) { return '<tr><td class="mono">' + e(r.net) + ' ' + flag(r.country) + '</td><td class="r">' + n(r.n) + '</td><td class="r">' + n(r.ips) + '</td><td class="r">' + n(r.names) + '</td></tr>'; }).join('') || '<tr><td colspan="4" class="muted">None.</td></tr>') + '</tbody></table></div></div></div>';
+      var labels = ['0-19', '20-39', '40-59', '60-79', '80-100'], dist = [0, 0, 0, 0, 0];
+      (d.dist || []).forEach(function (r) { dist[Math.min(4, Number(r.b))] = Number(r.n); });
+      h += '<div class="grid g2" style="margin-bottom:14px"><div class="card"><div class="card-h"><h3>Account score spread</h3><span>scored members</span></div>'
+        + barList(labels.map(function (l, i) { return { k: l, c: dist[i] }; }), 'k', 'c') + '</div>'
+        + '<div class="card"><div class="card-h"><h3>Sign-ins and risky sign-ins, 14 days</h3></div>'
+        + lineChart((d.rdays || []).map(function (r) { return { b: r.b, logins: Number(r.logins), risky: Number(r.risky) }; }), ['logins', 'risky'], ['#5aa9ff', '#f0616d'], ['Sign-ins', 'Risky'], 'day') + '</div></div>';
+      h += tcard('Weakest accounts', 'score under 40', ['Member', 'Score', 'Last active'], (d.weak || []).map(function (r) { return ['<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username) + '</b></a>', scoreBadge(r.score), muted(r.last_active || '')]; }), 'No weak accounts among the scored members.');
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function reports() {
+    var my = ++reqId;
+    api('reports').then(function (d) {
+      if (my !== reqId) return;
+      var h = head('Not me reports', 'A member pressed "This wasn\'t me". Their saved sign-ins were ended and a new password is needed at the next sign-in.', '');
+      h += (d.rows || []).map(function (r) {
+        var sn = {}; try { sn = JSON.parse(r.snapshot || '{}') || {}; } catch (z) {}
+        return '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3><a href="#users/' + e(r.user_id) + '">@' + e(r.username || r.user_id) + '</a> <span class="badge b-' + (r.status === 'new' ? 'bad' : r.status === 'seen' ? 'warn' : 'good') + '">' + e(r.status) + '</span></h3><span>' + e(r.created_at) + ' - report #' + e(r.id) + ' - score then ' + e(sn.score == null ? '-' : sn.score) + '</span></div>'
+          + '<div style="margin-bottom:8px">Pressed from ' + where(r) + ' ' + mono(r.ip) + ' - ' + devLabel(r) + (r.email ? ' - ' + e(r.email) : '') + '</div>'
+          + (r.note ? '<div style="margin-bottom:8px">Their note: ' + e(r.note) + '</div>' : '') + (r.admin_note ? '<div class="muted" style="margin-bottom:8px">Your note: ' + e(r.admin_note) + '</div>' : '')
+          + tcard('Latest records before the report', '', ['When', 'What', 'IP', 'Place', 'Device'], (sn.recent_logins || []).map(function (x) { return [muted(x.created_at), evBadge(x.event), mono(x.ip), where(x), devLabel(x)]; }))
+          + tcard('Devices on the account', '', ['Device', 'IP', 'Place', 'First seen', 'Last seen'], (sn.devices || []).map(function (x) { return [devLabel(x), mono(x.ip), where(x), muted(x.first_seen), muted(x.last_seen)]; }))
+          + '<div class="btnrow">' + (r.status === 'new' ? '<button class="btn sm" data-rep="' + e(r.id) + '" data-st="seen">Mark as seen</button>' : '') + (r.status !== 'done' ? '<button class="btn sm pri" data-rep="' + e(r.id) + '" data-st="done">Mark as done</button>' : '')
+          + '<a class="btn sm" href="#users/' + e(r.user_id) + '">Open member</a></div></div>';
+      }).join('') || '<div class="card"><div class="empty">No reports yet.</div></div>';
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function access() {
+    var my = ++reqId;
+    api('access').then(function (d) {
+      if (my !== reqId) return;
+      var cr = (d.rules || []).filter(function (r) { return r.kind === 'country'; }), wr = (d.rules || []).filter(function (r) { return r.kind === 'watch'; });
+      var h = head('Country and watch lists', 'Country list: devices an account does not know cannot sign in from these countries. Known devices still can. Watch list: you are alerted for every sign-in and wrong password.', '');
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Block sign-in from a country</h3></div><div class="fbar"><input id="rv_country" type="text" maxlength="2" placeholder="Code, like RU" style="width:120px"><input id="rn_country" class="grow" type="text" maxlength="200" placeholder="Note (optional)"><button class="btn sm pri" data-ruleadd="country">Add</button></div></div>';
+      h += tcard('Blocked countries', 'sign-in only. The site itself stays open', ['Country', 'Note', 'By', 'Added', ''], cr.map(function (r) { return [flag(r.value) + e(r.value), e(r.note), e(r.created_by), muted(r.created_at), '<button class="btn sm danger" data-ruledel="' + e(r.id) + '">Remove</button>']; }), 'No country is blocked.');
+      h += tcard('Where tries come from (30 days)', 'to help you decide', ['Country', 'Wrong or blocked tries', 'Good sign-ins', ''], (d.fails || []).map(function (r) { return [flag(r.country) + e(r.country), n(r.bad), n(r.ok), '<button class="btn sm" data-quick="country|' + e(r.country) + '">Block</button>']; }));
+      h += '<div class="card" style="margin:14px 0"><div class="card-h"><h3>Watch a member</h3></div><div class="fbar"><input id="rv_watch" type="text" placeholder="Username" style="width:200px"><input id="rn_watch" class="grow" type="text" maxlength="200" placeholder="Why (optional)"><button class="btn sm pri" data-ruleadd="watch">Add</button></div></div>';
+      h += tcard('Watched members', '', ['Member', 'Note', 'By', 'Added', ''], wr.map(function (r) { return ['@' + e(r.value), e(r.note), e(r.created_by), muted(r.created_at), '<button class="btn sm danger" data-ruledel="' + e(r.id) + '">Stop watching</button>']; }), 'Nobody is watched.');
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function audit() {
+    var my = ++reqId;
+    api('audit').then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = head('Admin actions', 'Everything an admin did on this page: blocks, sign-outs, lists, exports. Last 300.', '')
+        + tcard('', '', ['When', 'Admin', 'Action', 'Target', 'Detail', 'IP'], (d.rows || []).map(function (r) { return [muted(r.created_at), e(r.admin_name), '<span class="badge">' + e(r.action) + '</span>', e(r.target), e(r.detail), mono(r.ip)]; }), 'Nothing yet.');
+    }).catch(function (x) { fail(x.message); });
+  }
+
   /* ---------------------------------------------------------- routing */
   function route() {
-    var hash = (location.hash || '#overview').slice(1).split('/');
-    cur = hash[0] || 'overview'; curArg = hash[1] || '';
-    if (!SECTIONS.some(function (s) { return s[0] === cur; })) cur = 'overview';
+    var hash = (location.hash || '#home').slice(1).split('/');
+    cur = hash[0] || 'home'; curArg = hash[1] || '';
+    if (!SECTIONS.some(function (s) { return s[0] === cur; })) cur = 'home';
     var s = SECTIONS.filter(function (x) { return x[0] === cur; })[0];
     titleEl.textContent = (cur === 'users' && curArg) ? 'Member' : s[1];
     document.title = titleEl.textContent + ' | Security | PhotoZone Graphy Admin';
@@ -370,9 +467,9 @@
     rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, reports: reports, access: access, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     run();
-    if (cur === 'overview' || cur === 'alerts' || cur === 'blocks') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
+    if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
   }
   window.addEventListener('hashchange', route);
   rangeSel.addEventListener('change', route);
@@ -403,6 +500,11 @@
     if (t.dataset.signout) { if (!confirm('Sign this member out of every device?')) return; act(post('signout_user', { id: Number(t.dataset.signout) }), 'Signed out everywhere'); return; }
     if (t.dataset.rmdev) { act(post('remove_device', { id: Number(t.dataset.rmdev) }), 'Device forgotten'); return; }
     if (t.dataset.seen) { act(post('seen', { id: Number(t.dataset.seen) }), 'Marked as seen'); return; }
+    if (t.dataset.rep) { var rn = ''; if (t.dataset.st === 'done') { rn = prompt('Note for the record (optional)', ''); if (rn === null) return; } act(post('report_set', { id: Number(t.dataset.rep), status: t.dataset.st, note: rn || '' }), 'Saved', reports); return; }
+    if (t.dataset.ruleadd) { var rk = t.dataset.ruleadd; act(post('rule_add', { kind: rk, value: document.getElementById('rv_' + rk).value, note: document.getElementById('rn_' + rk).value }), 'Saved', access); return; }
+    if (t.dataset.quick) { var pq = t.dataset.quick.split('|'); if (!confirm('Stop sign-in from ' + pq[1] + ' on devices the account does not know? Known devices can still sign in.')) return; act(post('rule_add', { kind: pq[0], value: pq[1], note: 'added from the country table' }), 'Saved', access); return; }
+    if (t.dataset.ruledel) { act(post('rule_del', { id: Number(t.dataset.ruledel) }), 'Removed', route); return; }
+    if (t.dataset.watchadd) { act(post('rule_add', { kind: 'watch', value: t.dataset.watchadd, note: 'from member page' }), 'Member is on the watch list', route); return; }
     switch (t.id) {
       case 'seenAll': act(post('seen', { all: true }), 'All marked as seen'); break;
       case 'fGo': logF.event = document.getElementById('fEvent').value; logF.q = document.getElementById('fQ').value.trim(); logF.country = document.getElementById('fCountry').value.trim(); logF.auto = document.getElementById('fAuto').checked ? '1' : ''; logF.page = 1; events(); break;

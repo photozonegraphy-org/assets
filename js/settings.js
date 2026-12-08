@@ -878,6 +878,25 @@
       }).catch(function (e) { toast(e.message, 'error'); }).then(function () { b.disabled = false; });
     });
 
+    /* this wasn't me: first press asks to confirm, second press sends the report and signs this device out */
+    var notMe = $('#notMeBtn');
+    if (notMe) {
+      var nmTimer = null;
+      notMe.addEventListener('click', function () {
+        var b = this;
+        if (!b.dataset.sure) {
+          b.dataset.sure = '1'; b.textContent = 'Press again to confirm';
+          nmTimer = setTimeout(function () { delete b.dataset.sure; b.textContent = "This wasn't me"; }, 6000);
+          return;
+        }
+        clearTimeout(nmTimer); b.disabled = true; b.textContent = 'Sending...';
+        postJSON('/auth/not-me.php', {}).then(function (d) {
+          if (!d.success) throw new Error(d.error || 'Could not send the report.');
+          location.href = d.redirect || '/auth/forgot-password';
+        }).catch(function (e) { toast(e.message, 'error'); b.disabled = false; delete b.dataset.sure; b.textContent = "This wasn't me"; });
+      });
+    }
+
     /* sign out */
     $('#signOutBtn').addEventListener('click', function () {
       var b = this; b.disabled = true; b.textContent = 'Signing out...';
