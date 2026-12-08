@@ -31,11 +31,11 @@
   const PZG_LOGO_URL = 'https://img.photozonegraphy.com/assets/light_logo.png';
 
   const PREVIEW_MAX_DIMENSION = 900;
-  const PREVIEW_TARGET_BYTES = 50 * 1024;
+  const PREVIEW_TARGET_BYTES = 58 * 1024;   // grid picture: 40 to 60 KB WebP
   const PREVIEW_MIN_QUALITY = 0.35;
 
   const FULL_MAX_DIMENSION = 4000;
-  const FULL_TARGET_BYTES = 5 * 1024 * 1024;
+  const FULL_TARGET_BYTES = 9.5 * 1024 * 1024;   // watermarked main picture: always under 10 MB
   const FULL_MIN_QUALITY = 0.72;
 
   const WATERMARK_LOGO_WIDTH_RATIO = 0.16;
