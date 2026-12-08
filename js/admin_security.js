@@ -1,0 +1,375 @@
+/*! admin_security.js - PhotoZone Graphy security console (loaded by admin/admin_security.php).
+ *  Sections are fetched only when opened. Uses the classes of admin_analytics.css. */
+(function () {
+  'use strict';
+  var CFG = window.PZG_SEC || {};
+  var view = document.getElementById('view');
+  var navEl = document.getElementById('nav');
+  var titleEl = document.getElementById('pageTitle');
+  var rangeSel = document.getElementById('rangeSel');
+  var toastEl = document.getElementById('toast');
+  var timer = null, cur = 'overview', curArg = '', reqId = 0;
+
+  /* ---------------------------------------------------------- small helpers */
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function n(v) { return Number(v || 0).toLocaleString('en-US'); }
+  function ago(s) {
+    s = Number(s);
+    if (isNaN(s)) return '';
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+    return Math.floor(s / 86400) + ' d ago';
+  }
+  function toast(msg, bad) {
+    toastEl.textContent = msg; toastEl.hidden = false; toastEl.style.borderColor = bad ? 'var(--bad)' : '';
+    clearTimeout(toastEl._t); toastEl._t = setTimeout(function () { toastEl.hidden = true; }, 3200);
+  }
+  function api(action, params) {
+    var q = new URLSearchParams(params || {}); q.set('a', action);
+    return fetch(CFG.api + '?' + q.toString(), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
+  }
+  function post(action, body) {
+    return fetch(CFG.api + '?a=' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
+  }
+  function flag(cc) {
+    if (!cc || cc.length !== 2) return '';
+    return String.fromCodePoint.apply(null, cc.toUpperCase().split('').map(function (c) { return 127397 + c.charCodeAt(0); })) + ' ';
+  }
+  var EVT = {
+    login_ok: ['Signed in', 'good'], login_fail: ['Wrong password', 'bad'], login_blocked: ['Blocked', 'bad'], login_denied: ['Denied', 'warn'], login_2fa_step: ['Password ok, 2FA next', 'info'],
+    '2fa_fail': ['Wrong 2FA code', 'bad'], signup_ok: ['Signed up', 'good'], signup_fail: ['Sign-up failed', 'warn'], signup_throttled: ['Sign-up slowed', 'warn'],
+    reset_request: ['Reset started', 'info'], reset_ok: ['Password reset', 'good'], reset_fail: ['Reset failed', 'warn'], reset_throttled: ['Reset slowed', 'warn'],
+    turnstile_fail: ['Captcha failed', 'warn'], user_warned: ['Owner warned', 'info'], admin_block: ['Admin block', 'info'], admin_unblock: ['Admin unblock', 'info'], admin_signout: ['Admin sign-out', 'info']
+  };
+  function evBadge(ev) { var x = EVT[ev] || [ev, '']; return '<span class="badge' + (x[1] ? ' b-' + x[1] : '') + '">' + e(x[0]) + '</span>'; }
+  function loading() { view.innerHTML = '<div class="empty">Loading...</div>'; }
+  function fail(msg) { view.innerHTML = '<div class="err">' + e(msg || 'Could not load this section.') + '</div>'; }
+  function head(h, p, extra) { return '<div class="head"><div><h2>' + e(h) + '</h2>' + (p ? '<p>' + e(p) + '</p>' : '') + '</div>' + (extra || '') + '</div>'; }
+  function kpi(label, val, sub, tone) { return '<div class="card kpi"><div class="k-l">' + e(label) + '</div><div class="k-v"' + (tone ? ' style="color:var(--' + tone + ')"' : '') + '>' + n(val) + '</div><div class="k-s">' + e(sub || '') + '</div></div>'; }
+  function barList(rows, labelKey, valKey, fmt) {
+    var max = 0; rows.forEach(function (r) { max = Math.max(max, Number(r[valKey]) || 0); });
+    if (!rows.length) return '<div class="empty" style="padding:18px">Nothing in this range.</div>';
+    return '<div class="bl">' + rows.map(function (r) {
+      var v = Number(r[valKey]) || 0;
+      return '<div class="bl-r"><span class="l">' + (fmt ? fmt(r) : e(r[labelKey])) + '</span><span class="v">' + n(v) + '</span><span class="bar"><i style="width:' + (max ? Math.max(2, v / max * 100) : 0) + '%"></i></span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------------------------------------------------------- charts (plain SVG) */
+  function lineChart(rows, keys, colors, names, bucket) {
+    if (!rows.length) return '<div class="empty">No data in this range.</div>';
+    var W = 720, H = 230, L = 38, R = 8, T = 10, B = 26, max = 1;
+    rows.forEach(function (r) { keys.forEach(function (k) { max = Math.max(max, Number(r[k]) || 0); }); });
+    var step = (W - L - R) / Math.max(1, rows.length - 1);
+    function X(i) { return L + (rows.length === 1 ? (W - L - R) / 2 : i * step); }
+    function Y(v) { return T + (H - T - B) * (1 - (Number(v) || 0) / max); }
+    var g = '';
+    for (var i = 0; i <= 4; i++) {
+      var y = T + (H - T - B) * i / 4;
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="var(--grid)"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10.5" fill="var(--mu)">' + n(Math.round(max * (1 - i / 4))) + '</text>';
+    }
+    var every = Math.ceil(rows.length / 8);
+    rows.forEach(function (r, i2) {
+      if (i2 % every === 0) {
+        var lab = String(r.b || '').slice(bucket === 'hour' ? 5 : 5);
+        g += '<text x="' + X(i2) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="10.5" fill="var(--mu)">' + e(lab) + '</text>';
+      }
+    });
+    keys.forEach(function (k, ki) {
+      var pts = rows.map(function (r, i3) { return X(i3).toFixed(1) + ',' + Y(r[k]).toFixed(1); }).join(' ');
+      g += '<polyline fill="none" stroke="' + colors[ki] + '" stroke-width="2" stroke-linejoin="round" points="' + pts + '"/>';
+      rows.forEach(function (r, i4) { g += '<circle cx="' + X(i4).toFixed(1) + '" cy="' + Y(r[k]).toFixed(1) + '" r="' + (rows.length > 40 ? 1.5 : 3) + '" fill="' + colors[ki] + '"><title>' + e(names[ki]) + ' ' + e(r.b) + ': ' + n(r[k]) + '</title></circle>'; });
+    });
+    var legend = '<div class="legend">' + names.map(function (nm, i5) { return '<span><i style="background:' + colors[i5] + '"></i>' + e(nm) + '</span>'; }).join('') + '</div>';
+    return legend + '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img">' + g + '</svg></div>';
+  }
+  function heat(rows, key) {
+    var m = {}, max = 1; rows.forEach(function (r) { m[r.h] = Number(r[key]) || 0; max = Math.max(max, m[r.h]); });
+    var s = '<div class="hm-wrap"><div class="hm"><span></span>';
+    for (var h = 0; h < 24; h++) s += '<span class="h">' + h + '</span>';
+    s += '<span>' + e(key === 'fail' ? 'Fail' : 'OK') + '</span>';
+    for (var h2 = 0; h2 < 24; h2++) { var v = m[h2] || 0; s += '<span class="c" title="' + h2 + ':00 - ' + n(v) + '" style="background:rgba(var(--ac-rgb),' + (v ? 0.12 + 0.88 * v / max : 0.05).toFixed(2) + ')"></span>'; }
+    return s + '</div></div>';
+  }
+  function devLabel(r) { return e((r.browser || '?') + ' / ' + (r.os || '?') + (r.device_type ? ' / ' + r.device_type : '')); }
+  function where(r) { return flag(r.country) + e(((r.city ? r.city + ', ' : '') + (r.country || '')) || 'Unknown'); }
+
+  /* ---------------------------------------------------------- sections */
+  var SECTIONS = [
+    ['overview', 'Overview', 'M3 12h4l3-8 4 16 3-8h4'],
+    ['alerts', 'Alerts', 'M12 3l9 16H3L12 3zM12 10v4M12 17h.01'],
+    ['events', 'Sign-in log', 'M4 6h16M4 12h16M4 18h10'],
+    ['users', 'Members', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5'],
+    ['blocks', 'Blocks', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8'],
+    ['traffic', 'Site traffic', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+    ['settings', 'Rules', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-1V5h-4v2l-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1v2h4v-2l2-1 2 1 2-4-2-1z']
+  ];
+  function buildNav(unseen) {
+    navEl.innerHTML = SECTIONS.map(function (s) {
+      var b = (s[0] === 'alerts' && unseen) ? ' <span class="badge b-bad" style="margin-left:auto">' + n(unseen) + '</span>' : '';
+      return '<a href="#' + s[0] + '" data-s="' + s[0] + '" class="' + (s[0] === cur ? 'on' : '') + '"><svg viewBox="0 0 24 24"><path d="' + s[2] + '"/></svg><span>' + e(s[1]) + '</span>' + b + '</a>';
+    }).join('');
+  }
+
+  function overview() {
+    var my = ++reqId;
+    api('overview', { range: rangeSel.value }).then(function (d) {
+      if (my !== reqId) return;
+      var k = d.kpi, rate = (k.ok + k.fail) ? Math.round(k.fail / (k.ok + k.fail) * 100) : 0;
+      buildNav(k.unseen);
+      var h = head('Security overview', 'Sign-ins, attacks and members for the chosen range. Times are server time.');
+      if (k.unseen) h += '<div class="banner warn"><b>' + n(k.unseen) + ' new alert' + (k.unseen === 1 ? '' : 's') + '.</b> <a href="#alerts">Open alerts</a></div>';
+      h += '<div class="grid g4">' + kpi('Successful sign-ins', k.ok, n(k.new_dev) + ' from a new device', 'good') + kpi('Wrong passwords', k.fail, rate + '% of all sign-in tries', k.fail ? 'warn' : '')
+        + kpi('Blocked attempts', k.blocked, n(k.blocks) + ' blocks active now', k.blocked ? 'bad' : '') + kpi('New members', k.signup, n(k.signup_fail) + ' sign-up tries stopped') + '</div>';
+      h += '<div class="grid g4">' + kpi('Active now', k.online, n(k.day) + ' in the last 24 hours') + kpi('IPs with failures', k.fail_ips, n(k.auto) + ' look automated')
+        + kpi('Password resets', k.reset_ok, n(k.reset) + ' started') + kpi('Wrong 2FA codes', k.fa_fail, n(k.turnstile) + ' captcha failures') + '</div>';
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Sign-ins over time</h3><span>' + (d.bucket === 'hour' ? 'per hour' : 'per day') + '</span></div>'
+        + lineChart(d.series, ['ok', 'fail', 'blk', 'su'], ['#3ecf8e', '#e9b44c', '#f0616d', '#5aa9ff'], ['Signed in', 'Wrong password', 'Blocked', 'Sign-ups'], d.bucket) + '</div>';
+      h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Failures by hour of day</h3><span>server time</span></div>' + heat(d.hours, 'fail') + '<div style="height:10px"></div>' + heat(d.hours, 'ok') + '</div>'
+        + '<div class="card"><div class="card-h"><h3>What happened</h3></div>' + barList(d.reasons, 'reason', 'n', function (r) { return evBadge(r.event) + ' <span class="muted">' + e(r.reason || '') + '</span>'; }) + '</div></div>';
+      h += '<div class="grid g2"><div class="card flush"><div class="card-h"><h3>IPs with the most failures</h3></div><div class="tw"><table class="t"><thead><tr><th>IP</th><th>Place</th><th class="r">Tries</th><th class="r">Accounts</th><th></th></tr></thead><tbody>'
+        + (d.top_ips.map(function (r) { return '<tr><td class="mono"><a href="#events" data-f="ip=' + e(r.ip) + '">' + e(r.ip) + '</a></td><td>' + where(r) + '</td><td class="r">' + n(r.n) + '</td><td class="r">' + n(r.idents) + '</td><td class="r"><button class="btn sm danger" data-blockip="' + e(r.ip) + '">Block</button></td></tr>'; }).join('') || '<tr><td colspan="5" class="muted">None.</td></tr>')
+        + '</tbody></table></div></div>'
+        + '<div class="card flush"><div class="card-h"><h3>Most targeted accounts</h3></div><div class="tw"><table class="t"><thead><tr><th>Name</th><th class="r">Tries</th><th class="r">IPs</th><th>Last</th></tr></thead><tbody>'
+        + (d.top_targets.map(function (r) { return '<tr><td>' + (r.uid ? '<a href="#users/' + e(r.uid) + '">' + e(r.ident) + '</a>' : '<span class="muted">' + e(r.ident || 'unknown name') + '</span>') + '</td><td class="r">' + n(r.n) + '</td><td class="r">' + n(r.ips) + '</td><td class="muted">' + e(r.last) + '</td></tr>'; }).join('') || '<tr><td colspan="4" class="muted">None.</td></tr>')
+        + '</tbody></table></div></div></div>';
+      h += '<div class="grid g3"><div class="card"><div class="card-h"><h3>Countries</h3><span>failures</span></div>' + barList(d.countries, 'country', 'fail', function (r) { return flag(r.country) + e(r.country) + ' <span class="muted">(' + n(r.ok) + ' ok)</span>'; }) + '</div>'
+        + '<div class="card"><div class="card-h"><h3>Devices</h3></div>' + barList(d.devices.map(function (r) { r.t = Number(r.fail) + Number(r.ok); return r; }), 'browser', 't', function (r) { return devLabel(r) + ' <span class="muted">(' + n(r.fail) + ' failed)</span>'; }) + '</div>'
+        + '<div class="card"><div class="card-h"><h3>Connections and batteries</h3><span>successful sign-ins</span></div>' + barList(d.networks, 'network', 'n')
+        + '<p class="muted" style="margin:12px 0 0;font-size:12.5px">Battery known for ' + n(d.battery.known) + ' of ' + n(d.battery.total) + ' sign-ins' + (d.battery.known ? ', average ' + Math.round(d.battery.avg_level) + '%, ' + n(d.battery.charging) + ' charging' : '') + '. Only Chrome-based browsers share it.</p></div></div>';
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function alerts() {
+    api('alerts').then(function (d) {
+      buildNav(d.unseen);
+      var h = head('Alerts', 'Attacks the system caught. Each one also went to your web notifications and email.', d.unseen ? '<button class="btn sm" id="seenAll">Mark all as seen</button>' : '');
+      if (!d.items.length) h += '<div class="card"><div class="empty">No alerts yet. That is good news.</div></div>';
+      d.items.forEach(function (a) {
+        h += '<div class="card" style="margin-bottom:12px' + (a.seen === '0' || a.seen === 0 ? ';border-color:var(--bad)' : '') + '"><div class="card-h"><h3>' + e(a.title) + '</h3><span>' + e(a.created_at) + ' (' + ago(a.ago) + ')' + (Number(a.emailed) ? ' - emailed' : '') + '</span></div>'
+          + '<pre class="mono" style="white-space:pre-wrap;margin:0 0 10px;color:var(--mu)">' + e(a.body) + '</pre>'
+          + (Number(a.seen) ? '<span class="badge">Seen</span>' : '<button class="btn sm" data-seen="' + a.id + '">Mark as seen</button>') + '</div>';
+      });
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  /* sign-in log */
+  var logF = { event: '', q: '', ip: '', country: '', auto: '', uid: '', device: '', page: 1 };
+  function logQuery(extra) { var p = { range: rangeSel.value }; Object.keys(logF).forEach(function (k) { if (logF[k] !== '' && logF[k] != null) p[k] = logF[k]; }); if (extra) Object.keys(extra).forEach(function (k) { p[k] = extra[k]; }); return p; }
+  function eventRow(r) {
+    var det = '<dl class="kvs" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 18px;margin:0">'
+      + [['Time', r.created_at], ['Screen', r.screen], ['Language', r.lang], ['Timezone', r.tz], ['Device time', r.local_time], ['Connection', r.network],
+        ['Battery', r.battery != null ? r.battery + '%' + (r.charging === '1' || r.charging === 1 ? ' (charging)' : r.charging === '0' || r.charging === 0 ? ' (not charging)' : '') : ''],
+        ['Came from', r.referrer], ['Method', r.method], ['Reason', r.reason], ['Known device', Number(r.trusted) ? 'Yes' : 'No'], ['Looks automated', Number(r.automated) ? 'Yes' : 'No'], ['Network', r.net], ['Device id', r.dev_hash ? r.dev_hash.slice(0, 12) : '']]
+        .filter(function (x) { return x[1] !== '' && x[1] != null; }).map(function (x) { return '<div><dt class="muted" style="font-size:12px">' + e(x[0]) + '</dt><dd style="margin:0">' + e(x[1]) + '</dd></div>'; }).join('')
+      + '</dl><p class="mono muted" style="margin:10px 0 0;word-break:break-all">' + e(r.ua) + '</p>'
+      + '<div class="btnrow" style="margin-top:10px">' + (r.ip ? '<button class="btn sm" data-f="ip=' + e(r.ip) + '">All from this IP</button><button class="btn sm danger" data-blockip="' + e(r.ip) + '">Block IP</button>' : '')
+      + (r.dev_hash ? '<button class="btn sm" data-f="device=' + e(r.dev_hash) + '">All from this device</button><button class="btn sm danger" data-blockdev="' + e(r.dev_hash) + '">Block device</button>' : '')
+      + (r.user_id ? '<a class="btn sm" href="#users/' + e(r.user_id) + '">Open member</a>' : '') + '</div>';
+    return '<tr class="evr" style="cursor:pointer"><td class="muted" style="white-space:nowrap">' + e(r.created_at) + '<br><small>' + ago(r.ago) + '</small></td><td>' + evBadge(r.event) + (Number(r.automated) ? ' <span class="badge b-warn">bot?</span>' : '') + '</td>'
+      + '<td>' + (r.user_id ? '<a href="#users/' + e(r.user_id) + '">' + e(r.ident || 'member') + '</a>' : '<span class="muted">' + e(r.ident || '-') + '</span>') + '</td>'
+      + '<td class="mono">' + e(r.ip) + '<br><small class="muted" style="font-family:inherit">' + where(r) + '</small></td><td>' + devLabel(r) + '<br><small class="muted">' + e(r.screen || '') + '</small></td>'
+      + '<td class="muted">' + e(r.reason || r.method || '') + (Number(r.trusted) ? '<br><small>known device</small>' : '') + '</td></tr>'
+      + '<tr hidden class="evd"><td colspan="6" style="background:var(--card2)">' + det + '</td></tr>';
+  }
+  function events() {
+    var my = ++reqId;
+    var qs = logQuery({ page: logF.page });
+    api('events', qs).then(function (d) {
+      if (my !== reqId) return;
+      var csv = CFG.api + '?' + new URLSearchParams(Object.assign({ a: 'export' }, logQuery())).toString();
+      var pages = Math.max(1, Math.ceil(d.total / d.per));
+      var h = head('Sign-in log', n(d.total) + ' records. Click a row for every device detail we captured.', '<a class="btn sm" href="' + e(csv) + '">Export CSV</a>');
+      h += '<div class="fbar"><select id="fEvent"><option value="">All events</option><option value="fail">All failures</option><option value="ok">All successes</option><option value="blocked">Blocked or denied</option><option value="signup">Sign-ups</option><option value="reset">Password resets</option>'
+        + Object.keys(EVT).map(function (k) { return '<option value="' + k + '">' + e(EVT[k][0]) + '</option>'; }).join('') + '</select>'
+        + '<input id="fQ" class="grow" type="search" placeholder="Search name, IP, city, browser, reason" value="' + e(logF.q) + '">'
+        + '<input id="fCountry" type="text" maxlength="2" placeholder="Country" style="width:90px" value="' + e(logF.country) + '">'
+        + '<label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fAuto"' + (logF.auto === '1' ? ' checked' : '') + '> Looks automated</label>'
+        + '<button class="btn sm pri" id="fGo">Filter</button><button class="btn sm" id="fClear">Clear</button></div>';
+      if (logF.ip || logF.uid || logF.device) h += '<div class="chips" style="margin-bottom:10px">' + (logF.ip ? '<span class="chip ac">IP ' + e(logF.ip) + '</span>' : '') + (logF.uid ? '<span class="chip ac">Member ' + e(logF.uid) + '</span>' : '') + (logF.device ? '<span class="chip ac">Device ' + e(logF.device.slice(0, 10)) + '</span>' : '') + '</div>';
+      h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>Time</th><th>Event</th><th>Name</th><th>IP and place</th><th>Device</th><th>Details</th></tr></thead><tbody>'
+        + (d.rows.map(eventRow).join('') || '<tr><td colspan="6" class="empty">No records match.</td></tr>') + '</tbody></table></div></div>';
+      h += '<div class="pager"><button class="btn sm" id="pPrev"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button><span class="muted">Page ' + d.page + ' of ' + pages + '</span><button class="btn sm" id="pNext"' + (d.page >= pages ? ' disabled' : '') + '>Next</button></div>';
+      view.innerHTML = h;
+      document.getElementById('fEvent').value = logF.event;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  /* members */
+  var usrF = { q: '', sort: 'active', page: 1 };
+  function users() {
+    var my = ++reqId;
+    api('users', usrF).then(function (d) {
+      if (my !== reqId) return;
+      var pages = Math.max(1, Math.ceil(d.total / d.per));
+      var h = head('Members', n(d.total) + ' accounts. Open one for devices, sessions, attackers and full history.');
+      h += '<div class="fbar"><input id="uQ" class="grow" type="search" placeholder="Search username, name, email, id or last IP" value="' + e(usrF.q) + '"><select id="uSort"><option value="active">Last active</option><option value="new">Newest</option><option value="fails">Most failures (24 h)</option><option value="name">Username</option></select><button class="btn sm pri" id="uGo">Search</button></div>';
+      h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>Member</th><th>Status</th><th>Last active</th><th>Last IP</th><th class="r">Failed (24 h)</th><th class="r">Sign-ins (30 d)</th><th class="r">Devices</th></tr></thead><tbody>'
+        + (d.rows.map(function (r) {
+          return '<tr><td><a href="#users/' + r.id + '"><b>' + e(r.username) + '</b></a><br><small class="muted">' + e(r.full_name) + ' - ' + e(r.email) + '</small></td>'
+            + '<td>' + (r.online ? '<span class="badge b-good"><span class="live" style="margin:0"></span>Online</span>' : '<span class="badge">Offline</span>') + (r.account_status && r.account_status !== 'active' ? ' <span class="badge b-bad">' + e(r.account_status) + '</span>' : '') + (r.role && r.role !== 'user' && r.role !== 'member' ? ' <span class="badge b-ac">' + e(r.role) + '</span>' : '') + (Number(r.two_factor_enabled) ? ' <span class="badge b-info">2FA</span>' : '') + '</td>'
+            + '<td class="muted">' + (r.last_active ? ago(r.ago) + '<br><small>' + e(r.last_active) + '</small>' : 'Never') + '</td><td class="mono">' + e(r.last_login_ip || '-') + '</td>'
+            + '<td class="r">' + (Number(r.fails) ? '<span style="color:var(--warn)">' + n(r.fails) + '</span>' : '0') + '</td><td class="r">' + n(r.ok30) + '</td><td class="r">' + n(r.devices) + '</td></tr>';
+        }).join('') || '<tr><td colspan="7" class="empty">No members found.</td></tr>') + '</tbody></table></div></div>';
+      h += '<div class="pager"><button class="btn sm" id="upPrev"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button><span class="muted">Page ' + d.page + ' of ' + pages + '</span><button class="btn sm" id="upNext"' + (d.page >= pages ? ' disabled' : '') + '>Next</button></div>';
+      view.innerHTML = h;
+      document.getElementById('uSort').value = usrF.sort;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function userDetail(id) {
+    var my = ++reqId;
+    api('user', { id: id }).then(function (d) {
+      if (my !== reqId) return;
+      var u = d.user;
+      var h = '<p><a href="#users">&larr; All members</a></p>' + head('@' + u.username, u.full_name + ' - ' + u.email,
+        '<div class="btnrow"><button class="btn sm" data-signout="' + u.id + '">Sign out everywhere</button>'
+        + (d.blocked.length ? d.blocked.map(function (b) { return '<button class="btn sm pri" data-unblock="' + b.id + '">Unblock sign-in</button>'; }).join('') : '<button class="btn sm danger" data-blockacct="' + e(u.username) + '">Block sign-in</button>')
+        + '<a class="btn sm" href="#events" data-f="uid=' + u.id + '">Full log</a></div>');
+      if (d.blocked.length) h += '<div class="banner warn"><b>Sign-in to this account is blocked.</b> ' + e(d.blocked[0].reason) + (d.blocked[0].until ? ' Until ' + e(d.blocked[0].until) + '.' : ' Until you lift it.') + '</div>';
+      h += '<div class="grid g4">' + '<div class="card kpi"><div class="k-l">Status</div><div class="k-v" style="font-size:20px">' + (u.online ? '<span class="live"></span>Online now' : 'Offline') + '</div><div class="k-s">Last active ' + (u.last_active ? ago(u.ago) + ' (' + e(u.last_active) + ')' : 'never') + '</div></div>'
+        + '<div class="card kpi"><div class="k-l">Account</div><div class="k-v" style="font-size:20px">' + e(u.account_status) + '</div><div class="k-s">Joined ' + e(u.created_at) + (Number(u.two_factor_enabled) ? ' - 2FA on' : ' - 2FA off') + '</div></div>'
+        + '<div class="card kpi"><div class="k-l">Last sign-in</div><div class="k-v mono" style="font-size:18px">' + e(u.last_login_ip || '-') + '</div><div class="k-s">' + e((u.last_login_user_agent || '').slice(0, 70)) + '</div></div>'
+        + '<div class="card kpi"><div class="k-l">Signup place</div><div class="k-v" style="font-size:20px">' + e(u.city || '-') + ' ' + e(u.country || '') + '</div><div class="k-s">Signup IP ' + e(u.registration_ip || '-') + '</div></div></div>';
+      h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Counts</h3></div>' + (d.counts.map(function (c) { return '<div class="hc" style="display:flex;gap:10px;justify-content:space-between;padding:4px 0">' + evBadge(c.event) + '<span class="muted">' + n(c.n) + ' - last ' + e(c.last) + '</span></div>'; }).join('') || '<div class="empty">No records.</div>')
+        + '<div class="card-h" style="margin-top:14px"><h3>Countries</h3></div><div class="chips">' + (d.countries.map(function (c) { return '<span class="chip">' + flag(c.country) + e(c.country) + ' ' + n(c.n) + '</span>'; }).join('') || '<span class="muted">None</span>') + '</div></div>'
+        + '<div class="card flush"><div class="card-h"><h3>Who tried to get in (7 days)</h3></div><div class="tw"><table class="t"><thead><tr><th>IP</th><th>Place</th><th>Device</th><th class="r">Tries</th><th></th></tr></thead><tbody>'
+        + (d.attackers.map(function (a) { return '<tr><td class="mono">' + e(a.ip) + '</td><td>' + where(a) + '</td><td>' + e(a.browser + ' / ' + a.os) + '</td><td class="r">' + n(a.n) + '</td><td class="r"><button class="btn sm danger" data-blockip="' + e(a.ip) + '">Block</button></td></tr>'; }).join('') || '<tr><td colspan="5" class="muted">No failed tries.</td></tr>') + '</tbody></table></div></div></div>';
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Known devices</h3><span>a device is added after a successful sign-in</span></div><div class="tw"><table class="t"><thead><tr><th>Device</th><th>IP and place</th><th>First seen</th><th>Last seen</th><th class="r">Sign-ins</th><th></th></tr></thead><tbody>'
+        + (d.devices.map(function (x) { return '<tr><td>' + devLabel(x) + '<br><small class="muted mono">' + e(x.dev_hash.slice(0, 12)) + '</small></td><td class="mono">' + e(x.ip) + '<br><small class="muted" style="font-family:inherit">' + where(x) + '</small></td><td class="muted">' + e(x.first_seen) + '</td><td class="muted">' + e(x.last_seen) + '</td><td class="r">' + n(x.success_count) + '</td><td class="r"><button class="btn sm" data-rmdev="' + x.id + '">Forget</button></td></tr>'; }).join('') || '<tr><td colspan="6" class="muted">None yet.</td></tr>') + '</tbody></table></div></div>';
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Signed-in sessions</h3><span>' + n(d.sessions.length) + ' devices stay signed in</span></div><div class="tw"><table class="t"><thead><tr><th>Device</th><th>IP</th><th>Last used</th><th>Expires</th></tr></thead><tbody>'
+        + (d.sessions.map(function (s) { return '<tr><td class="muted" style="max-width:380px;overflow:hidden;text-overflow:ellipsis">' + e(s.user_agent) + '</td><td class="mono">' + e(s.ip_address) + '</td><td class="muted">' + e(s.last_used_at) + '</td><td class="muted">' + e(s.expires_at) + '</td></tr>'; }).join('') || '<tr><td colspan="4" class="muted">No saved sessions.</td></tr>') + '</tbody></table></div></div>';
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Recent activity</h3><span>last 100 records. Click a row for details</span></div><div class="tw"><table class="t"><thead><tr><th>Time</th><th>Event</th><th>Name</th><th>IP and place</th><th>Device</th><th>Details</th></tr></thead><tbody>'
+        + (d.events.map(eventRow).join('') || '<tr><td colspan="6" class="muted">No records.</td></tr>') + '</tbody></table></div></div>';
+      if (d.history.length) {
+        var cols = Object.keys(d.history[0]).filter(function (c) { return c !== 'id' && c !== 'user_id' && c !== 'user_agent'; });
+        h += '<div class="card flush"><div class="card-h"><h3>Older sign-in history</h3></div><div class="tw"><table class="t"><thead><tr>' + cols.map(function (c) { return '<th>' + e(c.replace(/_/g, ' ')) + '</th>'; }).join('') + '</tr></thead><tbody>'
+          + d.history.map(function (r) { return '<tr>' + cols.map(function (c) { return '<td class="muted">' + e(r[c]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
+      }
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  var showAllBlocks = false;
+  function blocks() {
+    var my = ++reqId;
+    api('blocks', { all: showAllBlocks ? '1' : '' }).then(function (d) {
+      if (my !== reqId) return;
+      var KIND = { acct: 'Account', ip: 'IP', device: 'Device', net: 'Network', fp: 'Device profile' };
+      var h = head('Blocks', 'Blocked accounts, IPs, devices and networks. Automatic blocks end by themselves, admin blocks stay until you lift them.',
+        '<label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="allBlocks"' + (showAllBlocks ? ' checked' : '') + '> Show ended blocks</label>');
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Block something</h3></div><div class="fbar" style="margin:0"><select id="bKind"><option value="ip">IP address</option><option value="acct">Account (username or email)</option><option value="net">Network (203.0.113)</option><option value="device">Device id</option></select>'
+        + '<input id="bVal" class="grow" type="text" placeholder="Value"><input id="bHours" type="number" min="0" max="8760" placeholder="Hours (0 = until lifted)" style="width:200px"><input id="bNote" type="text" maxlength="100" placeholder="Note (optional)" style="width:200px"><button class="btn sm danger" id="bGo">Block</button></div></div>';
+      h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>What</th><th>Why</th><th>Started</th><th>Ends</th><th class="r">Hits</th><th class="r">Times</th><th></th></tr></thead><tbody>'
+        + (d.rows.map(function (r) {
+          var on = Number(r.active) && (!r.until || new Date(r.until.replace(' ', 'T')) > new Date(0));
+          var snap = ''; try { var s = r.snapshot ? JSON.parse(r.snapshot) : null; if (s && s.country) snap = ' ' + flag(s.country) + e(s.city || ''); } catch (x) {}
+          return '<tr><td><span class="badge' + (Number(r.manual) ? ' b-ac' : '') + '">' + e(KIND[r.kind] || r.kind) + '</span> ' + e(r.label) + snap + '</td><td class="muted">' + e(r.reason) + (Number(r.manual) ? ' (admin)' : '') + '</td><td class="muted">' + e(r.created_at) + '</td><td class="muted">' + (r.until ? e(r.until) : 'Until lifted') + '</td><td class="r">' + n(r.hits) + '</td><td class="r">' + n(r.times) + '</td><td class="r">' + (Number(r.active) ? '<button class="btn sm pri" data-unblock="' + r.id + '">Unblock</button>' : '<span class="muted">Ended</span>') + '</td></tr>';
+        }).join('') || '<tr><td colspan="7" class="empty">Nothing is blocked.</td></tr>') + '</tbody></table></div></div>';
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function traffic() {
+    var my = ++reqId;
+    api('traffic', { range: rangeSel.value }).then(function (d) {
+      if (my !== reqId) return;
+      var k = d.kpi || {};
+      var h = head('Site traffic', 'People only (bots and your team are left out). The full report is on the analytics page.', '<a class="btn sm" href="/admin/admin_analytics">Open analytics</a>');
+      h += '<div class="grid g4">' + kpi('Page views', k.views) + kpi('Visitors', k.visitors) + kpi('Signed-in members seen', k.members) + kpi('Active in the last 5 minutes', k.active) + '</div>';
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Views and visitors</h3></div>' + lineChart(d.series, ['views', 'visitors'], ['#5aa9ff', '#3ecf8e'], ['Page views', 'Visitors'], d.bucket) + '</div>';
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>New members per day</h3></div>' + lineChart(d.signups, ['n'], ['#f6821f'], ['New members'], 'day') + '</div>';
+      h += '<div class="grid g3"><div class="card"><div class="card-h"><h3>Top pages</h3></div>' + barList(d.pages, 'k', 'c') + '</div><div class="card"><div class="card-h"><h3>Countries</h3></div>' + barList(d.countries, 'k', 'c', function (r) { return flag(r.k) + e(r.name || r.k); }) + '</div><div class="card"><div class="card-h"><h3>Where they came from</h3></div>' + barList(d.channels, 'k', 'c') + '</div></div>';
+      h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Devices</h3></div>' + barList(d.devices, 'k', 'c') + '</div><div class="card"><div class="card-h"><h3>Browsers</h3></div>' + barList(d.browsers, 'k', 'c') + '</div></div>';
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  function settings() {
+    api('settings').then(function (d) {
+      var h = head('Rules', 'The limits the system uses today. They live at the top of auth/auth_guard.php.');
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="tw"><table class="t"><tbody>' + d.limits.map(function (r) { return '<tr><td>' + e(r[0]) + '</td><td class="r"><b>' + n(r[1]) + '</b></td></tr>'; }).join('') + '</tbody></table></div></div>';
+      h += '<div class="card"><div class="card-h"><h3>How it works</h3></div><div class="muted" style="line-height:1.7">'
+        + '<p style="margin:0 0 8px">Nobody sees how many tries they have left. Wrong passwords always say the same thing. When a limit is reached, that account, IP, device or network is blocked quietly.</p>'
+        + '<p style="margin:0 0 8px">If an account is blocked, a device that has signed in to it before (same device cookie, same fingerprint on the same network, or same IP with the same browser and system) gets ' + n(d.limits[1][1]) + ' more tries. An attacker has none of that history.</p>'
+        + '<p style="margin:0 0 8px">Every sign-in and sign-up stores the device, network, battery, time and place details. Records older than ' + n(d.limits[9][1]) + ' days are deleted automatically.</p>'
+        + '<p style="margin:0">Alert emails go to: <b>' + d.recipients.map(e).join(', ') + '</b>. They come from mail@admin.photozonegraphy.com. To add moderators later, add their role to pzg_staff_recipients() in includes/pzg_mail.php.</p></div></div>';
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+
+  /* ---------------------------------------------------------- routing */
+  function route() {
+    var hash = (location.hash || '#overview').slice(1).split('/');
+    cur = hash[0] || 'overview'; curArg = hash[1] || '';
+    if (!SECTIONS.some(function (s) { return s[0] === cur; })) cur = 'overview';
+    var s = SECTIONS.filter(function (x) { return x[0] === cur; })[0];
+    titleEl.textContent = (cur === 'users' && curArg) ? 'Member' : s[1];
+    document.title = titleEl.textContent + ' | Security | PhotoZone Graphy Admin';
+    buildNav();
+    document.getElementById('side').classList.remove('on');
+    document.getElementById('scrim').classList.remove('on');
+    rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
+    clearInterval(timer);
+    loading();
+    var run = { overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    run();
+    if (cur === 'overview' || cur === 'alerts' || cur === 'blocks') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
+  }
+  window.addEventListener('hashchange', route);
+  rangeSel.addEventListener('change', route);
+  document.getElementById('refreshBtn').addEventListener('click', route);
+  document.getElementById('refreshBtn').innerHTML = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>';
+  var mb = document.getElementById('menuBtn');
+  mb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  mb.addEventListener('click', function () { document.getElementById('side').classList.toggle('on'); document.getElementById('scrim').classList.toggle('on'); });
+  document.getElementById('scrim').addEventListener('click', function () { document.getElementById('side').classList.remove('on'); this.classList.remove('on'); });
+
+  /* ---------------------------------------------------------- clicks */
+  function applyFilter(str) {
+    var p = new URLSearchParams(str); logF = { event: '', q: '', ip: '', country: '', auto: '', uid: '', device: '', page: 1 };
+    p.forEach(function (v, k) { logF[k] = v; });
+  }
+  function act(promise, okMsg, again) {
+    promise.then(function () { toast(okMsg); (again || route)(); }).catch(function (x) { toast(x.message, true); });
+  }
+  view.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-rmdev],[data-seen],button,tr.evr');
+    if (!t) return;
+    if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
+    if (t.dataset.f) { applyFilter(t.dataset.f); if (location.hash !== '#events') location.hash = '#events'; else route(); ev.preventDefault(); return; }
+    if (t.dataset.blockip) { var hrs = prompt('Block ' + t.dataset.blockip + ' for how many hours? (0 = until you lift it)', '0'); if (hrs === null) return; act(post('block', { kind: 'ip', value: t.dataset.blockip, hours: Number(hrs) || 0 }), 'IP blocked'); return; }
+    if (t.dataset.blockdev) { if (!confirm('Block this device everywhere?')) return; act(post('block', { kind: 'device', value: t.dataset.blockdev, hours: 0 }), 'Device blocked'); return; }
+    if (t.dataset.blockacct) { if (!confirm('Block all sign-in to this account until you lift it? The owner will not be able to get in.')) return; act(post('block', { kind: 'acct', value: t.dataset.blockacct, hours: 0, note: 'from member page' }), 'Sign-in blocked'); return; }
+    if (t.dataset.unblock) { act(post('unblock', { id: Number(t.dataset.unblock) }), 'Unblocked'); return; }
+    if (t.dataset.signout) { if (!confirm('Sign this member out of every device?')) return; act(post('signout_user', { id: Number(t.dataset.signout) }), 'Signed out everywhere'); return; }
+    if (t.dataset.rmdev) { act(post('remove_device', { id: Number(t.dataset.rmdev) }), 'Device forgotten'); return; }
+    if (t.dataset.seen) { act(post('seen', { id: Number(t.dataset.seen) }), 'Marked as seen'); return; }
+    switch (t.id) {
+      case 'seenAll': act(post('seen', { all: true }), 'All marked as seen'); break;
+      case 'fGo': logF.event = document.getElementById('fEvent').value; logF.q = document.getElementById('fQ').value.trim(); logF.country = document.getElementById('fCountry').value.trim(); logF.auto = document.getElementById('fAuto').checked ? '1' : ''; logF.page = 1; events(); break;
+      case 'fClear': applyFilter(''); events(); break;
+      case 'pPrev': logF.page = Math.max(1, logF.page - 1); events(); break;
+      case 'pNext': logF.page += 1; events(); break;
+      case 'uGo': usrF.q = document.getElementById('uQ').value.trim(); usrF.sort = document.getElementById('uSort').value; usrF.page = 1; users(); break;
+      case 'upPrev': usrF.page = Math.max(1, usrF.page - 1); users(); break;
+      case 'upNext': usrF.page += 1; users(); break;
+      case 'bGo': act(post('block', { kind: document.getElementById('bKind').value, value: document.getElementById('bVal').value, hours: Number(document.getElementById('bHours').value) || 0, note: document.getElementById('bNote').value }), 'Blocked'); break;
+    }
+  });
+  view.addEventListener('change', function (ev) { if (ev.target.id === 'allBlocks') { showAllBlocks = ev.target.checked; blocks(); } });
+  view.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') return;
+    if (ev.target.id === 'fQ' || ev.target.id === 'fCountry') document.getElementById('fGo').click();
+    if (ev.target.id === 'uQ') document.getElementById('uGo').click();
+  });
+
+  buildNav();
+  route();
+  api('alerts').then(function (d) { buildNav(d.unseen); }).catch(function () {});
+})();

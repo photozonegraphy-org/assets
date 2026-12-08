@@ -518,6 +518,16 @@
     writeAll(all);
   }
 
+  /* device details for the sign-in security log */
+  try {
+    if (!window.PZGEnv && !document.querySelector('script[src*="pzg-env.js"]')) {
+      var envScript = document.createElement('script');
+      envScript.src = 'https://cdn.photozonegraphy.com/js/pzg-env.js';
+      envScript.async = true;
+      document.head.appendChild(envScript);
+    }
+  } catch (e) {}
+
   /* ---------------- environment ---------------- */
   function supportOpen() {
     return !!window.__pzgSupportNudgeOpen || !!document.querySelector('.pzs-overlay');
@@ -991,10 +1001,7 @@ body.pzg-nudge-lock{overflow:hidden;}
             </div>
           </div>
           <div class="pzl-row">
-            <div class="pzl-remember">
-              <input type="checkbox" name="remember" id="pzgNudgeRemember">
-              <label for="pzgNudgeRemember">Remember me for 7 days</label>
-            </div>
+            <span></span>
             <a class="pzl-forgot" data-engage href="${CONFIG.forgotUrl}">Forgot password?</a>
           </div>
           <div class="pzl-ts" id="pzgNudgeTurnstile"></div>
@@ -2015,7 +2022,9 @@ body.pzg-nudge-lock{overflow:hidden;}
 
             var fd =
               new FormData(form);
-            
+
+            try { fd.set('pzg_env', window.PZGEnv ? window.PZGEnv.json() : ''); } catch (e) {}
+
             if (token) {
               fd.set(
                 'cf-turnstile-response',

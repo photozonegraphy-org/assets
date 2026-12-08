@@ -736,3 +736,20 @@ a:hover { text-decoration: underline; }
         transition-duration: .001ms !important;
     }
 }
+
+/* --------------------------------------------------------------------------
+   Phones: the form comes first. No photo strip pushing it below the fold,
+   bigger tap targets, 16px inputs (no zoom on iPhone), error text that wraps.
+   -------------------------------------------------------------------------- */
+@media (max-width: 680px) {
+    .split-shell { grid-template-rows: auto; }
+    .split-image { display: none; }
+    .split-form-col { padding: max(22px, env(safe-area-inset-top)) 18px max(32px, env(safe-area-inset-bottom)); align-items: flex-start; }
+    .form-shell > h2 { font-size: 1.45rem !important; }
+    .field input, .field select, .field textarea { font-size: 16px; min-height: 48px; }
+    .btn { min-height: 48px; font-size: .95rem; }
+    .msg-banner { font-size: .86rem; line-height: 1.5; overflow-wrap: anywhere; }
+    .auth-links { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+    .otp-input { max-width: 100%; }
+    .cf-turnstile { max-width: 100%; overflow: hidden; }
+}
