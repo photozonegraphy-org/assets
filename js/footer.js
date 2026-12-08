@@ -406,8 +406,10 @@
       document.head.appendChild(style);
     }
 
-    loadStylesheet('pzg-google-fonts', 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital@0;1&display=swap');
-    loadStylesheet('pzg-footer-fonts', 'https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
+    loadStylesheet('pzg-google-fonts', 'https://cdn.photozonegraphy.com/css/fonts/nunito.css');
+    loadStylesheet('pzg-google-fonts-lora', 'https://cdn.photozonegraphy.com/css/fonts/lora.css');
+    loadStylesheet('pzg-footer-fonts', 'https://cdn.photozonegraphy.com/css/fonts/newsreader.css');
+    loadStylesheet('pzg-footer-fonts-dm', 'https://cdn.photozonegraphy.com/css/fonts/dm-sans.css');
     if (!document.querySelector('link[href*="font-awesome"]')) {
       loadStylesheet('pzg-font-awesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css');
     }

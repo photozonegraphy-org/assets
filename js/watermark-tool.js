@@ -55,7 +55,7 @@
     loadedFonts.add(fontName);
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css2?family=${fontName.replace(/ /g, '+')}:wght@400;700&display=swap`;
+    link.href = 'https://cdn.photozonegraphy.com/css/fonts/' + fontName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.css';
     document.head.appendChild(link);
     if (document.fonts && document.fonts.load) {
       return Promise.all([

@@ -775,10 +775,11 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
   const start = () => {
     const isCloudApp = !!document.getElementById('pzcApp');
     if (isCloudApp) document.documentElement.classList.add('pz-cloud');
-    if (!document.querySelector('link[href*="family=Manrope"]')) {
-      const f = document.createElement('link'); f.rel = 'stylesheet';
-      f.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Manrope:wght@500;600;700&display=swap';
-      document.head.appendChild(f);
+    if (!document.querySelector('link[href*="family=Manrope"],link[href*="fonts/manrope"]')) {
+      ['manrope', 'bricolage-grotesque'].forEach(function (n) {
+        const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://cdn.photozonegraphy.com/css/fonts/' + n + '.css';
+        document.head.appendChild(f);
+      });
     }
     const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'image'; pre.href = LOGO; document.head.appendChild(pre);
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);

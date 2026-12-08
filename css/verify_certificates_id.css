@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Manrope:wght@500;600;700&display=swap');
+@import url("https://cdn.photozonegraphy.com/css/fonts/bricolage-grotesque.css"); @import url("https://cdn.photozonegraphy.com/css/fonts/manrope.css");
 /* verify_certificates_id.css: Certificate page, built on the PhotoZone homepage design. Every class is a hook used by verify.php and its JS. */
 :root{
  --ink:#0f1a17;--ink2:#33433d;--mute:#5b6a64;--paper:#fff;--fog:#ebf3f8;--sage:#d8e9f2;--line:#d0dde6;

@@ -446,10 +446,10 @@ body.pzx-lock{overflow:hidden;}
       st.textContent = CSS;
       document.head.appendChild(st);
     }
-    if (!document.querySelector('link[href*="family=Manrope"]')) {
+    if (!document.querySelector('link[href*="family=Manrope"],link[href*="fonts/manrope"]')) {
       var l = document.createElement('link');
       l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap';
+      l.href = 'https://cdn.photozonegraphy.com/css/fonts/manrope.css';
       document.head.appendChild(l);
     }
   }

@@ -30,7 +30,7 @@
     function fontPrev() {
         if (!ff || !fp) return; var o = ff.options[ff.selectedIndex], st = o.getAttribute('data-stack') || '', g = o.getAttribute('data-g') || '';
         fpn.style.fontFamily = st || ''; fpn.style.fontWeight = st ? '600' : '800'; if (fpa) fpa.style.fontFamily = st || '';
-        if (g && !loadedG[g]) { loadedG[g] = 1; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + g + '&display=swap'; document.head.appendChild(l); }
+        if (g && !loadedG[g]) { loadedG[g] = 1; var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.photozonegraphy.com/css/fonts/' + decodeURIComponent(g.split(':')[0]).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.css'; document.head.appendChild(l); }
     }
     if (ff) { ff.addEventListener('change', fontPrev); fontPrev(); }
     function collect() {

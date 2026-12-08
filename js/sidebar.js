@@ -274,7 +274,7 @@
   function mount() {
     if (root || !enough()) return;
     if (!document.getElementById('pzsb-css')) { var st = document.createElement('style'); st.id = 'pzsb-css'; st.textContent = CSS; document.head.appendChild(st); }
-    if (!document.querySelector('link[href*="family=Manrope"]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap'; document.head.appendChild(l); }
+    if (!document.querySelector('link[href*="family=Manrope"],link[href*="fonts/manrope"]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.photozonegraphy.com/css/fonts/manrope.css'; document.head.appendChild(l); }
     root = document.createElement('aside'); root.id = 'pzSidebar'; root.className = 'pzsb'; root.setAttribute('aria-label', 'Site navigation');
     root.innerHTML = '<div class="pzsb-head"><input class="pzsb-find" type="search" placeholder="Find a page" aria-label="Find a page" autocomplete="off"><button type="button" class="pzsb-hide">Hide</button></div><nav class="pzsb-nav" aria-label="Pages"></nav><div class="pzsb-user"></div>';
     tab = document.createElement('button'); tab.type = 'button'; tab.className = 'pzsb-tab'; tab.textContent = 'Menu'; tab.setAttribute('aria-label', 'Open navigation');
