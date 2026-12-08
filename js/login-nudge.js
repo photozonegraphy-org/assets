@@ -2008,10 +2008,13 @@ body.pzg-nudge-lock{overflow:hidden;}
           'Signing in\u2026';
 
 
-        withToken(
-          function (token) {
+        /*
+         * First try without waiting for the check. A device the account already trusts is let in without it.
+         * Any other device is told "needCheck" and the normal check then runs.
+         */
+        var attempt = function (token, second) {
 
-            if (!token && widgetId === null) {
+            if (second && !token && widgetId === null) {
               showError('The security check could not load. Please refresh the page and try again.');
               resetBtn();
               return;
@@ -2070,6 +2073,13 @@ body.pzg-nudge-lock{overflow:hidden;}
                  * Stay inside the current popup.
                  */
 
+                if (data.needCheck === true && !second) {
+
+                  withToken(function (t) { attempt(t, true); });
+
+                  return;
+                }
+
                 if (
                   data.twoFactorRequired
                   === true
@@ -2122,8 +2132,13 @@ body.pzg-nudge-lock{overflow:hidden;}
                 resetCaptcha();
                 resetBtn();
               });
-          }
-        );
+        };
+
+        var quick = tsToken || '';
+        try {
+          if (!quick && window.turnstile && widgetId !== null) { quick = window.turnstile.getResponse(widgetId) || ''; }
+        } catch (e2) {}
+        attempt(quick, false);
       }
     );
 
