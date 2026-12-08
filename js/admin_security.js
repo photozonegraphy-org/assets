@@ -39,6 +39,7 @@
     return String.fromCodePoint.apply(null, cc.toUpperCase().split('').map(function (c) { return 127397 + c.charCodeAt(0); })) + ' ';
   }
   var EVT = {
+    logout: ['Signed out', 'info'], password_change: ['Password changed', 'warn'], login_new: ['New device', 'warn'], cloud_use: ['Cloud opened', 'info'], cloud_act: ['Cloud action', ''], cloud_sync: ['Cloud sync', ''], transfer_use: ['Transfer opened', 'info'], transfer_act: ['Transfer action', ''],
     login_ok: ['Signed in', 'good'], login_fail: ['Wrong password', 'bad'], login_blocked: ['Blocked', 'bad'], login_denied: ['Denied', 'warn'], login_2fa_step: ['Password ok, 2FA next', 'info'],
     '2fa_fail': ['Wrong 2FA code', 'bad'], signup_ok: ['Signed up', 'good'], signup_fail: ['Sign-up failed', 'warn'], signup_throttled: ['Sign-up slowed', 'warn'],
     reset_request: ['Reset started', 'info'], reset_ok: ['Password reset', 'good'], reset_fail: ['Reset failed', 'warn'], reset_throttled: ['Reset slowed', 'warn'],
@@ -251,8 +252,60 @@
         h += '<div class="card flush"><div class="card-h"><h3>Older sign-in history</h3></div><div class="tw"><table class="t"><thead><tr>' + cols.map(function (c) { return '<th>' + e(c.replace(/_/g, ' ')) + '</th>'; }).join('') + '</tr></thead><tbody>'
           + d.history.map(function (r) { return '<tr>' + cols.map(function (c) { return '<td class="muted">' + e(r[c]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></div>';
       }
+      h += userMore(d);
       view.innerHTML = h;
     }).catch(function (x) { fail(x.message); });
+  }
+
+  /* One compact table card. rows = array of arrays of ready HTML cells. */
+  function tcard(title, sub, cols, rows, empty) {
+    return '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>' + e(title) + '</h3><span>' + e(sub || '') + '</span></div><div class="tw"><table class="t"><thead><tr>'
+      + cols.map(function (c) { return '<th>' + e(c) + '</th>'; }).join('') + '</tr></thead><tbody>'
+      + (rows.length ? rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + cols.length + '" class="muted">' + e(empty || 'Nothing recorded.') + '</td></tr>')
+      + '</tbody></table></div></div>';
+  }
+  function bytesF(v) { v = Number(v || 0); if (v >= 1073741824) return (v / 1073741824).toFixed(2) + ' GB'; if (v >= 1048576) return (v / 1048576).toFixed(1) + ' MB'; if (v >= 1024) return Math.round(v / 1024) + ' KB'; return v + ' B'; }
+  function mono(v) { return '<span class="mono">' + e(v) + '</span>'; }
+  function muted(v) { return '<span class="muted">' + e(v) + '</span>'; }
+  function exDetail(x) { try { var j = JSON.parse(x || '{}'); return j.detail || ''; } catch (z) { return ''; } }
+
+  function userMore(d) {
+    var h = '', v = d.vstats || {};
+    h += '<h2 style="margin:22px 0 10px;font-size:16px">Page record</h2>';
+    h += '<div class="grid g4" style="margin-bottom:14px">' + kpi('Page views', v.views || 0, 'all time, bots left out') + kpi('Days active', v.days || 0, 'first ' + (v.first || '-'))
+      + kpi('Average time on a page', v.avg_s || 0, 'seconds. Last seen ' + (v.last || '-')) + kpi('Clicks', v.clicks || 0, 'recorded on pages') + '</div>';
+    h += '<div class="grid g2" style="margin-bottom:14px"><div class="card"><div class="card-h"><h3>Page views, last 30 days</h3></div>'
+      + lineChart((d.vdays || []).map(function (r) { return { b: r.d, views: r.views }; }), ['views'], ['#5aa9ff'], ['Page views'], 'day') + '</div>'
+      + '<div class="card flush"><div class="card-h"><h3>Most visited pages</h3></div><div class="tw"><table class="t"><thead><tr><th>Page</th><th class="r">Views</th><th class="r">Avg sec</th></tr></thead><tbody>'
+      + ((d.vpages || []).map(function (r) { return '<tr><td class="mono">' + e(r.k) + '</td><td class="r">' + n(r.c) + '</td><td class="r">' + n(r.avg_s) + '</td></tr>'; }).join('') || '<tr><td colspan="3" class="muted">No page views matched to this member.</td></tr>') + '</tbody></table></div></div></div>';
+    h += tcard('Recent page visits', 'last 150', ['Time (BD)', 'Page', 'IP', 'Place', 'Device', 'From', 'Sec', 'Scroll', 'Clicks'],
+      (d.visits || []).map(function (r) { return [muted(r.t), mono(r.page_path), mono(r.ip), where(r), devLabel(r), e(r.channel || r.referrer_host || ''), n(r.duration_s), e(r.max_scroll || 0) + '%', n(r.click_count)]; }));
+    h += tcard('Devices seen by analytics', 'one row per browser on this account', ['Device', 'Browser', 'Last IP', 'Last seen', 'Page views'],
+      (d.adev || []).map(function (r) { return [e(((r.device_brand || '') + ' ' + (r.device_model || '')).trim() || 'Unknown'), e((r.browser || '?') + ' / ' + (r.os || '?')), mono(r.last_ip), muted(r.last_seen), n(r.page_views)]; }));
+
+    h += '<h2 style="margin:22px 0 10px;font-size:16px">Account history</h2>';
+    var p0 = (d.pwd || [])[0], uu = d.user || {};
+    h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Password</h3><span>last change, and from where</span></div><div style="padding:4px 2px">'
+      + '<div>Last changed: <b>' + e(uu.last_password_change || 'never recorded') + '</b></div>'
+      + (p0 ? '<div class="muted" style="margin-top:4px">From ' + mono(p0.ip) + ' - ' + where(p0) + ' - ' + devLabel(p0) + ' - by ' + e(p0.reason === 'reset' ? 'forgot-password reset' : 'settings page') + '</div>'
+        : '<div class="muted" style="margin-top:4px">Changes made before this record started have no device details.</div>') + '</div></div>';
+    h += tcard('Password changes', 'kept for two years', ['When', 'IP', 'Place', 'Device', 'How'],
+      (d.pwd || []).map(function (r) { return [muted(r.created_at), mono(r.ip), where(r), devLabel(r), e(r.reason === 'reset' ? 'Reset by email' : 'Settings page')]; }), 'No password change recorded yet.');
+    h += tcard('Sign-ins, sign-outs and account changes', 'kept for two years. Failed tries are cleared after 90 days', ['When', 'What', 'IP', 'Place', 'Device', 'How'],
+      (d.account || []).map(function (r) { return [muted(r.created_at), evBadge(r.event), mono(r.ip), where(r), devLabel(r), e((r.method || '') + (r.reason ? ' ' + r.reason : ''))]; }), 'Nothing recorded.');
+
+    h += '<h2 style="margin:22px 0 10px;font-size:16px">Cloud and Transfer</h2>';
+    h += tcard('Devices that used Cloud or Transfer', 'sync id is the id the app sends with every change', ['Area', 'Device', 'IP', 'Place', 'Sync ids', 'Calls', 'First', 'Last'],
+      (d.areadev || []).map(function (r) { return [e(r.area), devLabel(r) + '<br><small class="muted mono">' + e(String(r.dev_hash || '').slice(0, 12)) + '</small>', mono(r.ip), where(r), mono(r.sync || '-'), n(r.n), muted(r.first), muted(r.last)]; }));
+    h += tcard('Cloud use, last 30 days', 'per day', ['Day', 'Uploads', 'Uploaded', 'Downloads', 'Downloaded', 'Deletes', 'Class A', 'Class B'],
+      (d.cusage || []).map(function (r) { return [muted(r.day), n(r.uploads), bytesF(r.upload_bytes), n(r.downloads), bytesF(r.download_bytes), n(r.deletes), n(r.class_a), n(r.class_b)]; }));
+    h += tcard('Sync revisions per device', 'how many synced changes each device made', ['Sync id', 'Changes'], (d.csync || []).map(function (r) { return [mono(r.device || '(browser)'), n(r.rev)]; }));
+    h += tcard('Cloud and Transfer actions', 'last 150', ['When', 'What', 'Detail', 'IP', 'Device', 'Sync id'],
+      (d.areaact || []).map(function (r) { return [muted(r.created_at), evBadge(r.event), e(r.detail || ''), mono(r.ip), devLabel(r), mono(r.sync || '')]; }));
+    h += tcard('Cloud activity feed', 'what the member sees in Cloud (cleared after 90 days there)', ['When', 'Type', 'Text'], (d.cfeed || []).map(function (r) { return [muted(r.created_at), e(r.type), e(r.text)]; }));
+    h += tcard('Transfers', 'last 30', ['Created', 'Title', 'Type', 'Status', 'Files', 'Size', 'Views', 'Downloads', 'Expires'],
+      (d.xfers || []).map(function (r) { return [muted(r.created_at), e(r.title || '(no title)'), e(r.kind), e(r.deleted_at ? 'deleted' : r.status), n(r.file_count), bytesF(r.total_bytes), n(r.view_count), n(r.download_count), muted(r.expires_at || '')]; }));
+    return h;
   }
 
   var showAllBlocks = false;
