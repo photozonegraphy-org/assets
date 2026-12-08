@@ -614,11 +614,34 @@
   function deviceRow(d) {
     var last = d.last || {};
     var where = [place(last), last.ip, last.method].filter(Boolean).join(' / ');
-    return h('div', { class: 'row signin dev' },
+    return h('div', { class: 'row row-btn signin dev' },
       h('div', { class: 'row-text' },
         h('div', { class: 'row-title sm' }, d.label, d.current ? h('span', { class: 'pill ok', text: 'This device' }) : null),
         h('div', { class: 'row-desc', text: 'Last sign-in ' + fmtTime(last.time) + (where ? ' / ' + where : '') }),
-        h('div', { class: 'row-desc', text: 'First signed in ' + fmtTime(d.first && d.first.time) + (d.count > 1 ? ' / ' + d.count + ' sign-ins' : '') })));
+        h('div', { class: 'row-desc', text: 'First signed in ' + fmtTime(d.first && d.first.time) + (d.count > 1 ? ' / ' + d.count + ' sign-ins' : '') })),
+      d.current ? null : h('div', { class: 'row-actions' }, notMeBtn(last.id, d.label, 'device')));
+  }
+  /* This wasn't me, on one device or one sign-in. The server decides how strict to be from the age and use of that sign-in. */
+  function notMeBtn(loginId, label, kind) {
+    var b = h('button', { type: 'button', class: 'btn btn-sm btn-danger-outline', text: "This wasn't me" });
+    b.addEventListener('click', function () {
+      if (!loginId) { toast('This old entry cannot be reported. Change your password to be safe.', 'error'); return; }
+      dialog({
+        title: "This wasn't me",
+        text: (kind === 'device' ? 'Tell us about "' + label + '". ' : 'Tell us about this sign-in on "' + label + '". ')
+          + 'We send our team every detail we have, even for an old entry. If it is recent or still signed in, we also sign out all your devices and ask for a new password. If it is old and unused, we only remove that device and you stay signed in.',
+        confirm: 'Send report', danger: true
+      }).then(function (ok) {
+        if (!ok) return;
+        b.disabled = true; b.textContent = 'Sending...';
+        postJSON('/auth/not-me.php', { login_id: loginId }).then(function (d) {
+          if (!d.success) throw new Error(d.error || 'Could not send the report.');
+          if (d.mode === 'strict') { location.href = d.redirect || '/auth/forgot-password'; return; }
+          b.textContent = 'Reported'; toast(d.message || 'Reported. Thank you.', 'success');
+        }).catch(function (e) { toast(e.message, 'error'); b.disabled = false; b.textContent = "This wasn't me"; });
+      });
+    });
+    return b;
   }
   function loadDevices() {
     var box = $('#deviceList'), more = $('#deviceMore');
@@ -635,9 +658,10 @@
   function historyRow(it) {
     var last = it.last || {};
     var where = [place(last), last.ip, last.method].filter(Boolean).join(' / ');
-    return h('div', { class: 'row' },
+    return h('div', { class: 'row row-btn' },
       h('div', { class: 'row-text' }, h('div', { class: 'row-title sm', text: it.label }), h('div', { class: 'row-desc', text: where })),
-      h('time', { class: 'history-time', text: fmtTime(last.time) }));
+      h('time', { class: 'history-time', text: fmtTime(last.time) }),
+      h('div', { class: 'row-actions' }, notMeBtn(last.id, it.label, 'signin')));
   }
   function loadHistory() {
     var box = $('#historyList'), more = $('#historyMore');
@@ -877,25 +901,6 @@
         toast('Other devices were signed out.', 'success');
       }).catch(function (e) { toast(e.message, 'error'); }).then(function () { b.disabled = false; });
     });
-
-    /* this wasn't me: first press asks to confirm, second press sends the report and signs this device out */
-    var notMe = $('#notMeBtn');
-    if (notMe) {
-      var nmTimer = null;
-      notMe.addEventListener('click', function () {
-        var b = this;
-        if (!b.dataset.sure) {
-          b.dataset.sure = '1'; b.textContent = 'Press again to confirm';
-          nmTimer = setTimeout(function () { delete b.dataset.sure; b.textContent = "This wasn't me"; }, 6000);
-          return;
-        }
-        clearTimeout(nmTimer); b.disabled = true; b.textContent = 'Sending...';
-        postJSON('/auth/not-me.php', {}).then(function (d) {
-          if (!d.success) throw new Error(d.error || 'Could not send the report.');
-          location.href = d.redirect || '/auth/forgot-password';
-        }).catch(function (e) { toast(e.message, 'error'); b.disabled = false; delete b.dataset.sure; b.textContent = "This wasn't me"; });
-      });
-    }
 
     /* sign out */
     $('#signOutBtn').addEventListener('click', function () {

@@ -410,6 +410,23 @@
     }).catch(function (x) { fail(x.message); });
   }
 
+  /* The one device or sign-in the member said was not them, with everything that could still be found about it. */
+  function reportTarget(sn) {
+    var t = sn.target; if (!t || !t.login_id) return '<div class="muted" style="margin-bottom:8px">General report, no single device picked.</div>';
+    var h = '<div class="card" style="background:transparent;margin-bottom:10px"><div class="card-h"><h3>Reported sign-in</h3><span>' + (sn.mode === 'strict' ? '<span class="badge b-bad">strict: all devices signed out, new password needed</span>' : '<span class="badge b-warn">soft: old and unused, only that device removed</span>') + '</span></div>'
+      + '<div style="margin-bottom:6px"><b>' + e(t.label) + '</b> - ' + e(t.method) + ' - ' + e(t.time) + ' (' + e(t.age_days == null ? '?' : t.age_days) + ' days ago)</div>'
+      + '<div style="margin-bottom:6px">' + where(t) + ' ' + mono(t.ip) + '</div>'
+      + '<div class="muted" style="margin-bottom:6px">This device signed in ' + n(t.group_count) + ' times, first ' + e(t.group_first) + ', last ' + e(t.group_last) + ' (' + e(t.inactive_days == null ? '?' : t.inactive_days) + ' days without a sign-in). Saved sign-ins still working: ' + n(t.tokens_active) + '. Later records from this IP: ' + n(t.events_since_from_ip) + '. Password changes since: ' + n(t.password_changes_since) + '.</div>'
+      + '<div class="muted" style="margin-bottom:6px;word-break:break-all">' + e(t.ua || '') + '</div>';
+    if (t.event) { var x = {}; try { x = JSON.parse(t.event.extra || '{}') || {}; } catch (z) {}
+      h += '<div style="margin-bottom:6px">Recorded sign-in event: ' + e(t.event.created_at) + ', device id ' + mono(String(t.event.dev_hash || '').slice(0, 12)) + (x.risk != null ? ', risk ' + e(x.risk) + ' (' + e((x.why || []).map(function (w) { return WHY[w] || w; }).join('; ')) + ')' : '') + '</div>'; }
+    else h += '<div class="muted" style="margin-bottom:6px">No detailed event is stored for this sign-in. It is older than the detailed log, so only the history row is known.</div>';
+    h += tcard('What that device did', 'Cloud, Transfer and account events by its device id', ['Event', 'Times', 'First', 'Last'], (t.activity || []).map(function (r) { return [evBadge(r.event), n(r.n), muted(r.first), muted(r.last)]; }), 'Nothing recorded for that device.');
+    h += tcard('Stored device records', '', ['Device', 'IP', 'Place', 'First seen', 'Last seen', 'Sign-ins'], (t.devices || []).map(function (r) { return [devLabel(r), mono(r.ip), where(r), muted(r.first_seen), muted(r.last_seen), n(r.success_count)]; }), 'No stored record (already forgotten or never kept).');
+    if (t.visits && Number(t.visits.n)) h += '<div class="muted">Page visits from this IP while signed in: ' + n(t.visits.n) + ', ' + e(t.visits.first) + ' to ' + e(t.visits.last) + '</div>';
+    return h + '</div>';
+  }
+
   function reports() {
     var my = ++reqId;
     api('reports').then(function (d) {
@@ -419,6 +436,7 @@
         var sn = {}; try { sn = JSON.parse(r.snapshot || '{}') || {}; } catch (z) {}
         return '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3><a href="#users/' + e(r.user_id) + '">@' + e(r.username || r.user_id) + '</a> <span class="badge b-' + (r.status === 'new' ? 'bad' : r.status === 'seen' ? 'warn' : 'good') + '">' + e(r.status) + '</span></h3><span>' + e(r.created_at) + ' - report #' + e(r.id) + ' - score then ' + e(sn.score == null ? '-' : sn.score) + '</span></div>'
           + '<div style="margin-bottom:8px">Pressed from ' + where(r) + ' ' + mono(r.ip) + ' - ' + devLabel(r) + (r.email ? ' - ' + e(r.email) : '') + '</div>'
+          + reportTarget(sn)
           + (r.note ? '<div style="margin-bottom:8px">Their note: ' + e(r.note) + '</div>' : '') + (r.admin_note ? '<div class="muted" style="margin-bottom:8px">Your note: ' + e(r.admin_note) + '</div>' : '')
           + tcard('Latest records before the report', '', ['When', 'What', 'IP', 'Place', 'Device'], (sn.recent_logins || []).map(function (x) { return [muted(x.created_at), evBadge(x.event), mono(x.ip), where(x), devLabel(x)]; }))
           + tcard('Devices on the account', '', ['Device', 'IP', 'Place', 'First seen', 'Last seen'], (sn.devices || []).map(function (x) { return [devLabel(x), mono(x.ip), where(x), muted(x.first_seen), muted(x.last_seen)]; }))
