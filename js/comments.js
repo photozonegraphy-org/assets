@@ -145,8 +145,45 @@
           opts2.done(j, f);
         }).catch(function () { if (my !== S.token) return; btn.disabled = false; ta.disabled = false; btn.textContent = old; err.textContent = 'Network problem. Please try again.'; });
       });
+      attachMentions(ta, f);
       var cn = f.querySelector('[data-cancel]'); if (cn) cn.addEventListener('click', function () { opts2.onCancel && opts2.onCancel(f); });
       return f;
+    }
+    function attachMentions(ta, f) {
+      if (!S.me) return;
+      var box = document.createElement('div'); box.className = 'pzc-mn'; box.hidden = true; box.setAttribute('role', 'listbox'); f.insertBefore(box, f.firstChild.nextSibling);
+      var items = [], sel = 0, timer = null, seq = 0, start = -1;
+      function hide() { box.hidden = true; items = []; start = -1; }
+      function draw() {
+        box.innerHTML = items.map(function (u, i) {
+          return '<button type="button" role="option" data-i="' + i + '" class="' + (i === sel ? 'is-sel' : '') + '"><span class="pzc-av">' + (u.av ? '<img src="' + esc(u.av) + '" alt="" loading="lazy">' : '') + '<b>' + esc((u.name || '?').charAt(0).toUpperCase()) + '</b></span><span class="pzc-mn-t"><strong>' + esc(u.name) + '</strong><small>@' + esc(u.user) + (u.why ? ' · ' + esc(u.why) : '') + '</small></span></button>';
+        }).join(''); box.hidden = !items.length;
+      }
+      function pick(i) {
+        var u = items[i]; if (!u) return;
+        var v = ta.value, caret = ta.selectionStart;
+        ta.value = v.slice(0, start) + '@' + u.user + ' ' + v.slice(caret);
+        var pos = start + u.user.length + 2; ta.setSelectionRange(pos, pos); hide(); ta.focus(); ta.dispatchEvent(new Event('input'));
+      }
+      ta.addEventListener('input', function () {
+        var caret = ta.selectionStart, m = /(^|[\s(])@([A-Za-z0-9_.]{0,30})$/.exec(ta.value.slice(0, caret));
+        if (!m) { hide(); return; }
+        start = caret - m[2].length - 1; var q = m[2]; clearTimeout(timer); var my = ++seq;
+        timer = setTimeout(function () {
+          getJSON(API + '?action=mentions&type=' + enc(S.type) + '&id=' + enc(S.id) + '&q=' + enc(q)).then(function (j) {
+            if (my !== seq || dead || !j || !j.ok) return; items = j.items || []; sel = 0; draw();
+          });
+        }, 180);
+      });
+      ta.addEventListener('keydown', function (e) {
+        if (box.hidden) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % items.length; draw(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); sel = (sel - 1 + items.length) % items.length; draw(); }
+        else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); pick(sel); }
+        else if (e.key === 'Escape') { e.stopPropagation(); hide(); }
+      }, true);
+      box.addEventListener('mousedown', function (e) { var b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); pick(+b.getAttribute('data-i')); } });
+      ta.addEventListener('blur', function () { setTimeout(hide, 150); });
     }
     function flash(msg) {
       var n = document.createElement('div'); n.className = 'pzc-flash'; n.textContent = msg; compEl.parentNode.insertBefore(n, compEl.nextSibling);
