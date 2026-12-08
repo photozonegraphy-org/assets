@@ -1871,6 +1871,15 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     }
     idle(() => { if (!isIn() && U.ready) nudge().catch(() => { }); });
     if (!/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname) && !document.querySelector('script[src*="/js/upload-wizard.js"]')) idle(() => loadScript('https://cdn.photozonegraphy.com/js/upload-wizard.js').catch(() => { }));
+    /* Google Analytics (GA4). One loader for every page that uses this navbar, so pages no longer carry their own tag. Not loaded in admin. */
+    if (!window.__pzgGa && !document.querySelector('script[src*="googletagmanager.com/gtag/js"]') && !/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) {
+      window.__pzgGa = 1;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', 'G-DVKVBZX3RD');
+      loadScript('https://www.googletagmanager.com/gtag/js?id=G-DVKVBZX3RD').catch(() => { });
+    }
     if (!window.__pzgAnalytics && !document.querySelector('script[src*="/js/analytics.js"]') && !/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) loadScript('https://cdn.photozonegraphy.com/js/analytics.js').catch(() => { });
     const isContactPage = /^\/contact(?:\.php)?\/?$/.test(location.pathname);
     if (isContactPage && !window.__pzgLc && !document.querySelector('script[src*="/js/livechat.js"]')) {

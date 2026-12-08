@@ -108,6 +108,7 @@
     ['users', 'Members', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5'],
     ['blocks', 'Blocks', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8'],
     ['access', 'Country and watch lists', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
+    ['csp', 'CSP reports', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4'],
     ['audit', 'Admin actions', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'],
     ['traffic', 'Site traffic', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
     ['settings', 'Rules', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-2-4-2 1-2-1V5h-4v2l-2 1-2-1-2 4 2 1v2l-2 1 2 4 2-1 2 1v2h4v-2l2-1 2 1 2-4-2-1z']
@@ -462,6 +463,19 @@
     }).catch(function (x) { fail(x.message); });
   }
 
+  function csp() {
+    var my = ++reqId;
+    api('csp').then(function (d) {
+      if (my !== reqId) return;
+      var rows = d.rows || [];
+      var mode = d.mode === 'enforce' ? 'Blocking is ON.' : (d.mode === 'report' ? 'Report only: nothing is blocked, the browsers just tell us.' : 'Off.');
+      view.innerHTML = head('CSP reports', mode + ' Each row is something the script rule would block: an inline handler such as onclick, an inline script, or a host that is not on the list. Same page and item are counted together.', '<button class="btn sm" id="cspClear">Clear list</button>')
+        + tcard('', '', ['Page', 'Rule', 'Blocked', 'Where', 'Times', 'Last seen'], rows.map(function (r) { return ['<b>' + e(r.page) + '</b>', '<span class="badge">' + e(r.directive) + '</span>', mono(r.blocked) + (r.sample ? '<div class="muted" style="font-size:12px">' + e(r.sample) + '</div>' : ''), r.source ? mono(r.source + (r.line ? ':' + r.line : '')) : muted('page'), n(r.hits), muted(r.last_seen)]; }), 'No reports yet. Open some public pages, then come back.');
+      var b = document.getElementById('cspClear');
+      if (b) b.onclick = function () { if (confirm('Clear all CSP reports?')) post('csp_clear').then(csp).catch(function (x) { fail(x.message); }); };
+    }).catch(function (x) { fail(x.message); });
+  }
+
   function audit() {
     var my = ++reqId;
     api('audit').then(function (d) {
@@ -485,7 +499,7 @@
     rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { home: home, reports: reports, access: access, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, reports: reports, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
   }
