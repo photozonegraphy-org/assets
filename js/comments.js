@@ -1,0 +1,287 @@
+/**
+ * comments.js - the comment section used under gallery photos and merit-list photographs.
+ *   PZGComments.mount(element, { type: 'gallery' | 'merit' | 'honor', id: 123, lazy: true })
+ * Loads only when it comes near the screen, 15 top-level comments at a time (infinite scroll); replies load per thread.
+ * Server: /comments_api.php. Styles: comments.css. A new mount on the same element replaces the old one (no stale photo).
+ */
+(function () {
+  'use strict';
+  var API = '/comments_api.php';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var enc = encodeURIComponent;
+
+  function ago(ts) {
+    var s = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+    if (s < 45) return 'just now';
+    if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago';
+    if (s < 86400) return Math.round(s / 3600) + ' h ago';
+    if (s < 86400 * 30) return Math.round(s / 86400) + ' d ago';
+    try { return new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; }
+  }
+  function getJSON(url) {
+    return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'bad', message: 'Something went wrong.' }; }); });
+  }
+  function postJSON(data) {
+    var fd = new FormData(); Object.keys(data).forEach(function (k) { if (data[k] != null) fd.append(k, data[k]); });
+    return fetch(API, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'bad', message: 'Something went wrong.' }; }); });
+  }
+
+  function mount(host, opts) {
+    if (!host) return null;
+    if (host._pzc) host._pzc.destroy();
+    var S = { type: opts.type, id: String(opts.id), token: 0, csrf: '', can: false, reason: '', reasonText: '', me: null, total: 0, sort: 'newest', next: null, loading: false, max: 1000, login: '/auth/login', byId: {}, started: false };
+    var io = null, ioStart = null, dead = false;
+    host.classList.add('pzc'); host.removeAttribute('hidden');
+    host.innerHTML = '<div class="pzc-top"><h3 class="pzc-title">Comments <span class="pzc-count" data-count></span></h3>' +
+      '<label class="pzc-sort"><span class="pzc-sr">Sort comments</span><select data-sort><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="top">Top</option></select></label></div>' +
+      '<div class="pzc-compose" data-compose></div><div class="pzc-list" data-list role="feed" aria-busy="false"></div>' +
+      '<div class="pzc-empty" data-empty hidden></div><div class="pzc-sentinel" data-sentinel></div><button type="button" class="pzc-loadmore" data-loadmore hidden>Load more comments</button>';
+    var $ = function (sel) { return host.querySelector(sel); };
+    var listEl = $('[data-list]'), compEl = $('[data-compose]'), emptyEl = $('[data-empty]'), sentinel = $('[data-sentinel]'), moreBtn = $('[data-loadmore]'), countEl = $('[data-count]'), sortEl = $('[data-sort]');
+
+    function setTotal(n) {
+      S.total = n; countEl.textContent = n > 0 ? '(' + n + ')' : '';
+      try { document.dispatchEvent(new CustomEvent('pzg:comments', { detail: { type: S.type, id: S.id, total: n } })); } catch (e) { }
+    }
+    function skeleton(n) { var h = ''; for (var i = 0; i < n; i++) h += '<div class="pzc-skel"><span class="pzc-skel-av"></span><span class="pzc-skel-l"><i></i><i></i></span></div>'; return h; }
+    function avatar(u) {
+      var inner = u.av ? '<img src="' + esc(u.av) + '" alt="" width="36" height="36" loading="lazy" decoding="async" onerror="this.remove()">' : '';
+      return '<span class="pzc-av">' + inner + '<b>' + esc((u.name || '?').trim().charAt(0).toUpperCase()) + '</b></span>';
+    }
+
+    /* ───────── one comment ───────── */
+    function build(c) {
+      var el = document.createElement('article');
+      el.className = 'pzc-c' + (c.depth >= 4 ? ' pzc-deep' : '') + (c.pending ? ' is-pending' : '') + (c.gone ? ' is-gone' : '');
+      el.id = 'c' + c.id; el.setAttribute('data-id', c.id);
+      S.byId[c.id] = el; el._c = c;
+      paint(el, c);
+      return el;
+    }
+    function paint(el, c) {
+      el._c = c;
+      var keepReplies = el.querySelector('.pzc-replies');
+      var u = c.u, head = '', body = '', acts = '';
+      if (c.gone) {
+        head = '<div class="pzc-head"><span class="pzc-gone">' + esc(c.gone) + '</span><time class="pzc-time">' + ago(c.ts) + '</time></div>';
+        body = '';
+      } else {
+        var prof = u.user ? '/@' + enc(u.user) : '#';
+        head = '<div class="pzc-head"><a class="pzc-name" href="' + prof + '" target="_blank" rel="noopener">' + esc(u.name || 'Member') + '</a>' +
+          (u.ver ? '<i class="fa-solid fa-circle-check pzc-ver" title="Verified" aria-label="Verified"></i>' : '') + (u.plan_html || '') +
+          (u.badge && u.badge.label ? '<span class="pzc-badge pzc-m-' + esc(u.badge.material) + '" title="' + esc(u.badge.label) + '">' + (u.badge.glyph ? '<b>' + esc(u.badge.glyph) + '</b>' : '<i class="fa-solid ' + esc(u.badge.icon) + '" aria-hidden="true"></i>') + '<span>' + esc(u.badge.label) + '</span></span>' : '') +
+          (c.owner ? '<span class="pzc-tag">Photographer</span>' : '') +
+          '<span class="pzc-user">@' + esc(u.user || '') + '</span><time class="pzc-time" datetime="' + new Date(c.ts * 1000).toISOString() + '">' + ago(c.ts) + '</time>' +
+          (c.edited ? '<span class="pzc-edited">Edited</span>' : '') + (c.pending ? '<span class="pzc-wait">Waiting for review</span>' : '') + '</div>';
+        body = '<div class="pzc-body">' + c.body_html + '</div>';
+        acts = '<div class="pzc-acts">';
+        if (S.can && !c.pending) acts += '<button type="button" data-act="reply">Reply</button>';
+        else if (!S.can && S.reason === 'login' && !c.pending) acts += '<a href="' + esc(S.login) + '">Log in to reply</a>';
+        if (c.mine) acts += '<button type="button" data-act="edit">Edit</button><button type="button" data-act="del">Delete</button>';
+        acts += '</div>';
+      }
+      var left = c.gone ? '<span class="pzc-av pzc-av-gone"></span>' : (u.user ? '<a href="/@' + enc(u.user) + '" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">' + avatar(u) + '</a>' : avatar(u));
+      el.innerHTML = left + '<div class="pzc-main">' + head + body + acts + '<div class="pzc-slot"></div></div>';
+      var main = el.querySelector('.pzc-main');
+      if (keepReplies) main.appendChild(keepReplies); else main.appendChild(repliesBox(el, c));
+    }
+    function repliesBox(el, c) {
+      var box = document.createElement('div'); box.className = 'pzc-replies';
+      box.innerHTML = '<div class="pzc-rlist"></div><button type="button" class="pzc-rmore" data-act="replies" hidden></button>';
+      box._state = { next: 0, loaded: 0, loading: false, started: false };
+      updateRMore(el, c);
+      return box;
+    }
+    function updateRMore(el, c) {
+      var box = el.querySelector('.pzc-replies'); if (!box) return;
+      var btn = box.querySelector('[data-act="replies"]'), st = box._state;
+      var left = Math.max(0, c.replies - st.loaded);
+      if (st.started && st.next === null) { btn.hidden = true; return; }
+      if (left <= 0 && !(st.started && st.next)) { btn.hidden = true; return; }
+      btn.hidden = false;
+      btn.textContent = st.loaded ? 'View more replies' : (c.replies === 1 ? 'View 1 reply' : 'View ' + c.replies + ' replies');
+    }
+    function addNode(parentList, c, atStart) {
+      if (S.byId[c.id]) { paint(S.byId[c.id], c); return S.byId[c.id]; }
+      var n = build(c);
+      if (atStart && parentList.firstChild) parentList.insertBefore(n, parentList.firstChild); else parentList.appendChild(n);
+      return n;
+    }
+
+    /* ───────── forms ───────── */
+    function form(opts2) {
+      var f = document.createElement('form'); f.className = 'pzc-form'; f.noValidate = true;
+      f.innerHTML = '<textarea rows="' + (opts2.rows || 2) + '" maxlength="' + S.max + '" placeholder="' + esc(opts2.placeholder) + '" aria-label="' + esc(opts2.placeholder) + '"></textarea>' +
+        '<div class="pzc-form-row"><span class="pzc-err" role="alert"></span><span class="pzc-chars"></span>' +
+        (opts2.cancel ? '<button type="button" class="pzc-btn pzc-btn-g" data-cancel>Cancel</button>' : '') + '<button type="submit" class="pzc-btn">' + esc(opts2.submit) + '</button></div>';
+      var ta = f.querySelector('textarea'), chars = f.querySelector('.pzc-chars'), err = f.querySelector('.pzc-err'), btn = f.querySelector('[type=submit]');
+      if (opts2.value) ta.value = opts2.value;
+      var upd = function () { var n = ta.value.length; chars.textContent = n > S.max * 0.8 ? n + '/' + S.max : ''; ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight + 2) + 'px'; };
+      ta.addEventListener('input', upd); upd();
+      ta.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); f.requestSubmit ? f.requestSubmit() : btn.click(); } if (e.key === 'Escape' && opts2.cancel) { var cc = f.querySelector('[data-cancel]'); if (cc) cc.click(); } });
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (btn.disabled) return;
+        var val = ta.value.trim(); if (!val) { err.textContent = 'Write something first.'; return; }
+        err.textContent = ''; btn.disabled = true; ta.disabled = true; var old = btn.textContent; btn.textContent = 'Posting…';
+        var my = S.token;
+        opts2.send(val).then(function (j) {
+          if (my !== S.token || dead) return;
+          btn.disabled = false; ta.disabled = false; btn.textContent = old;
+          if (!j || !j.ok) {
+            err.textContent = (j && j.message) || 'Something went wrong. Please try again.';
+            if (j && j.retry && j.error !== 'day') { var left = Math.min(60, j.retry); btn.disabled = true; var t = setInterval(function () { left--; if (left <= 0 || dead) { clearInterval(t); btn.disabled = false; } }, 1000); }
+            if (j && (j.error === 'csrf')) err.textContent = 'Please refresh the page and try again.';
+            return;
+          }
+          if (j.notice) flash(j.notice);
+          opts2.done(j, f);
+        }).catch(function () { if (my !== S.token) return; btn.disabled = false; ta.disabled = false; btn.textContent = old; err.textContent = 'Network problem. Please try again.'; });
+      });
+      var cn = f.querySelector('[data-cancel]'); if (cn) cn.addEventListener('click', function () { opts2.onCancel && opts2.onCancel(f); });
+      return f;
+    }
+    function flash(msg) {
+      var n = document.createElement('div'); n.className = 'pzc-flash'; n.textContent = msg; compEl.parentNode.insertBefore(n, compEl.nextSibling);
+      setTimeout(function () { n.remove(); }, 6000);
+    }
+    function renderCompose() {
+      compEl.innerHTML = '';
+      if (S.can) {
+        var row = document.createElement('div'); row.className = 'pzc-crow';
+        row.innerHTML = S.me ? avatar(S.me) : '';
+        var f = form({ placeholder: 'Add a comment…', submit: 'Post', rows: 2,
+          send: function (v) { return postJSON({ action: 'post', type: S.type, id: S.id, body: v, csrf_token: S.csrf }); },
+          done: function (j, fm) { fm.querySelector('textarea').value = ''; fm.querySelector('textarea').dispatchEvent(new Event('input')); addTop(j.item); setTotal(j.total); } });
+        row.appendChild(f); compEl.appendChild(row);
+      } else {
+        var m = S.reasonText || 'Comments are closed.';
+        compEl.innerHTML = '<p class="pzc-note">' + (S.reason === 'login' ? '<a href="' + esc(S.login) + '">Log in</a> to join the conversation.' : esc(m)) + '</p>';
+      }
+    }
+    function addTop(c) {
+      emptyEl.hidden = true;
+      if (S.sort === 'oldest' && S.next === null) { addNode(listEl, c, false); } else addNode(listEl, c, true);
+    }
+
+    /* ───────── actions inside a comment ───────── */
+    host.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]'); if (!b || !host.contains(b)) return;
+      var el = b.closest('.pzc-c'); if (!el && b.getAttribute('data-act') !== 'replies') return;
+      var act = b.getAttribute('data-act');
+      if (b.getAttribute('data-act') === 'replies') { el = b.closest('.pzc-c'); loadReplies(el); return; }
+      var c = el._c, slot = el.querySelector(':scope > .pzc-main > .pzc-slot');
+      if (act === 'reply') { openReply(el, c, slot); }
+      else if (act === 'edit') { openEdit(el, c, slot); }
+      else if (act === 'del') { openDelete(el, c, slot); }
+    });
+    function closeSlot(slot) { slot.innerHTML = ''; }
+    function openReply(el, c, slot) {
+      if (slot.querySelector('form')) { slot.querySelector('textarea').focus(); return; }
+      slot.innerHTML = '';
+      var f = form({ placeholder: 'Reply to ' + ((c.u && c.u.name) || 'this comment') + '…', submit: 'Reply', cancel: true, rows: 2,
+        send: function (v) { return postJSON({ action: 'post', type: S.type, id: S.id, body: v, parent: c.id, csrf_token: S.csrf }); },
+        done: function (j) {
+          closeSlot(slot);
+          var box = el.querySelector(':scope > .pzc-main > .pzc-replies'), list = box.querySelector('.pzc-rlist');
+          c.replies += 1; var n = addNode(list, j.item, false); box._state.loaded += 1; updateRMore(el, c); setTotal(j.total);
+          try { n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (x) { }
+        }, onCancel: function () { closeSlot(slot); } });
+      slot.appendChild(f); f.querySelector('textarea').focus();
+    }
+    function openEdit(el, c, slot) {
+      if (slot.querySelector('form')) return;
+      var bodyEl = el.querySelector(':scope > .pzc-main > .pzc-body'); if (bodyEl) bodyEl.hidden = true;
+      var f = form({ placeholder: 'Edit your comment…', submit: 'Save', cancel: true, rows: 3, value: c.body || '',
+        send: function (v) { return postJSON({ action: 'edit', id: c.id, body: v, csrf_token: S.csrf }); },
+        done: function (j) { closeSlot(slot); c.body = j.item.body; Object.assign(c, j.item); paint(el, c); setTotal(j.total); },
+        onCancel: function () { closeSlot(slot); if (bodyEl) bodyEl.hidden = false; } });
+      slot.appendChild(f); var ta = f.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+    function openDelete(el, c, slot) {
+      slot.innerHTML = '<div class="pzc-confirm"><span>Delete this comment?</span><button type="button" class="pzc-btn pzc-btn-d" data-yes>Delete</button><button type="button" class="pzc-btn pzc-btn-g" data-no>Cancel</button></div>';
+      slot.querySelector('[data-no]').onclick = function () { closeSlot(slot); };
+      slot.querySelector('[data-yes]').onclick = function () {
+        var y = this; y.disabled = true; y.textContent = 'Deleting…';
+        postJSON({ action: 'delete', id: c.id, csrf_token: S.csrf }).then(function (j) {
+          if (dead) return;
+          if (!j || !j.ok) { slot.innerHTML = '<p class="pzc-err">' + esc((j && j.message) || 'Could not delete. Please try again.') + '</p>'; return; }
+          setTotal(j.total);
+          if (j.gone_for_good) { var parentEl = el.parentNode && el.parentNode.closest('.pzc-c'); delete S.byId[c.id]; el.remove(); if (parentEl) { parentEl._c.replies = Math.max(0, parentEl._c.replies - 1); var bx = parentEl.querySelector(':scope > .pzc-main > .pzc-replies'); if (bx) bx._state.loaded = Math.max(0, bx._state.loaded - 1); updateRMore(parentEl, parentEl._c); } checkEmpty(); }
+          else { Object.assign(c, j.item); el.classList.add('is-gone'); paint(el, c); }
+        });
+      };
+    }
+    function loadReplies(el) {
+      var c = el._c, box = el.querySelector(':scope > .pzc-main > .pzc-replies'), st = box._state, list = box.querySelector('.pzc-rlist'), btn = box.querySelector('[data-act="replies"]');
+      if (st.loading) return; st.loading = true; st.started = true; btn.disabled = true; btn.textContent = 'Loading…';
+      var my = S.token;
+      getJSON(API + '?action=replies&parent=' + c.id + '&cursor=' + (st.next || 0)).then(function (j) {
+        if (my !== S.token || dead) return;
+        st.loading = false; btn.disabled = false;
+        if (!j || !j.ok) { btn.textContent = 'Could not load. Try again'; return; }
+        j.items.forEach(function (r) { var had = !!S.byId[r.id]; addNode(list, r, false); if (!had) st.loaded += 1; });
+        st.next = j.next; updateRMore(el, c);
+      }).catch(function () { st.loading = false; btn.disabled = false; btn.textContent = 'Could not load. Try again'; });
+    }
+
+    /* ───────── list and infinite scroll ───────── */
+    function checkEmpty() {
+      var has = listEl.querySelector('.pzc-c');
+      emptyEl.hidden = !!has || S.loading;
+      if (!has) emptyEl.textContent = S.can ? 'No comments yet. Be the first to comment.' : 'No comments yet.';
+    }
+    function load(first) {
+      if (S.loading || dead) return;
+      if (!first && S.next === null) return;
+      S.loading = true; listEl.setAttribute('aria-busy', 'true');
+      var my = S.token, sk = null;
+      if (first) { listEl.innerHTML = skeleton(3); S.byId = {}; emptyEl.hidden = true; }
+      else { sk = document.createElement('div'); sk.innerHTML = skeleton(1); listEl.appendChild(sk); }
+      getJSON(API + '?action=list&type=' + enc(S.type) + '&id=' + enc(S.id) + '&sort=' + S.sort + '&cursor=' + (first ? 0 : (S.next || 0))).then(function (j) {
+        if (my !== S.token || dead) return;
+        S.loading = false; listEl.setAttribute('aria-busy', 'false');
+        if (first) listEl.innerHTML = ''; else if (sk) sk.remove();
+        if (!j || !j.ok) {
+          if (first) { listEl.innerHTML = ''; compEl.innerHTML = ''; emptyEl.hidden = false; emptyEl.textContent = (j && j.message) || 'Comments could not be loaded.'; }
+          return;
+        }
+        if (first) { S.csrf = j.csrf || ''; S.can = !!j.can; S.reason = j.reason || ''; S.reasonText = j.reason_text || ''; S.me = j.me; S.login = j.login || S.login; S.max = j.max || S.max; setTotal(j.total); renderCompose(); }
+        j.items.forEach(function (c) { addNode(listEl, c, false); });
+        S.next = j.next; moreBtn.hidden = !(S.next !== null && !('IntersectionObserver' in window));
+        checkEmpty();
+        if (first) deepLink();
+        if (S.next !== null && sentinelVisible()) setTimeout(function () { load(false); }, 60);
+      }).catch(function () { if (my !== S.token) return; S.loading = false; listEl.setAttribute('aria-busy', 'false'); if (sk) sk.remove(); moreBtn.hidden = false; });
+    }
+    function sentinelVisible() { var r = sentinel.getBoundingClientRect(); return r.top < (window.innerHeight || 800) + 400 && r.bottom > -400; }
+    function deepLink() {
+      var m = /^#c(\d+)$/.exec(location.hash || ''); if (!m) return;
+      var n = S.byId[m[1]]; if (!n) return;
+      try { n.scrollIntoView({ block: 'center' }); } catch (e) { }
+      n.classList.add('pzc-hl'); setTimeout(function () { n.classList.remove('pzc-hl'); }, 3000);
+    }
+    sortEl.addEventListener('change', function () { S.sort = sortEl.value; S.next = null; S.token++; var t = S.token; S.loading = false; load(true); });
+    moreBtn.addEventListener('click', function () { load(false); });
+
+    function start() {
+      if (S.started || dead) return; S.started = true;
+      load(true);
+      if ('IntersectionObserver' in window) {
+        io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) load(false); }, { rootMargin: '500px 0px' });
+        io.observe(sentinel);
+      }
+    }
+    if (opts.lazy !== false && 'IntersectionObserver' in window) {
+      ioStart = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { ioStart.disconnect(); ioStart = null; start(); } }, { rootMargin: '400px 0px' });
+      ioStart.observe(host);
+      listEl.innerHTML = '';
+    } else start();
+
+    var api = { destroy: function () { dead = true; S.token++; if (io) io.disconnect(); if (ioStart) ioStart.disconnect(); host._pzc = null; host.innerHTML = ''; host.classList.remove('pzc'); } };
+    host._pzc = api;
+    return api;
+  }
+
+  window.PZGComments = { mount: mount };
+})();

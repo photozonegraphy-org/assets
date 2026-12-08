@@ -714,6 +714,7 @@ function panelHtml(d, full) {
     '<button type="button" data-act="share" data-v="native" aria-label="More share options"><i class="fas fa-share-nodes"></i></button></span></div>';
 
   h += '<div id="photoQr" hidden><canvas aria-label="Scan to open this photo"></canvas><p>Scan to open this photo.</p></div>';
+  h += '<section id="gmComments" class="pzc" hidden></section>';
   h += '<div class="gm-more"><div id="gmBy" hidden><h3 class="gm-rowh">More by ' + eh(d.full_name) + '</h3><div class="gm-row" id="gmByRow"></div></div>' +
     '<div id="similarSection" hidden><h3 class="gm-rowh">More like this</h3><div class="gm-sim" id="similarGrid"></div></div>' +
     '<div id="pickedSection" hidden><h3 class="gm-rowh">Check out more photographs picked from our gallery</h3><div class="gm-sim" id="pickedGrid"></div></div>' +
@@ -795,6 +796,7 @@ let similarState = { imageId: null, offset: 0, hasMore: true, loading: false };
 let similarObserver = null;
 
 function loadExtras(imageId, my) {
+  try { var cmHost = document.getElementById('gmComments'); if (cmHost && window.PZGComments) PZGComments.mount(cmHost, { type: 'gallery', id: imageId, lazy: true }); } catch (e) { }
   if (similarObserver) { similarObserver.disconnect(); similarObserver = null; }
   similarState = { imageId: imageId, offset: 0, hasMore: true, loading: false };
   fetch(BASE_URL + '/general_gallery_api?action=more_by&id=' + imageId)

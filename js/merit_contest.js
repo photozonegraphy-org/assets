@@ -232,6 +232,7 @@
     body.innerHTML = data.body_html + '<div data-sug></div>';
     body.scrollTop = 0;
     M.applyStats(statsMap[cur.key] || data.stats, body);
+    try { var cmH = body.querySelector('[data-pzc]'); if (cmH && window.PZGComments) PZGComments.mount(cmH, { type: data.type === 'honor' ? 'honor' : 'merit', id: data.id, lazy: true }); } catch (e) { }
     putSuggestions(my);
 
     // swap in the baked-in watermarked photo only once it has decoded: one frame, no gap, no flash

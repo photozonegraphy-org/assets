@@ -1,0 +1,65 @@
+/* comments.css - comment sections (gallery modal, merit modal, winner page). Everything is scoped under .pzc, own variables. */
+.pzc{--pzc-ink:#16231f;--pzc-mut:#667572;--pzc-line:#e3e9e6;--pzc-bg:#f5f8f6;--pzc-acc:#0f7a5c;--pzc-red:#b4322c;font-size:14px;line-height:1.5;color:var(--pzc-ink);margin:28px 0 8px;text-align:left}
+.pzc *,.pzc *::before,.pzc *::after{box-sizing:border-box}
+.pzc [hidden]{display:none!important}
+.pzc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pzc-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.pzc-title{margin:0;font-size:17px;font-weight:700;color:var(--pzc-ink)}
+.pzc-count{color:var(--pzc-mut);font-weight:500;font-size:14px}
+.pzc-sort select{font:inherit;font-size:13px;color:var(--pzc-ink);background:#fff;border:1px solid var(--pzc-line);border-radius:8px;padding:5px 8px;cursor:pointer}
+.pzc-crow{display:flex;gap:10px;align-items:flex-start}
+.pzc-crow .pzc-form{flex:1;min-width:0}
+.pzc-note{margin:0;padding:12px 0;color:var(--pzc-mut);font-size:14px}
+.pzc-note a,.pzc-acts a{color:var(--pzc-acc);font-weight:600;text-decoration:none}
+.pzc-form textarea{display:block;width:100%;min-height:44px;max-height:220px;resize:none;padding:10px 12px;font:inherit;color:var(--pzc-ink);background:#fff;border:1px solid var(--pzc-line);border-radius:10px;outline:none;transition:border-color .15s}
+.pzc-form textarea:focus{border-color:var(--pzc-acc)}
+.pzc-form-row{display:flex;align-items:center;gap:8px;margin-top:6px;justify-content:flex-end}
+.pzc-err{margin-right:auto;color:var(--pzc-red);font-size:13px}
+.pzc-chars{color:var(--pzc-mut);font-size:12px}
+.pzc-btn{font:inherit;font-size:13px;font-weight:600;color:#fff;background:var(--pzc-acc);border:0;border-radius:8px;padding:7px 16px;cursor:pointer}
+.pzc-btn:disabled{opacity:.55;cursor:default}
+.pzc-btn-g{background:transparent;color:var(--pzc-mut)}
+.pzc-btn-d{background:var(--pzc-red)}
+.pzc-flash{margin:8px 0;color:var(--pzc-acc);font-size:13px}
+.pzc-list{margin-top:14px}
+.pzc-c{display:flex;gap:10px;padding:10px 0;scroll-margin-top:80px}
+.pzc-c .pzc-c{padding:8px 0}
+.pzc-main{flex:1;min-width:0}
+.pzc-av{position:relative;flex:0 0 36px;width:36px;height:36px;border-radius:50%;overflow:hidden;background:#dbe5e1;display:block}
+.pzc-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pzc-av b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#5a6b66}
+.pzc-av-gone{background:#eef2f0}
+.pzc-replies .pzc-av{flex-basis:28px;width:28px;height:28px}
+.pzc-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:13px}
+.pzc-name{font-weight:700;color:var(--pzc-ink);text-decoration:none}
+.pzc-name:hover{text-decoration:underline}
+.pzc-ver{color:#1d9bf0;font-size:12px}
+.pzc-plan{height:14px;width:auto;vertical-align:middle}
+.pzc-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#6a5a2a;background:#f7f1de;border-radius:999px;padding:1px 8px}
+.pzc-badge i{font-size:10px}.pzc-badge b{font-weight:400}
+.pzc-m-silver{background:#eceff1;color:#4b5a61}.pzc-m-gold{background:#fbf0cf;color:#7a5a05}.pzc-m-platinum,.pzc-m-diamond{background:#e5f1fb;color:#1b5a8a}
+.pzc-tag{font-size:11px;font-weight:700;color:var(--pzc-acc);background:#e2f3ec;border-radius:999px;padding:1px 8px}
+.pzc-user,.pzc-time,.pzc-edited,.pzc-wait{color:var(--pzc-mut);font-size:12px}
+.pzc-wait{color:#a2650a}
+.pzc-body{margin-top:2px;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.pzc-body a{color:var(--pzc-acc)}
+.pzc-gone{color:var(--pzc-mut);font-style:italic;font-size:13px}
+.pzc-acts{display:flex;gap:14px;margin-top:3px;font-size:12.5px}
+.pzc-acts button{font:inherit;font-weight:600;color:var(--pzc-mut);background:none;border:0;padding:2px 0;cursor:pointer}
+.pzc-acts button:hover{color:var(--pzc-ink)}
+.pzc-slot{margin-top:6px}
+.pzc-slot:empty{display:none}
+.pzc-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.pzc-replies{margin-top:2px}
+.pzc-rlist:not(:empty){margin-top:4px}
+.pzc-rmore{font:inherit;font-size:13px;font-weight:600;color:var(--pzc-acc);background:none;border:0;padding:4px 0;cursor:pointer}
+.pzc-deep>.pzc-main>.pzc-replies{margin-left:-38px}
+.pzc-hl{background:#fff8dc;border-radius:8px;transition:background 1s}
+.pzc-empty{padding:18px 0;color:var(--pzc-mut);text-align:center}
+.pzc-sentinel{height:1px}
+.pzc-loadmore{display:block;margin:10px auto;font:inherit;font-size:13px;font-weight:600;color:var(--pzc-acc);background:none;border:1px solid var(--pzc-line);border-radius:8px;padding:7px 16px;cursor:pointer}
+.pzc-skel{display:flex;gap:10px;padding:10px 0}
+.pzc-skel-av{width:36px;height:36px;border-radius:50%;background:#e8eeeb;flex:none}
+.pzc-skel-l{flex:1;display:flex;flex-direction:column;gap:7px;padding-top:4px}
+.pzc-skel-l i{display:block;height:10px;border-radius:5px;background:#e8eeeb}.pzc-skel-l i:first-child{width:35%}.pzc-skel-l i:last-child{width:80%}
+@media (max-width:520px){.pzc-av{flex-basis:30px;width:30px;height:30px}.pzc-badge span{display:none}.pzc-user{display:none}}
