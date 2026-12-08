@@ -43,15 +43,7 @@
       root.querySelectorAll('[data-stat="' + k + '"]').forEach(function (el) { el.textContent = fmt(s[k]); el.classList.remove('is-loading'); });
     });
   }
-  function applyStatsMap(map) {   // refreshes the view badges on grid cards
-    Object.keys(map || {}).forEach(function (k) {
-      var card = d.querySelector('.mc-card[data-k="' + k + '"]'); if (!card) return;
-      var v = parseInt(map[k].views, 10) || 0, badge = card.querySelector('.mc-views');
-      if (!v) return;
-      if (!badge) { var ph = card.querySelector('.mc-photo'); if (!ph) return; badge = d.createElement('span'); badge.className = 'mc-views'; ph.appendChild(badge); }
-      badge.innerHTML = '<i class="fa-solid fa-eye" aria-hidden="true"></i>' + compact(v);
-    });
-  }
+  function applyStatsMap() { /* views are shown inside the modal only, never on the grid */ }
   function refHost() { try { return d.referrer ? new URL(d.referrer).host : ''; } catch (e) { return ''; } }
 
   /* The first open in a session records a view; later opens only refresh. Never blocks the UI. */
@@ -117,6 +109,16 @@
     }
     var fe = t.closest('[data-fullview]');
     if (fe && fe.getAttribute('data-fullview')) { e.preventDefault(); openViewer(fe.getAttribute('data-fullview'), fe.getAttribute('data-alt') || fe.alt || ''); return; }
+    var qb = t.closest('[data-act="qr"]');
+    if (qb) {
+      var box = qb.closest('.mm-body, .sa-info, body').querySelector('[data-qr]'); if (!box) return;
+      var open = box.hasAttribute('hidden'); qb.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) { box.setAttribute('hidden', ''); return; }
+      box.removeAttribute('hidden');
+      var cv = box.querySelector('canvas'), link = ctx.url || location.href;
+      if (window.QRCode && cv && cv.getAttribute('data-for') !== link) { QRCode.toCanvas(cv, link, { width: 192, margin: 4 }, function () {}); cv.setAttribute('data-for', link); }
+      track('qr_open'); return;
+    }
     var cp = t.closest('[data-act="copy"]');
     if (cp) {
       var url = ctx.url || location.href;
