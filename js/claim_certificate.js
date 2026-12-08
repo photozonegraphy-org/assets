@@ -16,7 +16,7 @@ async function verify() {
 
         if (response.status === 401) {
             closeModal('loadingModal');
-            window.location.href = '/auth/login';
+            if (window.PZGAuth) window.PZGAuth.require(); else window.location.href = '/auth/login';
             return;
         }
 

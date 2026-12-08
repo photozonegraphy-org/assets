@@ -12,7 +12,7 @@
     if (!b) return;
     e.preventDefault();
     if (window.PZGLoginNudge && typeof window.PZGLoginNudge.show === 'function') window.PZGLoginNudge.show('home');
-    else window.location.href = '/auth/login';
+    else if (window.PZGAuth) window.PZGAuth.require('home'); else window.location.href = '/auth/login';
   });
 
   document.addEventListener('click', function (e) {

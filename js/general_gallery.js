@@ -119,7 +119,7 @@ function showToast(msg, type) {
   _toastTimer = setTimeout(function () { t.className = 'pz-toast'; }, 2700);
 }
 function goLogin() {
-  setTimeout(function () { window.location.href = '/auth/login?redirect=' + encodeURIComponent(location.pathname + location.search); }, 900);
+  if (window.PZGAuth) window.PZGAuth.require(); else setTimeout(function () { window.location.href = '/auth/login?redirect=' + encodeURIComponent(location.pathname + location.search); }, 900);
 }
 function postForm(url, fields) {
   const fd = new FormData();

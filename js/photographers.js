@@ -116,7 +116,7 @@
     } else if (!CFG.isLoggedIn) {
       followBtnHtml =
         '<button type="button" class="ph-follow-btn" data-uid="' + u.id + '" ' +
-        'onclick="event.preventDefault();event.stopPropagation();window.location.href=\'/auth/login\';">' +
+        'onclick="event.preventDefault();event.stopPropagation();(window.PZGAuth?PZGAuth.require():(location.href=\'/auth/login\'));">' +
         '<span class="ph-follow-icon">' + ICON_ADD_USER + '</span><span class="ph-follow-text">Follow</span></button>';
     }
 
@@ -307,7 +307,7 @@
 
   window.phToggleFollow = function (uid, btn) {
     if (!CFG.isLoggedIn) {
-      window.location.href = '/auth/login';
+      if (window.PZGAuth) window.PZGAuth.require(); else window.location.href = '/auth/login';
       return;
     }
     if (btn.dataset.pending === '1') return;

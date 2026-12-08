@@ -130,7 +130,7 @@
         var body = $('#pvListBody'), spin = document.createElement('div'); spin.className = 'pv-loading'; spin.innerHTML = '<span class="pv-spin"></span>'; body.appendChild(spin);
         getJson('profile_follow_list?action=list&user_id=' + encodeURIComponent(CFG.profileUid) + '&type=' + st.type + '&offset=' + st.offset + '&seed=' + listSeed).then(function (d) {
             spin.remove();
-            if (d.login) { location.href = loginUrl(); return; }
+            if (d.login) { (window.PZGAuth ? window.PZGAuth.require() : (location.href = loginUrl())); return; }
             if (!d.success) throw new Error(d.error || 'failed');
             if (st.offset === 0) {
                 body.innerHTML = '';
@@ -152,7 +152,7 @@
     (function () { var sc = $('#pvListScroll'); if (sc) sc.addEventListener('scroll', function () { if (nearEnd()) listLoad(); }, { passive: true }); })();
     $$('[data-list]').forEach(function (b) {
         b.addEventListener('click', function () {
-            if (!CFG.currentUid) { location.href = loginUrl(); return; }
+            if (!CFG.currentUid) { (window.PZGAuth ? window.PZGAuth.require() : (location.href = loginUrl())); return; }
             var type = b.getAttribute('data-list');
             $('#pvListT').textContent = type === 'followers' ? 'Followers' : 'Following';
             $('#pvListBody').innerHTML = ''; listSeed = Math.floor(Math.random() * 2147483000);
@@ -559,7 +559,7 @@
     function wireInfo(d) {
         var like = $('#pvLike');
         if (like && !d.is_owner) like.addEventListener('click', function () {
-            if (!CFG.currentUid) { location.href = loginUrl(); return; }
+            if (!CFG.currentUid) { (window.PZGAuth ? window.PZGAuth.require() : (location.href = loginUrl())); return; }
             var next = !d.liked, c0 = d.likes; setLikeUi(d, next, c0 + (next ? 1 : -1)); like.disabled = true;
             post('like_action', { image_id: d.id, action: next ? 'like' : 'unlike' }).then(function (r) { like.disabled = false; if (!r.success) { setLikeUi(d, !next, c0); toast(r.error || 'Could not update like', true); } else if (typeof r.likes_count === 'number') setLikeUi(d, next, r.likes_count); })
                 .catch(function () { like.disabled = false; setLikeUi(d, !next, c0); toast('Network error', true); });

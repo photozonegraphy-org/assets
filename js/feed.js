@@ -66,7 +66,7 @@
     return a;
   }
   function like(btn, it) {
-    if (!CFG.uid) { location.href = '/auth/login'; return; }
+    if (!CFG.uid) { if (window.PZGAuth) window.PZGAuth.require(); else location.href = '/auth/login'; return; }
     var on = btn.classList.contains('liked'), fd = new FormData(); fd.append('image_id', it.id); fd.append('csrf_token', CFG.csrf);
     fetch('/general_gallery_api?action=' + (on ? 'unlike' : 'like'), { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.success) return;

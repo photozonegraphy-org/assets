@@ -764,7 +764,7 @@ body.pzc-lock{overflow:hidden;}
     open: function () {
       if (isOpen) return Promise.resolve();
       return getStatus().then(function (d) {
-        if (!d || !d.loggedIn) { window.location.href = '/auth/login'; return; }
+        if (!d || !d.loggedIn) { if (window.PZGAuth) window.PZGAuth.require(); else window.location.href = '/auth/login'; return; }
         openModal({ mode: 'manual', csrf: d.csrfToken, username: d.username });
       }).catch(function () {
         window.alert('We couldn\u2019t reach the server. Please check your connection and try again.');

@@ -698,7 +698,7 @@ body.pzx-lock{overflow:hidden;}
 
       if (st && st.loggedIn === false) {                       // limits only exist for signed-in people
         if (window.PZGLoginNudge && window.PZGLoginNudge.show) window.PZGLoginNudge.show();
-        else window.location.href = '/auth/login';
+        else if (window.PZGAuth) window.PZGAuth.require(); else window.location.href = '/auth/login';
         return;
       }
       // A remembered block for someone who has since gone Pro: let the action through.

@@ -1857,6 +1857,18 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       e.preventDefault(); e.stopPropagation();
       nudge().then(() => { const n = window.PZGLoginNudge; (n.show || n.open).call(n); }).catch(() => location.assign(link.href));
     }, true);
+    /* One way to ask for a sign-in: PZGAuth.require() opens the same popup as the navbar buttons (no page change, the page reloads signed in).
+       Page scripts use it for "log in to like / follow / comment"; anything that still navigates to /auth/login on its own is caught below. */
+    const isLoginUrl = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.replace(/\/+$/, '') === '/auth/login'; } catch (_) { return false; } };
+    const openLogin = (ctx, fallback) => nudge().then(() => { const n = window.PZGLoginNudge; (n.show || n.open).call(n, typeof ctx === 'string' ? ctx : undefined); }).catch(() => location.assign(fallback || '/auth/login'));
+    window.PZGAuth = { require: (ctx) => { if (U.ready && isIn()) return Promise.resolve(); return openLogin(ctx, '/auth/login?redirect=' + encodeURIComponent(location.pathname + location.search)); }, isLoginUrl };
+    if (window.navigation && typeof window.navigation.addEventListener === 'function' && location.pathname.replace(/\/+$/, '') !== '/auth/login') {
+      window.navigation.addEventListener('navigate', (e) => {   // location.href = '/auth/login', location.assign(...), forms and old inline scripts
+        if (!e.cancelable || e.downloadRequest !== null || e.navigationType === 'traverse' || e.formData) return;
+        if (!isLoginUrl(e.destination.url) || (U.ready && isIn())) return;
+        e.preventDefault(); openLogin(undefined, e.destination.url);
+      });
+    }
     idle(() => { if (!isIn() && U.ready) nudge().catch(() => { }); });
     if (!/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname) && !document.querySelector('script[src*="/js/upload-wizard.js"]')) idle(() => loadScript('https://cdn.photozonegraphy.com/js/upload-wizard.js').catch(() => { }));
     if (!window.__pzgAnalytics && !document.querySelector('script[src*="/js/analytics.js"]') && !/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) loadScript('https://cdn.photozonegraphy.com/js/analytics.js').catch(() => { });

@@ -962,7 +962,7 @@ body.pzp-lock{overflow:hidden;}
       opts = opts || {};
       if (isOpen) return Promise.resolve();
       return getStatus().then(function (d) {
-        if (!d || !d.loggedIn) { window.location.href = '/auth/login'; return; }
+        if (!d || !d.loggedIn) { if (window.PZGAuth) window.PZGAuth.require(); else window.location.href = '/auth/login'; return; }
         return api(d.csrfToken, 'state').then(function (r) {
           if (!r || !r.success) { window.alert((r && r.error) || 'Something went wrong. Please try again.'); return; }
           openModal({ mode: 'manual', data: r, csrf: d.csrfToken, username: d.username, reason: opts.reason || '' });
