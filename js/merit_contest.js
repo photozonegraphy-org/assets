@@ -115,9 +115,9 @@
     function ratioOf(c) { var r = parseFloat(c.style.getPropertyValue('--r')); return r > 0 ? r : 1.5; }
     function layout(box) {
       var cards = Array.prototype.filter.call(box.children, function (c) { return c.classList.contains('mc-card') && !c.classList.contains('mc-hide'); });
-      var W = box.clientWidth, n = cards.length; if (!W || !n) return;
+      var W = Math.floor(box.getBoundingClientRect().width * 100) / 100 - 1, n = cards.length; if (!(W > 50) || !n) return;
       var gap = parseFloat(getComputedStyle(box).columnGap) || 18;
-      var T = W < 520 ? 150 : W < 760 ? 190 : W < 1100 ? 250 : 300;
+      var T = W < 760 ? Math.max(150, W * 0.52) : Math.min(340, Math.max(220, W * 0.21));
       var r = cards.map(ratioOf), pre = [0]; r.forEach(function (x, i) { pre[i + 1] = pre[i] + x; });
       var best = [0], from = [0];
       for (var j = 1; j <= n; j++) {
