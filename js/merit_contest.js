@@ -102,7 +102,55 @@
     var c = im.closest('.mc-card'); if (!c || !im.naturalWidth) return;
     if (+c.getAttribute('data-w') && +c.getAttribute('data-h')) return;
     c.style.setProperty('--r', Math.max(0.55, Math.min(2.4, im.naturalWidth / im.naturalHeight)).toFixed(3));
+    if (window.__mcJust) window.__mcJust();
   }, true);
+
+
+  /* ═════════ justified rows ═════════
+     Photos keep their real shape; the rows are chosen so every row has nearly the same height. Three landscapes share one row,
+     four or five fit one row when they can, and a lone photo is never left behind a full row. Runs again on resize and search. */
+  (function () {
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('.mc-just')), raf = 0;
+    if (!boxes.length) return;
+    function ratioOf(c) { var r = parseFloat(c.style.getPropertyValue('--r')); return r > 0 ? r : 1.5; }
+    function layout(box) {
+      var cards = Array.prototype.filter.call(box.children, function (c) { return c.classList.contains('mc-card') && !c.classList.contains('mc-hide'); });
+      var W = box.clientWidth, n = cards.length; if (!W || !n) return;
+      var gap = parseFloat(getComputedStyle(box).columnGap) || 18;
+      var T = W < 520 ? 150 : W < 760 ? 190 : W < 1100 ? 250 : 300;
+      var r = cards.map(ratioOf), pre = [0]; r.forEach(function (x, i) { pre[i + 1] = pre[i] + x; });
+      var best = [0], from = [0];
+      for (var j = 1; j <= n; j++) {
+        best[j] = Infinity;
+        for (var i = Math.max(0, j - 7); i < j; i++) {
+          var k = j - i, sum = pre[j] - pre[i], h = (W - gap * (k - 1)) / sum, cost;
+          if (j === n && h > T) {                       // last row: may stay short instead of stretching
+            var he = Math.min(h, T * 1.6), fill = Math.min(1, (sum * he + gap * (k - 1)) / W);
+            cost = Math.pow(he - T, 2) + Math.pow((1 - fill) * T * 0.7, 2);
+          } else cost = Math.pow(h - T, 2) * (h < T ? 1.25 : 1);
+          if (best[i] + cost < best[j]) { best[j] = best[i] + cost; from[j] = i; }
+        }
+      }
+      var rows = [], e = n; while (e > 0) { rows.unshift([from[e], e]); e = from[e]; }
+      rows.forEach(function (row, ri) {
+        var i = row[0], j = row[1], k = j - i, sum = pre[j] - pre[i], h = (W - gap * (k - 1)) / sum;
+        if (ri === rows.length - 1 && h > T) h = Math.min(h, T * 1.6);
+        for (var x = i; x < j; x++) {
+          var w = Math.floor(r[x] * h * 100) / 100 - 0.02;
+          cards[x].style.flex = '0 0 ' + w + 'px'; cards[x].style.width = w + 'px';
+        }
+      });
+      box.classList.add('is-j');
+    }
+    function run() { raf = 0; boxes.forEach(layout); }
+    function schedule() { if (!raf) raf = requestAnimationFrame(run); }
+    run();
+    if ('ResizeObserver' in window) { var ro = new ResizeObserver(schedule); boxes.forEach(function (b) { ro.observe(b); }); }
+    else window.addEventListener('resize', schedule);
+    if ('MutationObserver' in window) { var mo = new MutationObserver(schedule); boxes.forEach(function (b) { mo.observe(b, { attributes: true, attributeFilter: ['class'], subtree: true }); }); }
+    window.addEventListener('load', schedule);
+    window.__mcJust = schedule;
+  })();
 
   /* ═════════ stage: preview + instant watermark overlay ═════════ */
   function wmVars(w, h, ar) {   // same formula as merit_image_pipeline.js applyWatermark()
