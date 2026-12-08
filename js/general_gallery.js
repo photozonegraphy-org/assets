@@ -223,7 +223,7 @@ async function fetchImages(reset) {
   isLoading = true;
   const seq = reqSeq;
 
-  let url = BASE_URL + '/general_gallery_api?page=' + currentPage + '&feed=' + encodeURIComponent(feedMode) + '&sort=' + encodeURIComponent(sortMode);
+  let url = BASE_URL + '/general_gallery_api?page=' + currentPage + '&feed=' + encodeURIComponent(feedMode) + '&sort=' + encodeURIComponent(sortMode) + feedCtx();
   if (selectedCategories.length) url += '&category=' + encodeURIComponent(selectedCategories.join(','));
   if (selectedTags.length) url += '&tag=' + encodeURIComponent(selectedTags[0]);   // the API reads one tag
   if (searchQuery) url += '&q=' + encodeURIComponent(searchQuery);
@@ -519,7 +519,7 @@ function paintStats() {
   if (!d) return;
   const set = function (k, v) { const el = document.querySelector('.gm-stats [data-stat="' + k + '"]'); if (el) el.textContent = v; };
   set('views', fmtCount(d.view_count)); set('impressions', fmtCount(d.impressions_count)); set('likes', fmtNum(d.like_count));
-  set('avg', fmtSecs(d.avg_view_s)); set('acts', fmtCount(d.interactions));
+  set('comments', d.comment_count > 0 ? fmtNum(d.comment_count) : '\u2014'); set('acts', fmtCount(d.interactions));
 }
 
 function isModalOpen() { return !!(modal && modal.classList.contains('open')); }
@@ -679,7 +679,7 @@ function panelHtml(d, full) {
     '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +
     '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + eh(d.created_label || getTimeAgo(ts)) + '<small style="display:block;font-size:.74rem;font-weight:500;color:var(--ink-4)">' + eh(getTimeAgo(ts)) + '</small></dd></div></dl>';
   if (full) h += '<dl class="gm-stats gm-stats2"><div><dt>Impressions</dt><dd data-stat="impressions">' + fmtCount(d.impressions_count) + '</dd></div>' +
-    '<div><dt>Avg. view time</dt><dd data-stat="avg">' + fmtSecs(d.avg_view_s) + '</dd></div>' +
+    '<div><dt>Comments</dt><dd data-stat="comments">' + (d.comment_count > 0 ? fmtNum(d.comment_count) : '\u2014') + '</dd></div>' +
     '<div><dt>Interactions</dt><dd data-stat="acts">' + fmtCount(d.interactions) + '</dd></div></dl>';
 
   if (!full) {
@@ -795,8 +795,28 @@ function toggleFollow(btn, userId) {
 let similarState = { imageId: null, offset: 0, hasMore: true, loading: false };
 let similarObserver = null;
 
+/* What this visit looks like to the feed: where the visitor came from and which photos they opened in this tab (the server uses both to tune the ranking). */
+function pzgRefKind() {
+  try {
+    const keep = sessionStorage.getItem('pzg_ref'); if (keep) return keep;
+    let k = 'direct'; const r = document.referrer;
+    if (r) {
+      const h = new URL(r).hostname.replace(/^www\./, '');
+      if (h === location.hostname.replace(/^www\./, '')) k = 'internal';
+      else if (/(^|\.)(google|bing|duckduckgo|yahoo|yandex|baidu|ecosia|brave)\./.test(h)) k = 'search';
+      else if (/(chatgpt|openai|perplexity|claude|gemini|copilot|you)\./.test(h)) k = 'ai';
+      else if (/(facebook|instagram|twitter|t\.co|x\.com|pinterest|reddit|linkedin|tiktok|whatsapp|youtube|threads|telegram)/.test(h)) k = 'social';
+      else k = 'other';
+    }
+    sessionStorage.setItem('pzg_ref', k); return k;
+  } catch (e) { return 'direct'; }
+}
+function pzgSeen(id) { try { const a = JSON.parse(sessionStorage.getItem('pzg_sv') || '[]').filter(function (x) { return x !== id; }); a.push(id); sessionStorage.setItem('pzg_sv', JSON.stringify(a.slice(-30))); } catch (e) { } }
+function feedCtx() { let sv = ''; try { sv = JSON.parse(sessionStorage.getItem('pzg_sv') || '[]').join(','); } catch (e) { } return '&ref=' + pzgRefKind() + (sv ? '&sv=' + sv : ''); }
+
 function loadExtras(imageId, my) {
-  try { var cmHost = document.getElementById('gmComments'); if (cmHost && window.PZGComments) PZGComments.mount(cmHost, { type: 'gallery', id: imageId, lazy: true }); } catch (e) { }
+  pzgSeen(Number(imageId));
+  try { var cmHost = document.getElementById('gmComments'); if (cmHost && window.PZGComments) PZGComments.mount(cmHost, { type: 'gallery', id: imageId, lazy: true, modal: true }); } catch (e) { }
   if (similarObserver) { similarObserver.disconnect(); similarObserver = null; }
   similarState = { imageId: imageId, offset: 0, hasMore: true, loading: false };
   fetch(BASE_URL + '/general_gallery_api?action=more_by&id=' + imageId)

@@ -68,6 +68,19 @@
 .pzc-pin{font-size:11px;font-weight:700;color:#8a5a00;background:#fbf0cf;border-radius:999px;padding:1px 8px}
 .pzc-report{display:flex;flex-direction:column;gap:6px;font-size:13px}
 .pzc-report select{font:inherit;margin-left:6px;border:1px solid var(--pzc-line);border-radius:6px;padding:3px 6px}
+.pzc-m-box .pzc-box{max-height:min(560px,75vh);overflow-y:auto;padding-right:6px;overscroll-behavior:auto;scrollbar-width:thin}
+button.pzc-rxs{font:inherit;background:none;border:0;padding:2px 0;cursor:pointer}
+.pzc-rl{border:1px solid var(--pzc-line);border-radius:10px;background:#fff;max-width:420px}
+.pzc-rl-t{display:flex;gap:4px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--pzc-line);align-items:center}
+.pzc-rl-t button{font:inherit;font-size:13px;background:none;border:0;border-radius:999px;padding:3px 10px;cursor:pointer;color:var(--pzc-mut)}
+.pzc-rl-t button.is-on{background:#e2f3ec;color:var(--pzc-acc);font-weight:600}
+.pzc-rl-t .pzc-rl-x{margin-left:auto;font-size:18px}
+.pzc-rl-l{max-height:260px;overflow-y:auto;padding:4px 8px}
+.pzc-rp{display:flex;align-items:center;gap:10px;padding:6px 0;color:var(--pzc-ink);text-decoration:none}
+.pzc-rp .pzc-av{flex-basis:32px;width:32px;height:32px}
+.pzc-rp-n{display:flex;flex-direction:column;flex:1;min-width:0;font-size:13px;line-height:1.25}.pzc-rp-n small{color:var(--pzc-mut)}
+.pzc-rp-e{font-size:18px}
+.pzc-rl-s{height:1px}
 .pzc-slot{margin-top:6px}
 .pzc-slot:empty{display:none}
 .pzc-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}

@@ -34,8 +34,12 @@
     host.classList.add('pzc'); host.removeAttribute('hidden');
     host.innerHTML = '<div class="pzc-top"><h3 class="pzc-title">Comments <span class="pzc-count" data-count></span></h3>' +
       '<span class="pzc-tools" data-tools></span><label class="pzc-sort"><span class="pzc-sr">Sort comments</span><select data-sort><option value="relevant">Relevant</option><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="top">Top</option></select></label></div>' +
-      '<div class="pzc-compose" data-compose></div><button type="button" class="pzc-pill" data-pill hidden></button><div class="pzc-list" data-list role="feed" aria-busy="false"></div>' +
-      '<div class="pzc-empty" data-empty hidden></div><div class="pzc-sentinel" data-sentinel></div><button type="button" class="pzc-loadmore" data-loadmore hidden>Load more comments</button>';
+      '<div class="pzc-compose" data-compose></div><button type="button" class="pzc-pill" data-pill hidden></button><div class="pzc-box" data-box><div class="pzc-list" data-list role="feed" aria-busy="false"></div>' +
+      '<div class="pzc-empty" data-empty hidden></div><div class="pzc-sentinel" data-sentinel></div><button type="button" class="pzc-loadmore" data-loadmore hidden>Load more comments</button></div>';
+    /* In a photo modal the comments scroll inside their own box on wide screens (so the photo recommendations below stay reachable); on phones a button loads more. On a page of its own they scroll with the page. */
+    var boxEl = host.querySelector('[data-box]');
+    var MODE = !opts.modal ? 'page' : ((window.matchMedia && window.matchMedia('(min-width:701px)').matches) ? 'box' : 'button');
+    host.classList.add('pzc-m-' + MODE);
     var $ = function (sel) { return host.querySelector(sel); };
     var listEl = $('[data-list]'), compEl = $('[data-compose]'), emptyEl = $('[data-empty]'), sentinel = $('[data-sentinel]'), moreBtn = $('[data-loadmore]'), countEl = $('[data-count]'), sortEl = $('[data-sort]'), toolsEl = $('[data-tools]'), pillEl = $('[data-pill]');
 
@@ -79,11 +83,11 @@
         acts = '<div class="pzc-acts">';
         var ks = S.kinds || {}, rx = c.rx || {}, tot = 0, chips = '';
         Object.keys(ks).forEach(function (k) { if (rx[k] > 0) { tot += rx[k]; chips += '<span class="pzc-rxc' + (c.my === k ? ' is-my' : '') + '" title="' + esc(k) + '">' + ks[k] + ' ' + rx[k] + '</span>'; } });
-        if (!c.pending && S.me && S.reason !== 'closed' && S.reason !== 'disabled') {
+        if (!c.pending && !c.mine && S.me && S.reason !== 'closed' && S.reason !== 'disabled') {
           acts += '<span class="pzc-rxw"><button type="button" data-act="rxopen" class="' + (c.my ? 'is-my' : '') + '" aria-haspopup="true">' + (c.my && ks[c.my] ? ks[c.my] + ' ' + c.my.charAt(0).toUpperCase() + c.my.slice(1) : 'React') + '</button><span class="pzc-rxp" hidden>' +
             Object.keys(ks).map(function (k) { return '<button type="button" data-act="rx" data-k="' + k + '" title="' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '">' + ks[k] + '</button>'; }).join('') + '</span></span>';
         } else if (!S.me && chips === '' && !c.pending) acts += '<a href="' + esc(S.login) + '">React</a>';
-        if (chips) acts += '<span class="pzc-rxs">' + chips + '</span>';
+        if (chips) acts += '<button type="button" class="pzc-rxs" data-act="rxlist" title="See who reacted">' + chips + '</button>';
         if (S.can && !c.pending) acts += '<button type="button" data-act="reply">Reply</button>';
         else if (!S.can && S.reason === 'login' && !c.pending) acts += '<a href="' + esc(S.login) + '">Log in to reply</a>';
         if (c.mine) acts += '<button type="button" data-act="edit">Edit</button><button type="button" data-act="del">Delete</button>';
@@ -223,6 +227,7 @@
       if (b.getAttribute('data-act') === 'replies') { el = b.closest('.pzc-c'); loadReplies(el); return; }
       var c = el._c, slot = el.querySelector(':scope > .pzc-main > .pzc-slot');
       if (act === 'rxopen') { var pp = b.parentNode.querySelector('.pzc-rxp'); var was = pp.hidden; closePickers(); pp.hidden = !was; return; }
+      if (act === 'rxlist') { openReactors(el, c, slot); return; }
       if (act === 'rx') { closePickers(); react(el, c, b.getAttribute('data-k')); return; }
       if (act === 'report') { openReport(el, c, slot); return; }
       if (act === 'hide' || act === 'unhide') { modAct(el, c, act); return; }
@@ -244,6 +249,31 @@
         if (!j || !j.ok) { c.rx = oldRx; c.my = oldMy; paint(el, c); flash((j && j.message) || 'Could not save your reaction.'); return; }
         c.rx = j.rx; c.my = j.my; paint(el, c);
       }).catch(function () { c.rx = oldRx; c.my = oldMy; paint(el, c); });
+    }
+    function openReactors(el, c, slot) {
+      if (slot.querySelector('.pzc-rl')) { slot.innerHTML = ''; return; }
+      var ks = S.kinds || {}, rx = c.rx || {}, kind = '', off = 0, busy = false, done = false, seq = 0;
+      var tabs = '<button type="button" data-k="" class="is-on">All</button>' + Object.keys(ks).filter(function (k) { return rx[k] > 0; }).map(function (k) { return '<button type="button" data-k="' + k + '">' + ks[k] + ' ' + rx[k] + '</button>'; }).join('');
+      slot.innerHTML = '<div class="pzc-rl"><div class="pzc-rl-t">' + tabs + '<button type="button" class="pzc-rl-x" aria-label="Close">\u00d7</button></div><div class="pzc-rl-l"></div><div class="pzc-rl-s"></div></div>';
+      var wrap = slot.querySelector('.pzc-rl-l'), sent = slot.querySelector('.pzc-rl-s'), my = S.token, rio = null;
+      function more() {
+        if (busy || done || dead || my !== S.token) return; busy = true; var q = ++seq;
+        getJSON(API + '?action=reactors&id=' + c.id + '&kind=' + kind + '&cursor=' + off).then(function (j) {
+          if (q !== seq || dead) return; busy = false;
+          if (!j || !j.ok) { done = true; if (!off) wrap.innerHTML = '<p class="pzc-note">Could not load.</p>'; return; }
+          wrap.insertAdjacentHTML('beforeend', j.items.map(function (r) { var u = r.u; return '<a class="pzc-rp" href="/@' + enc(u.user) + '" target="_blank" rel="noopener">' + avatar(u) + '<span class="pzc-rp-n"><b>' + esc(u.name) + '</b>' + (u.ver ? ' <i class="fa-solid fa-circle-check pzc-ver"></i>' : '') + (u.plan_html || '') + '<small>@' + esc(u.user) + '</small></span><span class="pzc-rp-e">' + (r.emoji || '') + '</span></a>'; }).join(''));
+          off = j.next === null ? off : j.next; if (j.next === null) done = true;
+          if (!wrap.children.length) wrap.innerHTML = '<p class="pzc-note">No reactions yet.</p>';
+        }).catch(function () { busy = false; });
+      }
+      if ('IntersectionObserver' in window) { rio = new IntersectionObserver(function (es) { if (es[0].isIntersecting) more(); }, { root: wrap, rootMargin: '120px' }); rio.observe(sent); }
+      slot.querySelector('.pzc-rl-t').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.classList.contains('pzc-rl-x')) { if (rio) rio.disconnect(); slot.innerHTML = ''; return; }
+        slot.querySelectorAll('.pzc-rl-t button').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+        kind = b.getAttribute('data-k'); off = 0; done = false; wrap.innerHTML = ''; more();
+      });
+      more();
     }
     function modAct(el, c, act) {
       postJSON({ action: act, id: c.id, csrf_token: S.csrf }).then(function (j) {
@@ -358,38 +388,70 @@
           if (j.sort) { S.sort = j.sort; sortEl.value = j.sort; } if (!j.me) { var ro = sortEl.querySelector('option[value="relevant"]'); if (ro) ro.remove(); }
           renderTools(); setLikeStat(); pillEl.hidden = true; S.newCount = 0; setTotal(j.total); renderCompose(); }
         j.items.forEach(function (c) { addNode(listEl, c, false); });
-        S.next = j.next; moreBtn.hidden = !(S.next !== null && !('IntersectionObserver' in window));
+        S.next = j.next; moreBtn.hidden = !(S.next !== null && (MODE === 'button' || !('IntersectionObserver' in window)));
         checkEmpty();
         if (first) deepLink();
-        if (S.next !== null && sentinelVisible()) setTimeout(function () { load(false); }, 60);
+        if (MODE !== 'button' && S.next !== null && sentinelVisible()) setTimeout(function () { load(false); }, 60);
       }).catch(function () { if (my !== S.token) return; S.loading = false; listEl.setAttribute('aria-busy', 'false'); if (sk) sk.remove(); moreBtn.hidden = false; });
     }
-    function sentinelVisible() { var r = sentinel.getBoundingClientRect(); return r.top < (window.innerHeight || 800) + 400 && r.bottom > -400; }
+    function sentinelVisible() {
+      var r = sentinel.getBoundingClientRect(), vp = MODE === 'box' ? boxEl.getBoundingClientRect() : { top: 0, bottom: window.innerHeight || 800 };
+      return r.top < vp.bottom + 300 && r.bottom > vp.top - 300;
+    }
+    function flashNode(n) { try { n.scrollIntoView({ block: 'center' }); } catch (e) { } n.classList.add('pzc-hl'); setTimeout(function () { n.classList.remove('pzc-hl'); }, 3000); }
+    function fetchReplies(el) {
+      var box = el.querySelector(':scope > .pzc-main > .pzc-replies'), st = box._state, list = box.querySelector('.pzc-rlist'); st.started = true;
+      return getJSON(API + '?action=replies&parent=' + el._c.id + '&cursor=' + (st.next || 0)).then(function (j) {
+        if (!j || !j.ok) { st.next = null; return; }
+        j.items.forEach(function (r) { var had = !!S.byId[r.id]; addNode(list, r, false); if (!had) st.loaded += 1; });
+        st.next = j.next; updateRMore(el, el._c);
+      });
+    }
+    function walk(el, path, i, guard) {
+      if (dead || i >= path.length) { var t = S.byId[path[path.length - 1]]; if (t) flashNode(t); return; }
+      var want = path[i];
+      if (S.byId[want]) { walk(S.byId[want], path, i + 1, 0); return; }
+      var box = el.querySelector(':scope > .pzc-main > .pzc-replies'); if (!box || guard > 12 || (box._state.started && box._state.next === null)) return;
+      fetchReplies(el).then(function () { walk(el, path, i, guard + 1); });
+    }
     function deepLink() {
       var m = /^#c(\d+)$/.exec(location.hash || ''); if (!m) return;
-      var n = S.byId[m[1]]; if (!n) return;
-      try { n.scrollIntoView({ block: 'center' }); } catch (e) { }
-      n.classList.add('pzc-hl'); setTimeout(function () { n.classList.remove('pzc-hl'); }, 3000);
+      var n = S.byId[m[1]]; if (n) { flashNode(n); return; }
+      getJSON(API + '?action=thread&id=' + m[1]).then(function (j) {
+        if (dead || !j || !j.ok || j.type !== S.type || String(j.target) !== S.id) return;
+        var root = S.byId[j.root.id] || addNode(listEl, j.root, true);
+        if (!j.path.length) { flashNode(root); return; }
+        walk(root, [j.root.id].concat(j.path).slice(1), 0, 0);
+      }).catch(function () { });
     }
     sortEl.addEventListener('change', function () { S.sort = sortEl.value; S.next = null; S.token++; var t = S.token; S.loading = false; load(true); });
     moreBtn.addEventListener('click', function () { load(false); });
 
     pillEl.addEventListener('click', function () { pillEl.hidden = true; S.newCount = 0; S.sort = S.me ? 'relevant' : 'newest'; sortEl.value = S.sort; S.next = null; S.token++; S.loading = false; load(true); });
+    var idle = 0;
     function poll() {
-      if (dead) return; if (!host.isConnected) { api.destroy(); return; }
-      if (document.hidden || S.loading || !S.started) return;
-      getJSON(API + '?action=since&type=' + enc(S.type) + '&id=' + enc(S.id) + '&after=' + S.maxid).then(function (j) {
+      if (dead) return Promise.resolve(); if (!host.isConnected) { api.destroy(); return Promise.resolve(); }
+      if (document.hidden || S.loading || !S.started) return Promise.resolve();
+      return getJSON(API + '?action=since&type=' + enc(S.type) + '&id=' + enc(S.id) + '&after=' + S.maxid + '&ts=' + (S.ts || 0)).then(function (j) {
         if (dead || !j || !j.ok) return;
-        if (j.total !== S.total) setTotal(j.total);
-        if (j.new > 0) { S.newCount = j.new; pillEl.textContent = j.new === 1 ? '1 new comment' : j.new + ' new comments'; pillEl.hidden = false; }
+        var changed = false;
+        if (j.now) S.ts = j.now;
+        if (j.total !== S.total) { setTotal(j.total); changed = true; }
+        if (j.new > 0) { S.newCount = j.new; pillEl.textContent = j.new === 1 ? '1 new comment' : j.new + ' new comments'; pillEl.hidden = false; changed = true; }
+        (j.edited || []).forEach(function (c) {
+          var el = S.byId[c.id]; if (!el || el.querySelector('form')) return;
+          el._c = Object.assign(el._c, c); paint(el, el._c); changed = true;
+        });
+        idle = changed ? 0 : idle + 1;
       }).catch(function () { });
     }
+    /* polls every 8 s while things happen, then slows down (20 s, then 45 s) when the section is quiet, and stops while the tab is hidden */
+    function sched() { if (dead) return; var d = idle < 3 ? 8000 : (idle < 10 ? 20000 : 45000); S.poll = setTimeout(function () { poll().then(sched); }, d); }
     function start() {
       if (S.started || dead) return; S.started = true;
-      load(true); S.poll = setInterval(poll, 8000);
+      S.ts = Math.floor(Date.now() / 1000) - 2; load(true); sched();
       if ('IntersectionObserver' in window) {
-        io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) load(false); }, { rootMargin: '500px 0px' });
-        io.observe(sentinel);
+        if (MODE !== 'button') { io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) load(false); }, { root: MODE === 'box' ? boxEl : null, rootMargin: '300px 0px' }); io.observe(sentinel); }
       }
     }
     if (opts.lazy !== false && 'IntersectionObserver' in window) {
@@ -398,7 +460,7 @@
       listEl.innerHTML = '';
     } else start();
 
-    var api = { destroy: function () { dead = true; S.token++; if (S.poll) clearInterval(S.poll); if (io) io.disconnect(); if (ioStart) ioStart.disconnect(); host._pzc = null; host.innerHTML = ''; host.classList.remove('pzc'); } };
+    var api = { destroy: function () { dead = true; S.token++; if (S.poll) clearTimeout(S.poll); if (io) io.disconnect(); if (ioStart) ioStart.disconnect(); host._pzc = null; host.innerHTML = ''; host.classList.remove('pzc'); } };
     host._pzc = api;
     return api;
   }
