@@ -1,7 +1,7 @@
 /** PhotoZone Cloud — PDF reader for every device (phones cannot show a PDF inside a frame). PZCPdfView.mount(container, url) */
 (function () {
 'use strict';
-const PZC = window.PZC, h = PZC.h, BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+const PZC = window.PZC, h = PZC.h, BASE = 'https://cdn.photozonegraphy.com/vendor/pdfjs/3.11.174/build/';
 let lib = null;
 async function load() {
   if (lib) return lib;

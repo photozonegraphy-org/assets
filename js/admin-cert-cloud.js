@@ -6,7 +6,7 @@
  */
 (function () {
   'use strict';
-  const API = '/cloud/api/cert-delivery.php', PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/', $ = (id) => document.getElementById(id), form = $('certForm');
+  const API = '/cloud/api/cert-delivery.php', PDFJS = 'https://cdn.photozonegraphy.com/vendor/pdfjs/2.16.105/build/', $ = (id) => document.getElementById(id), form = $('certForm');
   if (!form) return;
   const lbl = [...document.querySelectorAll('.sl-')].find((e) => e.textContent.indexOf('Jury Panel') > -1); if (!lbl) return;
   const box = document.createElement('div');

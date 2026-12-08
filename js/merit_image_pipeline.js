@@ -21,8 +21,8 @@
  *   keepGps            boolean (default false)
  *
  * Dependencies (load before this file):
- *   https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js   (writing EXIF)
- *   https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js (reading EXIF)
+ *   https://cdn.photozonegraphy.com/vendor/piexifjs/1.0.6/piexif.js   (writing EXIF)
+ *   https://cdn.photozonegraphy.com/vendor/exifr/7.1.3/lite.umd.js (reading EXIF)
  */
 
 (function (global) {

@@ -299,7 +299,7 @@
         if (jsQRPromise) return jsQRPromise;
         jsQRPromise = new Promise(function (resolve, reject) {
             var s = document.createElement('script');
-            s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+            s.src = 'https://cdn.photozonegraphy.com/vendor/jsqr/1.4.0/jsQR.js';
             s.async = true;
             s.onload = function () { resolve(window.jsQR); };
             s.onerror = function () { reject(new Error('Failed to load QR decoding library')); };

@@ -30,8 +30,8 @@
     apiUrl: '/auth/profile-setup-ajax.php',   // if a POST ever gets 301'd by .htaccess, switch to the extension-free URL
     settingsUrl: '/user/settings',
     locationScriptUrl: 'https://cdn.photozonegraphy.com/js/location-nudge.js',
-    cropperJs: 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js',
-    cropperCss: 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css',
+    cropperJs: 'https://cdn.photozonegraphy.com/vendor/cropperjs/1.6.2/cropper.min.js',
+    cropperCss: 'https://cdn.photozonegraphy.com/vendor/cropperjs/1.6.2/cropper.min.css',
     uploadUrl: 'https://img.photozonegraphy.com/',
     updateAvatarUrl: '/update_avatar',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',

@@ -849,7 +849,7 @@
        qrcode-generator from cdnjs instead. The box is hidden only when both fail. */
     var qr = $('#profileQr');
     if (qr) {
-      var QR_FALLBACK = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+      var QR_FALLBACK = 'https://cdn.photozonegraphy.com/vendor/qrcode-generator/1.4.4/qrcode.js';
       var qrLoading = null;
       var loadFallback = function () {
         if (window.qrcode) return Promise.resolve();

@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   var WORKER = 'https://img.photozonegraphy.com/', API = '/admin/cert_images_api.php';
-  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  var PDFWORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var PDFJS = 'https://cdn.photozonegraphy.com/vendor/pdfjs/3.11.174/build/pdf.min.js';
+  var PDFWORKER = 'https://cdn.photozonegraphy.com/vendor/pdfjs/3.11.174/build/pdf.worker.min.js';
   var csrf = null, pdfReady = null;
 
   function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.round(n / 1024) + ' KB'; }

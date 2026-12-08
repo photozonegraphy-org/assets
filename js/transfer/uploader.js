@@ -26,7 +26,7 @@
   }
   /* The PDF reader is loaded only when a PDF is added (same pinned version Cloud uses). */
   let pdfP;
-  const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+  const PDFJS = 'https://cdn.photozonegraphy.com/vendor/pdfjs/3.11.174/build/';
   const loadPdf = () => pdfP || (pdfP = new Promise((res, rej) => {
     if (window.pdfjsLib) return res(window.pdfjsLib);
     const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';

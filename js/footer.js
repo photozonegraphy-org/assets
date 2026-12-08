@@ -411,7 +411,7 @@
     loadStylesheet('pzg-footer-fonts', 'https://cdn.photozonegraphy.com/css/fonts/newsreader.css');
     loadStylesheet('pzg-footer-fonts-dm', 'https://cdn.photozonegraphy.com/css/fonts/dm-sans.css');
     if (!document.querySelector('link[href*="font-awesome"]')) {
-      loadStylesheet('pzg-font-awesome', 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css');
+      loadStylesheet('pzg-font-awesome', 'https://cdn.photozonegraphy.com/vendor/font-awesome/6.5.2/css/all.min.css');
     }
   }
 

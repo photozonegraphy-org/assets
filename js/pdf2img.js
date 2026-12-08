@@ -1,4 +1,4 @@
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.photozonegraphy.com/vendor/pdfjs/2.16.105/build/pdf.worker.min.js';
 window.addEventListener('scroll', () => { const d = document.documentElement.scrollHeight - window.innerHeight; document.getElementById('readProgress').style.width = (d > 0 ? (window.scrollY / d) * 100 : 0) + '%'; }, { passive: true });
 const rObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); rObs.unobserve(e.target); } }), { threshold: .06, rootMargin: '0px 0px -28px 0px' });
 document.querySelectorAll('[data-r]').forEach(el => rObs.observe(el));

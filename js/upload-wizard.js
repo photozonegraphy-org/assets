@@ -32,11 +32,11 @@
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
     imageUrl: 'https://img.photozonegraphy.com/people/Istiak_Ahmed_Mozumder.webp',
     libs: {
-      cropperJs: 'https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js',
-      cropperCss: 'https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css',
-      exifreader: 'https://cdn.jsdelivr.net/npm/exifreader@4.41.3/dist/exif-reader.js',
-      exifr: 'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js',
-      piexif: 'https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js'
+      cropperJs: 'https://cdn.photozonegraphy.com/vendor/cropperjs/1.6.2/cropper.min.js',
+      cropperCss: 'https://cdn.photozonegraphy.com/vendor/cropperjs/1.6.2/cropper.min.css',
+      exifreader: 'https://cdn.photozonegraphy.com/vendor/exifreader/4.41.3/exif-reader.js',
+      exifr: 'https://cdn.photozonegraphy.com/vendor/exifr/7.1.3/full.umd.js',
+      piexif: 'https://cdn.photozonegraphy.com/vendor/piexifjs/1.0.6/piexif.js'
     },
     defaultMaxBytes: 20 * MB,
     maxDimension: 4000,

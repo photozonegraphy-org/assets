@@ -22,7 +22,7 @@
   var WORK_MAX = 3840;                 /* longest side kept while cropping (also safe for iPhones' canvas limit) */
   var OUT_MAX = 3072;                  /* side of the square that is sent */
   var SEND_MAX = 8 * 1024 * 1024;      /* must stay below the server limit (9 MB) */
-  var HEIC_URL = CFG.heicScript || 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+  var HEIC_URL = CFG.heicScript || 'https://cdn.photozonegraphy.com/vendor/heic2any/0.0.4/heic2any.min.js';
   var ACCEPT = 'image/*,.heic,.heif,.avif,.webp,.bmp,.tif,.tiff';
   var busy = false;
 

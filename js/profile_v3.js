@@ -273,7 +273,7 @@
         if (qrReady) return; qrReady = true;
         if (window.qrcode) { drawQr(); return; }
         var s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = drawQr; s.onerror = function () { qrReady = false; }; document.head.appendChild(s);
+        s.src = 'https://cdn.photozonegraphy.com/vendor/qrcode-generator/1.4.4/qrcode.js'; s.onload = drawQr; s.onerror = function () { qrReady = false; }; document.head.appendChild(s);
     }
     function drawQr() {
         if (!window.qrcode) return;

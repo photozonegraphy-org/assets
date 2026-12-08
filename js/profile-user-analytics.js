@@ -179,7 +179,7 @@
   function chartReady() {
     if (window.Chart) return Promise.resolve(true);
     if (!chartP) chartP = new Promise(function (res) {
-      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+      var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/vendor/chart.js/4.4.2/chart.umd.js';
       s.onload = function () { res(true); }; s.onerror = function () { res(false); }; document.head.appendChild(s);
     });
     return chartP;
