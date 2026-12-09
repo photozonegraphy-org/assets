@@ -110,7 +110,7 @@
       + 'Last active ' + (u.last_active ? ago(u.ago) + ' (' + e(u.last_active) + ')' : 'never') + '</div></div>';
   }
   var liveUser = null;          // the member shown in the detail view, for in-place status updates
-  var CMD_NAME = { signout: 'Sign out everywhere', block: 'Block sign-in', notice: 'Notice shown', banner: 'Banner shown', refresh: 'Page refresh', hardrefresh: 'Hard refresh', clearsite: 'Site data cleared', 'goto': 'Opened a page', diag: 'Device check' };
+  var CMD_NAME = { remote: 'Remote help asked', signout: 'Sign out everywhere', block: 'Block sign-in', notice: 'Notice shown', banner: 'Banner shown', refresh: 'Page refresh', hardrefresh: 'Hard refresh', clearsite: 'Site data cleared', 'goto': 'Opened a page', diag: 'Device check' };
   var DIAG_NAME = { page: 'Page', vp: 'Window', screen: 'Screen', dpr: 'Pixel ratio', lang: 'Language', tz: 'Time zone', online: 'Online', net: 'Network', cores: 'CPU cores', mem: 'Memory (GB)', vis: 'Tab', idle: 'Idle for', ls: 'Saved items', ua: 'Browser', load: 'Open for', battery: 'Battery', caches: 'Saved copies', sw: 'Service workers', store: 'Site storage', pwa: 'Installed app' };
   var cmdShown = {};            // how many rows each list shows (3 to start, 10 more with every press), kept while the list refreshes
   function cmdState(c) {
@@ -149,6 +149,7 @@
     ['domains', 'Verified domains', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
     ['imps', 'Look-alike names', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5M18 4l3 3'],
     ['recov', 'Recovery requests', 'M5 11V8a7 7 0 0 1 14 0v3M5 11h14v9H5z'],
+    ['remote', 'Remote help', 'M4 5h16v11H4zM9 20h6M12 16v4'],
     ['events', 'Sign-in log', 'M4 6h16M4 12h16M4 18h10'],
     ['users', 'Members', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5'],
     ['blocks', 'Blocks', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8'],
@@ -301,7 +302,11 @@
         + dBtn('refresh', 'Refresh the page', 'Reloads the open page') + dBtn('hardrefresh', 'Hard refresh', 'Clears the browser\'s saved copies of the site, then reloads')
         + dBtn('clearsite', 'Clear site data', 'Clears saved copies, local and session storage and local databases, then reloads. Cookies and the sign-in stay')
         + dBtn('goto', 'Open a page', 'Sends the open tab to a page of this site') + dBtn('diag', 'Check device', 'The browser reports its window size, network, battery, memory and saved data')
-        + '</div></div>';
+        + '</div></div>'
+        + '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Remote help</h3><span>the member sees a window and decides; 15 minutes, only this tab, main site only</span></div><div class="btnrow">'
+        + '<button class="btn sm pri" data-rcstart="view|' + u.id + '|' + e(u.username) + '">Ask to look at their tab</button>'
+        + '<button class="btn sm" data-rcstart="control|' + u.id + '|' + e(u.username) + '">Ask to look and control</button>'
+        + '<a class="btn sm" href="#remote">Past sessions</a></div></div>';
       h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Live actions</h3><span>updates live. Done means the member\'s browser carried it out</span></div><div id="uCmds">' + cmdTable(u.cmds, false, 'uCmds') + '</div></div>';
       h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Counts</h3></div>' + (d.counts.map(function (c) { return '<div class="hc" style="display:flex;gap:10px;justify-content:space-between;padding:4px 0">' + evBadge(c.event) + '<span class="muted">' + n(c.n) + ' - last ' + e(c.last) + '</span></div>'; }).join('') || '<div class="empty">No records.</div>')
         + '<div class="card-h" style="margin-top:14px"><h3>Countries</h3></div><div class="chips">' + (d.countries.map(function (c) { return '<span class="chip">' + flag(c.country) + e(c.country) + ' ' + n(c.n) + '</span>'; }).join('') || '<span class="muted">None</span>') + '</div></div>'
@@ -622,7 +627,7 @@
     rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { home: home, reports: reports, alts: alts, domains: domains, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     liveRun = run; liveSig = null; liveUser = null;
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);

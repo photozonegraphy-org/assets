@@ -129,6 +129,15 @@
     try { if (navigator.storage && navigator.storage.estimate) jobs.push(navigator.storage.estimate().then(function (e) { o.store = Math.round((e.usage || 0) / 1048576) + ' MB of ' + Math.round((e.quota || 0) / 1048576) + ' MB'; })); } catch (e) { }
     Promise.all(jobs.map(function (j) { return j.catch(function () { }); })).then(function () { cb(o); });
   }
+  /* remote help (js/rc-member.js): loaded only when an admin asked for it, or when this tab already has a session */
+  var RC_JS = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210a';
+  function loadRc(cb) {
+    if (window.PZGRc) { cb(window.PZGRc); return; }
+    var sc = D.querySelector('script[data-pzrc]');
+    if (!sc) { sc = D.createElement('script'); sc.src = RC_JS; sc.async = true; sc.setAttribute('data-pzrc', '1'); D.head.appendChild(sc); }
+    sc.addEventListener('load', function () { cb(window.PZGRc); });
+  }
+  try { if (sessionStorage.getItem('pzg_rc') || sessionStorage.getItem('pzg_rc_ask')) loadRc(function () { }); } catch (e) { }
   function run(cmds) {
     var done = [], reloadAfter = false;
     cmds.forEach(function (c) {
@@ -144,6 +153,7 @@
         dropCaches().then(wipeStorage).then(function () { location.reload(); });
       }
       else if (c.k === 'goto') { done.push(c.id); if (safePath(c.m)) setTimeout(function () { location.href = c.m; }, 400); }
+      else if (c.k === 'remote') { done.push(c.id); loadRc(function (r) { if (r) r.request(Number(c.m)); }); }
       else if (c.k === 'diag') { diag(function (o) { ack([c.id], JSON.stringify(o)); }); }
       else done.push(c.id);                                 // a kind this script does not know: confirm so the admin sees it arrived
     });

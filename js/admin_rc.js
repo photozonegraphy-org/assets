@@ -1,0 +1,217 @@
+/*!
+ * admin_rc.js - Remote help, admin side (api/rc.php). Opens the viewer from a member's page on the security panel.
+ * Admins only (the server checks again on every call). The member must say yes first; this window only shows what the member's page sends.
+ */
+(function () {
+  'use strict';
+  var CFG = window.PZG_SEC || {}, API = '/api/rc.php';
+  function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function call(a, body) {
+    body = body || {}; body.a = a;
+    return fetch(API, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Bad answer (' + r.status + ')' }; }); });
+  }
+  function toast(m, bad) { var t = document.getElementById('toast'); if (!t) { alert(m); return; } t.textContent = m; t.hidden = false; t.className = 'toast' + (bad ? ' bad' : ''); clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 4000); }
+  function nonce() { var n = document.querySelector('script[nonce],style[nonce]'); return n ? (n.nonce || n.getAttribute('nonce') || '') : ''; }
+
+  var V = null;      // the open viewer
+  function open(uid, uname, level) {
+    if (V) { toast('A remote session window is already open.', true); return; }
+    call('astart', { user_id: uid, level: level }).then(function (j) {
+      if (!j.ok) { toast(j.error || 'Could not ask.', true); return; }
+      build(j.s, uid, uname, level);
+    });
+  }
+  function resumeSession(sid, uname) { if (V) return; build(sid, 0, uname, 'view'); }
+
+  function build(sid, uid, uname, level) {
+    var o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:9990;background:#101316;color:#e8ecef;display:flex;flex-direction:column;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif';
+    o.innerHTML =
+      '<div id="rcTop" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#181c20;border-bottom:1px solid #2a3037">' +
+        '<b style="font-size:15px">Remote help: @' + e(uname) + '</b><span id="rcSt" style="padding:2px 9px;border-radius:99px;background:#2a3037;font-size:12.5px">Asking...</span><span id="rcTm" style="opacity:.8"></span>' +
+        '<span style="flex:1"></span>' +
+        '<label style="display:flex;align-items:center;gap:6px">Mode <select id="rcMode" style="background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:4px 6px"><option value="point">Point (show the member)</option><option value="control">Control (click for them)</option></select></label>' +
+        '<button id="rcReq" class="btn sm">Ask for control</button>' +
+        '<input id="rcGo" placeholder="/page to open" style="width:150px;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:5px 8px"><button id="rcGoB" class="btn sm">Open page</button>' +
+        '<button id="rcRel" class="btn sm">Reload</button><button id="rcTop2" class="btn sm">Scroll to top</button>' +
+        '<button id="rcEnd" class="btn sm" style="background:#c4382c;border-color:#c4382c;color:#fff">End session</button><button id="rcClose" class="btn sm">Close window</button>' +
+      '</div>' +
+      '<div style="flex:1;min-height:0;display:flex">' +
+        '<div id="rcStage" style="flex:1;min-width:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:14px;background:#0b0d0f"><div id="rcMsg" style="margin:auto;max-width:460px;text-align:center;color:#aab3bb;padding:40px 10px"></div></div>' +
+        '<div style="width:330px;flex:none;display:flex;flex-direction:column;border-left:1px solid #2a3037;background:#14181c">' +
+          '<div id="rcTabs" style="display:flex;border-bottom:1px solid #2a3037"></div>' +
+          '<div id="rcPane" style="flex:1;min-height:0;overflow:auto;padding:12px"></div>' +
+          '<div id="rcChatRow" style="display:flex;gap:6px;padding:8px;border-top:1px solid #2a3037"><input id="rcSay" maxlength="400" placeholder="Write to the member" style="flex:1;min-width:0;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:7px 9px"><button id="rcSayB" class="btn sm pri">Send</button></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(o);
+    var $ = function (id) { return o.querySelector('#' + id); };
+    var st = { sid: sid, since: 0, snap: 0, out: [], meta: {}, lv: 'view', rq: level, exp: 0, skew: 0, status: 'requested', chat: [], errs: [], pages: [], log: [], vw: 0, vh: 0, sc: 1, my: 0, tab: 'chat', cur: 0, buf: '', bufT: 0, mm: null, ua: '', clicks: 0, keys: 0, alive: true, off: null };
+    V = { o: o, st: st };
+    var ifA = null, ifB = null, front = null, wrap = null, over = null, dot = null;
+
+    var tabs = [['chat', 'Chat'], ['issues', 'Issues'], ['info', 'Info'], ['log', 'Log']];
+    function paintTabs() {
+      $('rcTabs').innerHTML = tabs.map(function (t) { return '<button data-t="' + t[0] + '" style="flex:1;padding:9px 4px;border:0;border-bottom:2px solid ' + (st.tab === t[0] ? '#2fd18b' : 'transparent') + ';background:none;color:' + (st.tab === t[0] ? '#fff' : '#9aa4ad') + ';cursor:pointer;font:inherit">' + t[1] + (t[0] === 'issues' && st.errs.length ? ' (' + st.errs.length + ')' : '') + '</button>'; }).join('');
+      $('rcChatRow').style.display = st.tab === 'chat' ? 'flex' : 'none';
+    }
+    $('rcTabs').onclick = function (ev) { var b = ev.target.closest('[data-t]'); if (b) { st.tab = b.dataset.t; paintTabs(); paintPane(); } };
+    function paintPane() {
+      var p = $('rcPane'), h = '';
+      if (st.tab === 'chat') {
+        h = st.chat.map(function (m) { return '<div style="margin:0 0 8px;text-align:' + (m.me ? 'right' : 'left') + '"><span style="display:inline-block;max-width:88%;padding:6px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;text-align:left;background:' + (m.me ? '#0b6e5c' : '#252b31') + '">' + e(m.t) + '</span></div>'; }).join('') || '<div style="color:#8b949c">No messages yet.</div>';
+      } else if (st.tab === 'issues') {
+        h = '<div style="color:#8b949c;margin-bottom:8px">Script errors and console errors seen in the member\'s tab during this session.</div>' + (st.errs.map(function (x) { return '<div style="padding:6px 0;border-bottom:1px solid #2a3037;word-break:break-word"><span style="color:#8b949c">' + e(x.at) + '</span> ' + e(x.t) + '</div>'; }).join('') || '<div style="color:#8b949c">None so far.</div>');
+      } else if (st.tab === 'info') {
+        var m = st.meta || {}, row = function (a, b) { return '<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #2a3037"><span style="width:96px;color:#8b949c;flex:none">' + a + '</span><span style="word-break:break-word">' + e(b) + '</span></div>'; };
+        h = row('Page', m.u || '') + row('Title', m.t || '') + row('Window', (st.vw || 0) + ' x ' + (st.vh || 0)) + row('Page height', m.dh || '') + row('Member allows', st.lv === 'control' ? 'View and control' : 'View only') + row('Clicks sent', st.clicks) + row('Keys sent', st.keys) + row('Browser', st.ua) + row('Pages visited', st.pages.join('  >  '));
+      } else {
+        h = st.log.map(function (x) { return '<div style="padding:5px 0;border-bottom:1px solid #2a3037"><span style="color:#8b949c">' + e(x.at) + '</span> ' + e(x.t) + '</div>'; }).join('') || '<div style="color:#8b949c">Nothing yet.</div>';
+      }
+      p.innerHTML = h; if (st.tab === 'chat') p.scrollTop = p.scrollHeight;
+    }
+    function lg(t) { st.log.push({ at: new Date().toLocaleTimeString(), t: t }); if (st.tab === 'log') paintPane(); }
+    paintTabs(); paintPane();
+
+    /* ---- the stage: two frames, the new copy loads behind the old one so nothing flickers */
+    function mkFrame() { var f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-same-origin'); f.style.cssText = 'position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0;visibility:hidden'; return f; }
+    function stage() {
+      if (wrap) return;
+      var m0 = $('rcMsg'); if (m0) m0.remove();
+      wrap = document.createElement('div'); wrap.style.cssText = 'position:relative;background:#fff;box-shadow:0 8px 40px rgba(0,0,0,.5);flex:none;overflow:hidden';
+      ifA = mkFrame(); ifB = mkFrame(); front = ifA;
+      over = document.createElement('div'); over.tabIndex = 0; over.style.cssText = 'position:absolute;inset:0;outline:none;z-index:3';
+      dot = document.createElement('div'); dot.style.cssText = 'position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(47,209,139,.85);border:2px solid #fff;pointer-events:none;z-index:4;display:none';
+      wrap.appendChild(ifA); wrap.appendChild(ifB); wrap.appendChild(over); wrap.appendChild(dot); $('rcStage').appendChild(wrap);
+      wireOver();
+    }
+    function fit() {
+      if (!wrap) return; var vw = st.vw || 1280, vh = st.vh || 720, box = $('rcStage'), aw = box.clientWidth - 28, ah = box.clientHeight - 28;
+      st.sc = Math.min(1, aw / vw, ah / vh); if (!isFinite(st.sc) || st.sc <= 0) st.sc = 1;
+      wrap.style.width = Math.round(vw * st.sc) + 'px'; wrap.style.height = Math.round(vh * st.sc) + 'px';
+      [ifA, ifB].forEach(function (f) { f.style.width = vw + 'px'; f.style.height = vh + 'px'; f.style.transform = 'scale(' + st.sc + ')'; });
+    }
+    window.addEventListener('resize', fit);
+    function showHtml(html) {
+      stage(); fit(); var back = front === ifA ? ifB : ifA, n = nonce();
+      var h = n ? html.replace(/<style(?=[\s>])/g, '<style nonce="' + n + '"') : html;
+      back.onload = function () {
+        try { var se = back.contentDocument.scrollingElement || back.contentDocument.documentElement; se.scrollTop = st.cur; se.scrollLeft = st.meta.sx || 0; } catch (x) { }
+        back.style.visibility = 'visible'; front.style.visibility = 'hidden'; front = back; back.onload = null;
+      };
+      back.srcdoc = h;
+    }
+    function scrollFront(y) { try { var d = front.contentDocument; (d.scrollingElement || d.documentElement).scrollTop = y; } catch (x) { } }
+    function note(t) { if (wrap) { wrap.style.display = 'none'; } var m = $('rcStage').querySelector('#rcMsg'); if (!m) { m = document.createElement('div'); m.id = 'rcMsg'; m.style.cssText = 'margin:auto;max-width:460px;text-align:center;color:#aab3bb;padding:40px 10px'; $('rcStage').appendChild(m); } m.innerHTML = t; }
+    function unnote() { var m = $('rcStage').querySelector('#rcMsg'); if (m) m.remove(); if (wrap) wrap.style.display = ''; }
+    note('Waiting for @' + e(uname) + ' to answer. They get the request within about 15 seconds.<br><small style="color:#7b848c">The request ends by itself after 3 minutes.</small>');
+
+    /* ---- what the admin does on the stage */
+    function xy(ev) { var r = over.getBoundingClientRect(); return { x: Math.round((ev.clientX - r.left) / st.sc), y: Math.round((ev.clientY - r.top) / st.sc) }; }
+    function mode() { return $('rcMode').value; }
+    var lastP = 0;
+    function wireOver() {
+      over.onmousemove = function (ev) { var n = Date.now(); if (n - lastP < 90) return; lastP = n; var p = xy(ev); st.out.push({ k: 'ptr', d: JSON.stringify(p) }); };
+      over.onclick = function (ev) {
+        over.focus(); var p = xy(ev);
+        if (mode() === 'control' && st.lv === 'control') st.out.push({ k: 'click', d: JSON.stringify(p) });
+        else { var t = ev.shiftKey ? (prompt('Text to show next to the mark (optional)', '') || '') : ''; st.out.push({ k: 'hl', d: JSON.stringify({ x: p.x, y: p.y, t: t }) }); }
+      };
+      over.onwheel = function (ev) { ev.preventDefault(); var y = Math.max(0, st.cur + ev.deltaY); st.cur = y; scrollFront(y); clearTimeout(over.wt); over.wt = setTimeout(function () { st.out.push({ k: 'scroll', d: JSON.stringify({ y: st.cur }) }); }, 60); };
+      over.onkeydown = function (ev) {
+        if (mode() !== 'control' || st.lv !== 'control') return;
+        if (ev.ctrlKey || ev.metaKey) return;
+        if (ev.key.length === 1) { ev.preventDefault(); st.buf += ev.key; clearTimeout(st.bufT); st.bufT = setTimeout(flushBuf, 70); }
+        else if (['Backspace', 'Enter', 'Tab'].indexOf(ev.key) >= 0) { ev.preventDefault(); flushBuf(); st.out.push({ k: 'key', d: JSON.stringify({ k: ev.key }) }); }
+      };
+      over.onpaste = function (ev) { if (mode() !== 'control' || st.lv !== 'control') return; ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text'); if (t) st.out.push({ k: 'text', d: t.slice(0, 500) }); };
+    }
+    function flushBuf() { if (st.buf) { st.out.push({ k: 'text', d: st.buf }); st.buf = ''; } }
+    function cursorStyle() { if (over) over.style.cursor = (mode() === 'control' && st.lv === 'control') ? 'crosshair' : 'default'; }
+    $('rcMode').onchange = function () { if (mode() === 'control' && st.lv !== 'control') { toast('The member allowed view only. Use "Ask for control".', true); $('rcMode').value = 'point'; } cursorStyle(); };
+    $('rcReq').onclick = function () { st.out.push({ k: 'reqctl', d: '' }); lg('Asked the member for control.'); toast('Asked. The member decides.'); };
+    $('rcGoB').onclick = function () { var p = $('rcGo').value.trim(); if (!p) return; if (st.lv !== 'control') { toast('Needs control. The member allowed view only.', true); return; } st.out.push({ k: 'goto', d: p }); lg('Opened ' + p); };
+    $('rcRel').onclick = function () { if (st.lv !== 'control') { toast('Needs control. The member allowed view only.', true); return; } st.out.push({ k: 'reload', d: '' }); lg('Reloaded the page.'); };
+    $('rcTop2').onclick = function () { st.cur = 0; scrollFront(0); st.out.push({ k: 'scroll', d: JSON.stringify({ y: 0 }) }); };
+    function sendSay() { var t = $('rcSay').value.trim(); if (!t) return; $('rcSay').value = ''; st.chat.push({ me: 1, t: t }); st.out.push({ k: 'say', d: t }); paintPane(); }
+    $('rcSayB').onclick = sendSay; $('rcSay').onkeydown = function (ev) { if (ev.key === 'Enter') sendSay(); };
+    $('rcEnd').onclick = function () { if (!confirm('End this remote session for the member too?')) return; call('aend', { s: st.sid }).then(function (j) { lg('You ended the session.'); finish('You ended the session.'); }); };
+    $('rcClose').onclick = function () { if (st.status === 'active' && !confirm('Close the window? The session keeps running until the time is up or you end it. You can open it again from the Remote help list.')) return; closeV(); };
+
+    function paintTop() {
+      var s = st.status, lab = { requested: 'Waiting for the member', active: st.off != null && st.off > 12 ? 'Member disconnected? (' + st.off + 's)' : (st.lv === 'control' ? 'Live - view and control' : 'Live - view only'), ended: 'Ended', declined: 'Declined', expired: 'No answer' }[s] || s;
+      var b = $('rcSt'); b.textContent = lab; b.style.background = s === 'active' ? (st.off != null && st.off > 12 ? '#7a5b12' : '#0b6e5c') : (s === 'requested' ? '#2a3037' : '#5a2a26');
+      if (s === 'active') { var left = Math.max(0, st.exp - (Math.floor(Date.now() / 1000) + st.skew)); $('rcTm').textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) + ' left'; } else $('rcTm').textContent = '';
+      $('rcReq').style.display = (s === 'active' && st.lv !== 'control' && st.rq === 'control') ? '' : 'none';
+      var ctl = st.lv === 'control'; ['rcGo', 'rcGoB', 'rcRel'].forEach(function (i) { $(i).style.opacity = ctl ? '1' : '.45'; });
+      $('rcEnd').style.display = (s === 'active' || s === 'requested') ? '' : 'none';
+      if (s === 'active' && st.lv !== 'control' && $('rcMode').value === 'control') { $('rcMode').value = 'point'; cursorStyle(); }
+    }
+    function finish(why) { if (!st.alive) return; st.alive = false; flushBuf(); note('<b style="color:#fff">' + e(why) + '</b><br><small style="color:#7b848c">The copy of the member\'s page was deleted. The chat above stays until you close this window.</small>'); paintTop(); }
+    function closeV() { st.alive = false; window.removeEventListener('resize', fit); o.remove(); V = null; }
+
+    var errAt = 0;
+    function handle(ev) {
+      var d = {}; try { d = JSON.parse(ev.data); } catch (x) { d = {}; }
+      switch (ev.kind) {
+        case 'chat': st.chat.push({ me: 0, t: String(ev.data) }); if (st.tab === 'chat') paintPane(); else { toast('Member: ' + String(ev.data).slice(0, 80)); } break;
+        case 'err': st.errs.push({ at: new Date().toLocaleTimeString(), t: String(ev.data) }); paintTabs(); if (st.tab === 'issues') paintPane(); break;
+        case 'scroll': if (d.y != null) { st.cur = +d.y; scrollFront(st.cur); } break;
+        case 'mm': if (dot && d.x != null) { dot.style.display = 'block'; dot.style.left = (d.x * st.sc) + 'px'; dot.style.top = (d.y * st.sc) + 'px'; } break;
+        case 'pg': st.pages.push(d.p || ''); if (st.pages.length > 8) st.pages.shift(); lg('Member opened ' + (d.p || '') + (d.t ? ' (' + d.t + ')' : '')); if (st.tab === 'info') paintPane(); break;
+        case 'acc': lg('The member allowed ' + (ev.data === 'control' ? 'view and control' : 'view only') + '.'); break;
+        case 'lvl': lg('The member set: ' + (ev.data === 'control' ? 'control on' : 'control off') + '.'); toast(ev.data === 'control' ? 'The member turned control on.' : 'The member turned control off.'); break;
+        case 'ext': lg('The member added 15 minutes.'); break;
+        case 'end': break;
+      }
+    }
+    var busy = false;
+    function poll() {
+      if (!st.alive) return;
+      if (busy) { setTimeout(poll, 100); return; }
+      busy = true; flushBuf();
+      call('apoll', { s: st.sid, since: st.since, snap: st.snap, ev: st.out.splice(0, 25) }).then(function (j) {
+        busy = false; if (!st.alive) return;
+        if (!j.ok) { if (j.gone) { finish('This session no longer exists.'); return; } return; }
+        var was = st.status; st.status = j.st; st.lv = j.lv; st.rq = j.rq; st.exp = j.exp; st.skew = (j.now || 0) - Math.floor(Date.now() / 1000); st.off = j.off; st.vw = j.vw; st.vh = j.vh; st.ua = j.ua || ''; st.clicks = j.clicks; st.keys = j.keys;
+        (j.ev || []).forEach(function (x) { st.since = Math.max(st.since, +x.id); handle(x); });
+        if (j.st === 'active') {
+          if (was !== 'active') { unnote(); lg('Session started (' + (j.lv === 'control' ? 'view and control' : 'view only') + ').'); }
+          if (j.meta) { try { st.meta = JSON.parse(j.meta) || {}; } catch (x) { st.meta = {}; } }
+          if (j.seq != null && j.seq > st.snap) {
+            st.snap = j.seq;
+            if (st.meta.private) note('The member is on a private page (sign-in, settings, checkout or mailbox).<br><small style="color:#7b848c">The view is paused and nothing can be controlled here.</small>');
+            else if (st.meta.big) note('This page is too large to mirror.');
+            else if (j.html) { unnote(); if (st.meta.sy != null && !over) st.cur = st.meta.sy; showHtml(j.html); }
+          }
+          cursorStyle(); fit();
+        } else if (j.st === 'declined') finish('@' + uname + ' declined the request.');
+        else if (j.st === 'expired') finish('No answer. The request ended.');
+        else if (j.st === 'ended') finish(({ time: 'The time is up.', member: 'The member stopped the session.', admin: 'You ended the session.', gone: 'The member closed the page.' })[j.why] || 'The session ended.');
+        paintTop();
+      }).catch(function () { busy = false; }).then(function () { if (st.alive) setTimeout(poll, document.hidden ? 1200 : 350); });
+    }
+    setInterval(function () { if (st.alive) paintTop(); }, 1000);
+    paintTop(); poll();
+  }
+
+  /* ---- the "Remote help" list on the security panel */
+  function list(view, head) {
+    call('alist').then(function (j) {
+      var rows = (j.rows || []);
+      var h = head('Remote help', 'Sessions where an admin looked at, or worked in, a member\'s open tab. Start one from the member\'s page. Admins only. The member always has to say yes first.', '');
+      h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>When</th><th>Member</th><th>Admin</th><th>Status</th><th>Allowed</th><th>Minutes</th><th>Clicks</th><th>Keys</th><th></th></tr></thead><tbody>' +
+        (rows.map(function (r) {
+          return '<tr><td>' + e(r.created_at) + '</td><td><a href="#users/' + e(r.user_id) + '">@' + e(r.username || r.user_id) + '</a></td><td>@' + e(r.admin_name || r.admin_id) + '</td><td><span class="badge b-' + (r.status === 'active' ? 'good' : r.status === 'requested' ? 'warn' : 'bad') + '">' + e(r.status) + '</span> ' + e(r.end_reason || '') + '</td><td>' + (r.status === 'requested' ? '-' : (r.level === 'control' ? 'View and control' : 'View only')) + '</td><td>' + e(r.total_min) + '</td><td>' + e(r.n_click) + '</td><td>' + e(r.n_key) + '</td><td>' + ((r.status === 'active' || r.status === 'requested') ? '<button class="btn sm" data-rcres="' + e(r.id) + '|' + e(r.username || '') + '">Open</button>' : '') + '</td></tr>';
+        }).join('') || '<tr><td colspan="9" class="muted">No sessions yet.</td></tr>') + '</tbody></table></div></div>';
+      view.innerHTML = h;
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-rcstart],[data-rcres]'); if (!b) return;
+    if (b.dataset.rcstart) { var p = b.dataset.rcstart.split('|'); if (!confirm('Ask @' + p[2] + ' for remote help (' + (p[0] === 'control' ? 'view and control' : 'view only') + ')? They see a window and choose.')) return; open(+p[1], p[2], p[0]); }
+    else { var q = b.dataset.rcres.split('|'); resumeSession(+q[0], q[1]); }
+  });
+  window.PZGRc = { open: open, list: list };
+})();
