@@ -40,7 +40,7 @@
  * LAYOUT (v2)
  *   - Shorter card (about 550px) so it fits laptop screens without an inner scrollbar
  *   - Form column is centred and capped at 400px instead of stretching edge to edge
- *   - "Remember me" and "Forgot password?" share one row; "Not now" is a quiet text link
+ *   - "Email me a link" and "Forgot password?" share one row; "Not now" is a quiet text link (there is no remember-me: a device stays signed in until the member signs out)
  *   - Turnstile no longer reserves a fixed 65px gap: it stays hidden unless Cloudflare
  *     actually needs a click (set turnstileAppearance:'always' to show it as before).
  *     If the person presses Sign in before it finishes, we wait for it (up to 8s).
@@ -74,6 +74,7 @@
     turnstileAppearance: 'interaction-only',   // 'always' = show the widget like before
     signupUrl: '/auth/signup',
     forgotUrl: '/auth/forgot-password',
+    emailLinkUrl: '/auth/email-signin',
     termsUrl: '/legal/terms',
     privacyUrl: '/legal/privacy-policy',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
@@ -708,9 +709,6 @@
 .pzl-eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 
 .pzl-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 14px;}
-.pzl-remember{display:flex;align-items:center;gap:8px;font-size:13px;color:#4b5667;}
-.pzl-remember input{flex:none;width:16px;height:16px;margin:0;accent-color:#2855a0;cursor:pointer;}
-.pzl-remember label{font-weight:600;cursor:pointer;}
 .pzl-forgot{font-size:13px;font-weight:700;color:#2855a0;text-decoration:none;white-space:nowrap;}
 .pzl-forgot:hover{text-decoration:underline;}
 
@@ -1001,7 +999,7 @@ body.pzg-nudge-lock{overflow:hidden;}
             </div>
           </div>
           <div class="pzl-row">
-            <span></span>
+            <a class="pzl-forgot" data-engage href="${CONFIG.emailLinkUrl}">Email me a sign-in link</a>
             <a class="pzl-forgot" data-engage href="${CONFIG.forgotUrl}">Forgot password?</a>
           </div>
           <div class="pzl-ts" id="pzgNudgeTurnstile"></div>

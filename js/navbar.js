@@ -669,7 +669,13 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
 .pzsb-who{min-width:0;display:flex;flex-direction:column;gap:5px}.pzsb-who b{font-size:13.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pzsb-pills{display:flex;gap:4px;flex-wrap:wrap}.pzsb-pill{padding:2px 8px;border-radius:99px;background:#e6e8e6;color:#555a56;font-size:10.5px;font-weight:800;line-height:1.45}
 .pzsb-pill.is-pro{background:var(--pz-accent);color:#fff}.pzsb-pill.is-ver{background:#dcf0e4;color:var(--pz-accent)}
-.pzsb-ua{display:flex;gap:4px;margin:6px 0 0}.pzsb-ua a{flex:1;text-align:center;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #e4e6e4;color:#555a56;font-size:12px;font-weight:700}.pzsb-ua a:hover{background:var(--pz-tint);color:var(--pz-accent)}
+.pzsb-ua{display:flex;gap:4px;margin:6px 0 0}.pzsb-ua a,.pzsb-ua button{flex:1;text-align:center;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #e4e6e4;color:#555a56;font:700 12px/1.3 var(--pz-font);cursor:pointer}.pzsb-ua a:hover,.pzsb-ua button:hover{background:var(--pz-tint);color:var(--pz-accent)}
+.pzsb-mm-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(20,24,22,.35);display:flex;align-items:flex-end;justify-content:flex-start;padding:0 0 70px 14px}
+.pzsb-mm{background:#fff;border:1px solid #e4e6e4;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.18);width:min(300px,calc(100vw - 28px));padding:8px;font-family:var(--pz-font)}
+.pzsb-mm h3{margin:6px 8px 6px;font:700 12px/1.2 var(--pz-font);color:var(--pz-mute);text-transform:none}
+.pzsb-mm a,.pzsb-mm button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--pz-ink);font:700 13.5px/1.2 var(--pz-font);text-align:left;text-decoration:none;cursor:pointer}
+.pzsb-mm a:hover,.pzsb-mm button:hover{background:var(--pz-soft)}.pzsb-mm small{display:block;font-weight:500;font-size:11.5px;color:var(--pz-mute);margin-top:2px}
+.pzsb-mm hr{border:0;border-top:1px solid #eceeec;margin:6px 4px}
 .pzsb-guest{display:grid;gap:8px}
 .pzsb-tab{position:fixed;left:0;top:calc(var(--pz-h) + 14px);z-index:89;height:36px;padding:0 13px 0 12px;border:1px solid var(--pz-line);border-left:0;border-radius:0 10px 10px 0;background:#fff;color:var(--pz-ink);font:800 12.5px/1 var(--pz-font);cursor:pointer;box-shadow:0 4px 14px rgba(16,19,17,.1)}.pzsb-tab:hover{background:var(--pz-soft)}
 .pzsb-scrim{position:fixed;inset:var(--pz-h) 0 0 0;z-index:88;background:rgba(12,14,12,.26)}
@@ -993,7 +999,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       }
       const sl = document.getElementById('pzcStorageLabel'), stText = sl ? sl.textContent.trim() : '';
       const cloudG = isCloudApp ? '<details class="pz-ag" open><summary>' + ic('cloud', 17) + '<span>Your Cloud</span>' + ic('chev', 16) + '</summary>' + CLOUD_VIEWS.map(v => '<a class="pz-dl" href="#/' + v[0] + '">' + ic(v[2], 18) + '<span>' + v[1] + '</span></a>').join('') + (stText && !/loading/i.test(stText) ? '<p class="pz-note">' + esc(stText) + '</p>' : '') + '</details>' : '';
-      const pro2 = (inn && !pro) ? '<a class="pz-pro" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads. 7-day free trial.</span></a>' : ((inn && tierOf() === 'pro' && u.maxOn) ? '<a class="pz-pro" href="' + ST + 'billing"><b>Upgrade to Max</b><span>The most space and the highest limits.</span></a>' : '');
+      const pro2 = (inn && !pro) ? '<a class="pz-pro" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads. 7-day free trial.</span></a>' : '';
       const pins = pinned(), recs = visits(3), hp = here(), isPinned = pins.some(x => x.p === hp), canPin = hp !== '/' && !QUIET.test(hp);
       const pinHtml = pins.length ? '<div class="pz-dl-h">Pinned</div>' + pins.map(x => '<a class="pz-r2" href="' + esc(x.p) + '">' + ic('pin', 15) + '<span>' + esc(x.t) + '</span></a>').join('') : '';
       const recHtml = (recs.length || canPin) ? '<div class="pz-dl-h">Recently visited' + (canPin ? '<button type="button" data-pz-pin>' + (isPinned ? 'Unpin this page' : 'Pin this page') + '</button>' : '') + '</div>' + recs.map(r => '<a class="pz-r2" href="' + esc(r.p) + '">' + ic('clock', 15) + '<span>' + esc(r.t) + '</span><em>' + esc(rel(r.ts)) + '</em></a>').join('') : '';
@@ -1690,6 +1696,12 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           if (!g.items) {
             if (q && g.label.toLowerCase().indexOf(q) < 0) return;
             h += '<a class="pzsb-top1' + (a && a.n === g ? ' is-active' : '') + '" href="' + esc(g.h) + '"><span class="pzsb-gi0">' + ic(g.ic, 16) + '</span>' + esc(g.label) + '</a>';
+            if (g.id === 'home') {   // the two main services, always one tap away
+              [['PhotoZone Cloud', '/cloud', 'cloud'], ['PhotoZone Transfer', '/transfer/create', 'send']].forEach(function (x) {
+                if (q && x[0].toLowerCase().indexOf(q) < 0) return;
+                h += '<a class="pzsb-top1' + (n2(here()).indexOf(n2(x[1]).split('/').slice(0, 2).join('/')) === 0 ? ' is-active' : '') + '" href="' + x[1] + '"><span class="pzsb-gi0">' + ic(x[2], 16) + '</span>' + x[0] + '</a>';
+              });
+            }
             return;
           }
           const items = q ? (g.label.toLowerCase().indexOf(q) > -1 ? g.items : filt(g.items, q)) : g.items;
@@ -1706,6 +1718,26 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           : '<a class="pzsb-rb' + (a && a.n === g ? ' is-active' : '') + '" href="' + esc(g.h) + '" data-tip="' + esc(g.label) + '" aria-label="' + esc(g.label) + '">' + ic(g.ic, 19) + '</a>').join('')
           + '<button type="button" class="pzsb-rb pzsb-fold" data-fold="1" data-tip="Expand ( [ )" aria-label="Expand sidebar">' + ic('arrowr', 18) + '</button>';
       }
+      /* small modal opened by "More" in the sidebar footer: the other services, and Sign out */
+      function openMore() {
+        if (document.querySelector('.pzsb-mm-bg')) return;
+        const item = (href, icon, title, sub) => '<a href="' + href + '">' + ic(icon, 18) + '<span>' + title + (sub ? '<small>' + sub + '</small>' : '') + '</span></a>';
+        const bg = document.createElement('div'); bg.className = 'pzsb-mm-bg';
+        bg.innerHTML = '<div class="pzsb-mm" role="dialog" aria-label="More from PhotoZone"><h3>More from PhotoZone</h3>' +
+          item('/cloud', 'cloud', 'PhotoZone Cloud', 'Store and share your files') +
+          item('/transfer/create', 'send', 'PhotoZone Transfer', 'Send large files') +
+          item('/cloud#/hosting', 'globe', 'PhotoZone Hosting', 'Put a site online') +
+          item('/cloud#/codespace', 'file', 'Codespace', 'Write and run code') +
+          item('/membership', 'crown', 'Membership and pricing', 'Plans and Pro features') +
+          item('/help/', 'help', 'Help', 'Guides and support') +
+          '<hr><button type="button" data-pzg-logout="1">' + ic('logout', 18) + '<span>Sign out</span></button></div>';
+        const close = () => { bg.remove(); document.removeEventListener('keydown', onKey, true); };
+        const onKey = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+        bg.addEventListener('click', (ev) => { if (ev.target === bg || ev.target.closest('a[href]')) close(); });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(bg);
+        const first = bg.querySelector('a'); if (first) first.focus();
+      }
       function foot() {
         if (!root) return;
         const el = root.querySelector('.pzsb-foot'), hd = root.querySelector('.pzsb-hi');
@@ -1718,10 +1750,10 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         const u = U.user, name = u.fullName || u.username || 'Account', ini = esc(name.trim().charAt(0).toUpperCase());
         hd.innerHTML = '<span>' + esc(hi('sidebar')) + ',</span><b>' + esc(first()) + '</b>';
         const av = u.avatar ? '<img class="pzsb-av" src="' + esc(u.avatar) + '" alt="" width="42" height="42" decoding="async" data-fb="1" data-i="' + ini + '">' : '<span class="pzsb-av pzsb-av-i">' + ini + '</span>';
-        el.innerHTML = (u.plan !== 'pro' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>Try it free for 7 days</i></a>' : (tierOf() === 'pro' && u.maxOn ? '<a class="pzsb-up" href="' + ST + 'billing"><b>Upgrade to Max</b><span>The most space and the highest limits</span></a>' : '')) +
+        el.innerHTML = (u.plan !== 'pro' && u.plan !== 'max' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>Try it free for 7 days</i></a>' : '') +
           '<div class="pzsb-tools"><a href="/upload_image">Upload photo</a><button type="button" data-act="top">Back to top</button></div>' +
           '<div class="pzsb-card"><a class="pzsb-me" href="' + esc(profileHref()) + '">' + av + '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills">' + tierPill('span', 'pzsb-pill') + (u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
-          '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php" data-pzg-sidebar-logout="1">Sign out</a></div></div>';
+          '<div class="pzsb-ua"><a href="/user/settings">Settings</a><button type="button" data-act="more" aria-haspopup="dialog">More</button></div></div>';
       }
 
       /* collapsed rail: hover an icon and its menu opens to the right; click pins it open until you click elsewhere */
@@ -1788,6 +1820,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           const pin = e.target.closest('.tr-pin'); if (pin) { togglePin(pin.getAttribute('data-pin'), pin.getAttribute('data-t')); render(true); renderDrawer(); return; }
           if (e.target.closest('[data-clear]')) { store.del(K.visits); render(true); return; }
           if (e.target.closest('[data-act="top"]')) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+          if (e.target.closest('[data-act="more"]')) { openMore(); return; }
           const s = e.target.closest('.pzsb-s');
           if (s) { e.preventDefault(); const o = subs.find(x => x.key === s.getAttribute('data-k')); if (o && o.tab) o.tab.click(); else if (o && o.el) { o.el.scrollIntoView({ behavior: 'smooth', block: 'start' }); subActive = o.key; } setTimeout(mark, 30); return; }
           if (e.target.closest('a[href]') && !wide()) setFold(true);

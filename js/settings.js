@@ -750,6 +750,20 @@
     bindPref('#linkEmailToggle', 'link_emails', 'Link emails on', 'Link emails off');
     (function () {
       var t = $('#emailOnlyToggle'); if (!t) return;
+      var tb = $('#eoTestBtn'), tm = $('#eoTestMsg'), poll = null;
+      function unlock() { t.disabled = false; if (tb) tb.hidden = true; if (tm) tm.textContent = 'Test passed. You can turn it on now.'; if (poll) { clearInterval(poll); poll = null; } }
+      if (tb) tb.addEventListener('click', function () {
+        tb.disabled = true;
+        postJSON('/update_ai_preference', { email_only_test: 1 }).then(function (r) {
+          if (!r.success) throw new Error(r.error || 'Could not send the link.');
+          if (tm) tm.textContent = 'We emailed you a link. Open it (you stay signed in here), then this switch unlocks.';
+          toast('Test link sent', 'success');
+          var n = 0; poll = setInterval(function () {
+            if (++n > 90) { clearInterval(poll); poll = null; tb.disabled = false; return; }
+            postJSON('/update_ai_preference', { email_only_status: 1 }).then(function (s) { if (s.success && s.tested) unlock(); }).catch(function () { });
+          }, 4000);
+        }).catch(function (e) { toast(e.message, 'error'); tb.disabled = false; });
+      });
       t.addEventListener('change', function () {
         postJSON('/update_ai_preference', { email_only: t.checked ? 1 : 0 }).then(function (r) {
           if (!r.success) throw new Error(r.error || 'Could not save that setting.');

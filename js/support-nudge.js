@@ -74,7 +74,7 @@
     statusRetryMs: 30000
   };
 
-  // Prices and limits (USD). Source of truth: /membership and /pricing/cloud.
+  // Prices and limits (USD). The numbers below are only a placeholder: the real ones come from auth/status.php (pricing), which reads includes/plans.php.
   var PRO_PRICE = { monthly: 7.99, yearly: 74.99, trialDays: 7 };
   var FREE = { cloudMb: 200, transferGb: 3, transferMonthGb: 7, daily: 10, weekly: 40, total: 150, fileMb: 15 };
   var PRO = { cloudGb: 20, transferGb: 65, transferMonthGb: 250, fileMb: 60 };
@@ -86,13 +86,17 @@
   ];
 
   // Derived numbers (never typed by hand, so they cannot drift from the prices above)
-  var PRO_EQ = PRO_PRICE.yearly / 12;
-  var PRO_FULL = PRO_PRICE.monthly * 12;
-  var PRO_SAVED = PRO_FULL - PRO_PRICE.yearly;
-  var PRO_PCT = Math.round(PRO_SAVED / PRO_FULL * 100);
-  var PRO_FREE_MONTHS = (PRO_SAVED / PRO_PRICE.monthly).toFixed(1);
-  var CLOUD_MULT = Math.round(PRO.cloudGb * 1000 / FREE.cloudMb);
-  var CLOUD_LOW = TIERS.reduce(function (m, t) { return Math.min(m, t.monthly); }, Infinity);
+  var PRO_EQ, PRO_FULL, PRO_SAVED, PRO_PCT, PRO_FREE_MONTHS, CLOUD_MULT, CLOUD_LOW;
+  function derive() {
+    PRO_EQ = PRO_PRICE.yearly / 12;
+    PRO_FULL = PRO_PRICE.monthly * 12;
+    PRO_SAVED = PRO_FULL - PRO_PRICE.yearly;
+    PRO_PCT = Math.round(PRO_SAVED / PRO_FULL * 100);
+    PRO_FREE_MONTHS = (PRO_SAVED / PRO_PRICE.monthly).toFixed(1);
+    CLOUD_MULT = Math.round(PRO.cloudGb * 1000 / FREE.cloudMb);
+    CLOUD_LOW = TIERS.reduce(function (m, t) { return Math.min(m, t.monthly); }, Infinity);
+  }
+  derive();
 
   function usd(n) { return 'US$' + n.toFixed(2); }
   function gbText(g) { return g >= 1000 ? (+(g / 1000).toFixed(2)) + ' TB' : g + ' GB'; }
@@ -101,7 +105,8 @@
   /* ------------------------------------------------------------------ *
    * CONTENT
    * ------------------------------------------------------------------ */
-  var PRO_FEATURES = [
+  var PRO_FEATURES;
+  function buildFeatures() { PRO_FEATURES = [
     ['cloud', PRO.cloudGb + ' GB of Cloud', CLOUD_MULT + '\u00d7 the free amount, with every Cloud tool and client galleries.'],
     ['send', 'Transfer up to ' + PRO.transferGb + ' GB', PRO.transferMonthGb + ' GB a month. Recipients download without an account.'],
     ['image', 'No portfolio upload limits', 'Free stops at ' + FREE.daily + ' a day and ' + FREE.total + ' in total. Pro takes files up to ' + PRO.fileMb + ' MB.'],
@@ -110,7 +115,8 @@
     ['award', 'Featured eligibility', 'Eligible for Featured Photographer and Photograph of the Month.'],
     ['chart', 'Analytics and themes', 'Advanced analytics, profile themes and pinned photos.'],
     ['palette', 'Branded Transfer portals', '3 templates, folders, passwords, QR codes and exportable analytics.']
-  ];
+  ]; }
+  buildFeatures();
 
   var CLOUD_GROUPS = [
     {
@@ -154,7 +160,8 @@
     }
   ];
 
-  var CLOUD_COMPARE = [
+  var CLOUD_COMPARE;
+  function buildCompare() { CLOUD_COMPARE = [
     ['Included storage', FREE.cloudMb + ' MB', PRO.cloudGb + ' GB'],
     ['Cloud uploads per day or week', 'No limit', 'No limit'],
     ['Every Cloud tool and client galleries', true, true],
@@ -162,7 +169,19 @@
     ['Transfer size per delivery', 'Up to ' + FREE.transferGb + ' GB', 'Up to ' + PRO.transferGb + ' GB'],
     ['Monthly Transfer', FREE.transferMonthGb + ' GB', PRO.transferMonthGb + ' GB'],
     ['Recipient needs an account', 'Yes', 'No']
-  ];
+  ]; }
+  buildCompare();
+
+  // Real numbers from auth/status.php (includes/plans.php). Nothing is typed by hand any more.
+  function applyPricing(p) {
+    if (!p || !p.pro || !p.free || !p.tiers || !p.tiers.length) return false;
+    Object.keys(p.pro).forEach(function (k) { PRO_PRICE[k] = p.pro[k]; PRO[k] = p.pro[k]; });
+    Object.keys(p.free).forEach(function (k) { FREE[k] = p.free[k]; });
+    TIERS.length = 0;
+    p.tiers.forEach(function (t) { TIERS.push(t); });
+    derive(); buildFeatures(); buildCompare();
+    return true;
+  }
 
   /* ------------------------------------------------------------------ *
    * STATE (localStorage, with in-memory fallback)
@@ -289,6 +308,7 @@
   }
   function modeFrom(d) {
     if (!d) return null;
+    if (!applyPricing(d.pricing)) return null;   // no prices from the server, no ad
     if (!d.loggedIn) return 'out';
     if (d.isPro === false) return 'in'; // only an explicit "not Pro" gets the ad
     return null;                        // Pro, or unknown -> nothing
@@ -619,10 +639,10 @@ body.pzs-lock{overflow:hidden;}
     var base = tab === 'cloud' ? CONFIG.cloudUrl : CONFIG.membershipUrl;
     return base + '?' + CONFIG.utm + '&utm_content=' + tab + CONFIG.plansHash;
   }
-  var TAB_COPY = {
+  function tabCopy() { return {
     pro: { label: 'See Pro plans', note: PRO_PRICE.trialDays + '-day free trial. Payment details required; cancel before day ' + PRO_PRICE.trialDays + ' and you pay nothing.' },
     cloud: { label: 'See Cloud plans', note: 'Every account includes ' + FREE.cloudMb + ' MB of Cloud. Extra storage from ' + usd(CLOUD_LOW) + '/month.' }
-  };
+  }; }
 
   function buildModal(mode) {
     var feats = PRO_FEATURES.map(function (f) {
@@ -727,10 +747,10 @@ body.pzs-lock{overflow:hidden;}
 
       '<div class="pzs-foot">' +
       '<div class="pzs-actions">' +
-      '<a class="pzs-btn pzs-btn-primary" id="pzsCta" href="' + ctaHref('pro') + '">' + TAB_COPY.pro.label + '</a>' +
+      '<a class="pzs-btn pzs-btn-primary" id="pzsCta" href="' + ctaHref('pro') + '">' + tabCopy().pro.label + '</a>' +
       '<button type="button" class="pzs-btn pzs-btn-ghost" id="pzsLater">Maybe later</button>' +
       '</div>' +
-      '<p class="pzs-note" id="pzsNote">' + TAB_COPY.pro.note + '</p>' +
+      '<p class="pzs-note" id="pzsNote">' + tabCopy().pro.note + '</p>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -804,8 +824,8 @@ body.pzs-lock{overflow:hidden;}
       panes.pro.hidden = name !== 'pro';
       panes.cloud.hidden = name !== 'cloud';
       cta.setAttribute('href', ctaHref(name));
-      cta.textContent = TAB_COPY[name].label;
-      note.textContent = TAB_COPY[name].note;
+      cta.textContent = tabCopy()[name].label;
+      note.textContent = tabCopy()[name].note;
       if (toTop) scroller.scrollTop = 0;
     }
 
@@ -960,7 +980,7 @@ body.pzs-lock{overflow:hidden;}
   }
 
   window.PZGSupportNudge = {
-    show: function (mode, tab) { showModal(mode === 'in' ? 'in' : 'out', true, tab); },
+    show: function (mode, tab) { getStatus().then(function (d) { if (applyPricing(d && d.pricing)) showModal(mode === 'in' ? 'in' : 'out', true, tab); }).catch(function () { /* no prices, no ad */ }); },
     explain: function () {
       return { state: readState(), loggedOutNextMs: planNext('out', true), loggedInNextMs: planNext('in', true), excluded: CONFIG.EXCLUDE.test(window.location.pathname) };
     },
