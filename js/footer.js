@@ -77,9 +77,25 @@
     { href: '/go/simple-reviews-photozone-graphy', src: IMG + '/partners/simple-review-logo-photozone.svg', alt: 'PhotoZone reviews' }
 
   ];
+  /* Security and trust badges (image only, no third-party scripts). show = height in px, width follows.
+     They are hotlinked, so a badge simply hides itself if its site stops answering.
+     Put your own picture files in assets-1/badges/ (TryTheHandle and GreenTrace need that). */
+  var BADGE_DIR = 'https://cdn.photozonegraphy.com/badges';
   var SECURITY = [
-    { href: 'https://fortifynet.com/ShareGrade?domain=photozonegraphy.com', src: 'https://fortifynet.com/functions/badge?domain=photozonegraphy.com', alt: 'FortifyNet security grade for photozonegraphy.com' },
-    { href: 'https://omnintel.net/scan/photozonegraphy.com', src: 'https://omnintel.net/api/badge/photozonegraphy.com.svg', alt: 'OMNIntel security verdict for photozonegraphy.com' }
+    { href: 'https://fortifynet.com/ShareGrade?domain=photozonegraphy.com', src: 'https://fortifynet.com/functions/badge?domain=photozonegraphy.com', alt: 'FortifyNet security grade for photozonegraphy.com', show: 76 },
+    { href: 'https://omnintel.net/scan/photozonegraphy.com', src: 'https://omnintel.net/api/badge/photozonegraphy.com.svg', alt: 'OMNIntel security verdict for photozonegraphy.com', show: 60 },
+    { href: 'https://veriify.io/score/3a2849e1-6b9b-4ac0-87e9-af923ab1324d', src: 'https://veriify.io/badge/3a2849e1-6b9b-4ac0-87e9-af923ab1324d.svg', alt: 'Veriify security score for photozonegraphy.com', show: 44 },
+    { href: 'https://developer.mozilla.org/en-US/observatory/analyze?host=photozonegraphy.com', src: 'https://img.shields.io/mozilla-observatory/grade/photozonegraphy.com?publish&logo=mozilla&logoColor=white&label=Mozilla%20Observatory', alt: 'Mozilla HTTP Observatory grade for photozonegraphy.com', show: 34 },
+    { href: 'https://securityheaders.com/?q=photozonegraphy.com&followRedirects=on', src: 'https://img.shields.io/security-headers?url=https%3A%2F%2Fphotozonegraphy.com&label=Security%20Headers', alt: 'Security Headers grade for photozonegraphy.com', show: 34 },
+    { href: 'https://readytools.co/security/results/photozonegraphy.com', src: 'https://cloud.readytools.co/security/badge/photozonegraphy.com.svg', alt: 'ReadyTools security report for photozonegraphy.com', show: 52 },
+    { href: 'https://a2z.tools/report/security/photozonegraphy.com', src: 'https://a2z.tools/badge/https/photozonegraphy.com.svg?style=rounded&size=compact', alt: 'HTTPS badge for photozonegraphy.com, checked by A2Z Tools', show: 30 },
+    { href: 'https://trythehandle.eu/badge/?d=photozonegraphy.com&r=GCUG-CKZV', src: BADGE_DIR + '/trythehandle-badge-photozonegraphy.com-2026-12-09.png', alt: 'TryTheHandle security score 80 (Bronze) for photozonegraphy.com', show: 52 },
+    { href: 'https://utilshed.com/instant-audit/?url=https%3A%2F%2Fphotozonegraphy.com%2F', src: 'https://api.utilshed.com/badge/health?url=https%3A%2F%2Fphotozonegraphy.com%2F', alt: 'Site health for photozonegraphy.com, checked by Utilshed', show: 32 },
+    { href: 'https://scorebadge.com/site/photozonegraphy.com', src: 'https://scorebadge.com/badge/photozonegraphy.com.svg', alt: 'photozonegraphy.com website score on ScoreBadge', show: 32 },
+    { href: 'https://app.greenweb.org/', src: 'https://app.greenweb.org/api/v3/greencheckimage/photozonegraphy.com?nocache=true', alt: 'This website runs on green hosting, verified by thegreenwebfoundation.org', show: 60 },
+    { href: 'https://opencarbonindex.org/sites/photozonegraphy.com', src: 'https://opencarbonindex.org/api/v1/badge/photozonegraphy.com/svg', alt: 'Carbon rating for photozonegraphy.com, Open Carbon Index', show: 64 },
+    { href: 'https://greentracer.org/', src: BADGE_DIR + '/greentrace-photozonegraphy.png', alt: 'GreenTrace carbon tested badge for photozonegraphy.com', show: 60 },
+    { href: 'https://www.dmca.com/Protection/Status.aspx?ID=b277e5ff-92bf-4816-9645-5661abf22d69', src: 'https://images.dmca.com/Badges/dmca-solid-bw-simple.png?ID=b277e5ff-92bf-4816-9645-5661abf22d69', alt: 'DMCA.com protection status', show: 40 }
   ];
 
   var PACKAGES = [
@@ -211,10 +227,11 @@
   #pzg-footer .ft-rates { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
   #pzg-footer .ft-rates a { display: flex; align-items: center; min-height: 36px; font-size: 13px; }
   #pzg-footer .ft-rates img { height: 28px; max-width: 130px; }
-  #pzg-footer .ft-secure { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 16px 0; border-top: 1px solid var(--ft-line); }
-  #pzg-footer .ft-secure .ft-title { margin: 0; }
-  #pzg-footer .ft-secure .ft-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
-  #pzg-footer .ft-secure img { height: 56px; width: auto; max-width: 100%; }
+  #pzg-footer .ft-trust { border-top: 1px solid var(--ft-line); padding-top: 18px; padding-bottom: 18px; }
+  #pzg-footer .ft-badge-track { display: flex; align-items: center; width: max-content; animation: pzg-ft-move var(--ft-badge-duration, 80s) linear infinite !important; animation-play-state: running !important; }
+  #pzg-footer .ft-badge-track:hover { animation-play-state: paused !important; }
+  #pzg-footer .ft-badge-track a { display: flex; flex-shrink: 0; align-items: center; height: 80px; margin-right: 44px; }
+  #pzg-footer .ft-badge-track img { width: auto; max-width: none; }
   #pzg-footer .ft-open { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 20px 30px; }
   #pzg-footer .ft-open .ft-title { margin-bottom: 4px; }
   #pzg-footer .ft-packages { color: var(--ft-mute); font-size: 13px; }
@@ -269,6 +286,7 @@
     #pzg-footer .ft-partners .ft-title { margin-bottom: 8px; }
     #pzg-footer .ft-track a { height: 34px; margin-right: 36px; }
     #pzg-footer .ft-track img { height: 34px; max-width: 96px; }
+    #pzg-footer .ft-badge-track a { height: 66px; margin-right: 28px; }
 
     #pzg-footer .ft-open { display: block; padding: 15px 0; }
     #pzg-footer .ft-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 11px; }
@@ -323,6 +341,20 @@
     return html;
   }
 
+  function badgeLink(b, hidden) {
+    return '<a href="' + b.href + '"' + NEW_TAB + (hidden ? ' tabindex="-1" aria-hidden="true"' : '') + '>' +
+      '<img src="' + b.src + '" alt="' + (hidden ? '' : b.alt) + '" height="' + b.show + '" loading="lazy" decoding="async" draggable="false"></a>';
+  }
+
+  /* Two identical halves, the track slides left by exactly one half, so it loops without a jump. */
+  function badgeMarqueeHTML() {
+    var html = '';
+    for (var i = 0; i < 2; i++) {
+      html += SECURITY.map(function (b) { return badgeLink(b, i > 0); }).join('');
+    }
+    return html;
+  }
+
   function columnHTML(col) {
     return '<div class="ft-col' + (col.desktopOnly ? ' ft-desktop' : '') + (col.fullRow ? ' ft-wide' : '') + '" role="navigation" aria-label="' + col.title + '">' +
       heading(col.title) +
@@ -368,8 +400,8 @@
       '<div class="ft-wrap ft-partners">' + heading('Our partners') +
       '<div class="ft-marquee"><div class="ft-track">' + marqueeHTML() + '</div></div></div>' +
       '<div class="ft-wrap"><div class="ft-pair">' + rate + open + '</div></div>' +
-      '<div class="ft-wrap ft-secure">' + heading('Security checks') +
-      '<div class="ft-badges">' + SECURITY.map(function (r) { return logoLink(r); }).join('') + '</div></div>' +
+      '<div class="ft-wrap ft-trust">' + heading('Security and trust checks') +
+      '<div class="ft-marquee"><div class="ft-badge-track">' + badgeMarqueeHTML() + '</div></div></div>' +
       '<div class="ft-bottom-line"><div class="ft-wrap ft-bottom">' +
       '<span>© ' + new Date().getFullYear() + ' <strong>PhotoZone Graphy</strong> — Connecting the world through photography</span>' +
       legal +
@@ -443,6 +475,14 @@
     footer.innerHTML = footerHTML();
     document.body.appendChild(footer);
     watchLogin(footer);
+    // A badge whose site is down (or whose picture is not uploaded yet) hides itself in both halves.
+    footer.querySelectorAll('.ft-badge-track img').forEach(function (img, i, all) {
+      img.addEventListener('error', function () {
+        var half = all.length / 2, mate = all[(i + half) % all.length];
+        img.parentNode.style.display = 'none';
+        if (mate) mate.parentNode.style.display = 'none';
+      });
+    });
   }
 
   window.pzgFooter = window.pzgFooter || {};
