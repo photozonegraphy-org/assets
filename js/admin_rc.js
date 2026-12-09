@@ -20,6 +20,7 @@
     call('astart', { user_id: uid, level: level }).then(function (j) {
       if (!j.ok) { toast(j.error || 'Could not ask.', true); return; }
       build(j.s, uid, uname, level);
+      if (j.offline) toast('@' + uname + ' is offline. An email was sent. The request stays open for ' + (j.mins || 30) + ' minutes. Reopen it from Past sessions.');
     });
   }
   function resumeSession(sid, uname) { if (V) return; build(sid, 0, uname, 'view'); }

@@ -807,7 +807,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         };
         lift(st.sheet.cssRules);
         const ROOTS = ['.pz-header', '.pz-bnav', '.pz-drawer', '.pz-sheet', '.pz-sov', '.pz-scrim', '.pzsb', '.pzsb-tab', '.pzsb-mm-bg'];
-        const EX = '.pz-nl,.pz-res,[class*="sx-"],[class*="pzn-"]';      // lists drawn by other scripts keep their own styles
+        const EX = '.pz-nl,.pz-res,[class*="sx-"],[class*="pzn-"],svg,svg *,img,picture,canvas,video,iframe,[width],[height],[fill],[stroke]';      // lists drawn by other scripts keep their own styles; pictures and icons take their size and colours from their own attributes, which all:revert would wipe
         const IN = ROOTS.map((r) => r + ',' + r + ' *').join(',');
         const G = 'html' + B + ' :where(' + IN + '):where(:not(' + EX + '):not(:is(' + EX + ') *))';
         try { st.sheet.insertRule(G + '{all:revert}', 0); } catch (e) { }
