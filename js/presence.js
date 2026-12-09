@@ -1,7 +1,7 @@
 /*!
  * presence.js - tells the server that a signed-in member has a PhotoZone page open (includes/presence.php) and carries out what an admin
  * asked for (includes/live_commands.php): sign-out, blocked account, a notice, a page refresh.
- * Pings every 15 seconds while the tab is visible, once when it is hidden and once when it comes back. Sends only the state and the page path.
+ * Pings every 15 seconds while the member is active (slower when idle) and the tab is visible, once when it is hidden and once when it comes back. Sends only the state and the page path.
  * Stops by itself when nobody is signed in. Safe to load more than once.
  */
 (function () {
@@ -43,6 +43,11 @@
     try { sessionStorage.clear(); } catch (e) { }
     if (!fromOtherTab) { try { localStorage.setItem('pz_forced_out', JSON.stringify({ r: reason, m: msg, t: Date.now() })); } catch (e) { } }
     if (shownOut) return; shownOut = true;
+    window.__pzForcedOut = true;                              // the login nudge and other pop-ups must not open behind this window
+    try {
+      var st = D.createElement('style'); st.textContent = '.pzg-nudge-overlay{display:none!important}'; D.head.appendChild(st);
+      [].forEach.call(D.querySelectorAll('.pzg-nudge-overlay'), function (n) { n.remove(); });
+    } catch (e) { }
     var blocked = reason === 'block';
     var text = msg || (blocked ? 'Your account has been blocked. If you think this is a mistake, write to ' + SUPPORT + '.' : 'An administrator signed you out of this account. Please sign in again to continue.');
     var reload = function () { location.reload(); };
@@ -86,7 +91,9 @@
         .catch(function () { });
     } catch (e) { }
   }
-  function loop() { clearTimeout(timer); if (stopped) return; timer = setTimeout(function () { if (D.visibilityState === 'visible') ping(false); loop(); }, EVERY + Math.floor(Math.random() * 3000)); }
+  /* active member: every 15 seconds. Tab open but no mouse or keys for 2 minutes: every 45 seconds. After 10 minutes: every 2 minutes. Keeps the server load low. */
+  function gap() { var idle = Date.now() - lastInput; return idle > 600000 ? 120000 : (idle > IDLE_AFTER ? 45000 : EVERY); }
+  function loop() { clearTimeout(timer); if (stopped) return; timer = setTimeout(function () { if (D.visibilityState === 'visible') ping(false); loop(); }, gap() + Math.floor(Math.random() * 3000)); }
   function stop() { stopped = true; clearTimeout(timer); }
 
   D.addEventListener('visibilitychange', function () { ping(true); });      // hidden: one last ping with state 0. visible: one right away

@@ -1106,7 +1106,7 @@ body.pzg-nudge-lock{overflow:hidden;}
   }
 
   function showModal(csrfToken, preview, ctxKey) {
-    if (isOpen) return;
+    if (isOpen || window.__pzForcedOut) return;      // an admin just signed this member out: the sign-out window is showing (js/presence.js)
     injectAssets();
     var key = ctxKey || detectContext();
     // Variant = how many times it has been shown before (read BEFORE recordShow below):
