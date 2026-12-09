@@ -628,9 +628,7 @@ html.pz-lock{overflow:hidden}
 .pz-bav{box-shadow:0 0 0 1.5px var(--pz-line)}.pz-bi.is-on .pz-bav{box-shadow:0 0 0 2px var(--pz-accent)}
 @media(max-width:767.98px){.pz-bnav{display:grid}body.pz-has-bnav{padding-bottom:calc(var(--pz-bn) + env(safe-area-inset-bottom))}}
 
-/* Cloud app has its own search, tabs and sidebar */
-html.pz-cloud .pz-search{display:none!important}
-html.pz-cloud .pz-header #pzSearchBtn{display:grid!important}
+/* Cloud shows the normal site header; only the app height and bottom bar are adjusted */
 html.pz-cloud .pzc-app{height:calc(100dvh - var(--pz-h));min-height:0}
 html.pz-cloud .pzc-tabbar{display:none!important}
 html.pz-cloud body.pz-has-bnav{padding-bottom:0}

@@ -147,6 +147,7 @@
     ['reports', 'Not me reports', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM12 8v5M12 16h.01'],
     ['alts', 'Picture alt texts', 'M4 5h16v14H4zM8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 17l5-5 4 4 3-3 4 4'],
     ['links', 'Links', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1'],
+    ['emails', 'Emails', 'M3 6h18v12H3zM3 7l9 6 9-6'],
     ['domains', 'Verified domains', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
     ['imps', 'Look-alike names', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5M18 4l3 3'],
     ['recov', 'Recovery requests', 'M5 11V8a7 7 0 0 1 14 0v3M5 11h14v9H5z'],
@@ -518,6 +519,26 @@
       view.innerHTML = h;
     }).catch(function (x) { fail(x.message); });
   }
+  var mailQ = { q: '' };
+  function emails() {
+    var my = ++reqId;
+    api('emails', mailQ).then(function (d) {
+      if (my !== reqId) return;
+      var S = d.sum || {}, n = function (k) { return Number(S[k] || 0); };
+      var bad = n('failed') + n('bounced') + n('complained') + n('rejected');
+      var h = head('Emails', 'Every email the site sends, and what Amazon SES reported afterwards (last 30 days, times in UTC). The full tracking page has bodies, events and CSV export.', '<a class="btn sm" href="/admin/admin_email_track">Open full email tracking</a>');
+      if (d.missing) { view.innerHTML = h + '<div class="empty">Email tracking has not started yet.</div>'; return; }
+      var tile = function (v, l, red) { return '<div class="card" style="flex:1;min-width:130px"><div style="font-size:1.5rem;font-weight:700;' + (red && v ? 'color:#b91c1c' : '') + '">' + e(v) + '</div><div class="muted">' + e(l) + '</div></div>'; };
+      h += '<div class="btnrow" style="gap:10px;margin-bottom:14px;flex-wrap:wrap">' + tile(n('d1'), 'Last 24 hours') + tile(n('d7'), 'Last 7 days') + tile(n('total'), 'Last 30 days') + tile(n('delivered'), 'Delivered') + tile(n('opened'), 'Opened') + tile(n('clicked'), 'Clicked a link') + tile(bad, 'Problems', true) + '</div>';
+      h += tcard('Recent problems', (d.problems || []).length ? '' : 'None', ['When', 'To', 'Subject', 'Status', 'Why'], (d.problems || []).map(function (r) { return [muted(r.created_at), e(r.to_email), e(r.subject), '<span class="badge b-bad">' + e(r.status) + '</span>', muted(r.error || r.bounce_type || '')]; }), 'No problems. Good.');
+      h += '<div class="card" style="margin:14px 0"><div class="btnrow"><input id="mailSearch" class="btn sm" placeholder="Search recipient, subject or page" value="' + e(mailQ.q) + '"><button class="btn sm" id="mailGo">Search</button></div></div>';
+      h += tcard('All emails', (d.rows || []).length + ' shown', ['When', 'To', 'Subject', 'Status', 'Sent from', 'Opens'], (d.rows || []).map(function (r) { return [muted(r.created_at), e(r.to_email), e(r.subject), '<span class="badge b-' + (r.status === 'delivered' ? 'good' : r.status === 'sent' ? 'warn' : 'bad') + '">' + e(r.status) + '</span>', muted(r.page || ''), muted(r.open_count || 0)]; }), 'Nothing matches.');
+      h += tcard('Top recipients', 'Last 30 days', ['Address', 'Emails', 'Problems', 'Opened', 'Last'], (d.recips || []).map(function (r) { return [e(r.to_email), e(r.c), Number(r.bad) ? '<span class="badge b-bad">' + e(r.bad) + '</span>' : muted('0'), muted(r.opened || 0), muted(r.last_at)]; }), 'No emails yet.');
+      h += tcard('Why emails were sent', 'Last 30 days', ['Reason', 'Emails'], (d.reasons || []).map(function (r) { return [e(r.k || '(none)'), e(r.c)]; }), 'Nothing yet.');
+      h += tcard('Pages that sent them', 'Last 30 days', ['Page', 'Emails'], (d.pages || []).map(function (r) { return [e(r.k || '(none)'), e(r.c)]; }), 'Nothing yet.');
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
   var linkQ = { f: 'broken', q: '', o: 0 };
   function links() {
     var my = ++reqId;
@@ -653,7 +674,7 @@
     rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, links: links, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, links: links, emails: emails, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     liveRun = run; liveSig = null; liveUser = null;
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
@@ -729,6 +750,7 @@
     if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
     if (t.dataset.altsave) { var as = t.dataset.altsave.split('|'); var ai = document.getElementById((as[0] === 'pfp' ? 'ap' : 'ab') + as[1]); act(post('alt_save', { user_id: Number(as[1]), kind: as[0], alt: ai ? ai.value : '' }), 'Saved', alts); return; }
     if (t.dataset.altgen) { t.disabled = true; t.textContent = 'Working...'; post('alt_gen', { user_id: Number(t.dataset.altgen) }).then(function () { toast('Generated'); alts(); }).catch(function (x) { toast(x.message, true); t.disabled = false; t.textContent = 'Generate with AI'; }); return; }
+    if (t.id === 'mailGo') { mailQ.q = document.getElementById('mailSearch').value; emails(); return; }
     if (t.dataset.lf) { linkQ.f = t.dataset.lf; linkQ.o = 0; links(); return; }
     if (t.id === 'lnkGo' || t.id === 'lnkPrev' || t.id === 'lnkNext') { linkQ.q = document.getElementById('lnkSearch').value; linkQ.o = t.id === 'lnkGo' ? 0 : Math.max(0, linkQ.o + (t.id === 'lnkNext' ? 60 : -60)); links(); return; }
     if (t.id === 'lnkAll') { if (!confirm('Mark every link shown here as verified? They will not be checked again.')) return; var ids = Array.prototype.map.call(view.querySelectorAll('[data-lact^="verify|"]'), function (b) { return Number(b.dataset.lact.split('|')[1]); }); t.disabled = true; ids.reduce(function (p, id) { return p.then(function () { return post('link_act', { id: id, do: 'verify' }); }); }, Promise.resolve()).then(function () { toast(ids.length + ' marked as verified'); links(); }).catch(function (x) { toast(x.message, true); links(); }); return; }

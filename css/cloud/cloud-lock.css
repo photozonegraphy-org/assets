@@ -1,10 +1,10 @@
 /* PhotoZone Cloud - PIN lock. Loaded after cloud-pro.css. Sits under the navbar, beside the sidebar and AI bar. Follows the Cloud light/dark theme. */
 html body:not(#_):not(#__) .pzc-lock {
-    position: fixed; top: var(--pz-h, 64px); left: var(--pzsb-w, 0px); right: var(--pzai-w, 0px); bottom: 0; z-index: 900;
+    position: fixed; top: var(--pz-h, 64px); left: var(--pzsb-w, 0px); right: var(--pzai-w, 0px); bottom: 0; z-index: 99;
     display: flex; align-items: center; justify-content: center; padding: 24px 16px;
     background: var(--bg-soft, var(--bg)) !important; background-image: none !important; overflow: auto; overscroll-behavior: contain;
 }
-html:has(body.pz-has-bnav) body:not(#_):not(#__) .pzc-lock { bottom: calc(var(--pz-bn, 0px) + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767.98px) { html body:not(#_):not(#__) .pzc-lock { bottom: calc(var(--pz-bn, 62px) + env(safe-area-inset-bottom, 0px)); } }
 html body:not(#_):not(#__) .pzc-lock .pzc-lock-card {
     width: min(392px, 100%); margin: auto; padding: 32px 28px 24px; display: block; text-align: center;
     background: var(--bg-raise, var(--bg)); border: 1px solid var(--line, #d9dcd9); border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08);
