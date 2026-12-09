@@ -92,9 +92,9 @@
     { href: 'https://trythehandle.eu/badge/?d=photozonegraphy.com&r=GCUG-CKZV', src: BADGE_DIR + '/trythehandle-badge-photozonegraphy.com-2026-12-09.png', alt: 'TryTheHandle security score 80 (Bronze) for photozonegraphy.com', show: 52 },
     { href: 'https://utilshed.com/instant-audit/?url=https%3A%2F%2Fphotozonegraphy.com%2F', src: 'https://api.utilshed.com/badge/health?url=https%3A%2F%2Fphotozonegraphy.com%2F', alt: 'Site health for photozonegraphy.com, checked by Utilshed', show: 32 },
     { href: 'https://scorebadge.com/site/photozonegraphy.com', src: 'https://scorebadge.com/badge/photozonegraphy.com.svg', alt: 'photozonegraphy.com website score on ScoreBadge', show: 32 },
-    { href: 'https://app.greenweb.org/', src: 'https://app.greenweb.org/api/v3/greencheckimage/photozonegraphy.com?nocache=true', alt: 'This website runs on green hosting, verified by thegreenwebfoundation.org', show: 60 },
+    { href: 'https://www.thegreenwebfoundation.org/green-web-check/?url=https%3A%2F%2Fphotozonegraphy.com%2F', src: 'https://app.greenweb.org/api/v3/greencheckimage/photozonegraphy.com?nocache=true', alt: 'This website runs on green hosting, verified by thegreenwebfoundation.org', show: 60 },
     { href: 'https://opencarbonindex.org/sites/photozonegraphy.com', src: 'https://opencarbonindex.org/api/v1/badge/photozonegraphy.com/svg', alt: 'Carbon rating for photozonegraphy.com, Open Carbon Index', show: 64 },
-    { href: 'https://greentracer.org/', src: BADGE_DIR + '/greentrace-photozonegraphy.png', alt: 'GreenTrace carbon tested badge for photozonegraphy.com', show: 60 },
+    { href: 'https://www.greentracer.org/result/photozonegraphy-com', src: BADGE_DIR + '/greentrace-photozonegraphy.png', alt: 'GreenTrace carbon tested badge for photozonegraphy.com', show: 60 },
     { href: 'https://www.dmca.com/Protection/Status.aspx?ID=b277e5ff-92bf-4816-9645-5661abf22d69', src: 'https://images.dmca.com/Badges/dmca-solid-bw-simple.png?ID=b277e5ff-92bf-4816-9645-5661abf22d69', alt: 'DMCA.com protection status', show: 40 }
   ];
 

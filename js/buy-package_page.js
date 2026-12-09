@@ -200,9 +200,10 @@
       '@media print{body{background:#fff;padding:0}.receipt{box-shadow:none;border:1px solid #ccc}}'
     ].join('');
 
+    var nonceAttr = window.pzgNonce ? ' nonce="' + window.pzgNonce + '"' : '';
     var doc = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>PhotoZone Graphy — Membership Receipt</title>'
-      + '<style>' + css + '</style></head><body>' + el.outerHTML
-      + '<script>'
+      + '<style' + nonceAttr + '>' + css + '</style></head><body>' + el.outerHTML
+      + '<script' + nonceAttr + '>'
       + 'function go(){setTimeout(function(){window.print();},80);}'
       + 'var im=document.querySelector(".receipt-top-logo");'
       + 'if(im&&!im.complete){im.addEventListener("load",go);im.addEventListener("error",go);setTimeout(go,1500);}'
