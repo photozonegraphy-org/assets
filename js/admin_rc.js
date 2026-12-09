@@ -108,6 +108,32 @@
     }
     function innerScroll() { try { [].forEach.call(ifA.contentDocument.querySelectorAll('[data-rc-st]'), function (n) { var v = n.getAttribute('data-rc-st').split(','); n.scrollTop = +v[0] || 0; n.scrollLeft = +v[1] || 0; }); } catch (x) { } }
     function setScroll() { innerScroll(); try { var d = ifA.contentDocument, se = d.scrollingElement || d.documentElement; if (Math.abs(se.scrollTop - st.cur) > 1) se.scrollTop = st.cur; var sx = st.meta.sx || 0; if (Math.abs(se.scrollLeft - sx) > 1) se.scrollLeft = sx; } catch (x) { } }
+
+    /* Only what changed is touched: unchanged elements stay as they are (no reload of pictures, no flicker, scroll and hover stay). */
+    function sameAttrs(a, b) {
+      var i, n;
+      for (i = a.attributes.length - 1; i >= 0; i--) { n = a.attributes[i].name; if (!b.hasAttribute(n)) a.removeAttribute(n); }
+      for (i = 0; i < b.attributes.length; i++) { var t = b.attributes[i]; if (a.getAttribute(t.name) !== t.value) { try { a.setAttribute(t.name, t.value); } catch (x) { } } }
+    }
+    function morph(from, to) {
+      var f = from.firstChild, t = to.firstChild, nx;
+      while (t) {
+        nx = t.nextSibling;
+        if (!f) { from.appendChild(t); }
+        else if (f.nodeType !== t.nodeType || (f.nodeType === 1 && f.nodeName !== t.nodeName)) { from.replaceChild(t, f); f = t.nextSibling; }
+        else if (t.nodeType === 3 || t.nodeType === 8) { if (f.nodeValue !== t.nodeValue) f.nodeValue = t.nodeValue; f = f.nextSibling; }
+        else {
+          if (f.nodeName === 'IMG' && f.getAttribute('src') === t.getAttribute('src') && f.getAttribute('srcset') === t.getAttribute('srcset')) { var keep = f.getAttribute('src'); sameAttrs(f, t); if (keep != null && f.getAttribute('src') !== keep) f.setAttribute('src', keep); }
+          else sameAttrs(f, t);
+          if (f.nodeName === 'INPUT' || f.nodeName === 'TEXTAREA' || f.nodeName === 'SELECT') { try { if (f.nodeName === 'INPUT' && /^(checkbox|radio)$/i.test(f.type)) f.checked = t.hasAttribute('checked'); else if (f.nodeName === 'INPUT') f.value = t.getAttribute('value') || ''; } catch (x) { } }
+          if (f.nodeName === 'STYLE' || f.nodeName === 'SVG' || f.nodeName === 'svg') { if (f.innerHTML !== t.innerHTML) f.innerHTML = t.innerHTML; }
+          else morph(f, t);
+          f = f.nextSibling;
+        }
+        t = nx;
+      }
+      while (f) { nx = f.nextSibling; from.removeChild(f); f = nx; }
+    }
     function showHtml(html) {
       var gap = 750 - (Date.now() - st.aScroll);
       if (st.loaded && gap > 0) { st.deferred = html; if (!st.defT) st.defT = setTimeout(function () { st.defT = 0; var h = st.deferred; st.deferred = null; if (h && st.alive) showHtml(h); }, gap + 20); return; }
@@ -122,7 +148,7 @@
         var d = ifA.contentDocument; if (!d || !d.body) return;
         if (p.head !== st.lastHead) { d.head.innerHTML = p.head + CSSX; st.lastHead = p.head; }
         copyAttrs(d.documentElement, p.ha); copyAttrs(d.body, p.ba);
-        if (p.body !== st.lastBody) { d.body.innerHTML = p.body; st.lastBody = p.body; }
+        if (p.body !== st.lastBody) { var tp = d.createElement('template'); tp.innerHTML = p.body; morph(d.body, tp.content); st.lastBody = p.body; }
         setScroll();
       } catch (x) { st.loaded = false; st.loading = false; showHtml(html); }
     }
