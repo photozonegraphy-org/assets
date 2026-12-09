@@ -78,19 +78,6 @@
 .st details.fold[open] > summary { padding-bottom: 12px; }
 
 /* ---- controls */
-.st .btn { font: inherit; font-size: 14px; font-weight: 600; min-height: 36px; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--st-line-2); background: #fff; color: var(--st-ink); box-shadow: none; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.st .btn:hover { background: #f5f6f5; }
-.st .btn-sm { min-height: 34px; padding: 6px 12px; font-size: 13.5px; }
-.st .btn-primary, .st .btn.pri { background: var(--st-accent); border-color: var(--st-accent); color: #fff; background-image: none; }
-.st .btn-primary:hover { background: #095a4c; }
-.st .btn-danger-outline, .st .btn-danger { border-color: #d9a29d; color: #b3392c; background: #fff; }
-.st .btn:disabled { opacity: .5; cursor: not-allowed; }
-.st .btn:focus-visible, .st .input:focus-visible, .st select:focus-visible { outline: 2px solid #1b6fd1; outline-offset: 2px; }
-.st .input, .st input[type=text], .st input[type=email], .st input[type=url], .st input[type=password], .st select, .st textarea { font: inherit; font-size: 15px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--st-line-2); border-radius: 6px; background: #fff; color: var(--st-ink); box-shadow: none; max-width: 100%; }
-.st textarea { min-height: 96px; }
-.st .pill { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 4px; background: #f1f2f1; color: var(--st-mute); border: 0; }
-.st .pill.ok { background: #e3f1e9; color: #0b6e5c; }
-.st label { font-size: 14px; font-weight: 600; }
 
 /* ---- windows (modals): plain, same on every page, bottom sheet on phones */
 .st-layer.modal { background: rgba(16, 19, 17, .5); }
@@ -124,3 +111,28 @@
     .st .st-title { font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .st details.fold > summary::after { transition: none; } }
+
+/* ---- wide screens: use the full width, no empty sides */
+.st { max-width: 1560px; padding-left: 40px; padding-right: 40px; }
+.st .st-layout { grid-template-columns: 232px minmax(0, 1fr); gap: 56px; }
+.st .st-main { max-width: none; }
+@media (min-width: 1100px) {
+    .st #panel-profile.active, .st #panel-links.active, .st #panel-privacy.active, .st #panel-security.active, .st #panel-data.active, .st #panel-activity.active {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; align-items: start; grid-auto-flow: row dense;
+    }
+    .st .st-panel.active > .panel-head { grid-column: 1 / -1; }
+    .st .st-panel.active .cols { display: contents; }
+    .st .st-panel.active .cols > .col { display: contents; }
+    .st .st-panel.active > .group, .st .st-panel.active .col > .group { margin-top: 0; border-top: 1px solid var(--st-line); }
+    .st #panel-profile.active > .group:has(textarea), .st #panel-profile.active > .group:has(.tag-list, .tags) { grid-column: 1 / -1; }
+    .st #panel-links.active > .group:has(.soc-list) { grid-column: 1 / -1; }
+}
+@media (min-width: 1500px) {
+    .st .st-nav { }
+    .st #panel-security.active, .st #panel-privacy.active { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* keep the original small controls intact */
+.st .seg button, .st .seg label, .st .soc-opts button { white-space: nowrap; }
+.st .soc-opts { flex-wrap: wrap; }
+.st .group:has(.soc-list), .st .group:has(.theme-grid), .st .group:has(.banner-grid) { grid-column: 1 / -1; }
