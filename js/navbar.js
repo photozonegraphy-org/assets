@@ -811,8 +811,9 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         const IN = ROOTS.map((r) => r + ',' + r + ' *').join(',');
         const G = 'html' + B + ' :where(' + IN + '):where(:not(' + EX + '):not(:is(' + EX + ') *))';
         try { st.sheet.insertRule(G + '{all:revert}', 0); } catch (e) { }
-        try { st.sheet.insertRule(G.replace(/\)$/, ')::before') + '{all:revert}', 1); } catch (e) { }
-        try { st.sheet.insertRule(G.replace(/\)$/, ')::after') + '{all:revert}', 2); } catch (e) { }
+        try { st.sheet.insertRule('html' + B + ' :where(' + ROOTS.join(',') + ') :where(img,svg,picture,canvas,video){max-width:none;max-height:none;margin:0;float:none;box-shadow:none;filter:none;transform:none;border-radius:0}', 1); } catch (e) { }
+        try { st.sheet.insertRule(G.replace(/\)$/, ')::before') + '{all:revert}', 2); } catch (e) { }
+        try { st.sheet.insertRule(G.replace(/\)$/, ')::after') + '{all:revert}', 3); } catch (e) { }
       }
     } catch (e) { }
     try { const s = JSON.parse(sessionStorage.getItem('pzg_ai_state')); if (s && s.open && window.innerWidth >= 1024) document.documentElement.classList.add('pz-ai-open'); } catch (e) { }
