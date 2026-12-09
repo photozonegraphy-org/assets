@@ -18,5 +18,7 @@ Replaced versions of a file stay in the Cloud trash, so you can bring an older o
 
 Options on `add`: `--exclude "*.tmp,Cache/"`, `--include "*.cr3,*.jpg"`, `--max-mb 500`, `--limit-mbps 20`, `--threads 3`, `--prune`. A `.pzignore` file inside the folder (one pattern per line) works too.
 
+Jobs made on the website (Settings, PhotoZone Cloud, Backups and sync): `photozone-sync link NAME --local "D:\Photos"` links one to a folder on this computer. The website then controls the Cloud folder, mode, time and filters, and has a Run now button. `photozone-sync watch` stays open and starts those jobs at their time or when you press Run now.
+
 Other commands: `list`, `schedule NAME --at 02:00`, `remove NAME`, `logs -n 100`, `status`.
 Logs are kept on your computer (60 days) and a summary of every run shows in Settings, PhotoZone Cloud, Backups and sync.

@@ -5,12 +5,14 @@
  *     more options: --exclude "*.tmp,Cache/" --include "*.cr3,*.jpg" --max-mb 500 --limit-mbps 20 --threads 3  (a .pzignore file in the folder works too)
  *   photozone-sync run [NAME|--all] [--dry-run]
  *   photozone-sync schedule NAME --at 02:00   run it every day at that time (Windows task or cron)
+ *   photozone-sync link NAME --local DIR      use a job made on the website (Settings, PhotoZone Cloud); the website sets Cloud folder, mode, filters and time
+ *   photozone-sync watch                      stay open: runs website jobs at their time and when you press Run now on the website
  *   photozone-sync list | remove NAME | logs [-n 50] | status
  * Safe by design: nothing is ever deleted. "Prune" only moves files to the Cloud trash, or to a .photozone-trash folder next to your files.
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
 const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock');
@@ -216,6 +218,36 @@ async function runJob(name, job, opts) {
   return S;
 }
 
+/* ---------- jobs made on the website ---------- */
+async function serverJobs() { try { return new Map(((await api('sync_jobs')).jobs || []).map((j) => [j.name, j])); } catch (e) { log('warn', 'Could not read the website jobs', { error: e.message }); return null; } }
+function applyServer(job, def) { return Object.assign({}, job, { cloud: def.cloud, mode: def.mode, prune: def.prune, exclude: def.exclude, include: def.include, maxMb: def.maxMb, limitMbps: def.limitMbps }); }
+async function runNamed(c, n, dry, defs) {
+  let job = c.jobs[n];
+  if (job.server) {
+    const def = defs && defs.get(n);
+    if (!def) { log('warn', 'The website no longer has this job, skipped', { name: n }); return { fail: 0 }; }
+    if (!def.enabled) { log('info', 'Paused on the website, skipped'); return { fail: 0 }; }
+    job = applyServer(job, def);
+  }
+  const s = await runJob(n, job, { dry });
+  if (job.server && defs && defs.get(n) && defs.get(n).runNow) await api('sync_job_done', { name: n }).catch(() => {});
+  return s;
+}
+async function watch(c) {
+  lock(); log('info', 'Watching website jobs (stop with Ctrl+C)'); const ranToday = {};
+  for (;;) {
+    const defs = await serverJobs();
+    if (defs) for (const [n, job] of Object.entries(cfg().jobs)) {
+      if (!job.server || !defs.has(n)) continue; const d = defs.get(n); if (!d.enabled) continue;
+      const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), key = n + day();
+      const due = d.runNow || (d.at && hm >= d.at && !ranToday[key]);
+      if (!due) continue; ranToday[key] = true;
+      try { await runNamed(cfg(), n, false, defs); } catch (e) { log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
+    }
+    await sleep(60000);
+  }
+}
+
 /* ---------- commands ---------- */
 function lock() { try { const p = Number(fs.readFileSync(LOCK, 'utf8')); if (p) { try { process.kill(p, 0); die('Another sync is still running.'); } catch (e) { if (e.code === 'EPERM') die('Another sync is still running.'); } } } catch (_) { /* no lock */ } ensureDir(HOME); fs.writeFileSync(LOCK, String(process.pid)); const rm = () => { try { fs.unlinkSync(LOCK); } catch (_) { /* gone */ } }; process.on('exit', rm); process.on('SIGINT', () => { rm(); process.exit(130); }); }
 async function prompt(q, hidden) { const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout }); return new Promise((res) => rl.question(q, (a) => { rl.close(); res(a.trim()); })); }
@@ -250,7 +282,15 @@ async function main() {
     c.jobs[name] = { local: path.resolve(local), cloud: cl.replace(/^\/+|\/+$/g, ''), mode, prune: has(args, 'prune'), concurrency: Number(arg(args, 'threads', 2)), exclude: (arg(args, 'exclude', '') || '').split(',').map((x) => x.trim()).filter(Boolean), include: (arg(args, 'include', '') || '').split(',').map((x) => x.trim()).filter(Boolean), maxMb: Number(arg(args, 'max-mb', 0)), limitMbps: Number(arg(args, 'limit-mbps', 0)) }; saveCfg(c);
     console.log('Added "' + name + '". Test it first: photozone-sync run ' + name + ' --dry-run'); if (arg(args, 'at')) schedule(name, arg(args, 'at')); return;
   }
-  if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + c.jobs[k].mode + ' ' + c.jobs[k].local + ' <-> ' + c.jobs[k].cloud + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }
+  if (cmd === 'link') {
+    const name = args[0], local = arg(args, 'local'); if (!name || !local) die('Usage: link NAME --local DIR');
+    const defs = await serverJobs(); if (!defs || !defs.has(name)) die('The website has no job called "' + name + '". Make it in Settings, PhotoZone Cloud, Backups and sync.');
+    if (path.resolve(local) === path.parse(path.resolve(local)).root) die('Choose a folder, not a whole drive.');
+    c.jobs[name] = { local: path.resolve(local), server: true, concurrency: 2 }; saveCfg(c);
+    return console.log('Linked "' + name + '". Everything else (Cloud folder, mode, time, filters) comes from the website. Test: photozone-sync run ' + name + ' --dry-run   Keep it running: photozone-sync watch');
+  }
+  if (cmd === 'watch') return watch(c);
+  if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + (c.jobs[k].server ? 'website job' : c.jobs[k].mode) + ' ' + c.jobs[k].local + (c.jobs[k].server ? '' : ' <-> ' + c.jobs[k].cloud) + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }
   if (cmd === 'remove') { delete c.jobs[args[0]]; saveCfg(c); return console.log('Removed. A scheduled task, if any, must be removed from your system scheduler.'); }
   if (cmd === 'schedule') { if (!c.jobs[args[0]]) die('Unknown job.'); return schedule(args[0], arg(args, 'at', '02:00')); }
   if (cmd === 'logs') { const n = Number(arg(args, 'n', 50)); const f = fs.existsSync(LOGS) ? fs.readdirSync(LOGS).sort().slice(-3) : []; const lines = f.flatMap((x) => fs.readFileSync(path.join(LOGS, x), 'utf8').split('\n').filter(Boolean)).slice(-n); return console.log(lines.join('\n') || 'No logs yet. Folder: ' + LOGS); }
@@ -258,9 +298,10 @@ async function main() {
   if (cmd === 'run') {
     const names = has(args, 'all') || !args[0] || args[0].startsWith('--') ? Object.keys(c.jobs) : [args[0]];
     if (!names.length) die('No jobs. Add one first.'); lock(); pruneLogs(); let bad = 0;
-    for (const n of names) { if (!c.jobs[n]) die('Unknown job: ' + n); try { const s = await runJob(n, c.jobs[n], { dry: has(args, 'dry-run') }); if (s.fail) bad++; } catch (e) { bad++; log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); } }
+    const defs = names.some((x) => c.jobs[x] && c.jobs[x].server) ? await serverJobs() : null;
+    for (const n of names) { if (!c.jobs[n]) die('Unknown job: ' + n); try { const s = await runNamed(c, n, has(args, 'dry-run'), defs); if (s.fail) bad++; } catch (e) { bad++; log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); } }
     process.exit(bad ? 2 : 0);
   }
-  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | run | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
+  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | link | run | watch | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
 }
 main().catch((e) => { log('error', 'Fatal', { error: e.message }); die(e.message); });

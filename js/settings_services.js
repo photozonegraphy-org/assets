@@ -23,6 +23,7 @@
         e.status = x.status; throw e;
       });
   }
+  window.__pzsCall = call;   // the backup jobs block below uses it, so big changes can ask for the PIN
   /* ---- a plain window: title, text, fields, two buttons */
   function dialog(o) {
     return new Promise(function (resolve, reject) {
@@ -109,6 +110,51 @@
         .then(function () { toast('Transfer defaults saved', 'ok'); msg.textContent = 'Saved.'; }).catch(function (x) { toast(x.message, 'err'); msg.textContent = x.message; }).then(function () { b.disabled = false; });
     });
   }
+})();
+
+/* Backup jobs: made here, linked to a folder on the computer by the sync tool. */
+(function () {
+  'use strict';
+  var box = document.getElementById('syncJobs'), form = document.getElementById('syncJobForm');
+  if (!box || !form) return;
+  var CFG = window.CFG || {};
+  function $(s) { return document.getElementById(s); }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function post(body) {
+    if (window.__pzsCall) return window.__pzsCall('/cloud/api/sync-jobs.php', body);
+    return fetch('/cloud/api/sync-jobs.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: CFG.csrf }, body)) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok) return j; var e = new Error(r.status === 423 ? 'Cloud is locked. Open Cloud, enter your PIN, then come back.' : (j.reauth ? 'Confirm with your PIN or password first (open API tokens above and confirm once), then try again.' : j.error || 'Something went wrong.')); e.status = r.status; throw e; }); });
+  }
+  var MODES = { backup: 'Backup', restore: 'Restore', sync: 'Sync' };
+  function draw(jobs) {
+    if (!jobs.length) { box.innerHTML = '<div class="row"><div class="row-text"><div class="row-desc">No backup jobs yet. Make one below.</div></div></div>'; return; }
+    box.innerHTML = jobs.map(function (j) {
+      var l = j.last, st = l ? (l.failed ? '<span class="pill">' + l.failed + ' failed</span>' : '<span class="pill ok">OK</span>') : '<span class="pill">Not linked yet</span>';
+      var info = esc(MODES[j.mode] || j.mode) + ' · ' + esc(j.cloud) + (j.at ? ' · daily ' + esc(j.at) : '') + (j.enabled ? '' : ' · paused') + (j.runNow ? ' · waiting for the computer' : '') + (l ? '<br>Last run ' + esc(String(l.at).slice(0, 16)) + ' UTC on ' + esc(l.host) + ': ' + l.up + ' up, ' + l.down + ' down' : '<br><code>photozone-sync link ' + esc(j.name) + ' --local "D:\\Photos"</code>');
+      return '<div class="row" data-job="' + esc(j.name) + '"><div class="row-text"><div class="row-title">' + esc(j.name) + ' ' + st + '</div><div class="row-desc">' + info + '</div></div><div class="row-actions">'
+        + '<button type="button" class="btn btn-sm" data-act="run"' + (j.enabled ? '' : ' disabled') + '>Run now</button><button type="button" class="btn btn-sm" data-act="toggle" data-on="' + (j.enabled ? 0 : 1) + '">' + (j.enabled ? 'Pause' : 'Resume') + '</button>'
+        + '<button type="button" class="btn btn-sm" data-act="edit">Edit</button><button type="button" class="btn btn-sm btn-danger-outline" data-act="del">Delete</button></div></div>';
+    }).join('');
+    box._jobs = jobs;
+  }
+  function load() { return post({ action: 'list' }).then(function (d) { draw(d.jobs || []); }).catch(function (e) { box.innerHTML = '<div class="row"><div class="row-text"><div class="row-desc" style="color:#b3392c">' + esc(e.message) + '</div></div></div>'; }); }
+  function msg(t, bad) { var m = $('sjMsg'); m.textContent = t; m.style.color = bad ? '#b3392c' : ''; }
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return; var row = b.closest('[data-job]'), name = row.dataset.job, act = b.dataset.act;
+    if (act === 'edit') { var j = (box._jobs || []).filter(function (x) { return x.name === name; })[0]; if (!j) return; $('sjName').value = j.name; $('sjCloud').value = j.cloud; $('sjMode').value = j.mode; $('sjAt').value = j.at || ''; $('sjExcl').value = (j.exclude || []).join(','); $('sjIncl').value = (j.include || []).join(','); $('sjMax').value = j.maxMb || ''; $('sjLim').value = j.limitMbps || ''; $('sjPrune').checked = !!j.prune; form.scrollIntoView({ block: 'center' }); return; }
+    if (act === 'del' && !window.confirm('Delete the job "' + name + '"? Files already backed up stay in your Cloud.')) return;
+    b.disabled = true;
+    var body = act === 'run' ? { action: 'run_now', name: name } : act === 'toggle' ? { action: 'toggle', name: name, on: b.dataset.on === '1' } : { action: 'delete', name: name };
+    post(body).then(function () { if (act === 'run') msg('Requested. The computer starts it within a minute if "photozone-sync watch" is running.'); return load(); }).catch(function (x) { msg(x.message, true); b.disabled = false; });
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); var btn = form.querySelector('[type=submit]'); btn.disabled = true; msg('Saving...');
+    post({ action: 'save', name: $('sjName').value, cloud: $('sjCloud').value, mode: $('sjMode').value, at: $('sjAt').value, exclude: $('sjExcl').value, include: $('sjIncl').value, max_mb: Number($('sjMax').value) || 0, limit_mbps: Number($('sjLim').value) || 0, prune: $('sjPrune').checked })
+      .then(function () { msg('Saved. Now link it on your computer with the line shown under the job.'); form.reset(); return load(); }).catch(function (x) { msg(x.message, true); }).then(function () { btn.disabled = false; });
+  });
+  var fold = $('svcBackups'); var started = false;
+  function start() { if (started) return; started = true; load(); }
+  if (fold) { if (fold.open) start(); fold.addEventListener('toggle', function () { if (fold.open) start(); }); } else start();
 })();
 
 /* Social accounts: the whole list is one dropdown; the title shows how many are added. */
