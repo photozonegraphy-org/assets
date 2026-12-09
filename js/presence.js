@@ -1,13 +1,13 @@
 /*!
  * presence.js - tells the server that a signed-in member has a PhotoZone page open (see includes/presence.php on the server).
- * Pings every 30 seconds while the tab is visible, once when it is hidden and once when it comes back. Sends only the state and the page path.
+ * Pings every 15 seconds while the tab is visible, once when it is hidden and once when it comes back. Sends only the state and the page path.
  * Stops by itself when nobody is signed in. Safe to load more than once.
  */
 (function () {
   'use strict';
   if (window.__pzPresence || !window.fetch) return;
   window.__pzPresence = true;
-  var URL_ = '/api/presence.php', EVERY = 30000, IDLE_AFTER = 120000;
+  var URL_ = '/api/presence.php', EVERY = 15000, IDLE_AFTER = 120000;
   var D = document, lastInput = Date.now(), timer = 0, stopped = false, lastSent = 0;
 
   ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(function (n) {
