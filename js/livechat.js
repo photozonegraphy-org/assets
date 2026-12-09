@@ -1,7 +1,7 @@
 /* livechat.js (v3) - PhotoZone Graphy live chat, visitor side. Rebuilt from scratch.
    <script src="https://cdn.photozonegraphy.com/js/livechat.js" defer></script>
    Settings come from /livechat/api.php?a=cfg (admin panel, Live Chat, Settings).
-   Flow: start screen (full name and email, both required) > chat. Signed-in members send pictures (up to 20 MB each, larger ones are
+   Flow: start screen (guests: full name and email; signed-in members need nothing, the chat starts at once) > chat. Signed-in members send pictures (up to 20 MB each, larger ones are
    shrunk in the browser first). Guests who tap "Sign in" get the site's login popup. Updates are a heartbeat (2 to 60 seconds, admin setting). */
 (function () {
   'use strict';
@@ -95,6 +95,16 @@
     '.lc-dropping .lc-panel::after{content:"Drop pictures to send";position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.94);border:2px dashed var(--a);border-radius:var(--r);color:var(--a);font-weight:650;font-size:16px;pointer-events:none}' +
     '@media(min-width:1024px){html.pz-ai-open .lc-root.r{--sx:var(--pzai-w,0px)}}@media(max-width:1023.98px){html.pz-ai-open .lc-root{display:none}}' +
     '@media(max-width:767.98px){body.pz-has-bnav .lc-root{--bn:calc(62px + env(safe-area-inset-bottom))}.lc-root.hm .lc-launch{display:none}.lc-root{z-index:9005}.lc-panel{inset:0;bottom:0;width:100%;height:100dvh;border-radius:0;border:0}.lc-root.r .lc-panel,.lc-root.l .lc-panel{right:0;left:0}.lc-top{padding-top:calc(14px + env(safe-area-inset-top))}.lc-fld input,.lc-in textarea{font-size:16px}}' +
+    '.lc-root{--w:440px;--h:720px;--r:20px}.lc-panel{box-shadow:0 30px 80px rgba(20,24,29,.24),0 2px 6px rgba(20,24,29,.08)}' +
+    '.lc-top{padding:16px 12px 14px 20px}.lc-logo{height:24px}.lc-agent .lc-av{width:40px;height:40px}.lc-agent b{font-size:16px}.lc-body{padding:20px 20px 10px}' +
+    '.lc-hero.big{padding:26px 22px;border-radius:16px}.lc-hero.big h2{font-size:25px}.lc-hero.big p{font-size:14.5px;line-height:1.55}' +
+    '.lc-fld input{height:48px;border-radius:12px;font-size:15px}.lc-go{height:50px;border-radius:12px;font-size:15px}' +
+    '.lc-bub{padding:10px 14px;font-size:14.5px;border-radius:18px}.lc-col{max-width:84%}.lc-av,.lc-sp{width:30px;height:30px}.lc-sp{height:auto}' +
+    '.lc-in{border-radius:16px;padding:6px}.lc-in textarea{font-size:14.5px}.lc-send{width:40px;height:40px;border-radius:12px}' +
+    '.lc-topics{margin:0 0 16px}.lc-topics h3{margin:0 0 8px;font-size:12.5px;font-weight:650;color:var(--ink2)}.lc-topics div{display:flex;flex-wrap:wrap;gap:8px}' +
+    '.lc-topics button{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--ink);font-size:13px;font-weight:550;cursor:pointer;transition:border-color .12s,background .12s}.lc-topics button:hover{border-color:var(--a);background:var(--soft)}' +
+    '.lc-me{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--ink2)}.lc-me b{display:block;color:var(--ink);font-size:13.5px}.lc-me small{color:var(--mute);font-size:12px}' +
+    '@media(max-width:767.98px){.lc-hero.big h2{font-size:22px}.lc-body{padding:16px 16px 8px}}' +
     '@media(prefers-reduced-motion:reduce){.lc-root *{animation:none!important;transition:none!important}}';
 
   /* ───────── small helpers ───────── */
@@ -200,10 +210,12 @@
   function formHtml() {
     var c = S.cfg, me = S.me, on = S.online, sv = saved(), nm = me ? me.n : (sv.n || ''), em = me ? me.e : (sv.e || ''), lock = !!(me && me.n && me.e), fe = S.fe || {};
     var h = '<div class="lc-hero big"><div class="lc-team"><i>P</i><i>Z</i><i>G</i></div><h2>' + esc((on ? c.welcome_title : c.offline_title).replace('{name}', me && me.f ? ', ' + me.f : '')) + '</h2><p>' + esc(on ? c.welcome_text : c.offline_text) + '</p></div>' +
-      '<form data-start novalidate><div class="lc-fld' + (fe.n ? ' bad' : '') + '"><label for="lc-n">Full name</label><input id="lc-n" name="name" maxlength="80" autocomplete="name" value="' + esc(nm) + '"' + (lock ? ' readonly' : '') + ' placeholder="Your full name">' + (fe.n ? '<span class="lc-fe">' + esc(fe.n) + '</span>' : '') + '</div>' +
-      '<div class="lc-fld' + (fe.e ? ' bad' : '') + '"><label for="lc-e">Email address</label><input id="lc-e" name="email" type="email" maxlength="190" autocomplete="email" value="' + esc(em) + '"' + (lock ? ' readonly' : '') + ' placeholder="you@example.com">' + (fe.e ? '<span class="lc-fe">' + esc(fe.e) + '</span>' : '') + '</div>' +
+      (me ? '<div class="lc-me">' + (me.av ? '<img class="lc-av" src="' + esc(me.av) + '" alt="">' : '') + '<span><b>' + esc(me.n || me.f || 'Member') + '</b><small>Signed in. No details needed.</small></span></div>' : '') +
+      '<div class="lc-topics"><h3>What do you need help with?</h3><div>' + [['Account and sign-in', 'Hi, I need help with my account or signing in.'], ['Contests', 'Hi, I have a question about a contest.'], ['Cloud or Transfer', 'Hi, I have a question about PhotoZone Cloud or Transfer.'], ['Plans and billing', 'Hi, I have a question about my plan or a payment.'], ['Report a problem', 'Hi, I want to report a problem on the site.']].map(function (t) { return '<button type="button" data-topic="' + esc(t[1]) + '">' + esc(t[0]) + '</button>'; }).join('') + '</div></div>' +
+      '<form data-start novalidate>' + (me ? '' : '<div class="lc-fld' + (fe.n ? ' bad' : '') + '"><label for="lc-n">Full name</label><input id="lc-n" name="name" maxlength="80" autocomplete="name" value="' + esc(nm) + '"' + (lock ? ' readonly' : '') + ' placeholder="Your full name">' + (fe.n ? '<span class="lc-fe">' + esc(fe.n) + '</span>' : '') + '</div>' +
+      '<div class="lc-fld' + (fe.e ? ' bad' : '') + '"><label for="lc-e">Email address</label><input id="lc-e" name="email" type="email" maxlength="190" autocomplete="email" value="' + esc(em) + '"' + (lock ? ' readonly' : '') + ' placeholder="you@example.com">' + (fe.e ? '<span class="lc-fe">' + esc(fe.e) + '</span>' : '') + '</div>') +
       '<button type="submit" class="lc-go"' + (S.opening ? ' disabled' : '') + '>' + (S.opening ? 'Starting…' : 'Start chat' + ic('send', 18)) + '</button>' +
-      '<p class="lc-why">' + ic('lock', 14) + '<span>' + (lock ? 'Signed in with your PhotoZone account. We email you if we reply while you are away.' : 'Replies appear in this chat, so keep the page open. We do not send emails to guests. Sign in to get notified.') + ' We never share your details. <a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy</a></span></p></form>';
+      '<p class="lc-why">' + ic('lock', 14) + '<span>' + (me ? 'You are signed in, so we already have your name and email. We email you if we reply while you are away.' : 'Replies appear in this chat, so keep the page open. We do not send emails to guests. Sign in to get notified.') + ' We never share your details. <a href="/legal/privacy-policy" target="_blank" rel="noopener">Privacy</a></span></p></form>';
     var alt = '';
     if (c.show_ai && aiOk()) alt += '<button type="button" data-act="ai"><i>' + ic('spark', 18) + '</i><span><b>Ask PhotoZone AI</b><small>' + esc(c.ai_text) + '</small></span></button>';
     if (c.show_help) alt += '<a href="/help/"><i>' + ic('book', 18) + '</i><span><b>Help Center</b><small>Guides for accounts, contests, Cloud and Transfer.</small></span></a>';
@@ -346,6 +358,7 @@
   var star = 0;
   function onStart(e) {
     var f = e.target.closest('[data-start]'); if (!f) return; e.preventDefault(); if (S.opening) return;
+    if (S.me) { startSession(true, '', ''); return; }      // signed in: the server uses the account name and email
     var n = $('#lc-n', bodyEl).value.trim(), em = $('#lc-e', bodyEl).value.trim(), fe = {};
     if (!validName(n)) fe.n = 'Please enter your full name.'; if (!validEmail(em)) fe.e = 'Please enter a valid email address.';
     S.fe = fe; if (fe.n || fe.e) { S.err = ''; paintBody(); var first = $(fe.n ? '#lc-n' : '#lc-e', bodyEl); if (first) first.focus(); return; }
@@ -353,6 +366,8 @@
     startSession(true, n, em);
   }
   function onBodyClick(e) {
+    var tp = e.target.closest('[data-topic]');
+    if (tp) { S.pre = tp.getAttribute('data-topic').slice(0, S.cfg.max_len || 2000); if (S.me) { if (!S.opening) startSession(true, '', ''); } else { var nf = $('#lc-n', bodyEl); if (nf) nf.focus(); } return; }
     var t = e.target.closest('[data-act],[data-star],[data-retry],[data-hid],[data-img]'); if (!t) return; var act = t.getAttribute('data-act');
     if (t.hasAttribute('data-img')) { openLb(t.getAttribute('data-img')); return; }
     if (t.hasAttribute('data-star')) { star = +t.getAttribute('data-star'); [].forEach.call(bodyEl.querySelectorAll('.lc-stars button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-star') <= star); }); var rb2 = $('[data-act="rate"]', bodyEl); if (rb2) rb2.disabled = false; return; }
@@ -427,6 +442,7 @@
       if (d.conv) { var prev = S.unread; S.conv = S.open ? S.conv : d.conv; if (!S.open) { S.tok = d.conv.t; S.unread = d.conv.unread; if (S.unread > prev && !first && S.cfg.sound && S.sound) beep(); } }
       if (d.invite && !S.open && (!d.conv || d.conv.status !== 'open')) showInvite(d.invite);
       paintHead(); paintLauncher(); paintFoot();
+      if (S.open && S.me && !S.conv && S.view === 'form' && !S.opening) startSession(true, '', '');
     }).catch(function (e) { if (e.data && e.data.off) destroy(); });
   }
   function showInvite(i) { if (S.invite) return; S.invite = i; invEl.innerHTML = avatar(i.n, i.av) + '<p><b>' + esc(i.n) + '</b>' + esc(i.text) + '</p><button type="button" class="lc-x" aria-label="Dismiss">' + ic('x', 14) + '</button>'; invEl.hidden = false; }
@@ -453,7 +469,7 @@
       if (window.innerWidth < 1024 && window.PZGNavbar && window.PZGNavbar.closeAI) { try { window.PZGNavbar.closeAI(); } catch (e) { } }
       window.dispatchEvent(new CustomEvent('pzg:livechat', { detail: { action: 'shown' } }));
       paintHead(); onInput();
-      if (S.conv) startSession(false); else { paintBody(); if (window.innerWidth >= 768) setTimeout(function () { var f = $(S.me ? '.lc-go' : '#lc-n', bodyEl); if (f) f.focus(); }, 80); }
+      if (S.conv) startSession(false); else if (S.me && !S.opening) startSession(true, '', ''); else { paintBody(); if (window.innerWidth >= 768) setTimeout(function () { var f = $(S.me ? '.lc-go' : '#lc-n', bodyEl); if (f) f.focus(); }, 80); }
     } else {
       stopPoll(); ss('pzg_lc_open', null); if (S.conv && ta.value.trim()) api('typing', { t: S.tok, on: 0 }).catch(function () { });
       window.dispatchEvent(new CustomEvent('pzg:livechat', { detail: { action: 'hidden' } }));
