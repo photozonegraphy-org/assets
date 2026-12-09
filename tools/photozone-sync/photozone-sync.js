@@ -14,7 +14,7 @@
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
@@ -129,12 +129,14 @@ async function runJob(name, job, opts) {
   log('info', 'Started ' + mode + (opts.dry ? ' (dry run)' : ''), { local, cloud: job.cloud });
   const stFile = path.join(STATE, name.replace(/[^a-z0-9_-]/gi, '_') + '.json');
   const state = readJson(stFile, { files: {} });
-  const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
-  const cloud = new Map(); let cursor = 0;
-  for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
   limitMbps = Number(job.limitMbps) || 0;
   let here = await walk(local, filters(job, local));
   if (M) here = new Map([...here].map(([r, v]) => [r + '.pze', { size: encSize(v.size), mtime: v.mtime, plain: v.size, src: r }]));
+  /* frequent jobs: if nothing on this computer changed since the last run, stop here without asking the server anything */
+  if (opts.quick && !opts.dry && !job.prune && mode === 'backup' && [...here].every(([r, v]) => { const st = state.files[r]; return st && st.size === v.size && st.mtime === v.mtime && st.cloudId; })) { S.quiet = true; return S; }
+  const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
+  const cloud = new Map(); let cursor = 0;
+  for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
   log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files');
   const toUp = [], toDown = [], conflicts = [];
   for (const [rel, l] of here) {
@@ -269,7 +271,7 @@ function decryptBuf(buf, m) {
 /* ---------- jobs made on the website ---------- */
 async function serverJobs() { try { return new Map(((await api('sync_jobs')).jobs || []).map((j) => [j.name, j])); } catch (e) { log('warn', 'Could not read the website jobs', { error: e.message }); return null; } }
 function applyServer(job, def) { return Object.assign({}, job, { cloud: def.cloud, mode: def.mode, prune: def.prune, exclude: def.exclude, include: def.include, maxMb: def.maxMb, limitMbps: def.limitMbps, encrypt: !!def.encrypt }); }
-async function runNamed(c, n, dry, defs) {
+async function runNamed(c, n, dry, defs, quick) {
   let job = c.jobs[n];
   if (job.server) {
     const def = defs && defs.get(n);
@@ -277,20 +279,20 @@ async function runNamed(c, n, dry, defs) {
     if (!def.enabled) { log('info', 'Paused on the website, skipped'); return { fail: 0 }; }
     job = applyServer(job, def);
   }
-  const s = await runJob(n, job, { dry });
-  if (job.server && defs && defs.get(n) && defs.get(n).runNow) await api('sync_job_done', { name: n }).catch(() => {});
+  const s = await runJob(n, job, { dry, quick: !!quick });
+  if (job.server && !dry) await api('sync_job_done', { name: n }).catch(() => {});
   return s;
 }
 async function watch(c) {
-  lock(); log('info', 'Watching website jobs (stop with Ctrl+C)'); const ranToday = {};
+  lock(); log('info', 'Watching website jobs (stop with Ctrl+C)'); const ranToday = {}, WS = path.join(HOME, 'watch.json'), lastRun = readJson(WS, {});
   for (;;) {
     const defs = await serverJobs();
     if (defs) for (const [n, job] of Object.entries(cfg().jobs)) {
       if (!job.server || !defs.has(n)) continue; const d = defs.get(n); if (!d.enabled) continue;
       const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), key = n + day();
-      const due = d.runNow || (d.at && hm >= d.at && !ranToday[key]);
-      if (!due) continue; ranToday[key] = true;
-      try { await runNamed(cfg(), n, false, defs); } catch (e) { log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
+      const every = Number(d.every) || 0, due = d.runNow || (every ? Date.now() - (lastRun[n] || 0) >= every * 60000 : d.at && hm >= d.at && !ranToday[key]);
+      if (!due) continue; ranToday[key] = true; lastRun[n] = Date.now(); try { writeJson(WS, lastRun); } catch (_) { /* not important */ }
+      try { await runNamed(cfg(), n, false, defs, every > 0 && !d.runNow); } catch (e) { log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
     }
     await sleep(60000);
   }

@@ -22,5 +22,7 @@ Jobs made on the website (Settings, PhotoZone Cloud, Backups and sync): `photozo
 
 Encryption: add `--encrypt` (with `--keyfile FILE`, or set `PZ_PASSPHRASE`) to a backup or restore job. Files are locked on this computer with AES-256-GCM before upload and stored as `.pze` files; restore unlocks them. Lose the passphrase and nobody can open the backup, not even us. `photozone-sync decrypt FILE.pze OUT` opens one file. Encrypted jobs cannot be two-way sync.
 
+Repeat times: a website job can run once a day, or every 5 minutes, 15 minutes, hour, 6 hours or 12 hours. Frequent jobs first check your folder for changes and only contact the server when something is new, so most runs cost nothing. Keep `photozone-sync watch` running.
+
 Other commands: `list`, `schedule NAME --at 02:00`, `remove NAME`, `logs -n 100`, `status`.
 Logs are kept on your computer (60 days) and a summary of every run shows in Settings, PhotoZone Cloud, Backups and sync.
