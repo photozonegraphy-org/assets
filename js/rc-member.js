@@ -91,7 +91,7 @@
     var lab = el('span', 'position:absolute;left:20px;top:18px;background:#e5412d;color:#fff;font:600 11px ' + FONT + ';padding:2px 6px;border-radius:5px;white-space:nowrap', 'Support'); ptr.appendChild(lab);
     D.body.appendChild(frame); D.body.appendChild(bar); D.body.appendChild(chatBox); D.body.appendChild(ptr); S.ui = bar; paintBar();
   }
-  function destroyUi() { ['pzrc-ui'].forEach(function (i) { var n = D.getElementById(i); if (n) n.remove(); }); [].forEach.call(D.querySelectorAll('.pzrc-ui'), function (n) { n.remove(); }); }
+  function destroyUi() { ['pzrc-ui'].forEach(function (i) { var n = D.getElementById(i); if (n) n.remove(); });[].forEach.call(D.querySelectorAll('.pzrc-ui'), function (n) { n.remove(); }); }
   function paintBar() {
     if (!S.run) return; var left = Math.max(0, S.exp - (Math.floor(Date.now() / 1000) + S.skew));
     var m = Math.floor(left / 60), s = left % 60; timeEl.textContent = m + ':' + (s < 10 ? '0' : '') + s + ' left'; timeEl.style.color = left < 60 ? '#ffb4a8' : '';
@@ -196,7 +196,7 @@
     while (n && n !== D.body && n !== D.documentElement) { var m = scrollable(n, dx, dy); if (m === 'y') { n.scrollTop += dy; return; } if (m === 'x') { n.scrollLeft += dx; return; } n = n.parentElement; }
     var bo = getComputedStyle(D.body).overflowY, ho = getComputedStyle(D.documentElement).overflowY;
     if (bo === 'hidden' || ho === 'hidden') return;      // a modal holds the page: the page behind it must not move
-    var se = D.scrollingElement || D.documentElement; se.scrollTop += dy; se.scrollLeft += dx;
+    var se = D.scrollingElement || D.documentElement; se.scrollTo({ top: se.scrollTop + dy, left: se.scrollLeft + dx, behavior: 'instant' });
   }
   function showPtr(x, y) { ptr.style.display = 'block'; ptr.style.transform = 'translate(' + x + 'px,' + y + 'px)'; clearTimeout(showPtr.t); showPtr.t = setTimeout(function () { ptr.style.display = 'none'; }, 3500); }
   function highlight(x, y, t) { ripple(x, y); if (t) { var l = el('div', 'position:fixed;z-index:2147483145;pointer-events:none;background:#e5412d;color:#fff;font:600 13px ' + FONT + ';padding:5px 9px;border-radius:7px;max-width:260px;left:' + Math.min(x + 22, innerWidth - 200) + 'px;top:' + (y + 14) + 'px', t); l.className = 'pzrc-ui'; D.body.appendChild(l); setTimeout(function () { l.remove(); }, 6000); } }
@@ -209,6 +209,39 @@
     r.appendChild(btn('Allow control', 'background:' + ACCENT + ';border-color:' + ACCENT + ';color:#fff', function () { w.remove(); S.rq = 'control'; api('mlevel', { level: 'control' }).then(function (j) { apply(j); paintBar(); }); }));
     w.appendChild(r); D.body.appendChild(w);
   }
+
+  /* A single action that needs its own yes: the member sees exactly what is asked and chooses. Nothing happens without the yes. */
+  function askPerm(title, text, okLabel, noLabel, done) {
+    if (D.getElementById('pzrc-perm')) { done(false, 'busy'); return; }
+    var w = el('div', 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:2147483250;background:#fff;color:#14181d;border:1px solid #cfd5db;border-radius:12px;padding:14px 16px;max-width:min(440px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3);font:14px/1.4 ' + FONT);
+    w.id = 'pzrc-perm'; w.className = 'pzrc-ui'; w.appendChild(el('div', 'font-weight:650;margin-bottom:6px', title)); w.appendChild(el('div', 'color:#3d454e;margin-bottom:10px;white-space:pre-wrap', text));
+    var r = el('div', 'display:flex;gap:8px;justify-content:flex-end'), fin = false, T = setTimeout(function () { end(false); }, 60000);
+    function end(ok) { if (fin) return; fin = true; clearTimeout(T); w.remove(); done(ok); }
+    r.appendChild(btn(noLabel || 'No', '', function () { end(false); }));
+    r.appendChild(btn(okLabel || 'Allow', 'background:' + ACCENT + ';border-color:' + ACCENT + ';color:#fff', function () { end(true); }));
+    w.appendChild(r); D.body.appendChild(w);
+  }
+  function reply(a, ok, v) { var o = { a: a, ok: ok ? 1 : 0 }; if (v != null) o.v = v; S.ev.push({ k: 'perm', d: JSON.stringify(o) }); }
+  function deviceInfo() {
+    var n = navigator, c = n.connection || {}, p = performance, nav = (p.getEntriesByType && p.getEntriesByType('navigation')[0]) || {}, res = (p.getEntriesByType && p.getEntriesByType('resource')) || [], slow = res.slice().sort(function (a, b) { return b.duration - a.duration; }).slice(0, 2).map(function (r) { return r.name.replace(/^https?:\/\//, '').replace(/[?#].*$/, '').slice(0, 38) + ' ' + Math.round(r.duration) + 'ms'; });
+    var o = { scr: screen.width + 'x' + screen.height, dpr: window.devicePixelRatio, lang: (n.languages || [n.language]).slice(0, 3).join(','), tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ''), on: n.onLine ? 1 : 0, net: (c.effectiveType || '') + ' ' + (c.downlink || '') + 'Mbps ' + (c.rtt || '') + 'ms' + (c.saveData ? ' saver' : ''), cpu: n.hardwareConcurrency || '', mem: n.deviceMemory || '', ck: n.cookieEnabled ? 1 : 0, dark: matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0, rm: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, ttfb: Math.round(nav.responseStart || 0), dcl: Math.round(nav.domContentLoadedEventEnd || 0), load: Math.round(nav.loadEventEnd || 0), res: res.length, slow: slow, heap: p.memory ? Math.round(p.memory.usedJSHeapSize / 1048576) + 'MB' : '' };
+    return Promise.all([n.storage && n.storage.estimate ? n.storage.estimate().catch(function () { return null; }) : null, n.serviceWorker && n.serviceWorker.getRegistrations ? n.serviceWorker.getRegistrations().catch(function () { return []; }) : []]).then(function (r) { if (r[0]) o.store = Math.round((r[0].usage || 0) / 1048576) + 'MB of ' + Math.round((r[0].quota || 0) / 1048576) + 'MB'; o.sw = (r[1] || []).length; return o; });
+  }
+  function clearSiteData() {
+    var keep = { pzg_rc: 1, pzg_rc_ask: 1, pzg_rc_since: 1 };
+    try { Object.keys(localStorage).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { }
+    try { Object.keys(sessionStorage).forEach(function (k) { if (!keep[k]) sessionStorage.removeItem(k); }); } catch (e) { }
+    var jobs = [];
+    if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () { }));
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () { }));
+    return Promise.all(jobs);
+  }
+  function ask(j) {
+    var a = String(j.a || '');
+    if (a === 'diag') askPerm('Support asks for your device details', 'They would see: screen and window size, language, time zone, connection speed, storage use and how fast this page loaded. No passwords, files or personal data. It is sent once.', 'Share', 'Not now', function (ok, why) { if (!ok) { reply(a, 0, why); return; } deviceInfo().then(function (o) { reply(a, 1, o); toast('Device details sent.'); }); });
+    else if (a === 'clear') askPerm('Support asks to clear saved site data', 'This clears the settings and cache that PhotoZone saved in this browser, then reloads the page. You stay signed in and no files are touched. You may need to pick some settings again.', 'Clear and reload', 'Not now', function (ok, why) { if (!ok) { reply(a, 0, why); return; } reply(a, 1); flush(); clearSiteData().then(function () { setTimeout(function () { location.reload(); }, 400); }); });
+    else if (a === 'q') askPerm('Support asks you', String(j.t || '').slice(0, 200) || 'Is it OK?', 'Yes', 'No', function (ok, why) { reply(a, ok, why ? why : (ok ? 'yes' : 'no')); });
+  }
   function exec(c) {
     var d = c.data, j = {}; try { j = JSON.parse(d); } catch (e) { }
     var ctl = S.lv === 'control';
@@ -217,8 +250,9 @@
       case 'hl': if (j.x != null) highlight(+j.x, +j.y, String(j.t || '').slice(0, 80)); break;
       case 'say': say('them', String(d).slice(0, 400)); if (chatBox.style.display === 'none') { unread++; paintBar(); toast('Support: ' + String(d).slice(0, 120)); } break;
       case 'wheel': adminScrolledAt = Date.now(); if (isFinite(+j.dy) || isFinite(+j.dx)) scrollAt(+j.x, +j.y, +j.dx || 0, +j.dy || 0); break;
-      case 'scroll': { adminScrolledAt = Date.now(); var y = +j.y; if (isFinite(y)) { var se2 = D.scrollingElement || D.documentElement; se2.scrollTop = Math.max(0, y); } break; }
+      case 'scroll': { adminScrolledAt = Date.now(); var y = +j.y; if (isFinite(y)) { var se2 = D.scrollingElement || D.documentElement, xx = +j.x; se2.scrollTo({ top: Math.max(0, y), left: isFinite(xx) ? Math.max(0, xx) : se2.scrollLeft, behavior: 'instant' }); } break; }
       case 'reqctl': reqControl(); break;
+      case 'ask': ask(j); break;
       case 'end': end('Support ended the session.'); break;
       case 'click': if (ctl && j.x != null) doClick(+j.x, +j.y); break;
       case 'key': if (ctl) pressKey(String(j.k || '')); break;

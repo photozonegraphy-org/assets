@@ -47,11 +47,11 @@
       '</div>';
     document.body.appendChild(o);
     var $ = function (id) { return o.querySelector('#' + id); };
-    var st = { loaded: false, loading: false, pending: null, lastHead: '', lastBody: '', cw: 0, ch: 0, aScroll: 0, sid: sid, since: 0, snap: 0, out: [], meta: {}, lv: 'view', rq: level, exp: 0, skew: 0, status: 'requested', chat: [], errs: [], pages: [], log: [], vw: 0, vh: 0, sc: 1, my: 0, tab: 'chat', cur: 0, buf: '', bufT: 0, mm: null, ua: '', clicks: 0, keys: 0, alive: true, off: null };
+    var st = { loaded: false, loading: false, pending: null, lastHead: '', lastBody: '', cw: 0, ch: 0, aScroll: 0, sid: sid, since: 0, snap: 0, out: [], meta: {}, lv: 'view', rq: level, exp: 0, skew: 0, status: 'requested', chat: [], errs: [], zoom: 0, paused: false, snd: false, note: (function () { try { return localStorage.getItem('pzg_rc_note_' + sid) || ''; } catch (x) { return ''; } })(), diag: null, held: null, pages: [], log: [], vw: 0, vh: 0, sc: 1, my: 0, tab: 'chat', cur: 0, buf: '', bufT: 0, mm: null, ua: '', clicks: 0, keys: 0, alive: true, off: null };
     V = { o: o, st: st };
     var ifA = null, wrap = null, over = null, dot = null, strip = null;
 
-    var tabs = [['chat', 'Chat'], ['issues', 'Issues'], ['info', 'Info'], ['log', 'Log']];
+    var tabs = [['chat', 'Chat'], ['tools', 'Tools'], ['issues', 'Issues'], ['info', 'Info'], ['log', 'Log']];
     function paintTabs() {
       $('rcTabs').innerHTML = tabs.map(function (t) { return '<button data-t="' + t[0] + '" style="flex:1;padding:9px 4px;border:0;border-bottom:2px solid ' + (st.tab === t[0] ? '#2fd18b' : 'transparent') + ';background:none;color:' + (st.tab === t[0] ? '#fff' : '#9aa4ad') + ';cursor:pointer;font:inherit">' + t[1] + (t[0] === 'issues' && st.errs.length ? ' (' + st.errs.length + ')' : '') + '</button>'; }).join('');
       $('rcChatRow').style.display = st.tab === 'chat' ? 'flex' : 'none';
@@ -61,6 +61,15 @@
       var p = $('rcPane'), h = '';
       if (st.tab === 'chat') {
         h = st.chat.map(function (m) { return '<div style="margin:0 0 8px;text-align:' + (m.me ? 'right' : 'left') + '"><span style="display:inline-block;max-width:88%;padding:6px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;text-align:left;background:' + (m.me ? '#0b6e5c' : '#252b31') + '">' + e(m.t) + '</span></div>'; }).join('') || '<div style="color:#8b949c">No messages yet.</div>';
+      } else if (st.tab === 'tools') {
+        var B = function (id, t, extra) { return '<button class="btn sm" data-tool="' + id + '" style="margin:0 6px 6px 0;' + (extra || '') + '">' + t + '</button>'; }, H = function (t) { return '<div style="color:#8b949c;margin:12px 0 6px;font-size:12.5px;text-transform:none">' + t + '</div>'; };
+        h = '<div style="color:#8b949c">Every action below asks the member first. They see what is asked and choose.</div>' +
+          H('Ask the member') + B('diag', 'Device details') + B('clear', 'Clear saved site data') +
+          '<div style="display:flex;gap:6px;margin:0 0 6px"><input id="rcQ" maxlength="200" placeholder="A yes or no question" style="flex:1;min-width:0;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:6px 8px"><button class="btn sm" data-tool="q">Ask</button></div>' +
+          (st.diag ? H('Device details the member shared') + Object.keys(st.diag).map(function (k) { var v = st.diag[k]; return '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #2a3037"><span style="width:70px;color:#8b949c;flex:none">' + e(k) + '</span><span style="word-break:break-word">' + e(Array.isArray(v) ? v.join('; ') : v) + '</span></div>'; }).join('') : '') +
+          H('Quick replies') + ['One moment, I am looking.', 'Please do not close this tab.', 'Could you try that again?', 'Please refresh the page and tell me what you see.', 'It is fixed now. Please check.'].map(function (t, i) { return B('qr' + i, e(t), 'text-align:left;display:block;width:100%'); }).join('') +
+          H('Mirror') + B('fit', 'Fit') + B('z100', '100%') + B('zin', 'Zoom +') + B('zout', 'Zoom -') + B('pause', st.paused ? 'Resume mirror' : 'Pause mirror') + B('snd', st.snd ? 'Sound on' : 'Sound off') +
+          H('Notes (kept in this browser only)') + '<textarea id="rcNote" rows="5" style="width:100%;box-sizing:border-box;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:7px 9px;font:inherit">' + e(st.note || '') + '</textarea>' + B('dl', 'Download notes and log');
       } else if (st.tab === 'issues') {
         h = '<div style="color:#8b949c;margin-bottom:8px">Script errors and console errors seen in the member\'s tab during this session.</div>' + (st.errs.map(function (x) { return '<div style="padding:6px 0;border-bottom:1px solid #2a3037;word-break:break-word"><span style="color:#8b949c">' + e(x.at) + '</span> ' + e(x.t) + '</div>'; }).join('') || '<div style="color:#8b949c">None so far.</div>');
       } else if (st.tab === 'info') {
@@ -71,6 +80,21 @@
       }
       p.innerHTML = h; if (st.tab === 'chat') p.scrollTop = p.scrollHeight;
     }
+
+    function ask(a, t) { if (st.lv !== 'control' && false) return; st.out.push({ k: 'ask', d: JSON.stringify({ a: a, t: t || '' }) }); lg('Asked the member: ' + ({ diag: 'device details', clear: 'clear saved site data', q: t })[a] + '. Waiting for the answer.'); toast('Asked. The member decides.'); }
+    function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 660; g.gain.value = .05; o.start(); setTimeout(function () { o.stop(); c.close(); }, 140); } catch (x) { } }
+    $('rcPane').addEventListener('input', function (ev) { if (ev.target.id === 'rcNote') { st.note = ev.target.value; try { localStorage.setItem('pzg_rc_note_' + sid, st.note); } catch (x) { } } });
+    $('rcPane').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-tool]'); if (!b) return; var t = b.dataset.tool;
+      if (t === 'diag' || t === 'clear') ask(t);
+      else if (t === 'q') { var q = ($('rcQ').value || '').trim(); if (q) { ask('q', q); st.chat.push({ me: 1, t: 'Question: ' + q }); $('rcQ').value = ''; } }
+      else if (/^qr\d$/.test(t)) { var m = b.textContent; st.chat.push({ me: 1, t: m }); st.out.push({ k: 'say', d: m }); }
+      else if (t === 'fit') { st.zoom = 0; fit(); } else if (t === 'z100') { st.zoom = 1; fit(); }
+      else if (t === 'zin') { st.zoom = Math.min(3, (st.zoom || st.sc) * 1.2); fit(); } else if (t === 'zout') { st.zoom = Math.max(.25, (st.zoom || st.sc) / 1.2); fit(); }
+      else if (t === 'pause') { st.paused = !st.paused; if (!st.paused && st.held) { var h = st.held; st.held = null; showHtml(h); } paintPane(); }
+      else if (t === 'snd') { st.snd = !st.snd; paintPane(); }
+      else if (t === 'dl') { var txt = 'Remote help with @' + uname + '\n\nNotes\n' + (st.note || '-') + '\n\nLog\n' + st.log.map(function (x) { return x.at + ' ' + x.t; }).join('\n') + '\n'; var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'remote-help-' + uname + '.txt'; document.body.appendChild(a); a.click(); a.remove(); }
+    });
     function lg(t) { st.log.push({ at: new Date().toLocaleTimeString(), t: t }); if (st.tab === 'log') paintPane(); }
     paintTabs(); paintPane();
 
@@ -88,7 +112,7 @@
     }
     function fit() {
       if (!wrap) return; var vw = st.cw || st.vw || 1280, vh = st.ch || st.vh || 720, box = $('rcStage'), aw = box.clientWidth - 28, ah = box.clientHeight - 28;
-      st.sc = Math.min(2, aw / vw, ah / vh); if (!isFinite(st.sc) || st.sc <= 0) st.sc = 1;
+      st.sc = st.zoom ? st.zoom : Math.min(2, aw / vw, ah / vh); if (!isFinite(st.sc) || st.sc <= 0) st.sc = 1;
       var W = Math.round(vw * st.sc) + 'px', H = Math.round(vh * st.sc) + 'px';
       if (wrap.style.width !== W) wrap.style.width = W; if (wrap.style.height !== H) wrap.style.height = H;
       ifA.style.width = vw + 'px'; ifA.style.height = vh + 'px'; ifA.style.transform = 'scale(' + st.sc + ')';
@@ -107,7 +131,7 @@
       for (i = 0; i < src.attributes.length; i++) { var a = src.attributes[i]; if (target.getAttribute(a.name) !== a.value) target.setAttribute(a.name, a.value); }
     }
     function innerScroll() { try { [].forEach.call(ifA.contentDocument.querySelectorAll('[data-rc-st]'), function (n) { var v = n.getAttribute('data-rc-st').split(','); n.scrollTop = +v[0] || 0; n.scrollLeft = +v[1] || 0; }); } catch (x) { } }
-    function setScroll() { innerScroll(); try { var d = ifA.contentDocument, se = d.scrollingElement || d.documentElement; if (Math.abs(se.scrollTop - st.cur) > 1) se.scrollTop = st.cur; var sx = st.meta.sx || 0; if (Math.abs(se.scrollLeft - sx) > 1) se.scrollLeft = sx; } catch (x) { } }
+    function setScroll() { innerScroll(); try { var d = ifA.contentDocument, se = d.scrollingElement || d.documentElement; var sx = st.cx != null && Date.now() - st.aScroll < 1800 ? st.cx : (st.meta.sx || 0); if (Math.abs(se.scrollTop - st.cur) > 1 || Math.abs(se.scrollLeft - sx) > 1) se.scrollTo({ top: st.cur, left: sx, behavior: 'instant' }); } catch (x) { } }
 
     /* Only what changed is touched: unchanged elements stay as they are (no reload of pictures, no flicker, scroll and hover stay). */
     function sameAttrs(a, b) {
@@ -135,7 +159,8 @@
       while (f) { nx = f.nextSibling; from.removeChild(f); f = nx; }
     }
     function showHtml(html) {
-      var gap = 750 - (Date.now() - st.aScroll);
+      if (st.paused) { st.held = html; return; }
+      var gap = 1100 - (Date.now() - st.aScroll);
       if (st.loaded && gap > 0) { st.deferred = html; if (!st.defT) st.defT = setTimeout(function () { st.defT = 0; var h = st.deferred; st.deferred = null; if (h && st.alive) showHtml(h); }, gap + 20); return; }
       stage(); fit(); var p = parts(html);
       if (!st.loaded) {
@@ -174,9 +199,9 @@
       };
       over.onwheel = function (ev) {
         ev.preventDefault(); var p = xy(ev), f = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? (st.ch || 600) : 1, dx = ev.deltaX * f / st.sc, dy = ev.deltaY * f / st.sc;
-        st.aScroll = Date.now(); localScroll(p.x, p.y, dx, dy);
+        st.aScroll = Date.now(); var md = localScroll(p.x, p.y, dx, dy); st.wmode = md;
         st.wx = p.x; st.wy = p.y; st.wdx = (st.wdx || 0) + dx; st.wdy = (st.wdy || 0) + dy;      // sent together every 40 ms
-        if (!over.wp) over.wp = setTimeout(function () { over.wp = 0; st.out.push({ k: 'wheel', d: JSON.stringify({ x: st.wx, y: st.wy, dx: Math.round(st.wdx), dy: Math.round(st.wdy) }) }); st.wdx = 0; st.wdy = 0; st.aScroll = Date.now(); }, 40);
+        if (!over.wp) over.wp = setTimeout(function () { over.wp = 0; if (st.wmode === 'doc') st.out.push({ k: 'scroll', d: JSON.stringify({ y: Math.round(st.cur), x: Math.round(st.cx || 0) }) }); else st.out.push({ k: 'wheel', d: JSON.stringify({ x: st.wx, y: st.wy, dx: Math.round(st.wdx), dy: Math.round(st.wdy) }) }); st.wdx = 0; st.wdy = 0; st.aScroll = Date.now(); }, 40);
       };
       over.onkeydown = function (ev) {
         if (mode() !== 'control' || st.lv !== 'control') return;
@@ -191,13 +216,13 @@
         var d = ifA.contentDocument, w = ifA.contentWindow, n = d.elementFromPoint(x, y), se = d.scrollingElement || d.documentElement;
         while (n && n !== d.body && n !== d.documentElement) {
           var cs = w.getComputedStyle(n), oy = /(auto|scroll|overlay)/.test(cs.overflowY), ox = /(auto|scroll|overlay)/.test(cs.overflowX);
-          if (dy && oy && n.scrollHeight > n.clientHeight + 1 && ((dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (dy < 0 && n.scrollTop > 0))) { n.scrollTop += dy; return; }
-          if (dx && ox && n.scrollWidth > n.clientWidth + 1 && ((dx > 0 && n.scrollLeft + n.clientWidth < n.scrollWidth - 1) || (dx < 0 && n.scrollLeft > 0))) { n.scrollLeft += dx; return; }
+          if (dy && oy && n.scrollHeight > n.clientHeight + 1 && ((dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (dy < 0 && n.scrollTop > 0))) { n.scrollTop += dy; return 'in'; }
+          if (dx && ox && n.scrollWidth > n.clientWidth + 1 && ((dx > 0 && n.scrollLeft + n.clientWidth < n.scrollWidth - 1) || (dx < 0 && n.scrollLeft > 0))) { n.scrollLeft += dx; return 'in'; }
           n = n.parentElement;
         }
-        var bo = w.getComputedStyle(d.body).overflowY, ho = w.getComputedStyle(d.documentElement).overflowY; if (bo === 'hidden' || ho === 'hidden') return;
-        se.scrollTop += dy; se.scrollLeft += dx; st.cur = se.scrollTop;
-      } catch (e) { }
+        var bo = w.getComputedStyle(d.body).overflowY, ho = w.getComputedStyle(d.documentElement).overflowY; if (bo === 'hidden' || ho === 'hidden') return '';
+        var ty = Math.max(0, Math.min(se.scrollHeight - se.clientHeight, se.scrollTop + dy)), tx = Math.max(0, se.scrollLeft + dx); se.scrollTo({ top: ty, left: tx, behavior: 'instant' }); st.cur = se.scrollTop; st.cx = se.scrollLeft; return 'doc';
+      } catch (e) { return ''; }
     }
     function flushBuf() { if (st.buf) { st.out.push({ k: 'text', d: st.buf }); st.buf = ''; } }
     function cursorStyle() { if (over) over.style.cursor = (mode() === 'control' && st.lv === 'control') ? 'crosshair' : 'default'; }
@@ -231,14 +256,19 @@
     function handle(ev) {
       var d = {}; try { d = JSON.parse(ev.data); } catch (x) { d = {}; }
       switch (ev.kind) {
-        case 'chat': st.chat.push({ me: 0, t: String(ev.data) }); if (st.tab === 'chat') paintPane(); else { toast('Member: ' + String(ev.data).slice(0, 80)); } break;
+        case 'chat': st.chat.push({ me: 0, t: String(ev.data) }); if (st.snd) beep(); if (st.tab === 'chat') paintPane(); else { toast('Member: ' + String(ev.data).slice(0, 80)); } break;
         case 'err': st.errs.push({ at: new Date().toLocaleTimeString(), t: String(ev.data) }); paintTabs(); if (st.tab === 'issues') paintPane(); break;
-        case 'scroll': if (d.y != null && Date.now() - st.aScroll > 800) { st.cur = +d.y; scrollFront(st.cur); } break;
+        case 'scroll': if (d.y != null && Date.now() - st.aScroll > 1800) { st.cur = +d.y; scrollFront(st.cur); } break;
         case 'mm': if (dot && d.x != null) { dot.style.display = 'block'; dot.style.left = (d.x * st.sc) + 'px'; dot.style.top = (d.y * st.sc) + 'px'; } break;
         case 'pg': st.pages.push(d.p || ''); if (st.pages.length > 8) st.pages.shift(); lg('Member opened ' + (d.p || '') + (d.t ? ' (' + d.t + ')' : '')); if (st.tab === 'info') paintPane(); break;
         case 'acc': lg('The member allowed ' + (ev.data === 'control' ? 'view and control' : 'view only') + '.'); break;
         case 'lvl': lg('The member set: ' + (ev.data === 'control' ? 'control on' : 'control off') + '.'); toast(ev.data === 'control' ? 'The member turned control on.' : 'The member turned control off.'); break;
         case 'ext': lg('The member added 15 minutes.'); break;
+        case 'perm':
+          if (d.a === 'diag') { if (d.ok) { st.diag = d.v || {}; lg('The member shared device details.'); toast('Device details received. See Tools.'); } else lg('The member did not share device details' + (d.v === 'busy' ? ' (busy)' : '') + '.'); }
+          else if (d.a === 'clear') lg(d.ok ? 'The member cleared saved site data. The page reloads.' : 'The member said no to clearing saved site data.');
+          else if (d.a === 'q') { st.chat.push({ me: 0, t: 'Answer: ' + (d.v === 'yes' ? 'Yes' : d.v === 'no' ? 'No' : 'not now') }); lg('Answer to the question: ' + d.v); if (st.tab === 'chat') paintPane(); }
+          if (st.tab === 'tools') paintPane(); break;
         case 'end': break;
       }
     }
@@ -265,7 +295,7 @@
             else if (mt.big) note('This page is too large to mirror.');
             else if (j.html) {
               var mySeq = j.seq;
-              Promise.resolve(mt.z ? unz(j.html) : j.html).then(function (h) { if (!st.alive || mySeq < st.snap) return; unnote(); st.shown = 1; if (!wrap && mt.sy != null) st.cur = mt.sy; else if (Date.now() - st.aScroll > 800 && mt.sy != null) st.cur = mt.sy; showHtml(h); })
+              Promise.resolve(mt.z ? unz(j.html) : j.html).then(function (h) { if (!st.alive || mySeq < st.snap) return; unnote(); st.shown = 1; if (!wrap && mt.sy != null) st.cur = mt.sy; else if (Date.now() - st.aScroll > 1800 && mt.sy != null) st.cur = mt.sy; showHtml(h); })
                 .catch(function () { lg('A copy of the page could not be read.'); });
             }
           }
