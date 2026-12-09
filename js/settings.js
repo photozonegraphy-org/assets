@@ -765,7 +765,7 @@
         }).catch(function (e) { toast(e.message, 'error'); tb.disabled = false; });
       });
       t.addEventListener('change', function () {
-        postJSON('/update_ai_preference', { email_only: t.checked ? 1 : 0 }).then(function (r) {
+        (window.PZGStepUp ? window.PZGStepUp.post('/update_ai_preference', { email_only: t.checked ? 1 : 0 }) : postJSON('/update_ai_preference', { email_only: t.checked ? 1 : 0 })).then(function (r) {
           if (!r.success) throw new Error(r.error || 'Could not save that setting.');
           var p = $('#eoPill'); if (p) { p.textContent = t.checked ? 'On' : 'Off'; p.classList.toggle('ok', t.checked); }
           toast(t.checked ? 'Email-only sign-in is on' : 'Email-only sign-in is off', 'success');

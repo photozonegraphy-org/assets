@@ -110,21 +110,33 @@
       + 'Last active ' + (u.last_active ? ago(u.ago) + ' (' + e(u.last_active) + ')' : 'never') + '</div></div>';
   }
   var liveUser = null;          // the member shown in the detail view, for in-place status updates
-  var CMD_NAME = { signout: 'Sign out everywhere', block: 'Block sign-in', notice: 'Notice shown', refresh: 'Page refresh' };
+  var CMD_NAME = { signout: 'Sign out everywhere', block: 'Block sign-in', notice: 'Notice shown', banner: 'Banner shown', refresh: 'Page refresh', hardrefresh: 'Hard refresh', clearsite: 'Site data cleared', 'goto': 'Opened a page', diag: 'Device check' };
+  var DIAG_NAME = { page: 'Page', vp: 'Window', screen: 'Screen', dpr: 'Pixel ratio', lang: 'Language', tz: 'Time zone', online: 'Online', net: 'Network', cores: 'CPU cores', mem: 'Memory (GB)', vis: 'Tab', idle: 'Idle for', ls: 'Saved items', ua: 'Browser', load: 'Open for', battery: 'Battery', caches: 'Saved copies', sw: 'Service workers', store: 'Site storage', pwa: 'Installed app' };
+  var cmdShown = {};            // how many rows each list shows (3 to start, 10 more with every press), kept while the list refreshes
   function cmdState(c) {
     var rev = Number(c.revoke_flag) === 1;
     if (c.state === 'done') return '<span class="badge b-good">Done</span> ' + (rev ? n(c.hits) + ' session' + (Number(c.hits) === 1 ? '' : 's') + ' signed out ' + agoS(c.applied_ago) : 'the browser confirmed ' + agoS(c.applied_ago));
     if (c.state === 'delivered') return '<span class="badge b-warn">Delivered</span> waiting for the browser to confirm';
     return '<span class="badge">Waiting</span> ' + (rev ? 'no open session answered yet. It applies when the member next opens the site.' : 'the member\'s browser has not asked yet.');
   }
-  function cmdTable(cmds, withMember) {
+  function cmdDetail(c) {
+    if (c.msg && (c.kind === 'notice' || c.kind === 'banner' || c.kind === 'goto')) return '<br><small class="muted">' + e(c.msg) + '</small>';
+    if (c.kind === 'diag' && c.result) {
+      return '<br><small class="muted">' + Object.keys(c.result).map(function (k) { return e(DIAG_NAME[k] || k) + ': ' + e(c.result[k]); }).join(' · ') + '</small>';
+    }
+    return '';
+  }
+  function cmdTable(cmds, withMember, key) {
     if (!cmds || !cmds.length) return '<div class="empty" style="padding:14px">No admin actions yet.</div>';
+    key = key || 'x';
+    var show = Math.max(3, cmdShown[key] || 3), rows = cmds.slice(0, show);
     return '<div class="tw"><table class="t"><thead><tr><th>Action</th>' + (withMember ? '<th>Member</th>' : '') + '<th>Status</th><th>Sent</th></tr></thead><tbody>'
-      + cmds.map(function (c) {
-        return '<tr><td>' + e(CMD_NAME[c.kind] || c.kind) + (c.kind === 'notice' && c.msg ? '<br><small class="muted">' + e(c.msg) + '</small>' : '') + '</td>'
+      + rows.map(function (c) {
+        return '<tr><td>' + e(CMD_NAME[c.kind] || c.kind) + cmdDetail(c) + '</td>'
           + (withMember ? '<td><a href="#users/' + c.user_id + '">' + e(c.username || ('#' + c.user_id)) + '</a></td>' : '')
           + '<td>' + cmdState(c) + '</td><td class="muted">' + agoS(c.created_ago) + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+      }).join('') + '</tbody></table></div>'
+      + (cmds.length > show ? '<div style="padding:10px 14px"><button class="btn sm" data-cmdmore="' + key + '">Load more (' + (cmds.length - show) + ' older)</button></div>' : '');
   }
 
   /* ---------------------------------------------------------- sections */
@@ -133,6 +145,10 @@
     ['overview', 'Overview', 'M3 12h4l3-8 4 16 3-8h4'],
     ['alerts', 'Alerts', 'M12 3l9 16H3L12 3zM12 10v4M12 17h.01'],
     ['reports', 'Not me reports', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM12 8v5M12 16h.01'],
+    ['alts', 'Picture alt texts', 'M4 5h16v14H4zM8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 17l5-5 4 4 3-3 4 4'],
+    ['domains', 'Verified domains', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
+    ['imps', 'Look-alike names', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5M18 4l3 3'],
+    ['recov', 'Recovery requests', 'M5 11V8a7 7 0 0 1 14 0v3M5 11h14v9H5z'],
     ['events', 'Sign-in log', 'M4 6h16M4 12h16M4 18h10'],
     ['users', 'Members', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5'],
     ['blocks', 'Blocks', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8'],
@@ -271,7 +287,7 @@
       if (my !== reqId) return;
       var u = d.user; liveUser = u;
       var h = '<p><a href="#users">&larr; All members</a></p>' + head('@' + u.username, u.full_name + ' - ' + u.email,
-        '<div class="btnrow"><button class="btn sm" data-signout="' + u.id + '">Sign out everywhere</button><button class="btn sm" data-lcmd="refresh" data-uid="' + u.id + '">Refresh their page</button><button class="btn sm" data-lcmd="notice" data-uid="' + u.id + '">Send a notice</button>'
+        '<div class="btnrow"><button class="btn sm" data-signout="' + u.id + '">Sign out everywhere</button>'
         + (d.blocked.length ? d.blocked.map(function (b) { return '<button class="btn sm pri" data-unblock="' + b.id + '">Unblock sign-in</button>'; }).join('') : '<button class="btn sm danger" data-blockacct="' + e(u.username) + '">Block sign-in</button>')
         + '<a class="btn sm" href="#events" data-f="uid=' + u.id + '">Full log</a></div>');
       if (d.blocked.length) h += '<div class="banner warn"><b>Sign-in to this account is blocked.</b> ' + e(d.blocked[0].reason) + (d.blocked[0].until ? ' Until ' + e(d.blocked[0].until) + '.' : ' Until you lift it.') + '</div>';
@@ -279,7 +295,14 @@
         + '<div class="card kpi"><div class="k-l">Account</div><div class="k-v" style="font-size:20px">' + e(u.account_status) + '</div><div class="k-s">Joined ' + e(u.created_at) + (Number(u.two_factor_enabled) ? ' - 2FA on' : ' - 2FA off') + '</div></div>'
         + '<div class="card kpi"><div class="k-l">Last sign-in</div><div class="k-v mono" style="font-size:18px">' + e(u.last_login_ip || '-') + '</div><div class="k-s">' + e((u.last_login_user_agent || '').slice(0, 70)) + '</div></div>'
         + '<div class="card kpi"><div class="k-l">Signup place</div><div class="k-v" style="font-size:20px">' + e(u.city || '-') + ' ' + e(u.country || '') + '</div><div class="k-s">Signup IP ' + e(u.registration_ip || '-') + '</div></div></div>';
-      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Live actions</h3><span>updates live. Done means the member\'s browser carried it out</span></div><div id="uCmds">' + cmdTable(u.cmds, false) + '</div></div>';
+      var dBtn = function (k, t, tip) { return '<button class="btn sm" data-lcmd="' + k + '" data-uid="' + u.id + '" title="' + e(tip) + '">' + t + '</button>'; };
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>On their device</h3><span>reaches any page the member has open, within seconds</span></div><div class="btnrow">'
+        + dBtn('notice', 'Send a notice', 'A window the member has to close') + dBtn('banner', 'Show a banner', 'A small bar at the bottom of the page that goes away by itself')
+        + dBtn('refresh', 'Refresh the page', 'Reloads the open page') + dBtn('hardrefresh', 'Hard refresh', 'Clears the browser\'s saved copies of the site, then reloads')
+        + dBtn('clearsite', 'Clear site data', 'Clears saved copies, local and session storage and local databases, then reloads. Cookies and the sign-in stay')
+        + dBtn('goto', 'Open a page', 'Sends the open tab to a page of this site') + dBtn('diag', 'Check device', 'The browser reports its window size, network, battery, memory and saved data')
+        + '</div></div>';
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Live actions</h3><span>updates live. Done means the member\'s browser carried it out</span></div><div id="uCmds">' + cmdTable(u.cmds, false, 'uCmds') + '</div></div>';
       h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Counts</h3></div>' + (d.counts.map(function (c) { return '<div class="hc" style="display:flex;gap:10px;justify-content:space-between;padding:4px 0">' + evBadge(c.event) + '<span class="muted">' + n(c.n) + ' - last ' + e(c.last) + '</span></div>'; }).join('') || '<div class="empty">No records.</div>')
         + '<div class="card-h" style="margin-top:14px"><h3>Countries</h3></div><div class="chips">' + (d.countries.map(function (c) { return '<span class="chip">' + flag(c.country) + e(c.country) + ' ' + n(c.n) + '</span>'; }).join('') || '<span class="muted">None</span>') + '</div></div>'
         + '<div class="card flush"><div class="card-h"><h3>Who tried to get in (7 days)</h3></div><div class="tw"><table class="t"><thead><tr><th>IP</th><th>Place</th><th>Device</th><th class="r">Tries</th><th></th></tr></thead><tbody>'
@@ -460,6 +483,74 @@
     return h + '</div>';
   }
 
+
+  /* ---------------------------------------------------------- member items: alt texts, domains, look-alikes, recovery */
+  var altQ = { f: 'missing', q: '', s: 'new', o: 0 };
+  function altBadge(src, cur) {
+    if (!cur) return '<span class="badge b-bad">Missing</span>';
+    return '<span class="badge b-' + (src === 'manual' ? 'good' : 'warn') + '">' + (src === 'manual' ? 'Member or admin' : src === 'ai' ? 'AI' : 'Automatic') + '</span>';
+  }
+  function alts() {
+    var my = ++reqId;
+    api('alts', altQ).then(function (d) {
+      if (my !== reqId) return;
+      var sel = function (id, cur, opts) { return '<select id="' + id + '" class="btn sm">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+      var h = head('Picture alt texts', 'Banner and profile picture descriptions of every member. The member can write their own in Settings. Empty means the automatic text is used.', '')
+        + '<div class="card" style="margin-bottom:14px"><div class="btnrow">'
+        + sel('altF', altQ.f, [['missing', 'Missing banner text (' + (d.missing || 0) + ')'], ['all', 'All'], ['ai', 'AI written'], ['manual', 'Written by hand'], ['fail', 'AI failed']])
+        + sel('altS', altQ.s, [['new', 'Newest members'], ['old', 'Oldest members'], ['name', 'Username A-Z'], ['upd', 'Recently changed']])
+        + '<input id="altSearch" class="btn sm" placeholder="Search name" value="' + e(altQ.q) + '"><button class="btn sm" id="altGo">Search</button></div></div>';
+      h += tcard('Members', (d.rows || []).length + ' shown', ['Member', 'Profile picture text', 'Banner text', ''], (d.rows || []).map(function (r) {
+        var pf = r.pfp_src === 'manual' ? r.pfp_alt : '';
+        return ['<a href="#users/' + e(r.user_id || r.id) + '"><b>@' + e(r.username) + '</b></a><div class="muted">' + e(r.full_name || '') + '</div>',
+          '<input class="btn sm" style="width:100%" id="ap' + e(r.id) + '" maxlength="160" value="' + e(pf) + '" placeholder="' + e(r.auto_pfp) + '"> <button class="btn sm" data-altsave="pfp|' + e(r.id) + '">Save</button>',
+          (r.banner_image ? altBadge(r.banner_src, r.banner_alt) + '<br>' : '<span class="muted">No banner</span><br>')
+            + (r.banner_image ? '<input class="btn sm" style="width:100%" id="ab' + e(r.id) + '" maxlength="400" value="' + e(r.banner_alt || '') + '" placeholder="' + e(r.auto_banner) + '"> <button class="btn sm" data-altsave="banner|' + e(r.id) + '">Save</button>' : ''),
+          r.banner_image ? '<button class="btn sm pri" data-altgen="' + e(r.id) + '">Generate with AI</button>' : ''];
+      }), 'Nothing matches.');
+      h += '<div class="btnrow">' + (altQ.o > 0 ? '<button class="btn sm" id="altPrev">Previous</button>' : '') + (d.more ? '<button class="btn sm" id="altNext">Next</button>' : '') + '</div>';
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
+  function domains() {
+    var my = ++reqId;
+    api('domains').then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = head('Verified domains', 'Members who proved a website with a DNS record. Checked every month; lost after two misses.', '')
+        + tcard('Domains', '', ['Member', 'Domain', 'Status', 'Verified', 'Last check', ''], (d.rows || []).map(function (r) {
+          return ['<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username || r.user_id) + '</b></a>', mono(r.domain),
+            '<span class="badge b-' + (r.status === 'verified' ? 'good' : r.status === 'lost' ? 'bad' : 'warn') + '">' + e(r.status) + '</span>',
+            muted(r.verified_at || ''), muted(r.last_check || ''), r.status === 'verified' ? '<button class="btn sm" data-domrev="' + e(r.id) + '">Revoke</button>' : ''];
+        }), 'No domains yet.');
+    }).catch(function (x) { fail(x.message); });
+  }
+  function imps() {
+    var my = ++reqId;
+    api('imps').then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = head('Look-alike names', 'A new or renamed account looks like a Verified, Pro or Max member. Check, then mark it fine or confirm it. Score is 0 to 100.', '')
+        + tcard('Flags', '', ['Account', 'Looks like', 'Match', 'Score', 'Status', ''], (d.rows || []).map(function (r) {
+          return ['<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username || r.user_id) + '</b></a><div class="muted">' + e(r.full_name || '') + '</div>',
+            '<a href="#users/' + e(r.target_id) + '"><b>@' + e(r.tname || r.target_id) + '</b></a>' + (r.tverified == 1 ? ' <span class="badge b-good">Verified</span>' : '') + '<div class="muted">' + e(r.tfull || '') + '</div>',
+            e(r.kind) + ' ' + mono(r.value), e(r.score),
+            '<span class="badge b-' + (r.status === 'open' ? 'warn' : r.status === 'confirmed' ? 'bad' : 'good') + '">' + e(r.status) + '</span>',
+            (r.status !== 'ok' ? '<button class="btn sm" data-impset="' + e(r.id) + '|ok">Fine</button> ' : '') + (r.status !== 'confirmed' ? '<button class="btn sm" data-impset="' + e(r.id) + '|confirmed">Confirm</button>' : '')];
+        }), 'No flags.');
+    }).catch(function (x) { fail(x.message); });
+  }
+  function recov() {
+    var my = ++reqId;
+    api('recov').then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = head('Recovery requests', 'People who lost access. Max accounts first (priority 2), then Pro (1), then older first.', '')
+        + ((d.rows || []).map(function (r) {
+          return '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>' + (r.username ? '<a href="#users/' + e(r.user_id) + '">@' + e(r.username) + '</a>' : e(r.ident)) + ' <span class="badge b-' + (r.priority >= 2 ? 'bad' : r.priority == 1 ? 'warn' : 'good') + '">' + (r.priority >= 2 ? 'Max' : r.priority == 1 ? 'Pro' : 'Standard') + '</span> <span class="badge">' + e(r.status) + '</span></h3><span>' + muted(r.created_at) + '</span></div>'
+            + '<div style="margin-bottom:6px">Contact: ' + e(r.contact_email) + ' ' + mono(r.ip) + '</div><div style="white-space:pre-wrap;margin-bottom:8px">' + e(r.story) + '</div>'
+            + (r.note ? '<div class="muted" style="margin-bottom:8px">Note: ' + e(r.note) + '</div>' : '')
+            + '<div class="btnrow">' + ['working', 'done', 'rejected'].filter(function (x) { return x !== r.status; }).map(function (x) { return '<button class="btn sm" data-recov="' + e(r.id) + '|' + x + '">Mark ' + x + '</button>'; }).join('') + '</div></div>';
+        }).join('') || '<div class="card"><div class="empty">No requests yet.</div></div>');
+    }).catch(function (x) { fail(x.message); });
+  }
   function reports() {
     var my = ++reqId;
     api('reports').then(function (d) {
@@ -531,7 +622,7 @@
     rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { home: home, reports: reports, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, reports: reports, alts: alts, domains: domains, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     liveRun = run; liveSig = null; liveUser = null;
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
@@ -560,8 +651,8 @@
       liveUser.ping = d.user.ping; liveUser.status = d.user.status;
       var old = document.getElementById('uStat'), t = document.createElement('div'); t.innerHTML = statCard(liveUser); old.replaceWith(t.firstChild);
     }
-    var lc = document.getElementById('liveCmds'); if (lc && d.cmds) lc.innerHTML = cmdTable(d.cmds, true);
-    var uc = document.getElementById('uCmds'); if (uc && d.ucmds) uc.innerHTML = cmdTable(d.ucmds, false);
+    var lc = document.getElementById('liveCmds'); if (lc && d.cmds) lc.innerHTML = cmdTable(d.cmds, true, 'liveCmds');
+    var uc = document.getElementById('uCmds'); if (uc && d.ucmds) uc.innerHTML = cmdTable(d.ucmds, false, 'uCmds');
     var sg = JSON.stringify(d.sig || {});
     if (liveSig !== null && sg !== liveSig && RELOAD[cur] && !curArg && liveRun && !typing()) liveRun();      // new sign-in records, alerts, reports or blocks: show them now
     if (d.sig && d.sig.al !== undefined) { var un = String(d.sig.al).split(':')[1]; if (un !== undefined && liveSig !== null && sg !== liveSig) buildNav(Number(un)); }
@@ -602,18 +693,29 @@
     promise.then(function () { toast(okMsg); (again || route)(); }).catch(function (x) { toast(x.message, true); });
   }
   view.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-rmdev],[data-seen],button,tr.evr');
+    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-cmdmore],[data-rmdev],[data-seen],button,tr.evr');
     if (!t) return;
     if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
+    if (t.dataset.altsave) { var as = t.dataset.altsave.split('|'); var ai = document.getElementById((as[0] === 'pfp' ? 'ap' : 'ab') + as[1]); act(post('alt_save', { user_id: Number(as[1]), kind: as[0], alt: ai ? ai.value : '' }), 'Saved', alts); return; }
+    if (t.dataset.altgen) { t.disabled = true; t.textContent = 'Working...'; post('alt_gen', { user_id: Number(t.dataset.altgen) }).then(function () { toast('Generated'); alts(); }).catch(function (x) { toast(x.message, true); t.disabled = false; t.textContent = 'Generate with AI'; }); return; }
+    if (t.dataset.domrev) { if (!confirm('Remove the Verified Domain badge from this member?')) return; act(post('domain_revoke', { id: Number(t.dataset.domrev) }), 'Revoked', domains); return; }
+    if (t.dataset.impset) { var im = t.dataset.impset.split('|'); act(post('imp_set', { id: Number(im[0]), status: im[1] }), 'Saved', imps); return; }
+    if (t.dataset.recov) { var rc = t.dataset.recov.split('|'); var rnote = prompt('Note (optional)', ''); if (rnote === null) return; act(post('recov_set', { id: Number(rc[0]), status: rc[1], note: rnote }), 'Saved', recov); return; }
+    if (t.id === 'altGo' || t.id === 'altPrev' || t.id === 'altNext') { altQ.f = document.getElementById('altF').value; altQ.s = document.getElementById('altS').value; altQ.q = document.getElementById('altSearch').value; altQ.o = t.id === 'altGo' ? 0 : Math.max(0, altQ.o + (t.id === 'altNext' ? 50 : -50)); alts(); return; }
     if (t.dataset.f) { applyFilter(t.dataset.f); if (location.hash !== '#events') location.hash = '#events'; else route(); ev.preventDefault(); return; }
     if (t.dataset.blockip) { var hrs = prompt('Block ' + t.dataset.blockip + ' for how many hours? (0 = until you lift it)', '0'); if (hrs === null) return; act(post('block', { kind: 'ip', value: t.dataset.blockip, hours: Number(hrs) || 0 }), 'IP blocked'); return; }
     if (t.dataset.blockdev) { if (!confirm('Block this device everywhere?')) return; act(post('block', { kind: 'device', value: t.dataset.blockdev, hours: 0 }), 'Device blocked'); return; }
     if (t.dataset.blockacct) { if (!confirm('Block all sign-in to this account until you lift it? The owner will not be able to get in.')) return; act(post('block', { kind: 'acct', value: t.dataset.blockacct, hours: 0, note: 'from member page' }), 'Sign-in blocked'); return; }
     if (t.dataset.unblock) { act(post('unblock', { id: Number(t.dataset.unblock) }), 'Unblocked'); return; }
+    if (t.dataset.cmdmore) { var ck = t.dataset.cmdmore; cmdShown[ck] = Math.max(3, cmdShown[ck] || 3) + 10; liveTick(); return; }
     if (t.dataset.lcmd) {
       var lk = t.dataset.lcmd, lm = '';
       if (lk === 'notice') { lm = prompt('Write the notice. The member sees it in a window on any page they have open.', ''); if (!lm || !lm.trim()) return; }
-      else if (!confirm('Refresh the page the member has open now? Unsaved work on that page is lost.')) return;
+      else if (lk === 'banner') { lm = prompt('Write the banner text. It shows at the bottom of the page for a few seconds.', ''); if (!lm || !lm.trim()) return; }
+      else if (lk === 'goto') { lm = prompt('Which page of the site? For example /pricing or /user/settings?section=security', '/'); if (!lm || !lm.trim()) return; }
+      else if (lk === 'refresh') { if (!confirm('Refresh the page the member has open now? Unsaved work on that page is lost.')) return; }
+      else if (lk === 'hardrefresh') { if (!confirm('Hard refresh: clear the saved copies of the site in their browser and reload the open page? Unsaved work on that page is lost.')) return; }
+      else if (lk === 'clearsite') { if (!confirm('Clear the site data in their browser (saved copies, local and session storage, local databases) and reload? They stay signed in, but local choices like the cookie banner and saved drafts are lost.')) return; }
       act(post('live_cmd', { id: Number(t.dataset.uid), kind: lk, msg: lm || '' }), 'Sent. Watch the status below', function () { liveTick(); });
       return;
     }
