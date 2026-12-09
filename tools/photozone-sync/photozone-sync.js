@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/* PhotoZone Sync: backs up folders to PhotoZone Cloud, restores them, or keeps both in step. No packages needed, Node 18 or newer.
+ *   photozone-sync login                      save your API token (needs files:read, files:write, files:upload)
+ *   photozone-sync add NAME --local DIR --cloud "Backups/Photos" --mode backup|restore|sync [--at 02:00] [--prune]
+ *   photozone-sync run [NAME|--all] [--dry-run]
+ *   photozone-sync schedule NAME --at 02:00   run it every day at that time (Windows task or cron)
+ *   photozone-sync list | remove NAME | logs [-n 50] | status
+ * Safe by design: nothing is ever deleted. "Prune" only moves files to the Cloud trash, or to a .photozone-trash folder next to your files.
+ * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
+'use strict';
+const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
+const VERSION = '1.0.0';
+const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
+const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
+const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock');
+const TOKEN_RE = /^[0-9]{5}-pzg-[A-Za-z0-9]{54}$/;
+const IGNORE = [/^\.DS_Store$/, /^Thumbs\.db$/i, /^desktop\.ini$/i, /^~\$/, /\.(tmp|part|pzpart|crdownload)$/i, /^\.photozone-trash$/, /^\.git$/, /^node_modules$/, /^\$RECYCLE\.BIN$/i, /^System Volume Information$/i];
+const WIN_BAD = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+/* ---------- small helpers ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ensureDir = (d) => fs.mkdirSync(d, { recursive: true });
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return d; } };
+const writeJson = (f, v, mode) => { ensureDir(path.dirname(f)); const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(v, null, 1), { mode: mode || 0o644 }); fs.renameSync(t, f); };
+const human = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
+const day = () => new Date().toISOString().slice(0, 10);
+let jobName = '';
+function log(level, action, extra) {
+  const line = JSON.stringify(Object.assign({ t: new Date().toISOString(), level, job: jobName, action }, extra || {}));
+  try { ensureDir(LOGS); fs.appendFileSync(path.join(LOGS, 'sync-' + day() + '.log'), line + '\n'); } catch (_) { /* a full disk must not stop a backup */ }
+  if (level !== 'debug' && !process.env.PZ_QUIET) console.log((level === 'error' ? 'ERROR ' : '') + action + (extra && extra.path ? ' ' + extra.path : '') + (extra && extra.error ? ' (' + extra.error + ')' : ''));
+}
+function pruneLogs() { try { for (const f of fs.readdirSync(LOGS)) { const m = /^sync-(\d{4}-\d{2}-\d{2})\.log$/.exec(f); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(path.join(LOGS, f)); } } catch (_) { /* nothing to prune */ } }
+function cfg() { return readJson(CFG, { token: '', jobs: {} }); }
+function saveCfg(c) { writeJson(CFG, c, 0o600); try { fs.chmodSync(CFG, 0o600); } catch (_) { /* Windows */ } }
+function token() { const t = process.env.PZ_TOKEN || cfg().token; if (!TOKEN_RE.test(t || '')) die('No valid token. Run: photozone-sync login'); return t; }
+function die(m) { console.error(m); process.exit(1); }
+function arg(args, name, d) { const i = args.indexOf('--' + name); return i > -1 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : d; }
+const has = (args, name) => args.includes('--' + name);
+
+/* ---------- Cloud API ---------- */
+let waitUntil = 0;
+async function api(r, body, query) {
+  for (let attempt = 0; ; attempt++) {
+    if (waitUntil > Date.now()) await sleep(waitUntil - Date.now());
+    let res, text;
+    try {
+      const url = API + '?r=' + encodeURIComponent(r) + (query ? '&' + new URLSearchParams(query) : '');
+      res = await fetch(url, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json', 'User-Agent': 'photozone-sync/' + VERSION }, body: body ? JSON.stringify(Object.assign({ r }, body)) : undefined });
+      text = await res.text();
+    } catch (e) { if (attempt < 4) { await sleep(1500 * (attempt + 1)); continue; } throw new Error('Network error: ' + e.message); }
+    if (res.status === 429) { waitUntil = Date.now() + Math.min(300000, 20000 * (attempt + 1)); if (attempt < 6) { log('warn', 'Server asked us to slow down'); continue; } }
+    if (res.status >= 500 && attempt < 3) { await sleep(2000 * (attempt + 1)); continue; }
+    let j; try { j = JSON.parse(text); } catch (_) { throw new Error('Unexpected answer from the server (' + res.status + ')'); }
+    if (!res.ok || j.success === false) { const e = new Error(j.error || j.message || 'Request failed (' + res.status + ')'); e.status = res.status; throw e; }
+    return j.data !== undefined ? j.data : j;
+  }
+}
+async function putBytes(url, contentType, buf) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf });
+      if (res.ok) return res.headers.get('etag') || '';
+      if (res.status < 500 && res.status !== 429) throw Object.assign(new Error('Storage refused the upload (' + res.status + ')'), { fatal: true });
+    } catch (e) { if (e.fatal || attempt >= 3) throw e; }
+    if (attempt >= 3) throw new Error('Upload failed after retries');
+    await sleep(2000 * (attempt + 1));
+  }
+}
+
+/* ---------- local files ---------- */
+function safeRel(rel) {          // a path from the Cloud must stay inside the folder, on every system
+  const parts = rel.split('/').filter(Boolean);
+  if (!parts.length) return null;
+  for (const p of parts) if (p === '.' || p === '..' || /[\x00-\x1F<>:"|?*\\]/.test(p) || WIN_BAD.test(p) || /[. ]$/.test(p)) return null;
+  return parts.join('/');
+}
+async function walk(root) {
+  const out = new Map(), stack = [''];
+  while (stack.length) {
+    const rel = stack.pop(); let ents;
+    try { ents = await fsp.readdir(path.join(root, rel), { withFileTypes: true }); } catch (e) { log('warn', 'Cannot read folder', { path: rel, error: e.code }); continue; }
+    for (const e of ents) {
+      if (IGNORE.some((re) => re.test(e.name))) continue;
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (e.isSymbolicLink()) continue;
+      if (e.isDirectory()) stack.push(r);
+      else if (e.isFile()) { try { const st = await fsp.stat(path.join(root, r)); if (st.size > 0) out.set(r, { size: st.size, mtime: Math.floor(st.mtimeMs) }); } catch (_) { /* vanished */ } }
+    }
+  }
+  return out;
+}
+async function pool(items, n, fn) { let i = 0; const run = async () => { while (i < items.length) { const it = items[i++]; await fn(it); } }; await Promise.all(Array.from({ length: Math.max(1, n) }, run)); }
+
+/* ---------- one job ---------- */
+async function runJob(name, job, opts) {
+  jobName = name; const t0 = Date.now();
+  const S = { up: 0, down: 0, skip: 0, fail: 0, bytesUp: 0, bytesDown: 0, firstError: '' };
+  const fail = (rel, e) => { S.fail++; if (!S.firstError) S.firstError = rel + ': ' + e.message; log('error', 'Failed', { path: rel, error: e.message }); };
+  const local = path.resolve(job.local);
+  if (!fs.existsSync(local) || !fs.statSync(local).isDirectory()) throw new Error('Local folder not found: ' + local);
+  const mode = job.mode, push = mode === 'backup' || mode === 'sync', pull = mode === 'restore' || mode === 'sync';
+  log('info', 'Started ' + mode + (opts.dry ? ' (dry run)' : ''), { local, cloud: job.cloud });
+  const stFile = path.join(STATE, name.replace(/[^a-z0-9_-]/gi, '_') + '.json');
+  const state = readJson(stFile, { files: {} });
+  const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
+  const cloud = new Map(); let cursor = 0;
+  for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
+  const here = await walk(local);
+  log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files');
+  const toUp = [], toDown = [], conflicts = [];
+  for (const [rel, l] of here) {
+    const c = cloud.get(rel), s = state.files[rel];
+    const localSame = s && s.size === l.size && s.mtime === l.mtime;
+    if (!push) continue;
+    if (!c) toUp.push([rel, l, null]);
+    else if (localSame) { if (!s.cloudId || s.cloudId !== c.id) state.files[rel] = Object.assign({}, s, { cloudId: c.id, cloudSize: c.size }); S.skip++; }
+    else if (!s && c.size === l.size) { state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: c.id, cloudSize: c.size }; S.skip++; }
+    else { const cloudChanged = s && (s.cloudId !== c.id || s.cloudSize !== c.size); if (cloudChanged && pull) conflicts.push(rel); toUp.push([rel, l, c]); }
+  }
+  if (pull) for (const [rel, c] of cloud) {
+    const l = here.get(rel), s = state.files[rel];
+    if (!safeRel(rel)) { log('warn', 'Skipped unsafe name', { path: rel }); S.skip++; continue; }
+    if (!l) { if (mode === 'sync' && s) { S.skip++; continue; } toDown.push([rel, c, false]); }
+    else if (push) { if (conflicts.includes(rel)) toDown.push([rel, c, true]); }
+    else { const same = l.size === c.size; if (same) { S.skip++; state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: c.id, cloudSize: c.size }; } else if (s && s.size === l.size && s.mtime === l.mtime) toDown.push([rel, c, false, true]); else toDown.push([rel, c, true]); }
+  }
+  log('info', 'Plan: ' + toUp.length + ' to upload, ' + toDown.length + ' to download, ' + S.skip + ' unchanged');
+  if (opts.dry) { toUp.forEach(([r]) => console.log('  upload   ' + r)); toDown.forEach(([r]) => console.log('  download ' + r)); return S; }
+  const conc = Math.min(4, Math.max(1, Number(job.concurrency) || 2)), made = new Map();
+  let lastSave = Date.now(); const save = () => { writeJson(stFile, state); lastSave = Date.now(); };
+  /* uploads */
+  await pool(toUp, conc, async ([rel, l, old]) => {
+    try {
+      const dir = path.posix.dirname(rel), full = path.join(local, rel);
+      let folderId = rootId;
+      if (dir !== '.') { if (!made.has(dir)) made.set(dir, api('ensure_path', { path: job.cloud + '/' + dir }).then((d) => d.id)); folderId = await made.get(dir); }
+      const name = path.posix.basename(rel);
+      const st0 = await fsp.stat(full); if (st0.size !== l.size || Math.floor(st0.mtimeMs) !== l.mtime) { S.skip++; log('warn', 'Changed while reading, next run', { path: rel }); return; }
+      const start = await api('upload_start', { name, size: l.size, folder: folderId });
+      try {
+        if (start.mode === 'multipart') {
+          const fh = await fsp.open(full, 'r'); const parts = [];
+          try {
+            for (let n = 1; n <= start.total_parts; n += 8) {
+              const nums = []; for (let k = n; k < n + 8 && k <= start.total_parts; k++) nums.push(k);
+              const urls = (await api('upload_parts', { file_id: start.file_id, parts: nums })).urls;
+              for (const k of nums) {
+                const buf = Buffer.alloc(Math.min(start.part_size, l.size - (k - 1) * start.part_size)); await fh.read(buf, 0, buf.length, (k - 1) * start.part_size);
+                parts.push({ part_number: k, etag: (await putBytes(urls[String(k)], start.content_type, buf)).replace(/"/g, '') });
+              }
+            }
+          } finally { await fh.close(); }
+          await api('upload_complete', { file_id: start.file_id, parts });
+        } else await putBytes(start.upload_url, start.content_type, await fsp.readFile(full));
+        const done = await api('upload_finish', { file_id: start.file_id });
+        if (done.size && done.size !== l.size) throw new Error('Size on the Cloud differs');
+        if (old) await api('trash', { ids: [old.id] }).catch(() => { /* the old copy stays; harmless */ });
+        state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: start.file_id, cloudSize: l.size };
+        S.up++; S.bytesUp += l.size; log('info', 'Uploaded', { path: rel, bytes: l.size });
+      } catch (e) { await api('upload_abort', { file_id: start.file_id }).catch(() => {}); throw e; }
+    } catch (e) { fail(rel, e); if (e.status === 429 && /refused/i.test(e.message)) throw e; }
+    if (Date.now() - lastSave > 30000) save();
+  }).catch((e) => { log('error', 'Stopped early', { error: e.message }); S.firstError = S.firstError || e.message; });
+  /* downloads, 50 links at a time */
+  for (let i = 0; i < toDown.length; i += 25) {
+    const batch = toDown.slice(i, i + 25); let links = [];
+    try { links = (await api('download', { ids: batch.map((b) => b[1].id) })).files; } catch (e) { batch.forEach((b) => fail(b[0], e)); continue; }
+    const byId = new Map(links.map((x) => [x.id, x.url]));
+    await pool(batch, conc, async ([rel, c, conflict]) => {
+      try {
+        const safe = safeRel(rel); if (!safe) throw new Error('unsafe path');
+        let target = path.join(local, safe);
+        if (conflict) { const ext = path.extname(target); target = target.slice(0, target.length - ext.length) + ' (Cloud copy ' + day() + ')' + ext; }
+        if (!path.resolve(target).startsWith(local + path.sep)) throw new Error('path escapes the folder');
+        const url = byId.get(c.id); if (!url) throw new Error('no download link');
+        ensureDir(path.dirname(target)); const tmp = target + '.pzpart';
+        const res = await fetch(url); if (!res.ok) throw new Error('Download refused (' + res.status + ')');
+        const buf = Buffer.from(await res.arrayBuffer()); if (buf.length !== c.size) throw new Error('Downloaded size differs');
+        await fsp.writeFile(tmp, buf); await fsp.rename(tmp, target);
+        if (c.mtime) { const t = new Date(c.mtime * 1000); await fsp.utimes(target, t, t).catch(() => {}); }
+        if (!conflict) { const st = await fsp.stat(target); state.files[rel] = { size: st.size, mtime: Math.floor(st.mtimeMs), cloudId: c.id, cloudSize: c.size }; }
+        S.down++; S.bytesDown += c.size; log('info', conflict ? 'Downloaded as Cloud copy' : 'Downloaded', { path: rel, bytes: c.size });
+      } catch (e) { fail(rel, e); }
+    });
+  }
+  /* prune: only ever moves things to a trash */
+  if (job.prune) {
+    if (push) { const gone = [...cloud].filter(([r]) => !here.has(r)).map(([, c]) => c.id); for (let i = 0; i < gone.length; i += 100) await api('trash', { ids: gone.slice(i, i + 100) }).then(() => log('info', 'Moved to the Cloud trash', { count: gone.slice(i, i + 100).length })).catch((e) => fail('prune', e)); }
+    if (pull && !push) for (const [rel] of here) if (!cloud.has(rel)) { try { const to = path.join(local, '.photozone-trash', day(), rel); ensureDir(path.dirname(to)); await fsp.rename(path.join(local, rel), to); log('info', 'Moved to .photozone-trash', { path: rel }); } catch (e) { fail(rel, e); } }
+  }
+  save();
+  const secs = Math.round((Date.now() - t0) / 1000);
+  log('info', 'Finished', { up: S.up, down: S.down, skipped: S.skip, failed: S.fail, secs });
+  await api('sync_report', { job: name, direction: mode === 'backup' ? 'push' : mode === 'restore' ? 'pull' : 'both', secs, uploaded: S.up, downloaded: S.down, skipped: S.skip, failed: S.fail, bytes_up: S.bytesUp, bytes_down: S.bytesDown, host: os.hostname(), version: VERSION, note: S.firstError }).catch((e) => log('warn', 'Could not send the report', { error: e.message }));
+  return S;
+}
+
+/* ---------- commands ---------- */
+function lock() { try { const p = Number(fs.readFileSync(LOCK, 'utf8')); if (p) { try { process.kill(p, 0); die('Another sync is still running.'); } catch (e) { if (e.code === 'EPERM') die('Another sync is still running.'); } } } catch (_) { /* no lock */ } ensureDir(HOME); fs.writeFileSync(LOCK, String(process.pid)); const rm = () => { try { fs.unlinkSync(LOCK); } catch (_) { /* gone */ } }; process.on('exit', rm); process.on('SIGINT', () => { rm(); process.exit(130); }); }
+async function prompt(q, hidden) { const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout }); return new Promise((res) => rl.question(q, (a) => { rl.close(); res(a.trim()); })); }
+function schedule(name, at) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(at)) die('Time must look like 02:30');
+  if (!/^[a-z0-9_-]{1,40}$/i.test(name)) die('Job names use letters, numbers, - and _');
+  const node = process.execPath, me = path.resolve(process.argv[1]);
+  if (process.platform === 'win32') {
+    cp.execFileSync('schtasks', ['/Create', '/F', '/SC', 'DAILY', '/ST', at, '/TN', 'PhotoZone Sync ' + name, '/TR', '"' + node + '" "' + me + '" run ' + name], { stdio: 'inherit' });
+  } else {
+    let cur = ''; try { cur = cp.execFileSync('crontab', ['-l'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { /* none yet */ }
+    const tag = '# photozone-sync ' + name, keep = cur.split('\n').filter((l) => l && !l.endsWith(tag));
+    keep.push(at.slice(3).replace(/^0/, '') + ' ' + at.slice(0, 2).replace(/^0/, '') + ' * * * "' + node + '" "' + me + '" run ' + name + ' >/dev/null 2>&1 ' + tag);
+    cp.execFileSync('crontab', ['-'], { input: keep.join('\n') + '\n' });
+  }
+  console.log('Scheduled "' + name + '" every day at ' + at + '.');
+}
+async function main() {
+  const [cmd, ...args] = process.argv.slice(2); const c = cfg();
+  if (cmd === 'login') {
+    const t = args[0] && TOKEN_RE.test(args[0]) ? args[0] : await prompt('Paste your PhotoZone Cloud API token: ');
+    if (!TOKEN_RE.test(t)) die('That does not look like a PhotoZone token.');
+    process.env.PZ_TOKEN = t; const who = await api('whoami'); c.token = t; saveCfg(c);
+    for (const need of ['files:read', 'files:write', 'files:upload']) if (!who.scopes.includes(need)) console.log('Note: the token cannot do "' + need + '". Backups need all three.');
+    return console.log('Saved. Token limits: ' + (who.folder ? 'one folder only' : 'whole Cloud') + '. Next: photozone-sync add NAME --local DIR --cloud "Backups/NAME" --mode backup');
+  }
+  if (cmd === 'add') {
+    const name = args[0]; if (!name || !/^[a-z0-9_-]{1,40}$/i.test(name)) die('Usage: add NAME --local DIR --cloud PATH --mode backup|restore|sync [--at 02:00] [--prune]');
+    const local = arg(args, 'local'), cl = arg(args, 'cloud'), mode = arg(args, 'mode', 'backup');
+    if (!local || !cl || !['backup', 'restore', 'sync'].includes(mode)) die('Need --local, --cloud and --mode backup|restore|sync');
+    if (path.resolve(local) === path.parse(path.resolve(local)).root) die('Choose a folder, not a whole drive.');
+    c.jobs[name] = { local: path.resolve(local), cloud: cl.replace(/^\/+|\/+$/g, ''), mode, prune: has(args, 'prune'), concurrency: Number(arg(args, 'threads', 2)) }; saveCfg(c);
+    console.log('Added "' + name + '". Test it first: photozone-sync run ' + name + ' --dry-run'); if (arg(args, 'at')) schedule(name, arg(args, 'at')); return;
+  }
+  if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + c.jobs[k].mode + ' ' + c.jobs[k].local + ' <-> ' + c.jobs[k].cloud + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }
+  if (cmd === 'remove') { delete c.jobs[args[0]]; saveCfg(c); return console.log('Removed. A scheduled task, if any, must be removed from your system scheduler.'); }
+  if (cmd === 'schedule') { if (!c.jobs[args[0]]) die('Unknown job.'); return schedule(args[0], arg(args, 'at', '02:00')); }
+  if (cmd === 'logs') { const n = Number(arg(args, 'n', 50)); const f = fs.existsSync(LOGS) ? fs.readdirSync(LOGS).sort().slice(-3) : []; const lines = f.flatMap((x) => fs.readFileSync(path.join(LOGS, x), 'utf8').split('\n').filter(Boolean)).slice(-n); return console.log(lines.join('\n') || 'No logs yet. Folder: ' + LOGS); }
+  if (cmd === 'status') { console.log('Config folder: ' + HOME + '\nJobs: ' + Object.keys(c.jobs).length); try { const w = await api('whoami'); console.log('Token works. It may: ' + w.scopes.join(', ')); const u = await api('usage'); console.log('Cloud: ' + u.files + ' files, ' + human(u.bytes || 0)); } catch (e) { console.log('Token problem: ' + e.message); } return; }
+  if (cmd === 'run') {
+    const names = has(args, 'all') || !args[0] || args[0].startsWith('--') ? Object.keys(c.jobs) : [args[0]];
+    if (!names.length) die('No jobs. Add one first.'); lock(); pruneLogs(); let bad = 0;
+    for (const n of names) { if (!c.jobs[n]) die('Unknown job: ' + n); try { const s = await runJob(n, c.jobs[n], { dry: has(args, 'dry-run') }); if (s.fail) bad++; } catch (e) { bad++; log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); } }
+    process.exit(bad ? 2 : 0);
+  }
+  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | run | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
+}
+main().catch((e) => { log('error', 'Fatal', { error: e.message }); die(e.message); });
