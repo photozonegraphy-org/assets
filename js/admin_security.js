@@ -519,6 +519,26 @@
       view.innerHTML = h;
     }).catch(function (x) { fail(x.message); });
   }
+  function mailLink(id, label) { return '<a href="#" data-mail="' + e(id) + '">' + e(label) + '</a>'; }
+  function mailOpen(id) {
+    var old = document.getElementById('mailDrawer'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'mailDrawer';
+    w.style.cssText = 'position:fixed;inset:0;z-index:300;background:rgba(16,19,17,.45);display:flex;justify-content:flex-end';
+    w.innerHTML = '<div style="background:#fff;width:min(640px,100%);height:100%;overflow:auto;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px"><h2 id="mailT" style="margin:0;font-size:1.1rem">Email</h2><button class="btn sm" id="mailX">Close</button></div><div id="mailB" class="muted">Loading...</div></div>';
+    document.body.appendChild(w);
+    var close = function () { w.remove(); document.removeEventListener('keydown', esc); }, esc = function (ev) { if (ev.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc);
+    w.addEventListener('click', function (ev) { if (ev.target === w || ev.target.id === 'mailX') close(); });
+    api('email', { id: id }).then(function (d) {
+      var r = d.row, b = document.getElementById('mailB'); if (!b) return;
+      document.getElementById('mailT').textContent = r.subject || 'Email';
+      var rows = [['Status', r.status], ['Sent', r.created_at + ' UTC'], ['To', r.to_email + (r.to_name ? ' (' + r.to_name + ')' : '')], ['All recipients', r.all_to], ['From', r.from_email], ['Why', r.reason], ['Sent from page', r.page], ['Source', r.source], ['Provider', r.driver], ['Error', r.error], ['Bounce type', r.bounce_type], ['Delivered', r.delivered_at], ['First opened', r.first_open_at], ['Opens', r.open_count], ['Clicks', r.click_count], ['IP', r.ip], ['Message ID', r.message_id]];
+      var h = '<table class="t"><tbody>' + rows.filter(function (x) { return x[1] !== '' && x[1] != null; }).map(function (x) { return '<tr><td class="muted" style="width:140px">' + e(x[0]) + '</td><td>' + e(x[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
+      h += '<h3 style="margin:16px 0 8px;font-size:.95rem">Timeline</h3><ul style="margin:0;padding-left:18px"><li>Sent, ' + e(r.created_at) + '</li>' + (d.events || []).map(function (x) { return '<li>' + e(x.event) + ', ' + e(x.created_at) + (x.detail ? ', ' + e(x.detail) : '') + (x.ip ? ', ' + e(x.ip) : '') + '</li>'; }).join('') + '</ul>';
+      h += '<h3 style="margin:16px 0 8px;font-size:.95rem">Message</h3>' + ((Number(r.has_body) || Number(r.body_purged)) ? '<iframe sandbox="" title="Email body" src="/admin/admin_email_track?body=' + encodeURIComponent(r.id) + '" style="width:100%;height:480px;border:1px solid #d5dbd8;border-radius:4px;background:#fff"></iframe>' : '<p class="muted">No body was saved for this email.</p>');
+      b.innerHTML = h;
+    }).catch(function () { var b = document.getElementById('mailB'); if (b) b.textContent = 'Could not load this email.'; });
+  }
   var mailQ = { q: '' };
   function emails() {
     var my = ++reqId;
@@ -530,9 +550,9 @@
       if (d.missing) { view.innerHTML = h + '<div class="empty">Email tracking has not started yet.</div>'; return; }
       var tile = function (v, l, red) { return '<div class="card" style="flex:1;min-width:130px"><div style="font-size:1.5rem;font-weight:700;' + (red && v ? 'color:#b91c1c' : '') + '">' + e(v) + '</div><div class="muted">' + e(l) + '</div></div>'; };
       h += '<div class="btnrow" style="gap:10px;margin-bottom:14px;flex-wrap:wrap">' + tile(n('d1'), 'Last 24 hours') + tile(n('d7'), 'Last 7 days') + tile(n('total'), 'Last 30 days') + tile(n('delivered'), 'Delivered') + tile(n('opened'), 'Opened') + tile(n('clicked'), 'Clicked a link') + tile(bad, 'Problems', true) + '</div>';
-      h += tcard('Recent problems', (d.problems || []).length ? '' : 'None', ['When', 'To', 'Subject', 'Status', 'Why'], (d.problems || []).map(function (r) { return [muted(r.created_at), e(r.to_email), e(r.subject), '<span class="badge b-bad">' + e(r.status) + '</span>', muted(r.error || r.bounce_type || '')]; }), 'No problems. Good.');
+      h += tcard('Recent problems', (d.problems || []).length ? '' : 'None', ['When', 'To', 'Subject', 'Status', 'Why'], (d.problems || []).map(function (r) { return [muted(r.created_at), mailLink(r.id, r.to_email), e(r.subject), '<span class="badge b-bad">' + e(r.status) + '</span>', muted(r.error || r.bounce_type || '')]; }), 'No problems. Good.');
       h += '<div class="card" style="margin:14px 0"><div class="btnrow"><input id="mailSearch" class="btn sm" placeholder="Search recipient, subject or page" value="' + e(mailQ.q) + '"><button class="btn sm" id="mailGo">Search</button></div></div>';
-      h += tcard('All emails', (d.rows || []).length + ' shown', ['When', 'To', 'Subject', 'Status', 'Sent from', 'Opens'], (d.rows || []).map(function (r) { return [muted(r.created_at), e(r.to_email), e(r.subject), '<span class="badge b-' + (r.status === 'delivered' ? 'good' : r.status === 'sent' ? 'warn' : 'bad') + '">' + e(r.status) + '</span>', muted(r.page || ''), muted(r.open_count || 0)]; }), 'Nothing matches.');
+      h += tcard('All emails', (d.rows || []).length + ' shown', ['When', 'To', 'Subject', 'Status', 'Sent from', 'Opens'], (d.rows || []).map(function (r) { return [muted(r.created_at), mailLink(r.id, r.to_email), e(r.subject), '<span class="badge b-' + (r.status === 'delivered' ? 'good' : r.status === 'sent' ? 'warn' : 'bad') + '">' + e(r.status) + '</span>', muted(r.page || ''), muted(r.open_count || 0)]; }), 'Nothing matches.');
       h += tcard('Top recipients', 'Last 30 days', ['Address', 'Emails', 'Problems', 'Opened', 'Last'], (d.recips || []).map(function (r) { return [e(r.to_email), e(r.c), Number(r.bad) ? '<span class="badge b-bad">' + e(r.bad) + '</span>' : muted('0'), muted(r.opened || 0), muted(r.last_at)]; }), 'No emails yet.');
       h += tcard('Why emails were sent', 'Last 30 days', ['Reason', 'Emails'], (d.reasons || []).map(function (r) { return [e(r.k || '(none)'), e(r.c)]; }), 'Nothing yet.');
       h += tcard('Pages that sent them', 'Last 30 days', ['Page', 'Emails'], (d.pages || []).map(function (r) { return [e(r.k || '(none)'), e(r.c)]; }), 'Nothing yet.');
@@ -745,11 +765,12 @@
     promise.then(function () { toast(okMsg); (again || route)(); }).catch(function (x) { toast(x.message, true); });
   }
   view.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-cmdmore],[data-rmdev],[data-seen],button,tr.evr');
+    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-cmdmore],[data-rmdev],[data-seen],[data-mail],button,tr.evr');
     if (!t) return;
     if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
     if (t.dataset.altsave) { var as = t.dataset.altsave.split('|'); var ai = document.getElementById((as[0] === 'pfp' ? 'ap' : 'ab') + as[1]); act(post('alt_save', { user_id: Number(as[1]), kind: as[0], alt: ai ? ai.value : '' }), 'Saved', alts); return; }
     if (t.dataset.altgen) { t.disabled = true; t.textContent = 'Working...'; post('alt_gen', { user_id: Number(t.dataset.altgen) }).then(function () { toast('Generated'); alts(); }).catch(function (x) { toast(x.message, true); t.disabled = false; t.textContent = 'Generate with AI'; }); return; }
+    if (t.dataset && t.dataset.mail) { ev.preventDefault(); mailOpen(t.dataset.mail); return; }
     if (t.id === 'mailGo') { mailQ.q = document.getElementById('mailSearch').value; emails(); return; }
     if (t.dataset.lf) { linkQ.f = t.dataset.lf; linkQ.o = 0; links(); return; }
     if (t.id === 'lnkGo' || t.id === 'lnkPrev' || t.id === 'lnkNext') { linkQ.q = document.getElementById('lnkSearch').value; linkQ.o = t.id === 'lnkGo' ? 0 : Math.max(0, linkQ.o + (t.id === 'lnkNext' ? 60 : -60)); links(); return; }

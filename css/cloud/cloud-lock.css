@@ -1,6 +1,6 @@
 /* PhotoZone Cloud - PIN lock. Loaded after cloud-pro.css. Sits under the navbar, beside the sidebar and AI bar. Follows the Cloud light/dark theme. */
 html body:not(#_):not(#__) .pzc-lock {
-    position: fixed; top: var(--pz-h, 64px); left: max(var(--pzsb-w, 0px), var(--pzc-sidew, 0px)); right: var(--pzai-w, 0px); bottom: 0; z-index: 99;
+    position: fixed; top: var(--pz-h, 64px); left: var(--pzsb-w, 0px); right: var(--pzai-w, 0px); bottom: 0; z-index: 99;
     display: flex; align-items: center; justify-content: center; padding: 24px 16px;
     background: var(--bg-soft, var(--bg)) !important; background-image: none !important; overflow: auto; overscroll-behavior: contain;
 }

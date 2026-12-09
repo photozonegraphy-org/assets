@@ -111,31 +111,13 @@
   }
 })();
 
-/* Social accounts: each account is a dropdown row with a short preview of what is saved. */
+/* Social accounts: the whole list is one dropdown; the title shows how many are added. */
 (function () {
   'use strict';
-  var list = document.getElementById('socialList');
-  if (!list) return;
-  function preview(row) {
-    var inp = row.querySelector('.soc-input'), p = row.querySelector('.soc-prev');
-    if (!p) return;
-    var v = inp ? inp.value.trim() : '';
-    p.textContent = v ? v.replace(/^https?:\/\/(www\.)?/, '') : 'Not added';
-  }
-  Array.prototype.forEach.call(list.querySelectorAll('.soc-row'), function (row) {
-    var name = row.querySelector('.soc-name');
-    if (!name) return;
-    name.setAttribute('role', 'button'); name.setAttribute('tabindex', '0'); name.setAttribute('aria-expanded', 'false');
-    var p = document.createElement('span'); p.className = 'soc-prev'; name.appendChild(p);
-    preview(row);
-  });
-  function toggle(name) {
-    var row = name.closest('.soc-row'); if (!row) return;
-    var on = row.classList.toggle('open'); name.setAttribute('aria-expanded', on ? 'true' : 'false');
-    if (on) { var i = row.querySelector('.soc-input'); if (i && !i.value) i.focus(); }
-  }
-  list.addEventListener('click', function (e) { var n = e.target.closest('.soc-name'); if (n && list.contains(n)) toggle(n); });
-  list.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('soc-name')) { e.preventDefault(); toggle(e.target); } });
-  list.addEventListener('input', function (e) { var r = e.target.closest('.soc-row'); if (r) preview(r); });
-  list.addEventListener('click', function (e) { var r = e.target.closest('.soc-row'); if (r) setTimeout(function () { preview(r); }, 0); });
+  var fold = document.getElementById('socialFold'), cnt = document.getElementById('socialCount');
+  if (!fold || !cnt) return;
+  function count() { var n = 0; Array.prototype.forEach.call(fold.querySelectorAll('.soc-input'), function (i) { if (i.value.trim()) n++; }); cnt.textContent = n ? n + ' added' : 'None added'; }
+  count(); fold.addEventListener('input', count); fold.addEventListener('click', function () { setTimeout(count, 0); });
+  var bad = document.getElementById('linksError');
+  if (bad && window.MutationObserver) new MutationObserver(function () { if (!bad.hidden) fold.open = true; }).observe(bad, { attributes: true, attributeFilter: ['hidden'] });
 })();
