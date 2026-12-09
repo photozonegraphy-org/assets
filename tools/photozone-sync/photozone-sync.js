@@ -14,7 +14,7 @@
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
@@ -98,18 +98,19 @@ function safeRel(rel) {          // a path from the Cloud must stay inside the f
   for (const p of parts) if (p === '.' || p === '..' || /[\x00-\x1F<>:"|?*\\]/.test(p) || WIN_BAD.test(p) || /[. ]$/.test(p)) return null;
   return parts.join('/');
 }
+const walkStats = { filtered: 0, ignored: 0, empty: 0 };
 async function walk(root, flt) {
-  const out = new Map(), stack = [''];
+  const out = new Map(), stack = ['']; walkStats.filtered = walkStats.ignored = walkStats.empty = 0;
   while (stack.length) {
     const rel = stack.pop(); let ents;
     try { ents = await fsp.readdir(path.join(root, rel), { withFileTypes: true }); } catch (e) { log('warn', 'Cannot read folder', { path: rel, error: e.code }); continue; }
     for (const e of ents) {
-      if (IGNORE.some((re) => re.test(e.name))) continue;
+      if (IGNORE.some((re) => re.test(e.name))) { walkStats.ignored++; continue; }
       const r = rel ? rel + '/' + e.name : e.name;
       if (e.isSymbolicLink()) continue;
-      if (flt && flt.skip(r + (e.isDirectory() ? '/' : ''))) continue;
+      if (flt && flt.skip(r + (e.isDirectory() ? '/' : ''))) { walkStats.filtered++; continue; }
       if (e.isDirectory()) stack.push(r);
-      else if (e.isFile()) { if (flt && !flt.want(r)) continue; try { const st = await fsp.stat(path.join(root, r)); if (st.size > 0) { if (flt && flt.tooBig(st.size)) { log('warn', 'Skipped, bigger than the limit', { path: r }); continue; } out.set(r, { size: st.size, mtime: Math.floor(st.mtimeMs) }); } } catch (_) { /* vanished */ } }
+      else if (e.isFile()) { if (flt && !flt.want(r)) { walkStats.filtered++; continue; } try { const st = await fsp.stat(path.join(root, r)); if (st.size === 0) walkStats.empty++; if (st.size > 0) { if (flt && flt.tooBig(st.size)) { log('warn', 'Skipped, bigger than the limit', { path: r }); continue; } out.set(r, { size: st.size, mtime: Math.floor(st.mtimeMs) }); } } catch (_) { /* vanished */ } }
     }
   }
   return out;
@@ -137,7 +138,7 @@ async function runJob(name, job, opts) {
   const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
   const cloud = new Map(); let cursor = 0;
   for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
-  log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files');
+  log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files' + (walkStats.filtered || walkStats.ignored || walkStats.empty ? ' (left out: ' + walkStats.filtered + ' by your skip/only filters, ' + walkStats.ignored + ' system or temporary files, ' + walkStats.empty + ' empty files)' : ''), { skip: (job.exclude || []).join(','), only: (job.include || []).join(','), maxMb: job.maxMb || 0 });
   const toUp = [], toDown = [], conflicts = [];
   for (const [rel, l] of here) {
     const c = cloud.get(rel), s = state.files[rel];
