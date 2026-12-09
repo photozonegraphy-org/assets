@@ -7,12 +7,15 @@
  *   photozone-sync schedule NAME --at 02:00   run it every day at that time (Windows task or cron)
  *   photozone-sync link NAME --local DIR      use a job made on the website (Settings, PhotoZone Cloud); the website sets Cloud folder, mode, filters and time
  *   photozone-sync watch                      stay open: runs website jobs at their time and when you press Run now on the website
+ *   add/link ... --encrypt [--keyfile FILE]   end-to-end encryption: files are locked on this computer (AES-256-GCM) before they leave it. Passphrase: PZ_PASSPHRASE or the first line of the key file. Lose it and nobody can open the backup, not even us. Backup and restore only.
+ *   photozone-sync decrypt FILE.pze OUT       open one encrypted file by hand
  *   photozone-sync list | remove NAME | logs [-n 50] | status
  * Safe by design: nothing is ever deleted. "Prune" only moves files to the Cloud trash, or to a .photozone-trash folder next to your files.
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
+const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
 const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock');
@@ -120,6 +123,8 @@ async function runJob(name, job, opts) {
   const fail = (rel, e) => { S.fail++; if (!S.firstError) S.firstError = rel + ': ' + e.message; log('error', 'Failed', { path: rel, error: e.message }); };
   const local = path.resolve(job.local);
   if (!fs.existsSync(local) || !fs.statSync(local).isDirectory()) throw new Error('Local folder not found: ' + local);
+  if (job.encrypt && job.mode === 'sync') throw new Error('Encrypted jobs support backup or restore, not two-way sync');
+  const M = job.encrypt ? master(job) : null;
   const mode = job.mode, push = mode === 'backup' || mode === 'sync', pull = mode === 'restore' || mode === 'sync';
   log('info', 'Started ' + mode + (opts.dry ? ' (dry run)' : ''), { local, cloud: job.cloud });
   const stFile = path.join(STATE, name.replace(/[^a-z0-9_-]/gi, '_') + '.json');
@@ -128,7 +133,8 @@ async function runJob(name, job, opts) {
   const cloud = new Map(); let cursor = 0;
   for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
   limitMbps = Number(job.limitMbps) || 0;
-  const here = await walk(local, filters(job, local));
+  let here = await walk(local, filters(job, local));
+  if (M) here = new Map([...here].map(([r, v]) => [r + '.pze', { size: encSize(v.size), mtime: v.mtime, plain: v.size, src: r }]));
   log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files');
   const toUp = [], toDown = [], conflicts = [];
   for (const [rel, l] of here) {
@@ -154,11 +160,13 @@ async function runJob(name, job, opts) {
   /* uploads */
   await pool(toUp, conc, async ([rel, l, old]) => {
     try {
-      const dir = path.posix.dirname(rel), full = path.join(local, rel);
+      const dir = path.posix.dirname(rel); let full = path.join(local, l.src || rel), tmpEnc = '';
       let folderId = rootId;
       if (dir !== '.') { if (!made.has(dir)) made.set(dir, api('ensure_path', { path: job.cloud + '/' + dir }).then((d) => d.id)); folderId = await made.get(dir); }
       const name = path.posix.basename(rel);
-      const st0 = await fsp.stat(full); if (st0.size !== l.size || Math.floor(st0.mtimeMs) !== l.mtime) { S.skip++; log('warn', 'Changed while reading, next run', { path: rel }); return; }
+      const st0 = await fsp.stat(full); if (st0.size !== (l.plain || l.size) || Math.floor(st0.mtimeMs) !== l.mtime) { S.skip++; log('warn', 'Changed while reading, next run', { path: rel }); return; }
+      if (M) { tmpEnc = await encryptToTmp(full, M); full = tmpEnc; }
+      try {
       const start = await api('upload_start', { name, size: l.size, folder: folderId });
       try {
         if (start.mode === 'multipart') {
@@ -181,6 +189,7 @@ async function runJob(name, job, opts) {
         state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: start.file_id, cloudSize: l.size };
         S.up++; S.bytesUp += l.size; log('info', 'Uploaded', { path: rel, bytes: l.size });
       } catch (e) { await api('upload_abort', { file_id: start.file_id }).catch(() => {}); throw e; }
+      } finally { if (tmpEnc) await fsp.unlink(tmpEnc).catch(() => {}); }
     } catch (e) { fail(rel, e); if (e.status === 429 && /refused/i.test(e.message)) throw e; }
     if (Date.now() - lastSave > 30000) save();
   }).catch((e) => { log('error', 'Stopped early', { error: e.message }); S.firstError = S.firstError || e.message; });
@@ -191,7 +200,8 @@ async function runJob(name, job, opts) {
     const byId = new Map(links.map((x) => [x.id, x.url]));
     await pool(batch, conc, async ([rel, c, conflict]) => {
       try {
-        const safe = safeRel(rel); if (!safe) throw new Error('unsafe path');
+        const safe0 = safeRel(rel); if (!safe0) throw new Error('unsafe path'); if (M && !/\.pze$/.test(safe0)) { S.skip++; return; }
+        const safe = M ? safe0.replace(/\.pze$/, '') : safe0;
         let target = path.join(local, safe);
         if (conflict) { const ext = path.extname(target); target = target.slice(0, target.length - ext.length) + ' (Cloud copy ' + day() + ')' + ext; }
         if (!path.resolve(target).startsWith(local + path.sep)) throw new Error('path escapes the folder');
@@ -199,9 +209,9 @@ async function runJob(name, job, opts) {
         ensureDir(path.dirname(target)); const tmp = target + '.pzpart';
         const res = await fetch(url); if (!res.ok) throw new Error('Download refused (' + res.status + ')');
         const buf = Buffer.from(await res.arrayBuffer()); if (buf.length !== c.size) throw new Error('Downloaded size differs');
-        await fsp.writeFile(tmp, buf); await fsp.rename(tmp, target);
+        await fsp.writeFile(tmp, M ? decryptBuf(buf, M) : buf); await fsp.rename(tmp, target);
         if (c.mtime) { const t = new Date(c.mtime * 1000); await fsp.utimes(target, t, t).catch(() => {}); }
-        if (!conflict) { const st = await fsp.stat(target); state.files[rel] = { size: st.size, mtime: Math.floor(st.mtimeMs), cloudId: c.id, cloudSize: c.size }; }
+        if (!conflict) { const st = await fsp.stat(target); state.files[rel] = { size: M ? encSize(st.size) : st.size, mtime: Math.floor(st.mtimeMs), cloudId: c.id, cloudSize: c.size }; }
         S.down++; S.bytesDown += c.size; log('info', conflict ? 'Downloaded as Cloud copy' : 'Downloaded', { path: rel, bytes: c.size });
       } catch (e) { fail(rel, e); }
     });
@@ -209,7 +219,7 @@ async function runJob(name, job, opts) {
   /* prune: only ever moves things to a trash */
   if (job.prune) {
     if (push) { const gone = [...cloud].filter(([r]) => !here.has(r)).map(([, c]) => c.id); for (let i = 0; i < gone.length; i += 100) await api('trash', { ids: gone.slice(i, i + 100) }).then(() => log('info', 'Moved to the Cloud trash', { count: gone.slice(i, i + 100).length })).catch((e) => fail('prune', e)); }
-    if (pull && !push) for (const [rel] of here) if (!cloud.has(rel)) { try { const to = path.join(local, '.photozone-trash', day(), rel); ensureDir(path.dirname(to)); await fsp.rename(path.join(local, rel), to); log('info', 'Moved to .photozone-trash', { path: rel }); } catch (e) { fail(rel, e); } }
+    if (pull && !push) for (const [rel] of here) if (!cloud.has(rel)) { try { const to = path.join(local, '.photozone-trash', day(), rel); ensureDir(path.dirname(to)); await fsp.rename(path.join(local, (here.get(rel) || {}).src || rel), to); log('info', 'Moved to .photozone-trash', { path: rel }); } catch (e) { fail(rel, e); } }
   }
   save();
   const secs = Math.round((Date.now() - t0) / 1000);
@@ -218,9 +228,47 @@ async function runJob(name, job, opts) {
   return S;
 }
 
+/* ---------- end-to-end encryption: AES-256-GCM in 1 MiB blocks, a fresh key per file, tampering is detected ---------- */
+const CH = 1048576, MAGIC = Buffer.from('PZE1');
+const encSize = (n) => 20 + n + 16 * Math.max(1, Math.ceil(n / CH));
+let masterKey = null;
+function master(job) {
+  if (masterKey) return masterKey;
+  let pass = process.env.PZ_PASSPHRASE || '';
+  if (!pass && job && job.keyfile) { try { pass = fs.readFileSync(job.keyfile, 'utf8').split(/\r?\n/)[0]; } catch (_) { throw new Error('Cannot read the key file ' + job.keyfile); } }
+  if (pass.length < 8) throw new Error('Encrypted job: set PZ_PASSPHRASE or use --keyfile (at least 8 characters)');
+  masterKey = crypto.scryptSync(pass, 'photozone-sync-v1', 32, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }); return masterKey;
+}
+const fileKey = (m, salt) => Buffer.from(crypto.hkdfSync('sha256', m, salt, 'pze1', 32));
+const ivFor = (i) => { const b = Buffer.alloc(12); b.writeUInt32BE(i, 8); return b; };
+async function encryptToTmp(src, m) {
+  const tmp = path.join(os.tmpdir(), 'pze-' + crypto.randomBytes(8).toString('hex')), salt = crypto.randomBytes(16), key = fileKey(m, salt);
+  const size = (await fsp.stat(src)).size, fi = await fsp.open(src, 'r'), fo = await fsp.open(tmp, 'w', 0o600);
+  try {
+    await fo.write(Buffer.concat([MAGIC, salt])); let pos = 0, i = 0;
+    do {
+      const buf = Buffer.alloc(Math.min(CH, size - pos)); const { bytesRead } = await fi.read(buf, 0, buf.length, pos); if (bytesRead !== buf.length) throw new Error('File changed while locking it');
+      const last = pos + buf.length >= size, c = crypto.createCipheriv('aes-256-gcm', key, ivFor(i)); c.setAAD(Buffer.from(last ? 'L' : 'M'));
+      await fo.write(Buffer.concat([c.update(buf), c.final(), c.getAuthTag()])); pos += buf.length; i++;
+    } while (pos < size);
+  } catch (e) { await fo.close(); await fsp.unlink(tmp).catch(() => {}); throw e; } finally { await fi.close(); }
+  await fo.close(); return tmp;
+}
+function decryptBuf(buf, m) {
+  if (buf.length < 37 || !buf.subarray(0, 4).equals(MAGIC)) throw new Error('Not an encrypted PhotoZone file');
+  const key = fileKey(m, buf.subarray(4, 20)), out = []; let pos = 20, i = 0;
+  while (pos < buf.length) {
+    const len = Math.min(CH + 16, buf.length - pos), last = pos + len >= buf.length; if (len < 17) throw new Error('File is cut short');
+    const d = crypto.createDecipheriv('aes-256-gcm', key, ivFor(i)); d.setAAD(Buffer.from(last ? 'L' : 'M')); d.setAuthTag(buf.subarray(pos + len - 16, pos + len));
+    try { out.push(d.update(buf.subarray(pos, pos + len - 16)), d.final()); } catch (_) { throw new Error('Wrong passphrase or the file was changed'); }
+    pos += len; i++;
+  }
+  return Buffer.concat(out);
+}
+
 /* ---------- jobs made on the website ---------- */
 async function serverJobs() { try { return new Map(((await api('sync_jobs')).jobs || []).map((j) => [j.name, j])); } catch (e) { log('warn', 'Could not read the website jobs', { error: e.message }); return null; } }
-function applyServer(job, def) { return Object.assign({}, job, { cloud: def.cloud, mode: def.mode, prune: def.prune, exclude: def.exclude, include: def.include, maxMb: def.maxMb, limitMbps: def.limitMbps }); }
+function applyServer(job, def) { return Object.assign({}, job, { cloud: def.cloud, mode: def.mode, prune: def.prune, exclude: def.exclude, include: def.include, maxMb: def.maxMb, limitMbps: def.limitMbps, encrypt: !!def.encrypt }); }
 async function runNamed(c, n, dry, defs) {
   let job = c.jobs[n];
   if (job.server) {
@@ -279,16 +327,18 @@ async function main() {
     const local = arg(args, 'local'), cl = arg(args, 'cloud'), mode = arg(args, 'mode', 'backup');
     if (!local || !cl || !['backup', 'restore', 'sync'].includes(mode)) die('Need --local, --cloud and --mode backup|restore|sync');
     if (path.resolve(local) === path.parse(path.resolve(local)).root) die('Choose a folder, not a whole drive.');
-    c.jobs[name] = { local: path.resolve(local), cloud: cl.replace(/^\/+|\/+$/g, ''), mode, prune: has(args, 'prune'), concurrency: Number(arg(args, 'threads', 2)), exclude: (arg(args, 'exclude', '') || '').split(',').map((x) => x.trim()).filter(Boolean), include: (arg(args, 'include', '') || '').split(',').map((x) => x.trim()).filter(Boolean), maxMb: Number(arg(args, 'max-mb', 0)), limitMbps: Number(arg(args, 'limit-mbps', 0)) }; saveCfg(c);
+    c.jobs[name] = { local: path.resolve(local), cloud: cl.replace(/^\/+|\/+$/g, ''), mode, prune: has(args, 'prune'), encrypt: has(args, 'encrypt'), keyfile: arg(args, 'keyfile') ? path.resolve(arg(args, 'keyfile')) : undefined, concurrency: Number(arg(args, 'threads', 2)), exclude: (arg(args, 'exclude', '') || '').split(',').map((x) => x.trim()).filter(Boolean), include: (arg(args, 'include', '') || '').split(',').map((x) => x.trim()).filter(Boolean), maxMb: Number(arg(args, 'max-mb', 0)), limitMbps: Number(arg(args, 'limit-mbps', 0)) }; saveCfg(c);
     console.log('Added "' + name + '". Test it first: photozone-sync run ' + name + ' --dry-run'); if (arg(args, 'at')) schedule(name, arg(args, 'at')); return;
   }
   if (cmd === 'link') {
     const name = args[0], local = arg(args, 'local'); if (!name || !local) die('Usage: link NAME --local DIR');
     const defs = await serverJobs(); if (!defs || !defs.has(name)) die('The website has no job called "' + name + '". Make it in Settings, PhotoZone Cloud, Backups and sync.');
     if (path.resolve(local) === path.parse(path.resolve(local)).root) die('Choose a folder, not a whole drive.');
-    c.jobs[name] = { local: path.resolve(local), server: true, concurrency: 2 }; saveCfg(c);
+    c.jobs[name] = { local: path.resolve(local), server: true, concurrency: 2, keyfile: arg(args, 'keyfile') ? path.resolve(arg(args, 'keyfile')) : undefined };
+    if (defs.get(name).encrypt && !arg(args, 'keyfile') && !process.env.PZ_PASSPHRASE) console.log('This job is encrypted. Before running, set PZ_PASSPHRASE or link again with --keyfile FILE (first line is the passphrase).'); saveCfg(c);
     return console.log('Linked "' + name + '". Everything else (Cloud folder, mode, time, filters) comes from the website. Test: photozone-sync run ' + name + ' --dry-run   Keep it running: photozone-sync watch');
   }
+  if (cmd === 'decrypt') { if (!args[0] || !args[1]) die('Usage: decrypt FILE.pze OUT'); const m = master({}); fs.writeFileSync(args[1], decryptBuf(fs.readFileSync(args[0]), m)); return console.log('Saved ' + args[1]); }
   if (cmd === 'watch') return watch(c);
   if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + (c.jobs[k].server ? 'website job' : c.jobs[k].mode) + ' ' + c.jobs[k].local + (c.jobs[k].server ? '' : ' <-> ' + c.jobs[k].cloud) + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }
   if (cmd === 'remove') { delete c.jobs[args[0]]; saveCfg(c); return console.log('Removed. A scheduled task, if any, must be removed from your system scheduler.'); }
@@ -302,6 +352,6 @@ async function main() {
     for (const n of names) { if (!c.jobs[n]) die('Unknown job: ' + n); try { const s = await runNamed(c, n, has(args, 'dry-run'), defs); if (s.fail) bad++; } catch (e) { bad++; log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); } }
     process.exit(bad ? 2 : 0);
   }
-  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | link | run | watch | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
+  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | link | decrypt | run | watch | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
 }
 main().catch((e) => { log('error', 'Fatal', { error: e.message }); die(e.message); });
