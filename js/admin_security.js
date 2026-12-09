@@ -110,6 +110,22 @@
       + 'Last active ' + (u.last_active ? ago(u.ago) + ' (' + e(u.last_active) + ')' : 'never') + '</div></div>';
   }
   var liveUser = null;          // the member shown in the detail view, for in-place status updates
+  var CMD_NAME = { signout: 'Sign out everywhere', block: 'Block sign-in', notice: 'Notice shown', refresh: 'Page refresh' };
+  function cmdState(c) {
+    var rev = Number(c.revoke_flag) === 1;
+    if (c.state === 'done') return '<span class="badge b-good">Done</span> ' + (rev ? n(c.hits) + ' session' + (Number(c.hits) === 1 ? '' : 's') + ' signed out ' + agoS(c.applied_ago) : 'the browser confirmed ' + agoS(c.applied_ago));
+    if (c.state === 'delivered') return '<span class="badge b-warn">Delivered</span> waiting for the browser to confirm';
+    return '<span class="badge">Waiting</span> ' + (rev ? 'no open session answered yet. It applies when the member next opens the site.' : 'the member\'s browser has not asked yet.');
+  }
+  function cmdTable(cmds, withMember) {
+    if (!cmds || !cmds.length) return '<div class="empty" style="padding:14px">No admin actions yet.</div>';
+    return '<div class="tw"><table class="t"><thead><tr><th>Action</th>' + (withMember ? '<th>Member</th>' : '') + '<th>Status</th><th>Sent</th></tr></thead><tbody>'
+      + cmds.map(function (c) {
+        return '<tr><td>' + e(CMD_NAME[c.kind] || c.kind) + (c.kind === 'notice' && c.msg ? '<br><small class="muted">' + e(c.msg) + '</small>' : '') + '</td>'
+          + (withMember ? '<td><a href="#users/' + c.user_id + '">' + e(c.username || ('#' + c.user_id)) + '</a></td>' : '')
+          + '<td>' + cmdState(c) + '</td><td class="muted">' + agoS(c.created_ago) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
 
   /* ---------------------------------------------------------- sections */
   var SECTIONS = [
@@ -255,7 +271,7 @@
       if (my !== reqId) return;
       var u = d.user; liveUser = u;
       var h = '<p><a href="#users">&larr; All members</a></p>' + head('@' + u.username, u.full_name + ' - ' + u.email,
-        '<div class="btnrow"><button class="btn sm" data-signout="' + u.id + '">Sign out everywhere</button>'
+        '<div class="btnrow"><button class="btn sm" data-signout="' + u.id + '">Sign out everywhere</button><button class="btn sm" data-lcmd="refresh" data-uid="' + u.id + '">Refresh their page</button><button class="btn sm" data-lcmd="notice" data-uid="' + u.id + '">Send a notice</button>'
         + (d.blocked.length ? d.blocked.map(function (b) { return '<button class="btn sm pri" data-unblock="' + b.id + '">Unblock sign-in</button>'; }).join('') : '<button class="btn sm danger" data-blockacct="' + e(u.username) + '">Block sign-in</button>')
         + '<a class="btn sm" href="#events" data-f="uid=' + u.id + '">Full log</a></div>');
       if (d.blocked.length) h += '<div class="banner warn"><b>Sign-in to this account is blocked.</b> ' + e(d.blocked[0].reason) + (d.blocked[0].until ? ' Until ' + e(d.blocked[0].until) + '.' : ' Until you lift it.') + '</div>';
@@ -263,6 +279,7 @@
         + '<div class="card kpi"><div class="k-l">Account</div><div class="k-v" style="font-size:20px">' + e(u.account_status) + '</div><div class="k-s">Joined ' + e(u.created_at) + (Number(u.two_factor_enabled) ? ' - 2FA on' : ' - 2FA off') + '</div></div>'
         + '<div class="card kpi"><div class="k-l">Last sign-in</div><div class="k-v mono" style="font-size:18px">' + e(u.last_login_ip || '-') + '</div><div class="k-s">' + e((u.last_login_user_agent || '').slice(0, 70)) + '</div></div>'
         + '<div class="card kpi"><div class="k-l">Signup place</div><div class="k-v" style="font-size:20px">' + e(u.city || '-') + ' ' + e(u.country || '') + '</div><div class="k-s">Signup IP ' + e(u.registration_ip || '-') + '</div></div></div>';
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Live actions</h3><span>updates live. Done means the member\'s browser carried it out</span></div><div id="uCmds">' + cmdTable(u.cmds, false) + '</div></div>';
       h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Counts</h3></div>' + (d.counts.map(function (c) { return '<div class="hc" style="display:flex;gap:10px;justify-content:space-between;padding:4px 0">' + evBadge(c.event) + '<span class="muted">' + n(c.n) + ' - last ' + e(c.last) + '</span></div>'; }).join('') || '<div class="empty">No records.</div>')
         + '<div class="card-h" style="margin-top:14px"><h3>Countries</h3></div><div class="chips">' + (d.countries.map(function (c) { return '<span class="chip">' + flag(c.country) + e(c.country) + ' ' + n(c.n) + '</span>'; }).join('') || '<span class="muted">None</span>') + '</div></div>'
         + '<div class="card flush"><div class="card-h"><h3>Who tried to get in (7 days)</h3></div><div class="tw"><table class="t"><thead><tr><th>IP</th><th>Place</th><th>Device</th><th class="r">Tries</th><th></th></tr></thead><tbody>'
@@ -398,6 +415,7 @@
       if (my !== reqId) return;
       var k = d.kpi;
       var h = head('Security home', 'What needs you today. Updates live.', '');
+      h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Live actions</h3><span>sign-outs, blocks, notices and refreshes, and whether they arrived</span></div><div id="liveCmds"><div class="empty" style="padding:14px">Loading...</div></div></div>';
       h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Online now</h3><span id="liveCount"></span></div><div id="liveWho" class="chips" style="padding:4px 14px 12px"><span class="muted">Loading...</span></div></div>';
       h += '<div class="grid g4" style="margin-bottom:14px">'
         + kpi('Open "not me" reports', k.reports, 'members who pressed the button', k.reports ? 'bad' : '') + kpi('Risky sign-ins (24 h)', k.risky, 'risk ' + 60 + ' or more', k.risky ? 'warn' : '')
@@ -542,6 +560,8 @@
       liveUser.ping = d.user.ping; liveUser.status = d.user.status;
       var old = document.getElementById('uStat'), t = document.createElement('div'); t.innerHTML = statCard(liveUser); old.replaceWith(t.firstChild);
     }
+    var lc = document.getElementById('liveCmds'); if (lc && d.cmds) lc.innerHTML = cmdTable(d.cmds, true);
+    var uc = document.getElementById('uCmds'); if (uc && d.ucmds) uc.innerHTML = cmdTable(d.ucmds, false);
     var sg = JSON.stringify(d.sig || {});
     if (liveSig !== null && sg !== liveSig && RELOAD[cur] && !curArg && liveRun && !typing()) liveRun();      // new sign-in records, alerts, reports or blocks: show them now
     if (d.sig && d.sig.al !== undefined) { var un = String(d.sig.al).split(':')[1]; if (un !== undefined && liveSig !== null && sg !== liveSig) buildNav(Number(un)); }
@@ -582,7 +602,7 @@
     promise.then(function () { toast(okMsg); (again || route)(); }).catch(function (x) { toast(x.message, true); });
   }
   view.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-rmdev],[data-seen],button,tr.evr');
+    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-rmdev],[data-seen],button,tr.evr');
     if (!t) return;
     if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
     if (t.dataset.f) { applyFilter(t.dataset.f); if (location.hash !== '#events') location.hash = '#events'; else route(); ev.preventDefault(); return; }
@@ -590,7 +610,14 @@
     if (t.dataset.blockdev) { if (!confirm('Block this device everywhere?')) return; act(post('block', { kind: 'device', value: t.dataset.blockdev, hours: 0 }), 'Device blocked'); return; }
     if (t.dataset.blockacct) { if (!confirm('Block all sign-in to this account until you lift it? The owner will not be able to get in.')) return; act(post('block', { kind: 'acct', value: t.dataset.blockacct, hours: 0, note: 'from member page' }), 'Sign-in blocked'); return; }
     if (t.dataset.unblock) { act(post('unblock', { id: Number(t.dataset.unblock) }), 'Unblocked'); return; }
-    if (t.dataset.signout) { if (!confirm('Sign this member out of every device?')) return; act(post('signout_user', { id: Number(t.dataset.signout) }), 'Signed out everywhere'); return; }
+    if (t.dataset.lcmd) {
+      var lk = t.dataset.lcmd, lm = '';
+      if (lk === 'notice') { lm = prompt('Write the notice. The member sees it in a window on any page they have open.', ''); if (!lm || !lm.trim()) return; }
+      else if (!confirm('Refresh the page the member has open now? Unsaved work on that page is lost.')) return;
+      act(post('live_cmd', { id: Number(t.dataset.uid), kind: lk, msg: lm || '' }), 'Sent. Watch the status below', function () { liveTick(); });
+      return;
+    }
+    if (t.dataset.signout) { if (!confirm('Sign this member out of every device?')) return; act(post('signout_user', { id: Number(t.dataset.signout) }), 'Sign-out sent. Watch the status below'); return; }
     if (t.dataset.rmdev) { act(post('remove_device', { id: Number(t.dataset.rmdev) }), 'Device forgotten'); return; }
     if (t.dataset.seen) { act(post('seen', { id: Number(t.dataset.seen) }), 'Marked as seen'); return; }
     if (t.dataset.rep) { var rn = ''; if (t.dataset.st === 'done') { rn = prompt('Note for the record (optional)', ''); if (rn === null) return; } act(post('report_set', { id: Number(t.dataset.rep), status: t.dataset.st, note: rn || '' }), 'Saved', reports); return; }
