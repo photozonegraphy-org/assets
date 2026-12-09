@@ -2,6 +2,7 @@
 /* PhotoZone Sync: backs up folders to PhotoZone Cloud, restores them, or keeps both in step. No packages needed, Node 18 or newer.
  *   photozone-sync login                      save your API token (needs files:read, files:write, files:upload)
  *   photozone-sync add NAME --local DIR --cloud "Backups/Photos" --mode backup|restore|sync [--at 02:00] [--prune]
+ *     more options: --exclude "*.tmp,Cache/" --include "*.cr3,*.jpg" --max-mb 500 --limit-mbps 20 --threads 3  (a .pzignore file in the folder works too)
  *   photozone-sync run [NAME|--all] [--dry-run]
  *   photozone-sync schedule NAME --at 02:00   run it every day at that time (Windows task or cron)
  *   photozone-sync list | remove NAME | logs [-n 50] | status
@@ -9,7 +10,7 @@
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
 const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock');
@@ -68,6 +69,23 @@ async function putBytes(url, contentType, buf) {
   }
 }
 
+/* ---------- filters: --exclude, --include, .pzignore (one pattern per line, # comments; * and ** and ?; a pattern without / matches the name anywhere) ---------- */
+function globRe(p) {
+  p = p.trim().replace(/\\/g, '/'); const dirOnly = p.endsWith('/'); p = p.replace(/\/+$/, '');
+  const anchored = p.startsWith('/'); p = p.replace(/^\/+/, '');
+  let re = p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*');
+  re = (anchored || p.includes('/') ? '^' : '^(?:.*/)?') + re + (dirOnly ? '/.*$' : '(?:/.*)?$');
+  try { return new RegExp(re, 'i'); } catch (_) { return null; }
+}
+function filters(job, root) {
+  const ex = [].concat(job.exclude || []), inc = [].concat(job.include || []);
+  try { fs.readFileSync(path.join(root, '.pzignore'), 'utf8').split(/\r?\n/).forEach((l) => { if (l.trim() && !l.trim().startsWith('#')) ex.push(l.trim()); }); } catch (_) { /* no file */ }
+  const exR = ex.map(globRe).filter(Boolean), inR = inc.map(globRe).filter(Boolean), maxB = (Number(job.maxMb) || 0) * 1048576;
+  return { skip: (rel) => exR.some((r) => r.test(rel)), want: (rel) => !inR.length || inR.some((r) => r.test(rel)), tooBig: (size) => maxB > 0 && size > maxB };
+}
+let limitMbps = 0;
+async function throttle(bytes, t0) { if (!limitMbps) return; const need = bytes * 8 / (limitMbps * 1e6) * 1000 - (Date.now() - t0); if (need > 5) await sleep(need); }
+
 /* ---------- local files ---------- */
 function safeRel(rel) {          // a path from the Cloud must stay inside the folder, on every system
   const parts = rel.split('/').filter(Boolean);
@@ -75,7 +93,7 @@ function safeRel(rel) {          // a path from the Cloud must stay inside the f
   for (const p of parts) if (p === '.' || p === '..' || /[\x00-\x1F<>:"|?*\\]/.test(p) || WIN_BAD.test(p) || /[. ]$/.test(p)) return null;
   return parts.join('/');
 }
-async function walk(root) {
+async function walk(root, flt) {
   const out = new Map(), stack = [''];
   while (stack.length) {
     const rel = stack.pop(); let ents;
@@ -84,8 +102,9 @@ async function walk(root) {
       if (IGNORE.some((re) => re.test(e.name))) continue;
       const r = rel ? rel + '/' + e.name : e.name;
       if (e.isSymbolicLink()) continue;
+      if (flt && flt.skip(r + (e.isDirectory() ? '/' : ''))) continue;
       if (e.isDirectory()) stack.push(r);
-      else if (e.isFile()) { try { const st = await fsp.stat(path.join(root, r)); if (st.size > 0) out.set(r, { size: st.size, mtime: Math.floor(st.mtimeMs) }); } catch (_) { /* vanished */ } }
+      else if (e.isFile()) { if (flt && !flt.want(r)) continue; try { const st = await fsp.stat(path.join(root, r)); if (st.size > 0) { if (flt && flt.tooBig(st.size)) { log('warn', 'Skipped, bigger than the limit', { path: r }); continue; } out.set(r, { size: st.size, mtime: Math.floor(st.mtimeMs) }); } } catch (_) { /* vanished */ } }
     }
   }
   return out;
@@ -106,7 +125,8 @@ async function runJob(name, job, opts) {
   const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
   const cloud = new Map(); let cursor = 0;
   for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
-  const here = await walk(local);
+  limitMbps = Number(job.limitMbps) || 0;
+  const here = await walk(local, filters(job, local));
   log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files');
   const toUp = [], toDown = [], conflicts = [];
   for (const [rel, l] of here) {
@@ -147,12 +167,12 @@ async function runJob(name, job, opts) {
               const urls = (await api('upload_parts', { file_id: start.file_id, parts: nums })).urls;
               for (const k of nums) {
                 const buf = Buffer.alloc(Math.min(start.part_size, l.size - (k - 1) * start.part_size)); await fh.read(buf, 0, buf.length, (k - 1) * start.part_size);
-                parts.push({ part_number: k, etag: (await putBytes(urls[String(k)], start.content_type, buf)).replace(/"/g, '') });
+                const tp = Date.now(); parts.push({ part_number: k, etag: (await putBytes(urls[String(k)], start.content_type, buf)).replace(/"/g, '') }); await throttle(buf.length, tp);
               }
             }
           } finally { await fh.close(); }
           await api('upload_complete', { file_id: start.file_id, parts });
-        } else await putBytes(start.upload_url, start.content_type, await fsp.readFile(full));
+        } else { const tp = Date.now(), data = await fsp.readFile(full); await putBytes(start.upload_url, start.content_type, data); await throttle(data.length, tp); }
         const done = await api('upload_finish', { file_id: start.file_id });
         if (done.size && done.size !== l.size) throw new Error('Size on the Cloud differs');
         if (old) await api('trash', { ids: [old.id] }).catch(() => { /* the old copy stays; harmless */ });
@@ -227,7 +247,7 @@ async function main() {
     const local = arg(args, 'local'), cl = arg(args, 'cloud'), mode = arg(args, 'mode', 'backup');
     if (!local || !cl || !['backup', 'restore', 'sync'].includes(mode)) die('Need --local, --cloud and --mode backup|restore|sync');
     if (path.resolve(local) === path.parse(path.resolve(local)).root) die('Choose a folder, not a whole drive.');
-    c.jobs[name] = { local: path.resolve(local), cloud: cl.replace(/^\/+|\/+$/g, ''), mode, prune: has(args, 'prune'), concurrency: Number(arg(args, 'threads', 2)) }; saveCfg(c);
+    c.jobs[name] = { local: path.resolve(local), cloud: cl.replace(/^\/+|\/+$/g, ''), mode, prune: has(args, 'prune'), concurrency: Number(arg(args, 'threads', 2)), exclude: (arg(args, 'exclude', '') || '').split(',').map((x) => x.trim()).filter(Boolean), include: (arg(args, 'include', '') || '').split(',').map((x) => x.trim()).filter(Boolean), maxMb: Number(arg(args, 'max-mb', 0)), limitMbps: Number(arg(args, 'limit-mbps', 0)) }; saveCfg(c);
     console.log('Added "' + name + '". Test it first: photozone-sync run ' + name + ' --dry-run'); if (arg(args, 'at')) schedule(name, arg(args, 'at')); return;
   }
   if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + c.jobs[k].mode + ' ' + c.jobs[k].local + ' <-> ' + c.jobs[k].cloud + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }

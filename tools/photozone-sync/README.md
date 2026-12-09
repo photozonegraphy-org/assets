@@ -1,0 +1,22 @@
+# PhotoZone Sync
+
+Back up a folder to PhotoZone Cloud, restore it, or keep both the same. Runs on your own computer at the time you choose.
+
+Install (needs Node 18 or newer):
+- Windows (PowerShell): `iwr https://cdn.photozonegraphy.com/tools/photozone-sync/install.ps1 -UseBasicParsing | iex`
+- macOS and Linux: `curl -fsSL https://cdn.photozonegraphy.com/tools/photozone-sync/install.sh | sh`
+- Or with npm: `npm i -g photozone-sync`
+
+Then:
+1. Make an API token in Settings, PhotoZone Cloud. Allow: see folders and files, create folders, upload files.
+2. `photozone-sync login`
+3. `photozone-sync add photos --local "D:\Photos" --cloud "Backups/Photos" --mode backup --at 02:00`
+4. `photozone-sync run photos --dry-run` to see what would happen, then `photozone-sync run photos`.
+
+Modes: backup (computer to Cloud), restore (Cloud to computer), sync (both). Nothing is ever deleted. `--prune` only moves files to the Cloud trash or to a `.photozone-trash` folder.
+Replaced versions of a file stay in the Cloud trash, so you can bring an older one back.
+
+Options on `add`: `--exclude "*.tmp,Cache/"`, `--include "*.cr3,*.jpg"`, `--max-mb 500`, `--limit-mbps 20`, `--threads 3`, `--prune`. A `.pzignore` file inside the folder (one pattern per line) works too.
+
+Other commands: `list`, `schedule NAME --at 02:00`, `remove NAME`, `logs -n 100`, `status`.
+Logs are kept on your computer (60 days) and a summary of every run shows in Settings, PhotoZone Cloud, Backups and sync.
