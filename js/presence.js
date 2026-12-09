@@ -130,7 +130,7 @@
     Promise.all(jobs.map(function (j) { return j.catch(function () { }); })).then(function () { cb(o); });
   }
   /* remote help (js/rc-member.js): loaded only when an admin asked for it, or when this tab already has a session */
-  var RC_JS = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210b';
+  var RC_JS = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210d';
   function loadRc(cb) {
     if (window.PZGRc) { cb(window.PZGRc); return; }
     var sc = D.querySelector('script[data-pzrc]');

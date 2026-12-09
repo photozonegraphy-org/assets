@@ -239,10 +239,11 @@
             else if (mt.big) note('This page is too large to mirror.');
             else if (j.html) {
               var mySeq = j.seq;
-              Promise.resolve(mt.z ? unz(j.html) : j.html).then(function (h) { if (!st.alive || mySeq < st.snap) return; unnote(); if (!wrap && mt.sy != null) st.cur = mt.sy; else if (Date.now() - st.aScroll > 800 && mt.sy != null) st.cur = mt.sy; showHtml(h); })
+              Promise.resolve(mt.z ? unz(j.html) : j.html).then(function (h) { if (!st.alive || mySeq < st.snap) return; unnote(); st.shown = 1; if (!wrap && mt.sy != null) st.cur = mt.sy; else if (Date.now() - st.aScroll > 800 && mt.sy != null) st.cur = mt.sy; showHtml(h); })
                 .catch(function () { lg('A copy of the page could not be read.'); });
             }
           }
+          if (!st.shown && j.st === 'active') { if (!st.waitT) st.waitT = Date.now(); if (!wrap && Date.now() - st.waitT > 2500) note('Waiting for the first copy of the member\'s page...<br><small style="color:#7b848c">If this stays, see the Issues tab.</small>'); }
           cursorStyle(); fit();
         } else if (j.st === 'declined') finish('@' + uname + ' declined the request.');
         else if (j.st === 'expired') finish('No answer. The request ended.');

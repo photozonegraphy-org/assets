@@ -277,7 +277,7 @@
     if (!S.run) return;
     api('mpoll', { since: S.since, wait: 1 }).then(function (j) {
       if (!state(j)) return;
-      (j.cmds || []).forEach(function (c) { S.since = Math.max(S.since, +c.id); try { exec(c); } catch (e) { } });
+      (j.cmds || []).forEach(function (c) { S.since = Math.max(S.since, +c.id); ss('pzg_rc_since', String(S.since)); try { exec(c); } catch (e) { } });
     }).catch(function () { S.fails++; }).then(function () { if (S.run) setTimeout(pull, S.fails ? 900 : 15); });
   }
   function start() {
