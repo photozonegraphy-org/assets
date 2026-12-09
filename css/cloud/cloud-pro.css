@@ -3,3 +3,4 @@
 /* Notepad colours: the general code style above must not change the size or padding of the coloured layer, or it stops lining up with the text box */
 html body:not(#_) .pzc-code{padding:0;background:0 0;border-radius:var(--r);word-break:normal;font-size:13px;line-height:1.55}
 html body:not(#_) .pzc-code pre code{display:block;font:inherit;background:0 0;padding:0;border-radius:0;white-space:pre;word-break:normal;letter-spacing:0}
+html body:not(#_) .pzc-code textarea,html body:not(#_) .pzc-code pre,html body:not(#_) textarea.pzc-notepad{font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important;letter-spacing:0!important;tab-size:2}
