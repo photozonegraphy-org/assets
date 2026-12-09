@@ -164,7 +164,7 @@
       place();
       var d = cards[cur].dataset;
       el.type.textContent = d.type || '';
-      el.holder.textContent = d.holder || d.title || '';
+      el.holder.textContent = (d.holder || d.title || '') + (d.country && (d.holder || d.title) ? ' (' + d.country + ')' : '');
       el.contest.textContent = d.contest || '';
       if (d.user) {
         el.by.href = d.profile || '#'; el.by.hidden = false;

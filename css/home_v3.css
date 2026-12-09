@@ -342,7 +342,7 @@ body.pv .pzr .hero3{padding-top:24px}
 .pzr .cert-info{min-height:9.5em}
 .pzr .ci-type{font:700 .78rem var(--cf-type);letter-spacing:.16em;text-transform:uppercase;color:var(--teal-d)}
 .pzr .ci-holder{font:400 clamp(2rem,4.6vw,3rem)/1.1 var(--cf-name);color:var(--ink);margin-top:4px}
-.pzr .ci-contest{font:italic 600 clamp(1.1rem,2vw,1.4rem) var(--cf-contest);color:var(--ink2);margin-top:2px}
+.pzr .ci-contest{font:italic 500 clamp(.95rem,1.4vw,1.1rem)/1.35 var(--cf-contest);color:var(--ink2);margin-top:4px}
 .pzr .ci-meta{color:var(--mute);font-size:.92rem}
 .pzr .ci-links{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:4px}
 .pzr .cert-count{font:600 .9rem var(--f-d);color:var(--mute);min-width:56px;text-align:center}
@@ -1006,7 +1006,7 @@ body.pv .pzr .rv{opacity:1;transform:none}
 .pzr .cert:hover img,.pzr .cert:focus-visible img{box-shadow:0 18px 34px -14px rgba(14,23,20,.55),0 0 0 2px var(--ac)}
 .pzr .cert[data-o="0"]{cursor:pointer}
 .pzr .certs-text .actions{align-items:center}
-.pzr .ci-contest{font-style:italic;font-weight:600}
+.pzr .ci-contest{font-style:italic;font-weight:500}
 .pzr .ci-by{display:inline-flex;align-items:center;gap:10px;margin-top:10px;text-decoration:none;color:var(--ink);text-align:left}
 .pzr .ci-by b{display:block;font:700 .95rem/1.2 var(--f-d)}
 .pzr .ci-by small{display:block;color:var(--mute);font-size:.82rem}
