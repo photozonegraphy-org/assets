@@ -89,6 +89,9 @@
         close('msDomainModal'); toast(r.verified ? 'Domain verified. The badge shows on your profile.' : 'Now add the DNS record, then press Check now', 'success'); setTimeout(reloadSecurity, 900);
       }).catch(function (e) { showErr('msDomErr', e.message); }).then(function () { busy(b, false); });
     });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hosted-domain]'), function (hb) {
+      hb.addEventListener('click', function () { $('#msDomInput').value = hb.getAttribute('data-hosted-domain'); $('#msDomSave').click(); });
+    });
     $('#msDomInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#msDomSave').click(); });
     var dc = $('#domainCheck');
     if (dc) dc.addEventListener('click', function () {

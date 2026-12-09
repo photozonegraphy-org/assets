@@ -801,6 +801,17 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 .pz-bi.is-on .pz-bic{animation:pzPop .32s cubic-bezier(.34,1.56,.64,1)}
 .pz-bi:active .pz-bic,.pz-btn:active{transform:scale(.95)}.pz-btn{transition:background .15s,border-color .15s,transform .12s}
 @media(prefers-reduced-motion:reduce){.pz-drawer *,.pz-sheet *,.pz-pn *,.pz-res,.pz-bi *,.pzsb *,.tr-c{animation:none!important;transition:none!important}}
+
+/* Cloud: the header, menus and sheets follow the Cloud light or dark theme (Cloud sets --bg, --ink, --line itself) */
+html.pz-cloud{--pz-ink:var(--ink,#101311);--pz-mute:var(--ink-3,#626862);--pz-line:var(--line,#e3e5e3);--pz-soft:var(--bg-sunk,#f4f5f4);--pz-tint:var(--bg-hover,#e3f1e9)}
+html.pz-cloud .pz-header,html.pz-cloud .pz-pn,html.pz-cloud .pz-float,html.pz-cloud .pz-drawer,html.pz-cloud .pz-sheet,html.pz-cloud .pz-sov,html.pz-cloud .pz-bnav,html.pz-cloud .pz-btn:not(.pz-btn-p),html.pz-cloud .pz-dsearch{background:var(--bg,#fff);color:var(--ink,#101311)}
+html.pz-cloud .pz-header{border-bottom-color:var(--line,#e3e5e3)}
+html.pz-cloud .pz-header .pz-search,html.pz-cloud .pz-header #pzSearchBtn{background:var(--bg-sunk,#f4f5f4);color:var(--ink-3,#626862)}
+html.pz-cloud .pz-header .pz-nl,html.pz-cloud .pz-header .pz-dd-btn,html.pz-cloud .pz-header .pz-ic{color:var(--ink,#101311)}
+html.pz-cloud .pz-header .pz-ic:hover,html.pz-cloud .pz-header .pz-nl:hover,html.pz-cloud .pz-header .pz-dd-btn:hover{background:var(--bg-hover,#f4f5f4)}
+html.pz-cloud .pz-pn .pz-it:hover,html.pz-cloud .pz-dl:hover{background:var(--bg-hover,#f4f5f4)}
+@media (prefers-color-scheme:dark){html:not([data-pzc-theme=light]).pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180deg)}}
+html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180deg)}
 `;
 
   /* ═══════════════════════════ START ═══════════════════════════ */
