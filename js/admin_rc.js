@@ -106,8 +106,11 @@
       for (i = target.attributes.length - 1; i >= 0; i--) { var nm = target.attributes[i].name; if (!src.hasAttribute(nm)) target.removeAttribute(nm); }
       for (i = 0; i < src.attributes.length; i++) { var a = src.attributes[i]; if (target.getAttribute(a.name) !== a.value) target.setAttribute(a.name, a.value); }
     }
-    function setScroll() { try { var d = ifA.contentDocument, se = d.scrollingElement || d.documentElement; if (Math.abs(se.scrollTop - st.cur) > 1) se.scrollTop = st.cur; var sx = st.meta.sx || 0; if (Math.abs(se.scrollLeft - sx) > 1) se.scrollLeft = sx; } catch (x) { } }
+    function innerScroll() { try { [].forEach.call(ifA.contentDocument.querySelectorAll('[data-rc-st]'), function (n) { var v = n.getAttribute('data-rc-st').split(','); n.scrollTop = +v[0] || 0; n.scrollLeft = +v[1] || 0; }); } catch (x) { } }
+    function setScroll() { innerScroll(); try { var d = ifA.contentDocument, se = d.scrollingElement || d.documentElement; if (Math.abs(se.scrollTop - st.cur) > 1) se.scrollTop = st.cur; var sx = st.meta.sx || 0; if (Math.abs(se.scrollLeft - sx) > 1) se.scrollLeft = sx; } catch (x) { } }
     function showHtml(html) {
+      var gap = 750 - (Date.now() - st.aScroll);
+      if (st.loaded && gap > 0) { st.deferred = html; if (!st.defT) st.defT = setTimeout(function () { st.defT = 0; var h = st.deferred; st.deferred = null; if (h && st.alive) showHtml(h); }, gap + 20); return; }
       stage(); fit(); var p = parts(html);
       if (!st.loaded) {
         st.pending = p;
@@ -144,9 +147,10 @@
         else { var t = ev.shiftKey ? (prompt('Text to show next to the mark (optional)', '') || '') : ''; st.out.push({ k: 'hl', d: JSON.stringify({ x: p.x, y: p.y, t: t }) }); }
       };
       over.onwheel = function (ev) {
-        ev.preventDefault(); var dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * (st.ch || 600) : ev.deltaY, mx = Math.max(0, (st.meta.dh || 1e6) - (st.ch || 600));
-        st.cur = Math.min(mx, Math.max(0, st.cur + dy / st.sc)); st.aScroll = Date.now(); scrollFront(st.cur);
-        if (!over.wp) { over.wp = 1; setTimeout(function () { over.wp = 0; st.out.push({ k: 'scroll', d: JSON.stringify({ y: Math.round(st.cur) }) }); st.aScroll = Date.now(); }, 70); }
+        ev.preventDefault(); var p = xy(ev), f = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? (st.ch || 600) : 1, dx = ev.deltaX * f / st.sc, dy = ev.deltaY * f / st.sc;
+        st.aScroll = Date.now(); localScroll(p.x, p.y, dx, dy);
+        st.wx = p.x; st.wy = p.y; st.wdx = (st.wdx || 0) + dx; st.wdy = (st.wdy || 0) + dy;      // sent together every 40 ms
+        if (!over.wp) over.wp = setTimeout(function () { over.wp = 0; st.out.push({ k: 'wheel', d: JSON.stringify({ x: st.wx, y: st.wy, dx: Math.round(st.wdx), dy: Math.round(st.wdy) }) }); st.wdx = 0; st.wdy = 0; st.aScroll = Date.now(); }, 40);
       };
       over.onkeydown = function (ev) {
         if (mode() !== 'control' || st.lv !== 'control') return;
@@ -155,6 +159,19 @@
         else if (['Backspace', 'Enter', 'Tab'].indexOf(ev.key) >= 0) { ev.preventDefault(); flushBuf(); st.out.push({ k: 'key', d: JSON.stringify({ k: ev.key }) }); }
       };
       over.onpaste = function (ev) { if (mode() !== 'control' || st.lv !== 'control') return; ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text'); if (t) st.out.push({ k: 'text', d: t.slice(0, 500) }); };
+    }
+    function localScroll(x, y, dx, dy) {      // the same rule the member's page uses, so the copy moves at once
+      try {
+        var d = ifA.contentDocument, w = ifA.contentWindow, n = d.elementFromPoint(x, y), se = d.scrollingElement || d.documentElement;
+        while (n && n !== d.body && n !== d.documentElement) {
+          var cs = w.getComputedStyle(n), oy = /(auto|scroll|overlay)/.test(cs.overflowY), ox = /(auto|scroll|overlay)/.test(cs.overflowX);
+          if (dy && oy && n.scrollHeight > n.clientHeight + 1 && ((dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (dy < 0 && n.scrollTop > 0))) { n.scrollTop += dy; return; }
+          if (dx && ox && n.scrollWidth > n.clientWidth + 1 && ((dx > 0 && n.scrollLeft + n.clientWidth < n.scrollWidth - 1) || (dx < 0 && n.scrollLeft > 0))) { n.scrollLeft += dx; return; }
+          n = n.parentElement;
+        }
+        var bo = w.getComputedStyle(d.body).overflowY, ho = w.getComputedStyle(d.documentElement).overflowY; if (bo === 'hidden' || ho === 'hidden') return;
+        se.scrollTop += dy; se.scrollLeft += dx; st.cur = se.scrollTop;
+      } catch (e) { }
     }
     function flushBuf() { if (st.buf) { st.out.push({ k: 'text', d: st.buf }); st.buf = ''; } }
     function cursorStyle() { if (over) over.style.cursor = (mode() === 'control' && st.lv === 'control') ? 'crosshair' : 'default'; }
@@ -199,14 +216,18 @@
         case 'end': break;
       }
     }
-    var busy = false;
-    function poll() {
+    var pushing = false;
+    function push() {      // the admin's actions go out at once and never wait for the page copy
+      if (!st.alive || pushing || !st.out.length) return; flushBuf();
+      pushing = true; call('apush', { s: st.sid, ev: st.out.splice(0, 30) }).then(function (j) { if (j && j.ok) { st.lv = j.lv; st.rq = j.rq; } }).catch(function () { }).then(function () { pushing = false; });
+    }
+    setInterval(push, 45);
+    function pull() {      // answers the moment the member's page sends something (the server holds the request for up to 5 seconds)
       if (!st.alive) return;
-      if (busy) { setTimeout(poll, 100); return; }
-      busy = true; flushBuf();
-      call('apoll', { s: st.sid, since: st.since, snap: st.snap, ev: st.out.splice(0, 25) }).then(function (j) {
-        busy = false; if (!st.alive) return;
-        if (!j.ok) { if (j.gone) { finish('This session no longer exists.'); return; } return; }
+      var failed = false;
+      call('apoll', { s: st.sid, since: st.since, snap: st.snap, wait: 1 }).then(function (j) {
+        if (!st.alive) return;
+        if (!j.ok) { if (j.gone) { finish('This session no longer exists.'); } else failed = true; return; }
         var was = st.status; st.status = j.st; st.lv = j.lv; st.rq = j.rq; st.exp = j.exp; st.skew = (j.now || 0) - Math.floor(Date.now() / 1000); st.off = j.off; st.vw = j.vw; st.vh = j.vh; st.ua = j.ua || ''; st.clicks = j.clicks; st.keys = j.keys;
         (j.ev || []).forEach(function (x) { st.since = Math.max(st.since, +x.id); handle(x); });
         if (j.st === 'active') {
@@ -227,10 +248,10 @@
         else if (j.st === 'expired') finish('No answer. The request ended.');
         else if (j.st === 'ended') finish(({ time: 'The time is up.', member: 'The member stopped the session.', admin: 'You ended the session.', gone: 'The member closed the page.' })[j.why] || 'The session ended.');
         paintTop();
-      }).catch(function () { busy = false; }).then(function () { if (st.alive) setTimeout(poll, document.hidden ? 1200 : 350); });
+      }).catch(function () { failed = true; }).then(function () { if (st.alive) setTimeout(pull, failed ? 900 : 15); });
     }
     setInterval(function () { if (st.alive) paintTop(); }, 1000);
-    paintTop(); poll();
+    paintTop(); pull();
   }
 
   /* ---- the "Remote help" list on the security panel */

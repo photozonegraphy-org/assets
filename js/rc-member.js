@@ -121,6 +121,8 @@
       } else if (a.tagName === 'TEXTAREA') b.textContent = secretInput(a) ? '' : a.value;
       else { var opts = b.querySelectorAll('option'); for (var j = 0; j < opts.length; j++) { if (a.options[j] && a.options[j].selected) opts[j].setAttribute('selected', ''); else opts[j].removeAttribute('selected'); } }
     }
+    var la = D.documentElement.querySelectorAll('*'), ca = root.querySelectorAll('*');
+    for (var z = 0; z < la.length && z < ca.length && z < 12000; z++) { var le = la[z]; if ((le.scrollTop || le.scrollLeft) && le !== D.body && le !== D.documentElement) ca[z].setAttribute('data-rc-st', Math.round(le.scrollTop) + ',' + Math.round(le.scrollLeft)); }
     [].forEach.call(root.querySelectorAll('script,noscript,iframe,object,embed,link[rel=preload],link[rel=modulepreload],link[rel=prefetch],meta[http-equiv],.pzrc-ui,#pzrc-ui,#pzrc-ask,[data-rc-hide],input[name*=csrf],meta[name*=csrf]'), function (n) { n.remove(); });
     [].forEach.call(root.querySelectorAll('[data-rc-mask]'), function (n) { n.textContent = '••••'; });
     var all = root.querySelectorAll('*');
@@ -169,13 +171,32 @@
     }
   }
   function doClick(x, y) {
-    var n = D.elementFromPoint(x, y); if (!n || blocked(n)) return; ripple(x, y);
+    var n = pointAt(x, y); if (!n || blocked(n)) return; ripple(x, y);
     var a = n.closest('a[href]');
     if (a) { var u; try { u = new URL(a.href, location.href); } catch (e) { return; } if (!okHost(u.hostname) || PRIVATE.test(u.pathname)) return; a.removeAttribute('target'); a.click(); return; }
     var f = n.closest('input,textarea,select,[contenteditable="true"],button,summary,label,[role=button]') || n;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && !/^(checkbox|radio|button|submit)$/.test((f.type || '').toLowerCase())) { f.focus(); return; }
-    ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (t) { try { f.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window })); } catch (e) { } });
+    var opt = { bubbles: true, cancelable: true, clientX: x, clientY: y, view: window, button: 0, buttons: 1, pointerType: 'mouse', isPrimary: true };
+    ['pointerover', 'pointerenter', 'mouseover', 'pointerdown', 'mousedown'].forEach(function (t) { try { f.dispatchEvent(t.indexOf('pointer') === 0 && window.PointerEvent ? new PointerEvent(t, opt) : new MouseEvent(t, opt)); } catch (e) { } });
+    try { if (f.focus) f.focus({ preventScroll: true }); } catch (e) { }
+    opt.buttons = 0;
+    ['pointerup', 'mouseup'].forEach(function (t) { try { f.dispatchEvent(t.indexOf('pointer') === 0 && window.PointerEvent ? new PointerEvent(t, opt) : new MouseEvent(t, opt)); } catch (e) { } });
     f.click();
+  }
+  function scrollable(n, dx, dy) {
+    var cs = getComputedStyle(n), oy = /(auto|scroll|overlay)/.test(cs.overflowY), ox = /(auto|scroll|overlay)/.test(cs.overflowX);
+    if (dy && oy && n.scrollHeight > n.clientHeight + 1 && ((dy > 0 && n.scrollTop + n.clientHeight < n.scrollHeight - 1) || (dy < 0 && n.scrollTop > 0))) return 'y';
+    if (dx && ox && n.scrollWidth > n.clientWidth + 1 && ((dx > 0 && n.scrollLeft + n.clientWidth < n.scrollWidth - 1) || (dx < 0 && n.scrollLeft > 0))) return 'x';
+    return '';
+  }
+  function uiPass(on) { [].forEach.call(D.querySelectorAll('.pzrc-ui,#pzrc-ui'), function (u) { if (on) { u.__pe = u.style.pointerEvents; u.style.pointerEvents = 'none'; } else u.style.pointerEvents = u.__pe || ''; }); }
+  function pointAt(x, y) { uiPass(true); var n = D.elementFromPoint(x, y); uiPass(false); return n; }      // our own bar never hides what is under it
+  function scrollAt(x, y, dx, dy) {
+    var n = pointAt(x, y);
+    while (n && n !== D.body && n !== D.documentElement) { var m = scrollable(n, dx, dy); if (m === 'y') { n.scrollTop += dy; return; } if (m === 'x') { n.scrollLeft += dx; return; } n = n.parentElement; }
+    var bo = getComputedStyle(D.body).overflowY, ho = getComputedStyle(D.documentElement).overflowY;
+    if (bo === 'hidden' || ho === 'hidden') return;      // a modal holds the page: the page behind it must not move
+    var se = D.scrollingElement || D.documentElement; se.scrollTop += dy; se.scrollLeft += dx;
   }
   function showPtr(x, y) { ptr.style.display = 'block'; ptr.style.transform = 'translate(' + x + 'px,' + y + 'px)'; clearTimeout(showPtr.t); showPtr.t = setTimeout(function () { ptr.style.display = 'none'; }, 3500); }
   function highlight(x, y, t) { ripple(x, y); if (t) { var l = el('div', 'position:fixed;z-index:2147483145;pointer-events:none;background:#e5412d;color:#fff;font:600 13px ' + FONT + ';padding:5px 9px;border-radius:7px;max-width:260px;left:' + Math.min(x + 22, innerWidth - 200) + 'px;top:' + (y + 14) + 'px', t); l.className = 'pzrc-ui'; D.body.appendChild(l); setTimeout(function () { l.remove(); }, 6000); } }
@@ -195,6 +216,7 @@
       case 'ptr': if (j.x != null) showPtr(+j.x, +j.y); break;
       case 'hl': if (j.x != null) highlight(+j.x, +j.y, String(j.t || '').slice(0, 80)); break;
       case 'say': say('them', String(d).slice(0, 400)); if (chatBox.style.display === 'none') { unread++; paintBar(); toast('Support: ' + String(d).slice(0, 120)); } break;
+      case 'wheel': adminScrolledAt = Date.now(); if (isFinite(+j.dy) || isFinite(+j.dx)) scrollAt(+j.x, +j.y, +j.dx || 0, +j.dy || 0); break;
       case 'scroll': { adminScrolledAt = Date.now(); var y = +j.y; if (isFinite(y)) { var se2 = D.scrollingElement || D.documentElement; se2.scrollTop = Math.max(0, y); } break; }
       case 'reqctl': reqControl(); break;
       case 'end': end('Support ended the session.'); break;
@@ -222,40 +244,50 @@
     var cs = new CompressionStream('gzip'), w = cs.writable.getWriter(); w.write(new TextEncoder().encode(str)); w.close();
     return new Response(cs.readable).arrayBuffer().then(function (buf) { var b = new Uint8Array(buf), s = '', i, CH = 0x8000; for (i = 0; i < b.length; i += CH) s += String.fromCharCode.apply(null, b.subarray(i, i + CH)); return btoa(s); });
   }
-  function loop() {
-    if (!S.run) return;
-    var now = Date.now(), body = { since: S.since, st: { page: location.pathname, vw: innerWidth, vh: innerHeight }, ev: S.ev.splice(0, 20) }, pre = null;
-    if (S.dirty && now - S.lastSnap > S.gap && D.readyState !== 'loading') {
-      var sn = snapshot(); S.dirty = false; S.lastSnap = now;
-      if (sn.html !== S.lastHtml || sn.meta.private) {
-        S.lastHtml = sn.html; var seq = ++S.seq;
-        if (sn.html && window.CompressionStream) pre = gz(sn.html).then(function (z) { if (z.length > 850000) { sn.meta.big = 1; sn.meta.z = 0; body.snap = { seq: seq, html: '', meta: sn.meta }; } else { sn.meta.z = 1; body.snap = { seq: seq, html: z, meta: sn.meta }; } S.gap = z.length > 120000 ? 2500 : 1000; }).catch(function () { });
-        else { if (sn.html.length > 850000) { sn.meta.big = 1; sn.html = ''; } body.snap = { seq: seq, html: sn.html, meta: sn.meta }; S.gap = 1100; }
-      }
-    }
-    Promise.resolve(pre).then(function () { send(body); });
+  var pushing = false, building = false, snapOut = null, lastKey = '';
+  function state(j) {      // what every answer says about the session
+    if (!S.run) return false;
+    if (j.http === 401 || j.gone || j.http === 404) { end('The session has ended.'); return false; }
+    if (!j.ok && !j.st) { S.fails++; if (S.fails > 12) { end('The connection was lost.'); return false; } return true; }
+    S.fails = 0; apply(j);
+    if (j.st && j.st !== 'active') { end(j.st === 'ended' && j.why === 'time' ? 'The time is up.' : j.why === 'admin' ? 'Support ended the session.' : 'The session has ended.'); return false; }
+    paintBar(); return true;
   }
-  function send(body) {
+  function flush() {      // sends what happened here (page copy, scrolling, chat) as soon as there is something
+    if (!S.run || pushing) return;
+    var key = location.pathname + '|' + innerWidth + 'x' + innerHeight;
+    if (!S.ev.length && !snapOut && key === lastKey) return;
+    pushing = true; lastKey = key;
+    var body = { st: { page: location.pathname, vw: innerWidth, vh: innerHeight }, ev: S.ev.splice(0, 25) };
+    if (snapOut) { body.snap = snapOut; snapOut = null; }
+    api('mpush', body).then(state).catch(function () { S.fails++; }).then(function () { pushing = false; });
+  }
+  function snapTick() {      // a new copy of the page when something changed; small pages are sent quickly, big ones less often
+    var now = Date.now();
+    if (!S.run || building || !S.dirty || now - S.lastSnap < S.gap || D.readyState === 'loading') return;
+    building = true; S.dirty = false; S.lastSnap = now;
+    var sn; try { sn = snapshot(); } catch (e) { building = false; return; }
+    if (sn.html === S.lastHtml && !sn.meta.private) { building = false; return; }
+    S.lastHtml = sn.html; var seq = ++S.seq;
+    var done = function (html, meta, gap) { snapOut = { seq: seq, html: html, meta: meta }; S.gap = gap; building = false; flush(); };
+    if (sn.html && window.CompressionStream) gz(sn.html).then(function (z) { if (z.length > 850000) { sn.meta.big = 1; done('', sn.meta, 2500); } else { sn.meta.z = 1; done(z, sn.meta, z.length < 60000 ? 450 : z.length < 160000 ? 1000 : 2500); } }).catch(function () { building = false; });
+    else { if (sn.html.length > 850000) { sn.meta.big = 1; sn.html = ''; } done(sn.html, sn.meta, 1100); }
+  }
+  function pull() {      // the answer comes the moment the admin does something (the server holds the request for up to 5 seconds)
     if (!S.run) return;
-    api('mpoll', body).then(function (j) {
-      if (!S.run) return;
-      if (j.http === 401 || j.gone || j.http === 404) { end('The session has ended.'); return; }
-      if (!j.ok && !j.st) { S.fails++; if (S.fails > 20) { end('The connection was lost.'); return; } }
-      else S.fails = 0;
-      apply(j);
+    api('mpoll', { since: S.since, wait: 1 }).then(function (j) {
+      if (!state(j)) return;
       (j.cmds || []).forEach(function (c) { S.since = Math.max(S.since, +c.id); try { exec(c); } catch (e) { } });
-      if (j.st && j.st !== 'active') { end(j.st === 'ended' && j.why === 'time' ? 'The time is up.' : j.why === 'admin' ? 'Support ended the session.' : 'The session has ended.'); return; }
-      paintBar();
-    }).catch(function () { S.fails++; if (S.fails > 20) end('The connection was lost.'); }).then(function () { if (S.run) setTimeout(loop, D.hidden ? 1500 : 450); });
+    }).catch(function () { S.fails++; }).then(function () { if (S.run) setTimeout(pull, S.fails ? 900 : 15); });
   }
   function start() {
     if (S.run) return; S.run = true; S.dirty = true; S.since = +(sg('pzg_rc_since') || 0);
-    var wait = function () { buildUi(); watch(); S.ev.push({ k: 'pg', d: JSON.stringify({ p: location.pathname, t: D.title.slice(0, 80) }) }); loop(); S.timer = setInterval(paintBar, 1000); };
+    var wait = function () { buildUi(); watch(); S.ev.push({ k: 'pg', d: JSON.stringify({ p: location.pathname, t: D.title.slice(0, 80) }) }); S.sched = setInterval(function () { snapTick(); flush(); }, 60); pull(); S.timer = setInterval(paintBar, 1000); };
     if (D.body) wait(); else D.addEventListener('DOMContentLoaded', wait);
     setInterval(function () { ss('pzg_rc_since', String(S.since)); }, 1500);
   }
   function end(msg) {
-    if (!S.run && !msg) return; S.run = false; clearInterval(S.timer); if (S.obs) S.obs.disconnect();
+    if (!S.run && !msg) return; S.run = false; clearInterval(S.timer); clearInterval(S.sched); if (S.obs) S.obs.disconnect();
     ss(K_RUN, null); ss('pzg_rc_since', null); destroyUi(); toast(msg || 'Remote help ended.');
   }
 
