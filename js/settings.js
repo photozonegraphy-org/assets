@@ -748,6 +748,16 @@
     bindPref('#aiOffToggle', 'ai_off', 'AI features turned off', 'AI features turned on');
     bindPref('#milestoneEmailToggle', 'milestone_emails', 'Milestone emails on', 'Milestone emails off');
     bindPref('#linkEmailToggle', 'link_emails', 'Link emails on', 'Link emails off');
+    (function () {
+      var t = $('#emailOnlyToggle'); if (!t) return;
+      t.addEventListener('change', function () {
+        postJSON('/update_ai_preference', { email_only: t.checked ? 1 : 0 }).then(function (r) {
+          if (!r.success) throw new Error(r.error || 'Could not save that setting.');
+          var p = $('#eoPill'); if (p) { p.textContent = t.checked ? 'On' : 'Off'; p.classList.toggle('ok', t.checked); }
+          toast(t.checked ? 'Email-only sign-in is on' : 'Email-only sign-in is off', 'success');
+        }).catch(function (e) { toast(e.message, 'error'); t.checked = !t.checked; });
+      });
+    })();
     /* badges + certificate order */
     badgeCount();
     var bg = $('#badgePickerGrid');
