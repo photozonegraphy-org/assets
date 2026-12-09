@@ -27,7 +27,7 @@
   function open(id) { var m = document.getElementById(id); if (!m) return; m.classList.add('open'); document.documentElement.style.overflow = 'hidden'; var f = $('input:not([type=hidden]),select', m); if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, 80); }
   function close(id) { var m = typeof id === 'string' ? document.getElementById(id) : id; if (!m) return; m.classList.remove('open'); if (!$('.modal.open')) document.documentElement.style.overflow = ''; if (m._onclose) { var cb = m._onclose; m._onclose = null; cb(); } }
   document.addEventListener('click', function (e) {
-    var c = e.target.closest('#msStepModal [data-close],#msEmailModal [data-close],#msDomainModal [data-close],#msCountryModal [data-close]');
+    var c = e.target.closest('#msStepModal [data-close],#msEmailModal [data-close],#msDomainModal [data-close],#msCountryModal [data-close],#actModal [data-close]');
     if (c) close(c.closest('.modal'));
   });
   function showErr(id, msg) { var el = document.getElementById(id); if (!el) return; el.textContent = msg || ''; el.hidden = !msg; }
@@ -196,7 +196,8 @@
       }).catch(function (e) { if (off === 0) al.innerHTML = '<div class="plist-empty">' + esc(e.message) + '</div>'; }).then(function () { if (more) busy(more, false); });
     };
     if (more) more.addEventListener('click', load);
-    load();
+    var openA = $('#openActivity'), loadedA = false;      // the list loads when the window is opened
+    if (openA) openA.addEventListener('click', function () { open('actModal'); if (!loadedA) { loadedA = true; load(); } });
   }
 
   /* optional picture descriptions (own profile picture and banner) */

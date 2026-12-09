@@ -1,0 +1,29 @@
+/* PhotoZone Cloud - PIN lock screen, plain look. Loaded after cloud-pro.css.
+   The lock sits under the site navbar and beside the left sidebar and AI bar, so none of them is covered. */
+html body:not(#_):not(#__) .pzc-lock {
+    position: fixed; top: var(--pz-h, 64px); left: var(--pzsb-w, 0px); right: var(--pzai-w, 0px); bottom: 0; inset-inline: var(--pzsb-w, 0px) var(--pzai-w, 0px);
+    z-index: 900; display: flex; align-items: flex-start; justify-content: center; padding: clamp(24px, 9vh, 96px) 16px 24px;
+    background: var(--bg, #fff) !important; background-image: none !important; overflow: auto; overscroll-behavior: contain;
+}
+html body:not(#_):not(#__) .pzc-lock .pzc-lock-card {
+    width: min(340px, 100%); padding: 0; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; text-align: left; display: block;
+}
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-badge { display: none; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-logo { font-size: .8rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-3, #5c635d); margin: 0 0 6px; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lock-card h2 { font-size: 1.4rem; font-weight: 700; margin: 0 0 6px; color: var(--ink, #101311); }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-sub { font-size: .95rem; line-height: 1.5; color: var(--ink-3, #5c635d); margin: 0 0 20px; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-dots { display: flex; justify-content: flex-start; gap: 12px; height: 20px; margin: 0 0 6px; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-dots i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink-3, #5c635d); background: transparent; transform: none; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-dots i.on { background: var(--ink, #101311); border-color: var(--ink, #101311); transform: none; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-err { min-height: 1.4em; margin: 6px 0 12px; font-size: .9rem; color: #b3392c; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin: 0; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-key { height: 52px; max-height: none; aspect-ratio: auto; border-radius: 6px; border: 1px solid var(--line, #d9dcd9); background: var(--bg, #fff); color: var(--ink, #101311); font-size: 1.15rem; font-weight: 600; box-shadow: none; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-key:hover { background: var(--bg-soft, #f3f4f3); }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-key:active { transform: none; background: var(--bg-soft, #e9ebe9); }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-key.small { font-size: .85rem; font-weight: 500; color: var(--ink-3, #5c635d); background: none; border-color: transparent; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-go, html body:not(#_):not(#__) .pzc-lock .pzc-lk-pk { width: 100%; height: 44px; border-radius: 6px; margin: 12px 0 0; box-shadow: none; background-image: none; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 16px; padding-top: 0; border-top: 0; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-forgot { min-height: 40px; padding: 0; justify-content: flex-start; font-size: .9rem; color: var(--ink-2, #2c322e); text-decoration: underline; background: none; border: 0; }
+html body:not(#_):not(#__) .pzc-lock .pzc-lk-key:focus-visible, html body:not(#_):not(#__) .pzc-lock .pzc-lk-forgot:focus-visible, html body:not(#_):not(#__) .pzc-lock .pzc-lk-pk:focus-visible { outline: 2px solid #1b6fd1; outline-offset: 2px; }
+@media (max-width: 860px) { html body:not(#_):not(#__) .pzc-lock { left: 0; right: 0; inset-inline: 0; } }
+@media (max-height: 640px) { html body:not(#_):not(#__) .pzc-lock { padding-top: 16px; } html body:not(#_):not(#__) .pzc-lock .pzc-lk-key { height: 44px; } }
