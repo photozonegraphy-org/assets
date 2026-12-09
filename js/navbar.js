@@ -789,6 +789,32 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
     }
     const pre = document.createElement('link'); pre.rel = 'preload'; pre.as = 'image'; pre.href = LOGO; document.head.appendChild(pre);
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    /* Page protection: the bar looks the same on every page, whatever the page's own CSS does.
+       1) every rule of the bar gets a higher weight than any normal page rule, 2) everything the bar does not style itself falls back to the
+       browser default (all:revert) instead of taking the page's look. Switch off for testing: localStorage.pzNavIso = '0'. */
+    try {
+      let off = false; try { off = localStorage.getItem('pzNavIso') === '0'; } catch (e) { }
+      if (!off && st.sheet) {
+        const B = ':not(#pz-i1):not(#pz-i2)';
+        const cut = (t) => { const o = []; let d = 0, q = '', cur = ''; for (const ch of t) { if (q) { cur += ch; if (ch === q) q = ''; continue; } if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; } if (ch === '(' || ch === '[') d++; else if (ch === ')' || ch === ']') d--; if (ch === ',' && d === 0) { o.push(cur); cur = ''; } else cur += ch; } if (cur.trim()) o.push(cur); return o; };
+        const lift = (rules) => {
+          for (const r of rules) {
+            if (r.type === 1) {
+              const sel = cut(r.selectorText).map((x) => { x = x.trim(); return /^(:root|html|body)(?![\w-])/i.test(x) ? x : 'html' + B + ' ' + x; }).join(',');
+              try { r.selectorText = sel; } catch (e) { }
+            } else if ((r.type === 4 || r.type === 12) && r.cssRules) lift(r.cssRules);
+          }
+        };
+        lift(st.sheet.cssRules);
+        const ROOTS = ['.pz-header', '.pz-bnav', '.pz-drawer', '.pz-sheet', '.pz-sov', '.pz-scrim', '.pzsb', '.pzsb-tab', '.pzsb-mm-bg'];
+        const EX = '.pz-nl,.pz-res,[class*="sx-"],[class*="pzn-"]';      // lists drawn by other scripts keep their own styles
+        const IN = ROOTS.map((r) => r + ',' + r + ' *').join(',');
+        const G = 'html' + B + ' :where(' + IN + '):where(:not(' + EX + '):not(:is(' + EX + ') *))';
+        try { st.sheet.insertRule(G + '{all:revert}', 0); } catch (e) { }
+        try { st.sheet.insertRule(G.replace(/\)$/, ')::before') + '{all:revert}', 1); } catch (e) { }
+        try { st.sheet.insertRule(G.replace(/\)$/, ')::after') + '{all:revert}', 2); } catch (e) { }
+      }
+    } catch (e) { }
     try { const s = JSON.parse(sessionStorage.getItem('pzg_ai_state')); if (s && s.open && window.innerWidth >= 1024) document.documentElement.classList.add('pz-ai-open'); } catch (e) { }
 
     /* ---------- state: who is looking (one request shared by the bar and the sidebar) ---------- */
