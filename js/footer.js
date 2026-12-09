@@ -229,8 +229,9 @@
   #pzg-footer .ft-rates a { display: flex; align-items: center; min-height: 36px; font-size: 13px; }
   #pzg-footer .ft-rates img { height: 28px; max-width: 130px; }
   #pzg-footer .ft-trust { border-top: 1px solid var(--ft-line); padding-top: 18px; padding-bottom: 18px; }
-  #pzg-footer .ft-badge-track { display: flex; align-items: center; width: max-content; animation: pzg-ft-move var(--ft-badge-duration, 80s) linear infinite !important; animation-play-state: running !important; }
-  #pzg-footer .ft-badge-track:hover { animation-play-state: paused !important; }
+  #pzg-footer .ft-badge-track { display: flex; align-items: center; width: max-content; opacity: 0; transition: opacity .4s; animation: pzg-ft-move var(--ft-badge-duration, 80s) linear infinite !important; animation-play-state: paused !important; }
+  #pzg-footer .ft-badge-track.is-ready { opacity: 1; animation-play-state: running !important; }
+  #pzg-footer .ft-badge-track.is-ready:hover { animation-play-state: paused !important; }
   #pzg-footer .ft-badge-track a { display: flex; flex-shrink: 0; align-items: center; height: 80px; margin-right: 44px; }
   #pzg-footer .ft-badge-track img { width: auto; max-width: none; }
   #pzg-footer .ft-open { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 20px 30px; }
@@ -344,7 +345,7 @@
 
   function badgeLink(b, hidden) {
     return '<a href="' + b.href + '"' + NEW_TAB + (hidden ? ' tabindex="-1" aria-hidden="true"' : '') + '>' +
-      '<img src="' + b.src + '" alt="' + (hidden ? '' : b.alt) + '" height="' + b.show + '" loading="lazy" decoding="async" draggable="false"></a>';
+      '<img src="' + b.src + '" alt="' + (hidden ? '' : b.alt) + '" height="' + b.show + '" decoding="async" draggable="false"></a>';
   }
 
   /* Two identical halves, the track slides left by exactly one half, so it loops without a jump. */
@@ -401,7 +402,7 @@
       '<div class="ft-wrap ft-partners">' + heading('Our partners') +
       '<div class="ft-marquee"><div class="ft-track">' + marqueeHTML() + '</div></div></div>' +
       '<div class="ft-wrap"><div class="ft-pair">' + rate + open + '</div></div>' +
-      '<div class="ft-wrap ft-trust">' + heading('Security and trust checks') +
+      '<div class="ft-wrap ft-trust">' + heading('Checked and Verified by') +
       '<div class="ft-marquee"><div class="ft-badge-track">' + badgeMarqueeHTML() + '</div></div></div>' +
       '<div class="ft-bottom-line"><div class="ft-wrap ft-bottom">' +
       '<span>© ' + new Date().getFullYear() + ' <strong>PhotoZone Graphy</strong> — Connecting the world through photography</span>' +
@@ -476,14 +477,39 @@
     footer.innerHTML = footerHTML();
     document.body.appendChild(footer);
     watchLogin(footer);
-    // A badge whose site is down (or whose picture is not uploaded yet) hides itself in both halves.
-    footer.querySelectorAll('.ft-badge-track img').forEach(function (img, i, all) {
-      img.addEventListener('error', function () {
-        var half = all.length / 2, mate = all[(i + half) % all.length];
-        img.parentNode.style.display = 'none';
-        if (mate) mate.parentNode.style.display = 'none';
+    startBadgeMarquee(footer);
+  }
+
+  /* The badge strip starts only after every picture has loaded or failed, so its width never changes
+     while it moves (that was the jump). Broken badges are hidden first, then the speed is set from the real width. */
+  function startBadgeMarquee(footer) {
+    var track = footer.querySelector('.ft-badge-track');
+    if (!track) return;
+    var imgs = Array.prototype.slice.call(track.querySelectorAll('img'));
+    var half = imgs.length / 2, left = imgs.length, started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      imgs.forEach(function (img, i) {
+        if (img.pzgFailed) {
+          img.parentNode.style.display = 'none';
+          var mate = imgs[(i + half) % imgs.length];
+          if (mate) mate.parentNode.style.display = 'none';
+        }
       });
+      var w = 0, items = track.children;
+      for (var k = 0; k < items.length / 2; k++) {
+        if (items[k].style.display !== 'none') w += items[k].offsetWidth + parseFloat(getComputedStyle(items[k]).marginRight || 0);
+      }
+      track.style.setProperty('--ft-badge-duration', Math.max(30, Math.round(w / 45)) + 's');
+      track.classList.add('is-ready');
+    }
+    function done() { if (--left <= 0) start(); }
+    imgs.forEach(function (img) {
+      if (img.complete) done();
+      else { img.addEventListener('load', done); img.addEventListener('error', function () { img.pzgFailed = true; done(); }); }
     });
+    setTimeout(start, 6000);
   }
 
   window.pzgFooter = window.pzgFooter || {};
