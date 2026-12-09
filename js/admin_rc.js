@@ -329,13 +329,24 @@
       var h = head('Remote help', 'Sessions where an admin looked at, or worked in, a member\'s open tab. Start one from the member\'s page. Admins only. The member always has to say yes first.', '');
       h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>When</th><th>Member</th><th>Admin</th><th>Status</th><th>Allowed</th><th>Minutes</th><th>Clicks</th><th>Keys</th><th></th></tr></thead><tbody>' +
         (rows.map(function (r) {
-          return '<tr><td>' + e(r.created_at) + '</td><td><a href="#users/' + e(r.user_id) + '">@' + e(r.username || r.user_id) + '</a></td><td>@' + e(r.admin_name || r.admin_id) + '</td><td><span class="badge b-' + (r.status === 'active' ? 'good' : r.status === 'requested' ? 'warn' : 'bad') + '">' + e(r.status) + '</span> ' + e(r.end_reason || '') + '</td><td>' + (r.status === 'requested' ? '-' : (r.level === 'control' ? 'View and control' : 'View only')) + '</td><td>' + e(r.total_min) + '</td><td>' + e(r.n_click) + '</td><td>' + e(r.n_key) + '</td><td>' + ((r.status === 'active' || r.status === 'requested') ? '<button class="btn sm" data-rcres="' + e(r.id) + '|' + e(r.username || '') + '">Open</button>' : '') + '</td></tr>';
+          return '<tr><td>' + e(r.created_at) + '</td><td><a href="#users/' + e(r.user_id) + '">@' + e(r.username || r.user_id) + '</a></td><td>@' + e(r.admin_name || r.admin_id) + '</td><td><span class="badge b-' + (r.status === 'active' ? 'good' : r.status === 'requested' ? 'warn' : 'bad') + '">' + e(r.status) + '</span> ' + e(r.end_reason || '') + '</td><td>' + (r.status === 'requested' ? '-' : (r.level === 'control' ? 'View and control' : 'View only')) + '</td><td>' + e(r.total_min) + '</td><td>' + e(r.n_click) + '</td><td>' + e(r.n_key) + '</td><td>' + ((r.status === 'active' || r.status === 'requested') ? '<button class="btn sm" data-rcres="' + e(r.id) + '|' + e(r.username || '') + '">Open</button>' : '') + (r.accepted_at ? ' <button class="btn sm" data-rclog="' + e(r.id) + '">Details</button>' : '') + '</td></tr>';
         }).join('') || '<tr><td colspan="9" class="muted">No sessions yet.</td></tr>') + '</tbody></table></div></div>';
       view.innerHTML = h;
     });
   }
+  function showLog(id) {
+    call('alog', { s: id }).then(function (j) {
+      if (!j.ok) { toast(j.error || 'Could not load.', true); return; }
+      var o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+      var label = { acc: 'Allowed', lvl: 'Control', ext: 'Time', chat: 'Member chat', say: 'Support chat', goto: 'Opened page', nav: 'Navigation', reload: 'Reload', reqctl: 'Asked for control', req: 'Request', tool: 'Tool', page: 'Page' };
+      o.innerHTML = '<div style="background:#fff;color:#14181d;width:100%;max-width:640px;max-height:90vh;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;font:14px/1.45 system-ui,sans-serif"><div style="padding:14px 18px;border-bottom:1px solid #e3e6e8;display:flex;gap:10px;align-items:center"><b style="flex:1;font-size:16px">Session ' + e(id) + ' - what was recorded</b><button class="btn sm" data-x>Close</button></div><div style="padding:12px 18px;overflow:auto">' +
+        '<div style="color:#b3392c;margin:0 0 10px">* Kept for 90 days. Page copies, typed text and click spots are never saved. Summary email to the member: ' + (j.mailed === 1 ? 'sent' : j.mailed === 0 ? 'could not be sent' : 'not sent') + '.</div>' +
+        ((j.rows || []).map(function (r) { return '<div style="padding:5px 0;border-bottom:1px solid #eef0f1"><span style="color:#6b747c">' + e(String(r.at).slice(11, 19)) + '</span> <b>' + e(label[r.kind] || r.kind) + '</b> ' + e(r.text) + '</div>'; }).join('') || '<div style="color:#6b747c">Nothing recorded.</div>') + '</div></div>';
+      o.onclick = function (ev) { if (ev.target === o || ev.target.hasAttribute('data-x')) o.remove(); }; document.body.appendChild(o);
+    });
+  }
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-rcstart],[data-rcres]'); if (!b) return;
+    var b = ev.target.closest('[data-rcstart],[data-rcres],[data-rclog]'); if (!b) return; if (b.dataset.rclog) { showLog(+b.dataset.rclog); return; }
     if (b.dataset.rcstart) { var p = b.dataset.rcstart.split('|'); if (!confirm('Ask @' + p[2] + ' for remote help (' + (p[0] === 'control' ? 'view and control' : 'view only') + ')? They see a window and choose.')) return; open(+p[1], p[2], p[0]); }
     else { var q = b.dataset.rcres.split('|'); resumeSession(+q[0], q[1]); }
   });

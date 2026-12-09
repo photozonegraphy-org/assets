@@ -32,26 +32,59 @@
   }
 
   /* ---------------------------------------------------------- consent window */
+  function css() {
+    if (D.getElementById('pzrc-css')) return;
+    var st = D.createElement('style'); st.id = 'pzrc-css';
+    st.textContent = '.pzrc-ov{position:fixed;inset:0;z-index:2147483200;background:rgba(10,14,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;font:15px/1.5 ' + FONT + ';-webkit-text-size-adjust:100%}' +
+      '.pzrc-bx{background:#fff;color:#14181d;width:100%;max-width:540px;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border-radius:14px;box-shadow:0 16px 60px rgba(0,0,0,.35);display:flex;flex-direction:column}' +
+      '.pzrc-bd{padding:20px 22px 8px;overflow:auto;overscroll-behavior:contain}.pzrc-ft{padding:12px 22px 18px;border-top:1px solid #e3e6e8;background:#fff;position:sticky;bottom:0}' +
+      '.pzrc-h{font-weight:700;font-size:19px;line-height:1.3;margin:0 0 4px}.pzrc-p{color:#3d454e;margin:0 0 12px}' +
+      '.pzrc-hl{border-left:4px solid ' + ACCENT + ';background:#f1f8f5;padding:12px 14px;margin:0 0 14px;border-radius:0 8px 8px 0;outline:2px solid ' + ACCENT + ';outline-offset:-2px}' +
+      '.pzrc-hl b{display:block;font-size:16px;color:' + ACCENT + ';margin-bottom:6px}.pzrc-hl div{margin:3px 0;font-weight:600}' +
+      '.pzrc-g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}.pzrc-g h4{margin:0 0 4px;font-size:13.5px}.pzrc-g ul{margin:0;padding:0 0 0 18px;font-size:14px;color:#3d454e}.pzrc-g li{margin:2px 0}' +
+      '.pzrc-y{color:' + ACCENT + '}.pzrc-n{color:#b3392c}' +
+      '.pzrc-sm{font-size:13.5px;color:#3d454e;margin:0 0 10px}.pzrc-star{font-size:13px;color:#b3392c;margin:0 0 10px}' +
+      '.pzrc-ck{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;font-size:14.5px;cursor:pointer}.pzrc-ck input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:' + ACCENT + '}.pzrc-ck a{color:' + ACCENT + ';text-decoration:underline}' +
+      '.pzrc-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.pzrc-b{font:inherit;font-size:14px;padding:10px 16px;min-height:44px;border-radius:8px;cursor:pointer;border:1px solid #cfd5db;background:#fff;color:#14181d}' +
+      '.pzrc-b.pri{background:' + ACCENT + ';border-color:' + ACCENT + ';color:#fff;font-weight:600}.pzrc-b.out{border-color:' + ACCENT + ';color:' + ACCENT + '}.pzrc-b:disabled{opacity:.4;cursor:not-allowed}.pzrc-b:focus-visible,.pzrc-ck input:focus-visible{outline:3px solid #1b6fd1;outline-offset:2px}' +
+      '.pzrc-pm{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483250;background:#fff;color:#14181d;border:1px solid #cfd5db;border-radius:12px;padding:16px;width:min(460px,calc(100vw - 24px));box-shadow:0 12px 40px rgba(0,0,0,.3);font:15px/1.45 ' + FONT + '}' +
+      '@media(max-width:560px){.pzrc-ov{align-items:flex-end;padding:0}.pzrc-bx{max-width:none;border-radius:16px 16px 0 0;max-height:94dvh}.pzrc-g{grid-template-columns:1fr}.pzrc-bd{padding:16px 16px 6px}.pzrc-ft{padding:10px 16px calc(14px + env(safe-area-inset-bottom))}.pzrc-row{flex-direction:column-reverse}.pzrc-b{width:100%}}' +
+      '@media(prefers-reduced-motion:no-preference){.pzrc-bx{animation:pzrcin .18s ease-out}@keyframes pzrcin{from{transform:translateY(12px);opacity:0}}}';
+    D.head.appendChild(st);
+  }
+  function mk(tag, cls, txt) { var n = D.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+  function list(items, cls) { var ul = mk('ul'); items.forEach(function (t) { ul.appendChild(mk('li', cls, t)); }); return ul; }
   function consent() {
-    if (D.getElementById('pzrc-ask')) return;
-    var wrap = el('div', 'position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;font:15px/1.5 ' + FONT);
-    wrap.id = 'pzrc-ask'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
-    var box = el('div', 'background:#fff;color:#14181d;max-width:480px;width:100%;max-height:92vh;overflow:auto;border-radius:14px;padding:24px 24px 20px;box-shadow:0 16px 60px rgba(0,0,0,.35)');
-    box.appendChild(el('div', 'font-weight:700;font-size:19px;margin-bottom:6px', 'PhotoZone support wants to help you'));
-    box.appendChild(el('div', 'color:#3d454e;margin-bottom:12px', (S.who ? S.who + ' from our team' : 'Our team') + ' asks to look at this browser tab and help you with it. Nothing is shared unless you press Allow.'));
-    var ul = el('ul', 'margin:0 0 12px 18px;padding:0;color:#3d454e;font-size:14px');
-    ['They see only this tab, only pages of photozonegraphy.com, and only while the session runs.',
-      'Passwords, card numbers and code fields are blanked. Sign-in, settings, checkout and mailbox pages are never shown.',
-      (S.rq === 'control' ? 'If you choose "view and control", they can also click, scroll and type for you. You can switch control off or stop at any time.' : 'They can only look and point. They cannot click or type for you.'),
-      'The session ends by itself after 15 minutes. You can add 15 more, up to 2 hours in all.'].forEach(function (t) { var li = el('li', 'margin:3px 0', t); ul.appendChild(li); });
-    box.appendChild(ul);
-    box.appendChild(el('div', 'font-size:12.5px;color:#b3392c;margin-bottom:14px', '* Only allow this if you asked for help or you know the person. PhotoZone staff never need your password.'));
-    var row = el('div', 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end');
-    row.appendChild(btn('Decline', '', function () { api('mdecline').then(function () { wrap.remove(); ss(K_ASK, null); }); }));
-    row.appendChild(btn('Allow view only', 'border-color:' + ACCENT + ';color:' + ACCENT, function () { accept('view', wrap); }));
-    if (S.rq === 'control') row.appendChild(btn('Allow view and control', 'background:' + ACCENT + ';border-color:' + ACCENT + ';color:#fff;font-weight:600', function () { accept('control', wrap); }));
-    box.appendChild(row); wrap.appendChild(box); D.body.appendChild(wrap);
-    var f = row.lastChild; if (f) f.focus();
+    if (D.getElementById('pzrc-ask')) return; css();
+    var wrap = mk('div', 'pzrc-ov'); wrap.id = 'pzrc-ask'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-labelledby', 'pzrc-t');
+    var box = mk('div', 'pzrc-bx'), bd = mk('div', 'pzrc-bd'), ft = mk('div', 'pzrc-ft');
+    var h = mk('h2', 'pzrc-h', 'PhotoZone support asks to help you'); h.id = 'pzrc-t'; bd.appendChild(h);
+    bd.appendChild(mk('p', 'pzrc-p', (S.who ? S.who + ' from our team' : 'Our team') + ' wants to look at this tab. Nothing is shared until you accept.'));
+    var hl = mk('div', 'pzrc-hl'); hl.appendChild(mk('b', '', 'Your privacy comes first'));
+    ['Support sees only the PhotoZone page you are on.', 'Your notifications and messages stay hidden.', 'Your mailbox, settings and sign-in stay hidden.', 'Passwords and card numbers stay hidden.'].forEach(function (t) { hl.appendChild(mk('div', '', t)); });
+    bd.appendChild(hl);
+    var g = mk('div', 'pzrc-g'), a = mk('div'), b = mk('div');
+    a.appendChild(mk('h4', 'pzrc-y', 'Support can')); a.appendChild(list(['See PhotoZone pages in this tab', 'Point at things for you', S.rq === 'control' ? 'Click, scroll and type, only if you allow control' : 'Nothing more: view only', 'Ask you before any extra step']));
+    b.appendChild(mk('h4', 'pzrc-n', 'Support cannot')); b.appendChild(list(['See your notifications or messages', 'Open your mailbox, settings or checkout', 'Read passwords or card fields', 'See other tabs, apps or files', 'Act outside photozonegraphy.com']));
+    g.appendChild(a); g.appendChild(b); bd.appendChild(g);
+    bd.appendChild(mk('p', 'pzrc-sm', 'You stay in charge: 15 minutes, add 15 more, stop or switch control off at any time.'));
+    bd.appendChild(mk('p', 'pzrc-sm', 'After the session we email you a full summary: time, chat, tools, clicks and pages. We keep it for 90 days.'));
+    bd.appendChild(mk('p', 'pzrc-star', '* Only accept if you asked for help or you know the person. We never need your password.'));
+    var lab = mk('label', 'pzrc-ck'), cb = D.createElement('input'); cb.type = 'checkbox'; cb.id = 'pzrc-ok';
+    var tx = mk('span'); tx.appendChild(D.createTextNode('I accept the '));
+    [['Privacy Policy', '/legal/privacy-policy'], [' Terms', '/legal/terms']].forEach(function (x, i) { var l = mk('a', '', x[0].trim()); l.href = x[1]; l.target = '_blank'; l.rel = 'noopener'; if (i) tx.appendChild(D.createTextNode(' and ')); tx.appendChild(l); });
+    tx.appendChild(D.createTextNode(' for this session.')); lab.appendChild(cb); lab.appendChild(tx);
+    ft.appendChild(lab);
+    var row = mk('div', 'pzrc-row');
+    var bDec = mk('button', 'pzrc-b', 'Decline'), bV = mk('button', 'pzrc-b out', 'Allow view only'), bC = S.rq === 'control' ? mk('button', 'pzrc-b pri', 'Allow view and control') : null;
+    [bDec, bV, bC].forEach(function (x) { if (x) x.type = 'button'; });
+    bDec.onclick = function () { api('mdecline').then(function () { wrap.remove(); ss(K_ASK, null); }); };
+    bV.onclick = function () { if (cb.checked) accept('view', wrap); }; if (bC) bC.onclick = function () { if (cb.checked) accept('control', wrap); };
+    function sync() { [bV, bC].forEach(function (x) { if (x) { x.disabled = !cb.checked; x.title = cb.checked ? '' : 'Tick the box first'; } }); }
+    cb.onchange = sync; sync();
+    row.appendChild(bDec); row.appendChild(bV); if (bC) row.appendChild(bC); ft.appendChild(row);
+    box.appendChild(bd); box.appendChild(ft); wrap.appendChild(box); D.body.appendChild(wrap);
+    box.tabIndex = -1; cb.focus();
   }
   function accept(level, wrap) {
     api('maccept', { level: level }).then(function (j) {
@@ -127,6 +160,13 @@
     [].forEach.call(root.querySelectorAll('[data-rc-mask]'), function (n) { n.textContent = '••••'; });
     var all = root.querySelectorAll('*');
     for (var k = 0; k < all.length && k < 9000; k++) { var at = all[k].attributes; for (var q = at.length - 1; q >= 0; q--) { var nm = at[q].name; if (nm.slice(0, 2) === 'on' || nm === 'nonce' || nm === 'integrity') all[k].removeAttribute(nm); } }
+    /* what the admin must never see: notifications, messages, the AI chat, the live chat, toasts. Their content is removed from the copy. */
+    var HIDE = '.pz-nl,.pz-badge,[class*="pzn-"],[class*="pza-"],[id^="pza"],[class*="pzlc"],[id^="lc-"],[class*="livechat"],[id*="livechat"],[class*="toast"],[id*="toast"]';
+    [].forEach.call(root.querySelectorAll(HIDE), function (n) {
+      if (n.parentElement && n.parentElement.closest(HIDE)) return;
+      var big = n.matches('.pz-nl,[class*="pza-"],[class*="pzlc"],[class*="livechat"],[id*="livechat"],[class*="toast"],[id*="toast"]');
+      n.textContent = big ? 'Hidden for your privacy' : ''; n.setAttribute('data-rc-hidden', '1');
+    });
     var cv = D.documentElement.querySelectorAll('canvas'), ccl = root.querySelectorAll('canvas');
     for (var c = 0; c < cv.length && c < ccl.length && c < 6; c++) { try { var im = D.createElement('img'); im.src = cv[c].toDataURL('image/jpeg', 0.5); im.width = cv[c].clientWidth; im.height = cv[c].clientHeight; ccl[c].replaceWith(im); } catch (e) { } }
     var head = root.querySelector('head'); if (head) { var base = D.createElement('base'); base.href = location.href; head.insertBefore(base, head.firstChild); }
@@ -214,25 +254,23 @@
   function showPtr(x, y) { ptr.style.display = 'block'; ptr.style.transform = 'translate(' + x + 'px,' + y + 'px)'; clearTimeout(showPtr.t); showPtr.t = setTimeout(function () { ptr.style.display = 'none'; }, 3500); }
   function highlight(x, y, t) { ripple(x, y); if (t) { var l = el('div', 'position:fixed;z-index:2147483145;pointer-events:none;background:#e5412d;color:#fff;font:600 13px ' + FONT + ';padding:5px 9px;border-radius:7px;max-width:260px;left:' + Math.min(x + 22, innerWidth - 200) + 'px;top:' + (y + 14) + 'px', t); l.className = 'pzrc-ui'; D.body.appendChild(l); setTimeout(function () { l.remove(); }, 6000); } }
   function reqControl() {
-    if (D.getElementById('pzrc-ctl')) return;
-    var w = el('div', 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:2147483250;background:#fff;color:#14181d;border:1px solid #cfd5db;border-radius:12px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);font:14px/1.4 ' + FONT + ';max-width:min(380px,92vw)');
-    w.id = 'pzrc-ctl'; w.className = 'pzrc-ui'; w.appendChild(el('div', 'font-weight:650;margin-bottom:6px', 'Support asks to control this tab'));
-    w.appendChild(el('div', 'color:#3d454e;margin-bottom:10px', 'They could then click, scroll and type for you. You can switch it off again at any time.'));
-    var r = el('div', 'display:flex;gap:8px;justify-content:flex-end'); r.appendChild(btn('Not now', '', function () { w.remove(); }));
-    r.appendChild(btn('Allow control', 'background:' + ACCENT + ';border-color:' + ACCENT + ';color:#fff', function () { w.remove(); S.rq = 'control'; api('mlevel', { level: 'control' }).then(function (j) { apply(j); paintBar(); }); }));
-    w.appendChild(r); D.body.appendChild(w);
+    if (D.getElementById('pzrc-ctl')) return; css();
+    var w = mk('div', 'pzrc-pm pzrc-ui'); w.id = 'pzrc-ctl'; w.setAttribute('role', 'alertdialog');
+    w.appendChild(mk('div', 'pzrc-h', 'Support asks to control this tab'));
+    w.appendChild(mk('p', 'pzrc-p', 'They could then click, scroll and type for you, only on PhotoZone pages. You can switch it off at any time.'));
+    var r = mk('div', 'pzrc-row'), n = mk('button', 'pzrc-b', 'Not now'), y = mk('button', 'pzrc-b pri', 'Allow control'); n.type = y.type = 'button';
+    n.onclick = function () { w.remove(); }; y.onclick = function () { w.remove(); S.rq = 'control'; api('mlevel', { level: 'control' }).then(function (j) { apply(j); paintBar(); }); };
+    r.appendChild(n); r.appendChild(y); w.appendChild(r); D.body.appendChild(w); y.focus();
   }
-
   /* A single action that needs its own yes: the member sees exactly what is asked and chooses. Nothing happens without the yes. */
   function askPerm(title, text, okLabel, noLabel, done) {
-    if (D.getElementById('pzrc-perm')) { done(false, 'busy'); return; }
-    var w = el('div', 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:2147483250;background:#fff;color:#14181d;border:1px solid #cfd5db;border-radius:12px;padding:14px 16px;max-width:min(440px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3);font:14px/1.4 ' + FONT);
-    w.id = 'pzrc-perm'; w.className = 'pzrc-ui'; w.appendChild(el('div', 'font-weight:650;margin-bottom:6px', title)); w.appendChild(el('div', 'color:#3d454e;margin-bottom:10px;white-space:pre-wrap', text));
-    var r = el('div', 'display:flex;gap:8px;justify-content:flex-end'), fin = false, T = setTimeout(function () { end(false); }, 60000);
+    if (D.getElementById('pzrc-perm')) { done(false, 'busy'); return; } css();
+    var w = mk('div', 'pzrc-pm pzrc-ui'); w.id = 'pzrc-perm'; w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-label', title);
+    w.appendChild(mk('div', 'pzrc-h', title)); var p = mk('p', 'pzrc-p', text); p.style.whiteSpace = 'pre-wrap'; w.appendChild(p);
+    var r = mk('div', 'pzrc-row'), fin = false, T = setTimeout(function () { end(false); }, 60000);
     function end(ok) { if (fin) return; fin = true; clearTimeout(T); w.remove(); done(ok); }
-    r.appendChild(btn(noLabel || 'No', '', function () { end(false); }));
-    r.appendChild(btn(okLabel || 'Allow', 'background:' + ACCENT + ';border-color:' + ACCENT + ';color:#fff', function () { end(true); }));
-    w.appendChild(r); D.body.appendChild(w);
+    var n = mk('button', 'pzrc-b', noLabel || 'No'), y = mk('button', 'pzrc-b pri', okLabel || 'Allow'); n.type = y.type = 'button'; n.onclick = function () { end(false); }; y.onclick = function () { end(true); };
+    r.appendChild(n); r.appendChild(y); w.appendChild(r); D.body.appendChild(w); y.focus();
   }
   function reply(a, ok, v) { var o = { a: a, ok: ok ? 1 : 0 }; if (v != null) o.v = v; S.ev.push({ k: 'perm', d: JSON.stringify(o) }); }
   function deviceInfo() {
