@@ -33,8 +33,9 @@
         '<span style="flex:1"></span>' +
         '<label style="display:flex;align-items:center;gap:6px">Mode <select id="rcMode" style="background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:4px 6px"><option value="point">Point (show the member)</option><option value="control">Control (click for them)</option></select></label>' +
         '<button id="rcReq" class="btn sm">Ask for control</button>' +
+        '<button id="rcBack" class="btn sm" title="Back">&larr; Back</button><button id="rcFwd" class="btn sm" title="Forward">Forward &rarr;</button><button id="rcHome" class="btn sm">Home page</button>' +
         '<input id="rcGo" placeholder="/page to open" style="width:150px;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:5px 8px"><button id="rcGoB" class="btn sm">Open page</button>' +
-        '<button id="rcRel" class="btn sm">Reload</button><button id="rcTop2" class="btn sm">Scroll to top</button>' +
+        '<button id="rcRel" class="btn sm">Reload</button><button id="rcTop2" class="btn sm">Top</button><button id="rcUp" class="btn sm">Page up</button><button id="rcDn" class="btn sm">Page down</button><button id="rcBot" class="btn sm">Bottom</button>' +
         '<button id="rcEnd" class="btn sm" style="background:#c4382c;border-color:#c4382c;color:#fff">End session</button><button id="rcClose" class="btn sm">Close window</button>' +
       '</div>' +
       '<div style="flex:1;min-height:0;display:flex">' +
@@ -67,6 +68,8 @@
           H('Ask the member') + B('diag', 'Device details') + B('clear', 'Clear saved site data') +
           '<div style="display:flex;gap:6px;margin:0 0 6px"><input id="rcQ" maxlength="200" placeholder="A yes or no question" style="flex:1;min-width:0;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:6px 8px"><button class="btn sm" data-tool="q">Ask</button></div>' +
           (st.diag ? H('Device details the member shared') + Object.keys(st.diag).map(function (k) { var v = st.diag[k]; return '<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #2a3037"><span style="width:70px;color:#8b949c;flex:none">' + e(k) + '</span><span style="word-break:break-word">' + e(Array.isArray(v) ? v.join('; ') : v) + '</span></div>'; }).join('') : '') +
+          H('Go to a page (needs control)') + [['/', 'Home'], ['/pricing', 'Pricing'], ['/contact', 'Contact'], ['/cloud', 'Cloud'], ['/transfer', 'Transfer']].map(function (x) { return '<button class="btn sm" data-go="' + x[0] + '" style="margin:0 6px 6px 0">' + x[1] + '</button>'; }).join('') +
+          (st.pages.length ? H('Pages the member visited') + st.pages.slice().reverse().filter(function (v, i, a) { return v && a.indexOf(v) === i; }).map(function (v) { return '<button class="btn sm" data-go="' + e(v) + '" style="margin:0 6px 6px 0">' + e(v) + '</button>'; }).join('') : '') +
           H('Quick replies') + ['One moment, I am looking.', 'Please do not close this tab.', 'Could you try that again?', 'Please refresh the page and tell me what you see.', 'It is fixed now. Please check.'].map(function (t, i) { return B('qr' + i, e(t), 'text-align:left;display:block;width:100%'); }).join('') +
           H('Mirror') + B('fit', 'Fit') + B('z100', '100%') + B('zin', 'Zoom +') + B('zout', 'Zoom -') + B('pause', st.paused ? 'Resume mirror' : 'Pause mirror') + B('snd', st.snd ? 'Sound on' : 'Sound off') +
           H('Notes (kept in this browser only)') + '<textarea id="rcNote" rows="5" style="width:100%;box-sizing:border-box;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:7px 9px;font:inherit">' + e(st.note || '') + '</textarea>' + B('dl', 'Download notes and log');
@@ -85,6 +88,7 @@
     function beep() { try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 660; g.gain.value = .05; o.start(); setTimeout(function () { o.stop(); c.close(); }, 140); } catch (x) { } }
     $('rcPane').addEventListener('input', function (ev) { if (ev.target.id === 'rcNote') { st.note = ev.target.value; try { localStorage.setItem('pzg_rc_note_' + sid, st.note); } catch (x) { } } });
     $('rcPane').addEventListener('click', function (ev) {
+      var g = ev.target.closest('[data-go]'); if (g) { if (!needCtl()) return; st.out.push({ k: 'goto', d: g.dataset.go }); lg('Opened ' + g.dataset.go); return; }
       var b = ev.target.closest('[data-tool]'); if (!b) return; var t = b.dataset.tool;
       if (t === 'diag' || t === 'clear') ask(t);
       else if (t === 'q') { var q = ($('rcQ').value || '').trim(); if (q) { ask('q', q); st.chat.push({ me: 1, t: 'Question: ' + q }); $('rcQ').value = ''; } }
@@ -206,8 +210,9 @@
       over.onkeydown = function (ev) {
         if (mode() !== 'control' || st.lv !== 'control') return;
         if (ev.ctrlKey || ev.metaKey) return;
-        if (ev.key.length === 1) { ev.preventDefault(); st.buf += ev.key; clearTimeout(st.bufT); st.bufT = setTimeout(flushBuf, 70); }
-        else if (['Backspace', 'Enter', 'Tab'].indexOf(ev.key) >= 0) { ev.preventDefault(); flushBuf(); st.out.push({ k: 'key', d: JSON.stringify({ k: ev.key }) }); }
+        if (ev.key === ' ') { ev.preventDefault(); st.buf += ' '; clearTimeout(st.bufT); st.bufT = setTimeout(flushBuf, 70); }
+        else if (ev.key.length === 1) { ev.preventDefault(); st.buf += ev.key; clearTimeout(st.bufT); st.bufT = setTimeout(flushBuf, 70); }
+        else if (['Backspace', 'Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].indexOf(ev.key) >= 0) { ev.preventDefault(); flushBuf(); st.out.push({ k: 'key', d: JSON.stringify({ k: ev.key }) }); }
       };
       over.onpaste = function (ev) { if (mode() !== 'control' || st.lv !== 'control') return; ev.preventDefault(); var t = (ev.clipboardData || window.clipboardData).getData('text'); if (t) st.out.push({ k: 'text', d: t.slice(0, 500) }); };
     }
@@ -228,8 +233,14 @@
     function cursorStyle() { if (over) over.style.cursor = (mode() === 'control' && st.lv === 'control') ? 'crosshair' : 'default'; }
     $('rcMode').onchange = function () { if (mode() === 'control' && st.lv !== 'control') { toast('The member allowed view only. Use "Ask for control".', true); $('rcMode').value = 'point'; } cursorStyle(); };
     $('rcReq').onclick = function () { st.out.push({ k: 'reqctl', d: '' }); lg('Asked the member for control.'); toast('Asked. The member decides.'); };
-    $('rcGoB').onclick = function () { var p = $('rcGo').value.trim(); if (!p) return; if (st.lv !== 'control') { toast('Needs control. The member allowed view only.', true); return; } st.out.push({ k: 'goto', d: p }); lg('Opened ' + p); };
+    $('rcGoB').onclick = function () { var p = $('rcGo').value.trim().replace(/^https?:\/\/([a-z0-9.-]*\.)?photozonegraphy\.com/i, ''); if (!p) return; if (p[0] !== '/') p = '/' + p; if (st.lv !== 'control') { toast('Needs control. The member allowed view only.', true); return; } st.out.push({ k: 'goto', d: p }); lg('Opened ' + p); };
     $('rcRel').onclick = function () { if (st.lv !== 'control') { toast('Needs control. The member allowed view only.', true); return; } st.out.push({ k: 'reload', d: '' }); lg('Reloaded the page.'); };
+    function needCtl() { if (st.lv !== 'control') { toast('Needs control. The member allowed view only.', true); return false; } return true; }
+    function nav(a) { if (!needCtl()) return; st.out.push({ k: 'nav', d: JSON.stringify({ a: a }) }); lg('Pressed ' + ({ back: 'Back', fwd: 'Forward', home: 'Home page' })[a] + '.'); }
+    $('rcBack').onclick = function () { nav('back'); }; $('rcFwd').onclick = function () { nav('fwd'); }; $('rcHome').onclick = function () { nav('home'); };
+    function jump(y) { st.cur = Math.max(0, y); st.aScroll = Date.now(); scrollFront(st.cur); st.out.push({ k: 'scroll', d: JSON.stringify({ y: Math.round(st.cur), x: 0 }) }); }
+    $('rcUp').onclick = function () { jump(st.cur - .85 * (st.ch || st.vh || 700)); }; $('rcDn').onclick = function () { jump(st.cur + .85 * (st.ch || st.vh || 700)); }; $('rcBot').onclick = function () { jump(1e7); };
+    $('rcGo').onkeydown = function (ev) { if (ev.key === 'Enter') $('rcGoB').click(); };
     $('rcTop2').onclick = function () { st.cur = 0; st.aScroll = Date.now(); scrollFront(0); st.out.push({ k: 'scroll', d: JSON.stringify({ y: 0 }) }); };
     function sendSay() { var t = $('rcSay').value.trim(); if (!t) return; $('rcSay').value = ''; st.chat.push({ me: 1, t: t }); st.out.push({ k: 'say', d: t }); paintPane(); }
     $('rcSayB').onclick = sendSay; $('rcSay').onkeydown = function (ev) { if (ev.key === 'Enter') sendSay(); };
@@ -237,7 +248,7 @@
     $('rcClose').onclick = function () { if (st.status === 'active' && !confirm('Close the window? The session keeps running until the time is up or you end it. You can open it again from the Remote help list.')) return; closeV(); };
 
     function paintTop() {
-      var s = st.status, lab = { requested: 'Waiting for the member', active: st.off != null && st.off > 12 ? 'Member disconnected? (' + st.off + 's)' : (st.lv === 'control' ? 'Live - view and control' : 'Live - view only'), ended: 'Ended', declined: 'Declined', expired: 'No answer' }[s] || s;
+      var s = st.status, lab = { requested: 'Waiting for the member', active: st.off != null && st.off > 12 ? 'Waiting for the member\'s page (' + st.off + 's)' : (st.lv === 'control' ? 'Live - view and control' : 'Live - view only'), ended: 'Ended', declined: 'Declined', expired: 'No answer' }[s] || s;
       var b = $('rcSt'); b.textContent = lab; b.style.background = s === 'active' ? (st.off != null && st.off > 12 ? '#7a5b12' : '#0b6e5c') : (s === 'requested' ? '#2a3037' : '#5a2a26');
       if (s === 'active') { var left = Math.max(0, st.exp - (Math.floor(Date.now() / 1000) + st.skew)); $('rcTm').textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) + ' left'; } else $('rcTm').textContent = '';
       $('rcReq').style.display = (s === 'active' && st.lv !== 'control') ? '' : 'none';

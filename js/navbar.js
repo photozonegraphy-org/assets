@@ -1923,3 +1923,6 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+/* Remote help: a page that has no presence script still picks up a running session (see rc-member.js) */
+(function () { try { if (window.PZGRc || !(sessionStorage.getItem('pzg_rc') || sessionStorage.getItem('pzg_rc_ask'))) return; var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210g'; s.async = true; (document.head || document.documentElement).appendChild(s); } catch (e) { } })();

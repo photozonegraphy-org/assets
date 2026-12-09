@@ -159,6 +159,19 @@
   function pressKey(k) {
     var n = D.activeElement;
     if (k === 'Tab') { var all = [].filter.call(D.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && x.offsetParent !== null && !blocked(x) && !inUi(x); }); var i = all.indexOf(n); var nx = all[(i + 1) % all.length]; if (nx) nx.focus(); return; }
+    var typing = n && (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable);
+    if (!typing && /^(PageDown|PageUp|Home|End|ArrowDown|ArrowUp|Space)$/.test(k)) {
+      var se = D.scrollingElement || D.documentElement, bo = getComputedStyle(D.body).overflowY, ho = getComputedStyle(D.documentElement).overflowY; if (bo === 'hidden' || ho === 'hidden') return;
+      var y = k === 'Home' ? 0 : k === 'End' ? se.scrollHeight : se.scrollTop + (k === 'PageDown' || k === 'Space' ? .85 * innerHeight : k === 'PageUp' ? -.85 * innerHeight : k === 'ArrowDown' ? 60 : -60);
+      se.scrollTo({ top: Math.max(0, y), behavior: 'instant' }); adminScrolledAt = Date.now(); return;
+    }
+    if (n && n !== D.body && blocked(n)) return;
+    if (/^(Escape|Arrow|Home|End|Page)/.test(k)) {
+      var tg = (n && n !== D.body) ? n : D;
+      if (typing && n.setSelectionRange && /^(ArrowLeft|ArrowRight|Home|End)$/.test(k)) { try { var v0 = n.value || '', c0 = n.selectionStart == null ? v0.length : n.selectionStart, c1 = k === 'ArrowLeft' ? Math.max(0, c0 - 1) : k === 'ArrowRight' ? Math.min(v0.length, c0 + 1) : k === 'Home' ? 0 : v0.length; n.setSelectionRange(c1, c1); } catch (e) { } }
+      ['keydown', 'keyup'].forEach(function (t) { try { tg.dispatchEvent(new KeyboardEvent(t, { key: k, bubbles: true, cancelable: true })); } catch (e) { } });
+      return;
+    }
     if (!n || blocked(n)) return;
     if (k === 'Backspace') {
       if (n.isContentEditable) { D.execCommand('delete'); return; }
@@ -258,6 +271,7 @@
       case 'key': if (ctl) pressKey(String(j.k || '')); break;
       case 'text': if (ctl) { var s = String(d).slice(0, 500); typeText(s); } break;
       case 'reload': if (ctl) location.reload(); break;
+      case 'nav': if (ctl) { if (j.a === 'back') history.back(); else if (j.a === 'fwd') history.forward(); else if (j.a === 'home') location.href = '/'; } break;
       case 'goto': if (ctl && /^\/[A-Za-z0-9\/_@.\-]*(\?[A-Za-z0-9=&_.\-%]*)?$/.test(d) && d.indexOf('//') !== 0 && !PRIVATE.test(d.split('?')[0])) location.href = d; break;
     }
   }
