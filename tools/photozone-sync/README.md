@@ -3,7 +3,7 @@
 Back up a folder to PhotoZone Cloud, restore it, or keep both the same. Runs on your own computer at the time you choose.
 
 Install (needs Node 18 or newer):
-- Windows (PowerShell): `iwr https://cdn.photozonegraphy.com/tools/photozone-sync/install.ps1 -UseBasicParsing | iex`
+- Windows (PowerShell): `iex (New-Object Net.WebClient).DownloadString('https://cdn.photozonegraphy.com/tools/photozone-sync/install.ps1')`
 - macOS and Linux: `curl -fsSL https://cdn.photozonegraphy.com/tools/photozone-sync/install.sh | sh`
 - Or with npm: `npm i -g photozone-sync`
 
