@@ -747,6 +747,7 @@
     }
     bindPref('#aiOffToggle', 'ai_off', 'AI features turned off', 'AI features turned on');
     bindPref('#milestoneEmailToggle', 'milestone_emails', 'Milestone emails on', 'Milestone emails off');
+    bindPref('#linkEmailToggle', 'link_emails', 'Link emails on', 'Link emails off');
     /* badges + certificate order */
     badgeCount();
     var bg = $('#badgePickerGrid');
