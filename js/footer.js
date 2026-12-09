@@ -75,8 +75,11 @@
     { href: '/go/trustpilot', src: IMG + '/partners/Trustpilot_reviews_logo.svg', alt: 'Trustpilot' },
     { href: '/go/facebook-reviews', src: IMG + '/partners/Facebook_reviews_logo.svg', alt: 'Facebook' },
     { href: '/go/simple-reviews-photozone-graphy', src: IMG + '/partners/simple-review-logo-photozone.svg', alt: 'PhotoZone reviews' }
-  ];
 
+  ];
+  <a href="https://fortifynet.com/ShareGrade?domain=photozonegraphy.com" target="_blank" rel="noopener">
+    <img src="https://fortifynet.com/functions/badge?domain=photozonegraphy.com" alt="FortifyNet Security Grade" width="200" height="200" />
+  </a>
   var PACKAGES = [
     ['Support these Projects', 'https://photozonegraphy.com/membership/'],
     ['Write Reviews', 'https://photozonegraphy.com/site/reviews/']
