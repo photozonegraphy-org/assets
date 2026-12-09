@@ -128,9 +128,9 @@
     var cv = D.documentElement.querySelectorAll('canvas'), ccl = root.querySelectorAll('canvas');
     for (var c = 0; c < cv.length && c < ccl.length && c < 6; c++) { try { var im = D.createElement('img'); im.src = cv[c].toDataURL('image/jpeg', 0.5); im.width = cv[c].clientWidth; im.height = cv[c].clientHeight; ccl[c].replaceWith(im); } catch (e) { } }
     var head = root.querySelector('head'); if (head) { var base = D.createElement('base'); base.href = location.href; head.insertBefore(base, head.firstChild); }
-    var html = '<!DOCTYPE html>' + root.outerHTML, big = html.length > 850000;
+    var html = '<!DOCTYPE html>' + root.outerHTML, big = html.length > 6000000;
     var se = D.scrollingElement || D.documentElement;
-    return { html: big ? '' : html, meta: { sy: Math.round(se.scrollTop), sx: Math.round(se.scrollLeft), vw: innerWidth, vh: innerHeight, dh: se.scrollHeight, t: D.title.slice(0, 80), u: location.pathname + location.search.slice(0, 60), big: big ? 1 : 0, dark: (D.documentElement.getAttribute('data-theme') || '') } };
+    return { html: big ? '' : html, meta: { sy: Math.round(se.scrollTop), sx: Math.round(se.scrollLeft), vw: innerWidth, vh: innerHeight, cw: D.documentElement.clientWidth, ch: D.documentElement.clientHeight, dh: se.scrollHeight, t: D.title.slice(0, 80), u: location.pathname + location.search.slice(0, 60), big: big ? 1 : 0, dark: (D.documentElement.getAttribute('data-theme') || '') } };
   }
 
   /* ---------------------------------------------------------- carrying out the admin's actions (only when the member allowed control) */
@@ -195,7 +195,7 @@
       case 'ptr': if (j.x != null) showPtr(+j.x, +j.y); break;
       case 'hl': if (j.x != null) highlight(+j.x, +j.y, String(j.t || '').slice(0, 80)); break;
       case 'say': say('them', String(d).slice(0, 400)); if (chatBox.style.display === 'none') { unread++; paintBar(); toast('Support: ' + String(d).slice(0, 120)); } break;
-      case 'scroll': { var y = +j.y; if (isFinite(y)) window.scrollTo({ top: Math.max(0, y) }); break; }
+      case 'scroll': { adminScrolledAt = Date.now(); var y = +j.y; if (isFinite(y)) { var se2 = D.scrollingElement || D.documentElement; se2.scrollTop = Math.max(0, y); } break; }
       case 'reqctl': reqControl(); break;
       case 'end': end('Support ended the session.'); break;
       case 'click': if (ctl && j.x != null) doClick(+j.x, +j.y); break;
@@ -207,24 +207,36 @@
   }
 
   /* ---------------------------------------------------------- the live loop (about twice a second) */
-  var lastMm = 0, lastSc = 0;
+  var lastMm = 0, lastSc = 0, adminScrolledAt = 0;
   function watch() {
     S.obs = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { if (!inUi(ms[i].target.nodeType === 1 ? ms[i].target : ms[i].target.parentNode)) { S.dirty = true; return; } } });
     S.obs.observe(D.documentElement, { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: ['class', 'style', 'hidden', 'open', 'src', 'value', 'checked', 'disabled', 'aria-expanded', 'aria-hidden', 'data-state', 'href'] });
     ['input', 'change', 'load', 'resize', 'transitionend'].forEach(function (t) { window.addEventListener(t, function (e) { if (!inUi(e.target)) S.dirty = true; }, true); });
-    window.addEventListener('scroll', function () { var n = Date.now(); if (n - lastSc > 120) { lastSc = n; var se = D.scrollingElement || D.documentElement; S.ev.push({ k: 'scroll', d: JSON.stringify({ y: Math.round(se.scrollTop), x: Math.round(se.scrollLeft) }) }); } }, { passive: true, capture: true });
+    window.addEventListener('scroll', function () { var n = Date.now(); if (n - lastSc > 120 && n - adminScrolledAt > 500) { lastSc = n; var se = D.scrollingElement || D.documentElement; S.ev.push({ k: 'scroll', d: JSON.stringify({ y: Math.round(se.scrollTop), x: Math.round(se.scrollLeft) }) }); } }, { passive: true, capture: true });
     D.addEventListener('mousemove', function (e) { var n = Date.now(); if (n - lastMm > 130) { lastMm = n; S.ev.push({ k: 'mm', d: JSON.stringify({ x: e.clientX, y: e.clientY }) }); } }, { passive: true });
     window.addEventListener('error', function (e) { if (S.errs++ < 30) S.ev.push({ k: 'err', d: String((e.message || 'error') + ' (' + String(e.filename || '').split('/').slice(-1)[0] + ':' + (e.lineno || 0) + ')').slice(0, 300) }); });
     window.addEventListener('unhandledrejection', function (e) { if (S.errs++ < 30) S.ev.push({ k: 'err', d: ('Promise: ' + (e.reason && e.reason.message || e.reason || '')).toString().slice(0, 300) }); });
     var ce = console.error; console.error = function () { try { if (S.run && S.errs++ < 30) S.ev.push({ k: 'err', d: ('console: ' + [].slice.call(arguments).map(String).join(' ')).slice(0, 300) }); } catch (e) { } return ce.apply(console, arguments); };
   }
+  function gz(str) {
+    var cs = new CompressionStream('gzip'), w = cs.writable.getWriter(); w.write(new TextEncoder().encode(str)); w.close();
+    return new Response(cs.readable).arrayBuffer().then(function (buf) { var b = new Uint8Array(buf), s = '', i, CH = 0x8000; for (i = 0; i < b.length; i += CH) s += String.fromCharCode.apply(null, b.subarray(i, i + CH)); return btoa(s); });
+  }
   function loop() {
     if (!S.run) return;
-    var now = Date.now(), body = { since: S.since, st: { page: location.pathname, vw: innerWidth, vh: innerHeight }, ev: S.ev.splice(0, 20) };
+    var now = Date.now(), body = { since: S.since, st: { page: location.pathname, vw: innerWidth, vh: innerHeight }, ev: S.ev.splice(0, 20) }, pre = null;
     if (S.dirty && now - S.lastSnap > S.gap && D.readyState !== 'loading') {
       var sn = snapshot(); S.dirty = false; S.lastSnap = now;
-      if (sn.html !== S.lastHtml || sn.meta.private) { S.lastHtml = sn.html; body.snap = { seq: ++S.seq, html: sn.html, meta: sn.meta }; S.gap = sn.html.length > 300000 ? 2800 : 1100; }
+      if (sn.html !== S.lastHtml || sn.meta.private) {
+        S.lastHtml = sn.html; var seq = ++S.seq;
+        if (sn.html && window.CompressionStream) pre = gz(sn.html).then(function (z) { if (z.length > 850000) { sn.meta.big = 1; sn.meta.z = 0; body.snap = { seq: seq, html: '', meta: sn.meta }; } else { sn.meta.z = 1; body.snap = { seq: seq, html: z, meta: sn.meta }; } S.gap = z.length > 120000 ? 2500 : 1000; }).catch(function () { });
+        else { if (sn.html.length > 850000) { sn.meta.big = 1; sn.html = ''; } body.snap = { seq: seq, html: sn.html, meta: sn.meta }; S.gap = 1100; }
+      }
     }
+    Promise.resolve(pre).then(function () { send(body); });
+  }
+  function send(body) {
+    if (!S.run) return;
     api('mpoll', body).then(function (j) {
       if (!S.run) return;
       if (j.http === 401 || j.gone || j.http === 404) { end('The session has ended.'); return; }
