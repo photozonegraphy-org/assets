@@ -146,6 +146,7 @@
     ['alerts', 'Alerts', 'M12 3l9 16H3L12 3zM12 10v4M12 17h.01'],
     ['reports', 'Not me reports', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM12 8v5M12 16h.01'],
     ['alts', 'Picture alt texts', 'M4 5h16v14H4zM8 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM4 17l5-5 4 4 3-3 4 4'],
+    ['links', 'Links', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1'],
     ['domains', 'Verified domains', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
     ['imps', 'Look-alike names', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5M18 4l3 3'],
     ['recov', 'Recovery requests', 'M5 11V8a7 7 0 0 1 14 0v3M5 11h14v9H5z'],
@@ -517,6 +518,31 @@
       view.innerHTML = h;
     }).catch(function (x) { fail(x.message); });
   }
+  var linkQ = { f: 'broken', q: '', o: 0 };
+  function links() {
+    var my = ++reqId;
+    api('links', linkQ).then(function (d) {
+      if (my !== reqId) return;
+      var C = d.counts || {}, tabs = [['broken', 'Not working'], ['unverifiable', 'Cannot be checked'], ['pending', 'Waiting'], ['ok', 'Working'], ['dismissed', 'Dismissed']];
+      var h = head('Links', 'Every link members and admins save. Members never see these results; they get a notification and an email when one of their links stops working. Open a link yourself, then press Mark verified: it is then treated as fine and the job never checks it again unless the address changes.', '')
+        + '<div class="card" style="margin-bottom:14px"><div class="btnrow">' + tabs.map(function (t) { return '<button class="btn sm' + (linkQ.f === t[0] ? ' pri' : '') + '" data-lf="' + t[0] + '">' + t[1] + ' (' + (C[t[0]] || 0) + ')</button>'; }).join('')
+        + '<input id="lnkSearch" class="btn sm" placeholder="Search address, name or username" value="' + e(linkQ.q) + '"><button class="btn sm" id="lnkGo">Search</button>'
+        + ((linkQ.f === 'unverifiable' || linkQ.f === 'pending') && (d.rows || []).length ? '<button class="btn sm" id="lnkAll">Mark all shown as verified</button>' : '') + '</div></div>';
+      h += tcard('Links', (d.rows || []).length + ' shown', ['Owner', 'Where', 'Address', 'Result', 'Checked', ''], (d.rows || []).map(function (r) {
+        return [(r.username ? '<a href="#users/' + e(r.user_id) + '"><b>@' + e(r.username) + '</b></a>' : '') + '<div class="muted">' + e(r.owner_name || '') + '</div>',
+          e(r.page || r.src_table) + '<div class="muted">' + e(r.label || '') + '</div>',
+          '<a href="' + e(r.url) + '" target="_blank" rel="noopener noreferrer nofollow" style="word-break:break-all">' + e(r.url) + '</a><div class="btnrow" style="margin-top:6px"><input class="btn sm" style="min-width:180px;flex:1" id="lu' + e(r.id) + '" value="' + e(r.url) + '" aria-label="New address"><button class="btn sm" data-lact="edit|' + e(r.id) + '">Save address</button></div>',
+          '<span class="badge b-' + (r.status === 'ok' ? 'good' : r.status === 'broken' ? 'bad' : 'warn') + '">' + e(Number(r.manual) ? 'verified by admin' : r.status) + '</span>' + (r.http_code ? ' <span class="muted">HTTP ' + e(r.http_code) + '</span>' : '') + (r.error ? '<div class="muted">' + e(r.error) + '</div>' : '') + (Number(r.notify_count) ? '<div class="muted">Owner told ' + e(r.notify_count) + 'x</div>' : ''),
+          muted(r.last_checked || 'not yet'),
+          '<div class="btnrow"><button class="btn sm pri" data-lact="verify|' + e(r.id) + '">Mark verified</button><button class="btn sm" data-lact="recheck|' + e(r.id) + '">Check now</button><button class="btn sm" data-lact="' + (Number(r.dismissed) ? 'restore' : 'dismiss') + '|' + e(r.id) + '">' + (Number(r.dismissed) ? 'Restore' : 'Dismiss') + '</button></div>'];
+      }), 'Nothing here.');
+      h += '<div class="btnrow">' + (linkQ.o > 0 ? '<button class="btn sm" id="lnkPrev">Previous</button>' : '') + (d.more ? '<button class="btn sm" id="lnkNext">Next</button>' : '') + '</div>';
+      h += tcard('Recent runs of the link check job', '', ['Started', 'Seconds', 'Checked', 'Working', 'Broken', 'Cannot be checked', 'Note'], (d.runs || []).map(function (r) {
+        return [muted(r.started_at), muted(r.seconds), e(r.checked), e(r.ok_n), e(r.broken_n), e(r.unverifiable_n), muted(r.note || '')];
+      }), 'The job has not run yet. Cron: php cron/cli.php account-link-check, every 5 minutes.');
+      view.innerHTML = h;
+    }).catch(function (x) { fail(x.message); });
+  }
   function domains() {
     var my = ++reqId;
     api('domains').then(function (d) {
@@ -627,7 +653,7 @@
     rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, links: links, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     liveRun = run; liveSig = null; liveUser = null;
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
@@ -703,6 +729,10 @@
     if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
     if (t.dataset.altsave) { var as = t.dataset.altsave.split('|'); var ai = document.getElementById((as[0] === 'pfp' ? 'ap' : 'ab') + as[1]); act(post('alt_save', { user_id: Number(as[1]), kind: as[0], alt: ai ? ai.value : '' }), 'Saved', alts); return; }
     if (t.dataset.altgen) { t.disabled = true; t.textContent = 'Working...'; post('alt_gen', { user_id: Number(t.dataset.altgen) }).then(function () { toast('Generated'); alts(); }).catch(function (x) { toast(x.message, true); t.disabled = false; t.textContent = 'Generate with AI'; }); return; }
+    if (t.dataset.lf) { linkQ.f = t.dataset.lf; linkQ.o = 0; links(); return; }
+    if (t.id === 'lnkGo' || t.id === 'lnkPrev' || t.id === 'lnkNext') { linkQ.q = document.getElementById('lnkSearch').value; linkQ.o = t.id === 'lnkGo' ? 0 : Math.max(0, linkQ.o + (t.id === 'lnkNext' ? 60 : -60)); links(); return; }
+    if (t.id === 'lnkAll') { if (!confirm('Mark every link shown here as verified? They will not be checked again.')) return; var ids = Array.prototype.map.call(view.querySelectorAll('[data-lact^="verify|"]'), function (b) { return Number(b.dataset.lact.split('|')[1]); }); t.disabled = true; ids.reduce(function (p, id) { return p.then(function () { return post('link_act', { id: id, do: 'verify' }); }); }, Promise.resolve()).then(function () { toast(ids.length + ' marked as verified'); links(); }).catch(function (x) { toast(x.message, true); links(); }); return; }
+    if (t.dataset.lact) { var la = t.dataset.lact.split('|'), body = { id: Number(la[1]), do: la[0] }; if (la[0] === 'edit') body.url = document.getElementById('lu' + la[1]).value; act(post('link_act', body), la[0] === 'verify' ? 'Marked as verified' : la[0] === 'edit' ? 'Address saved' : 'Done', links); return; }
     if (t.dataset.domrev) { if (!confirm('Remove the Verified Domain badge from this member?')) return; act(post('domain_revoke', { id: Number(t.dataset.domrev) }), 'Revoked', domains); return; }
     if (t.dataset.impset) { var im = t.dataset.impset.split('|'); act(post('imp_set', { id: Number(im[0]), status: im[1] }), 'Saved', imps); return; }
     if (t.dataset.recov) { var rc = t.dataset.recov.split('|'); var rnote = prompt('Note (optional)', ''); if (rnote === null) return; act(post('recov_set', { id: Number(rc[0]), status: rc[1], note: rnote }), 'Saved', recov); return; }
