@@ -77,9 +77,11 @@
     { href: '/go/simple-reviews-photozone-graphy', src: IMG + '/partners/simple-review-logo-photozone.svg', alt: 'PhotoZone reviews' }
 
   ];
-  <a href="https://fortifynet.com/ShareGrade?domain=photozonegraphy.com" target="_blank" rel="noopener">
-    <img src="https://fortifynet.com/functions/badge?domain=photozonegraphy.com" alt="FortifyNet Security Grade" width="200" height="200" />
-  </a>
+  var SECURITY = [
+    { href: 'https://fortifynet.com/ShareGrade?domain=photozonegraphy.com', src: 'https://fortifynet.com/functions/badge?domain=photozonegraphy.com', alt: 'FortifyNet security grade for photozonegraphy.com' },
+    { href: 'https://omnintel.net/scan/photozonegraphy.com', src: 'https://omnintel.net/api/badge/photozonegraphy.com.svg', alt: 'OMNIntel security verdict for photozonegraphy.com' }
+  ];
+
   var PACKAGES = [
     ['Support these Projects', 'https://photozonegraphy.com/membership/'],
     ['Write Reviews', 'https://photozonegraphy.com/site/reviews/']
@@ -209,6 +211,10 @@
   #pzg-footer .ft-rates { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
   #pzg-footer .ft-rates a { display: flex; align-items: center; min-height: 36px; font-size: 13px; }
   #pzg-footer .ft-rates img { height: 28px; max-width: 130px; }
+  #pzg-footer .ft-secure { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 16px 0; border-top: 1px solid var(--ft-line); }
+  #pzg-footer .ft-secure .ft-title { margin: 0; }
+  #pzg-footer .ft-secure .ft-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+  #pzg-footer .ft-secure img { height: 56px; width: auto; max-width: 100%; }
   #pzg-footer .ft-open { display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: space-between; gap: 12px 24px; padding: 20px 0 20px 30px; }
   #pzg-footer .ft-open .ft-title { margin-bottom: 4px; }
   #pzg-footer .ft-packages { color: var(--ft-mute); font-size: 13px; }
@@ -362,6 +368,8 @@
       '<div class="ft-wrap ft-partners">' + heading('Our partners') +
       '<div class="ft-marquee"><div class="ft-track">' + marqueeHTML() + '</div></div></div>' +
       '<div class="ft-wrap"><div class="ft-pair">' + rate + open + '</div></div>' +
+      '<div class="ft-wrap ft-secure">' + heading('Security checks') +
+      '<div class="ft-badges">' + SECURITY.map(function (r) { return logoLink(r); }).join('') + '</div></div>' +
       '<div class="ft-bottom-line"><div class="ft-wrap ft-bottom">' +
       '<span>© ' + new Date().getFullYear() + ' <strong>PhotoZone Graphy</strong> — Connecting the world through photography</span>' +
       legal +
