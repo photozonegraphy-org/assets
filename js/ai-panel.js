@@ -760,7 +760,7 @@
         function loadChat() {
             return new Promise(function (res) {
                 if (window.PZGLiveChat) return res();
-                if (!D.querySelector('script[src*="/js/livechat.js"]')) { var s = D.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/livechat.js'; s.defer = true; D.head.appendChild(s); }
+                if (!D.querySelector('script[src*="/js/livechat.js"]')) { var s = D.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/livechat.js?v=20261210a'; s.defer = true; D.head.appendChild(s); }
                 var done = false, fin = function () { if (!done) { done = true; res(); } };
                 window.addEventListener('pzg:livechat-ready', fin, { once: true }); setTimeout(fin, 4000);
             });
