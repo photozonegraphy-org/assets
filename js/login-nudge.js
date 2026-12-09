@@ -988,8 +988,8 @@ body.pzg-nudge-lock{overflow:hidden;}
           <input type="hidden" name="csrf_token" value="${csrf}">
           <input type="text" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0">
           <div class="pzl-field">
-            <label for="pzgNudgeLogin">Email or username</label>
-            <div class="pzl-input"><input type="text" id="pzgNudgeLogin" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@domain.com" required></div>
+            <label for="pzgNudgeLogin">Email, username or UID</label>
+            <div class="pzl-input"><input type="text" id="pzgNudgeLogin" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Email, username or UID" required></div>
           </div>
           <div class="pzl-field">
             <label for="pzgNudgePassword">Password</label>
