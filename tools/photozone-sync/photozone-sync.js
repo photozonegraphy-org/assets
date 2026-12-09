@@ -9,16 +9,17 @@
  *   photozone-sync watch                      stay open: runs website jobs at their time and when you press Run now on the website
  *   add/link ... --encrypt [--keyfile FILE]   end-to-end encryption: files are locked on this computer (AES-256-GCM) before they leave it. Passphrase: PZ_PASSPHRASE or the first line of the key file. Lose it and nobody can open the backup, not even us. Backup and restore only.
  *   photozone-sync decrypt FILE.pze OUT       open one encrypted file by hand
+ *   photozone-sync service install|remove|status   start watching by itself when you sign in, restart if it stops, and catch up on missed runs after the computer was off or asleep
  *   photozone-sync list | remove NAME | logs [-n 50] | status
  * Safe by design: nothing is ever deleted. "Prune" only moves files to the Cloud trash, or to a .photozone-trash folder next to your files.
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
-const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock');
+const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock'), WLOCK = path.join(HOME, 'watch.lock'), BEAT = path.join(HOME, 'watch.beat');
 const TOKEN_RE = /^[0-9]{5}-pzg-[A-Za-z0-9]{54}$/;
 const IGNORE = [/^\.DS_Store$/, /^Thumbs\.db$/i, /^desktop\.ini$/i, /^~\$/, /\.(tmp|part|pzpart|crdownload)$/i, /^\.photozone-trash$/, /^\.git$/, /^node_modules$/, /^\$RECYCLE\.BIN$/i, /^System Volume Information$/i];
 const WIN_BAD = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
@@ -284,19 +285,77 @@ async function runNamed(c, n, dry, defs, quick) {
   if (job.server && !dry) await api('sync_job_done', { name: n }).catch(() => {});
   return s;
 }
+/* the moment a daily job was last due: today at its time, or yesterday's if that time has not come yet */
+function lastDue(at, nowMs) { const [h, m] = at.split(':').map(Number), t = new Date(nowMs); t.setHours(h, m, 0, 0); if (t.getTime() > nowMs) t.setDate(t.getDate() - 1); return t.getTime(); }
+function pidAlive(file) { try { const p = Number(fs.readFileSync(file, 'utf8')); if (!p) return false; try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } } catch (_) { return false; } }
 async function watch(c) {
-  lock(); log('info', 'Watching website jobs (stop with Ctrl+C)'); const ranToday = {}, WS = path.join(HOME, 'watch.json'), lastRun = readJson(WS, {});
+  ensureDir(HOME);
+  if (pidAlive(WLOCK)) { console.log('Already watching in another window or as a service.'); return; }
+  fs.writeFileSync(WLOCK, String(process.pid)); const rmW = () => { try { fs.unlinkSync(WLOCK); } catch (_) { /* gone */ } }; process.on('exit', rmW); process.on('SIGINT', () => { rmW(); process.exit(130); }); process.on('SIGTERM', () => { rmW(); process.exit(0); });
+  log('info', 'Watching website jobs (stop with Ctrl+C)'); const WS = path.join(HOME, 'watch.json'), lastRun = readJson(WS, {}), cool = {};
+  const save = () => { try { writeJson(WS, lastRun); } catch (_) { /* not important */ } };
   for (;;) {
-    const defs = await serverJobs();
+    try { fs.writeFileSync(BEAT, String(Date.now())); } catch (_) { /* not important */ }
+    const defs = await serverJobs();   // null while offline (just after waking up, for example): tried again in a minute
     if (defs) for (const [n, job] of Object.entries(cfg().jobs)) {
       if (!job.server || !defs.has(n)) continue; const d = defs.get(n); if (!d.enabled) continue;
-      const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), key = n + day();
-      const every = Number(d.every) || 0, due = d.runNow || (every ? Date.now() - (lastRun[n] || 0) >= every * 60000 : d.at && hm >= d.at && !ranToday[key]);
-      if (!due) continue; ranToday[key] = true; lastRun[n] = Date.now(); try { writeJson(WS, lastRun); } catch (_) { /* not important */ }
-      try { await runNamed(cfg(), n, false, defs, every > 0 && !d.runNow); } catch (e) { log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
+      const nowMs = Date.now(), every = Number(d.every) || 0;
+      if (!every && d.at && !lastRun[n] && !d.runNow) { lastRun[n] = nowMs; save(); continue; }   // a new job waits for its first time
+      const due = d.runNow || (every ? nowMs - (lastRun[n] || 0) >= every * 60000 : d.at && (lastRun[n] || 0) < lastDue(d.at, nowMs));   // a missed time is made up as soon as the computer is awake
+      if (!due || (cool[n] && nowMs < cool[n])) continue;
+      if (pidAlive(LOCK)) continue;                                  // a run started by hand is still going: next minute
+      fs.writeFileSync(LOCK, String(process.pid)); const before = lastRun[n] || 0; lastRun[n] = nowMs; save();
+      try { const s = await runNamed(cfg(), n, false, defs, every > 0 && !d.runNow); if (s && s.fail) { lastRun[n] = before; cool[n] = Date.now() + 10 * 60000; save(); } }
+      catch (e) { lastRun[n] = before; cool[n] = Date.now() + 10 * 60000; save(); log('error', 'Job failed, trying again in 10 minutes', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
+      finally { try { fs.unlinkSync(LOCK); } catch (_) { /* gone */ } }
     }
     await sleep(60000);
   }
+}
+
+/* ---------- service: start by itself, restart if it stops ---------- */
+function service(action) {
+  const node = process.execPath, me = path.resolve(process.argv[1]), plat = process.platform;
+  const ps = (cmd) => cp.execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', cmd], { encoding: 'utf8' });
+  if (action === 'status') {
+    const beat = Number(readJson(BEAT, 0) || (fs.existsSync(BEAT) ? fs.readFileSync(BEAT, 'utf8') : 0)), alive = pidAlive(WLOCK);
+    console.log((alive ? 'Watching now' : 'Not running') + (beat ? '. Last check ' + Math.round((Date.now() - beat) / 1000) + ' s ago.' : '.'));
+    if (plat === 'win32') { try { console.log(ps("(Get-ScheduledTask -TaskName 'PhotoZone Sync Watch' -ErrorAction Stop).State").trim() + ' (Task Scheduler: PhotoZone Sync Watch)'); } catch (_) { console.log('No automatic start is set up. Run: photozone-sync service install'); } }
+    return;
+  }
+  if (action !== 'install' && action !== 'remove') die('Usage: service install | remove | status');
+  if (plat === 'win32') {
+    const vbs = path.join(HOME, 'bin', 'watch.vbs'); ensureDir(path.dirname(vbs));
+    if (action === 'remove') { try { ps("Unregister-ScheduledTask -TaskName 'PhotoZone Sync Watch' -Confirm:$false"); } catch (_) { /* none */ } return console.log('Removed. A watch that is running keeps going until you close it or restart.'); }
+    fs.writeFileSync(vbs, 'CreateObject("Wscript.Shell").Run """' + node + '"" ""' + me + '"" watch", 0, False\r\n');   // no window at all
+    ps("$a = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '\"" + vbs + "\"'; " +
+       "$t1 = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME; $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15); " +
+       "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 99 -RestartInterval (New-TimeSpan -Minutes 1); " +
+       "$p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited; " +
+       "Register-ScheduledTask -TaskName 'PhotoZone Sync Watch' -Action $a -Trigger @($t1, $t2) -Settings $s -Principal $p -Force | Out-Null; Start-ScheduledTask -TaskName 'PhotoZone Sync Watch'");
+    return console.log('Done. PhotoZone Sync now starts by itself when you sign in to Windows, has no window, is restarted if it stops, and makes up missed runs after the computer was off or asleep. It runs while you are signed in. Check: photozone-sync service status');
+  }
+  if (plat === 'darwin') {
+    const plist = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.photozone.sync.plist');
+    if (action === 'remove') { try { cp.execFileSync('launchctl', ['unload', plist]); } catch (_) { /* not loaded */ } try { fs.unlinkSync(plist); } catch (_) { /* none */ } return console.log('Removed.'); }
+    ensureDir(path.dirname(plist));
+    fs.writeFileSync(plist, '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>Label</key><string>com.photozone.sync</string><key>ProgramArguments</key><array><string>' + node + '</string><string>' + me + '</string><string>watch</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>StandardErrorPath</key><string>' + path.join(HOME, 'service.err') + '</string></dict></plist>\n');
+    try { cp.execFileSync('launchctl', ['unload', plist], { stdio: 'ignore' }); } catch (_) { /* not loaded */ } cp.execFileSync('launchctl', ['load', plist]);
+    return console.log('Done. PhotoZone Sync starts when you sign in and restarts if it stops.');
+  }
+  // Linux: a systemd user service, or cron when systemd is not there
+  const unit = path.join(os.homedir(), '.config', 'systemd', 'user', 'photozone-sync.service');
+  const hasSystemd = fs.existsSync('/run/systemd/system');
+  if (hasSystemd) {
+    if (action === 'remove') { try { cp.execFileSync('systemctl', ['--user', 'disable', '--now', 'photozone-sync']); } catch (_) { /* none */ } try { fs.unlinkSync(unit); } catch (_) { /* none */ } return console.log('Removed.'); }
+    ensureDir(path.dirname(unit)); fs.writeFileSync(unit, '[Unit]\nDescription=PhotoZone Sync\nAfter=network-online.target\n\n[Service]\nExecStart="' + node + '" "' + me + '" watch\nRestart=always\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n');
+    cp.execFileSync('systemctl', ['--user', 'daemon-reload']); cp.execFileSync('systemctl', ['--user', 'enable', '--now', 'photozone-sync']);
+    return console.log('Done. It starts when you sign in and restarts if it stops. To keep it running when you are signed out too: sudo loginctl enable-linger $USER');
+  }
+  let cur = ''; try { cur = cp.execFileSync('crontab', ['-l'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { /* none yet */ }
+  const tag = '# photozone-sync watch', keep = cur.split('\n').filter((l) => l && !l.endsWith(tag));
+  if (action === 'install') { keep.push('@reboot "' + node + '" "' + me + '" watch >/dev/null 2>&1 ' + tag); keep.push('*/15 * * * * "' + node + '" "' + me + '" watch >/dev/null 2>&1 ' + tag); }
+  cp.execFileSync('crontab', ['-'], { input: keep.join('\n') + '\n' }); console.log(action === 'install' ? 'Done (cron). It starts at boot and is checked every 15 minutes.' : 'Removed.');
 }
 
 /* ---------- commands ---------- */
@@ -343,6 +402,7 @@ async function main() {
   }
   if (cmd === 'decrypt') { if (!args[0] || !args[1]) die('Usage: decrypt FILE.pze OUT'); const m = master({}); fs.writeFileSync(args[1], decryptBuf(fs.readFileSync(args[0]), m)); return console.log('Saved ' + args[1]); }
   if (cmd === 'watch') return watch(c);
+  if (cmd === 'service') return service(args[0]);
   if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + (c.jobs[k].server ? 'website job' : c.jobs[k].mode) + ' ' + c.jobs[k].local + (c.jobs[k].server ? '' : ' <-> ' + c.jobs[k].cloud) + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }
   if (cmd === 'remove') { delete c.jobs[args[0]]; saveCfg(c); return console.log('Removed. A scheduled task, if any, must be removed from your system scheduler.'); }
   if (cmd === 'schedule') { if (!c.jobs[args[0]]) die('Unknown job.'); return schedule(args[0], arg(args, 'at', '02:00')); }
@@ -355,6 +415,6 @@ async function main() {
     for (const n of names) { if (!c.jobs[n]) die('Unknown job: ' + n); try { const s = await runNamed(c, n, has(args, 'dry-run'), defs); if (s.fail) bad++; } catch (e) { bad++; log('error', 'Job failed', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); } }
     process.exit(bad ? 2 : 0);
   }
-  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | link | decrypt | run | watch | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
+  console.log('PhotoZone Sync ' + VERSION + '\n  login | add | link | decrypt | run | watch | service | schedule | list | remove | logs | status\nSee the top of this file or Settings > PhotoZone Cloud > Backups.');
 }
 main().catch((e) => { log('error', 'Fatal', { error: e.message }); die(e.message); });

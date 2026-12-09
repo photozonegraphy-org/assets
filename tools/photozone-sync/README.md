@@ -24,5 +24,9 @@ Encryption: add `--encrypt` (with `--keyfile FILE`, or set `PZ_PASSPHRASE`) to a
 
 Repeat times: a website job can run once a day, or every 5 minutes, 15 minutes, hour, 6 hours or 12 hours. Frequent jobs first check your folder for changes and only contact the server when something is new, so most runs cost nothing. Keep `photozone-sync watch` running.
 
+Keep it running by itself: `photozone-sync service install` makes it start when you sign in (no window), restart if it stops, and make up any run that was missed while the computer was off or asleep. `service status` shows if it is watching, `service remove` turns it off. It runs while you are signed in to the computer.
+
+Getting files back (Cloud to computer): make a job in Restore mode (Cloud folder to a folder on the computer), or Sync for both ways. Restore never overwrites a newer file on the computer: it saves the Cloud copy next to it.
+
 Other commands: `list`, `schedule NAME --at 02:00`, `remove NAME`, `logs -n 100`, `status`.
 Logs are kept on your computer (60 days) and a summary of every run shows in Settings, PhotoZone Cloud, Backups and sync.
