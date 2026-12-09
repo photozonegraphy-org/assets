@@ -86,7 +86,7 @@
       var b = this; busy(b, true); showErr('msDomErr', '');
       rawPost('/api/member_security.php', { a: 'domain_save', domain: $('#msDomInput').value }).then(function (r) {
         if (!r.success) { showErr('msDomErr', r.error || 'Could not save the domain.'); return; }
-        close('msDomainModal'); toast('Now add the DNS record, then press Check now', 'success'); setTimeout(reloadSecurity, 900);
+        close('msDomainModal'); toast(r.verified ? 'Domain verified. The badge shows on your profile.' : 'Now add the DNS record, then press Check now', 'success'); setTimeout(reloadSecurity, 900);
       }).catch(function (e) { showErr('msDomErr', e.message); }).then(function () { busy(b, false); });
     });
     $('#msDomInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#msDomSave').click(); });
