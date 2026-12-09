@@ -98,6 +98,19 @@
   function devLabel(r) { return e((r.browser || '?') + ' / ' + (r.os || '?') + (r.device_type ? ' / ' + r.device_type : '')); }
   function where(r) { return flag(r.country) + e(((r.city ? r.city + ', ' : '') + (r.country || '')) || 'Unknown'); }
 
+  /* ---------------------------------------------------------- online status (live) */
+  function statusBadge(st) {
+    return st === 'online' ? '<span class="badge b-good"><span class="live" style="margin:0"></span>Online</span>' : (st === 'away' ? '<span class="badge b-warn">Away</span>' : '<span class="badge">Offline</span>');
+  }
+  function agoS(s) { s = Number(s); if (isNaN(s)) return ''; if (s < 5) return 'just now'; if (s < 60) return s + ' s ago'; return ago(s); }
+  function stateText(st) { st = Number(st); return st === 1 ? 'tab active' : (st === 2 ? 'tab open, no activity' : 'tab hidden'); }
+  function statCard(u) {
+    return '<div class="card kpi" id="uStat"><div class="k-l">Status</div><div class="k-v" style="font-size:20px">' + (u.status === 'online' ? '<span class="live"></span>Online now' : (u.status === 'away' ? 'Away' : 'Offline')) + '</div><div class="k-s">'
+      + (u.ping ? 'Last ping ' + agoS(u.ping.ping_ago) + ' (' + e(u.ping.last_ping) + '), ' + stateText(u.ping.state) + ', on ' + e(u.ping.page || '/') + (u.ping.ip ? ', ' + e(u.ping.ip) : '') + '. ' : 'No recent ping. ')
+      + 'Last active ' + (u.last_active ? ago(u.ago) + ' (' + e(u.last_active) + ')' : 'never') + '</div></div>';
+  }
+  var liveUser = null;          // the member shown in the detail view, for in-place status updates
+
   /* ---------------------------------------------------------- sections */
   var SECTIONS = [
     ['home', 'Security home', 'M3 11l9-8 9 8M5 10v10h14V10'],
@@ -225,9 +238,9 @@
       h += '<div class="fbar"><input id="uQ" class="grow" type="search" placeholder="Search username, name, email, id or last IP" value="' + e(usrF.q) + '"><select id="uSort"><option value="active">Last active</option><option value="new">Newest</option><option value="fails">Most failures (24 h)</option><option value="name">Username</option><option value="score">Weakest security score</option></select><button class="btn sm pri" id="uGo">Search</button></div>';
       h += '<div class="card flush"><div class="tw"><table class="t"><thead><tr><th>Member</th><th>Status</th><th>Last active</th><th>Last IP</th><th class="r">Failed (24 h)</th><th class="r">Sign-ins (30 d)</th><th class="r">Devices</th><th class="r">Score</th></tr></thead><tbody>'
         + (d.rows.map(function (r) {
-          return '<tr><td><a href="#users/' + r.id + '"><b>' + e(r.username) + '</b></a><br><small class="muted">' + e(r.full_name) + ' - ' + e(r.email) + '</small></td>'
-            + '<td>' + (r.status === 'online' ? '<span class="badge b-good"><span class="live" style="margin:0"></span>Online</span>' : (r.status === 'away' ? '<span class="badge b-warn">Away</span>' : '<span class="badge">Offline</span>')) + (r.account_status && r.account_status !== 'active' ? ' <span class="badge b-bad">' + e(r.account_status) + '</span>' : '') + (r.role && r.role !== 'user' && r.role !== 'member' ? ' <span class="badge b-ac">' + e(r.role) + '</span>' : '') + (Number(r.two_factor_enabled) ? ' <span class="badge b-info">2FA</span>' : '') + '</td>'
-            + '<td class="muted">' + (r.last_ping && r.status !== 'offline' ? 'Ping ' + ago(r.ping_ago) + '<br><small>' + e(r.ping_page || '') + '</small>' : (r.last_active ? ago(r.ago) + '<br><small>' + e(r.last_active) + '</small>' : 'Never')) + '</td><td class="mono">' + e(r.last_login_ip || '-') + '</td>'
+          return '<tr data-uid="' + r.id + '"><td><a href="#users/' + r.id + '"><b>' + e(r.username) + '</b></a><br><small class="muted">' + e(r.full_name) + ' - ' + e(r.email) + '</small></td>'
+            + '<td><span class="pr-st">' + statusBadge(r.status) + '</span>' + (r.account_status && r.account_status !== 'active' ? ' <span class="badge b-bad">' + e(r.account_status) + '</span>' : '') + (r.role && r.role !== 'user' && r.role !== 'member' ? ' <span class="badge b-ac">' + e(r.role) + '</span>' : '') + (Number(r.two_factor_enabled) ? ' <span class="badge b-info">2FA</span>' : '') + '</td>'
+            + '<td class="muted pr-ls" data-orig="' + e(r.last_active ? ago(r.ago) + '<br><small>' + e(r.last_active) + '</small>' : 'Never') + '">' + (r.last_ping && r.status !== 'offline' ? 'Ping ' + agoS(r.ping_ago) + '<br><small>' + e(r.ping_page || '') + '</small>' : (r.last_active ? ago(r.ago) + '<br><small>' + e(r.last_active) + '</small>' : 'Never')) + '</td><td class="mono">' + e(r.last_login_ip || '-') + '</td>'
             + '<td class="r">' + (Number(r.fails) ? '<span style="color:var(--warn)">' + n(r.fails) + '</span>' : '0') + '</td><td class="r">' + n(r.ok30) + '</td><td class="r">' + n(r.devices) + '</td><td class="r">' + scoreBadge(r.score) + '</td></tr>';
         }).join('') || '<tr><td colspan="8" class="empty">No members found.</td></tr>') + '</tbody></table></div></div>';
       h += '<div class="pager"><button class="btn sm" id="upPrev"' + (d.page <= 1 ? ' disabled' : '') + '>Previous</button><span class="muted">Page ' + d.page + ' of ' + pages + '</span><button class="btn sm" id="upNext"' + (d.page >= pages ? ' disabled' : '') + '>Next</button></div>';
@@ -240,13 +253,13 @@
     var my = ++reqId;
     api('user', { id: id }).then(function (d) {
       if (my !== reqId) return;
-      var u = d.user;
+      var u = d.user; liveUser = u;
       var h = '<p><a href="#users">&larr; All members</a></p>' + head('@' + u.username, u.full_name + ' - ' + u.email,
         '<div class="btnrow"><button class="btn sm" data-signout="' + u.id + '">Sign out everywhere</button>'
         + (d.blocked.length ? d.blocked.map(function (b) { return '<button class="btn sm pri" data-unblock="' + b.id + '">Unblock sign-in</button>'; }).join('') : '<button class="btn sm danger" data-blockacct="' + e(u.username) + '">Block sign-in</button>')
         + '<a class="btn sm" href="#events" data-f="uid=' + u.id + '">Full log</a></div>');
       if (d.blocked.length) h += '<div class="banner warn"><b>Sign-in to this account is blocked.</b> ' + e(d.blocked[0].reason) + (d.blocked[0].until ? ' Until ' + e(d.blocked[0].until) + '.' : ' Until you lift it.') + '</div>';
-      h += '<div class="grid g4">' + '<div class="card kpi"><div class="k-l">Status</div><div class="k-v" style="font-size:20px">' + (u.status === 'online' ? '<span class="live"></span>Online now' : (u.status === 'away' ? 'Away' : 'Offline')) + '</div><div class="k-s">' + (u.ping ? 'Last ping ' + ago(u.ping.ping_ago) + ' (' + e(u.ping.last_ping) + '), ' + (Number(u.ping.state) === 1 ? 'tab active' : (Number(u.ping.state) === 2 ? 'tab open, no activity' : 'tab hidden')) + ', on ' + e(u.ping.page || '/') + (u.ping.ip ? ', ' + e(u.ping.ip) : '') + '. ' : 'No recent ping. ') + 'Last active ' + (u.last_active ? ago(u.ago) + ' (' + e(u.last_active) + ')' : 'never') + '</div></div>'
+      h += '<div class="grid g4">' + statCard(u)
         + '<div class="card kpi"><div class="k-l">Account</div><div class="k-v" style="font-size:20px">' + e(u.account_status) + '</div><div class="k-s">Joined ' + e(u.created_at) + (Number(u.two_factor_enabled) ? ' - 2FA on' : ' - 2FA off') + '</div></div>'
         + '<div class="card kpi"><div class="k-l">Last sign-in</div><div class="k-v mono" style="font-size:18px">' + e(u.last_login_ip || '-') + '</div><div class="k-s">' + e((u.last_login_user_agent || '').slice(0, 70)) + '</div></div>'
         + '<div class="card kpi"><div class="k-l">Signup place</div><div class="k-v" style="font-size:20px">' + e(u.city || '-') + ' ' + e(u.country || '') + '</div><div class="k-s">Signup IP ' + e(u.registration_ip || '-') + '</div></div></div>';
@@ -384,7 +397,8 @@
     api('home').then(function (d) {
       if (my !== reqId) return;
       var k = d.kpi;
-      var h = head('Security home', 'What needs you today. Updates every minute.', '');
+      var h = head('Security home', 'What needs you today. Updates live.', '');
+      h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Online now</h3><span id="liveCount"></span></div><div id="liveWho" class="chips" style="padding:4px 14px 12px"><span class="muted">Loading...</span></div></div>';
       h += '<div class="grid g4" style="margin-bottom:14px">'
         + kpi('Open "not me" reports', k.reports, 'members who pressed the button', k.reports ? 'bad' : '') + kpi('Risky sign-ins (24 h)', k.risky, 'risk ' + 60 + ' or more', k.risky ? 'warn' : '')
         + kpi('Accounts under attack (24 h)', k.attacked, '3 or more wrong passwords', k.attacked ? 'warn' : '') + kpi('Impossible travel (24 h)', k.travel, 'different country within 3 hours', k.travel ? 'warn' : '') + '</div>';
@@ -500,9 +514,56 @@
     clearInterval(timer);
     loading();
     var run = { home: home, reports: reports, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    liveRun = run; liveSig = null; liveUser = null;
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
   }
+  /* ---------------------------------------------------------- live updates */
+  var liveRun = null, liveSig = null, liveBusy = false, liveFail = 0, liveChip = null, LIVE_EVERY = 5000;
+  var RELOAD = { home: 1, overview: 1, alerts: 1, reports: 1, blocks: 1, events: 1 };   // lists that reload by themselves when their counter moves
+  function typing() { var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && view.contains(a)); }
+  function liveApply(d) {
+    liveFail = 0;
+    if (liveChip) { liveChip.innerHTML = '<span class="live" style="margin:0 6px 0 0"></span>' + n(d.online) + ' online' + (d.away ? ', ' + n(d.away) + ' away' : ''); liveChip.title = d.ping_ago == null ? 'No pings yet' : 'Last ping ' + agoS(d.ping_ago); }
+    var who = document.getElementById('liveWho');
+    if (who) {
+      document.getElementById('liveCount').textContent = n(d.online) + ' online, ' + n(d.away) + ' away';
+      who.innerHTML = (d.who || []).map(function (w) {
+        return '<a class="chip" href="#users/' + w.id + '" title="' + e(stateText(w.state)) + ', ' + agoS(w.ping_ago) + '">' + (w.status === 'online' ? '<span class="live" style="margin:0 6px 0 0"></span>' : '<span class="muted" style="margin-right:6px">away</span>') + e(w.username) + ' <small class="muted">' + e(w.page || '/') + '</small></a>';
+      }).join('') || '<span class="muted">Nobody has pinged in the last 5 minutes.</span>';
+    }
+    if (d.rows) Object.keys(d.rows).forEach(function (id) {
+      var tr = view.querySelector('tr[data-uid="' + id + '"]'); if (!tr) return;
+      var r = d.rows[id], st = tr.querySelector('.pr-st'), ls = tr.querySelector('.pr-ls');
+      if (st) st.innerHTML = statusBadge(r.status);
+      if (ls) ls.innerHTML = (r.status !== 'offline' && r.ping_ago != null) ? 'Ping ' + agoS(r.ping_ago) + '<br><small>' + e(r.page || '') + '</small>' : (ls.getAttribute('data-orig') || '');
+    });
+    if (d.user && liveUser && document.getElementById('uStat')) {
+      liveUser.ping = d.user.ping; liveUser.status = d.user.status;
+      var old = document.getElementById('uStat'), t = document.createElement('div'); t.innerHTML = statCard(liveUser); old.replaceWith(t.firstChild);
+    }
+    var sg = JSON.stringify(d.sig || {});
+    if (liveSig !== null && sg !== liveSig && RELOAD[cur] && !curArg && liveRun && !typing()) liveRun();      // new sign-in records, alerts, reports or blocks: show them now
+    if (d.sig && d.sig.al !== undefined) { var un = String(d.sig.al).split(':')[1]; if (un !== undefined && liveSig !== null && sg !== liveSig) buildNav(Number(un)); }
+    liveSig = sg;
+  }
+  function liveTick() {
+    if (document.hidden || liveBusy) return;
+    liveBusy = true;
+    var p = {};
+    if (cur === 'users' && !curArg) { var ids = [].map.call(view.querySelectorAll('tr[data-uid]'), function (t) { return t.getAttribute('data-uid'); }); if (ids.length) p.ids = ids.join(','); }
+    if (cur === 'users' && curArg) p.uid = curArg;
+    api('live', p).then(liveApply).catch(function () { liveFail++; if (liveChip && liveFail > 2) liveChip.textContent = 'Live updates paused'; })
+      .then(function () { liveBusy = false; });
+  }
+  (function () {
+    var rb = document.getElementById('refreshBtn');
+    if (rb && rb.parentNode) { liveChip = document.createElement('span'); liveChip.className = 'badge b-good'; liveChip.style.cssText = 'margin-right:10px;white-space:nowrap'; liveChip.textContent = 'Live...'; rb.parentNode.insertBefore(liveChip, rb); }
+    setInterval(liveTick, LIVE_EVERY);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) liveTick(); });
+    setTimeout(liveTick, 800);
+  })();
+
   window.addEventListener('hashchange', route);
   rangeSel.addEventListener('change', route);
   document.getElementById('refreshBtn').addEventListener('click', route);
