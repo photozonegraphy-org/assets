@@ -212,4 +212,16 @@
             setTimeout(function () { target.scrollIntoView({ block: 'start' }); target.classList.add('hl'); setTimeout(function () { target.classList.remove('hl'); }, 4000); }, 60);
         }
     }
+
+    /* ───── certificate marquee: each certificate takes the real shape of its picture (portrait or landscape) ───── */
+    (function () {
+        function fit(img) {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            var li = img.closest('.cc'); if (!li) return;
+            var r = Math.round(img.naturalWidth / img.naturalHeight * 10000) / 10000, id = li.getAttribute('data-cid');
+            $$('.cc[data-cid]').forEach(function (x) { if (x.getAttribute('data-cid') === id) x.style.setProperty('--r', r); });
+        }
+        function all() { $$('.cc img[data-fit]').forEach(function (i) { if (i.complete) fit(i); else i.addEventListener('load', function () { fit(i); }, { once: true }); }); }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
+    })();
 })();
