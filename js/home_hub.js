@@ -1,277 +1,480 @@
 /**
  * home_hub.js  (PhotoZone Graphy)   The member Home page: /home
- * Draws the sections that home_api.php returns, in the order the member prefers, and the Customize drawer.
- * Config comes from window.HOME (set by home.php): csrf, user, prefs, order, flags.
+ * Draws the sections that home_api.php returns, in the columns and order the member chose, and the Customize drawer.
+ * Config comes from window.HOME (set by home.php): csrf, user, prefs, layout, flags.
  */
 (function () {
   'use strict';
-  var H = window.HOME; if (!H) return;
-  var P = H.prefs, DATA = {}, LAYOUT = (H.order || []).slice(), SEC = {}, LOADED1 = false, LOADED2 = false;
-  var $ = function (s, r) { return (r || document).querySelector(s); };
-  var wide = window.matchMedia('(min-width: 1040px)');
+  const H = window.HOME; if (!H) return;
+  let P = H.prefs, DATA = {}, LAYOUT = H.layout || { main: [], side: [] }, L1 = false, L2 = false, WK = null, saveT = null, reloadNeeded = false;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
+  const num = (n) => { n = Number(n) || 0; if (n >= 10000) return (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '') + 'k'; return n.toLocaleString(); };
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const dshort = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const ago = (ts) => { const s = Math.max(1, Math.floor(Date.now() / 1000 - ts)); if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; const d = Math.round(s / 86400); return d === 1 ? 'yesterday' : d + ' days ago'; };
+  const bytes = (b) => { b = Number(b) || 0; if (b >= 1099511627776) return (b / 1099511627776).toFixed(1).replace('.0', '') + ' TB'; if (b >= 1073741824) return (b / 1073741824).toFixed(1).replace('.0', '') + ' GB'; if (b >= 1048576) return Math.round(b / 1048576) + ' MB'; return Math.max(0, Math.round(b / 1024)) + ' KB'; };
+  const inTime = (ts) => { const s = ts - Math.floor(Date.now() / 1000); if (s <= 0) return 'now'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d >= 1 ? 'in ' + d + 'd ' + h + 'h' : h >= 1 ? 'in ' + h + 'h ' + m + 'm' : 'in ' + Math.max(1, m) + 'm'; };
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function num(n) { n = Number(n) || 0; if (n >= 10000) return (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '') + 'k'; return n.toLocaleString(); }
-  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-  function ago(ts) { var s = Math.max(1, Math.floor(Date.now() / 1000 - ts)); if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; var d = Math.round(s / 86400); return d === 1 ? 'yesterday' : d + ' days ago'; }
-  function dshort(ts) { return new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
   function api(action, body) {
-    var opt = body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify(Object.assign({ action: action }, body)) } : { credentials: 'same-origin' };
-    return fetch('/home_api.php?action=' + action + (body ? '' : ''), opt).then(function (r) { return r.json(); }).catch(function () { return { success: false }; });
+    const opt = body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify(Object.assign({ action: action }, body)) } : { credentials: 'same-origin', cache: 'no-store' };
+    return fetch('/home_api.php?action=' + action, opt).then((r) => r.json()).catch(() => ({ success: false }));
   }
 
   /* ------------------------------------------------------------ what exists */
-  var SECTIONS = {
-    attention: { t: 'Needs your attention', col: 'main', color: '#c2410c' },
-    contests: { t: 'Contests', col: 'main', color: '#0b7a4c', more: ['All contests', '/contests'] },
-    since: { t: 'Since your last visit', col: 'main', color: '#2563eb' },
-    numbers: { t: 'Your numbers', col: 'main', color: '#7c3aed', more: ['Full analytics', '/profile-analytics'] },
-    work: { t: 'Your recent photos', col: 'main', color: '#b45309', more: ['Your profile', '/profile'] },
-    picks: { t: 'Picked for you', col: 'main', color: '#0e7490', more: ['Open the gallery', '/gallery'] },
-    community: { t: 'People and posts', col: 'main', color: '#be185d', more: ['Find photographers', '/photographers'] },
-    cloud: { t: 'Cloud and Transfer', col: 'side', color: '#c2570c', more: ['Open Cloud', '/cloud'] },
-    clients: { t: 'Clients', col: 'side', color: '#15803d', more: ['Open Clients', '/clients/inbox'] },
-    certs: { t: 'Certificates', col: 'side', color: '#a16207', more: ['All certificates', '/certificates/my_certificates'] },
-    health: { t: 'Your account', col: 'side', color: '#475569' },
-    roles: { t: 'Staff and jurors', col: 'side', color: '#334155' }
+  const PROFILE = '/@' + encodeURIComponent(H.user.username);
+  const S = {
+    attention: { t: 'Needs your attention', p: 1 },
+    contests: { t: 'Contests', p: 1, more: ['All contests', '/contests'] },
+    since: { t: 'Since your last visit', p: 1 },
+    numbers: { t: 'Your numbers', p: 1, more: ['Full analytics', '/profile-analytics'] },
+    work: { t: 'Your photos', p: 2, more: ['Your profile', PROFILE] },
+    picks: { t: 'Picked for you', p: 2, more: ['Open the gallery', '/gallery'] },
+    community: { t: 'People and posts', p: 2, more: ['Find photographers', '/photographers'] },
+    limits: { t: 'Your limits and what is left', p: 1 },
+    perks: { t: 'Your plan and features', p: 1, more: ['Plans', '/membership'] },
+    security: { t: 'Account security', p: 1, more: ['Settings', '/user/settings?section=security'] },
+    clients: { t: 'Clients', p: 1, more: ['Open Clients', '/clients/inbox'] },
+    certs: { t: 'Certificates', p: 2, more: ['See all', '/certificates/my_certificates'] },
+    health: { t: 'Profile setup', p: 1 },
+    roles: { t: 'Staff and jurors', p: 1 }
   };
-  var SHORT = {
+  const SHORT = {
     upload: ['Upload photo', '/upload_image', 'fa-arrow-up-from-bracket'], cloud: ['Cloud', '/cloud', 'fa-cloud'], transfer: ['Transfer', '/transfer', 'fa-paper-plane'],
     contests: ['Contests', '/contests', 'fa-trophy'], clients: ['Clients', '/clients/inbox', 'fa-briefcase'], analytics: ['Analytics', '/profile-analytics', 'fa-chart-line'],
     gallery: ['Gallery', '/gallery', 'fa-images'], feed: ['Feed', '/feed', 'fa-table-cells-large'], certificates: ['Certificates', '/certificates/my_certificates', 'fa-award'],
     photographers: ['Photographers', '/photographers', 'fa-users'], liked: ['Liked photos', '/liked_images', 'fa-heart'], curated: ['Curated', '/curated', 'fa-star'],
     store: ['Points store', '/user/store', 'fa-store'], settings: ['Settings', '/user/settings', 'fa-gear'], help: ['Help', '/help', 'fa-circle-question']
   };
-  var NUMLAB = { photo_views: 'Photo views', impressions: 'Impressions', likes: 'Likes', followers: 'New followers', profile_views: 'Profile visits', photos: 'Photos', storage: 'Cloud storage', transfer_dl: 'Transfer downloads', leads: 'New requests' };
-  var DEFAULT_SHORT = ['upload', 'cloud', 'transfer', 'contests', 'clients', 'analytics'];
+  const DEFAULT_SHORT = ['upload', 'cloud', 'transfer', 'contests', 'clients', 'analytics'];
+  const NUMLAB = { photo_views: 'Photo views', impressions: 'Impressions', likes: 'Likes', followers: 'New followers', profile_views: 'Profile visits', photos: 'Photos', storage: 'Cloud storage', transfer_dl: 'Transfer downloads', leads: 'New requests' };
+  const KINDS = { messages: 'Unread messages', quotes: 'Quotes waiting for me', reminders: 'Follow-up reminders', contest: 'Contests closing soon', photos: 'Photos that need attention', storage: 'Cloud storage almost full', ai: 'PhotoZone AI allowance', transfer: 'Transfers ending soon', plan: 'Plan ending', security: 'Low security score', notifications: 'Unread notifications' };
+  const GROUPS = { uploads: 'Photo uploads', cloud: 'Cloud', transfer: 'Transfer', ai: 'PhotoZone AI', hosting: 'Hosting', dev: 'API and Codespace', clients: 'Clients mailbox' };
+  const SORTS = { recent: 'Newest first', views: 'Most viewed', imps: 'Most impressions', likes: 'Most liked' };
 
-  /* ------------------------------------------------------------ greeting and shortcuts */
+  /* ------------------------------------------------------------ greeting (the same greetings the sidebar uses) and shortcuts */
+  function greetFallback() { const h = new Date().getHours(); return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello'; }
+  function setGreet(prefix) {
+    const p = String(prefix || '').replace(/[\s,!.]+$/, '') || greetFallback();
+    $('#hhGreet').textContent = p + ', ' + H.user.name;
+  }
   function greet() {
-    var h = new Date().getHours(), g = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello';
-    $('#hhGreet').textContent = g + ', ' + H.user.name;
+    setGreet(greetFallback());
+    const lang = String(navigator.language || 'en').toLowerCase(), h = new Date().getHours(), key = 'hh|' + lang + '|' + h + '|' + H.user.plan;
+    const c = store.get('pzg_hh_greet', null);
+    if (c && c.k === key && Date.now() - c.t < 20 * 60000) { setGreet(c.v); return; }
+    fetch('/get_greeting?multi=sidebar&nofb=1&hour=' + h + '&tzo=' + new Date().getTimezoneOffset() + '&lang=' + encodeURIComponent(lang) + '&device=' + (window.innerWidth < 768 ? 'mobile' : 'desktop'), { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => r.ok ? r.json() : null).then((d) => { const v = d && d.items && d.items.sidebar && d.items.sidebar.prefix; if (v) { store.set('pzg_hh_greet', { k: key, t: Date.now(), v: v }); setGreet(v); } }).catch(() => { });
   }
   function sub() {
-    var a = DATA.attention && DATA.attention.items ? DATA.attention.items.length : 0, c = DATA.contests ? DATA.contests.open_new : 0, parts = [];
+    const a = DATA.attention && DATA.attention.items ? DATA.attention.items.length : 0, c = DATA.contests ? DATA.contests.open_new : 0, parts = [];
     if (a) parts.push(plural(a, 'thing needs', 'things need') + ' your attention');
     if (c) parts.push(plural(c, 'contest is', 'contests are') + ' open for you');
-    var el = $('#hhSub'); el.textContent = parts.length ? parts.join(' · ') : '@' + H.user.username + ' · ' + H.user.plan + ' plan';
+    $('#hhSub').textContent = parts.length ? parts.join(' · ') : '@' + H.user.username + ' · ' + (DATA.perks ? DATA.perks.label : H.user.plan) + ' plan';
   }
   function shortcuts() {
-    var uses = P.uses || {}, list = (P.shortcuts && P.shortcuts.length ? P.shortcuts : DEFAULT_SHORT).slice();
-    list = list.filter(function (k) { return SHORT[k] && (k !== 'clients' || P.shortcuts && P.shortcuts.indexOf('clients') > -1 || DATA.clients); });
-    if (P.smart) list.sort(function (a, b) { return (uses['sc:' + b] || 0) - (uses['sc:' + a] || 0); });
-    $('#hhShort').innerHTML = list.map(function (k) { var s = SHORT[k]; return '<a class="hh-sc" data-sc="' + k + '" href="' + s[1] + '"><i class="fa-solid ' + s[2] + '"></i><span>' + esc(s[0]) + '</span></a>'; }).join('');
+    const uses = P.uses || {}; let list = (P.shortcuts && P.shortcuts.length ? P.shortcuts : DEFAULT_SHORT).slice();
+    list = list.filter((k) => SHORT[k] && (k !== 'clients' || (P.shortcuts && P.shortcuts.indexOf('clients') > -1) || DATA.clients));
+    if (P.smart) list.sort((a, b) => (uses['sc:' + b] || 0) - (uses['sc:' + a] || 0));
+    $('#hhShort').innerHTML = list.map((k) => { const s = SHORT[k]; return '<a class="hh-sc" data-sc="' + k + '" href="' + s[1] + '"><i class="fa-solid ' + s[2] + '"></i><span>' + esc(s[0]) + '</span></a>'; }).join('');
   }
 
-  /* ------------------------------------------------------------ section renderers */
-  function head(id, extra) {
-    var m = SECTIONS[id], more = m.more ? '<a class="hh-more" href="' + m.more[1] + '">' + esc(m.more[0]) + '</a>' : '';
-    return '<h2 class="hh-h"><i class="hh-dot" style="background:' + m.color + '"></i>' + esc(extra || m.t) + more + '</h2>';
-  }
-  function cd(ts, prefix) { return '<span class="hh-cd" data-ts="' + ts + '" data-p="' + esc(prefix) + '"></span>'; }
-  function cdText(ts, prefix) {
-    var s = ts - Math.floor(Date.now() / 1000); if (s <= 0) return 'Closed';
-    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    return prefix + ' ' + (d >= 1 ? d + 'd ' + h + 'h' : h >= 1 ? h + 'h ' + m + 'm' : Math.max(1, m) + 'm');
-  }
-  var R = {
-    attention: function (d) {
-      var it = d && d.items || [];
-      if (!it.length) return head('attention') + '<p class="hh-ok"><i class="fa-solid fa-check"></i> Nothing needs your attention right now.</p>';
-      return head('attention') + '<ul class="hh-list">' + it.map(function (x) { return '<li class="hh-row ' + (x.tone === 'urgent' ? 'urgent' : '') + '"><span class="hh-rt">' + esc(x.text) + '</span><a class="hh-act" href="' + esc(x.url) + '">' + esc(x.btn) + '</a></li>'; }).join('') + '</ul>';
+  /* ------------------------------------------------------------ small pieces */
+  const cd = (ts, prefix) => '<span class="hh-cd" data-ts="' + ts + '" data-p="' + esc(prefix) + '"></span>';
+  function cdText(ts, prefix) { const s = ts - Math.floor(Date.now() / 1000); if (s <= 0) return 'Closed'; return prefix + ' ' + inTime(ts).replace('in ', ''); }
+  const bar = (pc, cls) => '<span class="hh-bar' + (cls ? ' ' + cls : '') + '"><i style="width:' + Math.max(0, Math.min(100, pc)) + '%"></i></span>';
+  const lvl = (pc) => pc >= 100 ? 'full' : pc >= 80 ? 'warn' : '';
+  const star = (t) => '<p class="hh-star">* ' + esc(t) + '</p>';
+
+  /* ------------------------------------------------------------ section bodies */
+  const R = {
+    attention(d) {
+      const it = d && d.items || [];
+      if (!it.length) return '<p class="hh-ok"><i class="fa-solid fa-check"></i> Nothing needs your attention right now.</p>';
+      return '<ul class="hh-at">' + it.map((x) => '<li><a class="' + (x.tone === 'urgent' ? 'urgent' : '') + '" href="' + esc(x.url) + '"><span class="hh-at-t">' + esc(x.text) + '</span><span class="hh-at-b">' + esc(x.btn) + ' <i class="fa-solid fa-arrow-right"></i></span></a></li>').join('') + '</ul>';
     },
-    contests: function (d) {
+    contests(d) {
       if (!d) return '';
-      var rows = d.open.map(function (o) {
-        return '<li class="hh-row"><span class="hh-rt"><b>' + esc(o.name) + '</b><small>' + (o.deadline_ts ? cd(o.deadline_ts, 'Closes in') : 'Open now') + (o.entered ? ' · You have entered' : '') + '</small></span>' +
-          '<a class="hh-act' + (o.entered ? '' : ' pri') + '" href="' + esc(o.url) + '">' + (o.entered ? 'View' : 'Enter now') + '</a></li>';
-      }).join('') + d.soon.map(function (o) { return '<li class="hh-row"><span class="hh-rt"><b>' + esc(o.name) + '</b><small>' + (o.opens_ts ? cd(o.opens_ts, 'Opens in') : 'Opening soon') + '</small></span><a class="hh-act" href="' + esc(o.url) + '">Details</a></li>'; }).join('');
-      return head('contests', d.open_new ? plural(d.open_new, 'contest is', 'contests are') + ' open for you' : 'Contests') + '<ul class="hh-list">' + rows + '</ul>';
+      const rows = d.open.map((o) => '<li class="hh-row"><span class="hh-rt"><a class="hh-b" href="' + esc(o.url) + '">' + esc(o.name) + '</a><small>' + (o.deadline_ts ? cd(o.deadline_ts, 'Closes in') : 'Open now') + (o.entered ? ' · You have entered' : '') + '</small></span><a class="hh-btn2' + (o.entered ? '' : ' pri') + '" href="' + esc(o.url) + '">' + (o.entered ? 'View' : 'Enter now') + '</a></li>').join('') +
+        d.soon.map((o) => '<li class="hh-row"><span class="hh-rt"><a class="hh-b" href="' + esc(o.url) + '">' + esc(o.name) + '</a><small>' + (o.opens_ts ? cd(o.opens_ts, 'Opens in') : 'Opening soon') + '</small></span><a class="hh-btn2" href="' + esc(o.url) + '">Details</a></li>').join('');
+      if (!rows) return '';
+      return (d.open_new ? '<p class="hh-lead">' + plural(d.open_new, 'contest is', 'contests are') + ' open for you to enter.</p>' : '') + '<ul class="hh-list">' + rows + '</ul>';
     },
-    since: function (d) {
+    since(d) {
       if (!d || !d.items || !d.items.length) return '';
-      return head('since', 'Since your last visit (' + ago(d.since_ts) + ')') + '<div class="hh-since">' + d.items.map(function (x) { return '<a href="' + esc(x.url) + '"><b>' + num(x.n) + '</b><span>' + esc(x.n === 1 ? x.one : x.many) + '</span></a>'; }).join('') + '</div>';
+      return '<p class="hh-lead">You were last here ' + ago(d.since_ts) + '.</p><div class="hh-since">' + d.items.map((x) => '<a href="' + esc(x.url) + '"><b>' + num(x.n) + '</b><span>' + esc(x.n === 1 ? x.one : x.many) + '</span></a>').join('') + '</div>';
     },
-    numbers: function (d) {
+    numbers(d) {
       if (!d || !d.items || !d.items.length) return '';
-      return head('numbers') + '<div class="hh-nums">' + d.items.map(function (x) {
-        var dl = x.delta == null ? '' : x.delta > 0 ? '<em class="up">▲ ' + num(x.delta) + ' more than the week before</em>' : x.delta < 0 ? '<em class="down">▼ ' + num(-x.delta) + ' fewer than the week before</em>' : '<em>Same as the week before</em>';
+      const before = P.range === 30 ? 'the 30 days before' : 'the week before';
+      return '<div class="hh-tools2"><label>Period <select data-range class="hh-sel"><option value="7"' + (P.range === 30 ? '' : ' selected') + '>Last 7 days</option><option value="30"' + (P.range === 30 ? ' selected' : '') + '>Last 30 days</option></select></label></div><div class="hh-nums">' + d.items.map((x) => {
+        const dl = x.delta == null ? '' : x.delta > 0 ? '<em class="up">▲ ' + num(x.delta) + ' more than ' + before + '</em>' : x.delta < 0 ? '<em class="down">▼ ' + num(-x.delta) + ' fewer than ' + before + '</em>' : '<em>Same as ' + before + '</em>';
         return '<a class="hh-num" href="' + esc(x.url) + '"><span class="hh-nl">' + esc(x.label) + '</span><b>' + (x.text != null ? esc(x.text) : num(x.value)) + '</b><small>' + esc(x.sub || '') + '</small>' + dl + '</a>';
-      }).join('') + '</div><p class="hh-star">* Numbers are for your own photos and pages. Change which ones show in Customize.</p>';
+      }).join('') + '</div>' + star('Numbers are for your own photos and pages. Choose which ones show in Customize.');
     },
-    work: function (d) {
+    work() {
+      if (!WK || !WK.items.length) return '';
+      const opts = Object.keys(SORTS).map((k) => '<option value="' + k + '"' + (WK.sort === k ? ' selected' : '') + '>' + SORTS[k] + '</option>').join('');
+      return '<div class="hh-tools2"><label>Show <select data-sort class="hh-sel">' + opts + '</select></label><span class="hh-mute">' + WK.items.length + ' of ' + num(WK.total) + '</span></div>' +
+        '<div class="hh-wk">' + WK.items.map(photoCard).join('') + '</div>' +
+        (WK.more ? '<button type="button" class="hh-btn2 wide" data-wkmore>Show 5 more</button>' : '');
+    },
+    picks(d) {
       if (!d || !d.items) return '';
-      return head('work') + '<div class="hh-photos">' + d.items.map(function (x) {
-        var st = x.status === 'pending' ? '<i class="hh-tag">In review</i>' : x.status === 'rejected' ? '<i class="hh-tag bad">Needs attention</i>' : x.best ? '<i class="hh-tag good">Doing best</i>' : '';
-        return '<a class="hh-ph" href="' + esc(x.url) + '"><span class="hh-img"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="">' + st + '</span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span><span class="hh-ps"><i class="fa-solid fa-heart"></i> ' + num(x.likes) + ' · ' + num(x.views) + ' views' + (x.imps ? ' · ' + num(x.imps) + ' shown' : '') + '</span></a>';
-      }).join('') + '</div>';
+      const personal = d.items.some((x) => x.personal);
+      return '<p class="hh-lead">' + (personal ? 'Chosen from what you view, like and follow.' : 'The newest photos in the gallery.') + '</p><div class="hh-grid4">' + d.items.slice(0, 8).map((x) =>
+        '<a class="hh-ph" href="' + esc(x.url) + '"><span class="hh-img sq"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""></span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span><span class="hh-pm">' + esc(x.by || '') + '</span></a>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
     },
-    picks: function (d) {
-      if (!d || !d.items) return '';
-      var personal = d.items.some(function (x) { return x.personal; });
-      return head('picks', personal ? 'Picked for you' : 'Recent in the gallery') + '<div class="hh-photos small">' + d.items.map(function (x) {
-        return '<a class="hh-ph" href="' + esc(x.url) + '"><span class="hh-img"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""></span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span><span class="hh-ps">by ' + esc(x.by) + '</span></a>';
-      }).join('') + '</div>' + (personal ? '<p class="hh-star">* These follow what you look at, like and follow. Open the feed for more.</p>' : '');
-    },
-    community: function (d) {
+    community(d) {
       if (!d) return '';
-      var h = head('community');
-      if (d.strip && d.strip.length) h += '<h3 class="hh-h3">New from people you follow</h3><div class="hh-strip">' + d.strip.map(function (x) { return '<a href="' + esc(x.url) + '" title="' + esc(x.title) + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""><span>' + esc(x.by) + '</span></a>'; }).join('') + '</div>';
-      else if (!d.following) h += '<p class="hh-sub">Follow photographers and their new photos will show here.</p>';
-      if (d.suggested && d.suggested.length) h += '<h3 class="hh-h3">People you may like</h3><ul class="hh-list">' + d.suggested.map(function (p) {
-        return '<li class="hh-row"><a class="hh-who" href="/@' + encodeURIComponent(p.user) + '">' + (p.avatar ? '<img src="' + esc(p.avatar) + '" alt="" width="36" height="36" loading="lazy">' : '<span class="hh-av"><i class="fa-solid fa-user"></i></span>') + '<span><b>' + esc(p.name) + (p.verified ? ' <i class="fa-solid fa-circle-check hh-v"></i>' : '') + '</b><small>' + esc(p.near ? 'Near you' : p.country) + (p.followers ? ' · ' + num(p.followers) + ' followers' : '') + '</small></span></a><button type="button" class="hh-act" data-follow="' + p.id + '">Follow</button></li>';
-      }).join('') + '</ul>';
+      let h = '';
+      if (d.strip && d.strip.length) h += '<h3 class="hh-h3">New from people you follow</h3><div class="hh-strip">' + d.strip.map((x) => '<a href="' + esc(x.url) + '" title="' + esc((x.title || 'Untitled') + ' by ' + (x.by || '')) + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""></a>').join('') + '</div>';
+      else if (!d.following) h += '<p class="hh-lead">Follow photographers and their new photos will show here.</p>';
+      if (d.suggested && d.suggested.length) h += '<h3 class="hh-h3">People you may like</h3><ul class="hh-list">' + d.suggested.map((p) =>
+        '<li class="hh-row"><a class="hh-who" href="/@' + encodeURIComponent(p.user) + '">' + (p.avatar ? '<img src="' + esc(p.avatar) + '" alt="" width="38" height="38" loading="lazy">' : '<span class="hh-av"><i class="fa-solid fa-user"></i></span>') +
+        '<span class="hh-rt"><span class="hh-b">' + esc(p.name) + (p.verified ? ' <i class="fa-solid fa-circle-check hh-vf" title="Verified"></i>' : '') + '</span><small>' + (p.near ? 'Same country as you' : esc(p.country || '')) + (p.followers ? ' · ' + plural(num(p.followers), 'follower', 'followers') : '') + '</small></span></a>' +
+        '<button type="button" class="hh-btn2" data-follow="' + p.id + '">Follow</button></li>').join('') + '</ul>';
       return h;
     },
-    cloud: function (d) {
-      if (!d) return '';
-      var h = head('cloud');
-      if (!d.used_any && !d.used) return h + '<p class="hh-sub">Store photos, send big files and share client galleries from one place.</p><div class="hh-btns"><a class="hh-act pri" href="/cloud">Try Cloud</a><a class="hh-act" href="/transfer">Send a Transfer</a></div>';
-      if (d.total) { var pc = Math.min(100, Math.round(d.used * 100 / d.total)); h += '<div class="hh-bar' + (pc >= 90 ? ' full' : '') + '"><i style="width:' + pc + '%"></i></div><p class="hh-bl"><b>' + esc(d.used_text) + '</b> of ' + esc(d.total_text) + ' used</p>'; }
-      else if (d.used_text) h += '<p class="hh-bl"><b>' + esc(d.used_text) + '</b> used</p>';
-      var l = [];
-      if (d.files) l.push(plural(num(d.files), 'file', 'files') + ' in Cloud');
-      if (d.galleries) l.push(plural(d.galleries, 'client gallery', 'client galleries') + ' published');
-      if (d.transfers) l.push(plural(d.transfers, 'active Transfer', 'active Transfers') + ': ' + num(d.opens) + ' opened, ' + num(d.downloads) + ' downloaded');
-      return h + (l.length ? '<ul class="hh-mini">' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '<div class="hh-btns"><a class="hh-act" href="/cloud">Upload to Cloud</a><a class="hh-act" href="/transfer">Send a Transfer</a></div>';
+    limits(d) {
+      if (!d || !d.groups) return '';
+      const shown = P.groups && P.groups.length ? d.groups.filter((g) => P.groups.indexOf(g.id) > -1) : d.groups;
+      if (!shown.length) return '<p class="hh-lead">No groups chosen. Pick the ones to show in Customize.</p>';
+      const open = store.get('hh_acc', null);
+      return '<p class="hh-lead">Your ' + (d.plan === 'free' ? 'Free' : d.plan === 'pro' ? 'Pro' : 'Max') + ' plan' + (d.tier === 'verified' ? ' with Verified' : '') + '. Open a group to see what is left.</p>' + shown.map((g) => {
+        let hot = null;
+        g.rows.forEach((r) => { const pc = rowPct(r); if (pc != null && (!hot || pc > hot.pc)) hot = { pc: pc, l: r.l }; });
+        const isOpen = open ? open.indexOf(g.id) > -1 : (hot && hot.pc >= 75);
+        return '<details class="hh-acc" data-acc="' + g.id + '"' + (isOpen ? ' open' : '') + '><summary><span class="hh-acc-t">' + esc(g.title) + '</span>' + (hot ? '<span class="hh-acc-s' + (hot.pc >= 80 ? ' ' + lvl(hot.pc) : '') + '">' + esc(hot.l) + ' ' + hot.pc + '%</span>' : '<span class="hh-acc-s">No limits near</span>') + '<i class="fa-solid fa-chevron-down"></i></summary>' +
+          '<div class="hh-acc-b">' + g.rows.map(limRow).join('') + '<a class="hh-link" href="' + esc(g.url) + '">Open ' + esc(g.title) + ' <i class="fa-solid fa-arrow-right"></i></a></div></details>';
+      }).join('') + star('Your plan sets these numbers. Pro and Max members get more.');
     },
-    clients: function (d) {
+    perks(d) {
       if (!d) return '';
-      var s = d.stages, l = [];
+      const pc = d.trackable ? Math.round(d.tried * 100 / d.trackable) : 0;
+      let h = '<p class="hh-lead"><b>' + esc(d.label) + ' plan</b>' + (d.ends ? ' · until ' + dshort(d.ends) : '') + '. ' + (d.trackable ? 'You have tried ' + d.tried + ' of ' + d.trackable + ' features that come with it.' : '') + '</p>' + (d.trackable ? bar(pc) : '');
+      const hints = P.hints !== false ? d.hints.map((id) => d.included.find((x) => x.id === id)).filter(Boolean) : [];
+      if (hints.length) h += '<h3 class="hh-h3">Try this next</h3><ul class="hh-list">' + hints.map((x) => '<li class="hh-row"><span class="hh-rt"><a class="hh-b" href="' + esc(x.url) + '">' + esc(x.title) + '</a><small>' + esc(x.text) + '</small></span><a class="hh-btn2 pri" href="' + esc(x.url) + '">Try it</a></li>').join('') + '</ul>';
+      h += '<details class="hh-acc" data-acc="perks_in"><summary><span class="hh-acc-t">Included in your plan</span><span class="hh-acc-s">' + d.included.length + ' features</span><i class="fa-solid fa-chevron-down"></i></summary><div class="hh-acc-b"><ul class="hh-chk2">' +
+        d.included.map((x) => '<li><i class="fa-solid ' + (x.used ? 'fa-circle-check ok' : 'fa-circle') + '"></i><span class="hh-rt"><a class="hh-b" href="' + esc(x.url) + '">' + esc(x.title) + '</a><small>' + esc(x.text) + '</small></span><em>' + (x.used === true ? 'Tried' : x.used === false ? 'Not tried' : '') + '</em></li>').join('') + '</ul></div></details>';
+      if (d.next) {
+        h += '<details class="hh-acc" data-acc="perks_next"><summary><span class="hh-acc-t">What ' + esc(d.next) + ' adds</span><span class="hh-acc-s">' + (d.more.length + d.locked.length) + ' things</span><i class="fa-solid fa-chevron-down"></i></summary><div class="hh-acc-b">' +
+          (d.more.length ? '<ul class="hh-cmp">' + d.more.map((x) => '<li><span>' + esc(x.l) + '</span><span class="hh-now">' + esc(x.now) + '</span><i class="fa-solid fa-arrow-right"></i><b>' + esc(x.next) + '</b></li>').join('') + '</ul>' : '') +
+          (d.locked.length ? '<ul class="hh-chk2">' + d.locked.map((x) => '<li><i class="fa-solid fa-lock"></i><span class="hh-rt"><a class="hh-b" href="' + esc(x.url) + '">' + esc(x.title) + '</a><small>' + esc(x.text) + '</small></span><em>' + esc(x.need) + '</em></li>').join('') + '</ul>' : '') +
+          '<a class="hh-btn2 pri" href="/membership">See plans</a></div></details>';
+      } else h += star('You are on the highest plan, so everything is included.');
+      return h;
+    },
+    security(d) {
+      if (!d) return '';
+      const tone = d.score >= 85 ? 'good' : d.score >= 65 ? 'ok' : d.score >= 40 ? 'warn' : 'full';
+      let h = '<div class="hh-score"><div class="hh-big ' + tone + '"><b>' + d.score + '</b><span>/100</span></div><div class="hh-sc-r"><b>' + esc(d.grade) + '</b>' + bar(d.score, tone) + '</div></div>';
+      if (d.issues.length) h += '<h3 class="hh-h3">Weak spots found</h3><ul class="hh-list">' + d.issues.map((x) => '<li class="hh-row"><span class="hh-rt"><span><span class="hh-sev ' + x.sev + '">' + (x.sev === 'high' ? 'High' : x.sev === 'medium' ? 'Medium' : 'Low') + '</span> ' + esc(x.text) + '</span>' + (x.gain ? '<small>Adds up to ' + x.gain + ' points</small>' : '') + '</span><a class="hh-btn2" href="' + esc(x.url) + '">Fix</a></li>').join('') + '</ul>';
+      else h += '<p class="hh-ok"><i class="fa-solid fa-check"></i> No weak spots found.</p>';
+      h += '<details class="hh-acc" data-acc="sec_pts"><summary><span class="hh-acc-t">How your score is made</span><span class="hh-acc-s">' + d.points.length + ' checks</span><i class="fa-solid fa-chevron-down"></i></summary><div class="hh-acc-b">' +
+        d.points.map((p) => '<div class="hh-lr"><span>' + esc(p.l) + '<small>' + esc(p.n) + '</small></span><b>' + p.got + ' / ' + p.max + '</b>' + bar(p.max ? p.got * 100 / p.max : 0, p.got >= p.max ? '' : 'warn') + '</div>').join('') + '</div></details>';
+      return h;
+    },
+    clients(d) {
+      if (!d) return '';
+      const s = d.stages, l = [];
       if (d.unread) l.push('<b>' + plural(d.unread, 'unread message', 'unread messages') + '</b>');
       l.push('New ' + s['new'] + ' · Replied ' + s.replied + ' · Booked ' + s.booked + ' · Done ' + s.done);
       if (d.quotes_open) l.push(plural(d.quotes_open, 'quote', 'quotes') + ' waiting for a client');
       if (d.quotes_for_me) l.push('<b>' + plural(d.quotes_for_me, 'quote', 'quotes') + ' waiting for you</b>');
       if (d.next_reminder) l.push('Next reminder: ' + dshort(d.next_reminder.ts) + (d.next_reminder.note ? ' (' + esc(d.next_reminder.note) + ')' : ''));
       l.push('Open for hire: ' + (d.hiring ? 'on' : 'off'));
-      return head('clients') + '<ul class="hh-mini">' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><div class="hh-btns"><a class="hh-act" href="/clients/inbox">Inbox</a><a class="hh-act" href="/clients/pipeline">Pipeline</a></div>';
+      return '<ul class="hh-mini">' + l.map((x) => '<li>' + x + '</li>').join('') + '</ul><div class="hh-btns"><a class="hh-btn2" href="/clients/inbox">Inbox</a><a class="hh-btn2" href="/clients/pipeline">Pipeline</a><a class="hh-btn2" href="/clients/analytics">Analytics</a></div>';
     },
-    certs: function (d) {
-      if (!d || !d.items) return '';
-      return head('certs') + '<ul class="hh-list">' + d.items.map(function (x) { return '<li class="hh-row"><span class="hh-rt"><b>' + esc(x.event_name || 'Certificate') + '</b><small>' + esc(x.certificate_type || '') + (x.event_date ? ' · ' + esc(String(x.event_date).slice(0, 10)) : '') + '</small></span><a class="hh-act" href="' + esc(x.verify_url) + '">View</a></li>'; }).join('') + '</ul>';
+    certs(d) {
+      if (!d || !d.items || !d.items.length) return '';
+      return '<div class="hh-certs">' + d.items.slice(0, 4).map((x) => '<a class="hh-cert" href="' + esc(x.url) + '"><span class="hh-cimg"><img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="' + esc((x.type || 'Certificate') + ' - ' + (x.event || '')) + '"></span><b>' + esc(x.event || 'Certificate') + '</b><small>' + esc(x.type || '') + (x.date ? ' · ' + esc(String(x.date).slice(0, 10)) : '') + '</small></a>').join('') + '</div>' +
+        (d.total > 4 ? '<a class="hh-link" href="/certificates/my_certificates">See all ' + num(d.total) + ' certificates <i class="fa-solid fa-arrow-right"></i></a>' : '');
     },
-    health: function (d) {
+    health(d) {
       if (!d) return '';
-      var left = d.steps.filter(function (s) { return !s.done; }), pc = Math.round(d.done * 100 / d.total);
-      var h = head('health') + '<p class="hh-bl"><b>' + esc(d.plan) + ' plan</b>' + (d.verified ? ' · Verified' : '') + (d.plan_ends ? ' · until ' + dshort(d.plan_ends) : '') + '</p>';
-      if (left.length) h += '<p class="hh-bl">Profile setup: ' + d.done + ' of ' + d.total + '</p><div class="hh-bar"><i style="width:' + pc + '%"></i></div><ul class="hh-list">' + left.slice(0, 3).map(function (s) { return '<li class="hh-row"><span class="hh-rt">' + esc(s.t) + '</span><a class="hh-act" href="' + esc(s.url) + '">Do it</a></li>'; }).join('') + '</ul>';
-      return h + '<div class="hh-btns"><a class="hh-act" href="/achievements">Achievements</a><a class="hh-act" href="/user/store">Points store</a>' + (d.plan === 'Free' ? '<a class="hh-act pri" href="/membership">See plans</a>' : '') + '</div>';
+      const left = d.steps.filter((s) => !s.done);
+      if (!left.length) return '<p class="hh-ok"><i class="fa-solid fa-check"></i> Your profile is complete.</p><div class="hh-btns"><a class="hh-btn2" href="/achievements">Achievements</a><a class="hh-btn2" href="/user/store">Points store</a></div>';
+      return '<p class="hh-lead">' + d.done + ' of ' + d.total + ' steps done</p>' + bar(d.done * 100 / d.total) + '<ul class="hh-list">' + left.slice(0, 3).map((s) => '<li class="hh-row"><span class="hh-rt">' + esc(s.t) + '</span><a class="hh-btn2" href="' + esc(s.url) + '">Do it</a></li>').join('') + '</ul>';
     },
-    roles: function (d) {
+    roles(d) {
       if (!d || !d.items) return '';
-      return head('roles') + '<ul class="hh-list">' + d.items.map(function (x) { return '<li class="hh-row"><span class="hh-rt">' + esc(x.label) + (x.n != null ? ' <b>' + num(x.n) + '</b>' : '') + '</span><a class="hh-act" href="' + esc(x.url) + '">Open</a></li>'; }).join('') + '</ul>';
+      return '<ul class="hh-list">' + d.items.map((x) => '<li class="hh-row"><span class="hh-rt">' + esc(x.label) + (x.n != null ? ' <b>' + num(x.n) + '</b>' : '') + '</span><a class="hh-btn2" href="' + esc(x.url) + '">Open</a></li>').join('') + '</ul>';
     }
   };
 
-  /* ------------------------------------------------------------ placing and filling */
-  function ensure() {
-    Object.keys(SECTIONS).forEach(function (id) {
-      if (SEC[id]) return;
-      var el = document.createElement('section'); el.className = 'hh-sec'; el.id = 'sec-' + id; el.setAttribute('data-sec', id);
-      el.innerHTML = '<div class="hh-skl"><i></i><i></i><i></i></div>'; SEC[id] = el;
+  function photoCard(x) {
+    const st = x.status === 'pending' ? '<i class="hh-tag">In review</i>' : x.status === 'rejected' ? '<i class="hh-tag bad">Needs attention</i>' : '';
+    return '<a class="hh-ph big" href="' + esc(x.url) + '"><span class="hh-img"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="">' + st + '</span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span>' +
+      '<span class="hh-st"><span title="Views"><i class="fa-regular fa-eye"></i> ' + num(x.views) + '</span><span title="Impressions"><i class="fa-solid fa-chart-simple"></i> ' + num(x.imps) + '</span><span title="Likes"><i class="fa-regular fa-heart"></i> ' + num(x.likes) + '</span></span></a>';
+  }
+  function rowPct(r) {
+    if (r.t === 'text' || r.m === null || r.m === false || r.m === '' || r.u == null || typeof r.m !== 'number' || r.m <= 0) return null;
+    return Math.min(100, Math.round(Number(r.u) * 100 / r.m));
+  }
+  function limRow(r) {
+    const f = (v) => r.t === 'bytes' ? bytes(v) : r.t === 'days' ? plural(v, 'day', 'days') : r.t === 'pct' ? v + '%' : num(v);
+    let right; const pc = rowPct(r);
+    if (r.t === 'text') right = esc(r.u != null ? r.u : '');
+    else if (r.m === false || r.m === 0) right = '<span class="hh-no">Not included</span>';
+    else if (r.m === null) right = (r.u != null ? f(r.u) + ' used · ' : '') + 'Unlimited';
+    else if (r.m === '') right = r.u != null ? f(r.u) : '';
+    else if (r.t === 'pct') right = r.u + '% used';
+    else right = r.u != null ? f(r.u) + ' of ' + f(r.m) : 'Up to ' + f(r.m);
+    const left = typeof r.m === 'number' && r.u != null && r.t !== 'pct' && r.t !== 'text' ? f(Math.max(0, r.m - r.u)) + ' left' : '';
+    return '<div class="hh-lr"><span>' + esc(r.l) + (r.n ? '<small>* ' + esc(r.n) + '</small>' : '') + (r.r ? '<small>Resets ' + inTime(r.r) + '</small>' : '') + '</span><b>' + right + '</b>' + (pc != null ? bar(pc, lvl(pc)) : '') + (left && pc != null ? '<small class="hh-left">' + left + '</small>' : '') + '</div>';
+  }
+
+  /* ------------------------------------------------------------ placing sections */
+  function secHtml(id, inner) {
+    const m = S[id], coll = (P.collapsed || []).indexOf(id) > -1;
+    const more = m.more ? '<a class="hh-more" href="' + m.more[1] + '">' + esc(m.more[0]) + '</a>' : '';
+    return '<div class="hh-sh"><span class="hh-grip" draggable="true" data-grip title="Drag to move" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span><h2>' + esc(id === 'contests' && DATA.contests && DATA.contests.open_new ? 'Contests open for you' : m.t) + '</h2>' + more +
+      '<button type="button" class="hh-mn" data-menu="' + id + '" aria-label="Section options"><i class="fa-solid fa-ellipsis"></i></button></div>' +
+      '<div class="hh-sb"' + (coll ? ' hidden' : '') + '>' + inner + '</div>';
+  }
+  function body(id) {
+    const loaded = S[id].p === 1 ? L1 : L2;
+    if (!loaded) return '<div class="hh-skl"><i></i><i></i><i></i></div>';
+    try { return R[id](DATA[id]) || ''; } catch (e) { return ''; }
+  }
+  function build() {
+    const cols = { main: $('#hhMain'), side: $('#hhSide') };
+    const keep = $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
+    cols.main.innerHTML = ''; cols.side.innerHTML = '';
+    ['main', 'side'].forEach((name) => {
+      (LAYOUT[name] || []).forEach((id) => {
+        if (!S[id] || (P.hidden || []).indexOf(id) > -1) return;
+        const b = body(id);
+        if (!b) return;
+        const el = document.createElement('section');
+        el.className = 'hh-sec' + ((P.collapsed || []).indexOf(id) > -1 ? ' coll' : ''); el.setAttribute('data-sec', id); el.id = 'sec-' + id;
+        el.innerHTML = secHtml(id, b);
+        cols[name].appendChild(el);
+      });
     });
+    $$('details[data-acc]').forEach((d) => { const k = d.getAttribute('data-acc'); if (k in keep) d.open = keep[k]; });
+    cols.side.hidden = !cols.side.children.length;
+    $('#hhGrid').classList.toggle('one', !cols.side.children.length);
+    tick();
   }
-  function place() {
-    ensure();
-    var main = $('#hhMain'), side = $('#hhSide'); main.innerHTML = ''; side.innerHTML = '';
-    var hide = P.hidden || [];
-    LAYOUT.forEach(function (id) {
-      if (!SECTIONS[id] || hide.indexOf(id) > -1) return;
-      var col = wide.matches && SECTIONS[id].col === 'side' ? side : main;
-      if (id === 'contests' && wide.matches) col = main;
-      col.appendChild(SEC[id]);
-    });
-    side.hidden = !wide.matches;
-  }
-  function fill(id) {
-    var el = SEC[id]; if (!el) return;
-    var part1 = ['attention', 'contests', 'since', 'numbers', 'cloud', 'clients', 'health', 'roles'].indexOf(id) > -1;
-    if (part1 ? !LOADED1 : !LOADED2) return;
-    var html = ''; try { html = R[id](DATA[id]); } catch (e) { html = ''; }
-    el.innerHTML = html; el.hidden = !html;
-  }
-  function fillAll() { Object.keys(SECTIONS).forEach(fill); tick(); }
-  function tick() { document.querySelectorAll('.hh-cd').forEach(function (e) { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); }
+  function tick() { $$('.hh-cd').forEach((e) => { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); }
   setInterval(tick, 30000);
-  wide.addEventListener ? wide.addEventListener('change', place) : wide.addListener(place);
 
+  /* ------------------------------------------------------------ loading */
   function load() {
-    LOADED1 = LOADED2 = false;
-    api('board&part=1').then(function (j) {
-      if (j.success) { Object.keys(j.sections).forEach(function (k) { DATA[k] = j.sections[k]; }); LAYOUT = j.layout || LAYOUT; }
-      LOADED1 = true; place(); fillAll(); sub(); shortcuts();
+    L1 = L2 = false; build();
+    api('board&part=1').then((j) => {
+      if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); LAYOUT = j.layout || LAYOUT; }
+      L1 = true; build(); sub(); shortcuts();
     });
-    api('board&part=2').then(function (j) {
-      if (j.success) Object.keys(j.sections).forEach(function (k) { DATA[k] = j.sections[k]; });
-      LOADED2 = true; fillAll(); fixWork();
+    api('board&part=2').then((j) => {
+      if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); WK = DATA.work ? { sort: DATA.work.sort || P.photo_sort || 'recent', items: DATA.work.items.slice(), total: DATA.work.total, more: DATA.work.more } : null; }
+      L2 = true; build();
     });
   }
-  function fixWork() { /* keep the contest countdowns ticking after late sections are drawn */ tick(); }
+  function loadPhotos(sort, append) {
+    const off = append && WK ? WK.items.length : 0, n = append ? 5 : 3;
+    return fetch('/home_api.php?action=photos&sort=' + encodeURIComponent(sort) + '&offset=' + off + '&n=' + n, { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      if (!j.success) return;
+      const w = j.work;
+      if (append && WK) { WK.items = WK.items.concat(w.items); WK.more = w.more; WK.total = w.total || WK.total; }
+      else WK = { sort: sort, items: w.items, total: w.total, more: w.more };
+      build();
+    }).catch(() => { });
+  }
 
-  /* ------------------------------------------------------------ clicks: usage, follow */
-  function use(key) { try { fetch('/home_api.php?action=use', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify({ action: 'use', key: key }) }); } catch (e) { } }
-  document.addEventListener('click', function (e) {
-    var f = e.target.closest('[data-follow]');
-    if (f) {
-      var id = +f.getAttribute('data-follow'); f.disabled = true;
-      fetch('/follow_action.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id, action: 'follow' }) }).then(function (r) { return r.json(); }).then(function (j) { f.textContent = j.success || j.error === 'Already following' ? 'Following' : 'Try again'; f.disabled = !!(j.success || j.error === 'Already following'); }).catch(function () { f.disabled = false; });
+  /* ------------------------------------------------------------ saving what the member chose */
+  function save(reload) {
+    reloadNeeded = reloadNeeded || !!reload;
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      const p = Object.assign({}, P); delete p.uses;
+      api('prefs_save', { prefs: p }).then((j) => {
+        if (j.success && reloadNeeded) { reloadNeeded = false; load(); }
+        else if (j.success) { reloadNeeded = false; api('refresh', {}); }
+      });
+    }, 400);
+  }
+  function applyLayout(main, side) {
+    const all = main.concat(side), rest = P.order.filter((k) => all.indexOf(k) < 0);
+    P.order = all.concat(rest); P.cols = P.cols && !Array.isArray(P.cols) ? P.cols : {};
+    main.forEach((k) => { P.cols[k] = 'main'; }); side.forEach((k) => { P.cols[k] = 'side'; });
+    P.smart = false; LAYOUT = { main: main.slice(), side: side.slice() };
+    build(); save(false);
+  }
+  function colOf(id) { return (LAYOUT.main || []).indexOf(id) > -1 ? 'main' : 'side'; }
+  function moveWithin(id, dir) {
+    const m = (LAYOUT.main || []).slice(), s = (LAYOUT.side || []).slice(), list = colOf(id) === 'main' ? m : s, i = list.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    list.splice(j, 0, list.splice(i, 1)[0]); applyLayout(m, s);
+  }
+  function moveCol(id) {
+    const m = (LAYOUT.main || []).filter((k) => k !== id), s = (LAYOUT.side || []).filter((k) => k !== id);
+    if (colOf(id) === 'main') s.unshift(id); else m.push(id);
+    applyLayout(m, s);
+  }
+  function toggle(list, id, on) { list = (list || []).filter((k) => k !== id); if (on) list.push(id); return list; }
+
+  /* ------------------------------------------------------------ section menu and drag */
+  let menu = null;
+  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+  function openMenu(btn, id) {
+    closeMenu();
+    const coll = (P.collapsed || []).indexOf(id) > -1, c = colOf(id), list = LAYOUT[c] || [], i = list.indexOf(id);
+    menu = document.createElement('div'); menu.className = 'hh-menu'; menu.setAttribute('role', 'menu');
+    const b = (a, t, dis) => '<button type="button" role="menuitem" data-ma="' + a + '"' + (dis ? ' disabled' : '') + '>' + t + '</button>';
+    menu.innerHTML = b('up', 'Move up', i <= 0) + b('down', 'Move down', i >= list.length - 1) + b('col', c === 'main' ? 'Move to the right column' : 'Move to the left column') + b('coll', coll ? 'Expand' : 'Collapse') + (id === 'attention' ? '' : b('hide', 'Hide this section'));
+    menu.setAttribute('data-id', id);
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect();
+    menu.style.top = (window.scrollY + r.bottom + 4) + 'px'; menu.style.left = Math.max(8, Math.min(window.innerWidth - 220, window.scrollX + r.right - 210)) + 'px';
+    const f = menu.querySelector('button:not([disabled])'); if (f) f.focus();
+  }
+  document.addEventListener('click', (e) => {
+    const mn = e.target.closest('[data-menu]');
+    if (mn) { e.preventDefault(); const id = mn.getAttribute('data-menu'); if (menu && menu.getAttribute('data-id') === id) closeMenu(); else openMenu(mn, id); return; }
+    const ma = e.target.closest('[data-ma]');
+    if (ma && menu) {
+      const id = menu.getAttribute('data-id'), a = ma.getAttribute('data-ma'); closeMenu();
+      if (a === 'up') moveWithin(id, -1); else if (a === 'down') moveWithin(id, 1); else if (a === 'col') moveCol(id);
+      else if (a === 'coll') { P.collapsed = toggle(P.collapsed, id, (P.collapsed || []).indexOf(id) < 0); build(); save(false); }
+      else if (a === 'hide') { P.hidden = toggle(P.hidden, id, true); build(); save(false); toast('Hidden. You can show it again in Customize.'); }
       return;
     }
-    var sc = e.target.closest('a[data-sc]'); if (sc) { use('sc:' + sc.getAttribute('data-sc')); return; }
-    var sec = e.target.closest('[data-sec]'), a = e.target.closest('a'); if (sec && a && $('#hh').contains(sec)) use(sec.getAttribute('data-sec'));
+    if (menu && !e.target.closest('.hh-menu')) closeMenu();
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenu(); if (dr.classList.contains('on')) closeDr(); } });
+  let dragId = null;
+  document.addEventListener('dragstart', (e) => {
+    const g = e.target.closest && e.target.closest('[data-grip]'); if (!g) return;
+    const sec = g.closest('[data-sec]'); dragId = sec.getAttribute('data-sec'); sec.classList.add('drag');
+    try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setDragImage(sec, 20, 20); } catch (x) { }
+  });
+  document.addEventListener('dragend', () => { dragId = null; $$('.hh-sec.drag,.hh-sec.over,.hh-col.over').forEach((x) => x.classList.remove('drag', 'over')); });
+  document.addEventListener('dragover', (e) => {
+    if (!dragId) return;
+    const t = e.target.closest && (e.target.closest('.hh-sec') || e.target.closest('.hh-col')); if (!t) return;
+    e.preventDefault(); $$('.hh-sec.over,.hh-col.over').forEach((x) => x.classList.remove('over')); t.classList.add('over');
+  });
+  document.addEventListener('drop', (e) => {
+    if (!dragId) return;
+    const t = e.target.closest && (e.target.closest('.hh-sec') || e.target.closest('.hh-col')); if (!t) return;
+    e.preventDefault();
+    const m = (LAYOUT.main || []).filter((k) => k !== dragId), s = (LAYOUT.side || []).filter((k) => k !== dragId);
+    if (t.classList.contains('hh-sec')) {
+      const tid = t.getAttribute('data-sec'), list = m.indexOf(tid) > -1 ? m : s, i = list.indexOf(tid), after = e.clientY > t.getBoundingClientRect().top + t.offsetHeight / 2;
+      list.splice(i + (after ? 1 : 0), 0, dragId);
+    } else (t.id === 'hhSide' ? s : m).push(dragId);
+    dragId = null; applyLayout(m, s);
+  });
+  let toastT = null;
+  function toast(t) { let el = $('#hhToast'); if (!el) { el = document.createElement('p'); el.id = 'hhToast'; el.className = 'hh-toast'; document.body.appendChild(el); } el.textContent = '* ' + t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 5000); }
+
+  /* ------------------------------------------------------------ clicks: usage, follow, sort, more */
+  function use(key) { try { fetch('/home_api.php?action=use', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify({ action: 'use', key: key }) }); } catch (e) { } }
+  document.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-follow]');
+    if (f) {
+      const id = +f.getAttribute('data-follow'); f.disabled = true;
+      fetch('/follow_action.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id, action: 'follow' }) }).then((r) => r.json()).then((j) => { f.textContent = j && j.success === false ? 'Try again' : 'Following'; f.disabled = !!(j && j.success !== false); }).catch(() => { f.disabled = false; f.textContent = 'Try again'; });
+      return;
+    }
+    const wm = e.target.closest('[data-wkmore]');
+    if (wm) { wm.disabled = true; wm.textContent = 'Loading…'; loadPhotos(WK.sort, true); return; }
+    const sc = e.target.closest('a[data-sc]'); if (sc) { use('sc:' + sc.getAttribute('data-sc')); return; }
+    const sec = e.target.closest('[data-sec]'), a = e.target.closest('a'); if (sec && a && $('#hh').contains(sec)) use(sec.getAttribute('data-sec'));
+  });
+  document.addEventListener('change', (e) => {
+    const so = e.target.closest('[data-sort]');
+    if (so) { P.photo_sort = so.value; save(false); loadPhotos(so.value, false); return; }
+    const ra = e.target.closest('[data-range]');
+    if (ra) { P.range = +ra.value === 30 ? 30 : 7; save(true); return; }
+  });
+  document.addEventListener('toggle', (e) => {
+    const d = e.target; if (!d || !d.hasAttribute || !d.hasAttribute('data-acc')) return;
+    const o = store.get('hh_acc', null) || $$('details[data-acc][open]').map((x) => x.getAttribute('data-acc')), id = d.getAttribute('data-acc');
+    const list = o.filter((k) => k !== id); if (d.open) list.push(id); store.set('hh_acc', list);
+  }, true);
 
   /* ------------------------------------------------------------ customize drawer */
-  var dr = $('#hhDrawer'), scrim = $('#hhScrim'), saveT = null;
+  const dr = $('#hhDrawer'), scrim = $('#hhScrim');
   function drawer() {
-    var hid = P.hidden || [];
-    var secs = P.order.map(function (id, i) {
-      var locked = id === 'attention';
-      return '<li data-id="' + id + '"><label><input type="checkbox" data-show="' + id + '"' + (hid.indexOf(id) > -1 ? '' : ' checked') + (locked ? ' disabled' : '') + '> ' + esc(SECTIONS[id].t) + '</label>' +
-        '<span class="hh-mv"><button type="button" data-mv="-1" aria-label="Move up"' + (P.smart || i === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-mv="1" aria-label="Move down"' + (P.smart || i === P.order.length - 1 ? ' disabled' : '') + '>↓</button></span></li>';
+    const hid = P.hidden || [], cols = P.cols && !Array.isArray(P.cols) ? P.cols : {};
+    const order = (LAYOUT.main || []).concat(LAYOUT.side || []).concat(P.order.filter((k) => (LAYOUT.main || []).indexOf(k) < 0 && (LAYOUT.side || []).indexOf(k) < 0));
+    const secs = order.filter((id) => S[id]).map((id, i, arr) => {
+      const c = cols[id] || colOf(id);
+      return '<li data-id="' + id + '"><label><input type="checkbox" data-show="' + id + '"' + (hid.indexOf(id) > -1 ? '' : ' checked') + (id === 'attention' ? ' disabled' : '') + '> ' + esc(S[id].t) + '</label>' +
+        '<select data-col="' + id + '" aria-label="Column"><option value="main"' + (c === 'main' ? ' selected' : '') + '>Left</option><option value="side"' + (c === 'side' ? ' selected' : '') + '>Right</option></select>' +
+        '<span class="hh-mv"><button type="button" data-mv="-1" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-mv="1" aria-label="Move down"' + (i === arr.length - 1 ? ' disabled' : '') + '>↓</button></span></li>';
     }).join('');
-    var nums = Object.keys(NUMLAB).map(function (k) { return '<label><input type="checkbox" data-num="' + k + '"' + (P.numbers.indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(NUMLAB[k]) + '</label>'; }).join('');
-    var shs = Object.keys(SHORT).map(function (k) { return '<label><input type="checkbox" data-shc="' + k + '"' + ((P.shortcuts && P.shortcuts.length ? P.shortcuts : DEFAULT_SHORT).indexOf(k) > -1 ? ' checked' : '') + '> ' + esc(SHORT[k][0]) + '</label>'; }).join('');
+    const chk = (attr, key, label, on) => '<label><input type="checkbox" ' + attr + '="' + key + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
+    const nums = Object.keys(NUMLAB).map((k) => chk('data-num', k, NUMLAB[k], P.numbers.indexOf(k) > -1)).join('');
+    const sl = P.shortcuts && P.shortcuts.length ? P.shortcuts : DEFAULT_SHORT;
+    const shs = Object.keys(SHORT).map((k) => chk('data-shc', k, SHORT[k][0], sl.indexOf(k) > -1)).join('');
+    const kinds = Object.keys(KINDS).map((k) => chk('data-kind', k, KINDS[k], (P.mute || []).indexOf(k) < 0)).join('');
+    const grps = Object.keys(GROUPS).map((k) => chk('data-grp', k, GROUPS[k], !P.groups || !P.groups.length || P.groups.indexOf(k) > -1)).join('');
+    const sorts = Object.keys(SORTS).map((k) => '<option value="' + k + '"' + (P.photo_sort === k ? ' selected' : '') + '>' + SORTS[k] + '</option>').join('');
+    const opt = (id, t, on) => '<label class="hh-opt"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> ' + t + '</label>';
     dr.innerHTML = '<div class="hh-dh"><h2>Customize Home</h2><button type="button" id="hhClose" aria-label="Close">×</button></div><div class="hh-db">' +
-      '<label class="hh-opt"><input type="checkbox" id="hhSmart"' + (P.smart ? ' checked' : '') + '> Arrange sections by what I use most</label><p class="hh-star">* Needs your attention and open contests stay on top. Turn this off to set the order yourself.</p>' +
-      '<h3>Sections</h3><ul class="hh-ol">' + secs + '</ul>' +
-      '<h3>Numbers to show</h3><div class="hh-chk">' + nums + '</div><p class="hh-star">* Up to 6.</p>' +
-      '<h3>Shortcuts</h3><div class="hh-chk">' + shs + '</div><p class="hh-star">* Up to 8. The ones you use most come first.</p>' +
-      '<h3>Spacing</h3><label class="hh-opt"><input type="radio" name="hhd" value="cozy"' + (P.density === 'compact' ? '' : ' checked') + '> Comfortable</label><label class="hh-opt"><input type="radio" name="hhd" value="compact"' + (P.density === 'compact' ? ' checked' : '') + '> Compact</label>' +
-      '<h3>When I open photozonegraphy.com</h3><select id="hhStart" class="hh-sel"><option value="home">Go to Home</option><option value="feed">Go to the feed</option><option value="index">Show the public homepage</option></select>' +
-      '<p class="hh-star">* The public homepage is always at /index.</p><button type="button" class="hh-act" id="hhReset">Reset to the default layout</button></div>';
+      '<h3>Layout</h3>' + opt('hhSmart', 'Arrange sections by what I use most', P.smart) + star('Needs your attention, open contests and a low security score stay on top. Moving a section yourself turns this off.') +
+      opt('hhWide', 'Make the right column wider', P.side_w === 'wide') +
+      '<div class="hh-opts"><label class="hh-opt"><input type="radio" name="hhd" value="cozy"' + (P.density === 'compact' ? '' : ' checked') + '> Comfortable spacing</label><label class="hh-opt"><input type="radio" name="hhd" value="compact"' + (P.density === 'compact' ? ' checked' : '') + '> Compact spacing</label></div>' +
+      '<h3>Sections</h3><ul class="hh-ol">' + secs + '</ul>' + star('You can also drag a section by its handle, or use the three dots on it.') +
+      '<h3>Your photos</h3><label class="hh-opt">Show first <select id="hhSort" class="hh-sel">' + sorts + '</select></label>' +
+      '<h3>Numbers to show</h3><div class="hh-chk">' + nums + '</div>' + star('Up to 6.') +
+      '<h3>Limits to show</h3><div class="hh-chk">' + grps + '</div>' +
+      '<h3>Plan and features</h3>' + opt('hhHints', 'Suggest features I have not tried yet', P.hints !== false) +
+      '<h3>Alerts to show</h3><div class="hh-chk">' + kinds + '</div>' +
+      '<h3>Shortcuts</h3><div class="hh-chk">' + shs + '</div>' + star('Up to 8. The ones you use most come first.') +
+      '<h3>When I open photozonegraphy.com</h3><select id="hhStart" class="hh-sel"><option value="home">Go to Home</option><option value="feed">Go to the feed</option><option value="index">Show the public homepage</option></select>' + star('The public homepage is always at /index.') +
+      '<button type="button" class="hh-btn2" id="hhReset">Reset to the default layout</button></div>';
     $('#hhStart').value = P.start || 'home';
   }
-  function openDr() { drawer(); dr.classList.add('on'); dr.setAttribute('aria-hidden', 'false'); scrim.hidden = false; var c = $('#hhClose'); if (c) c.focus(); }
-  function closeDr() { dr.classList.remove('on'); dr.setAttribute('aria-hidden', 'true'); scrim.hidden = true; var b = $('#hhCustomize'); if (b) b.focus(); }
+  function openDr() { closeMenu(); drawer(); dr.classList.add('on'); dr.setAttribute('aria-hidden', 'false'); scrim.hidden = false; const c = $('#hhClose'); if (c) c.focus(); }
+  function closeDr() { dr.classList.remove('on'); dr.setAttribute('aria-hidden', 'true'); scrim.hidden = true; const b = $('#hhCustomize'); if (b) b.focus(); }
   $('#hhCustomize').addEventListener('click', openDr);
   scrim.addEventListener('click', closeDr);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dr.classList.contains('on')) closeDr(); });
-  function collect() {
-    var q = function (s) { return Array.prototype.slice.call(dr.querySelectorAll(s)); };
-    var hidden = q('[data-show]').filter(function (x) { return !x.checked; }).map(function (x) { return x.getAttribute('data-show'); });
-    var nums = q('[data-num]').filter(function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-num'); }).slice(0, 6);
-    var shs = q('[data-shc]').filter(function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-shc'); }).slice(0, 8);
-    var den = dr.querySelector('input[name=hhd]:checked');
-    return { smart: $('#hhSmart').checked, order: P.order, hidden: hidden, numbers: nums.length ? nums : P.numbers, shortcuts: shs, density: den ? den.value : 'cozy', start: $('#hhStart').value };
+  function readDrawer() {
+    const q = (s) => $$(s, dr), v = (s) => q(s).filter((x) => x.checked);
+    const hid = q('[data-show]').filter((x) => !x.checked).map((x) => x.getAttribute('data-show'));
+    const nums = v('[data-num]').map((x) => x.getAttribute('data-num')).slice(0, 6);
+    const shs = v('[data-shc]').map((x) => x.getAttribute('data-shc')).slice(0, 8);
+    const den = dr.querySelector('input[name=hhd]:checked');
+    const grp = v('[data-grp]').map((x) => x.getAttribute('data-grp'));
+    P.smart = $('#hhSmart').checked; P.side_w = $('#hhWide').checked ? 'wide' : 'normal'; P.hidden = hid;
+    P.numbers = nums.length ? nums : P.numbers; P.shortcuts = shs; P.density = den ? den.value : 'cozy'; P.start = $('#hhStart').value;
+    P.photo_sort = $('#hhSort').value; P.hints = $('#hhHints').checked;
+    P.mute = q('[data-kind]').filter((x) => !x.checked).map((x) => x.getAttribute('data-kind'));
+    P.groups = grp.length === Object.keys(GROUPS).length ? [] : grp;
+    const cols = P.cols && !Array.isArray(P.cols) ? P.cols : {}; q('[data-col]').forEach((s) => { cols[s.getAttribute('data-col')] = s.value; }); P.cols = cols;
   }
-  function save(p) {
-    clearTimeout(saveT);
-    saveT = setTimeout(function () {
-      api('prefs_save', { prefs: p }).then(function (j) { if (j.success) { P = j.prefs; $('#hh').setAttribute('data-density', P.density); load(); } });
-    }, 350);
-  }
-  dr.addEventListener('change', function (e) { var p = collect(); P = Object.assign({}, P, p, { uses: P.uses }); save(p); if (e.target && e.target.id === 'hhSmart') drawer(); });
-  dr.addEventListener('click', function (e) {
+  dr.addEventListener('change', (e) => {
+    const el = e.target; readDrawer();
+    $('#hh').setAttribute('data-density', P.density); $('#hh').setAttribute('data-side', P.side_w);
+    if (el.id === 'hhSmart' || el.hasAttribute('data-col') || el.hasAttribute('data-show')) {
+      // the server decides the order and the columns, so ask it again
+      save(true); if (el.id === 'hhSmart') setTimeout(drawer, 0); return;
+    }
+    if (el.id === 'hhSort') loadPhotos(P.photo_sort, false);
+    shortcuts(); build(); save(el.matches('[data-num],[data-kind]'));
+  });
+  dr.addEventListener('click', (e) => {
     if (e.target.id === 'hhClose') { closeDr(); return; }
-    if (e.target.id === 'hhReset') { api('prefs_reset', {}).then(function (j) { if (j.success) { P = j.prefs; $('#hh').setAttribute('data-density', P.density); drawer(); load(); } }); return; }
-    var mv = e.target.closest('[data-mv]'); if (!mv || mv.disabled) return;
-    var li = mv.closest('li'), id = li.getAttribute('data-id'), i = P.order.indexOf(id), j = i + (+mv.getAttribute('data-mv'));
+    if (e.target.id === 'hhReset') { api('prefs_reset', {}).then((j) => { if (j.success) { P = Object.assign({}, j.prefs, { uses: P.uses }); $('#hh').setAttribute('data-density', P.density); $('#hh').setAttribute('data-side', P.side_w); drawer(); load(); } }); return; }
+    const mv = e.target.closest('[data-mv]'); if (!mv || mv.disabled) return;
+    const li = mv.closest('li'), id = li.getAttribute('data-id'), i = P.order.indexOf(id), j = i + (+mv.getAttribute('data-mv'));
     if (j < 0 || j >= P.order.length) return;
-    P.order.splice(j, 0, P.order.splice(i, 1)[0]); drawer(); var p = collect(); p.order = P.order; save(p);
+    P.order.splice(j, 0, P.order.splice(i, 1)[0]); P.smart = false;
+    const main = P.order.filter((k) => colOf(k) === 'main' && (P.hidden || []).indexOf(k) < 0), side = P.order.filter((k) => colOf(k) === 'side' && (P.hidden || []).indexOf(k) < 0);
+    LAYOUT = { main: main, side: side }; build(); drawer(); save(false);
   });
 
   /* ------------------------------------------------------------ go */
-  $('#hh').setAttribute('data-density', P.density || 'cozy');
-  greet(); shortcuts(); place(); load();
+  $('#hh').setAttribute('data-density', P.density || 'cozy'); $('#hh').setAttribute('data-side', P.side_w || 'normal');
+  if (Array.isArray(P.cols)) P.cols = {};
+  greet(); shortcuts(); load();
 })();
