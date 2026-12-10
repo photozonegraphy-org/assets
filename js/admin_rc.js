@@ -37,6 +37,7 @@
         '<button id="rcBack" class="btn sm" title="Back">&larr; Back</button><button id="rcFwd" class="btn sm" title="Forward">Forward &rarr;</button><button id="rcHome" class="btn sm">Home page</button>' +
         '<input id="rcGo" placeholder="/page to open" style="width:150px;background:#101316;color:#e8ecef;border:1px solid #3a424a;border-radius:6px;padding:5px 8px"><button id="rcGoB" class="btn sm">Open page</button>' +
         '<button id="rcRel" class="btn sm">Reload</button><button id="rcTop2" class="btn sm">Top</button><button id="rcUp" class="btn sm">Page up</button><button id="rcDn" class="btn sm">Page down</button><button id="rcBot" class="btn sm">Bottom</button>' +
+        '<button id="rcCallV" class="btn sm" title="Ask the member for a voice call">Voice call</button><button id="rcCallC" class="btn sm" title="Ask the member for a voice and video call">Video call</button>' +
         '<button id="rcEnd" class="btn sm" style="background:#c4382c;border-color:#c4382c;color:#fff">End session</button><button id="rcClose" class="btn sm">Close window</button>' +
       '</div>' +
       '<div style="flex:1;min-height:0;display:flex">' +
@@ -262,7 +263,15 @@
       } else { var sp2 = $('rcStrip'); if (sp2) sp2.remove(); }
     }
     function finish(why) { if (!st.alive) return; st.alive = false; flushBuf(); note('<b style="color:#fff">' + e(why) + '</b><br><small style="color:#7b848c">The copy of the member\'s page was deleted. The chat above stays until you close this window.</small>'); paintTop(); }
-    function closeV() { st.alive = false; window.removeEventListener('resize', fit); o.remove(); V = null; }
+    function closeV() { st.alive = false; if (st.callObj) { try { st.callObj.hangup(true); } catch (x) { } } window.removeEventListener('resize', fit); o.remove(); V = null; }
+    function startCall(kind) {      // the member must accept; the call is not recorded; the sound goes straight between the two browsers
+      if (!window.PZRCCall || !window.PZRCCall.supported()) { toast('This browser cannot make calls.', true); return; }
+      if (st.status !== 'active') { toast('The member has not allowed the session yet.', true); return; }
+      if (st.callObj && st.callObj.alive) { toast('A call is already running.', true); return; }
+      lg('Asked the member for a ' + kind + ' call.');
+      st.callObj = window.PZRCCall.admin({ kind: kind, title: 'Call with @' + uname, initial: uname, api: function (a, b) { b = b || {}; b.s = sid; return call(a, b); }, onEnd: function (msg) { lg(msg); if (st.callObj && !st.callObj.alive) { var r = st.callObj.ui && st.callObj.ui.root; if (r) r.remove(); st.callObj = null; } } });
+    }
+    $('rcCallV').onclick = function () { startCall('voice'); }; $('rcCallC').onclick = function () { startCall('video'); };
 
     var errAt = 0;
     function handle(ev) {

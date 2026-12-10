@@ -29,6 +29,33 @@
     if (j.st) { S.st = j.st; S.lv = j.lv; S.rq = j.rq; S.tm = j.tm || S.tm; S.max = j.max || S.max; }
     if (j.exp) { S.exp = j.exp; S.skew = (j.now || 0) - Math.floor(Date.now() / 1000); }
     if (j.who) S.who = j.who;
+    if (j.cs !== undefined) callSync(j);
+  }
+
+  /* ---------------------------------------------------------- voice and video calls (the call itself runs in its own window, rc-call.php) */
+  var callUi = null, callPop = null, callAt = 0;
+  function callSync(j) {      // Support asked for a call: ask the member. Nothing starts without a yes, and the browser asks again for the microphone and camera.
+    if (j.cs === 'ringing') { if (!callUi && S.st === 'active' && !(callPop && !callPop.closed) && Date.now() - callAt > 30000) callAsk(j.ck === 'video' ? 'video' : 'voice'); }
+    else if (callUi) { callUi.remove(); callUi = null; }
+  }
+  function callAsk(kind) {
+    if (callUi || D.getElementById('pzrc-callask')) return; css();
+    var w = mk('div', 'pzrc-pm pzrc-ui'); w.id = 'pzrc-callask'; w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-label', 'Support asks for a call');
+    w.appendChild(mk('div', 'pzrc-h', 'Support asks for a ' + (kind === 'video' ? 'voice or video' : 'voice') + ' call'));
+    var p = mk('p', 'pzrc-p', 'Only you and Support can hear' + (kind === 'video' ? ' and see' : '') + ' each other. The call is not recorded and uses a private, encrypted connection. It opens in a small window, so it keeps running when you move to another page. Your browser will ask to use your microphone' + (kind === 'video' ? ' and camera' : '') + '. You can hang up at any time.');
+    w.appendChild(p);
+    var r = mk('div', 'pzrc-row'), fin = false, T = setTimeout(function () { done(null); }, 60000);
+    function done(k) {
+      if (fin) return; fin = true; clearTimeout(T); w.remove(); callUi = null; callAt = Date.now();
+      if (!k) { api('mcans', { ok: 0 }); return; }
+      callPop = window.open('/rc-call.php?s=' + S.id + '&k=' + k, 'pzcall', 'popup=yes,width=420,height=640');
+      if (!callPop) { toast('Your browser blocked the call window. Allow pop-ups for this site, then ask Support to call again.'); api('mcans', { ok: 0 }); }
+    }
+    var n = mk('button', 'pzrc-b', 'Decline'), v = mk('button', 'pzrc-b' + (kind === 'video' ? ' out' : ' pri'), 'Voice call'); n.type = v.type = 'button';
+    n.onclick = function () { done(null); }; v.onclick = function () { done('voice'); };
+    r.appendChild(n); r.appendChild(v);
+    if (kind === 'video') { var y = mk('button', 'pzrc-b pri', 'Voice and video'); y.type = 'button'; y.onclick = function () { done('video'); }; r.appendChild(y); }
+    w.appendChild(r); D.body.appendChild(w); callUi = w; (kind === 'video' ? r.lastChild : v).focus();
   }
 
   /* ---------------------------------------------------------- consent window */
