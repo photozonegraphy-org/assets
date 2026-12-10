@@ -193,7 +193,10 @@ async function serve(req, env, ctx, url, host, label) {
     if (meta.site && site) return website(req, env, ctx, meta, { range, ours, preview, secret });
     if (ours) return new Response('Not found', { status: 404 });
     let key = meta.key, size = meta.size, ctype = meta.mime || 'application/octet-stream', optimized = false;
-    if (meta.opt_key && !dl && (!full || thumb)) {
+    // ?w=800 on a picture: the smallest stored smaller copy (480 / 1024 / 1600) that is at least that wide; a bigger request gets the normal optimized copy.
+    const wantW = +url.searchParams.get('w') || 0, vr = (wantW && meta.opt_key && meta.type === 'image' && !dl && !full && !thumb && Array.isArray(meta.variants)) ? meta.variants.find((x) => x[0] >= wantW) : null;
+    if (vr) { key = vr[1]; size = vr[2]; ctype = 'image/webp'; optimized = true; }
+    else if (meta.opt_key && !dl && (!full || thumb)) {
       if (!full && !thumb && (dest === 'document' || (!dest && (req.headers.get('accept') || '').includes('text/html')))) {                  // opened directly: small picture first, then the full one fades in
         log(meta, bot ? 'request' : 'view', meta.opt_bytes, 200, meta.type); const n = (meta.name || '').replace(/[<>&"]/g, '');
         const media = meta.type === 'video' ? '<video poster="?thumb=1" src="?full=1" controls playsinline preload="none"></video>' : '<img class="b" src="?thumb=1" alt=""><img class="f" src="?full=1" alt="' + n + '" onload="this.classList.add(\'on\');this.previousElementSibling.remove()">';
