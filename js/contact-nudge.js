@@ -657,7 +657,7 @@ body.pzb-lock{overflow:hidden}
         .then(function (r) {
           if (closed) return; S.busy = false;
           if (r.success) { S.result = r; S.sent = true; S.mode = 'done'; emit(r.status === 'queued' ? 'sent' : 'queued', { ref: r.ref }); render(true); return; }
-          if (['pair_limit', 'day_limit', 'blocked', 'busy', 'unavailable', 'expired', 'auth', 'members_only', 'new_not_accepted', 'paused'].indexOf(r.code) > -1) { S.mode = 'blocked'; S.blocked = r; if (r.photographer) setVisual(r.photographer); render(true); return; }
+          if (['pair_limit', 'day_limit', 'blocked', 'busy', 'unavailable', 'expired', 'auth', 'members_only', 'new_not_accepted', 'paused', 'too_new'].indexOf(r.code) > -1) { S.mode = 'blocked'; S.blocked = r; if (r.photographer) setVisual(r.photographer); render(true); return; }
           S.err = r.error || 'Something went wrong. Please try again.'; render(false);
         })
         .catch(function () { if (closed) return; S.busy = false; S.err = 'Network error. Please check your connection and try again.'; render(false); });

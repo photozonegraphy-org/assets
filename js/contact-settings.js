@@ -139,6 +139,13 @@
       row('Only Pro, Max and Verified members', 'Free members will see that they cannot contact you.', sw('only_privileged_senders', c.only_privileged_senders, 'Only Pro, Max and Verified members')) +
       row('Accept accounts less than 24 hours old', 'Their first messages are always checked by our team. Turn off to ignore brand-new accounts.', sw('accept_new_accounts', c.accept_new_accounts, 'Accept new accounts')) +
       row('New requests I accept per day', 'A ceiling for the last 24 hours.', '<div class="row-actions">' + sel('daily_cap', S.caps || [3, 5, 8, 10, 15], function (v) { return v === 0 ? 'My plan maximum' : v + ' per day'; }) + '</div>') + '</div></div>';
+    h += '<div class="group"><h3 class="group-title">Your safety rules</h3><p class="group-desc">Your own filters, applied before a request reaches you.</p><div class="list">' +
+      row('Accept messages with links', 'Off: a request that contains a link is refused at the form, with a clear message to the sender.', sw('allow_links', c.allow_links !== false, 'Accept messages with links')) +
+      row('Minimum account age', 'Only accounts at least this old can write to you.', '<div class="row-actions">' + sel('min_age_days', [0, 1, 3, 7, 30], function (v) { return v === 0 ? 'Any account' : v + (v === 1 ? ' day' : ' days'); }) + '</div>') +
+      row('How strict the safety score is', 'Stricter holds more requests for our team before they reach you. Strict and Maximum are best if you get a lot of spam.', '<div class="row-actions"><select data-k="strict_level"><option value="default"' + (c.strict_level === 'default' ? ' selected' : '') + '>Standard</option><option value="strict"' + (c.strict_level === 'strict' ? ' selected' : '') + '>Strict</option><option value="max"' + (c.strict_level === 'max' ? ' selected' : '') + '>Maximum</option></select></div>') + '</div></div>' +
+      '<div class="group"><h3 class="group-title">Blocked words <span class="hint" style="margin-left:6px">' + (c.blocked_words || []).length + ' / 20</span></h3><p class="group-desc">A request that contains one of these words is held for our team instead of reaching you.</p><div class="chips">' +
+      (c.blocked_words || []).map(function (w, i) { return '<button type="button" class="chip active" data-rm-bw="' + i + '">' + esc(w) + '<span class="pzb-x">&times;</span></button>'; }).join('') + '</div>' +
+      '<div class="pzb-add"><input type="text" id="pzbBwIn" maxlength="40" placeholder="Add a word or phrase"><button type="button" class="btn btn-sm" data-act="addbw">Add</button></div></div>';
     return h;
   }
   function tabAvail() {
@@ -302,12 +309,17 @@
     if (t.hasAttribute('data-htype')) { toggleIn(S.hiring.types, t.getAttribute('data-htype'), 5, 0); draw(); return; }
     if (t.hasAttribute('data-svc')) { toggleIn(S.hiring.services, t.getAttribute('data-svc'), 10, 0); draw(); return; }
     if (t.hasAttribute('data-dur')) { toggleIn(c.durations, +t.getAttribute('data-dur'), 8, 1); c.durations.sort(function (a, b) { return a - b; }); draw(); return; }
+    if (t.hasAttribute('data-rm-bw')) { c.blocked_words.splice(+t.getAttribute('data-rm-bw'), 1); draw(); return; }
     if (t.hasAttribute('data-rm-date')) { c.blocked_dates.splice(+t.getAttribute('data-rm-date'), 1); draw(); return; }
     if (t.hasAttribute('data-tzuse')) { c.timezone = S.tzRes[+t.getAttribute('data-tzuse')].tz; S.tzMsg = 'Timezone set to ' + c.timezone.replace(/_/g, ' ') + '. Save to keep it.'; S.tzRes = null; draw(); return; }
     var a = t.getAttribute('data-act');
     if (a === 'addtopic') {
       var el = root.querySelector('#pzbTopicIn'), val = el.value.trim().slice(0, 40);
       if (val && c.topics.length < 12 && c.topics.indexOf(val) < 0) { c.topics.push(val); draw(); }
+    } else if (a === 'addbw') {
+      var bw = root.querySelector('#pzbBwIn').value.trim().slice(0, 40);
+      if (!c.blocked_words) c.blocked_words = [];
+      if (bw.length >= 2 && c.blocked_words.length < 20 && c.blocked_words.map(function (x) { return x.toLowerCase(); }).indexOf(bw.toLowerCase()) < 0) { c.blocked_words.push(bw); draw(); }
     } else if (a === 'addsvc') {
       var sv = root.querySelector('#pzbSvcIn').value.trim().slice(0, 40);
       if (sv && S.hiring.services.length < 10 && S.hiring.services.indexOf(sv) < 0) { S.hiring.services.push(sv); draw(); }

@@ -12,8 +12,8 @@
   var C = window.MB, root = document.getElementById('mb');
   if (!C || !root) return;
 
-  var FOLD = [['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['sent', 'Sent', 'send'], ['meetings', 'Meetings', 'cal'], ['drafts', 'Drafts', 'edit'], ['archive', 'Archive', 'archive'], ['spam', 'Spam', 'shield'], ['bin', 'Bin', 'trash']];
-  var NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', meetings: 'Meetings', archive: 'Archive', drafts: 'Drafts', compose: 'Compose', settings: 'Settings', spam: 'Spam and suspicious', bin: 'Bin', analytics: 'Analytics', blocked: 'Blocked senders' };
+  var FOLD = [['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['sent', 'Sent', 'send'], ['meetings', 'Meetings', 'cal'], ['pipeline', 'Pipeline', 'brief'], ['drafts', 'Drafts', 'edit'], ['archive', 'Archive', 'archive'], ['spam', 'Spam', 'shield'], ['bin', 'Bin', 'trash']];
+  var NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', meetings: 'Meetings', archive: 'Archive', drafts: 'Drafts', pipeline: 'Pipeline', compose: 'Compose', settings: 'Settings', spam: 'Spam and suspicious', bin: 'Bin', analytics: 'Analytics', blocked: 'Blocked senders' };
   var KIND = { hire: 'Hiring request', meeting: 'Meeting request', message: 'Message' };
   var MT = { online: 'Online meeting', call: 'Phone call', offline: 'In person' };
   var STAGES = [['new', 'New'], ['replied', 'Replied'], ['booked', 'Booked'], ['done', 'Done'], ['passed', 'Passed']];
@@ -98,7 +98,7 @@
     if (S.f === 'spam') { b.hidden = false; b.innerHTML = '<b>These requests were rejected because they looked suspicious.</b> Further contact with these senders is outside PhotoZone Graphy\u2019s policies and is entirely up to you. You were not notified about them. They stay here until you delete them.'; }
     else b.hidden = true;
   }
-  function special() { return ['analytics', 'blocked', 'compose', 'drafts', 'settings'].indexOf(S.f) > -1; }
+  function special() { return ['analytics', 'blocked', 'compose', 'drafts', 'settings', 'pipeline'].indexOf(S.f) > -1; }
   function setPane(p) { S.pane = p; var a = $('#mbApp'); a.dataset.pane = p; a.dataset.wide = special() ? '1' : '0'; a.classList.toggle('drawer', S.drawer); }
 
   function drawNav() {
@@ -125,7 +125,7 @@
     $('#mbQ').parentNode.style.display = special() ? 'none' : '';
     if (f === 'analytics') { setPane('view'); loadAnalytics(); return; }
     if (f === 'blocked') { setPane('view'); loadBlocked(); return; }
-    if (f === 'compose' || f === 'drafts' || f === 'settings') { setPane('view'); var tries = 0, go2 = function () { if (window.MBX) window.MBX.show(f, id); else if (++tries < 40) setTimeout(go2, 60); else $('#mbView').innerHTML = topbar(NAMES[f] || 'Clients') + '<div class="mb-empty"><h2>Not installed yet</h2><p>Upload mailbox-extra.js to the CDN to turn this on.</p></div>'; }; go2(); return; }
+    if (f === 'compose' || f === 'drafts' || f === 'settings' || f === 'pipeline') { setPane('view'); var tries = 0, go2 = function () { if (window.MBX) window.MBX.show(f, id); else if (++tries < 40) setTimeout(go2, 60); else $('#mbView').innerHTML = topbar(NAMES[f] || 'Clients') + '<div class="mb-empty"><h2>Not installed yet</h2><p>Upload mailbox-extra.js to the CDN to turn this on.</p></div>'; }; go2(); return; }
     if (!id) { $('#mbView').innerHTML = '<div class="mb-empty">' + ART + '<h2>Select a message</h2><p>Pick a message on the left to read it here.</p></div>'; }
     setPane(id ? 'view' : 'list');
     var changed = S.listFolder !== f;

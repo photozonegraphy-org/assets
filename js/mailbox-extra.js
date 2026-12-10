@@ -1,0 +1,442 @@
+/**
+ * mailbox-extra.js   (PhotoZone Graphy, v5)   Clients mailbox: conversation and reply, compose, drafts, settings, pipeline, Cloud panel.
+ * Upload to: https://cdn.photozonegraphy.com/js/mailbox-extra.js   (loaded by /clients/index.php after mailbox.js)
+ * Talks only to /clients/api.php and /auth/contact-ajax.php. mailbox.js exposes window.MBH (helpers) and calls MBX.show(folder, id) and MBX.afterOpen(message).
+ */
+(function () {
+  'use strict';
+  var H = window.MBH, C = window.MB;
+  if (!H || !C) return;
+  var S = H.S, esc = H.esc, ic = H.ic, api = H.api, toast = H.toast;
+  var UPLOAD_URL = 'https://img.photozonegraphy.com/';
+  var X = window.MBX = { panels: [], routes: {} };
+  var cache = { snippets: null, prefs: null };
+
+  function $(s, el) { return (el || document).querySelector(s); }
+  function view() { return document.getElementById('mbView'); }
+  function tz() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
+  function debounce(fn, ms) { var t; return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); }; }
+  function post(url, fd) { return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return { success: false, error: 'Unexpected server response.' }; }); }); }
+  function postForm(action, data) {
+    var fd = new FormData(); fd.append('action', action); fd.append('csrf_token', C.csrf);
+    Object.keys(data || {}).forEach(function (k) { fd.append(k, data[k]); });
+    return post('/auth/contact-ajax.php', fd);
+  }
+  function loadSnippets(force) {
+    if (cache.snippets && !force) return Promise.resolve(cache.snippets);
+    return api('snippets').then(function (r) { cache.snippets = r.success ? r : { rows: [], max: 0 }; return cache.snippets; });
+  }
+  function fill(text, vars) { return String(text || '').replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+
+  /* ================================================================ conversation: thread, reply box, mute */
+  function bubble(t) {
+    return '<div class="mb-bub' + (t.mine ? ' me' : '') + '"><div class="mb-bh"><b>' + esc(t.mine ? 'You' : t.name) + '</b><span>' + esc(H.tlong(t.ts)) + '</span>' +
+      (t.via === 'gmail' ? '<span class="mb-via">Sent from Gmail</span>' : '') + (t.label ? '<span class="mb-bstat">' + esc(t.label) + '</span>' : '') + '</div>' +
+      '<div>' + esc(t.body).replace(/\n/g, '<br>') + '</div>' +
+      (t.attach ? '<a class="mb-attach" style="margin:8px 0 0" href="' + esc(t.attach) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(t.attach).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>' : '') + '</div>';
+  }
+  function composerHtml(r) {
+    var p = r.reply, g = p.gmail || {}, canG = g.enabled && g.connected && p.email_known;
+    var via = canG && p.default_via === 'gmail' ? 'gmail' : 'pz';
+    var h = '<div class="mb-composer" id="mbxComposer"><div class="mb-fld" style="margin:0 0 8px"><textarea id="mbxBody" maxlength="5000" placeholder="Write your reply" aria-label="Reply">' + esc(p.draft ? p.draft.body : (p.signature ? '\n\n' + p.signature : '')) + '</textarea></div>' +
+      '<div class="mb-fld" style="margin:0 0 8px" id="mbxAttWrap"' + (p.draft && p.draft.attach ? '' : ' hidden') + '><input id="mbxAttach" type="url" maxlength="500" placeholder="Link to files: PhotoZone Cloud share or gallery, Google Drive" value="' + esc(p.draft ? p.draft.attach || '' : '') + '"></div>' +
+      '<div class="mb-cbar"><select id="mbxSnip" aria-label="Saved replies"><option value="">Saved replies</option></select>' +
+      '<button type="button" class="mb-btn sm" data-x="attach">' + ic('clip') + 'Attach files</button>' +
+      '<button type="button" class="mb-btn sm" data-x="cloudpick" id="mbxCloudBtn" hidden>' + ic('brief') + 'From my Cloud</button><span class="sp"></span>' +
+      (canG ? '<select id="mbxVia" aria-label="Send from"><option value="pz"' + (via === 'pz' ? ' selected' : '') + '>Send through PhotoZone</option><option value="gmail"' + (via === 'gmail' ? ' selected' : '') + '>Send from ' + esc(g.email) + '</option></select>' : '<input type="hidden" id="mbxVia" value="pz">') +
+      '<button type="button" class="mb-btn pri" data-x="send" id="mbxSend">' + ic('send') + 'Send reply</button></div>' +
+      '<div class="mb-cnote" id="mbxNote">' + esc(p.used + ' of ' + p.max + ' replies used in the last 24 hours. Replies with links are scanned for about a minute before they go out.') + '</div></div>';
+    return h;
+  }
+  X.afterOpen = function (r) {
+    var v = view(); if (!v) return;
+    var vb = v.querySelector('.mb-vb'); if (!vb) return;
+    var old = document.getElementById('mbxThread'); if (old) old.remove();
+    var box = document.createElement('div'); box.id = 'mbxThread';
+    var h = '';
+    if (r.thread && r.thread.length) h += '<div class="mb-thread"><h3>Conversation <span class="mb-ctag">' + r.thread.length + '</span></h3>' + r.thread.map(bubble).join('') + '</div>';
+    if (r.reply) {
+      if (r.reply.can) h += composerHtml(r);
+      else if (r.reply.why) h += '<div class="mb-warn">' + esc(r.reply.why) + '</div>';
+    }
+    box.innerHTML = h;
+    var anchor = vb.querySelector('.mb-attach') || vb.querySelector('.mb-body') || vb.querySelector('details.mb-card');
+    if (anchor && anchor.parentNode === vb) anchor.insertAdjacentElement('afterend', box); else vb.appendChild(box);
+    X.panels.forEach(function (fn) { try { fn(r, vb); } catch (e) { /* a panel must never break the message */ } });
+    if (r.reply && r.reply.can) wireComposer(r);
+    muteButton(r);
+  };
+  function muteButton(r) {
+    var bar = view().querySelector('.mb-vbar'); if (!bar || !r.reply || bar.querySelector('[data-x="mute"]')) return;
+    var muted = r.mb && +r.mb.muted === 1;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'mb-btn sm'; b.setAttribute('data-x', 'mute'); b.textContent = muted ? 'Unmute' : 'Mute conversation';
+    b.addEventListener('click', function () {
+      api('act', {}, { ids: [r.req.id], op: muted ? 'unmute' : 'mute' }).then(function (j) { if (j.success) { toast(muted ? 'Conversation unmuted.' : 'Conversation muted. New replies will not count as unread.'); r.mb.muted = muted ? 0 : 1; b.remove(); muteButton(r); H.cclear(); H.loadCounts(); } else toast(j.error || 'Could not change that.'); });
+    });
+    var star = bar.querySelector('[data-one="star"],[data-one="unstar"]'); if (star) bar.insertBefore(b, star); else bar.appendChild(b);
+  }
+  function wireComposer(r) {
+    var ta = $('#mbxBody'), id = r.req.id, note = $('#mbxNote'), sending = false;
+    var save = debounce(function () {
+      var body = ta.value.trim(), at = ($('#mbxAttach') || {}).value || '';
+      if (sending) return;
+      api('draft_save', {}, { kind: 'reply', thread_id: id, body: (body === (r.reply.signature || '').trim() ? '' : body), attach: at }).then(function (j) { if (j.success) { H.cclear(); } });
+    }, 1500);
+    ta.addEventListener('input', save); var at = $('#mbxAttach'); if (at) at.addEventListener('input', save);
+    ta.addEventListener('keydown', function (e) { if (r.reply.enter_send && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); send(); } });
+    loadSnippets().then(function (s) {
+      var sel = $('#mbxSnip'); if (!sel) return;
+      (s.rows || []).forEach(function (x) { var o = document.createElement('option'); o.value = x.id; o.textContent = x.title; sel.appendChild(o); });
+      sel.addEventListener('change', function () {
+        var x = (cache.snippets.rows || []).filter(function (q) { return String(q.id) === sel.value; })[0]; if (!x) return;
+        var first = (r.other && r.other.name ? r.other.name : '').split(' ')[0];
+        var txt = fill(x.body, { name: first, first: first, ref: r.req.ref, subject: r.req.subject });
+        var cur = ta.value.trim(); ta.value = (cur ? cur + '\n\n' : '') + txt; sel.value = ''; ta.focus(); save();
+      });
+    });
+    $('#mbxComposer').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-x]'); if (!b) return; var k = b.getAttribute('data-x');
+      if (k === 'attach') { var w = $('#mbxAttWrap'); w.hidden = !w.hidden; if (!w.hidden) $('#mbxAttach').focus(); }
+      if (k === 'send') send();
+    });
+    function send() {
+      if (sending) return; var body = ta.value.trim(); if (body.length < 2) { note.className = 'mb-cnote bad'; note.textContent = 'Write something first.'; return; }
+      sending = true; var btn = $('#mbxSend'); btn.disabled = true; note.className = 'mb-cnote'; note.textContent = 'Sending...';
+      api('reply', {}, { id: id, body: body, via: ($('#mbxVia') || {}).value || 'pz', attach: ($('#mbxAttach') || {}).value || '', tz: tz() }).then(function (j) {
+        sending = false; btn.disabled = false;
+        if (!j.success) { note.className = 'mb-cnote bad'; note.textContent = j.error || 'Could not send.'; return; }
+        toast(j.status === 'sent' ? 'Reply sent.' : j.status === 'scanning' ? 'Reply queued. It goes out after a quick link check.' : 'Reply received. It will be delivered after a safety check.');
+        H.cclear(); H.loadCounts(); H.openMsg(id);
+      }).catch(function () { sending = false; btn.disabled = false; note.className = 'mb-cnote bad'; note.textContent = 'Network error. Your text is still here.'; });
+    }
+  }
+  X.pickAttach = function (url) { var w = $('#mbxAttWrap'); if (!w) return; w.hidden = false; var i = $('#mbxAttach'); i.value = url; i.dispatchEvent(new Event('input')); };
+
+  /* ================================================================ compose */
+  var CP = null;   // compose state
+  function composeReset(d) { CP = { to: '', info: null, err: '', kind: 'message', topic: '', subjKey: 'p0', subject: '', msg: '', attach: '', phone: '', budget: '', tpl: '', deadline: '', hloc: '', remote: false, consent: false, draftId: 0, busy: false, ts: 0, csrf: C.csrf }; if (d) { CP.to = d.to_username || ''; CP.topic = d.topic || ''; CP.subjKey = d.subject_key || 'p0'; CP.subject = d.subject || ''; CP.msg = d.body || ''; CP.attach = d.attach || ''; CP.draftId = +d.id || 0; } }
+  function subjList() { var f = CP.info; return (f && f.subjects && f.subjects[CP.kind === 'hire' ? 'hire' : 'message']) || []; }
+  function topicList() { var f = CP.info; if (!f) return []; return CP.kind === 'hire' ? ((f.hire && f.hire.services && f.hire.services.length) ? f.hire.services : f.cfg.topics) : f.cfg.topics; }
+  function drawCompose() {
+    var v = view(), f = CP.info, h = H.topbar('Compose') + '<div class="mb-vb"><h2 class="mb-vsub">New message</h2><p class="mb-hint">Write to a photographer who accepts contact requests. Every message goes through the same safety checks as the form on their profile.</p>';
+    h += '<div class="mb-fld"><label for="mbxTo">To <small>(their username)</small></label><div class="mb-to"><span>@</span><input id="mbxTo" type="text" maxlength="60" value="' + esc(CP.to) + '" placeholder="username" autocomplete="off"></div></div>' +
+      '<div class="mb-cbar" style="margin:-4px 0 14px"><button type="button" class="mb-btn sm" data-c="check"' + (CP.busy ? ' disabled' : '') + '>' + (CP.busy ? 'Checking...' : 'Check this member') + '</button></div>';
+    if (CP.err) h += '<div class="mb-alert bad">' + esc(CP.err) + '</div>';
+    if (CP.info && CP.info.photographer) { var p = CP.info.photographer; h += '<div class="mb-ucard' + (f.success === false ? ' bad' : '') + '">' + H.av({ name: p.name, avatar: p.avatar }, 'lg') + '<div><b>' + esc(p.name) + '</b><small>@' + esc(p.username) + (p.country ? ' &middot; ' + esc(p.country) : '') + '</small></div></div>'; }
+    if (f && f.success) {
+      var canHire = f.hire && f.hire.open;
+      if (canHire) h += '<div class="mb-fld"><span class="lab">What is this?</span><div class="mb-chipsel"><button type="button" data-c="kind" data-v="message" class="' + (CP.kind === 'message' ? 'on' : '') + '">A message</button><button type="button" data-c="kind" data-v="hire" class="' + (CP.kind === 'hire' ? 'on' : '') + '">A hiring request</button></div></div>';
+      h += '<div class="mb-fld"><span class="lab">' + (CP.kind === 'hire' ? 'Service you need' : 'Topic') + '</span><div class="mb-chipsel">' + topicList().map(function (t) { return '<button type="button" data-c="topic" data-v="' + esc(t) + '" class="' + (CP.topic === t ? 'on' : '') + '">' + esc(t) + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="mb-fld"><label for="mbxSubj">Subject</label><select id="mbxSubj">' + subjList().map(function (s, i) { return '<option value="p' + i + '"' + (CP.subjKey === 'p' + i ? ' selected' : '') + '>' + esc(fill(s, { topic: CP.topic || 'your work' })) + '</option>'; }).join('') + (f.cfg.custom_subject ? '<option value="custom"' + (CP.subjKey === 'custom' ? ' selected' : '') + '>Write my own subject</option>' : '') + '</select>' +
+        (CP.subjKey === 'custom' ? '<input id="mbxSubjC" type="text" maxlength="120" placeholder="Your subject (checked by our team first)" value="' + esc(CP.subject) + '">' : '') + '</div>';
+      if (CP.kind === 'hire') h += '<div class="mb-fld"><label for="mbxDl">Needed by <small>optional</small></label><input id="mbxDl" type="date" value="' + esc(CP.deadline) + '"></div><div class="mb-fld"><label for="mbxHl">Where would the work take place?</label><input id="mbxHl" type="text" maxlength="120" value="' + esc(CP.hloc) + '"></div><label class="mb-chk"><input type="checkbox" id="mbxRem"' + (CP.remote ? ' checked' : '') + '> It can be done remotely</label>';
+      if (f.templates && f.templates.length) h += '<div class="mb-fld"><span class="lab">Quick start</span><div class="mb-chipsel">' + f.templates.filter(function (t) { return !t.meeting; }).map(function (t) { return '<button type="button" data-c="tpl" data-v="' + esc(t.key) + '" class="' + (CP.tpl === t.key ? 'on' : '') + '">' + esc(t.label) + '</button>'; }).join('') + '</div></div>';
+      if (f.cfg.custom_on || CP.tpl) h += '<div class="mb-fld"><label for="mbxMsg">Message</label><textarea id="mbxMsg" maxlength="10000" placeholder="Say who you are and what you need">' + esc(CP.msg) + '</textarea></div>';
+      else h += '<div class="mb-warn">This photographer only accepts the quick templates. Pick one above.</div>';
+      h += '<div class="mb-fld"><label for="mbxAtt">Link to files <small>optional: PhotoZone Cloud share or gallery, Google Drive</small></label><input id="mbxAtt" type="url" maxlength="500" value="' + esc(CP.attach) + '"></div>';
+      if (f.cfg.ask_budget || CP.kind === 'hire') h += '<div class="mb-fld"><label for="mbxBud">Budget' + (f.cfg.require_budget ? '' : ' <small>optional</small>') + '</label><input id="mbxBud" type="text" maxlength="60" value="' + esc(CP.budget) + '"></div>';
+      h += '<div class="mb-fld"><label for="mbxPh">Phone' + (f.cfg.require_phone ? '' : ' <small>optional</small>') + '</label><input id="mbxPh" type="tel" maxlength="20" value="' + esc(CP.phone) + '"></div>';
+      h += '<label class="mb-chk" style="margin:0 0 12px"><input type="checkbox" id="mbxCons"' + (CP.consent ? ' checked' : '') + '> I agree to share these details with ' + esc(f.photographer.name.split(' ')[0]) + '.</label>';
+      h += '<div class="mb-cbar"><button type="button" class="mb-btn pri" data-c="send"' + (CP.busy ? ' disabled' : '') + '>' + ic('send') + 'Send message</button>' + (f.cfg.schedule_on ? '<button type="button" class="mb-btn" data-c="meeting">' + ic('cal') + 'Book a meeting instead</button>' : '') + '<span class="sp"></span><button type="button" class="mb-btn sm" data-c="draft">Save draft</button></div>' +
+        '<div class="mb-cnote">' + esc('You can start ' + f.limits.pair_max + ' conversation' + (f.limits.pair_max === 1 ? '' : 's') + ' with the same person and ' + f.limits.day_max + ' new people a day (' + f.limits.day_used + ' used). Replies do not count toward this.') + '</div>';
+    }
+    v.innerHTML = h + '</div>'; if (f && f.success) { var m = $('#mbxMsg'); if (m && CP.msg && m.value !== CP.msg) m.value = CP.msg; }
+  }
+  function readCompose() {
+    var g = function (i) { var e = $('#' + i); return e ? e.value : null; };
+    if (g('mbxTo') !== null) CP.to = g('mbxTo').replace(/^@/, '').trim();
+    if (g('mbxSubj') !== null) CP.subjKey = g('mbxSubj');
+    if (g('mbxSubjC') !== null) CP.subject = g('mbxSubjC');
+    if (g('mbxMsg') !== null) CP.msg = g('mbxMsg');
+    if (g('mbxAtt') !== null) CP.attach = g('mbxAtt');
+    if (g('mbxBud') !== null) CP.budget = g('mbxBud');
+    if (g('mbxPh') !== null) CP.phone = g('mbxPh');
+    if (g('mbxDl') !== null) CP.deadline = g('mbxDl');
+    if (g('mbxHl') !== null) CP.hloc = g('mbxHl');
+    var rem = $('#mbxRem'); if (rem) CP.remote = rem.checked; var cs = $('#mbxCons'); if (cs) CP.consent = cs.checked;
+  }
+  function checkMember() {
+    readCompose(); if (!CP.to) { CP.err = 'Type a username first.'; drawCompose(); return; }
+    CP.busy = true; CP.err = ''; drawCompose();
+    fetch('/auth/contact-ajax.php?action=form&u=' + encodeURIComponent(CP.to), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      CP.busy = false; CP.info = j; CP.ts = Date.now();
+      if (!j.success) CP.err = j.error || 'You cannot write to this member right now.';
+      else { if (j.csrf) CP.csrf = j.csrf; if (!CP.topic || topicList().indexOf(CP.topic) < 0) CP.topic = topicList()[0] || ''; }
+      drawCompose();
+    }).catch(function () { CP.busy = false; CP.err = 'Network error. Try again.'; drawCompose(); });
+  }
+  var saveCompose = debounce(function () {
+    readCompose(); if (!CP.to && !CP.msg.trim()) return;
+    api('draft_save', {}, { kind: 'compose', id: CP.draftId, to: CP.to, topic: CP.topic, subject_key: CP.subjKey, subject: CP.subject, body: CP.msg, attach: CP.attach }).then(function (j) { if (j.success && j.id) { CP.draftId = j.id; H.cclear(); } });
+  }, 2000);
+  function sendCompose() {
+    readCompose(); var f = CP.info; if (!f || !f.success || CP.busy) return;
+    if (!CP.consent) { CP.err = 'Please confirm that you agree to share your details.'; drawCompose(); return; }
+    if (!CP.topic) { CP.err = 'Please choose a topic.'; drawCompose(); return; }
+    if (Date.now() - CP.ts < 6500) { CP.err = 'Please take a moment to review your message, then send again.'; drawCompose(); return; }
+    CP.busy = true; CP.err = ''; drawCompose();
+    var fd = new FormData(); fd.append('action', 'submit'); fd.append('csrf_token', CP.csrf); fd.append('u', CP.to); fd.append('kind', CP.kind); fd.append('topic', CP.topic); fd.append('subject_key', CP.subjKey);
+    if (CP.subjKey === 'custom') fd.append('subject', CP.subject);
+    fd.append('meeting_type', 'none'); fd.append('message', CP.msg); if (CP.tpl) fd.append('template_key', CP.tpl);
+    fd.append('attach_url', CP.attach); fd.append('phone', CP.phone); fd.append('budget', CP.budget); fd.append('sender_tz', tz()); fd.append('consent', '1'); fd.append('pzg_guard_field', '');
+    if (CP.kind === 'hire') { fd.append('hire_deadline', CP.deadline); fd.append('hire_location', CP.hloc); if (CP.remote) fd.append('hire_remote', '1'); }
+    post('/auth/contact-ajax.php', fd).then(function (j) {
+      CP.busy = false;
+      if (!j.success) { CP.err = j.error || 'Could not send.'; drawCompose(); return; }
+      if (CP.draftId) api('draft_delete', {}, { id: CP.draftId });
+      toast(j.status === 'queued' ? 'Message sent.' : 'Message received. It goes out after our safety checks.'); H.cclear(); composeReset(); H.loadCounts(); H.go('sent');
+    }).catch(function () { CP.busy = false; CP.err = 'Network error. Your text is still here.'; drawCompose(); });
+  }
+  function showCompose(id) {
+    composeReset(); drawCompose();
+    if (id) api('draft_get', { id: id }).then(function (j) { if (j.success && j.draft) { composeReset(j.draft); drawCompose(); if (CP.to) checkMember(); } });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-c]'); if (!b || !CP || S.f !== 'compose') return; var k = b.getAttribute('data-c'), v = b.getAttribute('data-v');
+    if (k === 'check') { checkMember(); return; }
+    readCompose();
+    if (k === 'kind') { CP.kind = v; CP.topic = topicList()[0] || ''; CP.subjKey = 'p0'; drawCompose(); }
+    else if (k === 'topic') { CP.topic = v; drawCompose(); }
+    else if (k === 'tpl') { CP.tpl = CP.tpl === v ? '' : v; if (CP.tpl) { var t = CP.info.templates.filter(function (x) { return x.key === v; })[0]; if (t) { CP.msg = fill(t.text, { to: CP.info.photographer.name.split(' ')[0], from: C.name || '', topic: CP.topic }); } } drawCompose(); }
+    else if (k === 'send') sendCompose();
+    else if (k === 'draft') { saveCompose(); toast('Draft saved.'); }
+    else if (k === 'meeting') { if (window.PZBContact) window.PZBContact.open(CP.to, {}); else toast('The booking form is still loading. Try again in a moment.'); }
+  });
+  document.addEventListener('input', function (e) { if (CP && S.f === 'compose' && e.target.closest && e.target.closest('.mb-vb')) { if (e.target.id === 'mbxSubj') { readCompose(); drawCompose(); return; } saveCompose(); } });
+  document.addEventListener('change', function (e) { if (CP && S.f === 'compose' && e.target.id === 'mbxSubj') { readCompose(); drawCompose(); } });
+  document.addEventListener('keydown', function (e) { if (CP && S.f === 'compose' && e.target.id === 'mbxTo' && e.key === 'Enter') { e.preventDefault(); checkMember(); } });
+
+  /* ================================================================ drafts */
+  function showDrafts() {
+    var v = view(); v.innerHTML = H.topbar('Drafts') + '<div class="mb-vb"><h2 class="mb-vsub">Drafts</h2><p class="mb-hint" id="mbxDm"></p><div id="mbxDl"><div class="sk-l w70"></div></div></div>';
+    api('drafts').then(function (j) {
+      if (!j.success) { $('#mbxDl').innerHTML = '<div class="mb-warn">' + esc(j.error || 'Could not load drafts.') + '</div>'; return; }
+      $('#mbxDm').textContent = j.rows.length + ' of ' + j.max + ' drafts used.';
+      $('#mbxDl').innerHTML = j.rows.length ? '<div class="mb-card" style="padding:0">' + j.rows.map(function (d) {
+        var title = d.kind === 'reply' ? 'Reply: ' + (d.thread_subject || 'conversation') : 'To @' + (d.to_username || '?') + (d.subject ? ': ' + d.subject : '');
+        return '<div class="mb-drow"><div><b>' + esc(title) + '</b><small>' + esc((d.snippet || '').replace(/\s+/g, ' ') || 'No text yet') + ' &middot; ' + esc(H.tshort(d.updated_ts)) + '</small></div><button class="mb-btn sm" data-d="open" data-id="' + d.id + '" data-kind="' + d.kind + '" data-t="' + (d.thread_id || 0) + '">Open</button><button class="mb-ibtn" data-d="del" data-id="' + d.id + '" aria-label="Delete draft">' + ic('trash') + '</button></div>';
+      }).join('') + '</div>' : '<div class="mb-empty" style="padding:30px 0">' + H.ART + '<h2>No drafts</h2><p>Unfinished messages and replies are saved here automatically.</p></div>';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-d]'); if (!b || S.f !== 'drafts') return; var id = +b.getAttribute('data-id');
+    if (b.getAttribute('data-d') === 'open') { if (b.getAttribute('data-kind') === 'reply') H.go('inbox', +b.getAttribute('data-t')); else H.go('compose', id); }
+    else api('draft_delete', {}, { id: id }).then(function () { H.cclear(); H.loadCounts(); showDrafts(); });
+  });
+
+  /* ================================================================ settings */
+  var SP = { tab: 'look', prefs: null, bg: null, gmail: null, limits: null, plan: 'free', prot: null, msg: '', busy: false };
+  var TABS = [['look', 'Look'], ['reply', 'Replies'], ['gmail', 'Gmail'], ['notify', 'Notifications'], ['data', 'Data and safety']];
+  var GMSG = { ok: ['ok', 'Gmail connected. Replies can now go out from your own address.'], denied: ['bad', 'Gmail was not connected: permission was declined.'], state: ['bad', 'That sign-in link expired. Please try again.'], fail: ['bad', 'Gmail could not be connected. Please try again.'], scope: ['bad', 'The send permission was not ticked, so Gmail was not connected.'], norefresh: ['bad', 'Google did not give long-term access. Remove PhotoZone from your Google account permissions and try again.'], key: ['bad', 'Gmail is not available right now.'], off: ['bad', 'Gmail sending is not switched on for this site yet.'] };
+  function sw(k, on, t, d) { return '<div class="mb-sr"><div><b>' + t + '</b>' + (d ? '<small>' + d + '</small>' : '') + '</div><label class="mb-sw"><input type="checkbox" data-p="' + k + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(t) + '"><i></i></label></div>'; }
+  function applyPrefs(p) {
+    var r = document.documentElement, th = p.theme;
+    if (th === 'auto') { th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; r.setAttribute('data-auto', '1'); } else r.removeAttribute('data-auto');
+    r.setAttribute('data-theme', th); r.setAttribute('data-accent', p.accent); r.setAttribute('data-density', p.density);
+    r.setAttribute('data-preview', p.show_preview ? 1 : 0); r.setAttribute('data-avatars', p.show_avatars ? 1 : 0);
+    if (p.bg_image) { r.setAttribute('data-bg', '1'); r.style.setProperty('--mb-bgimg', "url('" + p.bg_image.replace(/'/g, '%27') + "')"); r.style.setProperty('--mb-dim', p.bg_dim + '%'); } else { r.removeAttribute('data-bg'); r.style.removeProperty('--mb-bgimg'); }
+    C.prefs = p;
+  }
+  function savePrefs(part) {
+    return api('prefs_save', {}, { prefs: part }).then(function (j) { if (j.success) { SP.prefs = j.prefs; applyPrefs(j.prefs); H.cclear(); } else toast(j.error || 'Could not save.'); return j; });
+  }
+  function settingsBody() {
+    var p = SP.prefs, t = SP.tab, h = '';
+    if (t === 'look') {
+      h += '<div class="mb-sr"><div><b>Theme</b><small>Auto follows your device.</small></div><div class="mb-themes">' + [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(function (x) { return '<button type="button" data-s="theme" data-v="' + x[0] + '" class="' + (p.theme === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+      h += '<div class="mb-sr"><div><b>Accent colour</b></div><div class="mb-swatches">' + [['green', '#0b6e5c'], ['blue', '#2563a8'], ['violet', '#6a4cc4'], ['slate', '#3d4d63'], ['rose', '#b83a62']].map(function (x) { return '<button type="button" data-s="accent" data-v="' + x[0] + '" class="' + (p.accent === x[0] ? 'on' : '') + '" style="background:' + x[1] + '" aria-label="' + x[0] + '"></button>'; }).join('') + '</div></div>';
+      h += '<div class="mb-sr"><div><b>Density</b></div><select data-sel="density"><option value="comfortable"' + (p.density === 'comfortable' ? ' selected' : '') + '>Comfortable</option><option value="compact"' + (p.density === 'compact' ? ' selected' : '') + '>Compact</option></select></div>';
+      h += sw('show_preview', p.show_preview, 'Show a preview line in the list') + sw('show_avatars', p.show_avatars, 'Show profile pictures in the list') + sw('confirm_delete', p.confirm_delete, 'Ask before deleting');
+      h += '<div class="mb-sr"><div><b>Background picture</b><small>Shown behind a message. Up to 50 MB: it is optimised to a WebP of at most 5 MB.</small></div><div class="mb-inl"><div class="mb-bgprev" style="' + (p.bg_image ? "background-image:url('" + esc(p.bg_image) + "')" : '') + '"></div><input type="file" id="mbxBgFile" accept="image/*" hidden><button type="button" class="mb-btn sm" data-s="bgpick"' + (SP.busy ? ' disabled' : '') + '>' + (SP.busy ? 'Uploading...' : 'Upload') + '</button>' + (p.bg_image ? '<button type="button" class="mb-btn sm bad" data-s="bgclear">Remove</button>' : '') + '</div></div>';
+      if (p.bg_image) h += '<div class="mb-sr"><div><b>Picture strength</b><small>How much the picture is covered, so text stays readable.</small></div><input type="range" min="30" max="95" step="5" value="' + p.bg_dim + '" data-range="bg_dim"></div>';
+      h += '<div class="mb-sr"><div><b>Refresh the list by itself</b></div><select data-sel="refresh_sec">' + [[0, 'Automatically (recommended)'], [30, 'Every 30 seconds'], [60, 'Every minute'], [120, 'Every 2 minutes'], [300, 'Every 5 minutes']].map(function (x) { return '<option value="' + x[0] + '"' + (+p.refresh_sec === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>';
+    } else if (t === 'reply') {
+      h += '<div class="mb-sr"><div><b>Send replies through</b><small>Gmail works once you connect it and when you know the other person’s email.</small></div><select data-sel="default_via"><option value="pz"' + (p.default_via === 'pz' ? ' selected' : '') + '>PhotoZone</option><option value="gmail"' + (p.default_via === 'gmail' ? ' selected' : '') + '>My Gmail</option></select></div>';
+      h += sw('enter_send', p.enter_send, 'Press Enter to send', 'Shift and Enter makes a new line. Ctrl and Enter always sends.');
+      h += '<div class="mb-fld" style="margin-top:14px"><label for="mbxSig">Signature <small>added to the start of every new reply box</small></label><input id="mbxSig" type="text" maxlength="200" value="' + esc(p.signature) + '" data-sig="1"></div>';
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Saved replies</h3><p class="mb-hint">Short texts you use often. {name} becomes the person’s first name, {ref} the reference number.</p><div id="mbxSn"><div class="sk-l w55"></div></div>';
+    } else if (t === 'gmail') {
+      var g = SP.gmail || {};
+      if (!g.enabled) h += '<div class="mb-alert">Replying from your own Gmail is not switched on for this site yet.</div>';
+      else if (g.connected) h += '<div class="mb-alert ok"><b>' + esc(g.email) + '</b> is connected' + (g.since ? ' since ' + esc(new Date(g.since * 1000).toLocaleDateString()) : '') + '.' + (g.error ? ' Last problem: ' + esc(g.error) : '') + '</div><button type="button" class="mb-btn bad" data-s="gdisc">Disconnect Gmail</button>';
+      else h += '<p>Connect Gmail to send replies from your own address. PhotoZone asks for the <b>send</b> permission only and never reads your mail.</p><a class="mb-btn pri" href="/clients/gmail.php?a=start">Connect Gmail</a>';
+      h += '<p class="mb-hint" style="margin-top:14px">A reply from Gmail shows your address to the other person, so use it only when you are happy to share it. You can disconnect at any time, here or in your Google account.</p>';
+    } else if (t === 'notify') {
+      h += sw('notify_web', p.notify_web, 'Notifications on PhotoZone Graphy', 'A notification when a new request or reply arrives.') + sw('notify_email_replies', p.notify_email_replies, 'Email me about new replies') + sw('email_received', p.email_received, 'Email me when a request is delivered to me') +
+        sw('email_sent', p.email_sent, 'Email me when my message is delivered', 'Status emails for messages you send.') + sw('email_rejected', p.email_rejected, 'Email me when my message could not be sent') + sw('web_sender_updates', p.web_sender_updates, 'Notifications for the status of my messages');
+    } else {
+      var pr = SP.prot;
+      h += '<h3 style="margin:0 0 6px;font-size:14.5px">How the filters protected you</h3>' + (pr ? '<ul class="mb-prev"><li><span>Requests received in total</span><small>' + pr.total + '</small></li><li><span>Delivered to you</span><small>' + pr.delivered + '</small></li><li><span>Stopped before reaching your inbox</span><small>' + pr.rejected + ' (' + pr.rejected30 + ' in the last 30 days)</small></li><li><span>Stopped for risky words</span><small>' + pr.r_words + '</small></li><li><span>Stopped for risky links</span><small>' + pr.r_links + '</small></li><li><span>Stopped from new accounts</span><small>' + pr.r_new + '</small></li><li><span>Checked automatically and cleared</span><small>' + pr.cleared + '</small></li></ul>' : '<div class="sk-l w55"></div>');
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Your data</h3><p class="mb-hint">Download everything delivered to you as a spreadsheet: names, emails, messages, stages and your notes.</p><a class="mb-btn" href="' + esc(C.api) + '?action=export">Download CSV</a>';
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Calendar feed</h3><p class="mb-hint">Add your meetings and follow-up reminders to Google Calendar, Apple Calendar or Outlook with a private link. Anyone who has the link can see them, so keep it to yourself. You can make a new link at any time, which stops the old one.</p><div id="mbxIcal"><button type="button" class="mb-btn" data-s="ical">Show my calendar link</button></div>';
+      if (SP.limits) h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Your limits (' + esc(SP.plan) + ')</h3><ul class="mb-prev"><li><span>Saved drafts</span><small>' + SP.limits.drafts + '</small></li><li><span>Saved replies</span><small>' + SP.limits.snippets + '</small></li><li><span>Replies per day</span><small>' + SP.limits.reply + '</small></li></ul>';
+    }
+    return h;
+  }
+  function drawSettings() {
+    var h = H.topbar('Mailbox settings') + '<div class="mb-vb"><h2 class="mb-vsub">Mailbox settings</h2>';
+    if (C.gmailMsg && GMSG[C.gmailMsg] && !SP.shown) { h += '<div class="mb-alert ' + GMSG[C.gmailMsg][0] + '">' + esc(GMSG[C.gmailMsg][1]) + '</div>'; }
+    h += '<div class="mb-stabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" data-s="tab" data-v="' + x[0] + '" class="' + (SP.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div id="mbxSB">' + settingsBody() + '</div></div>';
+    view().innerHTML = h;
+    if (SP.tab === 'reply') drawSnippets(); if (SP.tab === 'data' && !SP.prot) api('protection').then(function (j) { if (j.success) { SP.prot = j.p; if (S.f === 'settings' && SP.tab === 'data') { $('#mbxSB').innerHTML = settingsBody(); } } });
+  }
+  function drawSnippets() {
+    loadSnippets(true).then(function (s) {
+      var el = $('#mbxSn'); if (!el) return;
+      el.innerHTML = (s.rows || []).map(function (x) { return '<div class="mb-snip-row"><div><b>' + esc(x.title) + '</b><small>' + esc(x.body) + '</small></div><button class="mb-btn sm" data-n="edit" data-id="' + x.id + '">Edit</button><button class="mb-ibtn" data-n="del" data-id="' + x.id + '" aria-label="Delete">' + ic('trash') + '</button></div>'; }).join('') +
+        '<div class="mb-card" style="margin-top:12px"><div class="mb-fld"><label for="mbxSnT">Name</label><input id="mbxSnT" maxlength="60" type="text"></div><div class="mb-fld"><label for="mbxSnB">Text</label><textarea id="mbxSnB" maxlength="2000"></textarea></div><input type="hidden" id="mbxSnId" value="0"><button class="mb-btn pri" data-n="save">Save reply</button> <small class="mb-hint">' + (s.rows || []).length + ' of ' + s.max + ' used</small></div>';
+    });
+  }
+  function encodeWebp(img) {
+    var scales = [1, 0.8, 0.65, 0.5], si = 0;
+    return new Promise(function (resolve, reject) {
+      (function attempt() {
+        var long = Math.max(img.naturalWidth, img.naturalHeight), sc = Math.min(1, 3200 / long) * scales[si], cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * sc)); cv.height = Math.max(1, Math.round(img.naturalHeight * sc)); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        var q = 0.9; (function step() { cv.toBlob(function (b) { if (!b) { reject(new Error('Could not process the image')); return; } if (b.size > 5242880) { if (q > 0.52) { q -= 0.1; step(); return; } if (++si < scales.length) { attempt(); return; } reject(new Error('Could not shrink that image enough')); return; } resolve(b); }, 'image/webp', q); })();
+      })();
+    });
+  }
+  function uploadBg(file) {
+    if (!file || SP.busy) return; if (file.size > 52428800) { toast('That file is larger than 50 MB.'); return; }
+    SP.busy = true; $('#mbxSB').innerHTML = settingsBody(); var url = URL.createObjectURL(file), img = new Image();
+    img.onerror = function () { URL.revokeObjectURL(url); SP.busy = false; toast('Your browser cannot open this image. Try a JPG or PNG.'); $('#mbxSB').innerHTML = settingsBody(); };
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      encodeWebp(img).then(function (blob) { var fd = new FormData(); fd.append('file', blob, 'background.webp'); fd.append('type', 'profile_contact'); fd.append('folder', SP.bg.folder); fd.append('key', SP.bg.key); return fetch(UPLOAD_URL, { method: 'POST', body: fd }).then(function (r) { if (!r.ok) throw new Error('Upload failed (' + r.status + ')'); return r.json(); }); })
+        .then(function (res) { if (!res || !res.url) throw new Error('The image host did not return an address'); return savePrefs({ bg_image: res.url + (res.url.indexOf('?') > -1 ? '' : '?v=' + Date.now()) }); })
+        .then(function () { SP.busy = false; if (S.f === 'settings') $('#mbxSB').innerHTML = settingsBody(); toast('Background saved.'); })
+        .catch(function (e) { SP.busy = false; toast(e.message || 'Upload failed.'); if (S.f === 'settings') $('#mbxSB').innerHTML = settingsBody(); });
+    };
+    img.src = url;
+  }
+  document.addEventListener('click', function (e) {
+    if (S.f !== 'settings') return;
+    var b = e.target.closest('[data-s]'), n = e.target.closest('[data-n]');
+    if (b) {
+      var k = b.getAttribute('data-s'), v = b.getAttribute('data-v');
+      if (k === 'tab') { SP.tab = v; SP.shown = true; drawSettings(); }
+      else if (k === 'theme' || k === 'accent') { var o = {}; o[k] = v; savePrefs(o).then(function () { $('#mbxSB').innerHTML = settingsBody(); }); }
+      else if (k === 'ical' || k === 'icalnew') { if (k === 'icalnew' && !confirm('Make a new link? The old link stops working.')) return; api(k === 'ical' ? 'ical_get' : 'ical_reset', {}, k === 'ical' ? undefined : {}).then(function (j) { var el = $('#mbxIcal'); if (!el || !j.success) return; el.innerHTML = '<input type="text" readonly value="' + esc(j.url) + '" style="width:100%" aria-label="Calendar link"><div class="mb-lrow"><button type="button" class="mb-btn sm" data-s="icalcopy" data-v="' + esc(j.url) + '">Copy link</button><button type="button" class="mb-btn sm bad" data-s="icalnew">Make a new link</button></div>'; }); }
+      else if (k === 'icalcopy') { (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { prompt('Copy this link', v); }); }
+      else if (k === 'bgpick') $('#mbxBgFile').click();
+      else if (k === 'bgclear') savePrefs({ bg_image: '' }).then(function () { $('#mbxSB').innerHTML = settingsBody(); });
+      else if (k === 'gdisc') { if (confirm('Disconnect Gmail? Replies will go out through PhotoZone again.')) api('gmail_disconnect', {}, {}).then(function () { SP.gmail.connected = false; H.cclear(); $('#mbxSB').innerHTML = settingsBody(); toast('Gmail disconnected.'); }); }
+    }
+    if (n) {
+      var a = n.getAttribute('data-n'), id = +n.getAttribute('data-id');
+      if (a === 'save') {
+        var t = $('#mbxSnT').value.trim(), bd = $('#mbxSnB').value.trim(); if (!t || !bd) { toast('Give it a name and some text.'); return; }
+        api('snippet_save', {}, { id: +$('#mbxSnId').value, title: t, body: bd }).then(function (j) { if (j.success) { toast('Saved.'); cache.snippets = null; drawSnippets(); } else toast(j.error || 'Could not save.'); });
+      } else if (a === 'del') api('snippet_delete', {}, { id: id }).then(function () { cache.snippets = null; drawSnippets(); });
+      else if (a === 'edit') { var x = (cache.snippets.rows || []).filter(function (q) { return +q.id === id; })[0]; if (x) { $('#mbxSnT').value = x.title; $('#mbxSnB').value = x.body; $('#mbxSnId').value = x.id; $('#mbxSnT').focus(); } }
+    }
+  });
+  document.addEventListener('change', function (e) {
+    if (S.f !== 'settings') return; var t = e.target;
+    if (t.id === 'mbxBgFile') { var f = t.files && t.files[0]; t.value = ''; uploadBg(f); return; }
+    var p = t.getAttribute('data-p'), s = t.getAttribute('data-sel'), r = t.getAttribute('data-range');
+    if (p) { var o = {}; o[p] = t.checked; savePrefs(o); }
+    else if (s) { var q = {}; q[s] = t.value; savePrefs(q); }
+    else if (r) { var w = {}; w[r] = +t.value; savePrefs(w); }
+  });
+  document.addEventListener('input', function (e) { if (S.f === 'settings' && e.target.getAttribute && e.target.getAttribute('data-sig')) saveSig(e.target.value); });
+  var saveSig = debounce(function (v) { savePrefs({ signature: v }); }, 900);
+  function showSettings() {
+    var v = view(); v.innerHTML = H.topbar('Mailbox settings') + '<div class="mb-vb"><div class="sk-l w40"></div><div class="sk-l w70"></div></div>';
+    api('prefs_get').then(function (j) {
+      if (!j.success) { v.innerHTML = H.topbar('Mailbox settings') + '<div class="mb-empty"><h2>Could not load settings</h2></div>'; return; }
+      SP.prefs = j.prefs; SP.bg = j.bg; SP.gmail = j.gmail; SP.limits = j.limits; SP.plan = j.plan; SP.prot = null; if (C.gmailMsg && !SP.shown) SP.tab = 'gmail'; drawSettings(); SP.shown = true;
+    });
+  }
+
+  /* ================================================================ PhotoZone Cloud: client gallery panel */
+  var CL = { list: null, rid: 0 };
+  var TL = { linked: 'Linked', choices: 'Client choices', album_ok: 'Album', review: 'Review', booked: 'Booking', change: 'Change asked', guest: 'Guest photos', chat: 'Chat', event: 'Activity' };
+  function cloudHtml(r) {
+    var c = r.cloud || { links: [], timeline: [], suggest: [] }, h = '<section class="mb-cloud" id="mbxCloud"><h3>' + ic('brief') + 'Client gallery</h3>';
+    if (c.links.length) h += c.links.map(function (g) {
+      return '<div class="mb-lrow"><div><b>' + esc(g.title) + '</b><small>' + esc(g.status) + '</small></div><a class="mb-btn sm" href="' + esc(g.open) + '" target="_blank" rel="noopener">Open in Cloud</a><button type="button" class="mb-btn sm" data-c="copy" data-url="' + esc(g.url) + '">Copy client link</button><button type="button" class="mb-btn sm" data-c="unlink" data-gid="' + g.id + '">Unlink</button></div>';
+    }).join('');
+    else h += '<p class="mb-hint">No gallery is linked to this conversation yet. Link one to see what your client does in it, here.</p>';
+    if (c.suggest && c.suggest.length) h += '<p class="mb-hint">Shared with this person’s email: ' + c.suggest.map(function (g) { return '<button type="button" class="mb-lk" data-c="link" data-gid="' + g.id + '">' + esc(g.title) + '</button>'; }).join(', ') + ' (tap to link)</p>';
+    h += '<div class="mb-lrow"><button type="button" class="mb-btn sm" data-c="choose">Link a gallery</button><a class="mb-btn sm" href="/cloud/#/galleries" target="_blank" rel="noopener">New gallery in Cloud</a></div><div id="mbxCloudPick"></div>';
+    if (c.timeline.length) h += '<ul class="mb-ctl">' + c.timeline.map(function (t) { return '<li><span class="mb-ctk">' + esc(TL[t.type] || 'Activity') + '</span> ' + esc(t.note) + (t.gallery ? ' <small>(' + esc(t.gallery) + ')</small>' : '') + '<small class="mb-ctd">' + esc(H.tlong(t.ts)) + '</small></li>'; }).join('') + '</ul>';
+    return h + '</section>';
+  }
+  X.panels.push(function (r, vb) {
+    if (r.side !== 'in') return;
+    var old = document.getElementById('mbxCloud'); if (old) old.remove();
+    CL.rid = r.req.id; var t = document.createElement('div'); t.innerHTML = cloudHtml(r);
+    var th = document.getElementById('mbxThread'); if (th) th.insertAdjacentElement('beforebegin', t.firstChild); else vb.appendChild(t.firstChild);
+    var b = document.getElementById('mbxCloudBtn'); if (b) b.hidden = false;
+  });
+  function cloudRefresh(j) {
+    if (!j || !j.success) { toast((j && j.error) || 'Could not update.'); return; }
+    var cur = H.S.cur; if (!cur || !cur.cloud) return; cur.cloud.links = j.links; cur.cloud.timeline = j.timeline; cur.cloud.suggest = (cur.cloud.suggest || []).filter(function (g) { return !j.links.some(function (l) { return l.id === g.id; }); });
+    var el = document.getElementById('mbxCloud'); if (el) { var t = document.createElement('div'); t.innerHTML = cloudHtml(cur); el.replaceWith(t.firstChild); }
+  }
+  function galleries() { return CL.list ? Promise.resolve(CL.list) : api('cloud_galleries').then(function (j) { CL.list = (j && j.galleries) || []; return CL.list; }); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-c]'), x = e.target.closest('[data-x="cloudpick"]');
+    if (x) {
+      var box = document.getElementById('mbxCloudList'); if (box) { box.remove(); return; }
+      box = document.createElement('div'); box.id = 'mbxCloudList'; box.className = 'mb-pick'; box.innerHTML = '<div class="sk-l w55"></div>'; x.closest('.mb-composer').querySelector('.mb-cbar').insertAdjacentElement('afterend', box);
+      galleries().then(function (l) { box.innerHTML = l.length ? l.map(function (g) { return '<button type="button" class="mb-pickrow" data-c="pick" data-url="' + esc(g.url) + '"><b>' + esc(g.title) + '</b><small>' + esc(g.status) + '</small></button>'; }).join('') : '<p class="mb-hint">You have no galleries yet.</p>'; });
+      return;
+    }
+    if (!b) return; var a = b.getAttribute('data-c'), gid = +b.getAttribute('data-gid');
+    if (a === 'pick') { X.pickAttach(b.getAttribute('data-url')); var bx = document.getElementById('mbxCloudList'); if (bx) bx.remove(); }
+    else if (a === 'copy') { var u = b.getAttribute('data-url'); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Client link copied.'); }, function () { prompt('Copy this link', u); }); }
+    else if (a === 'link') api('cloud_link', {}, { id: CL.rid, gallery_id: gid }).then(cloudRefresh);
+    else if (a === 'unlink') { if (confirm('Unlink this gallery from the conversation? The gallery is not deleted.')) api('cloud_unlink', {}, { id: CL.rid, gallery_id: gid }).then(cloudRefresh); }
+    else if (a === 'choose') {
+      var pk = document.getElementById('mbxCloudPick'); if (pk.firstChild) { pk.innerHTML = ''; return; }
+      pk.innerHTML = '<div class="sk-l w55"></div>';
+      galleries().then(function (l) { var linked = (H.S.cur.cloud.links || []).map(function (g) { return g.id; }); l = l.filter(function (g) { return linked.indexOf(g.id) < 0; }); pk.innerHTML = l.length ? l.map(function (g) { return '<button type="button" class="mb-pickrow" data-c="link" data-gid="' + g.id + '"><b>' + esc(g.title) + '</b><small>' + esc(g.status) + '</small></button>'; }).join('') : '<p class="mb-hint">Every one of your galleries is already linked, or you have none yet.</p>'; });
+    }
+  });
+
+  /* ================================================================ pipeline board */
+  var PL = { rows: [], q: '' };
+  var STG = [['new', 'New'], ['replied', 'Replied'], ['booked', 'Booked'], ['done', 'Done'], ['passed', 'Passed']];
+  function dtLocal(ts) { if (!ts) return ''; var d = new Date(ts * 1000), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  function plCard(r) {
+    var due = r.remind_ts && r.remind_ts * 1000 < Date.now();
+    return '<article class="mb-pc" data-id="' + r.id + '"><a href="/clients/inbox/' + r.id + '" data-go="inbox" data-id="' + r.id + '" class="mb-pcn">' + H.av(r, 'sm') + '<span><b>' + esc(r.name) + '</b><small>' + esc(r.subject) + '</small></span></a>' +
+      '<div class="mb-pcm">' + (r.galleries ? '<span>' + r.galleries + (r.galleries === 1 ? ' gallery' : ' galleries') + '</span>' : '') + '<span>' + esc(H.tshort(r.ts)) + '</span></div>' +
+      '<select data-pl="stage" aria-label="Stage">' + STG.map(function (x) { return '<option value="' + x[0] + '"' + (r.stage === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<input type="text" data-pl="value" maxlength="40" placeholder="Job value, e.g. 450 USD" value="' + esc(r.value) + '" aria-label="Job value">' +
+      '<label class="mb-pcr' + (due ? ' due' : '') + '"><span>Follow up</span><input type="datetime-local" data-pl="remind" value="' + dtLocal(r.remind_ts) + '"></label></article>';
+  }
+  function plDraw() {
+    var q = PL.q.toLowerCase(), rows = PL.rows.filter(function (r) { return !q || (r.name + ' ' + r.subject + ' ' + r.value).toLowerCase().indexOf(q) > -1; });
+    var h = STG.map(function (st) {
+      var c = rows.filter(function (r) { return r.stage === st[0]; });
+      return '<section class="mb-pcol" aria-label="' + st[1] + '"><h3>' + st[1] + ' <span class="mb-ctag">' + c.length + '</span></h3>' + (c.length ? c.map(plCard).join('') : '<p class="mb-hint">Nothing here.</p>') + '</section>';
+    }).join('');
+    var el = $('#mbxBoard'); if (el) el.innerHTML = h;
+  }
+  X.routes.pipeline = function () {
+    var v = view(); v.innerHTML = H.topbar('Pipeline') + '<div class="mb-vb"><h2 class="mb-vsub">Pipeline</h2><p class="mb-hint">Every conversation you received, by stage. Moving a card here changes its stage in the conversation too, and a linked client gallery moves it forward by itself.</p>' +
+      '<div class="mb-fld"><input type="search" id="mbxPlq" placeholder="Search name, subject or value" aria-label="Search the pipeline"></div><div class="mb-board" id="mbxBoard"><div class="sk-l w70"></div></div></div>';
+    api('pipeline').then(function (j) { if (!j.success) { $('#mbxBoard').innerHTML = '<p>Could not load the pipeline.</p>'; return; } PL.rows = j.rows; plDraw(); });
+  };
+  document.addEventListener('input', function (e) { if (S.f === 'pipeline' && e.target.id === 'mbxPlq') { PL.q = e.target.value; plDraw(); } });
+  document.addEventListener('change', function (e) {
+    var t = e.target, k = t.getAttribute && t.getAttribute('data-pl'); if (S.f !== 'pipeline' || !k) return;
+    var card = t.closest('.mb-pc'), id = +card.getAttribute('data-id'), row = PL.rows.filter(function (r) { return r.id === id; })[0], body = { id: id };
+    if (k === 'stage') { body.stage = t.value; row.stage = t.value; }
+    else if (k === 'value') { body.value = t.value; row.value = t.value; }
+    else if (k === 'remind') {
+      var ts = t.value ? Math.floor(new Date(t.value).getTime() / 1000) : 0; if (t.value && ts * 1000 < Date.now() - 60000) { toast('Pick a time in the future.'); t.value = dtLocal(row.remind_ts); return; }
+      body.remind = ts; row.remind_ts = ts || null;
+    }
+    api('lead_set', {}, body).then(function (j) { if (!j.success) toast(j.error || 'Could not save.'); else { H.cclear(); if (k === 'stage') plDraw(); } });
+  });
+
+  /* ================================================================ router */
+  X.show = function (f, id) {
+    if (X.routes[f]) { X.routes[f](id); return; }
+    if (f === 'compose') showCompose(id); else if (f === 'drafts') showDrafts(); else if (f === 'settings') showSettings();
+  };
+})();

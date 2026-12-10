@@ -120,6 +120,7 @@
     ['Location on profile', 'privacy', 'sliders', 'hide location city country show'],
     ['Hide albums, stats or certificates', 'privacy', 'sliders', 'hide albums stats public sections curated achievements'],
     ['Notification settings', 'notifications', 'bell', 'alerts emails push comments likes follow'],
+    ['Contact and booking', 'contact', 'mail', 'contact form booking hire hiring requests sender address vacation away clients mailbox'],
     ['Contact preferences', 'contact', 'mail', 'contact messages who can message me'],
     ['Liked images and hidden profiles', 'activity', 'sliders', 'likes liked images hidden suggested profiles'],
     ['Archived photos', 'archive', 'archive', 'hidden photos archive restore'],
@@ -173,6 +174,7 @@
     [/\b(2fa|two ?factor|authenticator|passkeys?)\b/, 'Security settings', ST + 'security', 'lock', 'a'],
     [/\b(card|payment method|invoice|receipt|billing|payment)\b/, 'Billing and payment', ST + 'billing', 'card', 'a'],
     [/\b(download|export|copy of)\b.*\b(data|photos|account)\b/, 'Download my data', ST + 'data', 'download', 'a'],
+    [/\b(inbox|mailbox|clients?|hire requests?|booking requests?|replies)\b/, 'Clients mailbox', '/clients/', 'mail', 'a'],
     [/\bnotifications?\b|\balerts?\b/, 'Notification settings', ST + 'notifications', 'bell', 'a'],
     [/\b(volunteer|apply|become)\b.*\b(juror|ambassador|team|staff|volunteer)\b|\bjoin (the )?team\b/, 'Apply to join the team', '/apply', 'plus'],
     [/\b(merit|winners?|results?|ranking)\b/, 'Contest results', '/merit_list', 'medal'],
@@ -870,6 +872,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
+      { l: 'Clients', h: '/clients/', ic: 'mail', d: 'Requests, bookings and replies', k: 'inbox messages hire booking contact mailbox email clients leads pipeline', n: (U.user && U.user.clientsUnread) || 0 },
       { l: 'My activity', h: ST + 'activity', ic: 'activity', k: 'activity likes history' },
       { l: 'My Certificates', h: '/certificates/my_certificates', ic: 'award', d: 'Awards you have earned', k: 'claim certificate' },
       { l: 'Settings', h: '/user/settings', ic: 'sliders', d: 'Account and security', k: 'preferences' },
@@ -964,7 +967,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       (l.sep ? '<div class="pz-sl">' + esc(l.sep) + '</div>' : '') +
       '<a class="pz-it' + (isCur(l.h) ? ' is-on' : '') + '" href="' + esc(l.h) + '">' +
       '<span class="pz-it-ic">' + ic(l.ic, 18) + '</span>' +
-      '<span><b>' + esc(l.l) + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span>' +
+      '<span><b>' + esc(l.l) + (l.n ? ' <i class="pz-pill is-pro">' + l.n + '</i>' : '') + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span>' +
       '</a>' + subHtml(l);
     const ddHtml = (g) => '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.side === 'r' ? ' pz-r' : '') + (g.cols ? ' pz-cols' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
 
@@ -1025,7 +1028,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       if (cur() === '/') return 'home';
       if (isCur('/upload_image')) return 'upload';
       if (isCur('/cloud')) return 'cloud';
-      if (isIn() && (isCur(profileHref()) || isCur('/user/analytics') || isCur('/user/settings') || isCur('/certificates/my_certificates'))) return 'me';
+      if (isIn() && (isCur(profileHref()) || isCur('/user/analytics') || isCur('/user/settings') || isCur('/certificates/my_certificates') || isCur('/clients'))) return 'me';
       if (isCur('/help') || isCur('/legal') || isCur('/contact')) return 'help';
       if (isCur('/auth/login')) return 'login';
       if (isCur('/auth/signup')) return 'join';
@@ -1697,7 +1700,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       let wasShown = false, openT = 0, animT = 0, root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openG = new Set(Array.isArray(sess.get(K.open)) ? sess.get(K.open) : []), seeded = false, tOpen = false, query = '';
       const enough = () => window.innerWidth >= 768, wide = () => window.innerWidth >= 1024;
       const folded = () => wide() ? localStorage.getItem(K.fold) === '1' : !tOpen;   // desktop: open unless YOU closed it; tablet overlay: closed until opened
-      const allowed = () => window.top === window.self && !QUIET.test(location.pathname) && !isCloudApp && enough() && !(U.user && U.user.enabled === false);
+      const allowed = () => window.top === window.self && !QUIET.test(location.pathname) && !isCloudApp && !/^\/clients(\/|$)/i.test(location.pathname) && enough() && !(U.user && U.user.enabled === false);
       const n2 = (h) => String(h || '').split('?')[0].replace(/\/+$/, '').toLowerCase().replace(/_/g, '-') || '/';
 
       const build = () => {
