@@ -11,7 +11,7 @@
   const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ESC[c]);
-  const num = (n) => { n = Number(n) || 0; if (n >= 10000) return (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '') + 'k'; return n.toLocaleString(); };
+  const num = (n) => { n = Number(n) || 0; const k = (v, u) => (v >= 100 ? Math.floor(v) : Math.floor(v * 10) / 10) + u; if (n >= 1e6) return k(n / 1e6, 'M'); if (n >= 1000) return k(n / 1000, 'k'); return n.toLocaleString(); };
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const dshort = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const ago = (ts) => { const s = Math.max(1, Math.floor(Date.now() / 1000 - ts)); if (s < 3600) return Math.max(1, Math.round(s / 60)) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; const d = Math.round(s / 86400); return d === 1 ? 'yesterday' : d + ' days ago'; };
@@ -36,6 +36,7 @@
     picks: { t: 'Picked for you', p: 2, more: ['Open the gallery', '/gallery'] },
     community: { t: 'People and posts', p: 2, more: ['Find photographers', '/photographers'] },
     limits: { t: 'Your services and what is left', p: 1 },
+    backup: { t: 'Backup and sync', p: 1, more: ['Open settings', '/user/settings?section=cloud'] },
     perks: { t: 'Your plan and features', p: 1, more: ['Plans', '/membership'] },
     security: { t: 'Account security', p: 1, more: ['Settings', '/user/settings?section=security'] },
     clients: { t: 'Clients', p: 1, more: ['Open Clients', '/clients/inbox'] },
@@ -53,11 +54,11 @@
   const DEFAULT_SHORT = ['upload', 'cloud', 'transfer', 'contests', 'merit', 'certificates', 'verify', 'clients', 'analytics'];
   const NUMLAB = { photo_views: 'Photo views', impressions: 'Impressions', likes: 'Likes', followers: 'New followers', profile_views: 'Profile visits', photos: 'Photos', storage: 'Cloud storage', transfer_dl: 'Transfer downloads', leads: 'New requests' };
   const KINDS = { messages: 'Unread messages', quotes: 'Quotes waiting for me', reminders: 'Follow-up reminders', contest: 'Contests closing soon', photos: 'Photos that need attention', storage: 'Cloud storage almost full', ai: 'PhotoZone AI allowance', transfer: 'Transfers ending soon', cloud: 'Cloud share links ending soon', merit: 'Merit lists published', plan: 'Plan ending', security: 'Low security score', notifications: 'Unread notifications' };
-  const GROUPS = { cloud: 'Cloud', transfer: 'Transfer', hosting: 'Hosting', clients: 'Clients mailbox', ai_help: 'PhotoZone AI help', ai: 'PhotoZone AI on upload', uploads: 'Photo uploads', api: 'API', codespace: 'Codespace', backup: 'Backup and sync' };
+  const GROUPS = { cloud: 'Cloud', transfer: 'Transfer', hosting: 'Hosting', clients: 'Clients mailbox', ai: 'PhotoZone AI', uploads: 'Photo uploads', api: 'API', codespace: 'Codespace' };
   /* Where each section sits. The page is built in rows: what needs attention, three columns (security, limits, plan and certificates),
      the numbers, the photos, then Picks beside the people to follow, then the smaller sections in balanced columns. */
-  const ZONE = { attention: 'top', since: 'top', security: 't1', perks: 't2', limits: 'svc', certs: 'certs', contests: 'rest', clients: 'rest', health: 'rest', roles: 'rest', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR' };
-  const CANON = ['attention', 'since', 'security', 'perks', 'limits', 'certs', 'contests', 'clients', 'health', 'roles', 'numbers', 'work', 'picks', 'community'];
+  const ZONE = { attention: 'top', since: 'top', security: 't1', perks: 't2', limits: 'svc', backup: 'bk', certs: 'certs', contests: 'rest', clients: 'rest', health: 'rest', roles: 'rest', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR' };
+  const CANON = ['attention', 'since', 'security', 'perks', 'limits', 'backup', 'certs', 'contests', 'clients', 'health', 'roles', 'numbers', 'work', 'picks', 'community'];
   function norm(L, smart) {
     const all = (L.main || []).concat(L.side || []);
     const order = smart ? CANON.filter((k) => all.indexOf(k) > -1).concat(all.filter((k) => CANON.indexOf(k) < 0)) : all;
@@ -147,7 +148,7 @@
       else if (!d.following) h += '<p class="hh-lead">Follow photographers and their new photos will show here.</p>';
       if (d.suggested && d.suggested.length) h += '<h3 class="hh-h3">People you may like</h3><ul class="hh-list">' + d.suggested.map((p) =>
         '<li class="hh-row"><a class="hh-who" href="/@' + encodeURIComponent(p.user) + '">' + (p.avatar ? '<img src="' + esc(p.avatar) + '" alt="" width="38" height="38" loading="lazy">' : '<span class="hh-av"><i class="fa-solid fa-user"></i></span>') +
-        '<span class="hh-rt"><span class="hh-b">' + esc(p.name) + (p.verified ? ' <i class="fa-solid fa-circle-check hh-vf" title="Verified"></i>' : '') + '</span><small>' + (p.near ? 'Same country as you' : esc(p.country || '')) + (p.followers ? ' · ' + plural(num(p.followers), 'follower', 'followers') : '') + '</small></span></a>' +
+        '<span class="hh-rt"><span class="hh-b">' + esc(p.name) + (p.verified ? ' <i class="fa-solid fa-circle-check hh-vf" title="Verified"></i>' : '') + '</span><small>' + [p.followers ? plural(num(p.followers), 'follower', 'followers') : '', p.imps ? num(p.imps) + ' impressions' : ''].filter(Boolean).join(' · ') + '</small></span></a>' +
         '<button type="button" class="hh-btn2" data-follow="' + p.id + '">Follow</button></li>').join('') + '</ul>';
       return h;
     },
@@ -209,6 +210,15 @@
       return '<div class="hh-certs">' + d.items.slice(0, 4).map((x) => '<a class="hh-cert" href="' + esc(x.url) + '"><span class="hh-cimg"><img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="' + esc((x.type || 'Certificate') + ' - ' + (x.event || '')) + '"></span><span class="hh-cm"><b>' + esc(x.event || x.type || 'Certificate') + '</b><small>' + esc((x.type || '') + (x.date ? ' · ' + new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')) + '</small></span></a>').join('') + '</div>' +
         '<div class="hh-btns"><a class="hh-btn2" href="/certificates/my_certificates">' + (d.total > 4 ? 'See all ' + num(d.total) : 'My certificates') + '</a><a class="hh-btn2" href="/certificates/verify.php">Verify a certificate</a></div>';
     },
+    backup(d) {
+      if (!d || !d.jobs || !d.jobs.length) return '';
+      const tool = d.online ? '<b class="hh-okc">Online</b>' : '<b class="hh-badc">Offline</b>' + (d.poll ? ' (last seen ' + esc(ago(d.poll)) + ')' : '');
+      let h = '<p class="hh-lead">The tool on your computer: ' + tool + ' · Last backup: ' + (d.last ? esc(ago(d.last)) : 'not yet') + ' · ' + d.on + ' of ' + d.total + ' ' + (d.total === 1 ? 'job is' : 'jobs are') + ' on</p>';
+      h += '<ul class="hh-bk">' + d.jobs.map((j) => bkRow(j, d)).join('') + '</ul>';
+      if (d.total > d.jobs.length) h += star('Showing the ' + d.jobs.length + ' jobs that ran last. All ' + d.total + ' are in Settings.');
+      if (!d.online) h += star('Backups run only while the sync tool is running on your computer.');
+      return h;
+    },
     health(d) {
       if (!d) return '';
       const left = d.steps.filter((s) => !s.done);
@@ -246,6 +256,43 @@
     return '<div class="hh-lr"><span>' + esc(r.l) + (r.n ? '<small>* ' + esc(r.n) + '</small>' : '') + (r.r ? '<small>Resets ' + inTime(r.r) + '</small>' : '') + '</span><b>' + right + '</b>' + (pc != null ? bar(pc, lvl(pc)) : '') + (left && pc != null ? '<small class="hh-left">' + left + '</small>' : '') + '</div>';
   }
 
+  /* ------------------------------------------------------------ backup rows: the next run is worked out in the browser, in the member's own clock, because a job set to 02:30 means 02:30 on their computer */
+  const clock = (t) => new Date(t * 1000).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  function nextRun(j) {
+    if (!j.on) return 'Paused';
+    if (j.req) return 'Running now';
+    const now = Date.now() / 1000;
+    if (j.every > 0) { const t = (j.last || now) + j.every * 60; return t <= now ? 'Due now. The tool starts it within a minute' : inTime(t) + ' (' + clock(t) + ')'; }
+    if (j.at) {
+      const m = String(j.at).split(':'), d = new Date(); d.setHours(+m[0], +m[1], 0, 0);
+      for (let i = 0; i < 9 && (d.getTime() / 1000 <= now || (j.days && j.days.length && j.days.indexOf(d.getDay()) < 0)); i++) { d.setDate(d.getDate() + 1); d.setHours(+m[0], +m[1], 0, 0); }
+      const t = d.getTime() / 1000; return inTime(t) + ' (' + clock(t) + ')';
+    }
+    return 'Only when you run it';
+  }
+  const dur = (s) => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's';
+  function bkRow(j, d) {
+    const MODES = { backup: 'Backup', restore: 'Restore', sync: 'Sync' };
+    let st;
+    if (j.req) st = '<span class="hh-st run">' + (j.now && (j.now.files || j.now.file) ? 'Running' : d.online ? 'Starting' : 'Waiting for the tool') + '</span>';
+    else if (!j.on) st = '<span class="hh-st">Paused</span>';
+    else if (j.last == null) st = '<span class="hh-st">Not run yet</span>';
+    else st = j.fail ? '<span class="hh-st bad">' + plural(j.fail, 'file failed', 'files failed') + '</span>' : '<span class="hh-st ok">OK</span>';
+    let live = '';
+    if (j.req) live = j.now && (j.now.files || j.now.file) ? '<small class="hh-bkl">' + (j.now.files ? plural(num(j.now.files), 'file', 'files') + ' added so far' : 'Started') + (j.now.file ? ' · Sending ' + esc(j.now.file) : '') + '</small>' : '<small class="hh-bkl">' + (d.online ? 'Asked just now. The tool starts it within a minute.' : 'Asked. It starts when the tool is running on your computer.') + '</small>';
+    const last = j.last ? esc(ago(j.last)) + (j.up != null ? ' · ' + num(j.up) + ' up, ' + num(j.down) + ' down' : '') + (j.secs ? ' · ' + dur(j.secs) : '') : '';
+    return '<li class="hh-bkr" data-job="' + esc(j.name) + '"><span class="hh-rt"><span class="hh-b">' + esc(j.name) + ' ' + st + '</span><small>' + esc((MODES[j.mode] || j.mode) + ' · ' + j.cloud) + '</small>' +
+      (last ? '<small>Last run: ' + last + '</small>' : '') + '<small>Next run: ' + esc(nextRun(j)) + '</small>' + (j.why ? '<small class="hh-bad">* ' + esc(j.why) + '</small>' : '') + live + '</span>' +
+      '<button type="button" class="hh-btn2" data-bk-run="' + esc(j.name) + '"' + (!j.on || j.req ? ' disabled' : '') + '>' + (j.req ? 'Requested' : 'Run now') + '</button></li>';
+  }
+  /* ------------------------------------------------------------ site status line at the top */
+  function drawStatus() {
+    const el = $('#hhStatus'), s = DATA.status; if (!el) return;
+    if (!s) { el.innerHTML = ''; return; }
+    el.innerHTML = '<span class="hh-dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + (s.ok ? 'All systems working' : esc(s.down.join(', ')) + ' may be slow or down') +
+      (s.pct != null && s.days >= 1 ? ' · Uptime ' + s.pct + '% over ' + (s.days >= 30 ? '30 days' : plural(s.days, 'day', 'days')) : '') + ' · Checked ' + esc(ago(s.ts));
+  }
+
   /* ------------------------------------------------------------ placing sections */
   function secHtml(id, inner) {
     const m = S[id], coll = (P.collapsed || []).indexOf(id) > -1;
@@ -274,12 +321,28 @@
     /* one short line per fact: the AI panel keeps the first 220 characters of every line */
     el.innerHTML = t.map((x) => '<p>' + esc(String(x).slice(0, 210)) + '</p>').join('');
   }
+  /* a dropdown stays the way the member left it. Until they choose, the ones of often used services start open. */
+  function applyAcc(root, keep) {
+    const accSaved = store.get('hh_acc2', {}) || {};
+    $$('details[data-acc]', root).forEach((d) => {
+      const k = d.getAttribute('data-acc'), v = k in keep ? keep[k] : k in accSaved ? !!accSaved[k] : d.hasAttribute('data-def');
+      if (d.open !== v) { d.__sk = 1; d.open = v; }
+    });
+  }
+  const accNow = () => $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
+  /* change the inside of one section without redrawing the page */
+  function softSection(id) {
+    const el = $('#sec-' + id + ' .hh-sb'); if (!el) { build(); return; }
+    const keep = accNow(), html = body(id);
+    if (!html) { build(); return; }
+    if (el.__h !== html) { el.innerHTML = html; el.__h = html; applyAcc(el, keep); }
+  }
   function build() {
     const g = $('#hhGrid');
     const keep = $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
     g.innerHTML = '<div class="hh-col hh-z-top" id="hhMain" data-z="top"></div>' +
       '<div class="hh-z-tri"><div class="hh-col" data-z="t1"></div><div class="hh-col" data-z="t2"></div></div>' +
-      '<div class="hh-col hh-z-svc" data-z="svc"></div><div class="hh-col hh-z-certs" data-z="certs"></div>' +
+      '<div class="hh-col hh-z-svc" data-z="svc"></div><div class="hh-col hh-z-bk" data-z="bk"></div><div class="hh-col hh-z-certs" data-z="certs"></div>' +
       '<div class="hh-col hh-z-rest" id="hhSide" data-z="rest"></div>' +
       '<div class="hh-col hh-z-full" data-z="full"></div>' +
       '<div class="hh-z-row"><div class="hh-col" data-z="rowL"></div><div class="hh-col" data-z="rowR"></div></div>';
@@ -298,16 +361,16 @@
     Array.prototype.forEach.call(row.children, (c) => { c.hidden = !c.children.length; });
     tri.style.setProperty('--n', Math.max(1, used(tri).length)); tri.hidden = !used(tri).length;
     row.classList.toggle('one', used(row).length < 2); row.hidden = !used(row).length;
-    /* a dropdown stays the way the member left it. Until they choose, the ones of often used services start open. */
-    const accSaved = store.get('hh_acc2', {}) || {};
-    $$('details[data-acc]').forEach((d) => {
-      const k = d.getAttribute('data-acc'), v = k in keep ? keep[k] : k in accSaved ? !!accSaved[k] : d.hasAttribute('data-def');
-      if (d.open !== v) { d.__sk = 1; d.open = v; }
-    });
+    /* Clients, Staff, Profile setup and Contests sit with the certificates: 1 or 2 certificates stay on the left with these stacked on the right; 3 or 4 go under them */
+    const nC = DATA.certs && DATA.certs.items ? DATA.certs.items.length : 0, certZ = g.querySelector('.hh-z-certs'), restZ = g.querySelector('.hh-z-rest');
+    if (nC >= 1 && nC <= 2 && restZ.children.length) {
+      const pair = document.createElement('div'); pair.className = 'hh-z-pair p' + nC; certZ.parentNode.insertBefore(pair, certZ); pair.appendChild(certZ); pair.appendChild(restZ); restZ.classList.add('stack');
+    } else if (nC >= 3 && restZ.children.length) certZ.parentNode.insertBefore(restZ, certZ);
+    applyAcc(g, keep);
     aiNote();
     tick();
   }
-  function tick() { $$('.hh-cd').forEach((e) => { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); }
+  function tick() { $$('.hh-cd').forEach((e) => { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); drawStatus(); if (DATA.backup && $('#sec-backup')) softSection('backup'); }
   setInterval(tick, 30000);
 
   /* ------------------------------------------------------------ loading */
@@ -315,7 +378,7 @@
     L1 = L2 = false; build();
     api('board&part=1').then((j) => {
       if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); LAYOUT = norm(j.layout || LAYOUT, P.smart !== false); }
-      L1 = true; build(); sub(); shortcuts();
+      L1 = true; build(); sub(); shortcuts(); drawStatus();
     });
     api('board&part=2').then((j) => {
       if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); WK = DATA.work ? { sort: DATA.work.sort || P.photo_sort || 'recent', items: DATA.work.items.slice(), total: DATA.work.total, more: DATA.work.more } : null; }
@@ -511,9 +574,53 @@
     LAYOUT = norm({ main: main, side: side }, false); build(); drawer(); save(false);
   });
 
+  /* ------------------------------------------------------------ the 5 second ping: limits, backup jobs and the site status change on the page without a reload */
+  const PING = { sig: null, busy: false, quiet: 0, fast: 0, t: 0 };
+  function pingGap() { if (document.hidden) return 30000; if (Date.now() < PING.fast) return 2500; return PING.quiet >= 120 ? 15000 : 5000; }
+  function pingNext(ms) { clearTimeout(PING.t); PING.t = setTimeout(pingTick, ms == null ? pingGap() : ms); }
+  function changedSections(j) {
+    const ch = [];
+    Object.keys(j.sections || {}).forEach((k) => { if (k === 'picks' || k === 'backup' || k === 'status') return; if (JSON.stringify(DATA[k]) !== JSON.stringify(j.sections[k])) { DATA[k] = j.sections[k]; ch.push(k); } });
+    return ch;
+  }
+  function pullChanges() {
+    api('board&part=1&fresh=1').then((j) => {
+      if (!j || !j.success) return;
+      const ch = changedSections(j); if (ch.length) { ch.forEach((k) => { if (!$('#sec-' + k) || !body(k)) { build(); } else softSection(k); }); sub(); shortcuts(); aiNote(); }
+    });
+    api('board&part=2').then((j) => {
+      if (!j || !j.success) return;
+      const ch = []; ['work', 'certs'].forEach((k) => { if (j.sections[k] !== undefined && JSON.stringify(DATA[k]) !== JSON.stringify(j.sections[k])) { DATA[k] = j.sections[k]; ch.push(k); } });
+      if (ch.indexOf('work') > -1) WK = DATA.work ? { sort: DATA.work.sort || P.photo_sort || 'recent', items: DATA.work.items.slice(), total: DATA.work.total, more: DATA.work.more } : null;
+      if (ch.length) build();
+    });
+  }
+  function pingTick() {
+    if (document.hidden || PING.busy || !L1) { pingNext(); return; }
+    PING.busy = true;
+    api('ping').then((j) => {
+      PING.busy = false;
+      if (!j || !j.success) { PING.quiet++; return; }
+      let moved = false;
+      if (j.status && JSON.stringify(j.status) !== JSON.stringify(DATA.status)) { DATA.status = j.status; drawStatus(); }
+      if (JSON.stringify(j.backup) !== JSON.stringify(DATA.backup)) { DATA.backup = j.backup; moved = true; if ($('#sec-backup') && j.backup) softSection('backup'); else build(); }
+      if (PING.sig !== null && j.sig !== PING.sig) { moved = true; pullChanges(); }
+      PING.sig = j.sig; PING.quiet = moved ? 0 : PING.quiet + 1;
+    }).catch(() => { PING.busy = false; }).then(() => pingNext());
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { PING.quiet = 0; pingNext(300); } });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bk-run]'); if (!b || b.disabled) return;
+    b.disabled = true; b.textContent = 'Asking…';
+    api('bk_run', { name: b.getAttribute('data-bk-run') }).then((j) => {
+      if (j && j.success) { DATA.backup = j.backup; softSection('backup'); PING.fast = Date.now() + 180000; PING.quiet = 0; pingNext(1500); toast('Asked. The tool on your computer starts it within a minute.'); }
+      else { b.disabled = false; b.textContent = 'Run now'; toast((j && j.error) || 'Could not ask for the backup. Try again.'); }
+    });
+  });
+
   /* ------------------------------------------------------------ go */
   LAYOUT = norm(H.layout || { main: [], side: [] }, P.smart !== false);
   $('#hh').setAttribute('data-density', P.density || 'cozy'); $('#hh').setAttribute('data-side', P.side_w || 'normal');
   if (Array.isArray(P.cols)) P.cols = {};
-  greet(); shortcuts(); load();
+  greet(); shortcuts(); load(); pingNext(6000);
 })();
