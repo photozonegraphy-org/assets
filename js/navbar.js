@@ -1993,3 +1993,25 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
 
 /* Remote help: a page that has no presence script still picks up a running session (see rc-member.js) */
 (function () { try { if (window.PZGRc || !(sessionStorage.getItem('pzg_rc') || sessionStorage.getItem('pzg_rc_ask'))) return; var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210k'; s.async = true; (document.head || document.documentElement).appendChild(s); } catch (e) { } })();
+
+/* Signed in from the login nudge on the public homepage: say that signed-in members go to Home, and go there in 10 seconds unless the member stays. */
+(function () {
+  try {
+    var t = sessionStorage.getItem('pzg_ln'); if (!t) return;
+    var p = location.pathname; if (p !== '/' && p !== '/index' && p !== '/index.php') return;
+    sessionStorage.removeItem('pzg_ln');
+    if (Date.now() - (+t) > 120000) return;
+    var left = 10, timer = null, go = function () { location.href = '/home'; };
+    var css = document.createElement('style');
+    css.textContent = '.pz-ln{position:fixed;z-index:2147483000;left:50%;top:calc(var(--pz-h,64px) + 12px);transform:translateX(-50%);width:min(580px,calc(100vw - 20px));background:#fff;color:#141714;border:1px solid #e5e7e5;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:14px 16px;font:500 14.5px/1.45 var(--pz-font,Manrope,system-ui,sans-serif);display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pz-ln p{margin:0;flex:1 1 240px}.pz-ln b{font-variant-numeric:tabular-nums}.pz-ln div{display:flex;gap:8px;flex:0 0 auto}.pz-ln button{font:inherit;font-weight:700;font-size:13.5px;padding:8px 14px;border-radius:8px;border:1px solid #d5d9d5;background:#fff;color:#141714;cursor:pointer}.pz-ln button.go{background:#0b7a4c;border-color:#0b7a4c;color:#fff}@media(max-width:520px){.pz-ln div{width:100%}.pz-ln button{flex:1}}';
+    var el = document.createElement('div'); el.className = 'pz-ln'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-live', 'polite'); el.setAttribute('aria-label', 'Signed in');
+    el.innerHTML = '<p>You are signed in. Signed-in members are taken to their Home page, so we will go there in <b id="pzLnN">10</b> seconds.</p><div><button type="button" class="go" data-a="go">Go now</button><button type="button" data-a="stay">Don’t go</button></div>';
+    var stop = function () { clearInterval(timer); el.remove(); css.remove(); };
+    el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.getAttribute('data-a') === 'go') { clearInterval(timer); go(); } else stop(); });
+    var show = function () {
+      document.head.appendChild(css); document.body.appendChild(el);
+      timer = setInterval(function () { left--; var n = el.querySelector('#pzLnN'); if (n) n.textContent = Math.max(0, left); if (left <= 0) { clearInterval(timer); go(); } }, 1000);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  } catch (e) { }
+})();

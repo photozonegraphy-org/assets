@@ -234,3 +234,15 @@ a.hh-b:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hh-db input[type=checkbox], .hh-db input[type=radio] { accent-color: var(--a); }
 @media (prefers-reduced-motion: reduce) { .hh-drawer, .hh-img img, .hh-acc > summary i { transition: none; } .hh-skl i { animation: none; } }
 @media (max-width: 560px) { .hh { padding: 16px 16px 100px; } .hh-hello h1 { font-size: 22px; } .hh-sh h2 { font-size: 16px; } .hh-chk { grid-template-columns: 1fr; } }
+
+/* Picks: masonry in the natural ratio, name and username only on hover (always visible on touch screens) */
+.hh-masonry { column-count: 3; column-gap: 12px; }
+.hh-colside .hh-masonry { column-count: 2; }
+.hh-mi { position: relative; display: block; break-inside: avoid; margin: 0 0 12px; border-radius: 6px; overflow: hidden; background: #eef0ee; }
+.hh-mi img { display: block; width: 100%; height: auto; }
+.hh-mo { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; display: flex; flex-direction: column; background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; transition: opacity .15s ease; font-size: 12.5px; line-height: 1.3; }
+.hh-mo b { font-weight: 700; } .hh-mo i { font-style: normal; opacity: .85; }
+.hh-mi:hover .hh-mo, .hh-mi:focus-visible .hh-mo { opacity: 1; }
+@media (hover: none) { .hh-mo { opacity: 1; padding-top: 10px; } }
+@media (max-width: 900px) { .hh-masonry { column-count: 2; } }
+@media (max-width: 420px) { .hh-masonry { column-gap: 8px; } .hh-mi { margin-bottom: 8px; } }

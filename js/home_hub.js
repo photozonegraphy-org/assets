@@ -123,10 +123,10 @@
         (WK.more ? '<button type="button" class="hh-btn2 wide" data-wkmore>Show 5 more</button>' : '');
     },
     picks(d) {
-      if (!d || !d.items) return '';
+      if (!d || !d.items || !d.items.length) return '';
       const personal = d.items.some((x) => x.personal);
-      return '<p class="hh-lead">' + (personal ? 'Chosen from what you view, like and follow.' : 'The newest photos in the gallery.') + '</p><div class="hh-grid4">' + d.items.slice(0, 8).map((x) =>
-        '<a class="hh-ph" href="' + esc(x.url) + '"><span class="hh-img sq"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""></span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span><span class="hh-pm">' + esc(x.by || '') + '</span></a>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
+      return '<div class="hh-tools2"><span class="hh-mute">' + (personal ? 'Chosen from what you view, like and follow.' : 'The newest photos in the gallery.') + '</span><button type="button" class="hh-btn2" data-shuffle><i class="fa-solid fa-shuffle"></i> Shuffle</button></div><div class="hh-masonry">' + d.items.map((x) =>
+        '<a class="hh-mi" href="' + esc(x.url) + '" title="' + esc(x.title || 'Untitled') + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""' + (x.w && x.h ? ' width="' + x.w + '" height="' + x.h + '"' : '') + '><span class="hh-mo"><b>' + esc(x.by || '') + '</b><i>@' + esc(x.user || '') + '</i></span></a>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
     },
     community(d) {
       if (!d) return '';
@@ -209,7 +209,7 @@
   function photoCard(x) {
     const st = x.status === 'pending' ? '<i class="hh-tag">In review</i>' : x.status === 'rejected' ? '<i class="hh-tag bad">Needs attention</i>' : '';
     return '<a class="hh-ph big" href="' + esc(x.url) + '"><span class="hh-img"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="">' + st + '</span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span>' +
-      '<span class="hh-st"><span title="Views"><i class="fa-regular fa-eye"></i> ' + num(x.views) + '</span><span title="Impressions"><i class="fa-solid fa-chart-simple"></i> ' + num(x.imps) + '</span><span title="Likes"><i class="fa-regular fa-heart"></i> ' + num(x.likes) + '</span></span></a>';
+      '<span class="hh-st"><span title="Views"><i class="fa-regular fa-eye"></i> ' + num(x.views) + '</span><span title="Impressions"><i class="fa-solid fa-chart-simple"></i> ' + (x.imps == null ? '—' : num(x.imps)) + '</span><span title="Likes"><i class="fa-regular fa-heart"></i> ' + num(x.likes) + '</span></span></a>';
   }
   function rowPct(r) {
     if (r.t === 'text' || r.m === null || r.m === false || r.m === '' || r.u == null || typeof r.m !== 'number' || r.m <= 0) return null;
@@ -274,6 +274,8 @@
     api('board&part=2').then((j) => {
       if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); WK = DATA.work ? { sort: DATA.work.sort || P.photo_sort || 'recent', items: DATA.work.items.slice(), total: DATA.work.total, more: DATA.work.more } : null; }
       L2 = true; build();
+      /* the picks are never taken from the 60 second cache: a new set on every visit */
+      api('picks').then((r) => { if (r && r.success && r.picks && r.picks.items.length) { DATA.picks = r.picks; build(); } });
     });
   }
   function loadPhotos(sort, append) {
@@ -383,6 +385,8 @@
       fetch('/follow_action.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: id, action: 'follow' }) }).then((r) => r.json()).then((j) => { f.textContent = j && j.success === false ? 'Try again' : 'Following'; f.disabled = !!(j && j.success !== false); }).catch(() => { f.disabled = false; f.textContent = 'Try again'; });
       return;
     }
+    const shf = e.target.closest('[data-shuffle]');
+    if (shf) { shf.disabled = true; api('picks').then((r) => { if (r && r.success && r.picks && r.picks.items.length) { DATA.picks = r.picks; const sb = shf.closest('.hh-sb'); if (sb) sb.innerHTML = R.picks(DATA.picks); } else shf.disabled = false; }); return; }
     const wm = e.target.closest('[data-wkmore]');
     if (wm) { wm.disabled = true; wm.textContent = 'Loading…'; loadPhotos(WK.sort, true); return; }
     const sc = e.target.closest('a[data-sc]'); if (sc) { use('sc:' + sc.getAttribute('data-sc')); return; }

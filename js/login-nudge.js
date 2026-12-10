@@ -1,3 +1,5 @@
+/* A sign-in from the nudge on the public homepage: remember it, so the page can tell the member about the 10-second move to Home (see navbar.js). */
+function pzgNudgeLoggedIn() { try { var p = location.pathname; if (p === '/' || p === '/index' || p === '/index.php') { sessionStorage.setItem('pzg_ln', String(Date.now())); document.cookie = 'pzg_ln=1; path=/; max-age=120; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } } catch (e) { } }
 /**
  * login-nudge.js  (PhotoZone Graphy)   v4: page-aware wording, per-page frequency, social links
  *
@@ -1494,7 +1496,7 @@ body.pzg-nudge-lock{overflow:hidden;}
               passkeyBtn.textContent =
                 'Signed in';
 
-              window.location.reload();
+              pzgNudgeLoggedIn(); window.location.reload();
             })
             .catch(function (error) {
               if (closed) {
@@ -2105,7 +2107,7 @@ body.pzg-nudge-lock{overflow:hidden;}
                     recordEngaged(key);
                   }
 
-                  window.location.reload();
+                  pzgNudgeLoggedIn(); window.location.reload();
 
                   return;
                 }
@@ -2246,7 +2248,7 @@ body.pzg-nudge-lock{overflow:hidden;}
               twoFactorSubmit.textContent =
                 'Signed in';
 
-              window.location.reload();
+              pzgNudgeLoggedIn(); window.location.reload();
 
               return;
             }
@@ -2392,7 +2394,7 @@ body.pzg-nudge-lock{overflow:hidden;}
           if (!d) return;
 
           if (d.loggedIn) {
-            window.location.reload();
+            pzgNudgeLoggedIn(); window.location.reload();
             return;
           }
 
