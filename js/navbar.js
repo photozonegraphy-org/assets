@@ -1989,4 +1989,4 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
 })();
 
 /* Remote help: a page that has no presence script still picks up a running session (see rc-member.js) */
-(function () { try { if (window.PZGRc || !(sessionStorage.getItem('pzg_rc') || sessionStorage.getItem('pzg_rc_ask'))) return; var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210j'; s.async = true; (document.head || document.documentElement).appendChild(s); } catch (e) { } })();
+(function () { try { if (window.PZGRc || !(sessionStorage.getItem('pzg_rc') || sessionStorage.getItem('pzg_rc_ask'))) return; var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/rc-member.js?v=20261210k'; s.async = true; (document.head || document.documentElement).appendChild(s); } catch (e) { } })();

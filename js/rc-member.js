@@ -1,8 +1,8 @@
 /*!
  * rc-member.js - Remote help, member side (api/rc.php, includes/remote_control.php).
  * Loaded by js/presence.js when an admin asks for help (live action "remote") or when this tab already has a session.
- * Nothing is shared until the member presses "Allow". Only this tab, only pages of photozonegraphy.com. Admin, API and call pages are never shown or
- * controlled (sign-in, settings, checkout and mailbox pages can be seen once the member says yes). Password, card and code fields are blanked in the copy that is sent.
+ * Nothing is shared until the member presses "Allow". Only this tab, only pages of photozonegraphy.com. Every PhotoZone page in this tab can be seen
+ * and controlled once the member says yes (settings, mailbox, notifications, messages, admin pages). Only the call window is left out. Password, card and code fields are blanked in the copy that is sent.
  */
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
   var D = document, API = '/api/rc.php', K_RUN = 'pzg_rc', K_ASK = 'pzg_rc_ask';
   var S = { id: 0, st: '', lv: 'view', rq: 'view', exp: 0, skew: 0, tm: 0, max: 120, since: 0, seq: 0, run: false, ev: [], dirty: true, lastSnap: 0, lastHtml: '', gap: 1100, errs: 0, fails: 0, who: '', timer: 0, obs: null, ui: null };
   var ACCENT = '#0b6e5c', FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  var PRIVATE = /^\/(admin|api|livechat)(\/|$)|^\/rc-call(\.php)?$/i;
+  var PRIVATE = /^\/rc-call(\.php)?$/i;      // only the call window itself is never shared
   var SECRET = /pass|card|cvv|cvc|otp|token|csrf|secret|pin\b|iban|routing|account.?number/i;
   function privatePath() { return PRIVATE.test(location.pathname); }
   function okHost(h) { return h === 'photozonegraphy.com' || /\.photozonegraphy\.com$/.test(h); }
@@ -89,7 +89,7 @@
     var h = mk('h2', 'pzrc-h', 'PhotoZone support asks to help you'); h.id = 'pzrc-t'; bd.appendChild(h);
     bd.appendChild(mk('p', 'pzrc-p', (S.who ? S.who + ' from our team' : 'Our team') + ' wants to look at this tab. Nothing is shared until you accept.'));
     var hl = mk('div', 'pzrc-hl'); hl.appendChild(mk('b', '', 'Your privacy comes first'));
-    ['Support sees only the PhotoZone page you are on.', 'Your notifications and messages stay hidden.', 'Settings, mailbox and checkout pages can be seen if you open them.', 'Passwords and card numbers stay hidden.'].forEach(function (t) { hl.appendChild(mk('div', '', t)); });
+    ['Support sees the PhotoZone page you are on, in this tab only.', 'That includes your settings, notifications, messages and mailbox if you open them.', 'Passwords, card numbers and code fields stay hidden.'].forEach(function (t) { hl.appendChild(mk('div', '', t)); });
     bd.appendChild(hl);
     var g = mk('div', 'pzrc-g'), a = mk('div'), b = mk('div');
     a.appendChild(mk('h4', 'pzrc-y', 'Support can')); a.appendChild(list(['See PhotoZone pages in this tab', 'Point at things for you', S.rq === 'control' ? 'Click, scroll and type, only if you allow control' : 'Nothing more: view only', 'Ask you before any extra step']));
@@ -188,13 +188,6 @@
     [].forEach.call(root.querySelectorAll('[data-rc-mask]'), function (n) { n.textContent = '••••'; });
     var all = root.querySelectorAll('*');
     for (var k = 0; k < all.length && k < 9000; k++) { var at = all[k].attributes; for (var q = at.length - 1; q >= 0; q--) { var nm = at[q].name; if (nm.slice(0, 2) === 'on' || nm === 'nonce' || nm === 'integrity') all[k].removeAttribute(nm); } }
-    /* what the admin must never see: notifications, messages, the AI chat, the live chat, toasts. Their content is removed from the copy. */
-    var HIDE = '.pz-nl,.pz-badge,[class*="pzn-"],[class*="pza-"],[id^="pza"],[class*="pzlc"],[id^="lc-"],[class*="livechat"],[id*="livechat"],[class*="toast"],[id*="toast"]';
-    [].forEach.call(root.querySelectorAll(HIDE), function (n) {
-      if (n.parentElement && n.parentElement.closest(HIDE)) return;
-      var big = n.matches('.pz-nl,[class*="pza-"],[class*="pzlc"],[class*="livechat"],[id*="livechat"],[class*="toast"],[id*="toast"]');
-      n.textContent = big ? 'Hidden for your privacy' : ''; n.setAttribute('data-rc-hidden', '1');
-    });
     var cv = D.documentElement.querySelectorAll('canvas'), ccl = root.querySelectorAll('canvas');
     for (var c = 0; c < cv.length && c < ccl.length && c < 6; c++) { try { var im = D.createElement('img'); im.src = cv[c].toDataURL('image/jpeg', 0.5); im.width = cv[c].clientWidth; im.height = cv[c].clientHeight; ccl[c].replaceWith(im); } catch (e) { } }
     var vv = D.documentElement.querySelectorAll('video'), vcl = root.querySelectorAll('video'), nvid = 0;      // a playing video is sent as a still picture (the copy of the page cannot play it)
