@@ -29,11 +29,18 @@
   function fill(text, vars) { return String(text || '').replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
 
   /* ================================================================ conversation: thread, reply box, mute */
+  function shareInfo(i) {
+    if (!i) return '';
+    var d = new Date(i.expires_ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), soon = i.live && i.expires_ts * 1000 - Date.now() < 7 * 864e5, t;
+    if (i.revoked) t = 'You turned this link off.'; else if (!i.live) t = 'This link ended on ' + d + '.';
+    else t = (i.views ? 'Opened ' + i.views + (i.views === 1 ? ' time' : ' times') : 'Not opened yet') + (i.downloads ? ', downloaded ' + i.downloads + (i.downloads === 1 ? ' time' : ' times') : '') + '. Open until ' + d + '.' + (soon ? ' It ends soon.' : '');
+    return '<div class="mb-si' + (soon ? ' soon' : '') + '">' + esc(t) + (!i.revoked ? ' <button type="button" class="mb-lk" data-sh="extend" data-id="' + i.id + '">Extend 30 days</button>' + (i.live ? ' <button type="button" class="mb-lk" data-sh="stop" data-id="' + i.id + '">Turn off</button>' : '') : '') + '</div>';
+  }
   function bubble(t) {
     return '<div class="mb-bub' + (t.mine ? ' me' : '') + '"><div class="mb-bh"><b>' + esc(t.mine ? 'You' : t.name) + '</b><span>' + esc(H.tlong(t.ts)) + '</span>' +
       (t.via === 'gmail' ? '<span class="mb-via">Sent from Gmail</span>' : '') + (t.label ? '<span class="mb-bstat">' + esc(t.label) + '</span>' : '') + '</div>' +
       '<div>' + esc(t.body).replace(/\n/g, '<br>') + '</div>' +
-      (t.attach ? '<a class="mb-attach" style="margin:8px 0 0" href="' + esc(t.attach) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(t.attach).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>' : '') + '</div>';
+      (t.attach ? '<a class="mb-attach" style="margin:8px 0 0" href="' + esc(t.attach) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(t.attach).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>' : '') + shareInfo(t.attach_info) + '</div>';
   }
   function composerHtml(r) {
     var p = r.reply, g = p.gmail || {}, canG = g.enabled && g.connected && p.email_known;
@@ -42,6 +49,7 @@
       '<div class="mb-fld" style="margin:0 0 8px" id="mbxAttWrap"' + (p.draft && p.draft.attach ? '' : ' hidden') + '><input id="mbxAttach" type="url" maxlength="500" placeholder="Link to files: PhotoZone Cloud gallery or share, PhotoZone Transfer, Google Drive" value="' + esc(p.draft ? p.draft.attach || '' : '') + '"></div>' +
       '<div class="mb-cbar"><select id="mbxSnip" aria-label="Saved replies"><option value="">Saved replies</option></select>' +
       '<button type="button" class="mb-btn sm" data-x="attach">' + ic('clip') + 'Attach files</button>' +
+      '<button type="button" class="mb-btn sm" data-x="askfiles">' + ic('send') + 'Ask for files</button>' +
       '<button type="button" class="mb-btn sm" data-x="cloudpick" id="mbxCloudBtn" hidden>' + ic('brief') + 'From my Cloud</button><span class="sp"></span>' +
       (canG ? '<select id="mbxVia" aria-label="Send from"><option value="pz"' + (via === 'pz' ? ' selected' : '') + '>Send through PhotoZone</option><option value="gmail"' + (via === 'gmail' ? ' selected' : '') + '>Send from ' + esc(g.email) + '</option></select>' : '<input type="hidden" id="mbxVia" value="pz">') +
       '<button type="button" class="mb-btn pri" data-x="send" id="mbxSend">' + ic('send') + 'Send reply</button></div>' +
@@ -254,6 +262,8 @@
       h += '<div class="mb-sr"><div><b>Send replies through</b><small>Gmail works once you connect it and when you know the other person’s email.</small></div><select data-sel="default_via"><option value="pz"' + (p.default_via === 'pz' ? ' selected' : '') + '>PhotoZone</option><option value="gmail"' + (p.default_via === 'gmail' ? ' selected' : '') + '>My Gmail</option></select></div>';
       h += sw('enter_send', p.enter_send, 'Press Enter to send', 'Shift and Enter makes a new line. Ctrl and Enter always sends.');
       h += '<div class="mb-fld" style="margin-top:14px"><label for="mbxSig">Signature <small>added to the start of every new reply box</small></label><input id="mbxSig" type="text" maxlength="200" value="' + esc(p.signature) + '" data-sig="1"></div>';
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Away notice</h3><p class="mb-hint">People who write to you see this in their conversation, so they know to expect a slower answer.</p>' + sw('away_on', p.away_on, 'I am away');
+      h += '<div class="mb-fld"><label for="mbxAw">Message</label><input id="mbxAw" type="text" maxlength="300" value="' + esc(p.away_text) + '" data-aw="1" placeholder="e.g. I am travelling and will reply after the 20th."></div><div class="mb-fld"><label for="mbxAu">Back on (optional)</label><input id="mbxAu" type="date" value="' + esc(p.away_until) + '" data-au="1"></div>';
       h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Files you attach</h3><p class="mb-hint">Files you attach to a reply are saved in your Cloud and shared as one link.</p>';
       h += '<div class="mb-sr"><div><b>Link stays open for</b></div><select data-sel="file_days">' + [[1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '3 months'], [180, '6 months'], [365, '1 year']].map(function (x) { return '<option value="' + x[0] + '"' + (+p.file_days === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' + sw('file_download', p.file_download, 'Allow download by default');
       h += '<div class="mb-fld" style="margin-top:10px"><label for="mbxFf">Cloud folder for these files</label><input id="mbxFf" type="text" maxlength="60" value="' + esc(p.file_folder) + '" data-ff="1"></div>';
@@ -337,12 +347,14 @@
   document.addEventListener('change', function (e) {
     if (S.f !== 'settings') return; var t = e.target;
     if (t.id === 'mbxBgFile') { var f = t.files && t.files[0]; t.value = ''; uploadBg(f); return; }
+    if (t.getAttribute('data-au') !== null && t.id === 'mbxAu') { savePrefs({ away_until: t.value }); return; }
     var p = t.getAttribute('data-p'), s = t.getAttribute('data-sel'), r = t.getAttribute('data-range');
     if (p) { var o = {}; o[p] = t.checked; savePrefs(o); }
     else if (s) { var q = {}; q[s] = t.value; savePrefs(q); }
     else if (r) { var w = {}; w[r] = +t.value; savePrefs(w); }
   });
-  document.addEventListener('input', function (e) { if (S.f !== 'settings' || !e.target.getAttribute) return; if (e.target.getAttribute('data-sig')) saveSig(e.target.value); else if (e.target.getAttribute('data-ff')) saveFolder(e.target.value); });
+  document.addEventListener('input', function (e) { if (S.f !== 'settings' || !e.target.getAttribute) return; if (e.target.getAttribute('data-sig')) saveSig(e.target.value); else if (e.target.getAttribute('data-ff')) saveFolder(e.target.value); else if (e.target.getAttribute('data-aw')) saveAway(e.target.value); });
+  var saveAway = debounce(function (v) { savePrefs({ away_text: v }); }, 900);
   var saveFolder = debounce(function (v) { savePrefs({ file_folder: v }); }, 900);
   var saveSig = debounce(function (v) { savePrefs({ signature: v }); }, 900);
   function showSettings() {
@@ -452,6 +464,71 @@
   document.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#mbxFdrop')) { e.preventDefault(); e.target.closest('#mbxFdrop').classList.add('on'); } });
   document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('#mbxFdrop'); if (d) d.classList.remove('on'); });
   document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('#mbxFdrop'); if (d) { e.preventDefault(); d.classList.remove('on'); fpAdd(e.dataTransfer.files); } });
+
+  /* ================================================================ file link controls, quotes, away notice, ask for files */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sh]'); if (!b) return; var a = b.getAttribute('data-sh'), id = +b.getAttribute('data-id');
+    if (a === 'stop' && !confirm('Turn this link off? The person will no longer be able to open the files.')) return;
+    cloudApi('shares.php', a === 'stop' ? { action: 'revoke', share_id: id } : { action: 'extend', share_id: id, hours: 720 }).then(function () { toast(a === 'stop' ? 'Link turned off.' : 'Link extended by 30 days.'); H.cclear(); H.openMsg(S.cur.req.id); }).catch(function (er) { toast(er.message || 'Could not change the link.'); });
+  });
+  var QF = { open: false };
+  var QST = { sent: 'Waiting for an answer', accepted: 'Accepted', declined: 'Declined', withdrawn: 'Withdrawn', expired: 'Ended' };
+  function money(c, n) { var v = Number(n); try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c }).format(v); } catch (x) { return c + ' ' + v.toFixed(2); } }
+  function quoteHtml(q) {
+    var d = new Date(q.valid_until * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return '<div class="mb-qt"><div class="mb-qh"><b>' + esc(q.title) + '</b><span class="mb-qs ' + esc(q.status) + '">' + esc(QST[q.status] || q.status) + '</span></div>' +
+      '<ul class="mb-qi">' + q.items.map(function (i) { return '<li><span>' + esc(i.d) + '</span><span>' + esc(money(q.currency, i.a)) + '</span></li>'; }).join('') + '<li class="tot"><span>Total</span><span>' + esc(money(q.currency, q.total)) + '</span></li></ul>' +
+      (q.notes ? '<p>' + esc(q.notes).replace(/\n/g, '<br>') + '</p>' : '') + '<small class="mb-hint">' + (q.status === 'sent' ? 'Valid until ' + esc(d) : q.responded_ts ? esc(QST[q.status]) + ' on ' + esc(H.tlong(q.responded_ts)) : 'Was valid until ' + esc(d)) + '</small>' +
+      (q.can_respond ? '<div class="mb-lrow"><button type="button" class="mb-btn sm pri" data-q="accept" data-qid="' + q.id + '">Accept</button><button type="button" class="mb-btn sm" data-q="decline" data-qid="' + q.id + '">Decline</button></div>' : '') +
+      (q.can_withdraw ? '<div class="mb-lrow"><button type="button" class="mb-btn sm bad" data-q="withdraw" data-qid="' + q.id + '">Withdraw</button></div>' : '') + '</div>';
+  }
+  function quoteForm() {
+    var cur = ['USD', 'EUR', 'GBP', 'BDT', 'INR', 'CAD', 'AUD', 'AED', 'SGD', 'JPY'];
+    return '<div class="mb-qf" id="mbxQf"><div class="mb-fld"><label for="mbxQt">Title</label><input id="mbxQt" maxlength="120" type="text" placeholder="e.g. Wedding coverage, 8 hours"></div>' +
+      '<div id="mbxQrows">' + qrow() + qrow() + '</div><div class="mb-lrow"><button type="button" class="mb-lk" data-q="addrow">Add a line</button><span class="mb-hint" id="mbxQtot"></span></div>' +
+      '<div class="mb-fopt"><label>Currency<select id="mbxQc">' + cur.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></label><label>Valid for<select id="mbxQd"><option value="3">3 days</option><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label></div>' +
+      '<div class="mb-fld"><label for="mbxQn">What is included, and any terms (no links)</label><textarea id="mbxQn" maxlength="1000"></textarea></div>' +
+      '<p class="mb-star">* A quote is an agreement on the price only. PhotoZone does not take or hold payments: you and the client settle payment yourselves.</p>' +
+      '<div class="mb-lrow"><button type="button" class="mb-btn pri" data-q="send">Send quote</button><button type="button" class="mb-btn" data-q="cancel">Cancel</button></div></div>';
+  }
+  function qrow() { return '<div class="mb-qr"><input type="text" class="qd" maxlength="120" placeholder="Description" aria-label="Description"><input type="number" class="qa" min="0" step="0.01" placeholder="Amount" aria-label="Amount"></div>'; }
+  function quotesHtml(r) {
+    var qs = r.quotes || [], h = '<section class="mb-cloud" id="mbxQuotes"><h3>' + ic('brief') + 'Quotes</h3>';
+    h += qs.length ? qs.map(quoteHtml).join('') : '<p class="mb-hint">No quotes yet.</p>';
+    if (r.side === 'in') h += QF.open ? quoteForm() : '<div class="mb-lrow"><button type="button" class="mb-btn sm" data-q="new">New quote</button></div>';
+    return h + '</section>';
+  }
+  function quotesDraw() { var el = $('#mbxQuotes'); if (!el) return; var t = document.createElement('div'); t.innerHTML = quotesHtml(S.cur); el.replaceWith(t.firstChild); }
+  X.panels.push(function (r) {
+    if (r.side === 'in' || (r.quotes && r.quotes.length)) { var old = $('#mbxQuotes'); if (old) old.remove(); QF.open = false; var t = document.createElement('div'); t.innerHTML = quotesHtml(r); var th = $('#mbxThread'); if (th) th.insertAdjacentElement('beforebegin', t.firstChild); }
+    if (r.side === 'out' && r.away) {
+      var o = $('#mbxAway'); if (o) o.remove(); var m = document.createElement('p'); m.id = 'mbxAway'; m.className = 'mb-star';
+      m.textContent = '* ' + (r.other.name || 'This member') + ' is away' + (r.away.until ? ' until ' + new Date(r.away.until + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '') + (r.away.text ? ': ' + r.away.text : '. Replies may take longer.');
+      var th2 = $('#mbxThread'); if (th2) th2.insertAdjacentElement('beforebegin', m);
+    }
+  });
+  function qUpdate(j) { if (!j || !j.success) { toast((j && j.error) || 'Could not save.'); return false; } S.cur.quotes = j.quotes; QF.open = false; quotesDraw(); H.cclear(); return true; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-q]'); if (!b) return; var a = b.getAttribute('data-q'), id = S.cur && S.cur.req ? S.cur.req.id : 0, qid = +b.getAttribute('data-qid');
+    if (a === 'new') { QF.open = true; quotesDraw(); var t = $('#mbxQt'); if (t) t.focus(); }
+    else if (a === 'cancel') { QF.open = false; quotesDraw(); }
+    else if (a === 'addrow') { var rows = $('#mbxQrows'); if (rows.children.length < 15) rows.insertAdjacentHTML('beforeend', qrow()); }
+    else if (a === 'send') {
+      var items = Array.prototype.map.call(document.querySelectorAll('#mbxQrows .mb-qr'), function (r) { return { d: r.querySelector('.qd').value, a: r.querySelector('.qa').value }; }).filter(function (i) { return i.d.trim() && i.a !== ''; });
+      b.disabled = true; api('quote_create', {}, { id: id, quote: { title: $('#mbxQt').value, currency: $('#mbxQc').value, days: +$('#mbxQd').value, notes: $('#mbxQn').value, items: items } }).then(function (j) { b.disabled = false; if (qUpdate(j)) toast('Quote sent.'); });
+    }
+    else if (a === 'accept' || a === 'decline') { if (!confirm(a === 'accept' ? 'Accept this quote? The photographer will be told.' : 'Decline this quote?')) return; api('quote_respond', {}, { id: id, quote_id: qid, accept: a === 'accept' }).then(function (j) { if (qUpdate(j)) toast(a === 'accept' ? 'Quote accepted.' : 'Quote declined.'); }); }
+    else if (a === 'withdraw') { if (!confirm('Withdraw this quote?')) return; api('quote_withdraw', {}, { id: id, quote_id: qid }).then(function (j) { qUpdate(j); }); }
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target.closest || !e.target.closest('#mbxQrows')) return; var t = 0; document.querySelectorAll('#mbxQrows .qa').forEach(function (i) { t += Number(i.value) || 0; });
+    var el = $('#mbxQtot'); if (el) el.textContent = 'Total ' + t.toFixed(2) + ' ' + $('#mbxQc').value;
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-x="askfiles"]'); if (!b) return; var ta = $('#mbxBody'); if (!ta) return;
+    var nm = (S.cur && S.cur.other && S.cur.other.name || '').split(' ')[0] || 'there', t = 'Hi ' + nm + ',\n\nCould you send me the files for this? Press “Attach files” under your reply, add them (photos, a brief, references) and send. They are saved safely and shared as one link, so I can open them straight away.\n\nThank you.';
+    if (ta.value.indexOf('Could you send me the files') < 0) { ta.value = t + (ta.value.trim() ? '\n\n' + ta.value.trim() : ''); ta.dispatchEvent(new Event('input', { bubbles: true })); } ta.focus();
+  });
 
   /* ================================================================ PhotoZone Cloud: client gallery panel */
   var CL = { list: null, rid: 0 };
