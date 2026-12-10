@@ -188,7 +188,13 @@ async function serve(req, env, ctx, url, host, label) {
     if (!meta.ok) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=30' } });
     if (meta.redirect) return new Response(null, { status: 301, headers: { Location: url.pathname + '/' + url.search, 'Cache-Control': 'public, max-age=300' } });
     if (meta.blocked) { if (!meta.site) log(meta, 'fail', 0, 509, meta.type); return new Response('This file is temporarily unavailable: the monthly limit was reached.', { status: 509 }); }
-    if (meta.domains && ref) { const ok = meta.domains.toLowerCase().split(',').some((d) => d.trim() && (ref === d.trim() || ref.endsWith('.' + d.trim()))); if (!ok) { log(meta, 'fail', 0, 403, meta.type); return new Response('Not available on this website.', { status: 403 }); } }
+    if (meta.domains) {
+      const all = meta.domains.toLowerCase().split(',').map((d) => d.trim()).filter(Boolean), strict = all.includes('!strict'), list = all.filter((d) => d[0] !== '!');
+      if (list.length) {
+        const ok = ref ? list.some((d) => ref === d || ref.endsWith('.' + d)) : !(strict && dest && dest !== 'document' && dest !== 'empty');          // no address + strict: refused when a page loads it
+        if (!ok) { log(meta, 'fail', 0, 403, meta.type); return new Response('Not available on this website.', { status: 403 }); }
+      }
+    }
     if (label && /^text\/html/i.test(meta.mime || '')) range = '';
     if (meta.site && site) return website(req, env, ctx, meta, { range, ours, preview, secret });
     if (ours) return new Response('Not found', { status: 404 });
