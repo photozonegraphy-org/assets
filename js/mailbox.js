@@ -12,8 +12,8 @@
   var C = window.MB, root = document.getElementById('mb');
   if (!C || !root) return;
 
-  var FOLD = [['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['sent', 'Sent', 'send'], ['meetings', 'Meetings', 'cal'], ['pipeline', 'Pipeline', 'brief'], ['drafts', 'Drafts', 'edit'], ['archive', 'Archive', 'archive'], ['spam', 'Spam', 'shield'], ['bin', 'Bin', 'trash']];
-  var NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', meetings: 'Meetings', archive: 'Archive', drafts: 'Drafts', pipeline: 'Pipeline', compose: 'Compose', settings: 'Settings', spam: 'Spam and suspicious', bin: 'Bin', analytics: 'Analytics', blocked: 'Blocked senders' };
+  var FOLD = [['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['sent', 'Sent', 'send'], ['meetings', 'Meetings', 'cal'], ['pipeline', 'Pipeline', 'brief'], ['drafts', 'Drafts', 'edit'], ['snoozed', 'Snoozed', 'clock'], ['archive', 'Archive', 'archive'], ['spam', 'Spam', 'shield'], ['bin', 'Bin', 'trash']];
+  var NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', meetings: 'Meetings', archive: 'Archive', snoozed: 'Snoozed', drafts: 'Drafts', pipeline: 'Pipeline', compose: 'Compose', settings: 'Settings', spam: 'Spam and suspicious', bin: 'Bin', analytics: 'Analytics', blocked: 'Blocked senders' };
   var KIND = { hire: 'Hiring request', meeting: 'Meeting request', message: 'Message' };
   var MT = { online: 'Online meeting', call: 'Phone call', offline: 'In person' };
   var STAGES = [['new', 'New'], ['replied', 'Replied'], ['booked', 'Booked'], ['done', 'Done'], ['passed', 'Passed']];
@@ -104,7 +104,7 @@
   function drawNav() {
     var c = S.counts, h = '';
     FOLD.forEach(function (f) {
-      var n = f[0] === 'inbox' ? c.unread : f[0] === 'drafts' ? c.drafts : (f[0] === 'bin' || f[0] === 'archive' || f[0] === 'spam') ? c[f[0]] : 0;
+      var n = f[0] === 'inbox' ? c.unread : f[0] === 'drafts' ? c.drafts : (f[0] === 'bin' || f[0] === 'archive' || f[0] === 'snoozed' || f[0] === 'spam') ? c[f[0]] : 0;
       h += '<a class="mb-nav ' + (S.f === f[0] ? 'on' : '') + '" href="/clients/' + f[0] + '" data-go="' + f[0] + '">' + ic(f[2]) + '<span>' + f[1] + '</span>' + (n ? '<em class="' + (f[0] === 'inbox' ? 'hot' : '') + '">' + n + '</em>' : '') + '</a>';
     });
     h += '<div class="mb-sep"></div>' +
@@ -220,7 +220,7 @@
     var el = $('#mbRows');
     if (S.loading && !S.rows.length) { var sk = ''; for (var i = 0; i < 8; i++) sk += '<div class="mb-row sk"><span class="mb-av"></span><div class="mb-rb"><div class="sk-l w40"></div><div class="sk-l w70"></div><div class="sk-l w55"></div></div></div>'; el.innerHTML = sk; return; }
     if (!S.rows.length) {
-      var msg = { inbox: S.eligible ? 'Nothing here yet. Requests that reach you show up in this inbox.' : 'The inbox is for Pro, Max and Verified members. You can still follow everything you sent in Sent.', sent: 'You have not sent anything yet. Open a photographer\'s profile and use Contact or Hire.', starred: 'Star a message to keep it close.', meetings: S.past ? 'No past meetings.' : 'No upcoming meetings.', archive: 'Archived messages are kept here.', spam: 'Nothing suspicious. Requests that looked unsafe would appear here, without any email or notification.', bin: 'The bin is empty. Deleted messages stay here for 30 days.' }[S.f] || 'Nothing here.';
+      var msg = { inbox: S.eligible ? 'Nothing here yet. Requests that reach you show up in this inbox.' : 'The inbox is for Pro, Max and Verified members. You can still follow everything you sent in Sent.', sent: 'You have not sent anything yet. Open a photographer\'s profile and use Contact or Hire.', starred: 'Star a message to keep it close.', meetings: S.past ? 'No past meetings.' : 'No upcoming meetings.', archive: 'Archived messages are kept here.', snoozed: 'Snoozed conversations are hidden until the time you chose, then they return to the inbox.', spam: 'Nothing suspicious. Requests that looked unsafe would appear here, without any email or notification.', bin: 'The bin is empty. Deleted messages stay here for 30 days.' }[S.f] || 'Nothing here.';
       if (S.q || S.filter) msg = 'No messages match your search.';
       el.innerHTML = '<div class="mb-none">' + ART + '<p>' + esc(msg) + '</p>' + (S.f === 'inbox' && !S.eligible ? '<a class="mb-btn pri" href="/membership">View plans</a>' : '') + '</div>'; return;
     }
@@ -252,7 +252,7 @@
       h += '<span class="mb-selc">' + ids.length + ' selected</span>';
       if (S.f === 'bin') h += '<button class="mb-btn sm" data-bulk="restore">' + ic('undo') + 'Restore</button><button class="mb-btn sm bad" data-bulk="purge">' + ic('trash') + 'Delete forever</button>';
       else {
-        h += S.f === 'archive' ? '<button class="mb-btn sm" data-bulk="unarchive">' + ic('inbox') + 'Move back</button>' : '<button class="mb-btn sm" data-bulk="archive">' + ic('archive') + 'Archive</button>';
+        h += (S.f === 'archive' || S.f === 'snoozed') ? '<button class="mb-btn sm" data-bulk="unarchive">' + ic('inbox') + 'Move back</button>' : '<button class="mb-btn sm" data-bulk="archive">' + ic('archive') + 'Archive</button>';
         h += '<button class="mb-btn sm" data-bulk="delete">' + ic('trash') + 'Delete</button><button class="mb-btn sm" data-bulk="star">' + ic('star') + 'Star</button>';
         if (S.f === 'inbox') h += '<button class="mb-btn sm" data-bulk="unread">' + ic('mail') + 'Unread</button>';
       }
@@ -261,14 +261,14 @@
   }
 
   /* ---------------- actions ---------------- */
-  var WORD = { archive: 'Archived', unarchive: 'Moved back', delete: 'Moved to the bin (kept 30 days)', restore: 'Restored', purge: 'Deleted for good', star: 'Starred', unstar: 'Star removed', mute: 'Conversation muted', unmute: 'Conversation unmuted', read: 'Marked as read', unread: 'Marked as unread', cancel: 'Request withdrawn', block: 'Sender blocked', unblock: 'Sender unblocked' };
+  var WORD = { archive: 'Archived', unarchive: 'Moved back', delete: 'Moved to the bin (kept 30 days)', restore: 'Restored', purge: 'Deleted for good', star: 'Starred', unstar: 'Star removed', mute: 'Conversation muted', unmute: 'Conversation unmuted', snooze: 'Snoozed', unsnooze: 'Back in the inbox', read: 'Marked as read', unread: 'Marked as unread', cancel: 'Request withdrawn', block: 'Sender blocked', unblock: 'Sender unblocked' };
   var UNDO = { archive: 'unarchive', delete: 'restore', star: 'unstar', unstar: 'star', read: 'unread', unread: 'read' };
   function act(op, ids, quiet) {
     if (!ids.length) return Promise.resolve();
     return api('act', {}, { op: op, ids: ids }).then(function (r) {
       if (!r.success) { toast(r.error || 'Could not do that.'); return; }
       if (!quiet) toast(WORD[op] + (ids.length > 1 ? ' (' + ids.length + ')' : ''), UNDO[op] ? function () { act(UNDO[op], ids, true).then(refreshAll); } : null);
-      var leaves = (['archive', 'unarchive', 'delete', 'restore', 'purge'].indexOf(op) > -1 && !(S.f === 'starred' && (op === 'archive' || op === 'unarchive'))) || (op === 'unstar' && S.f === 'starred');
+      var leaves = (['archive', 'unarchive', 'delete', 'restore', 'purge', 'snooze', 'unsnooze'].indexOf(op) > -1 && !(S.f === 'starred' && (op === 'archive' || op === 'unarchive'))) || (op === 'unstar' && S.f === 'starred');
       if (S.open && ids.indexOf(S.open) > -1 && leaves) { go(S.f, 0); } else { S.sel = {}; }
       refreshAll();
     });

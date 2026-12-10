@@ -2376,3 +2376,12 @@ html[data-bg="1"] .mb-empty {
 .mb-qf { margin-top: 10px }
 .mb-qr { display: grid; grid-template-columns: 1fr 120px; gap: 8px; margin-bottom: 6px }
 .mb-qr input { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--mb-line, #e4e7ea); border-radius: 7px; background: transparent; color: inherit }
+
+/* project summary and monthly report */
+.mb-dl{margin:6px 0 10px;display:grid;gap:6px}
+.mb-dl>div{display:flex;gap:12px;justify-content:space-between;border-bottom:1px solid var(--mb-line,#e5e5e5);padding:4px 0;font-size:13.5px}
+.mb-dl dt{color:var(--mb-mute,#666)}
+.mb-dl dd{margin:0;text-align:right}
+.mb-dl small{display:block;color:var(--mb-mute,#666);font-size:12px}
+.mb-rep{margin-bottom:18px}
+.mb-sel{font:inherit;padding:6px 8px;border:1px solid var(--mb-line,#ccc);border-radius:6px;background:transparent;color:inherit}

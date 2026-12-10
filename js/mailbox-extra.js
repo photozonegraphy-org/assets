@@ -31,6 +31,7 @@
   /* ================================================================ conversation: thread, reply box, mute */
   function shareInfo(i) {
     if (!i) return '';
+    if (i.transfer) { var td = new Date(i.expires_ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); return '<div class="mb-si">' + esc(i.revoked ? 'You turned this Transfer off.' : !i.live ? 'This Transfer ended on ' + td + '.' : (i.views ? 'Opened ' + i.views + (i.views === 1 ? ' time' : ' times') : 'Not opened yet') + (i.downloads ? ', downloaded ' + i.downloads + (i.downloads === 1 ? ' time' : ' times') : '') + '. Open until ' + td + '.') + ' <a class="mb-lk" href="/transfer" target="_blank" rel="noopener">Manage in Transfer</a></div>'; }
     var d = new Date(i.expires_ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), soon = i.live && i.expires_ts * 1000 - Date.now() < 7 * 864e5, t;
     if (i.revoked) t = 'You turned this link off.'; else if (!i.live) t = 'This link ended on ' + d + '.';
     else t = (i.views ? 'Opened ' + i.views + (i.views === 1 ? ' time' : ' times') : 'Not opened yet') + (i.downloads ? ', downloaded ' + i.downloads + (i.downloads === 1 ? ' time' : ' times') : '') + '. Open until ' + d + '.' + (soon ? ' It ends soon.' : '');
@@ -627,6 +628,46 @@
     }
   });
 
+  /* ================================================================ project summary and snooze, in every received conversation */
+  function money(n, c) { var v = Number(n) || 0; try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: c || 'USD', maximumFractionDigits: 0 }).format(v); } catch (e) { return (c || '') + ' ' + v; } }
+  function dshort(ts) { return new Date(ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
+  var STAGE_NAME = { 'new': 'New', replied: 'Replied', booked: 'Booked', done: 'Done', passed: 'Passed' };
+  X.panels.push(function (r) {
+    var old = $('#mbxSum'); if (old) old.remove();
+    if (r.side !== 'in' || !r.req) return;
+    var L = r.lead || {}, qs = r.quotes || [], links = (r.cloud && r.cloud.links) || [], acc = qs.filter(function (q) { return q.status === 'accepted'; }), open = qs.filter(function (q) { return q.status === 'sent'; });
+    var files = (r.thread || []).filter(function (t) { return t.attach_info; }), live = files.filter(function (t) { return t.attach_info.live; }), opened = files.reduce(function (a, t) { return a + (t.attach_info.views || 0); }, 0);
+    var rows = [['Stage', STAGE_NAME[L.stage] || 'New'], ['Value', L.value_amount || (acc.length ? money(acc[0].total, acc[0].currency) : 'Not set')],
+      ['Quotes', qs.length ? (acc.length + ' accepted, ' + open.length + ' waiting') : 'None yet'],
+      ['Galleries', links.length ? links.length + (links.length === 1 ? ' linked' : ' linked') + ' (' + links.map(function (g) { return g.status; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).join(', ') + ')' : 'None linked'],
+      ['File links', files.length ? files.length + ' sent, ' + live.length + ' open, opened ' + opened + (opened === 1 ? ' time' : ' times') : 'None sent'],
+      ['Reminder', L.remind_ts ? dshort(+L.remind_ts) + (L.remind_note ? ': ' + L.remind_note : '') : 'None']];
+    var el = document.createElement('section'); el.id = 'mbxSum'; el.className = 'mb-cloud mb-sum';
+    el.innerHTML = '<h3>' + ic('brief') + 'Project summary</h3><dl class="mb-dl">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      '<div class="mb-lrow"><label class="mb-hint" for="mbxSnz">Snooze this conversation</label><select id="mbxSnz" class="mb-sel"><option value="">Choose a time</option><option value="3h">In 3 hours</option><option value="1d">Tomorrow</option><option value="3d">In 3 days</option><option value="7d">In 1 week</option><option value="30d">In 1 month</option></select></div>';
+    var th = $('#mbxThread'); if (th) th.insertAdjacentElement('beforebegin', el);
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'mbxSnz' || !e.target.value || !S.cur) return;
+    var v = e.target.value, sec = { '3h': 10800, '1d': 86400, '3d': 259200, '7d': 604800, '30d': 2592000 }[v]; if (!sec) return;
+    api('act', {}, { op: 'snooze', ids: [S.cur.req.id], until: Math.floor(Date.now() / 1000) + sec }).then(function (j) {
+      if (!j.success) { toast(j.error || 'Could not snooze.'); return; }
+      toast('Snoozed. It returns to your inbox on ' + new Date(Date.now() + sec * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + '.'); H.cclear(); H.refreshAll(); H.go(S.f, 0);
+    });
+  });
+
+  /* ================================================================ monthly report (top of the pipeline) */
+  function repDraw(j) {
+    var box = $('#mbxRep'); if (!box || !j || !j.success) return;
+    var a = j.now, b = j.before;
+    function d(x, y, inv) { var t = x - y; if (!t) return 'same as before'; return (t > 0 ? 'up ' : 'down ') + Math.abs(t) + ' on the 30 days before'; }
+    var val = (a.accepted_value || []).map(function (x) { return money(x.t, x.currency); }).join(', ') || 'None';
+    var rows = [['New conversations', a.new, d(a.new, b.new)], ['Replied', a.replied + ' (' + a.reply_rate + '%)', d(a.replied, b.replied)],
+      ['Average first reply', a.avg_reply_h === null ? 'No replies yet' : (a.avg_reply_h < 1 ? 'Under an hour' : a.avg_reply_h + ' hours'), b.avg_reply_h === null || a.avg_reply_h === null ? '' : (a.avg_reply_h <= b.avg_reply_h ? 'same or faster than before' : 'slower than before')],
+      ['Booked', a.booked, d(a.booked, b.booked)], ['Done', a.done, d(a.done, b.done)], ['Quotes sent', a.quotes_sent, d(a.quotes_sent, b.quotes_sent)], ['Quotes accepted', a.quotes_accepted, d(a.quotes_accepted, b.quotes_accepted)], ['Accepted quote value', val, '']];
+    box.innerHTML = '<h3 class="mb-vsub" style="font-size:15px">Last 30 days</h3><dl class="mb-dl">' + rows.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(String(x[1])) + (x[2] ? ' <small>' + esc(x[2]) + '</small>' : '') + '</dd></div>'; }).join('') + '</dl><p class="mb-star">* Stages count the conversations that arrived in this period, as they stand now.</p>';
+  }
+
   /* ================================================================ pipeline board */
   var PL = { rows: [], q: '', more: false };
   var STG = [['new', 'New'], ['replied', 'Replied'], ['booked', 'Booked'], ['done', 'Done'], ['passed', 'Passed']];
@@ -649,8 +690,9 @@
     var mb = $('#mbxPlMore'); if (mb) mb.hidden = !PL.more;
   }
   X.routes.pipeline = function () {
-    var v = view(); v.innerHTML = H.topbar('Pipeline') + '<div class="mb-vb"><h2 class="mb-vsub">Pipeline</h2><p class="mb-hint">Every conversation you received, by stage. Moving a card here changes its stage in the conversation too, and a linked client gallery moves it forward by itself.</p>' +
+    var v = view(); v.innerHTML = H.topbar('Pipeline') + '<div class="mb-vb"><div id="mbxRep" class="mb-rep"></div><h2 class="mb-vsub">Pipeline</h2><p class="mb-hint">Every conversation you received, by stage. Moving a card here changes its stage in the conversation too, and a linked client gallery moves it forward by itself.</p>' +
       '<div class="mb-fld"><input type="search" id="mbxPlq" placeholder="Search name, subject or value" aria-label="Search the pipeline"></div><div class="mb-board" id="mbxBoard"><div class="sk-l w70"></div></div><div class="mb-lrow"><button type="button" class="mb-btn" id="mbxPlMore" hidden>Load older conversations</button></div></div>';
+    api('monthly').then(repDraw);
     api('pipeline').then(function (j) { if (!j.success) { $('#mbxBoard').innerHTML = '<p>Could not load the pipeline.</p>'; return; } PL.rows = j.rows; PL.more = !!j.more; plDraw(); });
   };
   document.addEventListener('click', function (e) { if (e.target.id !== 'mbxPlMore') return; e.target.disabled = true; api('pipeline', { offset: PL.rows.length }).then(function (j) { e.target.disabled = false; if (!j.success) return; PL.rows = PL.rows.concat(j.rows); PL.more = !!j.more; plDraw(); }); });
