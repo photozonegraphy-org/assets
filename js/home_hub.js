@@ -126,7 +126,7 @@
       if (!d || !d.items || !d.items.length) return '';
       const personal = d.items.some((x) => x.personal);
       return '<div class="hh-tools2"><span class="hh-mute">' + (personal ? 'Chosen from what you view, like and follow.' : 'The newest photos in the gallery.') + '</span><button type="button" class="hh-btn2" data-shuffle><i class="fa-solid fa-shuffle"></i> Shuffle</button></div><div class="hh-masonry">' + d.items.map((x) =>
-        '<a class="hh-mi" href="' + esc(x.url) + '" title="' + esc(x.title || 'Untitled') + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""' + (x.w && x.h ? ' width="' + x.w + '" height="' + x.h + '"' : '') + '><span class="hh-mo"><b>' + esc(x.by || '') + '</b><i>@' + esc(x.user || '') + '</i></span></a>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
+        '<div class="hh-mi"><a class="hh-mia" href="' + esc(x.url) + '" title="' + esc(x.title || 'Untitled') + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="' + esc(x.title || 'Photo') + '"' + (x.w && x.h ? ' width="' + x.w + '" height="' + x.h + '"' : '') + '></a>' + (x.user ? '<a class="hh-mo" href="/@' + encodeURIComponent(x.user) + '"><b>' + esc(x.by || x.user) + '</b><i>@' + esc(x.user) + '</i></a>' : '') + '</div>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
     },
     community(d) {
       if (!d) return '';
@@ -208,8 +208,9 @@
 
   function photoCard(x) {
     const st = x.status === 'pending' ? '<i class="hh-tag">In review</i>' : x.status === 'rejected' ? '<i class="hh-tag bad">Needs attention</i>' : '';
-    return '<a class="hh-ph big" href="' + esc(x.url) + '"><span class="hh-img"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="">' + st + '</span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span>' +
-      '<span class="hh-st"><span title="Views"><i class="fa-regular fa-eye"></i> ' + num(x.views) + '</span><span title="Impressions"><i class="fa-solid fa-chart-simple"></i> ' + (x.imps == null ? '—' : num(x.imps)) + '</span><span title="Likes"><i class="fa-regular fa-heart"></i> ' + num(x.likes) + '</span></span></a>';
+    return '<div class="hh-pw"><a class="hh-ph" href="' + esc(x.url) + '"><span class="hh-img"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="">' + st + '</span><span class="hh-pt">' + esc(x.title || 'Untitled') + '</span>' +
+      '<span class="hh-st"><span title="Views"><i class="fa-regular fa-eye"></i> ' + num(x.views) + '</span><span title="Impressions"><i class="fa-solid fa-chart-simple"></i> ' + (x.imps == null ? '—' : num(x.imps)) + '</span><span title="Likes"><i class="fa-regular fa-heart"></i> ' + num(x.likes) + '</span></span></a>' +
+      (x.edit ? '<a class="hh-ed" href="' + esc(x.edit) + '" title="Edit this photo" aria-label="Edit this photo"><i class="fa-solid fa-pen"></i></a>' : '') + '</div>';
   }
   function rowPct(r) {
     if (r.t === 'text' || r.m === null || r.m === false || r.m === '' || r.u == null || typeof r.m !== 'number' || r.m <= 0) return null;
@@ -241,12 +242,27 @@
     if (!loaded) return '<div class="hh-skl"><i></i><i></i><i></i></div>';
     try { return R[id](DATA[id]) || ''; } catch (e) { return ''; }
   }
+  /* A short plain-text summary at the top of the page. PhotoZone AI reads the visible text of the page, so this is what lets it answer
+     "how much of my storage is left" or "what needs my attention" straight from what the member sees. Percentages only, never token counts. */
+  function aiNote() {
+    let el = $('#hhAiNote'); const m = $('#hh'); if (!m) return;
+    if (!el) { el = document.createElement('div'); el.id = 'hhAiNote'; el.className = 'hh-sr'; m.insertBefore(el, m.firstChild); }
+    const t = [], D = DATA;
+    t.push('Home page summary for ' + H.user.name + '.');
+    if (D.perks && D.perks.label) t.push('Plan: ' + D.perks.label + '.');
+    if (D.attention && D.attention.items) t.push(D.attention.items.length ? 'Needs attention: ' + D.attention.items.map((x) => x.text).join('; ') + '.' : 'Nothing needs attention.');
+    if (D.security && D.security.score != null) t.push('Security score ' + D.security.score + ' of 100' + (D.security.issues && D.security.issues.length ? ', ' + D.security.issues.length + ' open items: ' + D.security.issues.slice(0, 4).map((x) => x.text || x.t || '').filter(Boolean).join('; ') : '') + '.');
+    if (D.limits && D.limits.groups) D.limits.groups.forEach((g) => { const rs = (g.rows || []).map((r) => { const pc = rowPct(r); return pc != null ? r.l + ' ' + pc + ' percent used' : ''; }).filter(Boolean); if (rs.length) t.push(g.title + ': ' + rs.join(', ') + '.'); });
+    if (D.work && D.work.items) t.push('Your latest photos: ' + D.work.items.map((x) => (x.title || 'Untitled') + ' (' + x.status + ')').join(', ') + '.');
+    /* one short line per fact: the AI panel keeps the first 220 characters of every line */
+    el.innerHTML = t.map((x) => '<p>' + esc(String(x).slice(0, 210)) + '</p>').join('');
+  }
   function build() {
     const cols = { main: $('#hhMain'), side: $('#hhSide') };
     const keep = $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
     cols.main.innerHTML = ''; cols.side.innerHTML = '';
     ['main', 'side'].forEach((name) => {
-      (LAYOUT[name] || []).forEach((id) => {
+      (name === 'side' ? (LAYOUT.side || []).slice().sort((a, b) => (a === 'security' ? -1 : 0) - (b === 'security' ? -1 : 0)) : (LAYOUT[name] || [])).forEach((id) => {
         if (!S[id] || (P.hidden || []).indexOf(id) > -1) return;
         const b = body(id);
         if (!b) return;
@@ -257,6 +273,7 @@
       });
     });
     $$('details[data-acc]').forEach((d) => { const k = d.getAttribute('data-acc'); if (k in keep) d.open = keep[k]; });
+    aiNote();
     cols.side.hidden = !cols.side.children.length;
     $('#hhGrid').classList.toggle('one', !cols.side.children.length);
     tick();
@@ -386,7 +403,15 @@
       return;
     }
     const shf = e.target.closest('[data-shuffle]');
-    if (shf) { shf.disabled = true; api('picks').then((r) => { if (r && r.success && r.picks && r.picks.items.length) { DATA.picks = r.picks; const sb = shf.closest('.hh-sb'); if (sb) sb.innerHTML = R.picks(DATA.picks); } else shf.disabled = false; }); return; }
+    if (shf) {
+      e.preventDefault(); if (shf.disabled) return;
+      const lab = shf.innerHTML; shf.disabled = true; shf.innerHTML = '<i class="fa-solid fa-shuffle"></i> Shuffling…';
+      api('picks').then((r) => {
+        if (r && r.success && r.picks && r.picks.items && r.picks.items.length) { DATA.picks = r.picks; const sb = shf.closest('.hh-sb'); if (sb) sb.innerHTML = R.picks(DATA.picks); aiNote(); }
+        else { shf.disabled = false; shf.innerHTML = lab; toast('Could not load new picks. Try again in a moment.'); }
+      });
+      return;
+    }
     const wm = e.target.closest('[data-wkmore]');
     if (wm) { wm.disabled = true; wm.textContent = 'Loading…'; loadPhotos(WK.sort, true); return; }
     const sc = e.target.closest('a[data-sc]'); if (sc) { use('sc:' + sc.getAttribute('data-sc')); return; }
