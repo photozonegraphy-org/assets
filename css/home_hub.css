@@ -221,13 +221,15 @@ a.hh-b:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hh-sev { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
 .hh-sev.high { color: var(--bad); } .hh-sev.medium { color: var(--warn); } .hh-sev.low { color: var(--mute); }
 
-/* ---- certificates */
-.hh-certs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
-.hh-cert { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.hh-cimg { display: block; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #fafafa; aspect-ratio: 1.414 / 1; }
-.hh-cimg img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.hh-cert b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
-.hh-cert:hover b { text-decoration: underline; text-underline-offset: 3px; }
+/* ---- certificates: shown at full width of their box, the picture keeps its own shape and the text wraps under it */
+.hh-certs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.hh-cert { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hh-cimg { display: block; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #fafafa; }
+.hh-cimg img { width: 100%; height: auto; display: block; }
+.hh-cm { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.hh-cm b { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.hh-cert:hover .hh-cm b { text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 560px) and (max-width: 860px) { .hh-certs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---- section menu and notice */
 .hh-menu { position: absolute; z-index: 60; width: 210px; background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .1); padding: 4px; }

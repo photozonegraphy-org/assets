@@ -44,19 +44,19 @@
   };
   const SHORT = {
     upload: ['Upload photo', '/upload_image', 'fa-arrow-up-from-bracket'], cloud: ['Cloud', '/cloud', 'fa-cloud'], transfer: ['Transfer', '/transfer', 'fa-paper-plane'],
-    contests: ['Contests', '/contests', 'fa-trophy'], clients: ['Clients', '/clients/inbox', 'fa-briefcase'], analytics: ['Analytics', '/profile-analytics', 'fa-chart-line'],
+    contests: ['Contests', '/contests', 'fa-trophy'], clients: ['Clients', '/clients/inbox', 'fa-briefcase'], analytics: ['Analytics', '/user/analytics', 'fa-chart-line'],
     gallery: ['Gallery', '/gallery', 'fa-images'], feed: ['Feed', '/feed', 'fa-table-cells-large'], certificates: ['Certificates', '/certificates/my_certificates', 'fa-award'],
     photographers: ['Photographers', '/photographers', 'fa-users'], liked: ['Liked photos', '/liked_images', 'fa-heart'], curated: ['Curated', '/curated', 'fa-star'],
-    store: ['Points store', '/user/store', 'fa-store'], settings: ['Settings', '/user/settings', 'fa-gear'], help: ['Help', '/help', 'fa-circle-question']
+    verify: ['Verify a certificate', '/certificates/verify.php', 'fa-circle-check'], merit: ['Merit lists', '/merit-list', 'fa-ranking-star'], profile: ['My profile', PROFILE, 'fa-user'], store: ['Points store', '/user/store', 'fa-store'], settings: ['Settings', '/user/settings', 'fa-gear'], help: ['Help', '/help', 'fa-circle-question']
   };
-  const DEFAULT_SHORT = ['upload', 'cloud', 'transfer', 'contests', 'clients', 'analytics'];
+  const DEFAULT_SHORT = ['upload', 'cloud', 'transfer', 'contests', 'merit', 'certificates', 'verify', 'clients', 'analytics'];
   const NUMLAB = { photo_views: 'Photo views', impressions: 'Impressions', likes: 'Likes', followers: 'New followers', profile_views: 'Profile visits', photos: 'Photos', storage: 'Cloud storage', transfer_dl: 'Transfer downloads', leads: 'New requests' };
-  const KINDS = { messages: 'Unread messages', quotes: 'Quotes waiting for me', reminders: 'Follow-up reminders', contest: 'Contests closing soon', photos: 'Photos that need attention', storage: 'Cloud storage almost full', ai: 'PhotoZone AI allowance', transfer: 'Transfers ending soon', plan: 'Plan ending', security: 'Low security score', notifications: 'Unread notifications' };
+  const KINDS = { messages: 'Unread messages', quotes: 'Quotes waiting for me', reminders: 'Follow-up reminders', contest: 'Contests closing soon', photos: 'Photos that need attention', storage: 'Cloud storage almost full', ai: 'PhotoZone AI allowance', transfer: 'Transfers ending soon', cloud: 'Cloud share links ending soon', merit: 'Merit lists published', plan: 'Plan ending', security: 'Low security score', notifications: 'Unread notifications' };
   const GROUPS = { uploads: 'Photo uploads', cloud: 'Cloud', transfer: 'Transfer', ai: 'PhotoZone AI', hosting: 'Hosting', dev: 'API and Codespace', clients: 'Clients mailbox' };
   /* Where each section sits. The page is built in rows: what needs attention, three columns (security, limits, plan and certificates),
      the numbers, the photos, then Picks beside the people to follow, then the smaller sections in balanced columns. */
-  const ZONE = { attention: 'top', security: 't1', limits: 't2', perks: 't3', certs: 't3', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR', contests: 'rest', since: 'rest', clients: 'rest', health: 'rest', roles: 'rest' };
-  const CANON = ['attention', 'security', 'limits', 'perks', 'certs', 'numbers', 'work', 'picks', 'community', 'contests', 'since', 'clients', 'health', 'roles'];
+  const ZONE = { attention: 'top', since: 'top', security: 't1', limits: 't2', perks: 't3', certs: 't3', contests: 'rest', clients: 'rest', health: 'rest', roles: 'rest', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR' };
+  const CANON = ['attention', 'since', 'security', 'limits', 'perks', 'certs', 'contests', 'clients', 'health', 'roles', 'numbers', 'work', 'picks', 'community'];
   function norm(L, smart) {
     const all = (L.main || []).concat(L.side || []);
     const order = smart ? CANON.filter((k) => all.indexOf(k) > -1).concat(all.filter((k) => CANON.indexOf(k) < 0)) : all;
@@ -200,8 +200,8 @@
     },
     certs(d) {
       if (!d || !d.items || !d.items.length) return '';
-      return '<div class="hh-certs">' + d.items.slice(0, 4).map((x) => '<a class="hh-cert" href="' + esc(x.url) + '"><span class="hh-cimg"><img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="' + esc((x.type || 'Certificate') + ' - ' + (x.event || '')) + '"></span><b>' + esc(x.event || 'Certificate') + '</b><small>' + esc(x.type || '') + (x.date ? ' · ' + esc(String(x.date).slice(0, 10)) : '') + '</small></a>').join('') + '</div>' +
-        (d.total > 4 ? '<a class="hh-link" href="/certificates/my_certificates">See all ' + num(d.total) + ' certificates <i class="fa-solid fa-arrow-right"></i></a>' : '');
+      return '<div class="hh-certs">' + d.items.slice(0, 3).map((x) => '<a class="hh-cert" href="' + esc(x.url) + '"><span class="hh-cimg"><img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="' + esc((x.type || 'Certificate') + ' - ' + (x.event || '')) + '"></span><span class="hh-cm"><b>' + esc(x.event || x.type || 'Certificate') + '</b><small>' + esc((x.type || '') + (x.date ? ' · ' + new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')) + '</small></span></a>').join('') + '</div>' +
+        '<div class="hh-btns"><a class="hh-btn2" href="/certificates/my_certificates">' + (d.total > 3 ? 'See all ' + num(d.total) : 'My certificates') + '</a><a class="hh-btn2" href="/certificates/verify.php">Verify a certificate</a></div>';
     },
     health(d) {
       if (!d) return '';
@@ -271,9 +271,9 @@
     const keep = $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
     g.innerHTML = '<div class="hh-col hh-z-top" id="hhMain" data-z="top"></div>' +
       '<div class="hh-z-tri"><div class="hh-col" data-z="t1"></div><div class="hh-col" data-z="t2"></div><div class="hh-col" data-z="t3"></div></div>' +
+      '<div class="hh-col hh-z-rest" id="hhSide" data-z="rest"></div>' +
       '<div class="hh-col hh-z-full" data-z="full"></div>' +
-      '<div class="hh-z-row"><div class="hh-col" data-z="rowL"></div><div class="hh-col" data-z="rowR"></div></div>' +
-      '<div class="hh-col hh-z-rest" id="hhSide" data-z="rest"></div>';
+      '<div class="hh-z-row"><div class="hh-col" data-z="rowL"></div><div class="hh-col" data-z="rowR"></div></div>';
     (LAYOUT.main || []).forEach((id) => {
       if (!S[id] || (P.hidden || []).indexOf(id) > -1) return;
       const b = body(id); if (!b) return;
@@ -310,7 +310,7 @@
     });
   }
   function loadPhotos(sort, append) {
-    const off = append && WK ? WK.items.length : 0, n = append ? 5 : 3;
+    const off = append && WK ? WK.items.length : 0, n = append ? 5 : (P.photo_n || 3);
     return fetch('/home_api.php?action=photos&sort=' + encodeURIComponent(sort) + '&offset=' + off + '&n=' + n, { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => {
       if (!j.success) return;
       const w = j.work;
@@ -462,10 +462,12 @@
     const opt = (id, t, on) => '<label class="hh-opt"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '> ' + t + '</label>';
     dr.innerHTML = '<div class="hh-dh"><h2>Customize Home</h2><button type="button" id="hhClose" aria-label="Close">×</button></div><div class="hh-db">' +
       '<h3>Layout</h3>' + opt('hhSmart', 'Arrange sections by what I use most', P.smart) + star('Needs your attention, open contests and a low security score stay on top. Moving a section yourself turns this off.') +
-      opt('hhWide', 'Make the right column wider', P.side_w === 'wide') +
       '<div class="hh-opts"><label class="hh-opt"><input type="radio" name="hhd" value="cozy"' + (P.density === 'compact' ? '' : ' checked') + '> Comfortable spacing</label><label class="hh-opt"><input type="radio" name="hhd" value="compact"' + (P.density === 'compact' ? ' checked' : '') + '> Compact spacing</label></div>' +
       '<h3>Sections</h3><ul class="hh-ol">' + secs + '</ul>' + star('You can also drag a section by its handle, or use the three dots on it.') +
       '<h3>Your photos</h3><label class="hh-opt">Show first <select id="hhSort" class="hh-sel">' + sorts + '</select></label>' +
+      '<label class="hh-opt">Photos shown at first <select id="hhPhotoN" class="hh-sel">' + [3, 6, 9].map((n) => '<option value="' + n + '"' + (+P.photo_n === n || (!P.photo_n && n === 3) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+      '<h3>Picked for you and people</h3><label class="hh-opt">Photos in Picked for you <select id="hhPicksN" class="hh-sel">' + [8, 12, 16, 24].map((n) => '<option value="' + n + '"' + (+P.picks_n === n || (!P.picks_n && n === 12) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+      '<label class="hh-opt">People you may like <select id="hhPeopleN" class="hh-sel">' + [4, 6, 8, 10].map((n) => '<option value="' + n + '"' + (+P.people_n === n || (!P.people_n && n === 6) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<h3>Numbers to show</h3><div class="hh-chk">' + nums + '</div>' + star('Up to 6.') +
       '<h3>Limits to show</h3><div class="hh-chk">' + grps + '</div>' +
       '<h3>Plan and features</h3>' + opt('hhHints', 'Suggest features I have not tried yet', P.hints !== false) +
@@ -486,7 +488,8 @@
     const shs = v('[data-shc]').map((x) => x.getAttribute('data-shc')).slice(0, 8);
     const den = dr.querySelector('input[name=hhd]:checked');
     const grp = v('[data-grp]').map((x) => x.getAttribute('data-grp'));
-    P.smart = $('#hhSmart').checked; P.side_w = $('#hhWide').checked ? 'wide' : 'normal'; P.hidden = hid;
+    P.smart = $('#hhSmart').checked; P.hidden = hid;
+    P.photo_n = +$('#hhPhotoN').value; P.picks_n = +$('#hhPicksN').value; P.people_n = +$('#hhPeopleN').value;
     P.numbers = nums.length ? nums : P.numbers; P.shortcuts = shs; P.density = den ? den.value : 'cozy'; P.start = $('#hhStart').value;
     P.photo_sort = $('#hhSort').value; P.hints = $('#hhHints').checked;
     P.mute = q('[data-kind]').filter((x) => !x.checked).map((x) => x.getAttribute('data-kind'));
@@ -500,6 +503,7 @@
       // the server decides the order and the columns, so ask it again
       save(true); if (el.id === 'hhSmart') setTimeout(drawer, 0); return;
     }
+    if (el.id === 'hhPhotoN' || el.id === 'hhPicksN' || el.id === 'hhPeopleN') { save(true); return; }
     if (el.id === 'hhSort') loadPhotos(P.photo_sort, false);
     shortcuts(); build(); save(el.matches('[data-num],[data-kind]'));
   });
