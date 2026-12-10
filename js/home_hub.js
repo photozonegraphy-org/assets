@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const H = window.HOME; if (!H) return;
-  let P = H.prefs, DATA = {}, LAYOUT = H.layout || { main: [], side: [] }, L1 = false, L2 = false, WK = null, saveT = null, reloadNeeded = false;
+  let P = H.prefs, DATA = {}, LAYOUT = { main: [], side: [] }, L1 = false, L2 = false, WK = null, saveT = null, reloadNeeded = false;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -53,6 +53,15 @@
   const NUMLAB = { photo_views: 'Photo views', impressions: 'Impressions', likes: 'Likes', followers: 'New followers', profile_views: 'Profile visits', photos: 'Photos', storage: 'Cloud storage', transfer_dl: 'Transfer downloads', leads: 'New requests' };
   const KINDS = { messages: 'Unread messages', quotes: 'Quotes waiting for me', reminders: 'Follow-up reminders', contest: 'Contests closing soon', photos: 'Photos that need attention', storage: 'Cloud storage almost full', ai: 'PhotoZone AI allowance', transfer: 'Transfers ending soon', plan: 'Plan ending', security: 'Low security score', notifications: 'Unread notifications' };
   const GROUPS = { uploads: 'Photo uploads', cloud: 'Cloud', transfer: 'Transfer', ai: 'PhotoZone AI', hosting: 'Hosting', dev: 'API and Codespace', clients: 'Clients mailbox' };
+  /* Where each section sits. The page is built in rows: what needs attention, three columns (security, limits, plan and certificates),
+     the numbers, the photos, then Picks beside the people to follow, then the smaller sections in balanced columns. */
+  const ZONE = { attention: 'top', security: 't1', limits: 't2', perks: 't3', certs: 't3', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR', contests: 'rest', since: 'rest', clients: 'rest', health: 'rest', roles: 'rest' };
+  const CANON = ['attention', 'security', 'limits', 'perks', 'certs', 'numbers', 'work', 'picks', 'community', 'contests', 'since', 'clients', 'health', 'roles'];
+  function norm(L, smart) {
+    const all = (L.main || []).concat(L.side || []);
+    const order = smart ? CANON.filter((k) => all.indexOf(k) > -1).concat(all.filter((k) => CANON.indexOf(k) < 0)) : all;
+    return { main: order, side: [] };
+  }
   const SORTS = { recent: 'Newest first', views: 'Most viewed', imps: 'Most impressions', likes: 'Most liked' };
 
   /* ------------------------------------------------------------ greeting (the same greetings the sidebar uses) and shortcuts */
@@ -150,7 +159,7 @@
         const isOpen = open ? open.indexOf(g.id) > -1 : (hot && hot.pc >= 75);
         return '<details class="hh-acc" data-acc="' + g.id + '"' + (isOpen ? ' open' : '') + '><summary><span class="hh-acc-t">' + esc(g.title) + '</span>' + (hot ? '<span class="hh-acc-s' + (hot.pc >= 80 ? ' ' + lvl(hot.pc) : '') + '">' + esc(hot.l) + ' ' + hot.pc + '%</span>' : '<span class="hh-acc-s">No limits near</span>') + '<i class="fa-solid fa-chevron-down"></i></summary>' +
           '<div class="hh-acc-b">' + g.rows.map(limRow).join('') + '<a class="hh-link" href="' + esc(g.url) + '">Open ' + esc(g.title) + ' <i class="fa-solid fa-arrow-right"></i></a></div></details>';
-      }).join('') + star('Your plan sets these numbers. Pro and Max members get more.');
+      }).join('') + (d.tier === 'free' || d.plan === 'free' ? star('Your plan sets these numbers. Pro, Max and Verified members get more.') : d.plan === 'pro' && d.tier !== 'verified' ? star('Your plan sets these numbers. Max members get more.') : '');
     },
     perks(d) {
       if (!d) return '';
@@ -258,24 +267,29 @@
     el.innerHTML = t.map((x) => '<p>' + esc(String(x).slice(0, 210)) + '</p>').join('');
   }
   function build() {
-    const cols = { main: $('#hhMain'), side: $('#hhSide') };
+    const g = $('#hhGrid');
     const keep = $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
-    cols.main.innerHTML = ''; cols.side.innerHTML = '';
-    ['main', 'side'].forEach((name) => {
-      (name === 'side' ? (LAYOUT.side || []).slice().sort((a, b) => (a === 'security' ? -1 : 0) - (b === 'security' ? -1 : 0)) : (LAYOUT[name] || [])).forEach((id) => {
-        if (!S[id] || (P.hidden || []).indexOf(id) > -1) return;
-        const b = body(id);
-        if (!b) return;
-        const el = document.createElement('section');
-        el.className = 'hh-sec' + ((P.collapsed || []).indexOf(id) > -1 ? ' coll' : ''); el.setAttribute('data-sec', id); el.id = 'sec-' + id;
-        el.innerHTML = secHtml(id, b);
-        cols[name].appendChild(el);
-      });
+    g.innerHTML = '<div class="hh-col hh-z-top" id="hhMain" data-z="top"></div>' +
+      '<div class="hh-z-tri"><div class="hh-col" data-z="t1"></div><div class="hh-col" data-z="t2"></div><div class="hh-col" data-z="t3"></div></div>' +
+      '<div class="hh-col hh-z-full" data-z="full"></div>' +
+      '<div class="hh-z-row"><div class="hh-col" data-z="rowL"></div><div class="hh-col" data-z="rowR"></div></div>' +
+      '<div class="hh-col hh-z-rest" id="hhSide" data-z="rest"></div>';
+    (LAYOUT.main || []).forEach((id) => {
+      if (!S[id] || (P.hidden || []).indexOf(id) > -1) return;
+      const b = body(id); if (!b) return;
+      const el = document.createElement('section');
+      el.className = 'hh-sec' + ((P.collapsed || []).indexOf(id) > -1 ? ' coll' : ''); el.setAttribute('data-sec', id); el.id = 'sec-' + id;
+      el.innerHTML = secHtml(id, b);
+      const z = g.querySelector('[data-z="' + (ZONE[id] || 'rest') + '"]'); if (z) z.appendChild(el);
     });
+    const tri = g.querySelector('.hh-z-tri'), row = g.querySelector('.hh-z-row');
+    const used = (box) => Array.prototype.filter.call(box.children, (c) => c.children.length);
+    Array.prototype.forEach.call(tri.children, (c) => { c.hidden = !c.children.length; });
+    Array.prototype.forEach.call(row.children, (c) => { c.hidden = !c.children.length; });
+    tri.style.setProperty('--n', Math.max(1, used(tri).length)); tri.hidden = !used(tri).length;
+    row.classList.toggle('one', used(row).length < 2); row.hidden = !used(row).length;
     $$('details[data-acc]').forEach((d) => { const k = d.getAttribute('data-acc'); if (k in keep) d.open = keep[k]; });
     aiNote();
-    cols.side.hidden = !cols.side.children.length;
-    $('#hhGrid').classList.toggle('one', !cols.side.children.length);
     tick();
   }
   function tick() { $$('.hh-cd').forEach((e) => { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); }
@@ -285,7 +299,7 @@
   function load() {
     L1 = L2 = false; build();
     api('board&part=1').then((j) => {
-      if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); LAYOUT = j.layout || LAYOUT; }
+      if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); LAYOUT = norm(j.layout || LAYOUT, P.smart !== false); }
       L1 = true; build(); sub(); shortcuts();
     });
     api('board&part=2').then((j) => {
@@ -322,19 +336,19 @@
     const all = main.concat(side), rest = P.order.filter((k) => all.indexOf(k) < 0);
     P.order = all.concat(rest); P.cols = P.cols && !Array.isArray(P.cols) ? P.cols : {};
     main.forEach((k) => { P.cols[k] = 'main'; }); side.forEach((k) => { P.cols[k] = 'side'; });
-    P.smart = false; LAYOUT = { main: main.slice(), side: side.slice() };
+    P.smart = false; LAYOUT = norm({ main: main.slice(), side: side.slice() }, false);
     build(); save(false);
   }
-  function colOf(id) { return (LAYOUT.main || []).indexOf(id) > -1 ? 'main' : 'side'; }
-  function moveWithin(id, dir) {
-    const m = (LAYOUT.main || []).slice(), s = (LAYOUT.side || []).slice(), list = colOf(id) === 'main' ? m : s, i = list.indexOf(id), j = i + dir;
-    if (i < 0 || j < 0 || j >= list.length) return;
-    list.splice(j, 0, list.splice(i, 1)[0]); applyLayout(m, s);
+  function colOf() { return 'main'; }
+  function nbr(id, dir) {
+    const all = LAYOUT.main || [], z = ZONE[id]; let i = all.indexOf(id) + dir;
+    while (i >= 0 && i < all.length && ZONE[all[i]] !== z) i += dir;
+    return i >= 0 && i < all.length ? i : -1;
   }
-  function moveCol(id) {
-    const m = (LAYOUT.main || []).filter((k) => k !== id), s = (LAYOUT.side || []).filter((k) => k !== id);
-    if (colOf(id) === 'main') s.unshift(id); else m.push(id);
-    applyLayout(m, s);
+  function moveWithin(id, dir) {
+    const all = (LAYOUT.main || []).slice(), i = all.indexOf(id), j = nbr(id, dir);
+    if (i < 0 || j < 0) return;
+    all.splice(j, 0, all.splice(i, 1)[0]); applyLayout(all, []);
   }
   function toggle(list, id, on) { list = (list || []).filter((k) => k !== id); if (on) list.push(id); return list; }
 
@@ -343,10 +357,10 @@
   function closeMenu() { if (menu) { menu.remove(); menu = null; } }
   function openMenu(btn, id) {
     closeMenu();
-    const coll = (P.collapsed || []).indexOf(id) > -1, c = colOf(id), list = LAYOUT[c] || [], i = list.indexOf(id);
+    const coll = (P.collapsed || []).indexOf(id) > -1;
     menu = document.createElement('div'); menu.className = 'hh-menu'; menu.setAttribute('role', 'menu');
     const b = (a, t, dis) => '<button type="button" role="menuitem" data-ma="' + a + '"' + (dis ? ' disabled' : '') + '>' + t + '</button>';
-    menu.innerHTML = b('up', 'Move up', i <= 0) + b('down', 'Move down', i >= list.length - 1) + b('col', c === 'main' ? 'Move to the right column' : 'Move to the left column') + b('coll', coll ? 'Expand' : 'Collapse') + (id === 'attention' ? '' : b('hide', 'Hide this section'));
+    menu.innerHTML = b('up', 'Move up', nbr(id, -1) < 0) + b('down', 'Move down', nbr(id, 1) < 0) + b('coll', coll ? 'Expand' : 'Collapse') + (id === 'attention' ? '' : b('hide', 'Hide this section'));
     menu.setAttribute('data-id', id);
     document.body.appendChild(menu);
     const r = btn.getBoundingClientRect();
@@ -359,7 +373,7 @@
     const ma = e.target.closest('[data-ma]');
     if (ma && menu) {
       const id = menu.getAttribute('data-id'), a = ma.getAttribute('data-ma'); closeMenu();
-      if (a === 'up') moveWithin(id, -1); else if (a === 'down') moveWithin(id, 1); else if (a === 'col') moveCol(id);
+      if (a === 'up') moveWithin(id, -1); else if (a === 'down') moveWithin(id, 1);
       else if (a === 'coll') { P.collapsed = toggle(P.collapsed, id, (P.collapsed || []).indexOf(id) < 0); build(); save(false); }
       else if (a === 'hide') { P.hidden = toggle(P.hidden, id, true); build(); save(false); toast('Hidden. You can show it again in Customize.'); }
       return;
@@ -435,9 +449,7 @@
     const hid = P.hidden || [], cols = P.cols && !Array.isArray(P.cols) ? P.cols : {};
     const order = (LAYOUT.main || []).concat(LAYOUT.side || []).concat(P.order.filter((k) => (LAYOUT.main || []).indexOf(k) < 0 && (LAYOUT.side || []).indexOf(k) < 0));
     const secs = order.filter((id) => S[id]).map((id, i, arr) => {
-      const c = cols[id] || colOf(id);
       return '<li data-id="' + id + '"><label><input type="checkbox" data-show="' + id + '"' + (hid.indexOf(id) > -1 ? '' : ' checked') + (id === 'attention' ? ' disabled' : '') + '> ' + esc(S[id].t) + '</label>' +
-        '<select data-col="' + id + '" aria-label="Column"><option value="main"' + (c === 'main' ? ' selected' : '') + '>Left</option><option value="side"' + (c === 'side' ? ' selected' : '') + '>Right</option></select>' +
         '<span class="hh-mv"><button type="button" data-mv="-1" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-mv="1" aria-label="Move down"' + (i === arr.length - 1 ? ' disabled' : '') + '>↓</button></span></li>';
     }).join('');
     const chk = (attr, key, label, on) => '<label><input type="checkbox" ' + attr + '="' + key + '"' + (on ? ' checked' : '') + '> ' + esc(label) + '</label>';
@@ -499,10 +511,11 @@
     if (j < 0 || j >= P.order.length) return;
     P.order.splice(j, 0, P.order.splice(i, 1)[0]); P.smart = false;
     const main = P.order.filter((k) => colOf(k) === 'main' && (P.hidden || []).indexOf(k) < 0), side = P.order.filter((k) => colOf(k) === 'side' && (P.hidden || []).indexOf(k) < 0);
-    LAYOUT = { main: main, side: side }; build(); drawer(); save(false);
+    LAYOUT = norm({ main: main, side: side }, false); build(); drawer(); save(false);
   });
 
   /* ------------------------------------------------------------ go */
+  LAYOUT = norm(H.layout || { main: [], side: [] }, P.smart !== false);
   $('#hh').setAttribute('data-density', P.density || 'cozy'); $('#hh').setAttribute('data-side', P.side_w || 'normal');
   if (Array.isArray(P.cols)) P.cols = {};
   greet(); shortcuts(); load();
