@@ -130,7 +130,7 @@
     if (!jobs.length) { box.innerHTML = '<div class="row"><div class="row-text"><div class="row-desc">No backup jobs yet. Make one below.</div></div></div>'; return; }
     box.innerHTML = jobs.map(function (j) {
       var l = j.last, st = l ? (l.failed ? '<span class="pill">' + l.failed + ' failed</span>' : '<span class="pill ok">OK</span>') : '<span class="pill">Not linked yet</span>';
-      var info = esc(MODES[j.mode] || j.mode) + ' · ' + esc(j.cloud) + (j.every ? ' · ' + ({ 5: 'every 5 minutes', 15: 'every 15 minutes', 60: 'every hour', 360: 'every 6 hours', 720: 'every 12 hours' }[j.every] || '') : j.at ? ' · daily ' + esc(j.at) : '') + (j.encrypt ? ' · encrypted' : '') + (j.enabled ? '' : ' · paused') + (j.runNow ? ' · waiting for the computer' : '') + (l ? '<br>Last run ' + esc(String(l.at).slice(0, 16)) + ' UTC on ' + esc(l.host) + ': ' + l.up + ' up, ' + l.down + ' down' : '<br><code>photozone-sync link ' + esc(j.name) + ' --local "D:\\Photos"' + (j.encrypt ? ' --keyfile "D:\\key.txt"' : '') + '</code>');
+      var info = esc(MODES[j.mode] || j.mode) + ' · ' + esc(j.cloud) + (j.every ? ' · ' + ({ 5: 'every 5 minutes', 15: 'every 15 minutes', 60: 'every hour', 360: 'every 6 hours', 720: 'every 12 hours' }[j.every] || '') : j.at ? ' · daily ' + esc(j.at) : '') + (j.encrypt ? ' · encrypted' : '') + (j.enabled ? '' : ' · paused') + (j.runNow ? ' · waiting for the computer' : '') + (l ? '<br>Last run ' + esc(localTime(l.at)) + ' on ' + esc(l.host) + ': ' + l.up + ' up, ' + l.down + ' down' : '<br><code>photozone-sync link ' + esc(j.name) + ' --local "D:\\Photos"' + (j.encrypt ? ' --keyfile "D:\\key.txt"' : '') + '</code>');
       return '<div class="row" data-job="' + esc(j.name) + '"><div class="row-text"><div class="row-title">' + esc(j.name) + ' ' + st + '</div><div class="row-desc">' + info + '</div></div><div class="row-actions">'
         + '<button type="button" class="btn btn-sm" data-act="run"' + (j.enabled ? '' : ' disabled') + '>Run now</button><button type="button" class="btn btn-sm" data-act="toggle" data-on="' + (j.enabled ? 0 : 1) + '">' + (j.enabled ? 'Pause' : 'Resume') + '</button>'
         + '<button type="button" class="btn btn-sm" data-act="edit">Edit</button><button type="button" class="btn btn-sm btn-danger-outline" data-act="del">Delete</button></div></div>';
@@ -138,14 +138,26 @@
     box._jobs = jobs;
   }
   function hb(n) { n = Number(n) || 0; return n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; }
+  /* every time on this page is shown in the visitor's own time zone (the server keeps UTC) */
+  function localTime(v) { var d = v instanceof Date ? v : new Date(String(v).indexOf('T') > -1 ? v : String(v).replace(' ', 'T') + 'Z'); return isNaN(d) ? '' : d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function localDay(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function fixTimes(root) { (root || document).querySelectorAll('time.pz-lt').forEach(function (t) { var s = localTime(t.getAttribute('datetime')); if (s) t.textContent = s; }); }
+  fixTimes();
   function report() {
     var el = $('syncReport'); if (!el) return;
     post({ action: 'report' }).then(function (d) {
-      var days = d.days || [], mx = 1; days.forEach(function (x) { mx = Math.max(mx, +x.up + +x.down); });
+      var byDay = {}, byJob = {}, now = new Date(), keys = [];
+      for (var i = 29; i >= 0; i--) { var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i); keys.push(localDay(dd)); byDay[localDay(dd)] = { up: 0, down: 0, fails: 0, runs: 0 }; }
+      (d.runs || []).forEach(function (r) {
+        var t = new Date(r.at), k = localDay(t), x = byDay[k], j = byJob[r.job] || (byJob[r.job] = { runs: 0, up: 0, down: 0, fails: 0 });
+        if (x) { x.up += +r.bytes_up; x.down += +r.bytes_down; x.fails += +r.fail_n; x.runs++; }
+        j.runs++; j.up += +r.bytes_up; j.down += +r.bytes_down; j.fails += +r.fail_n;
+      });
+      var days = keys.filter(function (k) { return byDay[k].runs; }), mx = 1; days.forEach(function (k) { mx = Math.max(mx, byDay[k].up + byDay[k].down); });
       var h = '<p>In your Cloud: ' + d.storage.files + ' files, ' + hb(d.storage.bytes) + '. Trash: ' + d.storage.trash_files + ' files, ' + hb(d.storage.trash_bytes) + '.</p>';
       if (!days.length) { el.innerHTML = h + '<p>No backup runs yet.</p>'; return; }
-      h += '<div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin:8px 0" aria-label="Data moved per day">' + days.map(function (x) { var t = +x.up + +x.down; return '<div title="' + esc(x.d) + ': ' + hb(x.up) + ' up, ' + hb(x.down) + ' down' + (+x.fails ? ', ' + x.fails + ' failed' : '') + '" style="flex:1;min-width:4px;height:' + Math.max(3, Math.round(t / mx * 70)) + 'px;background:' + (+x.fails ? '#b3392c' : '#111') + '"></div>'; }).join('') + '</div>';
-      h += '<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th>Job</th><th>Runs</th><th>Up</th><th>Down</th><th>Failed</th></tr>' + (d.jobs || []).map(function (j) { return '<tr><td>' + esc(j.job) + '</td><td>' + j.runs + '</td><td>' + hb(j.up) + '</td><td>' + hb(j.down) + '</td><td>' + (+j.fails || 0) + '</td></tr>'; }).join('') + '</table>';
+      h += '<div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin:8px 0" aria-label="Data moved per day">' + keys.map(function (k) { var x = byDay[k], t = x.up + x.down; return '<div title="' + esc(k) + ': ' + hb(x.up) + ' up, ' + hb(x.down) + ' down' + (x.fails ? ', ' + x.fails + ' failed' : '') + '" style="flex:1;min-width:4px;height:' + (x.runs ? Math.max(3, Math.round(t / mx * 70)) : 1) + 'px;background:' + (x.fails ? '#b3392c' : '#111') + (x.runs ? '' : ';opacity:.15') + '"></div>'; }).join('') + '</div>';
+      h += '<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th>Job</th><th>Runs</th><th>Up</th><th>Down</th><th>Failed</th></tr>' + Object.keys(byJob).map(function (n) { var j = byJob[n]; return '<tr><td>' + esc(n) + '</td><td>' + j.runs + '</td><td>' + hb(j.up) + '</td><td>' + hb(j.down) + '</td><td>' + j.fails + '</td></tr>'; }).join('') + '</table>';
       el.innerHTML = h;
     }).catch(function (e) { el.textContent = e.message; });
   }

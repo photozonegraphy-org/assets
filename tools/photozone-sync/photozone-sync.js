@@ -15,7 +15,7 @@
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
@@ -375,6 +375,14 @@ function schedule(name, at) {
   }
   console.log('Scheduled "' + name + '" every day at ' + at + '.');
 }
+/* log lines are saved with UTC times; they are shown in this computer's own time zone */
+function localLine(line) {
+  try {
+    const o = JSON.parse(line), d = new Date(o.t), p = (v) => String(v).padStart(2, '0'), t = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    const { level, job, action } = o; delete o.t; delete o.level; delete o.job; delete o.action;
+    return t + ' ' + String(level).toUpperCase().padEnd(5) + (job ? ' [' + job + ']' : '') + ' ' + action + (Object.keys(o).length ? ' ' + JSON.stringify(o) : '');
+  } catch (_) { return line; }
+}
 async function main() {
   const [cmd, ...args] = process.argv.slice(2); const c = cfg();
   if (cmd === 'login') {
@@ -406,7 +414,7 @@ async function main() {
   if (cmd === 'list') { const n = Object.keys(c.jobs); return console.log(n.length ? n.map((k) => k + ': ' + (c.jobs[k].server ? 'website job' : c.jobs[k].mode) + ' ' + c.jobs[k].local + (c.jobs[k].server ? '' : ' <-> ' + c.jobs[k].cloud) + (c.jobs[k].prune ? ' (prune)' : '')).join('\n') : 'No jobs yet.'); }
   if (cmd === 'remove') { delete c.jobs[args[0]]; saveCfg(c); return console.log('Removed. A scheduled task, if any, must be removed from your system scheduler.'); }
   if (cmd === 'schedule') { if (!c.jobs[args[0]]) die('Unknown job.'); return schedule(args[0], arg(args, 'at', '02:00')); }
-  if (cmd === 'logs') { const n = Number(arg(args, 'n', 50)); const f = fs.existsSync(LOGS) ? fs.readdirSync(LOGS).sort().slice(-3) : []; const lines = f.flatMap((x) => fs.readFileSync(path.join(LOGS, x), 'utf8').split('\n').filter(Boolean)).slice(-n); return console.log(lines.join('\n') || 'No logs yet. Folder: ' + LOGS); }
+  if (cmd === 'logs') { const n = Number(arg(args, 'n', 50)); const f = fs.existsSync(LOGS) ? fs.readdirSync(LOGS).sort().slice(-3) : []; const lines = f.flatMap((x) => fs.readFileSync(path.join(LOGS, x), 'utf8').split('\n').filter(Boolean)).slice(-n).map(localLine); return console.log(lines.join('\n') || 'No logs yet. Folder: ' + LOGS); }
   if (cmd === 'status') { console.log('Config folder: ' + HOME + '\nJobs: ' + Object.keys(c.jobs).length); try { const w = await api('whoami'); console.log('Token works. It may: ' + w.scopes.join(', ')); const u = await api('usage'); console.log('Cloud: ' + u.files + ' files, ' + human(u.bytes || 0)); } catch (e) { console.log('Token problem: ' + e.message); } return; }
   if (cmd === 'run') {
     const names = has(args, 'all') || !args[0] || args[0].startsWith('--') ? Object.keys(c.jobs) : [args[0]];

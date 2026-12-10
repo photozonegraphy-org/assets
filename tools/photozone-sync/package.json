@@ -1,6 +1,6 @@
 {
   "name": "photozone-sync",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Back up folders to PhotoZone Cloud, restore them, or keep both in step.",
   "bin": {
     "photozone-sync": "photozone-sync.js"
