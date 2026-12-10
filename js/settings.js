@@ -75,6 +75,7 @@
     if (cb) cb();
     if (m._prev && m._prev.focus) { try { m._prev.focus({ preventScroll: true }); } catch (e) { } }
   }
+  window.__pzsModal = { open: openModal, close: closeModal };   // used by settings_services.js (backup folder picker and run list)
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (t.classList && t.classList.contains('modal') && t.dataset.static !== '1') { closeModal(t); return; }

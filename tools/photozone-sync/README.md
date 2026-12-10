@@ -30,3 +30,11 @@ Getting files back (Cloud to computer): make a job in Restore mode (Cloud folder
 
 Other commands: `list`, `schedule NAME --at 02:00`, `remove NAME`, `logs -n 100`, `status`.
 Logs are kept on your computer (60 days) and a summary of every run shows in Settings, PhotoZone Cloud, Backups and sync.
+
+
+## New in 1.6
+
+- `photozone-sync setup` opens a folder window for each website job that is not linked yet, so nobody has to type a path. `photozone-sync link NAME` does the same for one job.
+- `photozone-sync doctor` checks Node, the token, the jobs, the folders, the free disk space and whether the watcher is running, and says what to fix.
+- Job options set on the website: skip hidden files, wait until a file has not changed for N minutes, files at the same time, max files per run, quiet hours, chosen weekdays, a safety stop for removals and failure alerts.
+- Safety stop: files are never moved to the trash when any file failed in the run, when the folder looks empty or disconnected, or when more than the chosen share of files would go.
