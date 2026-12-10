@@ -96,7 +96,7 @@
     });
     $('#mbxComposer').addEventListener('click', function (e) {
       var b = e.target.closest('[data-x]'); if (!b) return; var k = b.getAttribute('data-x');
-      if (k === 'attach') { var w = $('#mbxAttWrap'); w.hidden = !w.hidden; if (!w.hidden) $('#mbxAttach').focus(); }
+      if (k === 'attach') { X.filePanel(); }
       if (k === 'send') send();
     });
     function send() {
@@ -254,6 +254,9 @@
       h += '<div class="mb-sr"><div><b>Send replies through</b><small>Gmail works once you connect it and when you know the other person’s email.</small></div><select data-sel="default_via"><option value="pz"' + (p.default_via === 'pz' ? ' selected' : '') + '>PhotoZone</option><option value="gmail"' + (p.default_via === 'gmail' ? ' selected' : '') + '>My Gmail</option></select></div>';
       h += sw('enter_send', p.enter_send, 'Press Enter to send', 'Shift and Enter makes a new line. Ctrl and Enter always sends.');
       h += '<div class="mb-fld" style="margin-top:14px"><label for="mbxSig">Signature <small>added to the start of every new reply box</small></label><input id="mbxSig" type="text" maxlength="200" value="' + esc(p.signature) + '" data-sig="1"></div>';
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Files you attach</h3><p class="mb-hint">Files you attach to a reply are saved in your Cloud and shared as one link.</p>';
+      h += '<div class="mb-sr"><div><b>Link stays open for</b></div><select data-sel="file_days">' + [[1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '3 months'], [180, '6 months'], [365, '1 year']].map(function (x) { return '<option value="' + x[0] + '"' + (+p.file_days === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' + sw('file_download', p.file_download, 'Allow download by default');
+      h += '<div class="mb-fld" style="margin-top:10px"><label for="mbxFf">Cloud folder for these files</label><input id="mbxFf" type="text" maxlength="60" value="' + esc(p.file_folder) + '" data-ff="1"></div>';
       h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Saved replies</h3><p class="mb-hint">Short texts you use often. {name} becomes the person’s first name, {ref} the reference number.</p><div id="mbxSn"><div class="sk-l w55"></div></div>';
     } else if (t === 'gmail') {
       var g = SP.gmail || {};
@@ -339,7 +342,8 @@
     else if (s) { var q = {}; q[s] = t.value; savePrefs(q); }
     else if (r) { var w = {}; w[r] = +t.value; savePrefs(w); }
   });
-  document.addEventListener('input', function (e) { if (S.f === 'settings' && e.target.getAttribute && e.target.getAttribute('data-sig')) saveSig(e.target.value); });
+  document.addEventListener('input', function (e) { if (S.f !== 'settings' || !e.target.getAttribute) return; if (e.target.getAttribute('data-sig')) saveSig(e.target.value); else if (e.target.getAttribute('data-ff')) saveFolder(e.target.value); });
+  var saveFolder = debounce(function (v) { savePrefs({ file_folder: v }); }, 900);
   var saveSig = debounce(function (v) { savePrefs({ signature: v }); }, 900);
   function showSettings() {
     var v = view(); v.innerHTML = H.topbar('Mailbox settings') + '<div class="mb-vb"><div class="sk-l w40"></div><div class="sk-l w70"></div></div>';
@@ -348,6 +352,106 @@
       SP.prefs = j.prefs; SP.bg = j.bg; SP.gmail = j.gmail; SP.limits = j.limits; SP.plan = j.plan; SP.prot = null; if (C.gmailMsg && !SP.shown) SP.tab = 'gmail'; drawSettings(); SP.shown = true;
     });
   }
+
+  /* ================================================================ files: save to my Cloud and send as one share link */
+  var FU = { files: [], busy: false, csrf: '' };
+  function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function cloudApi(ep, body) {
+    var go = function () { return fetch('/cloud/api/' + ep, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: FU.csrf }, body)) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false || j.error) { var e = new Error(j.error || 'Request failed'); e.data = j; throw e; } return j; }); }); };
+    if (FU.csrf) return go();
+    return fetch('/cloud/api/tool-csrf.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { FU.csrf = j.token || ''; return go(); });
+  }
+  function putBlob(url, blob, ct, prog) {
+    return new Promise(function (res, rej) { var x = new XMLHttpRequest(); x.open('PUT', url); if (ct) x.setRequestHeader('Content-Type', ct); if (prog && x.upload) x.upload.onprogress = function (e) { if (e.lengthComputable) prog(e.loaded); };
+      x.onload = function () { x.status < 300 ? res(x.getResponseHeader('ETag')) : rej(new Error('Upload failed (' + x.status + ')')); }; x.onerror = function () { rej(new Error('Network error during upload')); }; x.send(blob); });
+  }
+  function multipartPut(fileId, o, blob, prog) {
+    var parts = [], n = 1, done = 0;
+    function next() {
+      if (n > o.total_parts) return cloudApi('complete-multipart.php', { file_id: fileId, parts: parts });
+      var pn = n, tries = 0;
+      function one() { return cloudApi('sign-parts.php', { file_id: fileId, part_numbers: [pn] }).then(function (j) { var sl = blob.slice((pn - 1) * o.part_size, Math.min(blob.size, pn * o.part_size)); return putBlob(j.urls[String(pn)], sl, null, function (l) { prog(done + l); }).then(function (et) { if (!et) throw new Error('Upload failed.'); done += sl.size; parts.push({ part_number: pn, etag: et }); }); }).catch(function (e) { if (++tries > 2) throw e; return new Promise(function (r) { setTimeout(r, 1200 * tries); }).then(one); }); }
+      return one().then(function () { n++; return next(); });
+    }
+    return next();
+  }
+  function makePreview(file) {
+    if (!/^image\/(png|jpe?g|webp|gif|bmp|avif)/.test(file.type) || !window.createImageBitmap) return Promise.resolve(null);
+    return createImageBitmap(file).then(function (bm) {
+      var size = 480, tries = [0.6, 0.5, 0.4, 0.3], out = null;
+      for (var i = 0; i < 6 && !out; i++) {
+        var sc = Math.min(1, size / Math.max(bm.width, bm.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * sc)); cv.height = Math.max(1, Math.round(bm.height * sc)); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+        out = (function (cv) { return tries.reduce(function (p, q) { return p.then(function (b) { return b || new Promise(function (r) { cv.toBlob(function (x) { r(x && x.type === 'image/webp' && x.size <= 38000 ? x : null); }, 'image/webp', q); }); }); }, Promise.resolve(null)); })(cv);
+        if (out) break; size = Math.round(size * 0.8);
+      }
+      return Promise.resolve(out).then(function (r) { if (bm.close) bm.close(); return r; });
+    }).catch(function () { return null; });
+  }
+  function fpDraw() {
+    var l = $('#mbxFlist'); if (!l) return; var cfg = S.cur.reply.attach_cfg, tot = FU.files.reduce(function (a, f) { return a + f.size; }, 0);
+    l.innerHTML = FU.files.map(function (f, i) { return '<li><span>' + esc(f.name) + '</span><small>' + fmtSize(f.size) + '</small><button type="button" class="mb-ibtn" data-f="rm" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">' + ic('x') + '</button></li>'; }).join('');
+    var st = $('#mbxFst'); if (st && !FU.busy) st.textContent = FU.files.length ? FU.files.length + ' of ' + cfg.files + ' files, ' + fmtSize(tot) + ' of ' + cfg.mb + ' MB' : '';
+  }
+  function fpAdd(list) {
+    var cfg = S.cur.reply.attach_cfg, add = Array.prototype.slice.call(list || []);
+    add.forEach(function (f) { if (FU.files.length >= cfg.files) { toast('You can send up to ' + cfg.files + ' files in one reply.'); return; } if (!f.size) return; FU.files.push(f); });
+    var tot = FU.files.reduce(function (a, f) { return a + f.size; }, 0);
+    while (tot > cfg.mb * 1048576 && FU.files.length) { var r = FU.files.pop(); tot -= r.size; toast('Over your ' + cfg.mb + ' MB limit: ' + r.name + ' was not added.'); }
+    fpDraw();
+  }
+  X.filePanel = function () {
+    var p = $('#mbxFp'); if (p) { p.hidden = !p.hidden; return; }
+    var cfg = S.cur.reply.attach_cfg, days = [[1, '1 day'], [7, '7 days'], [30, '30 days'], [90, '3 months'], [180, '6 months'], [365, '1 year']].filter(function (d) { return d[0] <= cfg.days_max; });
+    var def = Math.min(cfg.days, cfg.days_max); if (!days.some(function (d) { return d[0] === def; })) def = days[days.length - 1][0];
+    var h = '<div class="mb-fp" id="mbxFp"><div class="mb-fdrop" id="mbxFdrop" tabindex="0">Drop files here or <button type="button" class="mb-lk" data-f="choose">choose files</button><input type="file" id="mbxFin" multiple hidden></div><ul class="mb-flist" id="mbxFlist"></ul>' +
+      '<div class="mb-fopt"><label>Link stays open for<select id="mbxFdays">' + days.map(function (d) { return '<option value="' + d[0] + '"' + (d[0] === def ? ' selected' : '') + '>' + d[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label>Limit downloads<select id="mbxFmax"><option value="0">No limit</option><option value="1">1 time</option><option value="3">3 times</option><option value="10">10 times</option><option value="25">25 times</option></select></label>' +
+      '<label>Password (optional)<input type="text" id="mbxFpw" maxlength="60" autocomplete="off"></label>' +
+      '<label class="mb-chk"><input type="checkbox" id="mbxFdl"' + (cfg.download ? ' checked' : '') + '> Allow download</label><label class="mb-chk"><input type="checkbox" id="mbxFpwin"> Write the password in my reply</label></div>' +
+      '<p class="mb-star">* Files are saved in your Cloud, in the folder “' + esc(cfg.folder) + ' / ' + esc(clientName()) + '”, and shared as one link. If you delete that folder, a new one is made next time. Up to ' + cfg.files + ' files and ' + cfg.mb + ' MB per reply, links up to ' + (cfg.days_max >= 365 ? '1 year' : cfg.days_max + ' days') + '.</p>' +
+      '<div class="mb-lrow"><button type="button" class="mb-btn pri" data-f="go">Upload and attach</button><span id="mbxFst" class="mb-hint"></span><button type="button" class="mb-lk" data-f="link">Paste a link instead</button></div></div>';
+    var bar = $('#mbxComposer .mb-cbar'); bar.insertAdjacentHTML('afterend', h); fpDraw();
+  };
+  function clientName() { var n = (S.cur && S.cur.other && S.cur.other.name) || (S.cur && S.cur.req && S.cur.req.ref) || 'Client'; return n.replace(/[\\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 50) || 'Client'; }
+  function fpGo() {
+    if (FU.busy) return; if (!FU.files.length) { toast('Choose at least one file.'); return; }
+    var cfg = S.cur.reply.attach_cfg, st = $('#mbxFst'), go = document.querySelector('[data-f="go"]'), files = FU.files.slice(), path = cfg.folder + '/' + clientName(), uploaded = 0, total = files.reduce(function (a, f) { return a + f.size; }, 0), ids = [];
+    FU.busy = true; go.disabled = true; var say = function (t) { st.textContent = t; };
+    say('Preparing...');
+    cloudApi('folders.php', { action: 'ensure_paths', paths: [path] }).then(function (m) {
+      var fid = m.map && m.map[path]; if (!fid) throw new Error('Could not make the folder in your Cloud.');
+      return Promise.all(files.map(makePreview)).then(function (prev) {
+        return cloudApi('create-upload.php', { folder_id: fid, files: files.map(function (f, i) { return { name: f.name, size: f.size, preview_size: prev[i] ? prev[i].size : 0, preview_mime: 'image/webp' }; }) }).then(function (d) {
+          if (d.rejected && d.rejected.length && d.rejected.length >= files.length) { var rj = d.rejected[0]; throw new Error(rj.reason === 'quota' ? 'Not enough space left in your Cloud.' : rj.reason === 'type_not_allowed' ? 'This file type is not allowed: .' + (rj.ext || '') : rj.reason === 'too_large' ? 'A file is larger than your Cloud allows.' : 'The files could not be saved.'); }
+          var plan = d.upload_plan, idx = 0, done = 0, lanes = [];
+          var worker = function () { if (idx >= plan.length) return Promise.resolve(); var e = plan[idx++], f = files[e.index], base = done;
+            var prog = function (l) { say('Uploading ' + Math.min(100, Math.round((uploaded + l) / total * 100)) + '%'); };
+            var up = e.original.mode === 'multipart' ? multipartPut(e.file_id, e.original, f, prog) : putBlob(e.original.upload_url, f, e.original.content_type, prog);
+            return up.then(function () { return e.preview && prev[e.index] ? putBlob(e.preview.upload_url, prev[e.index], e.preview.content_type) : null; }).then(function () { uploaded += f.size; ids.push(e.file_id); return worker(); }); };
+          for (var k = 0; k < 4; k++) lanes.push(worker());
+          return Promise.all(lanes).then(function () { say('Checking the files...'); return cloudApi('finalize-upload.php', { file_ids: ids }); }).then(function (fin) { var ok = (fin.succeeded || []).map(function (x) { return typeof x === 'object' ? x.id || x.file_id : x; }); if (!ok.length) throw new Error('The files could not be verified. Please try again.'); return ok; });
+        });
+      });
+    }).then(function (ok) {
+      say('Making the link...'); var body = { action: 'create', file_ids: ok, hours: (+$('#mbxFdays').value) * 24, allow_download: $('#mbxFdl').checked ? 1 : 0, label: ('Reply to ' + clientName()).slice(0, 120) }, pw = $('#mbxFpw').value.trim(), mx = +$('#mbxFmax').value;
+      if (pw) body.password = pw; if (mx) body.max_downloads = mx;
+      return cloudApi('shares.php', body).then(function (j) { return { j: j, pw: pw, n: ok.length }; });
+    }).then(function (r) {
+      var inp = $('#mbxAttach'); X.pickAttach(r.j.url);
+      if (r.pw && $('#mbxFpwin').checked) { var ta = $('#mbxBody'); ta.value = ta.value.replace(/\s+$/, '') + '\n\nPassword for the files: ' + r.pw; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      FU.files = []; fpDraw(); FU.busy = false; go.disabled = false;
+      say(r.n + (r.n === 1 ? ' file' : ' files') + ' attached. The link stays open until ' + new Date(r.j.expires_ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + '.' + (r.pw && !$('#mbxFpwin').checked ? ' Remember to tell the person the password.' : ''));
+    }).catch(function (e) { FU.busy = false; go.disabled = false; say(''); toast((e && e.message) || 'Could not attach the files.'); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]'); if (!b || !$('#mbxFp')) return; var a = b.getAttribute('data-f');
+    if (a === 'choose') $('#mbxFin').click(); else if (a === 'rm') { FU.files.splice(+b.getAttribute('data-i'), 1); fpDraw(); } else if (a === 'go') fpGo();
+    else if (a === 'link') { var w = $('#mbxAttWrap'); w.hidden = false; $('#mbxAttach').focus(); }
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'mbxFin') { fpAdd(e.target.files); e.target.value = ''; } });
+  document.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#mbxFdrop')) { e.preventDefault(); e.target.closest('#mbxFdrop').classList.add('on'); } });
+  document.addEventListener('dragleave', function (e) { var d = e.target.closest && e.target.closest('#mbxFdrop'); if (d) d.classList.remove('on'); });
+  document.addEventListener('drop', function (e) { var d = e.target.closest && e.target.closest('#mbxFdrop'); if (d) { e.preventDefault(); d.classList.remove('on'); fpAdd(e.dataTransfer.files); } });
 
   /* ================================================================ PhotoZone Cloud: client gallery panel */
   var CL = { list: null, rid: 0 };
