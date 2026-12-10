@@ -50,6 +50,7 @@
       '<div class="mb-cbar"><select id="mbxSnip" aria-label="Saved replies"><option value="">Saved replies</option></select>' +
       '<button type="button" class="mb-btn sm" data-x="attach">' + ic('clip') + 'Attach files</button>' +
       '<button type="button" class="mb-btn sm" data-x="askfiles">' + ic('send') + 'Ask for files</button>' +
+      '<button type="button" class="mb-btn sm" data-x="trpick">' + ic('send') + 'From Transfer</button>' +
       '<button type="button" class="mb-btn sm" data-x="cloudpick" id="mbxCloudBtn" hidden>' + ic('brief') + 'From my Cloud</button><span class="sp"></span>' +
       (canG ? '<select id="mbxVia" aria-label="Send from"><option value="pz"' + (via === 'pz' ? ' selected' : '') + '>Send through PhotoZone</option><option value="gmail"' + (via === 'gmail' ? ' selected' : '') + '>Send from ' + esc(g.email) + '</option></select>' : '<input type="hidden" id="mbxVia" value="pz">') +
       '<button type="button" class="mb-btn pri" data-x="send" id="mbxSend">' + ic('send') + 'Send reply</button></div>' +
@@ -501,6 +502,11 @@
   function quotesDraw() { var el = $('#mbxQuotes'); if (!el) return; var t = document.createElement('div'); t.innerHTML = quotesHtml(S.cur); el.replaceWith(t.firstChild); }
   X.panels.push(function (r) {
     if (r.side === 'in' || (r.quotes && r.quotes.length)) { var old = $('#mbxQuotes'); if (old) old.remove(); QF.open = false; var t = document.createElement('div'); t.innerHTML = quotesHtml(r); var th = $('#mbxThread'); if (th) th.insertAdjacentElement('beforebegin', t.firstChild); }
+    if (r.side === 'out' && r.galleries && r.galleries.length) {
+      var og = $('#mbxShared'); if (og) og.remove(); var sec = document.createElement('section'); sec.id = 'mbxShared'; sec.className = 'mb-cloud';
+      sec.innerHTML = '<h3>' + ic('brief') + 'Galleries shared with you</h3>' + r.galleries.map(function (g) { return '<div class="mb-lrow"><div><b>' + esc(g.title) + '</b></div><a class="mb-btn sm pri" href="' + esc(g.url) + '" target="_blank" rel="noopener">Open gallery</a></div>'; }).join('');
+      var th3 = $('#mbxThread'); if (th3) th3.insertAdjacentElement('beforebegin', sec);
+    }
     if (r.side === 'out' && r.away) {
       var o = $('#mbxAway'); if (o) o.remove(); var m = document.createElement('p'); m.id = 'mbxAway'; m.className = 'mb-star';
       m.textContent = '* ' + (r.other.name || 'This member') + ' is away' + (r.away.until ? ' until ' + new Date(r.away.until + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '') + (r.away.text ? ': ' + r.away.text : '. Replies may take longer.');
@@ -528,6 +534,33 @@
     var b = e.target.closest('[data-x="askfiles"]'); if (!b) return; var ta = $('#mbxBody'); if (!ta) return;
     var nm = (S.cur && S.cur.other && S.cur.other.name || '').split(' ')[0] || 'there', t = 'Hi ' + nm + ',\n\nCould you send me the files for this? Press “Attach files” under your reply, add them (photos, a brief, references) and send. They are saved safely and shared as one link, so I can open them straight away.\n\nThank you.';
     if (ta.value.indexOf('Could you send me the files') < 0) { ta.value = t + (ta.value.trim() ? '\n\n' + ta.value.trim() : ''); ta.dispatchEvent(new Event('input', { bubbles: true })); } ta.focus();
+  });
+
+  /* ================================================================ PhotoZone Transfer: send a transfer link, or ask the client to upload to one */
+  function transferList(kind) {
+    var go = function () { return fetch('/transfer/api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: FU.csrf, a: 'list', kind: kind, status: 'active' }) }).then(function (r) { return r.json().catch(function () { return {}; }); }); };
+    if (FU.csrf) return go();
+    return fetch('/cloud/api/tool-csrf.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { FU.csrf = j.token || ''; return go(); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-x="trpick"]'), p = e.target.closest('[data-tr]');
+    if (b) {
+      var box = $('#mbxTrList'); if (box) { box.remove(); return; }
+      box = document.createElement('div'); box.id = 'mbxTrList'; box.className = 'mb-pick'; box.innerHTML = '<div class="sk-l w55"></div>'; b.closest('.mb-composer').querySelector('.mb-cbar').insertAdjacentElement('afterend', box);
+      Promise.all([transferList('send'), transferList('collect')]).then(function (r) {
+        var s1 = (r[0] && r[0].items) || [], s2 = (r[1] && r[1].items) || [];
+        var row = function (t, kind) { return '<button type="button" class="mb-pickrow" data-tr="' + kind + '" data-url="' + esc(t.link) + '"><b>' + esc(t.title || 'Untitled') + '</b><small>' + (kind === 'collect' ? 'Ask for files' : t.files + (t.files === 1 ? ' file' : ' files')) + '</small></button>'; };
+        box.innerHTML = (s1.length ? '<small class="mb-hint">Send files</small>' + s1.map(function (t) { return row(t, 'send'); }).join('') : '') + (s2.length ? '<small class="mb-hint">Ask the client to upload (request link)</small>' + s2.map(function (t) { return row(t, 'collect'); }).join('') : '') +
+          ((s1.length || s2.length) ? '' : '<p class="mb-hint">You have no active Transfers. <a href="/transfer" target="_blank" rel="noopener">Make one in Transfer</a>.</p>');
+      }).catch(function () { box.innerHTML = '<p class="mb-hint">Transfer could not be reached.</p>'; });
+      return;
+    }
+    if (p) {
+      var url = p.getAttribute('data-url'), kind = p.getAttribute('data-tr'), ta = $('#mbxBody'); if (!ta) return;
+      if (kind === 'collect') { var nm = (S.cur && S.cur.other && S.cur.other.name || '').split(' ')[0] || 'there'; ta.value = 'Hi ' + nm + ',\n\nPlease upload your files here: ' + url + '\n\n' + ta.value.trim(); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); }
+      else X.pickAttach(url);
+      var l = $('#mbxTrList'); if (l) l.remove();
+    }
   });
 
   /* ================================================================ PhotoZone Cloud: client gallery panel */
@@ -595,7 +628,7 @@
   });
 
   /* ================================================================ pipeline board */
-  var PL = { rows: [], q: '' };
+  var PL = { rows: [], q: '', more: false };
   var STG = [['new', 'New'], ['replied', 'Replied'], ['booked', 'Booked'], ['done', 'Done'], ['passed', 'Passed']];
   function dtLocal(ts) { if (!ts) return ''; var d = new Date(ts * 1000), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
   function plCard(r) {
@@ -613,12 +646,14 @@
       return '<section class="mb-pcol" aria-label="' + st[1] + '"><h3>' + st[1] + ' <span class="mb-ctag">' + c.length + '</span></h3>' + (c.length ? c.map(plCard).join('') : '<p class="mb-hint">Nothing here.</p>') + '</section>';
     }).join('');
     var el = $('#mbxBoard'); if (el) el.innerHTML = h;
+    var mb = $('#mbxPlMore'); if (mb) mb.hidden = !PL.more;
   }
   X.routes.pipeline = function () {
     var v = view(); v.innerHTML = H.topbar('Pipeline') + '<div class="mb-vb"><h2 class="mb-vsub">Pipeline</h2><p class="mb-hint">Every conversation you received, by stage. Moving a card here changes its stage in the conversation too, and a linked client gallery moves it forward by itself.</p>' +
-      '<div class="mb-fld"><input type="search" id="mbxPlq" placeholder="Search name, subject or value" aria-label="Search the pipeline"></div><div class="mb-board" id="mbxBoard"><div class="sk-l w70"></div></div></div>';
-    api('pipeline').then(function (j) { if (!j.success) { $('#mbxBoard').innerHTML = '<p>Could not load the pipeline.</p>'; return; } PL.rows = j.rows; plDraw(); });
+      '<div class="mb-fld"><input type="search" id="mbxPlq" placeholder="Search name, subject or value" aria-label="Search the pipeline"></div><div class="mb-board" id="mbxBoard"><div class="sk-l w70"></div></div><div class="mb-lrow"><button type="button" class="mb-btn" id="mbxPlMore" hidden>Load older conversations</button></div></div>';
+    api('pipeline').then(function (j) { if (!j.success) { $('#mbxBoard').innerHTML = '<p>Could not load the pipeline.</p>'; return; } PL.rows = j.rows; PL.more = !!j.more; plDraw(); });
   };
+  document.addEventListener('click', function (e) { if (e.target.id !== 'mbxPlMore') return; e.target.disabled = true; api('pipeline', { offset: PL.rows.length }).then(function (j) { e.target.disabled = false; if (!j.success) return; PL.rows = PL.rows.concat(j.rows); PL.more = !!j.more; plDraw(); }); });
   document.addEventListener('input', function (e) { if (S.f === 'pipeline' && e.target.id === 'mbxPlq') { PL.q = e.target.value; plDraw(); } });
   document.addEventListener('change', function (e) {
     var t = e.target, k = t.getAttribute && t.getAttribute('data-pl'); if (S.f !== 'pipeline' || !k) return;
