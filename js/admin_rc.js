@@ -312,7 +312,7 @@
           if (j.meta) { try { st.meta = JSON.parse(j.meta) || {}; } catch (x) { st.meta = {}; } if (st.meta.cw) { st.cw = st.meta.cw; st.ch = st.meta.ch; } }
           if (j.seq != null && j.seq > st.snap) {
             st.snap = j.seq; var mt = st.meta;
-            if (mt.private) note('The member is on a private page (sign-in, settings, checkout or mailbox).<br><small style="color:#7b848c">The view is paused and nothing can be controlled here.</small>');
+            if (mt.private) note('The member is on a page that is never shown (call window, admin or API).<br><small style="color:#7b848c">The view is paused and nothing can be controlled here.</small>');
             else if (mt.big) note('This page is too large to mirror.');
             else if (j.html) {
               var mySeq = j.seq;

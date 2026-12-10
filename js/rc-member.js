@@ -1,16 +1,17 @@
 /*!
  * rc-member.js - Remote help, member side (api/rc.php, includes/remote_control.php).
  * Loaded by js/presence.js when an admin asks for help (live action "remote") or when this tab already has a session.
- * Nothing is shared until the member presses "Allow". Only this tab, only pages of photozonegraphy.com. Private pages (sign-in, settings,
- * checkout, mailbox) are never shown or controlled. Password, card and code fields are blanked in the copy that is sent.
+ * Nothing is shared until the member presses "Allow". Only this tab, only pages of photozonegraphy.com. Admin, API and call pages are never shown or
+ * controlled (sign-in, settings, checkout and mailbox pages can be seen once the member says yes). Password, card and code fields are blanked in the copy that is sent.
  */
 (function () {
   'use strict';
   if (window.PZGRc) return;
+  if (/^\/rc-call(\.php)?$/i.test(location.pathname)) return;      // the call window is not a page to share
   var D = document, API = '/api/rc.php', K_RUN = 'pzg_rc', K_ASK = 'pzg_rc_ask';
   var S = { id: 0, st: '', lv: 'view', rq: 'view', exp: 0, skew: 0, tm: 0, max: 120, since: 0, seq: 0, run: false, ev: [], dirty: true, lastSnap: 0, lastHtml: '', gap: 1100, errs: 0, fails: 0, who: '', timer: 0, obs: null, ui: null };
   var ACCENT = '#0b6e5c', FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
-  var PRIVATE = /^\/(auth|checkout|checkout-bd|user\/settings|settings|mailbox|admin|api|livechat)(\/|$)/i;
+  var PRIVATE = /^\/(admin|api|livechat)(\/|$)|^\/rc-call(\.php)?$/i;
   var SECRET = /pass|card|cvv|cvc|otp|token|csrf|secret|pin\b|iban|routing|account.?number/i;
   function privatePath() { return PRIVATE.test(location.pathname); }
   function okHost(h) { return h === 'photozonegraphy.com' || /\.photozonegraphy\.com$/.test(h); }
@@ -88,7 +89,7 @@
     var h = mk('h2', 'pzrc-h', 'PhotoZone support asks to help you'); h.id = 'pzrc-t'; bd.appendChild(h);
     bd.appendChild(mk('p', 'pzrc-p', (S.who ? S.who + ' from our team' : 'Our team') + ' wants to look at this tab. Nothing is shared until you accept.'));
     var hl = mk('div', 'pzrc-hl'); hl.appendChild(mk('b', '', 'Your privacy comes first'));
-    ['Support sees only the PhotoZone page you are on.', 'Your notifications and messages stay hidden.', 'Your mailbox, settings and sign-in stay hidden.', 'Passwords and card numbers stay hidden.'].forEach(function (t) { hl.appendChild(mk('div', '', t)); });
+    ['Support sees only the PhotoZone page you are on.', 'Your notifications and messages stay hidden.', 'Settings, mailbox and checkout pages can be seen if you open them.', 'Passwords and card numbers stay hidden.'].forEach(function (t) { hl.appendChild(mk('div', '', t)); });
     bd.appendChild(hl);
     var g = mk('div', 'pzrc-g'), a = mk('div'), b = mk('div');
     a.appendChild(mk('h4', 'pzrc-y', 'Support can')); a.appendChild(list(['See PhotoZone pages in this tab', 'Point at things for you', S.rq === 'control' ? 'Click, scroll and type, only if you allow control' : 'Nothing more: view only', 'Ask you before any extra step']));
@@ -196,6 +197,18 @@
     });
     var cv = D.documentElement.querySelectorAll('canvas'), ccl = root.querySelectorAll('canvas');
     for (var c = 0; c < cv.length && c < ccl.length && c < 6; c++) { try { var im = D.createElement('img'); im.src = cv[c].toDataURL('image/jpeg', 0.5); im.width = cv[c].clientWidth; im.height = cv[c].clientHeight; ccl[c].replaceWith(im); } catch (e) { } }
+    var vv = D.documentElement.querySelectorAll('video'), vcl = root.querySelectorAll('video'), nvid = 0;      // a playing video is sent as a still picture (the copy of the page cannot play it)
+    for (var vi = 0; vi < vv.length && vi < vcl.length && nvid < 2; vi++) {
+      var lv = vv[vi]; if (inUi(lv)) continue;
+      try {
+        var vr = lv.getBoundingClientRect(); if (vr.width < 60 || vr.height < 40 || vr.bottom < 0 || vr.top > innerHeight || lv.readyState < 2 || !lv.videoWidth) continue;
+        var vc = D.createElement('canvas'), vs = Math.min(1, 520 / lv.videoWidth); vc.width = Math.round(lv.videoWidth * vs); vc.height = Math.round(lv.videoHeight * vs);
+        vc.getContext('2d').drawImage(lv, 0, 0, vc.width, vc.height);
+        var vim = D.createElement('img'), vcs = getComputedStyle(lv); vim.src = vc.toDataURL('image/jpeg', 0.45); vim.className = lv.className; vim.setAttribute('style', lv.getAttribute('style') || '');
+        vim.style.objectFit = vcs.objectFit; vim.style.objectPosition = vcs.objectPosition; if (lv.getAttribute('width')) vim.setAttribute('width', lv.getAttribute('width')); if (lv.getAttribute('height')) vim.setAttribute('height', lv.getAttribute('height'));
+        vcl[vi].replaceWith(vim); nvid++;
+      } catch (e) { }      // a video from another site that does not allow this stays as its poster picture
+    }
     var head = root.querySelector('head'); if (head) { var base = D.createElement('base'); base.href = location.href; head.insertBefore(base, head.firstChild); }
     var html = '<!DOCTYPE html>' + root.outerHTML, big = html.length > 6000000;
     var se = D.scrollingElement || D.documentElement;
@@ -395,7 +408,7 @@
   }
   function start() {
     if (S.run) return; S.run = true; S.dirty = true; S.since = +(sg('pzg_rc_since') || 0);
-    var wait = function () { buildUi(); watch(); S.ev.push({ k: 'pg', d: JSON.stringify({ p: location.pathname, t: D.title.slice(0, 80) }) }); S.sched = setInterval(function () { snapTick(); flush(); }, 60); pull(); S.timer = setInterval(paintBar, 1000); };
+    var wait = function () { buildUi(); watch(); S.ev.push({ k: 'pg', d: JSON.stringify({ p: location.pathname, t: D.title.slice(0, 80) }) }); S.sched = setInterval(function () { snapTick(); flush(); }, 60); pull(); S.timer = setInterval(paintBar, 1000); S.vt = setInterval(function () { if (!S.run) return; var v = D.querySelectorAll('video'); for (var i = 0; i < v.length; i++) { if (!v[i].paused && !v[i].ended && v[i].readyState > 2 && !inUi(v[i])) { S.dirty = true; return; } } }, 1500); };
     if (D.body) wait(); else D.addEventListener('DOMContentLoaded', wait);
     setInterval(function () { ss('pzg_rc_since', String(S.since)); }, 1500);
   }
