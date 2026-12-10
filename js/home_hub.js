@@ -34,7 +34,7 @@
     work: { t: 'Your photos', p: 2, more: ['Your profile', PROFILE] },
     picks: { t: 'Picked for you', p: 2, more: ['Open the gallery', '/gallery'] },
     community: { t: 'People and posts', p: 2, more: ['Find photographers', '/photographers'] },
-    limits: { t: 'Your limits and what is left', p: 1 },
+    limits: { t: 'Your services and what is left', p: 1 },
     perks: { t: 'Your plan and features', p: 1, more: ['Plans', '/membership'] },
     security: { t: 'Account security', p: 1, more: ['Settings', '/user/settings?section=security'] },
     clients: { t: 'Clients', p: 1, more: ['Open Clients', '/clients/inbox'] },
@@ -52,11 +52,11 @@
   const DEFAULT_SHORT = ['upload', 'cloud', 'transfer', 'contests', 'merit', 'certificates', 'verify', 'clients', 'analytics'];
   const NUMLAB = { photo_views: 'Photo views', impressions: 'Impressions', likes: 'Likes', followers: 'New followers', profile_views: 'Profile visits', photos: 'Photos', storage: 'Cloud storage', transfer_dl: 'Transfer downloads', leads: 'New requests' };
   const KINDS = { messages: 'Unread messages', quotes: 'Quotes waiting for me', reminders: 'Follow-up reminders', contest: 'Contests closing soon', photos: 'Photos that need attention', storage: 'Cloud storage almost full', ai: 'PhotoZone AI allowance', transfer: 'Transfers ending soon', cloud: 'Cloud share links ending soon', merit: 'Merit lists published', plan: 'Plan ending', security: 'Low security score', notifications: 'Unread notifications' };
-  const GROUPS = { uploads: 'Photo uploads', cloud: 'Cloud', transfer: 'Transfer', ai: 'PhotoZone AI', hosting: 'Hosting', dev: 'API and Codespace', clients: 'Clients mailbox' };
+  const GROUPS = { uploads: 'Photo uploads', cloud: 'Cloud', transfer: 'Transfer', ai: 'PhotoZone AI', hosting: 'Hosting', api: 'API', codespace: 'Codespace', clients: 'Clients mailbox' };
   /* Where each section sits. The page is built in rows: what needs attention, three columns (security, limits, plan and certificates),
      the numbers, the photos, then Picks beside the people to follow, then the smaller sections in balanced columns. */
-  const ZONE = { attention: 'top', since: 'top', security: 't1', limits: 't2', perks: 't3', certs: 't3', contests: 'rest', clients: 'rest', health: 'rest', roles: 'rest', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR' };
-  const CANON = ['attention', 'since', 'security', 'limits', 'perks', 'certs', 'contests', 'clients', 'health', 'roles', 'numbers', 'work', 'picks', 'community'];
+  const ZONE = { attention: 'top', since: 'top', security: 't1', perks: 't2', limits: 'svc', certs: 'certs', contests: 'rest', clients: 'rest', health: 'rest', roles: 'rest', numbers: 'full', work: 'full', picks: 'rowL', community: 'rowR' };
+  const CANON = ['attention', 'since', 'security', 'perks', 'limits', 'certs', 'contests', 'clients', 'health', 'roles', 'numbers', 'work', 'picks', 'community'];
   function norm(L, smart) {
     const all = (L.main || []).concat(L.side || []);
     const order = smart ? CANON.filter((k) => all.indexOf(k) > -1).concat(all.filter((k) => CANON.indexOf(k) < 0)) : all;
@@ -87,7 +87,9 @@
   function shortcuts() {
     const uses = P.uses || {}; let list = (P.shortcuts && P.shortcuts.length ? P.shortcuts : DEFAULT_SHORT).slice();
     list = list.filter((k) => SHORT[k] && (k !== 'clients' || (P.shortcuts && P.shortcuts.indexOf('clients') > -1) || DATA.clients));
-    if (P.smart) list.sort((a, b) => (uses['sc:' + b] || 0) - (uses['sc:' + a] || 0));
+    const vis = (DATA.limits && DATA.limits.visits) || {}, VK = { upload: 'uploads', cloud: 'cloud', transfer: 'transfer', clients: 'clients', contests: 'contests', certificates: 'certificates' };
+    const score = (k) => (uses['sc:' + k] || 0) * 3 + (vis[VK[k]] || 0);
+    if (P.smart) list.sort((a, b) => score(b) - score(a));
     $('#hhShort').innerHTML = list.map((k) => { const s = SHORT[k]; return '<a class="hh-sc" data-sc="' + k + '" href="' + s[1] + '"><i class="fa-solid ' + s[2] + '"></i><span>' + esc(s[0]) + '</span></a>'; }).join('');
   }
 
@@ -151,15 +153,16 @@
     limits(d) {
       if (!d || !d.groups) return '';
       const shown = P.groups && P.groups.length ? d.groups.filter((g) => P.groups.indexOf(g.id) > -1) : d.groups;
-      if (!shown.length) return '<p class="hh-lead">No groups chosen. Pick the ones to show in Customize.</p>';
-      const open = store.get('hh_acc', null);
-      return '<p class="hh-lead">Your ' + (d.plan === 'free' ? 'Free' : d.plan === 'pro' ? 'Pro' : 'Max') + ' plan' + (d.tier === 'verified' ? ' with Verified' : '') + '. Open a group to see what is left.</p>' + shown.map((g) => {
-        let hot = null;
-        g.rows.forEach((r) => { const pc = rowPct(r); if (pc != null && (!hot || pc > hot.pc)) hot = { pc: pc, l: r.l }; });
-        const isOpen = open ? open.indexOf(g.id) > -1 : (hot && hot.pc >= 75);
-        return '<details class="hh-acc" data-acc="' + g.id + '"' + (isOpen ? ' open' : '') + '><summary><span class="hh-acc-t">' + esc(g.title) + '</span>' + (hot ? '<span class="hh-acc-s' + (hot.pc >= 80 ? ' ' + lvl(hot.pc) : '') + '">' + esc(hot.l) + ' ' + hot.pc + '%</span>' : '<span class="hh-acc-s">No limits near</span>') + '<i class="fa-solid fa-chevron-down"></i></summary>' +
-          '<div class="hh-acc-b">' + g.rows.map(limRow).join('') + '<a class="hh-link" href="' + esc(g.url) + '">Open ' + esc(g.title) + ' <i class="fa-solid fa-arrow-right"></i></a></div></details>';
-      }).join('') + (d.tier === 'free' || d.plan === 'free' ? star('Your plan sets these numbers. Pro, Max and Verified members get more.') : d.plan === 'pro' && d.tier !== 'verified' ? star('Your plan sets these numbers. Max members get more.') : '');
+      if (!shown.length) return '<p class="hh-lead">No services chosen. Pick the ones to show in Customize.</p>';
+      /* the products this member really uses come first (their own visits, collected by the site) */
+      const sorted = shown.map((g, i) => ({ g: g, i: i })).sort((a, b) => ((b.g.visits || 0) - (a.g.visits || 0)) || (a.i - b.i)).map((x) => x.g);
+      const often = sorted.filter((g) => (g.visits || 0) >= 5).slice(0, 2).map((g) => g.id);
+      return '<p class="hh-lead">Your ' + (d.plan === 'free' ? 'Free' : d.plan === 'pro' ? 'Pro' : 'Max') + ' plan' + (d.tier === 'verified' ? ' with Verified' : '') + '. Each service has its own limits.</p><div class="hh-svcs">' + sorted.map((g) => {
+        const ranked = g.rows.map((r) => ({ r: r, pc: rowPct(r) })), withPc = ranked.filter((x) => x.pc != null).sort((a, b) => b.pc - a.pc);
+        const main = (withPc.length ? withPc : ranked).slice(0, 2).map((x) => x.r), rest = g.rows.filter((r) => main.indexOf(r) < 0);
+        return '<article class="hh-svc"><header><h3>' + esc(g.title) + '</h3>' + (often.indexOf(g.id) > -1 ? '<small>You use this often</small>' : '') + '<a class="hh-btn2" href="' + esc(g.url) + '">Open</a></header>' + main.map(limRow).join('') +
+          (rest.length ? '<details class="hh-acc" data-acc="svc-' + g.id + '"><summary><span class="hh-acc-t">All limits</span><i class="fa-solid fa-chevron-down"></i></summary><div class="hh-acc-b">' + rest.map(limRow).join('') + '</div></details>' : '') + '</article>';
+      }).join('') + '</div>' + (d.tier === 'free' || d.plan === 'free' ? star('Your plan sets these numbers. Pro, Max and Verified members get more.') : d.plan === 'pro' && d.tier !== 'verified' ? star('Your plan sets these numbers. Max members get more.') : '');
     },
     perks(d) {
       if (!d) return '';
@@ -200,8 +203,8 @@
     },
     certs(d) {
       if (!d || !d.items || !d.items.length) return '';
-      return '<div class="hh-certs">' + d.items.slice(0, 3).map((x) => '<a class="hh-cert" href="' + esc(x.url) + '"><span class="hh-cimg"><img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="' + esc((x.type || 'Certificate') + ' - ' + (x.event || '')) + '"></span><span class="hh-cm"><b>' + esc(x.event || x.type || 'Certificate') + '</b><small>' + esc((x.type || '') + (x.date ? ' · ' + new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')) + '</small></span></a>').join('') + '</div>' +
-        '<div class="hh-btns"><a class="hh-btn2" href="/certificates/my_certificates">' + (d.total > 3 ? 'See all ' + num(d.total) : 'My certificates') + '</a><a class="hh-btn2" href="/certificates/verify.php">Verify a certificate</a></div>';
+      return '<div class="hh-certs">' + d.items.slice(0, 4).map((x) => '<a class="hh-cert" href="' + esc(x.url) + '"><span class="hh-cimg"><img loading="lazy" decoding="async" src="' + esc(x.img) + '" alt="' + esc((x.type || 'Certificate') + ' - ' + (x.event || '')) + '"></span><span class="hh-cm"><b>' + esc(x.event || x.type || 'Certificate') + '</b><small>' + esc((x.type || '') + (x.date ? ' · ' + new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')) + '</small></span></a>').join('') + '</div>' +
+        '<div class="hh-btns"><a class="hh-btn2" href="/certificates/my_certificates">' + (d.total > 4 ? 'See all ' + num(d.total) : 'My certificates') + '</a><a class="hh-btn2" href="/certificates/verify.php">Verify a certificate</a></div>';
     },
     health(d) {
       if (!d) return '';
@@ -243,7 +246,7 @@
     const m = S[id], coll = (P.collapsed || []).indexOf(id) > -1;
     const more = m.more ? '<a class="hh-more" href="' + m.more[1] + '">' + esc(m.more[0]) + '</a>' : '';
     return '<div class="hh-sh"><span class="hh-grip" draggable="true" data-grip title="Drag to move" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span><h2>' + esc(id === 'contests' && DATA.contests && DATA.contests.open_new ? 'Contests open for you' : m.t) + '</h2>' + more +
-      '<button type="button" class="hh-mn" data-menu="' + id + '" aria-label="Section options"><i class="fa-solid fa-ellipsis"></i></button></div>' +
+      '</div>' +
       '<div class="hh-sb"' + (coll ? ' hidden' : '') + '>' + inner + '</div>';
   }
   function body(id) {
@@ -270,7 +273,8 @@
     const g = $('#hhGrid');
     const keep = $$('details[data-acc]').reduce((a, d) => { a[d.getAttribute('data-acc')] = d.open; return a; }, {});
     g.innerHTML = '<div class="hh-col hh-z-top" id="hhMain" data-z="top"></div>' +
-      '<div class="hh-z-tri"><div class="hh-col" data-z="t1"></div><div class="hh-col" data-z="t2"></div><div class="hh-col" data-z="t3"></div></div>' +
+      '<div class="hh-z-tri"><div class="hh-col" data-z="t1"></div><div class="hh-col" data-z="t2"></div></div>' +
+      '<div class="hh-col hh-z-svc" data-z="svc"></div><div class="hh-col hh-z-certs" data-z="certs"></div>' +
       '<div class="hh-col hh-z-rest" id="hhSide" data-z="rest"></div>' +
       '<div class="hh-col hh-z-full" data-z="full"></div>' +
       '<div class="hh-z-row"><div class="hh-col" data-z="rowL"></div><div class="hh-col" data-z="rowR"></div></div>';
