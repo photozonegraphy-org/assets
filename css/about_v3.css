@@ -1,0 +1,434 @@
+/* About page extras. The page itself uses home_v3.css (same frame, fonts, hero, promo cards and tools as the homepage); this file only styles the blocks the homepage does not have. */
+.pzr .story-text .tag {
+  margin-bottom: 6px
+}
+
+.pzr .story-text .lede {
+  margin-top: 14px
+}
+
+.pzr .story-text .chips {
+  margin-top: 18px
+}
+
+.pzr .pull p+p {
+  margin-top: .8em
+}
+
+.pzr .pull p {
+  font: 500 1.02rem/1.6 var(--f-t)
+}
+
+.pzr .pull p:first-child {
+  font: 600 1.12rem/1.5 var(--f-d)
+}
+
+/* Pillars: three plain columns with a coloured top line, no card boxes. */
+.pzr .pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: clamp(22px, 3vw, 40px);
+  margin-top: clamp(8px, 2vw, 22px)
+}
+
+.pzr .pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 22px;
+  border-top: 3px solid var(--ac, var(--teal))
+}
+
+.pzr .pillar-ic {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--acs, var(--tint));
+  color: var(--acd, var(--teal-d));
+  font-size: 1.1rem;
+  margin-bottom: 4px
+}
+
+.pzr .pillar .tag {
+  margin: 0;
+  color: var(--ac, var(--teal))
+}
+
+.pzr .pillar h3 {
+  font-size: 1.24rem;
+  line-height: 1.25
+}
+
+.pzr .pillar p {
+  color: var(--ink2);
+  font-size: 1rem;
+  line-height: 1.65
+}
+
+/* Map */
+.pzr .mapcard-in {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  overflow: hidden
+}
+
+.pzr .mc-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 22px 26px 12px
+}
+
+.pzr .mc-title b {
+  display: block;
+  font: 700 1.25rem/1.2 var(--f-d)
+}
+
+.pzr .mc-title small {
+  display: block;
+  margin-top: 3px;
+  color: var(--mute);
+  font-size: .98rem
+}
+
+.pzr .mc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+
+.pzr .mc-stats li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 6px 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--f-d)
+}
+
+.pzr .mc-stats strong {
+  font-size: 1.15rem;
+  color: var(--teal-d);
+  font-variant-numeric: tabular-nums
+}
+
+.pzr .mc-stats span {
+  font-size: .86rem;
+  color: var(--ink2);
+  font-weight: 500
+}
+
+.pzr .mc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 8px 26px 16px;
+  border-bottom: 1px solid var(--line)
+}
+
+.pzr .map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font: 500 .88rem var(--f-d);
+  color: var(--ink2)
+}
+
+.pzr .map-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 7px;
+  vertical-align: -1px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--line)
+}
+
+.pzr .legend-member {
+  background: #2563eb
+}
+
+.pzr .legend-visitor {
+  background: #b58110
+}
+
+.pzr .legend-both {
+  background: var(--teal)
+}
+
+.pzr .map-status {
+  font: 500 .86rem var(--f-d);
+  color: var(--mute)
+}
+
+.pzr .map-stage {
+  position: relative;
+  height: clamp(300px, 44vw, 540px);
+  overflow: hidden;
+  background: #e3eef5
+}
+
+.pzr .map-fallback {
+  display: block;
+  width: 100%;
+  height: 100%
+}
+
+.pzr #communityMapFallback rect {
+  fill: #e3eef5
+}
+
+.pzr #communityMapFallback g[fill="#c0d2c6"] {
+  fill: #b9d4cb
+}
+
+.pzr .community-map-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none
+}
+
+.pzr .map-wrap.is-interactive .community-map-container {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto
+}
+
+.pzr .map-wrap.is-interactive .map-fallback {
+  visibility: hidden
+}
+
+.pzr .map-badge {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .95);
+  border: 1px solid var(--line);
+  color: var(--teal-d);
+  font: 600 .84rem var(--f-d);
+  pointer-events: none
+}
+
+.pzr .map-badge::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--teal)
+}
+
+.maplibregl-popup-content {
+  font: 600 .85rem 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  color: #0e1714;
+  padding: 8px 14px;
+  border-radius: 12px
+}
+
+.maplibregl-popup-tip {
+  display: none
+}
+
+.pzr .fallback-marker {
+  cursor: pointer
+}
+
+.pzr .fallback-marker:focus {
+  outline: none;
+  stroke: var(--ink);
+  stroke-width: 3px
+}
+
+.pzr .country-directory {
+  margin-top: 20px
+}
+
+.pzr .country-directory summary {
+  cursor: pointer;
+  color: var(--teal-d);
+  font: 600 .96rem var(--f-d);
+  padding: 8px 0
+}
+
+.pzr .country-directory ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+  padding: 12px 0
+}
+
+.pzr .country-directory li {
+  padding: 7px 16px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: .92rem
+}
+
+.pzr .map-credit {
+  margin-top: 12px;
+  font-size: .78rem;
+  color: var(--mute);
+  text-align: right
+}
+
+@media(max-width:640px) {
+  .pzr .mc-top {
+    padding: 18px 16px 10px
+  }
+
+  .pzr .mc-bar {
+    padding: 8px 16px 14px
+  }
+
+  .pzr .map-stage {
+    height: 330px
+  }
+
+  .pzr .map-badge {
+    left: 10px;
+    top: 10px;
+    font-size: .78rem;
+    padding: 6px 12px
+  }
+
+  .pzr .map-credit {
+    text-align: left
+  }
+}
+
+/* Team people */
+.pzr .juror-tag {
+  display: block;
+  font-size: .88rem;
+  color: var(--mute);
+  line-height: 1.4;
+  margin-top: 4px
+}
+
+.pzr .juror-photo.noimg::before {
+  content: attr(data-i);
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  font: 700 2.4rem var(--f-d);
+  color: var(--acd, var(--teal-d))
+}
+
+/* Thank-you section: plain rows, round pictures. */
+.pzr .thanks {
+  display: grid;
+  gap: clamp(26px, 4vw, 44px)
+}
+
+.pzr .thank {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: clamp(20px, 3.6vw, 44px);
+  align-items: start;
+  padding-top: clamp(22px, 3vw, 34px);
+  border-top: 1px solid var(--line)
+}
+
+.pzr .thank:first-child {
+  border-top: 0;
+  padding-top: 0
+}
+
+.pzr .tphoto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  aspect-ratio: 3/4;
+  overflow: hidden;
+  background: var(--acs, var(--tint));
+  border-radius: 999px 999px 18px 18px
+}
+
+.pzr .tphoto::before {
+  content: attr(data-i);
+  font: 700 2.4rem var(--f-d);
+  color: var(--acd, var(--teal-d))
+}
+
+.pzr .tphoto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover
+}
+
+.pzr .thank h3 {
+  font-size: 1.35rem
+}
+
+.pzr .thank-meta {
+  margin: 4px 0 14px;
+  font: 600 .95rem/1.4 var(--f-d);
+  color: var(--ac, var(--teal-d))
+}
+
+.pzr .thank-body p {
+  color: var(--ink2);
+  line-height: 1.7
+}
+
+.pzr .thank .pull {
+  margin-top: 18px
+}
+
+@media(max-width:700px) {
+  .pzr .thank {
+    grid-template-columns: 1fr
+  }
+
+  .pzr .tphoto {
+    width: 120px
+  }
+}
+
+/* Longer answers in the questions list */
+.pzr .faq .faq-a {
+  padding: 0 0 18px;
+  color: var(--ink2)
+}
+
+.pzr .faq .faq-a p {
+  padding: 0
+}
+
+.pzr .faq .faq-a p+p {
+  margin-top: .8em
+}
+
+.pzr .sec.s-dark .head .lede {
+  color: #cdd9d3
+}
+
+.pzr .sec[id] {
+  scroll-margin-top: calc(var(--nav-h) + 12px)
+}
