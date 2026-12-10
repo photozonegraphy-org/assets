@@ -38,3 +38,9 @@ Logs are kept on your computer (60 days) and a summary of every run shows in Set
 - `photozone-sync doctor` checks Node, the token, the jobs, the folders, the free disk space and whether the watcher is running, and says what to fix.
 - Job options set on the website: skip hidden files, wait until a file has not changed for N minutes, files at the same time, max files per run, quiet hours, chosen weekdays, a safety stop for removals and failure alerts.
 - Safety stop: files are never moved to the trash when any file failed in the run, when the folder looks empty or disconnected, or when more than the chosen share of files would go.
+
+## New in 1.7
+
+- Space check before anything moves: the Cloud says whether the free space, the biggest file and the file size limit fit, and this computer checks its own free disk space before a restore (and the temporary folder before locking a big file). If something does not fit, nothing is transferred and the reason is logged and reported.
+- Big files (video, RAW, archives, up to 200 GB each) go up in parts. If the connection drops, the parts that arrived are kept and the next run (or the retry after a minute) sends only the missing parts, for up to 11 hours.
+- The tool refuses to talk to any address that is not https (except localhost for testing).

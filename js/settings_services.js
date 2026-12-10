@@ -291,7 +291,8 @@
     }).catch(function (e) { box.innerHTML = '<div class="row"><div class="row-text"><div class="row-desc" style="color:' + BAD + '">' + esc(e.message) + '</div></div></div>'; });
   }
   function refresh() { load(); loadRuns(); if (fold && fold.open) report(); }
-  function start() { if (started) return; started = true; refresh(); }
+  function start() { if (started) return; started = true; refresh(); post({ action: 'digest' }).then(function (d) { var c = $('sjDigest'); if (c) c.checked = !!d.on; }).catch(function () { }); }
+  var dg = $('sjDigest'); if (dg) dg.addEventListener('change', function () { var on = dg.checked; post({ action: 'digest', on: on }).then(function () { msg(on ? 'The daily summary email is on.' : 'The daily summary email is off.'); }).catch(function (x) { dg.checked = !on; msg(x.message, true); }); });
   function msg(t, bad) { var m = $('sjMsg'); m.textContent = t; m.style.color = bad ? BAD : ''; }
 
   var pz = { sig: null, tok: null, files: null }, unchanged = 0, fastUntil = 0, timer = 0, busy = false;

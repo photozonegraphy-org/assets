@@ -15,9 +15,10 @@
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
+if (!/^https:\/\//i.test(API) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(API)) { console.error('PZ_API must start with https:// (your token is never sent over plain http).'); process.exit(1); }
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
 const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock'), WLOCK = path.join(HOME, 'watch.lock'), BEAT = path.join(HOME, 'watch.beat');
 const TOKEN_RE = /^[0-9]{5}-pzg-[A-Za-z0-9]{54}$/;
@@ -63,15 +64,16 @@ async function api(r, body, query) {
     return j.data !== undefined ? j.data : j;
   }
 }
+const RETRY_MS = Number(process.env.PZ_RETRY_MS) || 2000;
 async function putBytes(url, contentType, buf) {
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf });
       if (res.ok) return res.headers.get('etag') || '';
       if (res.status < 500 && res.status !== 429) throw Object.assign(new Error('Storage refused the upload (' + res.status + ')'), { fatal: true });
-    } catch (e) { if (e.fatal || attempt >= 3) throw e; }
-    if (attempt >= 3) throw new Error('Upload failed after retries');
-    await sleep(2000 * (attempt + 1));
+    } catch (e) { if (e.fatal || attempt >= 7) throw e; }
+    if (attempt >= 7) throw new Error('Upload failed after retries');
+    await sleep(Math.min(60000, RETRY_MS * 2 ** attempt));      // 2s, 4s, 8s ... up to a minute: a short network drop does not fail the file
   }
 }
 
@@ -161,6 +163,17 @@ async function runJob(name, job, opts) {
   const cap = Number(job.maxFiles) || 0;
   if (cap > 0 && toUp.length + toDown.length > cap) { toUp.length = Math.min(toUp.length, cap); toDown.length = Math.min(toDown.length, cap - toUp.length); S.warn = 'Limited to ' + cap + ' files in this run. The rest follows in the next run.'; log('info', S.warn); }
   log('info', 'Plan: ' + toUp.length + ' to upload, ' + toDown.length + ' to download, ' + S.skip + ' unchanged');
+  /* the check before anything moves: the Cloud says whether the space, the biggest file and the size limits fit; this computer says whether its own drive has room */
+  {
+    const upBytes = toUp.reduce((n, [, l]) => n + l.size, 0), largest = toUp.reduce((n, [, l]) => Math.max(n, l.size), 0), downBytes = toDown.reduce((n, [, c]) => n + c.size, 0);
+    const pre = []; let info = null;
+    if (toUp.length) { try { info = await api('sync_preflight', { files: toUp.length, up_bytes: upBytes, largest }); if (!info.ok) pre.push(...info.problems); } catch (e) { log('warn', 'Could not run the space check, going on', { error: e.message }); } }
+    const freeOf = (dir) => { try { const sf = fs.statfsSync(dir); return Number(sf.bavail) * Number(sf.bsize); } catch (_) { return null; } };
+    if (toDown.length) { const f = freeOf(local); if (f != null && downBytes + 536870912 > f) pre.push('This computer has ' + human(f) + ' free where the folder is, but ' + human(downBytes) + ' must be downloaded (and 512 MB is kept free).'); }
+    if (M && largest) { const f = freeOf(os.tmpdir()); if (f != null && largest + 536870912 > f) pre.push('Not enough free space in the temporary folder (' + human(f) + ') to lock the biggest file (' + human(largest) + ') before upload.'); }
+    log('info', 'Space check: ' + human(upBytes) + ' to upload, ' + human(downBytes) + ' to download' + (info ? ', ' + human(info.free) + ' free in the Cloud' : ''));
+    if (pre.length) { const msg = pre.join(' '); log('error', 'Stopped before transferring anything', { reason: msg }); S.fail++; S.firstError = 'Stopped before transferring: ' + msg; if (opts.dry) console.log('  ! ' + msg); toUp.length = 0; toDown.length = 0; }
+  }
   if (opts.dry) { toUp.forEach(([r]) => console.log('  upload   ' + r)); toDown.forEach(([r]) => console.log('  download ' + r)); return S; }
   const conc = Math.min(4, Math.max(1, Number(job.threads) || Number(job.concurrency) || 2)), made = new Map();
   let lastSave = Date.now(); const save = () => { writeJson(stFile, state); lastSave = Date.now(); };
@@ -174,28 +187,39 @@ async function runJob(name, job, opts) {
       const st0 = await fsp.stat(full); if (st0.size !== (l.plain || l.size) || Math.floor(st0.mtimeMs) !== l.mtime) { S.skip++; log('warn', 'Changed while reading, next run', { path: rel }); return; }
       if (M) { tmpEnc = await encryptToTmp(full, M); full = tmpEnc; }
       try {
-      const start = await api('upload_start', { name, size: l.size, folder: folderId });
+      /* an upload that stopped half way (network drop, computer asleep) continues with the parts that are still missing, for up to 11 hours */
+      state.pending = state.pending || {}; let start = null, parts = [], keepOpen = false;
+      const pend = !M && state.pending[rel];
+      if (pend && pend.size === l.size && pend.mtime === l.mtime && Date.now() - pend.t < 11 * 3600000) {
+        try { const r = await api('upload_resume', { file_id: pend.file_id }); start = { file_id: r.file_id, mode: 'multipart', part_size: r.part_size, total_parts: r.total_parts, content_type: pend.ct }; parts = pend.parts.slice(); log('info', 'Continuing an upload that stopped', { path: rel, partsDone: parts.length, of: r.total_parts }); } catch (_) { delete state.pending[rel]; }
+      } else if (pend) delete state.pending[rel];
+      if (!start) start = await api('upload_start', { name, size: l.size, folder: folderId });
       try {
         if (start.mode === 'multipart') {
-          const fh = await fsp.open(full, 'r'); const parts = [];
+          if (!M) state.pending[rel] = { file_id: start.file_id, size: l.size, mtime: l.mtime, t: Date.now(), ct: start.content_type, parts }; keepOpen = !M;
+          const fh = await fsp.open(full, 'r'); const donePart = new Set(parts.map((x) => x.part_number));
           try {
             for (let n = 1; n <= start.total_parts; n += 8) {
-              const nums = []; for (let k = n; k < n + 8 && k <= start.total_parts; k++) nums.push(k);
+              const nums = []; for (let k = n; k < n + 8 && k <= start.total_parts; k++) if (!donePart.has(k)) nums.push(k);
+              if (!nums.length) continue;
               const urls = (await api('upload_parts', { file_id: start.file_id, parts: nums })).urls;
               for (const k of nums) {
                 const buf = Buffer.alloc(Math.min(start.part_size, l.size - (k - 1) * start.part_size)); await fh.read(buf, 0, buf.length, (k - 1) * start.part_size);
                 const tp = Date.now(); parts.push({ part_number: k, etag: (await putBytes(urls[String(k)], start.content_type, buf)).replace(/"/g, '') }); await throttle(buf.length, tp);
+                if (keepOpen) { state.pending[rel].parts = parts; save(); }
               }
             }
           } finally { await fh.close(); }
+          parts.sort((x, y) => x.part_number - y.part_number);
           await api('upload_complete', { file_id: start.file_id, parts });
         } else { const tp = Date.now(), data = await fsp.readFile(full); await putBytes(start.upload_url, start.content_type, data); await throttle(data.length, tp); }
         const done = await api('upload_finish', { file_id: start.file_id });
         if (done.size && done.size !== l.size) throw new Error('Size on the Cloud differs');
         if (old) await api('trash', { ids: [old.id] }).catch(() => { /* the old copy stays; harmless */ });
+        delete state.pending[rel];
         state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: start.file_id, cloudSize: l.size };
         S.up++; S.bytesUp += l.size; log('info', 'Uploaded', { path: rel, bytes: l.size });
-      } catch (e) { await api('upload_abort', { file_id: start.file_id }).catch(() => {}); throw e; }
+      } catch (e) { if (keepOpen && e.status !== 404 && !/refused|Incomplete|Invalid/i.test(e.message)) { save(); log('warn', 'Upload stopped, it continues at the next run', { path: rel, partsDone: parts.length }); } else { delete state.pending[rel]; await api('upload_abort', { file_id: start.file_id }).catch(() => {}); } throw e; }
       } finally { if (tmpEnc) await fsp.unlink(tmpEnc).catch(() => {}); }
     } catch (e) { fail(rel, e); if (e.status === 429 && /refused/i.test(e.message)) throw e; }
     if (Date.now() - lastSave > 30000) save();

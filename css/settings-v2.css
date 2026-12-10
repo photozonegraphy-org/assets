@@ -143,3 +143,24 @@
 .st .group > :last-child { margin-bottom: 0; }
 .st .soc-list { margin: 0; }
 .st .pill:empty { display: none; }
+
+/* Backups and sync form: lines wrap, checkboxes stay small */
+#syncJobForm.sj-form{max-width:640px;margin-top:14px}
+#syncJobForm .sj-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+#syncJobForm .sj-line>.input,#syncJobForm .sj-line>select{flex:1 1 200px;width:auto;min-width:0}
+#syncJobForm>.input{width:100%;margin-bottom:10px}
+#syncJobForm #sjCloud{flex:1 1 260px}
+#syncJobForm .sj-info{flex:1 1 220px;margin:0}
+#syncJobForm .sj-more>.input{width:100%;margin-bottom:10px}
+#syncJobForm .sj-cap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--text-2,#555);margin:0}
+#syncJobForm .sj-cap .input{flex:0 1 auto;width:auto}
+#syncJobForm .sj-det{margin-bottom:12px}
+#syncJobForm .sj-det>summary{cursor:pointer;font-weight:500;padding:4px 0}
+#syncJobForm .sj-more{padding-top:10px}
+#syncJobForm .sj-days{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:12px}
+#syncJobForm .sj-days .sj-cap{flex:1 0 100%}
+#syncJobForm .sj-checks{display:grid;gap:10px;margin-bottom:6px}
+#syncJobForm .sj-chk{display:flex;flex-direction:row;gap:8px;align-items:center;width:auto;margin:0;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+#syncJobForm .sj-chk input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;padding:0}
+#syncJobForm input[type=time]{width:auto;min-width:130px}
+#syncJobForm #sjSave{margin-top:6px}
