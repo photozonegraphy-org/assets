@@ -1,0 +1,66 @@
+/* Team page extras. The page uses home_v3.css (same frame, fonts, hero and sections as the homepage); this file only styles people cards, the search and the load-more buttons. */
+.pzr .wrap.wide{max-width:1320px}
+.pzr .head.split .lede{max-width:56ch}
+.pzr .head.split .pill{white-space:nowrap;font-size:.9rem;padding:6px 16px;background:var(--acs,var(--tint));color:var(--acd,var(--teal-d))}
+
+/* People: square pictures, a thin rule, plain text. No card boxes. */
+.pzr .people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:30px 22px}
+@media(max-width:560px){.pzr .people-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}}
+@media(max-width:340px){.pzr .people-grid{grid-template-columns:1fr}}
+.pzr .person-card{position:relative;display:flex;flex-direction:column;height:100%;background:none;border:0}
+.pzr .pc-media{position:relative}
+.pzr .pc-img{position:relative;display:grid;place-items:center;aspect-ratio:4/5;overflow:hidden;background:var(--acs,var(--tint));border-radius:6px}
+.pzr .pc-img::before{content:attr(data-i);font:700 3rem var(--f-d);color:var(--acd,var(--teal-d))}
+.pzr .pc-imglink{position:absolute;inset:0;display:block}
+.pzr .pc-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s var(--ease)}
+.pzr .person-card:hover .pc-photo{transform:scale(1.03)}
+.pzr .pc-seal{display:none}
+.pzr .pc-body{display:flex;flex-direction:column;flex:1;padding:10px 0 0;margin-top:10px;border-top:2px solid var(--ac,var(--teal))}
+.pzr .pc-name{font:700 1.1rem/1.25 var(--f-d);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.pzr a.pc-name:hover{color:var(--acd,var(--teal-d));text-decoration:underline;text-underline-offset:3px}
+.pzr .pc-role{margin-top:3px;font:600 .9rem/1.35 var(--f-t);color:var(--ac,var(--teal))}
+.pzr .pc-sub{margin-top:4px;font-size:.92rem;line-height:1.45;color:var(--mute)}
+.pzr .pc-eval{margin-top:6px;font:600 .8rem var(--f-t);color:var(--ink2)}
+.pzr .pc-foot{margin-top:auto;padding-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pzr .pc-country{font:600 .8rem var(--f-t);padding:2px 11px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink2)}
+.pzr .pc-mail{display:inline-flex;align-items:center;gap:5px;font:700 .8rem var(--f-t);padding:3px 12px;border-radius:999px;color:var(--teal-d);background:#fff;border:1.5px solid var(--ac,var(--teal));text-decoration:none}
+.pzr .pc-mail:hover{background:var(--ac,var(--teal));color:#fff}
+.pzr .person-card--matched{outline:3px solid var(--ac,var(--teal));outline-offset:6px;border-radius:6px}
+.pzr .load-more-wrap{margin-top:30px}
+.pzr .lm-count{margin-left:6px;font-weight:500;opacity:.8}
+
+/* Longer answers */
+.pzr .faq .faq-a{padding:0 0 18px;color:var(--ink2)}
+.pzr .faq .faq-a p+p{margin-top:.8em}
+.pzr .sec.s-dark .head .lede{color:#cdd9d3}
+.pzr .sec[id]{scroll-margin-top:calc(var(--nav-h) + 12px)}
+
+/* Search button and window */
+.pzr .search-fab{position:fixed;right:clamp(14px,3vw,28px);bottom:clamp(14px,3vw,28px);z-index:600;width:54px;height:54px;border:0;cursor:pointer;display:grid;place-items:center;background:var(--teal-d);color:#fff;border-radius:50%;box-shadow:0 10px 24px -8px rgba(7,73,61,.6);transition:background .2s,transform .2s}
+.pzr .search-fab:hover{background:var(--teal);transform:translateY(-2px)}
+.pzr .search-modal{position:fixed;inset:0;z-index:900;display:flex;align-items:flex-start;justify-content:center;opacity:0;visibility:hidden;transition:opacity .18s,visibility 0s linear .18s}
+.pzr .search-modal.open{opacity:1;visibility:visible;transition:opacity .18s}
+.pzr .search-modal-backdrop{position:absolute;inset:0;background:rgba(14,23,20,.55)}
+body.search-modal-lock{overflow:hidden}
+.pzr .search-modal-panel{position:relative;width:min(680px,100% - 32px);margin-top:clamp(40px,8vh,110px);background:#fff;border-radius:var(--rad);box-shadow:0 30px 80px -20px rgba(14,23,20,.6);max-height:min(72vh,640px);display:flex;flex-direction:column;overflow:hidden;transform:translateY(-10px);transition:transform .18s}
+.pzr .search-modal.open .search-modal-panel{transform:none}
+.pzr .search-modal-bar{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-shrink:0}
+.pzr .search-ic{color:var(--mute);flex:none}
+.pzr .search-modal-bar input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:500 1rem var(--f-t);color:var(--ink)}
+.pzr .search-count{font:600 .8rem var(--f-t);color:var(--mute);white-space:nowrap}
+.pzr .search-modal-close{width:30px;height:30px;border-radius:50%;border:0;background:var(--soft);color:var(--ink2);font-size:1.25rem;line-height:1;cursor:pointer;flex:none}
+.pzr .search-modal-close:hover{background:var(--tint)}
+.pzr .search-results{overflow-y:auto;flex:1}
+.pzr .search-empty{padding:40px 20px;text-align:center;color:var(--mute)}
+.pzr .search-result-item{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.pzr .search-result-item:last-child{border-bottom:0}
+.pzr .search-result-item:hover{background:var(--soft)}
+.pzr .sri-img{width:40px;height:50px;object-fit:cover;border-radius:4px;border:1px solid var(--line);flex:none;background:var(--tint)}
+.pzr .sri-img--empty{display:grid;place-items:center;color:var(--mute)}
+.pzr .sri-info{flex:1;min-width:0}
+.pzr .sri-name{font:700 .95rem var(--f-d);color:var(--ink)}
+.pzr .sri-role{font-size:.9rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pzr .sri-email{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:var(--teal-d);background:var(--soft);flex:none}
+.pzr .sri-tag{font:700 .72rem var(--f-t);padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--teal-d);flex:none}
+.pzr .sri-tag.jury{background:#eaf0ff;color:#2054c9}.pzr .sri-tag.past{background:#e6f6f0;color:#0f8a6b}.pzr .sri-tag.team{background:#fbeee0;color:#b3560a}.pzr .sri-tag.ambassador{background:#f4e9f8;color:#8a3ea6}
+@media(max-width:480px){.pzr .search-modal-panel{margin-top:0;width:100%;height:100%;max-height:100%;border-radius:0}.pzr .search-fab{width:48px;height:48px}.pzr .sri-tag{display:none}}
