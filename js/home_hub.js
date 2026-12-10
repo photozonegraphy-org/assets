@@ -138,16 +138,16 @@
     picks(d) {
       if (!d || !d.items || !d.items.length) return '';
       const personal = d.items.some((x) => x.personal);
-      return '<div class="hh-tools2"><span class="hh-mute">' + (personal ? 'Chosen from what you view, like and follow.' : 'The newest photos in the gallery.') + '</span><button type="button" class="hh-btn2" data-shuffle><i class="fa-solid fa-shuffle"></i> Shuffle</button></div><div class="hh-masonry">' + d.items.map((x) =>
-        '<div class="hh-mi"><a class="hh-mia" href="' + esc(x.url) + '" title="' + esc(x.title || 'Untitled') + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="' + esc(x.title || 'Photo') + '"' + (x.w && x.h ? ' width="' + x.w + '" height="' + x.h + '"' : '') + '></a>' + (x.user ? '<a class="hh-mo" href="/@' + encodeURIComponent(x.user) + '">' + (x.avatar ? '<img class="hh-moa" src="' + esc(x.avatar) + '" alt="" width="30" height="30" loading="lazy">' : '<span class="hh-moa"><i class="fa-solid fa-user"></i></span>') + '<span class="hh-mot"><b>' + esc(x.by || x.user) + '</b><i>@' + esc(x.user) + (x.country ? ' · ' + esc(x.country) : '') + '</i></span></a>' : '') + '</div>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
+      return '<div class="hh-tools2"><span class="hh-mute">' + (personal ? 'Chosen from what you view, like and follow.' : 'The newest photos in the gallery.') + '</span><button type="button" class="hh-btn2" data-shuffle><i class="fa-solid fa-shuffle"></i> Shuffle</button></div><div class="hh-masonry">' + d.items.map((x, i) =>
+        '<div class="hh-mi" data-imgt-id="' + (+x.id || 0) + '" data-imgt-surface="member_home" data-imgt-src="' + (x.personal ? 'personalized' : 'popular') + '" data-imgt-pos="' + i + '"><a class="hh-mia" href="' + esc(x.url) + '" title="' + esc(x.title || 'Untitled') + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt="' + esc(x.title || 'Photo') + '"' + (x.w && x.h ? ' width="' + x.w + '" height="' + x.h + '"' : '') + '></a>' + (x.user ? '<a class="hh-mo" href="/@' + encodeURIComponent(x.user) + '">' + (x.avatar ? '<img class="hh-moa" src="' + esc(x.avatar) + '" alt="" width="30" height="30" loading="lazy">' : '<span class="hh-moa"><i class="fa-solid fa-user"></i></span>') + '<span class="hh-mot"><b>' + esc(x.by || x.user) + '</b><i>@' + esc(x.user) + (x.country ? ' · ' + esc(x.country) : '') + '</i></span></a>' : '') + '</div>').join('') + '</div>' + (personal ? star('Open the feed to keep scrolling through more.') : '');
     },
     community(d) {
       if (!d) return '';
       let h = '';
-      if (d.strip && d.strip.length) h += '<h3 class="hh-h3">New from people you follow</h3><div class="hh-strip">' + d.strip.map((x) => '<a href="' + esc(x.url) + '" title="' + esc((x.title || 'Untitled') + ' by ' + (x.by || '')) + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""></a>').join('') + '</div>';
+      if (d.strip && d.strip.length) h += '<h3 class="hh-h3">New from people you follow</h3><div class="hh-strip">' + d.strip.map((x) => '<a href="' + esc(x.url) + '" data-imgt-id="' + (+x.id || 0) + '" data-imgt-surface="member_home" data-imgt-src="following" title="' + esc((x.title || 'Untitled') + ' by ' + (x.by || '')) + '"><img loading="lazy" decoding="async" src="' + esc(x.thumb) + '" alt=""></a>').join('') + '</div>';
       else if (!d.following) h += '<p class="hh-lead">Follow photographers and their new photos will show here.</p>';
       if (d.suggested && d.suggested.length) h += '<h3 class="hh-h3">People you may like</h3><ul class="hh-list">' + d.suggested.map((p) =>
-        '<li class="hh-row"><a class="hh-who" href="/@' + encodeURIComponent(p.user) + '">' + (p.avatar ? '<img src="' + esc(p.avatar) + '" alt="" width="38" height="38" loading="lazy">' : '<span class="hh-av"><i class="fa-solid fa-user"></i></span>') +
+        '<li class="hh-row" data-imgt-id="' + (+p.id || 0) + '" data-imgt-ent="profile" data-imgt-surface="member_home" data-imgt-src="suggested"><a class="hh-who" href="/@' + encodeURIComponent(p.user) + '">' + (p.avatar ? '<img src="' + esc(p.avatar) + '" alt="" width="38" height="38" loading="lazy">' : '<span class="hh-av"><i class="fa-solid fa-user"></i></span>') +
         '<span class="hh-rt"><span class="hh-b">' + esc(p.name) + (p.verified ? ' <i class="fa-solid fa-circle-check hh-vf" title="Verified"></i>' : '') + '</span><small>' + [p.followers ? plural(num(p.followers), 'follower', 'followers') : '', p.imps ? num(p.imps) + ' impressions' : ''].filter(Boolean).join(' · ') + '</small></span></a>' +
         '<button type="button" class="hh-btn2" data-follow="' + p.id + '">Follow</button></li>').join('') + '</ul>';
       return h;
@@ -279,18 +279,25 @@
     else if (j.last == null) st = '<span class="hh-st">Not run yet</span>';
     else st = j.fail ? '<span class="hh-st bad">' + plural(j.fail, 'file failed', 'files failed') + '</span>' : '<span class="hh-st ok">OK</span>';
     let live = '';
-    if (j.req) live = j.now && (j.now.files || j.now.file) ? '<small class="hh-bkl">' + (j.now.files ? plural(num(j.now.files), 'file', 'files') + ' added so far' : 'Started') + (j.now.file ? ' · Sending ' + esc(j.now.file) : '') + '</small>' : '<small class="hh-bkl">' + (d.online ? 'Asked just now. The tool starts it within a minute.' : 'Asked. It starts when the tool is running on your computer.') + '</small>';
+    if (j.req) live = j.now && (j.now.files || j.now.file) ? '<small class="hh-bkl">' + (j.now.dl ? plural(num(j.now.files), 'file', 'files') + ' received so far' + (j.now.file ? ' · Now: ' + esc(j.now.file) : '') : (j.now.files ? plural(num(j.now.files), 'file', 'files') + ' added so far' : 'Started') + (j.now.file ? ' · Sending ' + esc(j.now.file) : '')) + '</small>' : '<small class="hh-bkl">' + (d.online ? 'Asked just now. The tool starts it within a minute.' : 'Asked. It starts when the tool is running on your computer.') + '</small>';
     const last = j.last ? esc(ago(j.last)) + (j.up != null ? ' · ' + num(j.up) + ' up, ' + num(j.down) + ' down' : '') + (j.secs ? ' · ' + dur(j.secs) : '') : '';
     return '<li class="hh-bkr" data-job="' + esc(j.name) + '"><span class="hh-rt"><span class="hh-b">' + esc(j.name) + ' ' + st + '</span><small>' + esc((MODES[j.mode] || j.mode) + ' · ' + j.cloud) + '</small>' +
       (last ? '<small>Last run: ' + last + '</small>' : '') + '<small>Next run: ' + esc(nextRun(j)) + '</small>' + (j.why ? '<small class="hh-bad">* ' + esc(j.why) + '</small>' : '') + live + '</span>' +
       '<button type="button" class="hh-btn2" data-bk-run="' + esc(j.name) + '"' + (!j.on || j.req ? ' disabled' : '') + '>' + (j.req ? 'Requested' : 'Run now') + '</button></li>';
   }
+  /* the 90 day strip at the bottom: one thin bar for each day, green when the day was fully up */
+  function drawFoot() {
+    const el = $('#hhUp'), s = DATA.status; if (!el) return;
+    if (!s || !s.bars || !s.bars.length) { el.innerHTML = ''; return; }
+    const days = s.bars, cls = (b) => b == null ? 'n' : b >= 99.9 ? 'g' : b >= 98 ? 'y' : 'r';
+    el.innerHTML = '<div class="hh-upb">' + days.map((b) => '<i class="' + cls(b) + '" title="' + (b == null ? 'No data' : b + '% up') + '"></i>').join('') + '</div><div class="hh-upl"><span>' + days.length + ' days ago</span><span>PhotoZone uptime' + (s.pct90 != null ? ': ' + s.pct90 + '% over ' + days.length + ' days' : '') + '</span><span>Today</span></div>';
+  }
   /* ------------------------------------------------------------ site status line at the top */
   function drawStatus() {
     const el = $('#hhStatus'), s = DATA.status; if (!el) return;
     if (!s) { el.innerHTML = ''; return; }
-    el.innerHTML = '<span class="hh-dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + (s.ok ? 'All systems working' : esc(s.down.join(', ')) + ' may be slow or down') +
-      (s.pct != null && s.days >= 1 ? ' · Uptime ' + s.pct + '% over ' + (s.days >= 30 ? '30 days' : plural(s.days, 'day', 'days')) : '') + ' · Checked ' + esc(ago(s.ts));
+    const up = s.pct24 != null ? s.pct24 + '% uptime in the last 24 hours' : s.pct != null ? s.pct + '% uptime' : '';
+    el.innerHTML = '<span class="hh-dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + (s.ok ? 'PhotoZone servers are running normally' : esc(s.down.join(', ')) + ' may be slow or down') + (up ? ' · ' + up : '') + ' · Last checked ' + esc(ago(s.ts)) + ' · <a href="/status">Status page</a>';
   }
 
   /* ------------------------------------------------------------ placing sections */
@@ -370,7 +377,7 @@
     aiNote();
     tick();
   }
-  function tick() { $$('.hh-cd').forEach((e) => { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); drawStatus(); if (DATA.backup && $('#sec-backup')) softSection('backup'); }
+  function tick() { $$('.hh-cd').forEach((e) => { e.textContent = cdText(+e.getAttribute('data-ts'), e.getAttribute('data-p')); }); drawStatus(); drawFoot(); if (DATA.backup && $('#sec-backup')) softSection('backup'); }
   setInterval(tick, 30000);
 
   /* ------------------------------------------------------------ loading */
@@ -378,7 +385,7 @@
     L1 = L2 = false; build();
     api('board&part=1').then((j) => {
       if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); LAYOUT = norm(j.layout || LAYOUT, P.smart !== false); }
-      L1 = true; build(); sub(); shortcuts(); drawStatus();
+      L1 = true; build(); sub(); shortcuts(); drawStatus(); drawFoot();
     });
     api('board&part=2').then((j) => {
       if (j.success) { Object.keys(j.sections).forEach((k) => { DATA[k] = j.sections[k]; }); WK = DATA.work ? { sort: DATA.work.sort || P.photo_sort || 'recent', items: DATA.work.items.slice(), total: DATA.work.total, more: DATA.work.more } : null; }
@@ -602,7 +609,7 @@
       PING.busy = false;
       if (!j || !j.success) { PING.quiet++; return; }
       let moved = false;
-      if (j.status && JSON.stringify(j.status) !== JSON.stringify(DATA.status)) { DATA.status = j.status; drawStatus(); }
+      if (j.status && JSON.stringify(j.status) !== JSON.stringify(DATA.status)) { DATA.status = j.status; drawStatus(); drawFoot(); }
       if (JSON.stringify(j.backup) !== JSON.stringify(DATA.backup)) { DATA.backup = j.backup; moved = true; if ($('#sec-backup') && j.backup) softSection('backup'); else build(); }
       if (PING.sig !== null && j.sig !== PING.sig) { moved = true; pullChanges(); }
       PING.sig = j.sig; PING.quiet = moved ? 0 : PING.quiet + 1;

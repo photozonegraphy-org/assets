@@ -218,7 +218,8 @@ a.hh-b:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hh-cert:hover .hh-cm b { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- services: one card for each product */
-.hh-svcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; align-items: start; }
+.hh-svcs { column-width: 290px; column-gap: 12px; }
+.hh-svcs > * { break-inside: avoid; margin: 0 0 12px; display: block; }
 .hh-svc { border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px 8px; background: #fff; min-width: 0; }
 .hh-svc > header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .hh-svc h3 { font-size: 14.5px; font-weight: 700; flex: none; }
@@ -296,7 +297,7 @@ a.hh-b:hover { text-decoration: underline; text-underline-offset: 3px; }
   .hh-num { padding: 2px 12px; }
   .hh-num:nth-child(odd) { border-left: 0; padding-left: 0; }
   .hh-num b { font-size: 22px; }
-  .hh-svcs { grid-template-columns: minmax(0, 1fr); }
+  .hh-svcs { column-width: auto; column-count: 1; }
   .hh-sub { font-size: 12.5px; }
 }
 
@@ -329,3 +330,12 @@ a.hh-b:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hh-z-rest.stack > .hh-sec { margin: 0; }
 @media (max-width: 900px) { .hh-z-pair, .hh-z-pair.p1 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .hh-bk { grid-template-columns: minmax(0, 1fr); } .hh-bkr { flex-direction: column; } .hh-bkr .hh-btn2 { align-self: flex-start; } }
+
+.hh-bkr .hh-b { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
+.hh-bkr .hh-b .hh-st { flex: none; margin-left: 4px; white-space: nowrap; }
+.hh-up { flex: 1 1 100%; margin-top: 8px; }
+.hh-upb { display: flex; gap: 2px; height: 22px; max-width: 520px; margin: 0 auto; }
+.hh-upb i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #e4e4e4; }
+.hh-upb i.g { background: #2fb860; } .hh-upb i.y { background: #e5b422; } .hh-upb i.r { background: #d9433c; }
+.hh-upl { display: flex; justify-content: space-between; max-width: 520px; margin: 4px auto 0; font-size: 12px; color: var(--mute); }
+.hh-upl a { color: inherit; }
