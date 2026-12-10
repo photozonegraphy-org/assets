@@ -39,7 +39,7 @@
     var p = r.reply, g = p.gmail || {}, canG = g.enabled && g.connected && p.email_known;
     var via = canG && p.default_via === 'gmail' ? 'gmail' : 'pz';
     var h = '<div class="mb-composer" id="mbxComposer"><div class="mb-fld" style="margin:0 0 8px"><textarea id="mbxBody" maxlength="5000" placeholder="Write your reply" aria-label="Reply">' + esc(p.draft ? p.draft.body : (p.signature ? '\n\n' + p.signature : '')) + '</textarea></div>' +
-      '<div class="mb-fld" style="margin:0 0 8px" id="mbxAttWrap"' + (p.draft && p.draft.attach ? '' : ' hidden') + '><input id="mbxAttach" type="url" maxlength="500" placeholder="Link to files: PhotoZone Cloud share or gallery, Google Drive" value="' + esc(p.draft ? p.draft.attach || '' : '') + '"></div>' +
+      '<div class="mb-fld" style="margin:0 0 8px" id="mbxAttWrap"' + (p.draft && p.draft.attach ? '' : ' hidden') + '><input id="mbxAttach" type="url" maxlength="500" placeholder="Link to files: PhotoZone Cloud gallery or share, PhotoZone Transfer, Google Drive" value="' + esc(p.draft ? p.draft.attach || '' : '') + '"></div>' +
       '<div class="mb-cbar"><select id="mbxSnip" aria-label="Saved replies"><option value="">Saved replies</option></select>' +
       '<button type="button" class="mb-btn sm" data-x="attach">' + ic('clip') + 'Attach files</button>' +
       '<button type="button" class="mb-btn sm" data-x="cloudpick" id="mbxCloudBtn" hidden>' + ic('brief') + 'From my Cloud</button><span class="sp"></span>' +
@@ -359,7 +359,7 @@
     }).join('');
     else h += '<p class="mb-hint">No gallery is linked to this conversation yet. Link one to see what your client does in it, here.</p>';
     if (c.suggest && c.suggest.length) h += '<p class="mb-hint">Shared with this person’s email: ' + c.suggest.map(function (g) { return '<button type="button" class="mb-lk" data-c="link" data-gid="' + g.id + '">' + esc(g.title) + '</button>'; }).join(', ') + ' (tap to link)</p>';
-    h += '<div class="mb-lrow"><button type="button" class="mb-btn sm" data-c="choose">Link a gallery</button><a class="mb-btn sm" href="/cloud/#/galleries" target="_blank" rel="noopener">New gallery in Cloud</a></div><div id="mbxCloudPick"></div>';
+    h += '<div class="mb-lrow"><button type="button" class="mb-btn sm" data-c="choose">Link a gallery</button><button type="button" class="mb-btn sm" data-c="create">New gallery for this client</button></div><div id="mbxCloudPick"></div>';
     var ld = r.lead || {};
     h += '<div class="mb-lrow mb-fu"><label>Follow up on<input type="datetime-local" id="mbxFuAt" value="' + dtLocal(ld.remind_ts) + '"></label><label>Job value<input type="text" id="mbxFuVal" maxlength="40" placeholder="e.g. 450 USD" value="' + esc(ld.value_amount || '') + '"></label><button type="button" class="mb-btn sm" data-c="fusave">Save</button></div>';
     if (c.timeline.length) h += '<ul class="mb-ctl">' + c.timeline.map(function (t) { return '<li><span class="mb-ctk">' + esc(TL[t.type] || 'Activity') + '</span> ' + esc(t.note) + (t.gallery ? ' <small>(' + esc(t.gallery) + ')</small>' : '') + '<small class="mb-ctd">' + esc(H.tlong(t.ts)) + '</small></li>'; }).join('') + '</ul>';
@@ -398,6 +398,10 @@
       var at = document.getElementById('mbxFuAt').value, ts = at ? Math.floor(new Date(at).getTime() / 1000) : 0;
       if (at && ts * 1000 < Date.now() - 60000) { toast('Pick a time in the future.'); return; }
       api('lead_set', {}, { id: CL.rid, remind: ts, value: document.getElementById('mbxFuVal').value }).then(function (j) { if (j.success) { S.cur.lead.remind_ts = ts || null; S.cur.lead.value_amount = document.getElementById('mbxFuVal').value; H.cclear(); toast(ts ? 'Reminder saved.' : 'Saved.'); } else toast(j.error || 'Could not save.'); });
+    }
+    else if (a === 'create') {
+      var cn = (S.cur && S.cur.other && S.cur.other.name) || 'Client', tt = prompt('Name the gallery', cn + ' - photos'); if (!tt || !tt.trim()) return;
+      api('cloud_create', {}, { id: CL.rid, title: tt.trim() }).then(function (j) { cloudRefresh(j); if (j && j.success) { toast('Gallery created and shared to this client\u2019s email. Add photos in Cloud.'); window.open(j.open, '_blank', 'noopener'); } });
     }
     else if (a === 'copy') { var u = b.getAttribute('data-url'); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Client link copied.'); }, function () { prompt('Copy this link', u); }); }
     else if (a === 'link') api('cloud_link', {}, { id: CL.rid, gallery_id: gid }).then(cloudRefresh);
