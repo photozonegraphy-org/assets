@@ -201,17 +201,18 @@
   #pzg-footer .ft-social { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
   #pzg-footer .ft-social a { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--ft-line); border-radius: 50%; font-size: 14px; transition: background .15s, color .15s; }
   #pzg-footer .ft-social a:hover { background: var(--ft-ink); border-color: var(--ft-ink); color: #fff; }
-  #pzg-footer .ft-status { grid-column: 1 / -1; margin-top: 16px; max-width: 360px; font-size: 13px; color: var(--ft-mute); }
+  #pzg-footer .ft-status { grid-column: 1 / -1; margin-top: 16px; max-width: 380px; font-size: 13px; color: var(--ft-mute); }
   #pzg-footer .ft-status[hidden] { display: none; }
-  #pzg-footer .ft-status a { color: inherit; text-decoration: none; display: block; }
-  #pzg-footer .ft-st-line { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; line-height: 1.3; }
-  #pzg-footer .ft-st-dot { width: 8px; height: 8px; border-radius: 50%; background: #1a7a47; flex: none; }
-  #pzg-footer .ft-status.is-bad .ft-st-dot { background: #b42318; }
-  #pzg-footer .ft-st-bars { display: flex; gap: 2px; height: 22px; }
-  #pzg-footer .ft-st-bars i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #1a7a47; }
+  #pzg-footer .ft-st-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; line-height: 1.3; }
+  #pzg-footer .ft-st-line b { color: var(--ft-ink); font-weight: 700; }
+  #pzg-footer .ft-st-btn { display: inline-flex; align-items: center; padding: 5px 13px; border: 1px solid var(--ft-ink); border-radius: 999px; color: var(--ft-ink); font-size: 12.5px; font-weight: 600; text-decoration: none; flex: none; }
+  #pzg-footer .ft-st-btn:hover { background: var(--ft-ink); color: #fff; }
+  #pzg-footer .ft-st-bars { display: flex; gap: 3px; height: 24px; }
+  #pzg-footer .ft-st-bars i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #1a7a47; cursor: default; }
   #pzg-footer .ft-st-bars i.b { background: #b42318; }
   #pzg-footer .ft-st-bars i.n { background: #d9dedb; }
-  #pzg-footer .ft-st-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11.5px; color: var(--ft-mute); }
+  #pzg-footer .ft-st-bars i:hover, #pzg-footer .ft-st-bars i.on { outline: 2px solid var(--ft-ink); outline-offset: 1px; }
+  #pzg-footer .ft-st-tip { margin-top: 6px; min-height: 17px; font-size: 12px; color: var(--ft-mute); }
 
   #pzg-footer .ft-col a { display: block; width: fit-content; max-width: 100%; padding: 3px 0; color: var(--ft-mute); }
   #pzg-footer .ft-col a:hover, #pzg-footer .ft-contact a:hover, #pzg-footer .ft-legal a:hover { color: var(--ft-ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -311,7 +312,7 @@
     #pzg-footer .ft-rates a { justify-content: center; min-width: 0; text-align: center; font-size: 12px; line-height: 1.3; }
     #pzg-footer .ft-rates img { height: 26px; max-width: 100%; }
 
-    #pzg-footer .ft-bottom { flex-direction: column; gap: 9px; padding-top: 14px; padding-bottom: 16px; font-size: 12px; text-align: center; }
+    #pzg-footer .ft-bottom { flex-direction: column; gap: 9px; padding-top: 14px; padding-bottom: 16px; font-size: clamp(9px, 3.1cqi, 12px); text-align: center; }
     #pzg-footer .ft-legal { order: -1; justify-content: center; gap: 6px 11px; }
     #pzg-footer-totop { padding: 11px 0; font-size: 12.5px; }
   }
@@ -474,19 +475,31 @@
     }
   }
 
-  // The 24 hour strip: reads one small cached file (footer_status.php). If it cannot be read, the strip stays hidden.
+  // The 24 hour strip: 24 hourly boxes from one small cached file (footer_status.php). If it cannot be read, the strip stays hidden.
   function loadStatus() {
     var box = document.getElementById('ftStatus');
     if (!box || !window.fetch) return;
     fetch('/footer_status.php', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d || !d.ok || !d.b) return;
-      var bad = !d.now, bars = '';
-      for (var i = 0; i < d.b.length; i++) bars += '<i class="' + (d.b[i] === '0' ? 'b' : d.b[i] === '-' ? 'n' : '') + '"></i>';
-      var pct = (typeof d.p === 'number') ? ' · ' + d.p + '% in the last 24 hours' : '';
-      box.className = 'ft-status' + (bad ? ' is-bad' : '');
-      box.innerHTML = '<a href="https://status.photozonegraphy.com" rel="noopener" aria-label="Open the status page">' +
-        '<div class="ft-st-line"><span class="ft-st-dot"></span><span>' + (bad ? 'Some issues right now' : 'All systems operational') + pct + '</span></div>' +
-        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-ends"><span>24 hours ago</span><span>Now</span></div></a>';
+      if (!d || !d.ok || !d.h || !d.h.length) return;
+      function hm(t) { return new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+      var bars = '', tips = [];
+      d.h.forEach(function (h, i) {
+        var n = h[1], f = h[2], cls = n === 0 ? 'n' : (f > 0 ? 'b' : '');
+        var up = n ? Math.round((n - f) * 1000 / n) / 10 : null;
+        tips[i] = hm(h[0]) + ' to ' + hm(h[0] + 3600) + ' · ' + (n ? n + (n === 1 ? ' check' : ' checks') + ' · ' + up + '% up' : 'no checks');
+        bars += '<i class="' + cls + '" data-i="' + i + '" tabindex="0" aria-label="' + tips[i] + '"></i>';
+      });
+      var pct = (typeof d.p === 'number') ? d.p : null;
+      box.innerHTML = '<div class="ft-st-line"><span>Server uptime <b>' + (pct === null ? '-' : pct + '%') + '</b> in the last 24 hours</span>' +
+        '<a class="ft-st-btn" href="https://status.photozonegraphy.com" rel="noopener">Status</a></div>' +
+        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-tip">Hover or tap a box for the hour</div>';
+      var tip = box.querySelector('.ft-st-tip'), bx = box.querySelector('.ft-st-bars'), cur = null;
+      function show(e) {
+        var t = e.target; if (!t || t.tagName !== 'I') return;
+        if (cur) cur.classList.remove('on'); cur = t; t.classList.add('on'); tip.textContent = tips[+t.getAttribute('data-i')];
+      }
+      bx.addEventListener('mouseover', show); bx.addEventListener('focusin', show); bx.addEventListener('click', show);
+      bx.addEventListener('mouseleave', function () { if (cur) cur.classList.remove('on'); cur = null; tip.textContent = 'Hover or tap a box for the hour'; });
       box.hidden = false;
     }).catch(function () {});
   }
