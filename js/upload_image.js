@@ -805,9 +805,15 @@ function renderQuotaPanel() {
   const el = document.getElementById('quotaBar');
   if (!el || !PZ_QUOTA.loaded) return;
   const q = PZ_QUOTA;
-  const parts = ['<span>Today ' + q.usedToday + ' / ' + q.dailyLimit + '</span>', '<span>This week ' + q.usedThisWeek + ' / ' + q.weeklyLimit + '</span>'];
-  if (q.storageLimit) parts.push('<span>Storage ' + fmtKB(q.storageUsed) + ' / ' + fmtKB(q.storageLimit) + '</span>');
-  el.style.display = 'flex'; el.style.flexWrap = 'wrap'; el.style.gap = '6px 26px';
+  const meter = (name, used, limit, text, left) => {
+    const pct = limit > 0 ? Math.min(100, Math.round(used * 100 / limit)) : 0;
+    const cls = limit > 0 && used >= limit ? ' full' : (pct >= 80 ? ' warn' : '');
+    return '<div class="qm' + cls + '"><div class="qm-top"><span>' + name + '</span><b>' + text + '</b></div><div class="qm-bar"><i style="width:' + pct + '%"></i></div><div class="qm-sub">' + left + '</div></div>';
+  };
+  const lf = (u, l) => Math.max(0, l - u) + ' left';
+  const parts = [meter('Today', q.usedToday, q.dailyLimit, q.usedToday + ' / ' + q.dailyLimit, lf(q.usedToday, q.dailyLimit)), meter('This week', q.usedThisWeek, q.weeklyLimit, q.usedThisWeek + ' / ' + q.weeklyLimit, lf(q.usedThisWeek, q.weeklyLimit))];
+  if (q.storageLimit) parts.push(meter('Storage', q.storageUsed, q.storageLimit, fmtKB(q.storageUsed) + ' / ' + fmtKB(q.storageLimit), fmtKB(Math.max(0, q.storageLimit - q.storageUsed)) + ' left'));
+  el.style.display = 'grid'; el.style.flexWrap = ''; el.style.gap = '';
   el.innerHTML = parts.join('');
   el.classList.toggle('full', q.usedToday >= q.dailyLimit || q.usedThisWeek >= q.weeklyLimit || (q.storageLimit > 0 && q.storageUsed >= q.storageLimit));
 }
