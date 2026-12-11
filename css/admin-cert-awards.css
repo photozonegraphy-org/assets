@@ -32,3 +32,6 @@
 .ca-form .ca-chk{flex-direction:row;align-items:center}
 .ca-star{font-size:.74rem;color:var(--accent);margin:0}
 #awList td{vertical-align:top}
+.ca-photo{display:flex;align-items:center;gap:10px}
+.ca-photo img{width:44px;height:44px;object-fit:cover;border-radius:4px;border:1px solid var(--border-lt)}
+.ca-photo .ca-soft{display:block}

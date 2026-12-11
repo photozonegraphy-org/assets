@@ -61,6 +61,12 @@
     $('awDeclineSel').disabled = !d;
     $('awDeclineSel').textContent = d ? 'Decline ' + d + ' selected' : 'Decline selected';
   }
+  function earnedNote(r) {
+    var when = ' · found ' + esc(dshort(r.detected_at));
+    if (r.kind === 'each' && r.image_id > 0) return '<div class="ca-photo">' + (r.photo_thumb ? '<img src="' + esc(r.photo_thumb) + '" alt="" loading="lazy">' : '') + '<span>' + esc(r.photo_title || 'Photo ' + r.image_id) + '<span class="ca-soft"> #' + esc(r.image_id) + when + '</span></span></div>';
+    if (r.source === 'anniversary') return '<div class="ca-soft">' + esc(r.count_at_detect) + ' year(s) as a member' + when + '</div>';
+    return '<div class="ca-soft">' + esc(r.count_at_detect) + ' ' + (r.source === 'curated' ? 'curated' : 'gallery') + ' photo(s) when found' + when + '</div>';
+  }
   function rowHtml(r) {
     var st = { pending: ['Waiting', 'bgold'], approved: ['Certificate saved, no picture', 'bcyan'], issued: ['Issued', 'bact'], declined: ['Declined', 'binact'] }[r.status] || [r.status, 'binact'];
     var act = '';
@@ -70,7 +76,7 @@
     else if (r.status === 'declined') act = '<button type="button" class="btn bs xs" data-act="restore">Restore</button>';
     return '<tr data-id="' + r.id + '"><td><input type="checkbox" class="ca-pick" data-id="' + r.id + '"' + (aw.sel[r.id] ? ' checked' : '') + '></td>'
       + '<td><b>' + esc(r.full_name) + '</b><div class="ca-soft"><a href="/@' + encodeURIComponent(r.username) + '" target="_blank" rel="noopener">@' + esc(r.username) + '</a>' + (r.country ? ' · ' + esc(r.country) : '') + '</div></td>'
-      + '<td>' + esc(r.label) + '<div class="ca-soft">' + esc(r.count_at_detect) + ' ' + (r.source === 'curated' ? 'curated' : 'gallery') + ' photo(s) when found · ' + esc(dshort(r.detected_at)) + '</div></td>'
+      + '<td>' + esc(r.label) + earnedNote(r) + '</td>'
       + '<td><span class="badge ' + st[1] + '">' + st[0] + '</span>' + (r.decided_by ? '<div class="ca-soft">by ' + esc(r.decided_by) + ' · ' + esc(dshort(r.decided_at)) + '</div>' : '') + (r.note ? '<div class="ca-soft">* ' + esc(r.note) + '</div>' : '') + (r.certificate_id ? '<div class="ca-soft mono">' + esc(r.certificate_id) + '</div>' : '') + '</td>'
       + '<td><div class="ac">' + act + '</div></td></tr>';
   }
@@ -120,18 +126,22 @@
   var rootR = $('ruRoot'), ru = { data: null };
   function opt(list, val, k, v) { return list.map(function (x) { return '<option value="' + x[k] + '"' + (String(x[k]) === String(val) ? ' selected' : '') + '>' + esc(x[v]) + '</option>'; }).join(''); }
   function ruleForm(r, meta) {
-    r = r || { id: 0, source: 'curated', threshold: 1, label: '', cert_type: 'Achievement', body: '', issuer_id: '', template_id: '', enabled: 1 };
+    r = r || { id: 0, source: 'curated', kind: 'count', threshold: 1, label: '', cert_type: 'Achievement', body: '', issuer_id: '', template_id: '', enabled: 0, notify: 1, start_date: '' };
     var srcs = Object.keys(meta.sources).map(function (k) { return { k: k, v: meta.sources[k] }; });
+    var kinds = [{ k: 'count', v: 'Milestone: when a member reaches the number' }, { k: 'each', v: 'Every photo: one certificate per photo' }];
     return '<form class="ca-form" data-id="' + r.id + '" onsubmit="return false">'
       + '<label>Title on the certificate<input name="label" maxlength="160" value="' + esc(r.label) + '" placeholder="First Curated Photograph"></label>'
       + '<label>Kind of certificate<input name="cert_type" maxlength="80" value="' + esc(r.cert_type) + '" placeholder="Achievement"></label>'
       + '<label>Counted from<select name="source">' + opt(srcs, r.source, 'k', 'v') + '</select></label>'
-      + '<label>Number of photos needed<input name="threshold" type="number" min="1" max="100000" value="' + esc(r.threshold) + '"></label>'
-      + '<label class="ca-wide">Sentence on the certificate<textarea name="body" rows="2" maxlength="400">' + esc(r.body) + '</textarea></label>'
+      + '<label>Type<select name="kind">' + opt(kinds, r.kind || 'count', 'k', 'v') + '</select></label>'
+      + '<label>Number needed (photos, or years)<input name="threshold" type="number" min="1" max="100000" value="' + esc(r.threshold) + '"></label>'
+      + '<label>Only count photos from this date<input name="start_date" type="date" value="' + esc(r.start_date || '') + '"></label>'
+      + '<label class="ca-wide">Wording for the certificate (a guide for you when you make it)<textarea name="body" rows="2" maxlength="400">' + esc(r.body) + '</textarea></label>'
       + '<label>Issuer<select name="issuer_id"><option value="">PhotoZone Graphy</option>' + opt(meta.issuers, r.issuer_id, 'id', 'name') + '</select></label>'
       + '<label>Page template<select name="template_id"><option value="">Default</option>' + opt(meta.templates, r.template_id, 'id', 'label') + '</select></label>'
       + '<label class="ca-chk"><input type="checkbox" name="enabled"' + (+r.enabled ? ' checked' : '') + '> On: members are found for this rule</label>'
-      + '<p class="ca-star ca-wide">* In the sentence, {name} becomes the member\'s name and {count} the number of photos they had when found.</p>'
+      + '<label class="ca-chk"><input type="checkbox" name="notify"' + (+r.notify ? ' checked' : '') + '> Tell the member when the certificate is made</label>'
+      + '<p class="ca-star ca-wide">* {name}, {count} and {photo} in the wording become the member\'s name, the number reached and the photo title. The start date only counts photos curated or shared on or after it, so an old backlog does not appear. It is not used for years as a member. For "Every photo" the number does not matter.</p>'
       + '<div class="ca-wide ac"><button type="button" class="btn bp sm" data-r="save">Save rule</button><button type="button" class="btn bs sm" data-r="cancel">Cancel</button></div></form>';
   }
   function loadRules() {
@@ -141,7 +151,7 @@
       rootR.innerHTML = '<div class="ca-top"><span class="ca-soft">Each rule says how many photos earn which certificate.</span><span class="ca-sp"></span><button type="button" class="btn bp sm" id="ruAdd">Add a rule</button></div><div id="ruNew"></div>'
         + d.rules.map(function (r) {
           return '<div class="ca-rule' + (+r.enabled ? '' : ' off') + '" data-id="' + r.id + '"><div class="ca-rule-h"><div><b>' + esc(r.label) + '</b> <span class="badge ' + (+r.enabled ? 'bact' : 'binact') + '">' + (+r.enabled ? 'On' : 'Off') + '</span>'
-            + '<div class="ca-soft">' + esc(d.sources[r.source] || r.source) + ' · ' + esc(r.threshold) + ' needed · ' + esc(r.cert_type) + '</div></div>'
+            + '<div class="ca-soft">' + esc(d.sources[r.source] || r.source) + ' · ' + (r.kind === 'each' ? 'one per photo' : esc(r.threshold) + ' ' + esc((d.units || {})[r.source] || '') + ' needed') + ' · ' + esc(r.cert_type) + (r.start_date ? ' · from ' + esc(r.start_date) : '') + (+r.notify ? '' : ' · member not notified') + '</div></div>'
             + '<div class="ca-nums"><span><b>' + (+r.n_pending || 0) + '</b> waiting</span><span><b>' + (+r.n_issued || 0) + '</b> issued</span><span><b>' + (+r.n_declined || 0) + '</b> declined</span></div>'
             + '<div class="ac"><button type="button" class="btn bs xs" data-r="edit">Edit</button><button type="button" class="btn bs xs" data-r="toggle">' + (+r.enabled ? 'Turn off' : 'Turn on') + '</button><button type="button" class="btn bd xs" data-r="del">Delete</button></div></div><div class="ca-edit"></div></div>';
         }).join('');
@@ -160,7 +170,7 @@
     if (!card) return;
     var id = card.getAttribute('data-id'), r = ru.data.rules.filter(function (x) { return String(x.id) === id; })[0];
     if (act === 'edit') card.querySelector('.ca-edit').innerHTML = ruleForm(r, ru.data);
-    else if (act === 'toggle') { post('rule_save', { id: id, source: r.source, threshold: r.threshold, label: r.label, cert_type: r.cert_type, body: r.body, issuer_id: r.issuer_id || '', template_id: r.template_id || '', enabled: +r.enabled ? '' : 1 }).then(function () { loadRules(); loadStats(); }); }
+    else if (act === 'toggle') { post('rule_save', { id: id, source: r.source, kind: r.kind || 'count', threshold: r.threshold, label: r.label, cert_type: r.cert_type, body: r.body, issuer_id: r.issuer_id || '', template_id: r.template_id || '', enabled: +r.enabled ? '' : 1, notify: +r.notify ? 1 : '', start_date: r.start_date || '' }).then(function () { loadRules(); loadStats(); }); }
     else if (act === 'del') { if (confirm('Delete this rule?')) post('rule_delete', { id: id }).then(function (d) { if (d.ok) loadRules(); else alert(d.error); }); }
   });
 
