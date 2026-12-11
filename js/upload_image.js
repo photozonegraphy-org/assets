@@ -127,6 +127,7 @@ let selectedLocationName = null;
 
 // ---- Upload state (built and uploaded only at Submit time) ----
 let r2ImageUrl = null, r2FileKey = null, r2ExactHash = null, r2Phash = null;
+let r2Original = null;   // the original kept in the private store: { key, name, type, size, width, height, optimized, source_size }
 let r2ImageWidth = null, r2ImageHeight = null, r2ImageFileSizeBytes = null;
 let r2ThumbUrl = null, r2ThumbWidth = null, r2ThumbHeight = null, r2ThumbSize = null;
 let isUploadingToR2 = false;
@@ -137,6 +138,7 @@ function resetUploadState() {
   r2ImageWidth = r2ImageHeight = r2ImageFileSizeBytes = null;
   r2ThumbUrl = r2ThumbWidth = r2ThumbHeight = r2ThumbSize = null;
   hasUploadedToR2 = false;
+  r2Original = null;
 }
 
 const MB = 1024 * 1024;
@@ -957,8 +959,10 @@ function setPreviewImage(file) {
 }
 
 async function processFile(f) {
-  if (!f.type.startsWith('image/') && !/\.(heic|heif)$/i.test(f.name)) { toast('error', 'Invalid file type', 'Please select JPEG, PNG, or WEBP'); return; }
+  if (/svg/i.test(f.type) || /\.svgz?$/i.test(f.name)) { toast('error', 'Invalid file type', 'Please upload a photo, not a vector file'); return; }
+  if (!f.type.startsWith('image/') && !/\.(heic|heif|avif|tiff?|bmp|gif|jpe?g|png|webp)$/i.test(f.name)) { toast('error', 'Invalid file type', 'Please select a photo (JPEG, PNG, WEBP, HEIC, AVIF, TIFF, GIF or BMP)'); return; }
   if (f.size > MAX_UPLOAD_BYTES) { toast('error', 'File too large', 'Maximum file size is ' + fmtKB(MAX_UPLOAD_BYTES)); return; }
+  if (!(await canOpenImage(f))) { toast('error', 'This browser cannot open that format', 'Open it in another browser or save it as JPEG or PNG first'); return; }
 
   prepareToken++; prepared = null; preparing = null; exifData = null;
   originalFile = f;
@@ -1122,6 +1126,92 @@ async function uploadBlobToWorker(blob, fileKey) {
   return data;
 }
 
+// ============================================================
+// ORIGINAL KEPT FOR ADMINS (private store, max 50 MB, same format as the file, deleted automatically after a time)
+// Never blocks the upload: if anything fails the photo is still published without a stored original.
+// ============================================================
+const ORIG_MAX = 50 * MB;
+const ORIG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff' };
+
+async function canOpenImage(file) {
+  try { if (window.createImageBitmap) { const b = await createImageBitmap(file); try { b.close(); } catch (e) { } return true; } } catch (e) { /* try the old way */ }
+  return new Promise(res => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(true); }; i.onerror = () => { URL.revokeObjectURL(u); res(false); }; i.src = u; });
+}
+async function openBitmap(file) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* fall through */ } }
+  return new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('open')); }; i.src = u; });
+}
+const bmpW = b => b.naturalWidth || b.width, bmpH = b => b.naturalHeight || b.height;
+const canvasBlob = (c, type, q) => new Promise(r => c.toBlob(b => r(b), type, q));
+
+/** The file as it is when it is 50 MB or less. Bigger: the same format, made smaller until it fits (quality first, then size). */
+async function fitOriginal(file) {
+  const ext0 = (file.name.split('.').pop() || '').toLowerCase();
+  const type0 = file.type || ORIG_TYPES[ext0] || '';
+  let w = null, h = null, bmp = null;
+  try { bmp = await openBitmap(file); w = bmpW(bmp); h = bmpH(bmp); } catch (e) { bmp = null; }
+  if (file.size <= ORIG_MAX) { if (bmp && bmp.close) try { bmp.close(); } catch (e) { } return { blob: file, name: file.name, type: type0, optimized: false, sourceSize: file.size, width: w, height: h }; }
+  if (!bmp) return null;                                     // too big and this browser cannot re-encode it
+  const keep = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' };
+  const outType = keep[type0] ? type0 : 'image/jpeg';        // HEIC, TIFF and the like come out as JPEG
+  const outExt = keep[outType];
+  const lossy = outType !== 'image/png';
+  let scale = 1, best = null, bw = w, bh = h;
+  for (let round = 0; round < 12 && !best; round++) {
+    bw = Math.max(1, Math.round(w * scale)); bh = Math.max(1, Math.round(h * scale));
+    const c = document.createElement('canvas'); c.width = bw; c.height = bh;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, bw, bh);
+    if (lossy) {
+      let b = await canvasBlob(c, outType, 0.95);
+      if (b && b.size <= ORIG_MAX) { best = b; break; }
+      let lo = 0.6, hi = 0.95;
+      const lowB = await canvasBlob(c, outType, lo);
+      if (lowB && lowB.size <= ORIG_MAX) {
+        best = lowB;
+        for (let i = 0; i < 5; i++) { const mid = (lo + hi) / 2, m = await canvasBlob(c, outType, mid); if (m && m.size <= ORIG_MAX) { best = m; lo = mid; } else hi = mid; }
+        break;
+      }
+    } else {
+      const b = await canvasBlob(c, outType);
+      if (b && b.size <= ORIG_MAX) { best = b; break; }
+    }
+    scale *= 0.86;
+  }
+  if (bmp.close) try { bmp.close(); } catch (e) { }
+  if (!best) return null;
+  const base = file.name.replace(/\.[^.]+$/, '') || 'photo';
+  return { blob: best, name: base + '.' + outExt, type: outType, optimized: true, sourceSize: file.size, width: bw, height: bh };
+}
+
+function putToStore(url, blob, type, onPct) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', url, true);
+    if (type) x.setRequestHeader('Content-Type', type);
+    if (onPct) x.upload.onprogress = e => { if (e.lengthComputable) onPct(Math.round(e.loaded / e.total * 100)); };
+    x.onload = () => (x.status >= 200 && x.status < 300) ? res() : rej(new Error('Store ' + x.status));
+    x.onerror = () => rej(new Error('Store network error'));
+    x.send(blob);
+  });
+}
+
+async function keepOriginal(file, thumbBlob) {
+  try {
+    if (!file) return null;
+    const fit = await fitOriginal(file);
+    if (!fit || !fit.blob || fit.blob.size > ORIG_MAX) return null;
+    const sign = await fetch('original_sign', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csrf_token: document.getElementById('csrf_token').value, name: fit.name, type: fit.type, size: fit.blob.size })
+    }).then(r => r.json()).catch(() => null);
+    if (!sign || !sign.ok) return null;
+    let last = -10;
+    await putToStore(sign.put_url, fit.blob, fit.type, p => { if (p - last >= 10 || p === 100) { last = p; setUploadStatusText('Saving your original… ' + p + '%'); } });
+    if (thumbBlob && sign.thumb_put_url) { try { await putToStore(sign.thumb_put_url, thumbBlob, thumbBlob.type || 'image/webp'); } catch (e) { /* the admin page works without it */ } }
+    return { key: sign.key, name: fit.name, type: fit.type, size: fit.blob.size, width: fit.width, height: fit.height, optimized: fit.optimized, source_size: fit.sourceSize };
+  } catch (e) { console.warn('Original not kept:', e); return null; }
+}
+
 /**
  * Order at Submit:
  *   1. limits check (the server answers with the real numbers)
@@ -1172,10 +1262,13 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
 
     const fileKey = buildFileKey(title, firstCategory, ext);
     const thumbKey = fileKey.replace(/\.(webp|jpg)$/, '_thumb.$1');
+    const originalJob = keepOriginal(sourceFile, thumbBlob);          // never rejects; null when it could not be kept
     const [mainData, thumbData] = await Promise.all([
       uploadBlobToWorker(mainBlob, fileKey),
       thumbBlob ? uploadBlobToWorker(thumbBlob, thumbKey) : Promise.resolve(null)
     ]);
+    setUploadStatusText('Saving your original…');
+    r2Original = await originalJob;
 
     r2ImageUrl = mainData.url;
     r2FileKey = mainData.key || fileKey;
@@ -1529,6 +1622,7 @@ async function upload() {
       body: JSON.stringify({
         image_url: r2ImageUrl,
         file_key: r2FileKey,
+        orig: r2Original,
         thumb_url: r2ThumbUrl,
         thumb_width: r2ThumbWidth,
         thumb_height: r2ThumbHeight,
