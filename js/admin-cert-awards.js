@@ -26,9 +26,9 @@
   var rootA = $('awRoot');
 
   function chips() {
-    var c = aw.counts, defs = [['pending', 'Waiting for you'], ['approved', 'No picture yet'], ['issued', 'Issued'], ['declined', 'Declined'], ['', 'All']];
+    var c = aw.counts, defs = [['pending', 'Waiting for you'], ['issued', 'Issued'], ['declined', 'Declined'], ['', 'All']];
     return defs.map(function (d) {
-      var n = d[0] === '' ? (c.pending + c.approved + c.issued + c.declined) : c[d[0]];
+      var n = d[0] === '' ? (c.pending + c.issued + c.declined) : c[d[0]];
       return '<button type="button" class="ca-chip' + (aw.status === d[0] ? ' on' : '') + '" data-st="' + d[0] + '">' + d[1] + ' <b>' + (n || 0) + '</b></button>';
     }).join('');
   }
@@ -64,7 +64,7 @@
   function rowHtml(r) {
     var st = { pending: ['Waiting', 'bgold'], approved: ['Certificate saved, no picture', 'bcyan'], issued: ['Issued', 'bact'], declined: ['Declined', 'binact'] }[r.status] || [r.status, 'binact'];
     var act = '';
-    if (r.status === 'pending') act = '<a class="btn bp xs" href="?_panel=certificates&award=' + r.id + '#certFormCard">Approve: make the certificate</a><button type="button" class="btn bd xs" data-act="decline">Decline</button>';
+    if (r.status === 'pending') act = '<a class="btn bp xs" href="?_panel=certificates&award=' + r.id + '#certFormCard">Create certificate</a><button type="button" class="btn bd xs" data-act="decline">Decline</button>';
     else if (r.status === 'approved') act = r.cert_row ? '<a class="btn bp xs" href="?edit_cert=' + r.cert_row + '&_panel=certificates#certFormCard">Add the picture</a>' : '<button type="button" class="btn bs xs" data-act="reset">Certificate was deleted: decide again</button>';
     else if (r.status === 'issued') act = r.cert_row ? '<a class="btn bc xs" target="_blank" href="/certificates/verify/' + encodeURIComponent(r.certificate_id) + '">View</a><a class="btn bs xs" href="?edit_cert=' + r.cert_row + '&_panel=certificates#certFormCard">Edit</a>' : '<button type="button" class="btn bs xs" data-act="reset">Certificate was deleted: decide again</button>';
     else if (r.status === 'declined') act = '<button type="button" class="btn bs xs" data-act="restore">Restore</button>';
@@ -97,7 +97,6 @@
       var dh = $('dhNeeds'); if (dh) {
         var items = [];
         if (d.counts.pending) items.push('<a href="#" data-go="awards"><b>' + d.counts.pending + '</b> member(s) earned a certificate and wait for your decision</a>');
-        if (d.counts.approved) items.push('<a href="#" data-go="awards" data-st="approved"><b>' + d.counts.approved + '</b> saved certificate(s) still need their picture</a>');
         if (d.no_picture) items.push('<a href="#" data-go="certificates" data-f="nopic"><b>' + d.no_picture + '</b> certificate(s) have no picture yet</a>');
         dh.innerHTML = items.length ? items.map(function (x) { return '<li>' + x + '</li>'; }).join('') : '<li class="ca-soft">Nothing needs attention.</li>';
       }
