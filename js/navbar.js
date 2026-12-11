@@ -868,7 +868,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     const hi = (s) => (s && GR[s]) || hiLocal();
     const first = () => String((U.user && (U.user.fullName || U.user.username)) || '').trim().split(/\s+/)[0];
     const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
-    const ROLE_NAME = { admin: 'Admin', moderator: 'Moderator', curator: 'Curator', acurator: 'Assistant curator', juror: 'Juror' };
+    const ROLE_NAME = { admin: 'Admin', moderator: 'Moderator', scurator: 'Senior curator', curator: 'Curator', jcurator: 'Junior curator', acurator: 'Assistant curator', juror: 'Juror' };
     /* sidebar badges, always in this order: Max, Pro, Verified, Free, then the staff role (only for staff accounts) */
     const sbPills = (u) => { const t = tierOf(), rn = ROLE_NAME[u && u.role];
       return (t === 'max' ? '<span class="pzsb-pill is-max">' + ic('crown', 11) + 'Max</span>' : '') + (t === 'pro' ? '<span class="pzsb-pill is-pro">Pro</span>' : '') +
@@ -1713,7 +1713,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
         const me = isIn() ? U.user : null, g = [{ id: 'home', label: 'Home', h: '/', exact: true, ic: 'home' }];
         if (me) g.push({ id: 'account', label: 'My account', ic: 'user', items: accountLinks().map(l => ({ l: l.l, h: l.h, mine: l.ic === 'user', ch: l.ch })) });
         NAV.forEach(n => g.push({ id: n.id, label: n.title, ic: GICON[n.id] || 'grid', items: n.links.map(l => ({ l: l.l, h: l.h, ch: l.ch, sep: l.sep })) }));
-        if (me && (me.role === 'curator' || me.role === 'acurator' || me.role === 'juror')) g.push({ id: 'admin', label: 'Review', ic: 'shield', items: [{ l: 'Moderation Queue', h: '/admin_queue' }] });
+        if (me && (me.role === 'scurator' || me.role === 'curator' || me.role === 'jcurator' || me.role === 'acurator' || me.role === 'juror')) g.push({ id: 'admin', label: 'Review', ic: 'shield', items: [{ l: 'Moderation Queue', h: '/admin_queue' }] });
         if (me && (me.role === 'admin' || me.role === 'moderator')) g.push({ id: 'admin', label: 'Admin', ic: 'shield', items: [{ l: 'Moderation Queue', h: '/admin_queue' }, { l: 'Visuals Queue', h: '/admin_visuals_queue' }].concat(me.role === 'admin' ? [{ l: 'Dashboard', h: '/admin' }, { l: 'Merit List', h: '/admin/admin_merit' }] : []) });
         return g;
       };
