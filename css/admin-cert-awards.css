@@ -1,0 +1,34 @@
+/* admin-cert-awards.css - plain styles for the Awards, Rules and certificate list filters of admin_certificates.php */
+.ca-top,.ca-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ca-sp{flex:1 1 auto}
+.ca-soft{font-size:.72rem;color:var(--text-3);margin-top:2px}
+.ca-chips{display:flex;gap:7px;flex-wrap:wrap}
+.ca-chip{border:1px solid var(--border-lt);background:transparent;color:var(--text-2);padding:6px 12px;border-radius:20px;font-size:.74rem;font-family:var(--sans);cursor:pointer}
+.ca-chip b{margin-left:4px;color:var(--text-3);font-weight:700}
+.ca-chip.on{border-color:var(--accent);color:var(--accent);background:rgba(217,164,65,.08)}
+.ca-chip.on b{color:var(--accent)}
+.ca-tools input[type=search]{flex:1 1 240px;min-width:200px;padding:8px 12px;border:1px solid var(--border-lt);border-radius:var(--r-sm);background:var(--input-bg);color:var(--text);font-family:var(--sans);font-size:.82rem;outline:none}
+.ca-tools input[type=search]:focus{border-color:var(--accent)}
+.ca-tools select,.ca-form select,.ca-form input:not([type=checkbox]),.ca-form textarea{padding:8px 10px;border:1px solid var(--border-lt);border-radius:var(--r-sm);background:var(--input-bg);color:var(--text);font-family:var(--sans);font-size:.8rem;width:100%;box-sizing:border-box}
+.ca-tools select{width:auto}
+.ca-chk{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;color:var(--text-2)}
+.ca-prog{font-size:.78rem;color:var(--accent);margin:0 0 12px}
+.ca-empty{padding:26px 8px;text-align:center;font-size:.82rem;color:var(--text-3)}
+.ca-foot{text-align:center;padding:14px 0 4px}
+.ca-needs{list-style:none;margin:0;padding:0}
+.ca-needs li{padding:9px 0;border-bottom:1px solid var(--border);font-size:.82rem}
+.ca-needs li:last-child{border-bottom:0}
+.ca-needs a{color:var(--text-2);text-decoration:none}
+.ca-needs a:hover{color:var(--accent)}
+.ca-needs b{color:var(--accent)}
+.ca-rule{border:1px solid var(--border-lt);border-radius:var(--r);margin-bottom:12px;padding:14px 16px}
+.ca-rule.off{opacity:.65}
+.ca-rule-h{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.ca-nums{display:flex;gap:16px;font-size:.74rem;color:var(--text-3)}
+.ca-nums b{color:var(--text);font-size:.9rem}
+.ca-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.ca-form label{display:flex;flex-direction:column;gap:5px;font-size:.72rem;color:var(--text-3)}
+.ca-form .ca-wide{grid-column:1/-1}
+.ca-form .ca-chk{flex-direction:row;align-items:center}
+.ca-star{font-size:.74rem;color:var(--accent);margin:0}
+#awList td{vertical-align:top}
