@@ -342,6 +342,7 @@
 .pzu-saved{margin-right:auto;font-size:12px;color:#7a8494;}
 .pzu-head-in{max-width:470px;margin:0 auto;}
 .pzu-progress{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 38px 2px 0;font-size:12.5px;font-weight:700;color:#566072;}
+.pzu-fullbtn{background:none;border:0;padding:0;font:inherit;font-size:12px;font-weight:700;color:#2855a0;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;cursor:pointer;}
 .pzu-full{font-size:12px;font-weight:700;color:#2855a0;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;}
 .pzu-dots{display:flex;gap:6px;margin:0 0 4px;}
 .pzu-dot{flex:1;height:16px;padding:6px 0;border:0;background:none;cursor:pointer;}
@@ -581,7 +582,7 @@ body.pzu-lock{overflow:hidden;}
       '<button type="button" class="pzu-close" data-act="close" aria-label="Close">' + svg('x') + '</button>' +
       '<aside class="pzu-visual" id="pzuVisual"></aside>' +
       '<div class="pzu-body"><div class="pzu-head" id="pzuHead"></div><div class="pzu-scroll" id="pzuScroll"><div class="pzu-inner" id="pzuMain" aria-live="polite"></div></div><div class="pzu-foot" id="pzuFoot"></div></div>' +
-      '<input type="file" id="pzuFile" accept="image/jpeg,image/png,image/webp,.heic,.heif" hidden>' +
+      '<input type="file" id="pzuFile" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.gif,.webp" hidden>' +
       '</div></div>';
     overlay = shell.firstChild;
     card = overlay.querySelector('.pzu-card');
@@ -673,7 +674,7 @@ body.pzu-lock{overflow:hidden;}
         dots += '<button type="button" class="pzu-dot ' + (done ? 'pzu-done ' : '') + (i === W.step ? 'pzu-cur' : '') + '" data-act="goto" data-i="' + i + '" aria-label="Step ' + (i + 1) + ': ' + STEPS[i].label + '"' + ((i === W.step || !canGo(i)) ? ' disabled' : '') + '></button>';
       }
       headEl.innerHTML = '<div class="pzu-head-in"><div class="pzu-progress"><span>Step ' + (W.step + 1) + ' of ' + STEPS.length + ' \u00b7 ' + STEPS[W.step].label + '</span>' +
-        '<a class="pzu-full" href="' + CONFIG.uploadPage + '">Use the full page</a></div><div class="pzu-dots">' + dots + '</div></div>';
+        '<button type="button" class="pzu-fullbtn" data-act="fullpage">Upload on the full page</button></div><div class="pzu-dots">' + dots + '</div></div>';
     }
     function renderFoot() {
       if (W.mode !== 'step') { footEl.innerHTML = ''; footEl.hidden = true; return; }
@@ -771,7 +772,7 @@ body.pzu-lock{overflow:hidden;}
       if (!W.file) {
         h += '<p class="pzu-lede">Share only your finest captures. Photos go to our moderation team before they appear in the gallery.</p>' + (blocked ? limitNote() : '') +
           '<div class="pzu-drop' + (blocked ? ' pzu-disabled' : '') + '" id="pzuDrop" data-act="pick" role="button" tabindex="0"><div class="pzu-drop-ic">' + svg('upload') + '</div><b>Drop your photo here</b><span>or click to browse your captures</span>' +
-          '<div class="pzu-badges"><i>JPEG</i><i>PNG</i><i>WEBP</i><i>HEIC</i><i>' + fmtSize(maxUpload()) + ' max</i></div></div>' + quotaBars() + draftsHtml();
+          '<div class="pzu-badges"><i>JPEG</i><i>PNG</i><i>WEBP</i><i>HEIC</i><i>AVIF</i><i>TIFF</i><i>GIF</i><i>BMP</i><i>' + fmtSize(maxUpload()) + ' max</i></div></div>' + quotaBars() + draftsHtml();
         return h;
       }
       h += '<p class="pzu-lede">Crop it, swap it, or carry on. Nothing is uploaded until you submit at the end.</p>' +
@@ -787,7 +788,8 @@ body.pzu-lock{overflow:hidden;}
     function handleFile(f) {
       if (!f) return;
       var bad = function (m) { if (W.step !== 0) { W.step = 0; render(); } showErr(m); };
-      if (f.type.indexOf('image/') !== 0 && !/\.(heic|heif)$/i.test(f.name)) { bad('Please choose a JPEG, PNG or WEBP image.'); return; }
+      if (/svg/i.test(f.type) || /\.svgz?$/i.test(f.name)) { bad('Please choose a photo, not a vector file.'); return; }
+      if (f.type.indexOf('image/') !== 0 && !/\.(heic|heif|avif|tiff?|bmp|gif|jpe?g|png|webp)$/i.test(f.name)) { bad('Please choose a photo (JPEG, PNG, WEBP, HEIC, AVIF, TIFF, GIF or BMP).'); return; }
       if (f.size > maxUpload()) { bad('That file is too large. The maximum is ' + fmtSize(maxUpload()) + '.'); return; }
       loadImage(f).then(function (img) {
         if (closed) return;
@@ -805,7 +807,7 @@ body.pzu-lock{overflow:hidden;}
           W.exif = { camera: r ? r.camera : '', lens: r ? r.lens : '', detected: !!r, scanning: false };
           renderVisual(); if (W.mode === 'step' && W.step === 0) { renderIfIdle(); }
         });
-      }).catch(function () { bad('Your browser can\u2019t open that image. Try a JPEG, PNG or WEBP.'); });
+      }).catch(function () { bad('Your browser can\u2019t open that image. Try another browser, or save it as JPEG or PNG first.'); });
     }
     function removeFile() {
       if (W.previewUrl) URL.revokeObjectURL(W.previewUrl);
@@ -1114,6 +1116,62 @@ body.pzu-lock{overflow:hidden;}
         return r.json();
       }).then(function (j) { if (!j.url) throw new Error('Worker returned no URL'); return j; });
     }
+    /* ---- original kept for admins (private store, max 50 MB, same format; never blocks the upload) ---- */
+    var ORIG_MAX = 50 * MB, ORIG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff' };
+    function openBitmap(file) {
+      if (window.createImageBitmap) return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return loadImage(file); });
+      return loadImage(file);
+    }
+    function canvasBlob(c, type, q) { return new Promise(function (r) { c.toBlob(function (b) { r(b); }, type, q); }); }
+    async function fitOriginal(file) {
+      var ext0 = (file.name.split('.').pop() || '').toLowerCase(), type0 = file.type || ORIG_TYPES[ext0] || '', bmp = null, w = null, h = null;
+      try { bmp = await openBitmap(file); w = bmp.naturalWidth || bmp.width; h = bmp.naturalHeight || bmp.height; } catch (e) { bmp = null; }
+      if (file.size <= ORIG_MAX) { if (bmp && bmp.close) { try { bmp.close(); } catch (e) { } } return { blob: file, name: file.name, type: type0, optimized: false, sourceSize: file.size, width: w, height: h }; }
+      if (!bmp) return null;
+      var keep = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' }, outType = keep[type0] ? type0 : 'image/jpeg', lossy = outType !== 'image/png';
+      var scale = 1, best = null, bw = w, bh = h;
+      for (var round = 0; round < 12 && !best; round++) {
+        bw = Math.max(1, Math.round(w * scale)); bh = Math.max(1, Math.round(h * scale));
+        var c = document.createElement('canvas'); c.width = bw; c.height = bh;
+        var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, bw, bh);
+        if (lossy) {
+          var b = await canvasBlob(c, outType, 0.95);
+          if (b && b.size <= ORIG_MAX) { best = b; break; }
+          var lo = 0.6, hi = 0.95, lowB = await canvasBlob(c, outType, lo);
+          if (lowB && lowB.size <= ORIG_MAX) {
+            best = lowB;
+            for (var i = 0; i < 5; i++) { var mid = (lo + hi) / 2, m = await canvasBlob(c, outType, mid); if (m && m.size <= ORIG_MAX) { best = m; lo = mid; } else hi = mid; }
+            break;
+          }
+        } else { var pb = await canvasBlob(c, outType); if (pb && pb.size <= ORIG_MAX) { best = pb; break; } }
+        scale *= 0.86;
+      }
+      if (bmp.close) { try { bmp.close(); } catch (e) { } }
+      if (!best) return null;
+      return { blob: best, name: (file.name.replace(/\.[^.]+$/, '') || 'photo') + '.' + keep[outType], type: outType, optimized: true, sourceSize: file.size, width: bw, height: bh };
+    }
+    function putToStore(url, blob, type) {
+      return new Promise(function (res, rej) {
+        var x = new XMLHttpRequest(); x.open('PUT', url, true);
+        if (type) x.setRequestHeader('Content-Type', type);
+        x.onload = function () { (x.status >= 200 && x.status < 300) ? res() : rej(new Error('Store ' + x.status)); };
+        x.onerror = function () { rej(new Error('Store network error')); };
+        x.send(blob);
+      });
+    }
+    async function keepOriginal(file, thumbBlob) {
+      try {
+        if (!file) return null;
+        var fit = await fitOriginal(file);
+        if (!fit || !fit.blob || fit.blob.size > ORIG_MAX) return null;
+        var sign = await fetch('/original_sign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csrf_token: W.csrf, name: fit.name, type: fit.type, size: fit.blob.size }) }).then(function (r) { return r.json(); }).catch(function () { return null; });
+        if (!sign || !sign.ok) return null;
+        await putToStore(sign.put_url, fit.blob, fit.type);
+        if (thumbBlob && sign.thumb_put_url) { try { await putToStore(sign.thumb_put_url, thumbBlob, thumbBlob.type || 'image/webp'); } catch (e) { /* the admin page works without it */ } }
+        return { key: sign.key, name: fit.name, type: fit.type, size: fit.blob.size, width: fit.width, height: fit.height, optimized: fit.optimized, source_size: fit.sourceSize };
+      } catch (e) { console.warn('Original not kept:', e); return null; }
+    }
     function runSubmit() {
       if (W.sub.busy || !canStep(0)) return;
       W.sub = { busy: true, idx: 0, dup: null, dupResolve: null, dupReject: null };
@@ -1133,7 +1191,9 @@ body.pzu-lock{overflow:hidden;}
         setPhase(3);
         blob = W.strip ? await compressToWebP(source, (M.quota && M.quota.ceiling) || 3 * MB, dims) : await compressToWebP(source, (M.quota && M.quota.ceiling) || 3 * MB, dims);
         var key = buildKey(title, firstCat), tkey = key.replace(/\.webp$/, '_thumb.webp');
+        var originalJob = keepOriginal(source, thumb.blob);      // never rejects; null when it could not be kept
         ups = await Promise.all([uploadOne(blob, key), uploadOne(thumb.blob, tkey)]);
+        var origKept = await originalJob;
         setPhase(4);
         var altInput = W.alt.trim(), altText = altInput.substring(0, 1000);
         var cam = camVal(), lens = lensVal();
@@ -1143,7 +1203,7 @@ body.pzu-lock{overflow:hidden;}
         var res = await fetch('/save_image', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify({
-            image_url: ups[0].url, file_key: ups[0].key || key,
+            image_url: ups[0].url, file_key: ups[0].key || key, orig: origKept,
             thumb_url: ups[1].url, thumb_width: thumb.w, thumb_height: thumb.h, thumb_file_size_bytes: thumb.blob.size,
             alt_text: altText, alt_text_source: W.altSource, alt_text_ai_original: W.altAiOriginal,
             caption_source: capAi ? 'ai_generated' : 'manual', caption_ai_options: (capAi && W.captionOptions.length) ? JSON.stringify(W.captionOptions) : null,
@@ -1194,6 +1254,12 @@ body.pzu-lock{overflow:hidden;}
       }).catch(function () { /* ignore */ });
     }
     window.addEventListener('pzg:profile-setup', onSetupEvent);
+    /* "Upload on the full page": keeps the typed text as a draft, lets the browser leave without the "unsaved" question, and goes to the page. */
+    function goFullPage() {
+      try { saveDraft(); } catch (e) { /* the page works without it */ }
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.location.href = CONFIG.uploadPage;
+    }
     function requestClose() {
       if (W.sub.busy && !W.sub.dup) return;
       if (W.mode === 'step' && (W.file || W.title.trim())) { saveDraft(); W.mode = 'discard'; render(); return; }
@@ -1239,6 +1305,7 @@ body.pzu-lock{overflow:hidden;}
       if (!t || t.disabled) return;
       var act = t.getAttribute('data-act'), v = t.getAttribute('data-v'), i = parseInt(t.getAttribute('data-i'), 10);
       switch (act) {
+        case 'fullpage': goFullPage(); break;
         case 'close': requestClose(); break;
         case 'close-now': closeNow('dismissed'); break;
         case 'keep': W.mode = 'step'; render(); break;
@@ -1360,6 +1427,7 @@ body.pzu-lock{overflow:hidden;}
     if (/^\/upload_image(\.php)?\/?$/i.test(window.location.pathname)) return;   // already on the full page
     var a = e.target.closest ? e.target.closest('a[href],[data-pzg-upload]') : null;
     if (!isUploadLink(a)) return;
+    if (a.closest && a.closest('.pzu-overlay,.pzu-card,[class^="pzu-"]')) return;   // links inside the wizard itself go where they say
     e.preventDefault();
     openWizard(a.getAttribute('href') || CONFIG.uploadPage);
   });
