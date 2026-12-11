@@ -588,9 +588,9 @@
     LAYOUT = norm({ main: main, side: side }, false); build(); drawer(); save(false);
   });
 
-  /* ------------------------------------------------------------ the 5 second ping: limits, backup jobs and the site status change on the page without a reload */
+  /* ------------------------------------------------------------ the 15 second ping: limits, backup jobs and the site status change on the page without a reload */
   const PING = { sig: null, busy: false, quiet: 0, fast: 0, t: 0 };
-  function pingGap() { if (document.hidden) return 30000; if (Date.now() < PING.fast) return 2500; return PING.quiet >= 120 ? 15000 : 5000; }
+  function pingGap() { if (document.hidden) return 30000; if (Date.now() < PING.fast) return 2500; return 15000; }
   function pingNext(ms) { clearTimeout(PING.t); PING.t = setTimeout(pingTick, ms == null ? pingGap() : ms); }
   function changedSections(j) {
     const ch = [];
