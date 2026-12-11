@@ -297,7 +297,7 @@
     const el = $('#hhStatus'), s = DATA.status; if (!el) return;
     if (!s) { el.innerHTML = ''; return; }
     const up = s.pct24 != null ? s.pct24 + '% uptime in the last 24 hours' : s.pct != null ? s.pct + '% uptime' : '';
-    el.innerHTML = '<span class="hh-dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + (s.ok ? 'PhotoZone servers are running normally' : esc(s.down.join(', ')) + ' may be slow or down') + (up ? ' · ' + up : '') + ' · Last checked ' + esc(ago(s.ts)) + ' · <a href="/status">Status page</a>';
+    el.innerHTML = '<span class="hh-dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + (s.ok ? 'PhotoZone servers are running normally' : esc(s.down.join(', ')) + ' may be slow or down') + (up ? ' · ' + up : '') + ' · Last checked ' + esc(ago(s.ts)) + ' · <a href="https://status.photozonegraphy.com/" target="_blank" rel="noopener">Status page</a>';
   }
 
   /* ------------------------------------------------------------ placing sections */
