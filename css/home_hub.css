@@ -339,3 +339,6 @@ a.hh-b:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hh-upb i.g { background: #2fb860; } .hh-upb i.y { background: #e5b422; } .hh-upb i.r { background: #d9433c; }
 .hh-upl { display: flex; justify-content: space-between; max-width: 520px; margin: 4px auto 0; font-size: 12px; color: var(--mute); }
 .hh-upl a { color: inherit; }
+.hh-upbh { margin-bottom: 0; }
+.hh-upbd { margin-top: 18px; }
+.hh-foot .hh-status { flex: 1 1 100%; justify-content: center; margin-top: 14px; text-align: center; }

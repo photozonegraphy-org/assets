@@ -285,14 +285,21 @@
       (last ? '<small>Last run: ' + last + '</small>' : '') + '<small>Next run: ' + esc(nextRun(j)) + '</small>' + (j.why ? '<small class="hh-bad">* ' + esc(j.why) + '</small>' : '') + live + '</span>' +
       '<button type="button" class="hh-btn2" data-bk-run="' + esc(j.name) + '"' + (!j.on || j.req ? ' disabled' : '') + '>' + (j.req ? 'Requested' : 'Run now') + '</button></li>';
   }
-  /* the 90 day strip at the bottom: one thin bar for each day, green when the day was fully up */
+  /* the two uptime strips at the bottom: one bar for each hour of the last day, then one bar for each of the last 90 days */
   function drawFoot() {
     const el = $('#hhUp'), s = DATA.status; if (!el) return;
     if (!s || !s.bars || !s.bars.length) { el.innerHTML = ''; return; }
-    const days = s.bars, cls = (b) => b == null ? 'n' : b >= 99.9 ? 'g' : b >= 98 ? 'y' : 'r';
-    el.innerHTML = '<div class="hh-upb">' + days.map((b) => '<i class="' + cls(b) + '" title="' + (b == null ? 'No data' : b + '% up') + '"></i>').join('') + '</div><div class="hh-upl"><span>' + days.length + ' days ago</span><span>PhotoZone uptime' + (s.pct90 != null ? ': ' + s.pct90 + '% over ' + days.length + ' days' : '') + '</span><span>Today</span></div>';
+    const cls = (b) => b == null ? 'n' : b >= 99.9 ? 'g' : b >= 98 ? 'y' : 'r';
+    const days = s.bars, hrs = s.hours || [];
+    const hl = (h) => { try { return new Date(h.t * 1000).toLocaleTimeString([], { hour: 'numeric' }); } catch (e) { return ''; } };
+    let out = '';
+    if (hrs.length) {
+      out += '<div class="hh-upb hh-upbh">' + hrs.map((h) => '<i class="' + cls(h.p) + '" title="' + esc(hl(h)) + ': ' + (h.p == null ? 'No data' : h.p + '% up') + '"></i>').join('') + '</div><div class="hh-upl"><span>' + hrs.length + ' hours ago</span><span>Uptime by hour' + (s.pct24 != null ? ': ' + s.pct24 + '% over the last 24 hours' : '') + '</span><span>Now</span></div>';
+    }
+    out += '<div class="hh-upb hh-upbd">' + days.map((b) => '<i class="' + cls(b) + '" title="' + (b == null ? 'No data' : b + '% up') + '"></i>').join('') + '</div><div class="hh-upl"><span>' + days.length + ' days ago</span><span>Uptime by day' + (s.pct90 != null ? ': ' + s.pct90 + '% over ' + days.length + ' days' : '') + '</span><span>Today</span></div>';
+    el.innerHTML = out;
   }
-  /* ------------------------------------------------------------ site status line at the top */
+  /* ------------------------------------------------------------ site status line at the very end of the page */
   function drawStatus() {
     const el = $('#hhStatus'), s = DATA.status; if (!el) return;
     if (!s) { el.innerHTML = ''; return; }
