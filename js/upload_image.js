@@ -1495,7 +1495,7 @@ window.addEventListener('beforeunload', function (e) {
   if (!!originalFile || document.getElementById('title').value.trim().length > 0) { e.preventDefault(); e.returnValue = ''; }
 });
 
-const BTN_RESET_HTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Submit to PhotoZone Graphy`;
+const BTN_RESET_HTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Upload`;
 function resetBtn() {
   const btn = document.getElementById('submitBtn');
   btn.disabled = false;
