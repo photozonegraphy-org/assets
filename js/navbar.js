@@ -696,7 +696,7 @@ html.pzsb-open body,html.pzsb-rail body{padding-left:var(--pzsb-w);overflow-x:cl
 .pzsb-av{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--pz-tint);box-shadow:0 0 0 2px #fff,0 0 0 3.5px #b8dcc8}.pzsb-av-i{display:grid;place-items:center;color:var(--pz-accent);font:700 17px var(--pz-disp)}
 .pzsb-who{min-width:0;display:flex;flex-direction:column;gap:5px}.pzsb-who b{font-size:13.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pzsb-pills{display:flex;gap:4px;flex-wrap:wrap}.pzsb-pill{padding:2px 8px;border-radius:99px;background:#e6e8e6;color:#555a56;font-size:10.5px;font-weight:800;line-height:1.45}
-.pzsb-pill.is-pro{background:var(--pz-accent);color:#fff}.pzsb-pill.is-ver{background:#dcf0e4;color:var(--pz-accent)}.pzsb-pill.is-team{background:#14161b;color:#fff}
+.pzsb-pill.is-pro{background:var(--pz-accent);color:#fff}.pzsb-pill.is-role{background:#fff;color:#14161b;box-shadow:inset 0 0 0 1.5px #14161b}.pzsb-pill.is-ver{background:#dcf0e4;color:var(--pz-accent)}.pzsb-pill.is-team{background:#14161b;color:#fff}
 .pzsb-ua{display:flex;gap:4px;margin:6px 0 0}.pzsb-ua a,.pzsb-ua button{flex:1;text-align:center;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #e4e6e4;color:#555a56;font:700 12px/1.3 var(--pz-font);cursor:pointer}.pzsb-ua a:hover,.pzsb-ua button:hover{background:var(--pz-tint);color:var(--pz-accent)}
 .pzsb-mm-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(20,24,22,.35);display:flex;align-items:flex-end;justify-content:flex-start;padding:0 0 70px 14px}
 .pzsb-mm{background:#fff;border:1px solid #e4e6e4;border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.18);width:min(300px,calc(100vw - 28px));padding:8px;font-family:var(--pz-font)}
@@ -868,6 +868,12 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     const hi = (s) => (s && GR[s]) || hiLocal();
     const first = () => String((U.user && (U.user.fullName || U.user.username)) || '').trim().split(/\s+/)[0];
     const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
+    const ROLE_NAME = { admin: 'Admin', moderator: 'Moderator', curator: 'Curator', acurator: 'Assistant curator', juror: 'Juror' };
+    /* sidebar badges, always in this order: Max, Pro, Verified, Free, then the staff role (only for staff accounts) */
+    const sbPills = (u) => { const t = tierOf(), rn = ROLE_NAME[u && u.role];
+      return (t === 'max' ? '<span class="pzsb-pill is-max">' + ic('crown', 11) + 'Max</span>' : '') + (t === 'pro' ? '<span class="pzsb-pill is-pro">Pro</span>' : '') +
+        (u && u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + (t === 'free' ? '<span class="pzsb-pill">Free</span>' : '') +
+        (rn ? '<span class="pzsb-pill is-role" title="Staff role">' + rn + '</span>' : ''); };
     const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : '')) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : 'Free')) + '</' + tag + '>'; };
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
@@ -1820,7 +1826,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
         const av = u.avatar ? '<img class="pzsb-av" src="' + esc(u.avatar) + '" alt="" width="42" height="42" decoding="async" data-fb="1" data-i="' + ini + '">' : '<span class="pzsb-av pzsb-av-i">' + ini + '</span>';
         el.innerHTML = (u.plan !== 'pro' && u.plan !== 'max' ? '<a class="pzsb-up" href="/membership"><b>Go Pro</b><span>Transfer, Cloud and bigger uploads</span><i>Try it free for 7 days</i></a>' : '') +
           '<div class="pzsb-tools"><a href="/upload_image">Upload photo</a><button type="button" data-act="top">Back to top</button></div>' +
-          '<div class="pzsb-card"><a class="pzsb-me" href="' + esc(profileHref()) + '">' + av + '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills">' + tierPill('span', 'pzsb-pill') + (u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + (u.team ? '<span class="pzsb-pill is-team" title="Part of the PhotoZone team">' + esc(u.team) + ' team</span>' : '') + '</span></span></a>' +
+          '<div class="pzsb-card"><a class="pzsb-me" href="' + esc(profileHref()) + '">' + av + '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills">' + sbPills(u) + (u.team ? '<span class="pzsb-pill is-team" title="Part of the PhotoZone team">' + esc(u.team) + ' team</span>' : '') + '</span></span></a>' +
           '<div class="pzsb-ua"><a href="/user/settings">Settings</a><button type="button" data-act="more" aria-haspopup="dialog">More</button></div></div>';
       }
 
