@@ -201,6 +201,17 @@
   #pzg-footer .ft-social { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
   #pzg-footer .ft-social a { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--ft-line); border-radius: 50%; font-size: 14px; transition: background .15s, color .15s; }
   #pzg-footer .ft-social a:hover { background: var(--ft-ink); border-color: var(--ft-ink); color: #fff; }
+  #pzg-footer .ft-status { grid-column: 1 / -1; margin-top: 16px; max-width: 360px; font-size: 13px; color: var(--ft-mute); }
+  #pzg-footer .ft-status[hidden] { display: none; }
+  #pzg-footer .ft-status a { color: inherit; text-decoration: none; display: block; }
+  #pzg-footer .ft-st-line { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; line-height: 1.3; }
+  #pzg-footer .ft-st-dot { width: 8px; height: 8px; border-radius: 50%; background: #1a7a47; flex: none; }
+  #pzg-footer .ft-status.is-bad .ft-st-dot { background: #b42318; }
+  #pzg-footer .ft-st-bars { display: flex; gap: 2px; height: 22px; }
+  #pzg-footer .ft-st-bars i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #1a7a47; }
+  #pzg-footer .ft-st-bars i.b { background: #b42318; }
+  #pzg-footer .ft-st-bars i.n { background: #d9dedb; }
+  #pzg-footer .ft-st-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11.5px; color: var(--ft-mute); }
 
   #pzg-footer .ft-col a { display: block; width: fit-content; max-width: 100%; padding: 3px 0; color: var(--ft-mute); }
   #pzg-footer .ft-col a:hover, #pzg-footer .ft-contact a:hover, #pzg-footer .ft-legal a:hover { color: var(--ft-ink); text-decoration: underline; text-underline-offset: 3px; }
@@ -378,6 +389,7 @@
       '<div class="ft-social">' + SOCIALS.map(function (s) {
         return link(icon('fab ' + s[1]), s[2], ' aria-label="' + s[0] + '" title="' + s[0] + '"');
       }).join('') + '</div>' +
+      '<div class="ft-status" id="ftStatus" hidden></div>' +
       '</div>';
 
     var contact = '<div class="ft-contact">' + CONTACT.map(function (c) {
@@ -462,6 +474,23 @@
     }
   }
 
+  // The 24 hour strip: reads one small cached file (footer_status.php). If it cannot be read, the strip stays hidden.
+  function loadStatus() {
+    var box = document.getElementById('ftStatus');
+    if (!box || !window.fetch) return;
+    fetch('/footer_status.php', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.ok || !d.b) return;
+      var bad = !d.now, bars = '';
+      for (var i = 0; i < d.b.length; i++) bars += '<i class="' + (d.b[i] === '0' ? 'b' : d.b[i] === '-' ? 'n' : '') + '"></i>';
+      var pct = (typeof d.p === 'number') ? ' · ' + d.p + '% in the last 24 hours' : '';
+      box.className = 'ft-status' + (bad ? ' is-bad' : '');
+      box.innerHTML = '<a href="https://status.photozonegraphy.com" rel="noopener" aria-label="Open the status page">' +
+        '<div class="ft-st-line"><span class="ft-st-dot"></span><span>' + (bad ? 'Some issues right now' : 'All systems operational') + pct + '</span></div>' +
+        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-ends"><span>24 hours ago</span><span>Now</span></div></a>';
+      box.hidden = false;
+    }).catch(function () {});
+  }
+
   function mount() {
     if (document.getElementById('pzg-footer')) return;
     injectAssets();
@@ -477,6 +506,7 @@
     footer.id = 'pzg-footer';
     footer.setAttribute('aria-label', 'Site footer');
     footer.innerHTML = footerHTML();
+    (window.requestIdleCallback || function (f) { setTimeout(f, 800); })(loadStatus);
     document.body.appendChild(footer);
     watchLogin(footer);
     startBadgeMarquee(footer);
