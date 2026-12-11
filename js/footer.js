@@ -208,8 +208,8 @@
   #pzg-footer .ft-st-btn { display: inline-flex; align-items: center; padding: 5px 13px; border: 1px solid var(--ft-ink); border-radius: 999px; color: var(--ft-ink); font-size: 12.5px; font-weight: 600; text-decoration: none; flex: none; }
   #pzg-footer .ft-st-btn:hover { background: var(--ft-ink); color: #fff; }
   #pzg-footer .ft-st-bars { display: flex; gap: 3px; height: 24px; }
-  #pzg-footer .ft-st-bars i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #1a7a47; cursor: default; }
-  #pzg-footer .ft-st-bars i.b { background: #b42318; }
+  #pzg-footer .ft-st-bars i { flex: 1 1 0; min-width: 0; border-radius: 2px; background: #16c55e; cursor: default; }
+  #pzg-footer .ft-st-bars i.b { background: #ef2b2b; }
   #pzg-footer .ft-st-bars i.n { background: #d9dedb; }
   #pzg-footer .ft-st-bars i:hover, #pzg-footer .ft-st-bars i.on { outline: 2px solid var(--ft-ink); outline-offset: 1px; }
   #pzg-footer .ft-st-tip { margin-top: 6px; min-height: 17px; font-size: 12px; color: var(--ft-mute); }
@@ -492,14 +492,14 @@
       var pct = (typeof d.p === 'number') ? d.p : null;
       box.innerHTML = '<div class="ft-st-line"><span>Server uptime <b>' + (pct === null ? '-' : pct + '%') + '</b> in the last 24 hours</span>' +
         '<a class="ft-st-btn" href="https://status.photozonegraphy.com" rel="noopener">Status</a></div>' +
-        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-tip">Hover or tap a box for the hour</div>';
+        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-tip">&nbsp;</div>';
       var tip = box.querySelector('.ft-st-tip'), bx = box.querySelector('.ft-st-bars'), cur = null;
       function show(e) {
         var t = e.target; if (!t || t.tagName !== 'I') return;
         if (cur) cur.classList.remove('on'); cur = t; t.classList.add('on'); tip.textContent = tips[+t.getAttribute('data-i')];
       }
       bx.addEventListener('mouseover', show); bx.addEventListener('focusin', show); bx.addEventListener('click', show);
-      bx.addEventListener('mouseleave', function () { if (cur) cur.classList.remove('on'); cur = null; tip.textContent = 'Hover or tap a box for the hour'; });
+      bx.addEventListener('mouseleave', function () { if (cur) cur.classList.remove('on'); cur = null; tip.innerHTML = '&nbsp;'; });
       box.hidden = false;
     }).catch(function () {});
   }
