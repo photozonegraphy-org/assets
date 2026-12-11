@@ -1,5 +1,5 @@
 /* admin-cert-awards.js - Awards queue, Award rules, new certificate list and dashboard "needs attention" for admin_certificates.php.
-   Needs cert-images.js (window.PZCert) and admin/cert_awards_api.php. */
+   Needs admin/cert_awards_api.php. */
 (function () {
   'use strict';
   var API = '/admin/cert_awards_api.php', csrf = null;
@@ -21,59 +21,12 @@
     return get('token').then(function (t) { csrf = t.csrf; return go(); });
   }
 
-  /* ---------------------------------------------------------------- the certificate picture (drawn here, uploaded by PZCert.publish) */
-  function loadLogo() {
-    return new Promise(function (res) {
-      var i = new Image(); i.crossOrigin = 'anonymous';
-      i.onload = function () { res(i); }; i.onerror = function () { res(null); };
-      i.src = 'https://img.photozonegraphy.com/assets/dark_logo.png';
-      setTimeout(function () { res(null); }, 6000);
-    });
-  }
-  function wrap(ctx, text, maxW) {
-    var words = String(text).split(/\s+/), lines = [], line = '';
-    words.forEach(function (w) { var t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
-    if (line) lines.push(line); return lines;
-  }
-  function spaced(ctx, text, x, y, gap) {          // centred, letter-spaced text that also works without ctx.letterSpacing
-    if ('letterSpacing' in ctx) { ctx.letterSpacing = gap + 'px'; ctx.fillText(text, x + gap / 2, y); ctx.letterSpacing = '0px'; return; }
-    var w = 0, i; for (i = 0; i < text.length; i++) w += ctx.measureText(text[i]).width + gap;
-    var cx = x - w / 2; ctx.textAlign = 'left'; for (i = 0; i < text.length; i++) { ctx.fillText(text[i], cx, y); cx += ctx.measureText(text[i]).width + gap; } ctx.textAlign = 'center';
-  }
-  async function drawCertificate(d) {
-    var W = 2400, H = 1700, c = document.createElement('canvas'); c.width = W; c.height = H;
-    var x = c.getContext('2d'), serif = 'Georgia, "Times New Roman", serif', ink = '#1d1d1d', soft = '#5b5b5b', gold = '#a9823a';
-    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
-    x.strokeStyle = ink; x.lineWidth = 4; x.strokeRect(70, 70, W - 140, H - 140);
-    x.strokeStyle = gold; x.lineWidth = 2; x.strokeRect(96, 96, W - 192, H - 192);
-    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    var logo = await loadLogo(), y = 250;
-    if (logo && logo.naturalWidth) { var lh = 120, lw = logo.naturalWidth * lh / logo.naturalHeight; x.drawImage(logo, W / 2 - lw / 2, 170, lw, lh); y = 360; }
-    else { x.fillStyle = ink; x.font = '600 52px ' + serif; spaced(x, 'PHOTOZONE GRAPHY', W / 2, 230, 14); y = 330; }
-    x.fillStyle = ink; x.font = '600 92px ' + serif; spaced(x, ('Certificate of ' + (d.type || 'Achievement')).toUpperCase(), W / 2, y + 130, 8);
-    x.fillStyle = gold; x.fillRect(W / 2 - 160, y + 175, 320, 4);
-    x.fillStyle = soft; x.font = 'italic 46px ' + serif; x.fillText('This certificate is proudly presented to', W / 2, y + 290);
-    var size = 170; x.fillStyle = ink;
-    do { x.font = 'italic ' + size + 'px ' + serif; size -= 6; } while (x.measureText(d.name).width > 1750 && size > 70);
-    x.fillText(d.name, W / 2, y + 470);
-    x.strokeStyle = ink; x.lineWidth = 2; x.beginPath(); x.moveTo(W / 2 - 700, y + 510); x.lineTo(W / 2 + 700, y + 510); x.stroke();
-    x.fillStyle = ink; x.font = '700 66px ' + serif; x.fillText(d.event, W / 2, y + 640);
-    x.fillStyle = soft; x.font = '46px ' + serif;
-    wrap(x, d.body, 1500).slice(0, 4).forEach(function (l, i) { x.fillText(l, W / 2, y + 735 + i * 66); });
-    var by = H - 330;
-    x.textAlign = 'left'; x.fillStyle = soft; x.font = '36px ' + serif; x.fillText('Date', 260, by); x.fillStyle = ink; x.font = '600 46px ' + serif; x.fillText(d.date, 260, by + 58);
-    x.textAlign = 'right'; x.fillStyle = soft; x.font = '36px ' + serif; x.fillText('Certificate ID', W - 260, by); x.fillStyle = ink; x.font = '600 46px monospace'; x.fillText(d.certificate_id, W - 260, by + 58);
-    x.textAlign = 'center'; x.fillStyle = soft; x.font = '36px ' + serif; x.fillText('Issued by', W / 2, by); x.fillStyle = ink; x.font = '600 52px ' + serif; x.fillText(d.issuer, W / 2, by + 62);
-    x.fillStyle = soft; x.font = '32px ' + serif; x.fillText('Verify this certificate at photozonegraphy.com/certificates/verify/' + d.certificate_id, W / 2, H - 150);
-    return c;
-  }
-
   /* ---------------------------------------------------------------- awards */
   var aw = { status: 'pending', rule: '', q: '', page: 1, rows: {}, sel: {}, busy: false, counts: {} };
   var rootA = $('awRoot');
 
   function chips() {
-    var c = aw.counts, defs = [['pending', 'Waiting for you'], ['approved', 'Picture not finished'], ['issued', 'Issued'], ['declined', 'Declined'], ['', 'All']];
+    var c = aw.counts, defs = [['pending', 'Waiting for you'], ['approved', 'No picture yet'], ['issued', 'Issued'], ['declined', 'Declined'], ['', 'All']];
     return defs.map(function (d) {
       var n = d[0] === '' ? (c.pending + c.approved + c.issued + c.declined) : c[d[0]];
       return '<button type="button" class="ca-chip' + (aw.status === d[0] ? ' on' : '') + '" data-st="' + d[0] + '">' + d[1] + ' <b>' + (n || 0) + '</b></button>';
@@ -83,8 +36,8 @@
     rootA.innerHTML = '<div class="ca-top"><div class="ca-chips" id="awChips"></div><div class="ca-sp"></div><span class="ca-soft" id="awScanned"></span><button type="button" class="btn bs sm" id="awScan">Scan now</button></div>'
       + '<div class="ca-tools"><input type="search" id="awQ" placeholder="Search by name, username or certificate ID" autocomplete="off"><select id="awRule"><option value="">All rules</option></select>'
       + '<span class="ca-sp"></span><label class="ca-chk"><input type="checkbox" id="awAll"> Select this page</label>'
-      + '<button type="button" class="btn bp sm" id="awApproveSel" disabled>Approve selected</button><button type="button" class="btn bd sm" id="awDeclineSel" disabled>Decline selected</button></div>'
-      + '<p class="ca-prog" id="awProg" hidden></p><div id="awList"></div><div class="ca-foot"><button type="button" class="btn bs sm" id="awMore" hidden>Show more</button></div>';
+      + '<button type="button" class="btn bd sm" id="awDeclineSel" disabled>Decline selected</button></div>'
+      + '<div id="awList"></div><div class="ca-foot"><button type="button" class="btn bs sm" id="awMore" hidden>Show more</button></div>';
     $('awChips').addEventListener('click', function (e) { var b = e.target.closest('[data-st]'); if (!b) return; aw.status = b.getAttribute('data-st'); aw.sel = {}; loadAwards(true); });
     var t = null;
     $('awQ').addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { aw.q = $('awQ').value.trim(); loadAwards(true); }, 300); });
@@ -97,7 +50,6 @@
     $('awAll').addEventListener('change', function () {
       var on = this.checked; document.querySelectorAll('#awList .ca-pick').forEach(function (cb) { cb.checked = on; aw.sel[cb.getAttribute('data-id')] = on; }); syncSel();
     });
-    $('awApproveSel').addEventListener('click', function () { bulkApprove(selIds().filter(function (id) { var r = aw.rows[id]; return r && (r.status === 'pending' || r.status === 'approved'); })); });
     $('awDeclineSel').addEventListener('click', function () { bulkDecline(selIds().filter(function (id) { var r = aw.rows[id]; return r && r.status === 'pending'; })); });
     $('awList').addEventListener('click', onRowClick);
     $('awList').addEventListener('change', function (e) { if (e.target.classList.contains('ca-pick')) { aw.sel[e.target.getAttribute('data-id')] = e.target.checked; syncSel(); } });
@@ -105,15 +57,15 @@
   }
   function selIds() { return Object.keys(aw.sel).filter(function (k) { return aw.sel[k]; }); }
   function syncSel() {
-    var ids = selIds(), a = ids.filter(function (id) { var r = aw.rows[id]; return r && (r.status === 'pending' || r.status === 'approved'); }).length, d = ids.filter(function (id) { var r = aw.rows[id]; return r && r.status === 'pending'; }).length;
-    $('awApproveSel').disabled = !a; $('awDeclineSel').disabled = !d;
-    $('awApproveSel').textContent = a ? 'Approve ' + a + ' selected' : 'Approve selected'; $('awDeclineSel').textContent = d ? 'Decline ' + d + ' selected' : 'Decline selected';
+    var ids = selIds(), d = ids.filter(function (id) { var r = aw.rows[id]; return r && r.status === 'pending'; }).length;
+    $('awDeclineSel').disabled = !d;
+    $('awDeclineSel').textContent = d ? 'Decline ' + d + ' selected' : 'Decline selected';
   }
   function rowHtml(r) {
-    var st = { pending: ['Waiting', 'bgold'], approved: ['Picture not finished', 'bcyan'], issued: ['Issued', 'bact'], declined: ['Declined', 'binact'] }[r.status] || [r.status, 'binact'];
+    var st = { pending: ['Waiting', 'bgold'], approved: ['Certificate saved, no picture', 'bcyan'], issued: ['Issued', 'bact'], declined: ['Declined', 'binact'] }[r.status] || [r.status, 'binact'];
     var act = '';
-    if (r.status === 'pending') act = '<button type="button" class="btn bp xs" data-act="approve">Approve and issue</button><button type="button" class="btn bd xs" data-act="decline">Decline</button>';
-    else if (r.status === 'approved') act = r.cert_row ? '<button type="button" class="btn bp xs" data-act="approve">Finish the picture</button>' : '<button type="button" class="btn bs xs" data-act="reset">Certificate was deleted: decide again</button>';
+    if (r.status === 'pending') act = '<a class="btn bp xs" href="?_panel=certificates&award=' + r.id + '#certFormCard">Approve: make the certificate</a><button type="button" class="btn bd xs" data-act="decline">Decline</button>';
+    else if (r.status === 'approved') act = r.cert_row ? '<a class="btn bp xs" href="?edit_cert=' + r.cert_row + '&_panel=certificates#certFormCard">Add the picture</a>' : '<button type="button" class="btn bs xs" data-act="reset">Certificate was deleted: decide again</button>';
     else if (r.status === 'issued') act = r.cert_row ? '<a class="btn bc xs" target="_blank" href="/certificates/verify/' + encodeURIComponent(r.certificate_id) + '">View</a><a class="btn bs xs" href="?edit_cert=' + r.cert_row + '&_panel=certificates#certFormCard">Edit</a>' : '<button type="button" class="btn bs xs" data-act="reset">Certificate was deleted: decide again</button>';
     else if (r.status === 'declined') act = '<button type="button" class="btn bs xs" data-act="restore">Restore</button>';
     return '<tr data-id="' + r.id + '"><td><input type="checkbox" class="ca-pick" data-id="' + r.id + '"' + (aw.sel[r.id] ? ' checked' : '') + '></td>'
@@ -145,35 +97,13 @@
       var dh = $('dhNeeds'); if (dh) {
         var items = [];
         if (d.counts.pending) items.push('<a href="#" data-go="awards"><b>' + d.counts.pending + '</b> member(s) earned a certificate and wait for your decision</a>');
-        if (d.counts.approved) items.push('<a href="#" data-go="awards" data-st="approved"><b>' + d.counts.approved + '</b> approved certificate(s) still need their picture</a>');
+        if (d.counts.approved) items.push('<a href="#" data-go="awards" data-st="approved"><b>' + d.counts.approved + '</b> saved certificate(s) still need their picture</a>');
         if (d.no_picture) items.push('<a href="#" data-go="certificates" data-f="nopic"><b>' + d.no_picture + '</b> certificate(s) have no picture yet</a>');
         dh.innerHTML = items.length ? items.map(function (x) { return '<li>' + x + '</li>'; }).join('') : '<li class="ca-soft">Nothing needs attention.</li>';
       }
     });
   }
 
-  function say(t) { var p = $('awProg'); if (p) { p.hidden = !t; p.textContent = t || ''; } }
-  async function issueOne(id, label) {
-    say(label + ': making the certificate...');
-    var r = await post('approve', { id: id }); if (!r.ok) throw new Error(r.error || 'Could not approve.');
-    say(label + ': drawing the picture...');
-    var canvas = await drawCertificate(r.cert);
-    await window.PZCert.publish(r.cert.certificate_id, canvas, function (t) { say(label + ': ' + t); });
-    var d = await post('done', { id: id }); if (!d.ok) throw new Error(d.error || 'The picture was not saved.');
-  }
-  async function bulkApprove(ids) {
-    if (!ids.length || aw.busy) return;
-    if (!window.PZCert) { alert('The picture tools did not load. Reload the page.'); return; }
-    if (!confirm('Issue ' + ids.length + ' certificate(s)? Each member is notified. Keep this tab open until it finishes.')) return;
-    aw.busy = true; var ok = 0, failed = [];
-    for (var i = 0; i < ids.length; i++) {
-      var r = aw.rows[ids[i]], label = (i + 1) + ' of ' + ids.length + ' (@' + (r ? r.username : '') + ')';
-      try { await issueOne(ids[i], label); ok++; } catch (e) { failed.push('@' + (r ? r.username : ids[i]) + ': ' + e.message); }
-    }
-    aw.busy = false; aw.sel = {};
-    say(ok + ' issued' + (failed.length ? ', ' + failed.length + ' not finished. They stay under "Picture not finished" so you can retry: ' + failed.join(' | ') : '.'));
-    loadStats(); loadAwards(true);
-  }
   function bulkDecline(ids) {
     if (!ids.length) return;
     var note = prompt('Decline ' + ids.length + ' member(s). Reason, only you see it (optional):', ''); if (note === null) return;
@@ -182,8 +112,7 @@
   function onRowClick(e) {
     var b = e.target.closest('[data-act]'); if (!b) return;
     var tr = b.closest('tr'), id = tr.getAttribute('data-id'), act = b.getAttribute('data-act');
-    if (act === 'approve') bulkApprove([id]);
-    else if (act === 'decline') bulkDecline([id]);
+    if (act === 'decline') bulkDecline([id]);
     else if (act === 'restore') post('restore', { id: id }).then(function () { loadStats(); loadAwards(true); });
     else if (act === 'reset') post('reset', { id: id }).then(function (d) { toast(d.changed ? 'Back to waiting.' : 'Nothing changed.'); loadStats(); loadAwards(true); });
   }
@@ -242,7 +171,7 @@
     var d = c.event_date ? String(c.event_date).split(' ')[0].split('T')[0] : '';
     return '<tr><td><span class="mono">' + esc(c.certificate_id) + '</span></td><td class="ct"><b>' + esc(c.name) + '</b></td><td class="ct">' + esc(c.event_name) + '</td><td class="ct">' + esc(c.certificate_type) + '</td><td>' + esc(d) + '</td>'
       + '<td>' + (+c.image_ver > 0 ? '<span class="badge bact">Picture</span>' : '<span class="badge bgold">No picture</span>') + '</td>'
-      + '<td>' + (c.username ? '<span class="badge bcyan">@' + esc(c.username) + '</span>' : '<span class="badge binact">Not linked</span>') + (+c.from_award ? ' <span class="badge bgold">Award</span>' : '') + '</td>'
+      + '<td>' + (c.username ? '<span class="badge bcyan">@' + esc(c.username) + '</span> <span class="ca-soft">UID ' + esc(c.user_id) + (+c.follow_account ? ' · follows account' : '') + '</span>' : '<span class="badge binact">Not linked</span>') + (+c.from_award ? ' <span class="badge bgold">Award</span>' : '') + '</td>'
       + '<td><div class="ac"><a href="?edit_cert=' + encodeURIComponent(c.id) + '&_panel=certificates#certFormCard" class="btn bs xs">Edit</a><a href="/certificates/verify/' + encodeURIComponent(c.certificate_id) + '" target="_blank" class="btn bc xs">View</a>'
       + '<button class="btn bd xs" onclick="deleteCert(' + c.id + ',\'' + esc(c.certificate_id) + '\')">Delete</button></div></td></tr>';
   }
