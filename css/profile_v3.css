@@ -3615,3 +3615,14 @@ input.pv-input {
 .hire-card-kv dt{font-size:12px;color:#667385}.hire-card-kv dd{margin:2px 0 0;font-weight:600}
 .hire-card-btn{margin-top:14px;padding:9px 16px;border:0;border-radius:9px;background:#0b6e5c;color:#fff;font-weight:700;cursor:pointer}
 .hire-card-btn:hover{background:#085748}
+
+/* Appeal states on the photo window (plain, one colour per state, no boxes with icons). */
+.gm-appeal{border-left:3px solid var(--line,#d8d8de);padding:2px 0 2px 12px;margin:0 0 14px;font-size:13.5px}
+.gm-appeal b{display:block;margin-bottom:3px}
+.gm-appeal p{margin:0 0 4px;color:var(--ink-3,#666)}
+.gm-appeal.ok{border-left-color:var(--ok,#2f9e6a)}.gm-appeal.ok b{color:var(--ok,#2f9e6a)}
+.gm-appeal.no{border-left-color:var(--danger,#c0392b)}
+.gm-appeal-note{color:var(--ink,#222)!important;white-space:normal}
+.gm-star{margin:8px 0 0;font-size:12.5px;color:#b3541e}
+.pv-appeal-help{margin:10px 0 0;font-size:12.5px;color:#b3541e}
+.pv-appeal-count{text-align:right;font-size:12px;color:var(--ink-3,#777);margin-top:4px}

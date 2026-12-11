@@ -535,9 +535,20 @@
             h += '<dl class="gm-stats"><div><dt>Uploaded</dt><dd style="font-size:.95rem">' + esc(dateLabel(d.created)) + '</dd></div></dl>';
         }
         if (d.rejection) {
+            var rb = d.rejection.by, ai = d.appeal_info, who = function (b) { return esc(b.name) + (b.role ? ' (' + esc(b.role) + ')' : '') + (b.country ? ' from ' + esc(b.country) : ''); };
             h += '<div class="gm-reject"><b>Why it was not approved</b>' + esc(d.rejection.note || 'No reason was added.').replace(/\n/g, '<br>') + '<small>' +
-                (d.rejection.by ? 'Rejected by ' + esc(d.rejection.by.name) + (d.rejection.by.username ? ' (@' + esc(d.rejection.by.username) + ')' : '') + (d.rejection.by.country ? ' · ' + esc(d.rejection.by.country) : '') + ' · ' : '') + esc(dateLabel(d.rejection.at)) + '</small></div>';
-            h += d.appeal === 'pending' ? '<p class="pv-hint">Your appeal is waiting for review.</p>' : d.appeal === 'approved' ? '<p class="pv-hint">Your appeal was approved.</p>' : d.appeal === 'denied' || d.appeal === 'rejected' ? '<p class="pv-hint">Your appeal was reviewed and the decision stands.</p>' : '<button type="button" class="gm-btn" id="pvAppealBtn" style="align-self:flex-start"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>Appeal this decision</button>';
+                (rb ? 'Reviewed by ' + who(rb) + ' · ' : '') + esc(dateLabel(d.rejection.at)) + '</small></div>';
+            if (d.appeal === 'pending') {
+                h += '<div class="gm-appeal"><b>Your appeal is waiting</b><p>Sent ' + esc(dateLabel(ai && ai.sent)) + '. A reviewer reads it again. We email you as soon as there is a decision.</p></div>';
+            } else if (d.appeal === 'approved') {
+                h += '<div class="gm-appeal ok"><b>Your appeal was approved</b><p>' + (ai && ai.by ? 'Reviewed by ' + who(ai.by) + (ai.at ? ' · ' + esc(dateLabel(ai.at)) : '') + '.' : 'The photo was approved.') + '</p>' +
+                    (ai && ai.note ? '<p class="gm-appeal-note">' + esc(ai.note).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+            } else if (d.appeal === 'denied' || d.appeal === 'rejected') {
+                h += '<div class="gm-appeal no"><b>Your appeal was reviewed</b><p>' + (ai && ai.by ? 'Reviewed by ' + who(ai.by) + (ai.at ? ' · ' + esc(dateLabel(ai.at)) : '') + '. ' : '') + 'The first decision stays. Each photo has one appeal.</p>' +
+                    (ai && ai.note ? '<p class="gm-appeal-note">' + esc(ai.note).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
+            } else {
+                h += '<button type="button" class="gm-btn" id="pvAppealBtn" style="align-self:flex-start">Appeal this decision</button><p class="gm-star">* You can appeal once for each photo.</p>';
+            }
         }
         if (a) {
             var facets = [['Mood', a.mood], ['Time of day', a.time_of_day], ['Composition', a.composition], ['Palette', a.colors]].filter(function (f) { return f[1]; });
@@ -601,6 +612,7 @@
         ['main', 'curated'].forEach(function (k) { var g = grids[k]; if (!g) return; g.items = g.items.filter(function (it) { if (+it.img.id === +id) { it.el.remove(); return false; } return true; }); });
         delete detailCache[id];
     }
+    var at0 = $('#pvAppealText'); if (at0) at0.addEventListener('input', function () { var c = $('#pvAppealCnt'); if (c) c.textContent = at0.value.length; });
     var af = $('#pvAppealForm');
     if (af) af.addEventListener('submit', function (e) {
         e.preventDefault(); var msg = $('#pvAppealText').value.trim(), id = +$('#pvAppeal').getAttribute('data-id'); if (msg.length < 10) { toast('Please explain in a few words', true); return; }
