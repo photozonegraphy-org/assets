@@ -72,6 +72,7 @@
       s.className = 'rev' + (r.state === 'idle' ? ' idle' : '') + (r.you ? ' you' : '');
       s.title = (r.full || r.name) + ' (@' + r.username + ') · ' + r.label + ' · ' + (r.state === 'active' ? 'working' : 'not working');
       var i = document.createElement('i'), m = document.createElement('small');
+      i.textContent = (r.name || '?').charAt(0).toUpperCase();
       m.textContent = r.label + ' · ' + (counts[r.id] || 0);
       s.appendChild(i); s.appendChild(document.createTextNode(r.name + ' ')); s.appendChild(m); box.appendChild(s);
     });
