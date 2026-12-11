@@ -277,7 +277,8 @@
   $('orDiag').addEventListener('click', function () {
     var out = $('orDiagOut'), btn = this; btn.disabled = true; out.innerHTML = '<p class="or-note">Testing...</p>';
     function line(ok, name, detail) { return '<div class="or-diag-row ' + (ok ? 'ok' : 'bad') + '"><b>' + (ok ? 'OK' : 'Problem') + '</b> ' + esc(name) + (detail ? '<span>' + esc(detail) + '</span>' : '') + '</div>'; }
-    fetch(EP + '?a=diag', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(EP + '?ajax=1&a=diag', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) { out.innerHTML = '<p class="or-note">' + esc(d.error || 'The test could not run.') + '</p>'; btn.disabled = false; return; }
       var h = '<h3>From the server</h3>' + d.steps.map(function (s) { return line(s.ok, s.name, s.detail); }).join('');
       var done = function (extra) {
         h += extra;
