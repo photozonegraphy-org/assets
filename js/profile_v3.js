@@ -475,6 +475,7 @@
     function step(d) { var i = idxOf(current); if (i < 0) return; var n = viewList[i + d]; if (n) showPhoto(n.id); }
     if (V.prev) V.prev.addEventListener('click', function () { step(-1); }); if (V.next) V.next.addEventListener('click', function () { step(1); });
     var vc = $('#pvVClose'); if (vc) vc.addEventListener('click', function () { closeViewer(true); });
+    if (V.el) V.el.addEventListener('mousedown', function (e) { if (e.target === V.el) closeViewer(true); });
     document.addEventListener('click', function (e) {
         var t = e.target.closest('[data-open-photo]'); if (!t) return; e.preventDefault();
         var id = +t.getAttribute('data-open-photo'); viewList = (CFG.pinned || []).map(function (p) { return { id: p.id, thumb: p.thumb, full: p.full, title: p.title, status: 'approved' }; }); openViewer(id);
@@ -515,38 +516,52 @@
 
     function exifLine(x) { if (!x) return []; var o = []; if (x.focal_length_mm) o.push(['Focal length', x.focal_length_mm + ' mm']); if (x.aperture) o.push(['Aperture', 'f/' + x.aperture]); if (x.shutter) o.push(['Shutter', x.shutter + (/s$/.test(x.shutter) ? '' : ' s')]); if (x.iso) o.push(['ISO', x.iso]); if (x.taken_at) o.push(['Taken', String(x.taken_at).slice(0, 10)]); return o; }
     function renderInfo(d) {
-        var by = d.owner, h = '';
-        h += '<a class="pv-i-by" href="/@' + encodeURIComponent(by.username) + '">' + (by.avatar ? '<img src="' + esc(by.avatar) + '" alt="">' : '<span class="pv-avatar-empty" style="font-size:18px;background:var(--soft-2);display:flex;align-items:center;justify-content:center">' + esc((by.name || '?').charAt(0).toUpperCase()) + '</span>') + '<div><b>' + esc(by.name) + '</b><span>@' + esc(by.username) + '</span></div></a>';
-        if (!d.public) h += '<span class="pv-status ' + esc(d.status) + '">' + (d.status === 'pending' ? 'Pending review' : d.status === 'rejected' ? 'Not approved' : esc(d.status)) + '</span>';
-        h += '<h2 class="pv-i-title">' + esc(d.title || 'Untitled') + '</h2><p class="pv-i-date">' + esc(dateLabel(d.created)) + (d.place ? ' · ' + esc(d.place) : '') + '</p>';
-        if (d.rejection) {
-            h += '<div class="pv-reject"><b>Why it was not approved</b><br>' + esc(d.rejection.note || 'No reason was added.').replace(/\n/g, '<br>') + '<small>' +
-                (d.rejection.by ? 'Reviewed by ' + esc(d.rejection.by.name) + (d.rejection.by.country ? ' · ' + esc(d.rejection.by.country) : '') + ' · ' : '') + esc(dateLabel(d.rejection.at)) + '</small></div>';
-            h += d.appeal === 'pending' ? '<p class="pv-hint">Your appeal is waiting for review.</p>' : d.appeal === 'approved' ? '<p class="pv-hint">Your appeal was approved.</p>' : d.appeal === 'denied' || d.appeal === 'rejected' ? '<p class="pv-hint">Your appeal was reviewed and the decision stands.</p>' : '<button type="button" class="pv-btn" id="pvAppealBtn" style="margin-bottom:16px"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>Appeal this decision</button>';
+        var by = d.owner || {}, h = '', cats = d.categories || [], a = d.analysis;
+        if (cats.length) h += '<div class="gm-kicker">' + cats.map(function (c) { return '<span class="gm-cat">' + esc(c) + '</span>'; }).join('') + '</div>';
+        if (!d.public) h += '<span class="gm-status ' + esc(d.status) + '">' + (d.status === 'pending' ? 'Pending review' : d.status === 'rejected' ? 'Not approved' : esc(d.status)) + '</span>';
+        h += '<h2 class="gm-title">' + esc(d.title || 'Untitled') + '</h2>';
+        h += '<div class="gm-person"><span class="gm-av">' + (by.avatar ? '<img src="' + esc(by.avatar) + '" alt="">' : '<i class="fa-solid fa-user" aria-hidden="true"></i>') + '</span>' +
+            '<div class="gm-pn"><a href="/@' + encodeURIComponent(by.username || '') + '">' + esc(by.name || by.username || '') + (by.verified ? ' <i class="fa-solid fa-circle-check" style="color:var(--mx);font-size:.8em" title="Verified"></i>' : '') + '</a>' +
+            '<small>@' + esc(by.username || '') + '</small></div></div>';
+        if (d.public && d.approved_by && d.approved_by.username) {
+            var rv = d.approved_by;
+            h += '<p class="gm-rev"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>' + (d.is_curated ? 'Approved and curated by ' : 'Approved by ') +
+                '<a href="/@' + encodeURIComponent(rv.username) + '">' + esc(rv.name || rv.username) + '</a><small>@' + esc(rv.username) + (rv.country ? ' · ' + esc(rv.country) : '') + '</small></p>';
         }
         if (d.public) {
-            h += '<div class="pv-i-actions"><button type="button" class="pv-btn pv-like' + (d.liked ? ' is-on' : '') + '" id="pvLike"' + (d.is_owner ? ' disabled title="You cannot like your own photo"' : '') + '><i class="' + (d.liked ? 'fa-solid' : 'fa-regular') + ' fa-heart" aria-hidden="true"></i><span id="pvLikeN">' + fmt(d.likes) + '</span></button>' +
-                '<button type="button" class="pv-btn" id="pvCopyPhoto"><i class="fa-solid fa-link" aria-hidden="true"></i>Copy link</button>' +
-                (d.download ? '<button type="button" class="pv-btn" id="pvDl"><i class="fa-solid fa-download" aria-hidden="true"></i>Download</button>' : '') + '</div>';
-            h += '<div class="pv-i-stats"><div><b>' + fmt(d.views) + '</b><span>Views</span></div><div><b id="pvLikeN2">' + fmt(d.likes) + '</b><span>Likes</span></div><div><b>' + fmt(d.downloads) + '</b><span>Downloads</span></div></div>';
+            h += '<dl class="gm-stats"><div><dt>Views</dt><dd>' + fmt(d.views) + '</dd></div><div><dt>Likes</dt><dd id="pvLikeN2">' + fmt(d.likes) + '</dd></div>' +
+                '<div><dt>Uploaded</dt><dd style="font-size:.95rem">' + esc(dateLabel(d.created)) + '</dd></div></dl>';
+        } else {
+            h += '<dl class="gm-stats"><div><dt>Uploaded</dt><dd style="font-size:.95rem">' + esc(dateLabel(d.created)) + '</dd></div></dl>';
         }
-        var a = d.analysis;
-        if (a && a.summary) h += '<div class="pv-i-sec"><h3 class="pv-label">About this photo</h3><p>' + esc(a.summary) + '</p></div>';
-        else if (d.alt) h += '<div class="pv-i-sec"><h3 class="pv-label">Description</h3><p>' + esc(d.alt) + '</p></div>';
-        var chips = [].concat(d.categories || []);
-        if (chips.length) h += '<div class="pv-i-sec"><h3 class="pv-label">Categories</h3><div class="pv-chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div></div>';
-        if (d.tags && d.tags.length) h += '<div class="pv-i-sec"><h3 class="pv-label">Tags</h3><div class="pv-chips">' + d.tags.map(function (c) { return '<span>#' + esc(c) + '</span>'; }).join('') + '</div></div>';
+        if (d.rejection) {
+            h += '<div class="gm-reject"><b>Why it was not approved</b>' + esc(d.rejection.note || 'No reason was added.').replace(/\n/g, '<br>') + '<small>' +
+                (d.rejection.by ? 'Rejected by ' + esc(d.rejection.by.name) + (d.rejection.by.username ? ' (@' + esc(d.rejection.by.username) + ')' : '') + (d.rejection.by.country ? ' · ' + esc(d.rejection.by.country) : '') + ' · ' : '') + esc(dateLabel(d.rejection.at)) + '</small></div>';
+            h += d.appeal === 'pending' ? '<p class="pv-hint">Your appeal is waiting for review.</p>' : d.appeal === 'approved' ? '<p class="pv-hint">Your appeal was approved.</p>' : d.appeal === 'denied' || d.appeal === 'rejected' ? '<p class="pv-hint">Your appeal was reviewed and the decision stands.</p>' : '<button type="button" class="gm-btn" id="pvAppealBtn" style="align-self:flex-start"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>Appeal this decision</button>';
+        }
         if (a) {
-            var kv = []; if (a.subjects && a.subjects.length) kv.push(['Subjects', a.subjects.join(', ')]); if (a.mood) kv.push(['Mood', a.mood]); if (a.time_of_day) kv.push(['Time of day', a.time_of_day]); if (a.composition) kv.push(['Composition', a.composition]); if (a.colors) kv.push(['Colours', a.colors]);
-            if (kv.length) h += '<div class="pv-i-sec"><h3 class="pv-label">Visual details</h3><dl class="pv-kv">' + kv.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl></div>';
+            var facets = [['Mood', a.mood], ['Time of day', a.time_of_day], ['Composition', a.composition], ['Palette', a.colors]].filter(function (f) { return f[1]; });
+            h += '<section class="gm-sec"><h3 class="gm-h">About this photograph</h3>' + (a.summary ? '<p>' + esc(a.summary) + '</p>' : '') +
+                (facets.length ? '<ul class="gm-facets">' + facets.map(function (f) { return '<li><span>' + f[0] + '</span>' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') +
+                (a.subjects && a.subjects.length ? '<ul class="gm-chips">' + a.subjects.slice(0, 12).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</section>';
+        } else if (d.alt) h += '<section class="gm-sec"><h3 class="gm-h">Description</h3><p>' + esc(d.alt) + '</p></section>';
+        var sp = []; if (d.code) sp.push(['Photo ID', d.code]); if (d.camera) sp.push(['Camera', d.camera]); if (d.lens) sp.push(['Lens', d.lens]); sp = sp.concat(exifLine(d.exif)); if (d.place) sp.push(['Place', d.place]);
+        if (d.w && d.h) sp.push(['Resolution', d.w + ' × ' + d.h + ' px']); if (d.bytes) sp.push(['File size', (d.bytes / 1048576).toFixed(1) + ' MB']);
+        if (sp.length) h += '<section class="gm-sec"><h3 class="gm-h">Photo details</h3><dl class="gm-specs">' + sp.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>';
+        if (d.tags && d.tags.length) h += '<section class="gm-sec"><h3 class="gm-h">Tags</h3><div class="gm-chips">' + d.tags.slice(0, 14).map(function (t) { return '<span>#' + esc(t) + '</span>'; }).join('') + '</div></section>';
+        h += '<div class="gm-btns">';
+        if (d.public) {
+            h += '<button type="button" class="gm-btn pv-like' + (d.liked ? ' is-on' : '') + '" id="pvLike"' + (d.is_owner ? ' disabled title="You cannot like your own photo"' : '') + '><i class="' + (d.liked ? 'fa-solid' : 'fa-regular') + ' fa-heart" aria-hidden="true"></i><span id="pvLikeN">' + fmt(d.likes) + '</span></button>' +
+                '<button type="button" class="gm-btn" id="pvCopyPhoto"><i class="fa-solid fa-link" aria-hidden="true"></i>Copy link</button>' +
+                (d.curated_url ? '<a class="gm-btn" href="' + esc(d.curated_url) + '"><i class="fa-solid fa-star" aria-hidden="true"></i>Curated Gallery</a>' : '') +
+                (d.download ? '<button type="button" class="gm-btn" id="pvDl"><i class="fa-solid fa-download" aria-hidden="true"></i>Download</button>' : '');
         }
-        var cam = []; if (d.camera) cam.push(['Camera', d.camera]); if (d.lens) cam.push(['Lens', d.lens]); cam = cam.concat(exifLine(d.exif)); if (d.w && d.h) cam.push(['Size', d.w + ' × ' + d.h + ' px']); if (d.bytes) cam.push(['File', (d.bytes / 1048576).toFixed(1) + ' MB']);
-        if (cam.length) h += '<div class="pv-i-sec"><h3 class="pv-label">Camera and file</h3><dl class="pv-kv">' + cam.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl></div>';
         if (d.is_owner) {
-            h += '<div class="pv-owner-bar"><a class="pv-btn" href="edit_image?id=' + (+d.id) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit</a>' +
-                '<button type="button" class="pv-btn" id="pvArchive"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>' +
-                '<button type="button" class="pv-btn pv-btn-danger-o" id="pvDelete"><i class="fa-solid fa-trash" aria-hidden="true"></i>Delete</button></div>';
+            h += '<a class="gm-btn" href="edit_image?id=' + (+d.id) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit</a>' +
+                '<button type="button" class="gm-btn" id="pvArchive"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>' +
+                '<button type="button" class="gm-btn danger" id="pvDelete"><i class="fa-solid fa-trash" aria-hidden="true"></i>Delete</button>';
         }
+        h += '</div>';
         V.info.innerHTML = h; wireInfo(d);
     }
     function dateLabel(s) { if (!s) return ''; var d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }

@@ -673,7 +673,10 @@ function panelHtml(d, full) {
       '<button type="button" class="m-likebtn' + (d.user_liked ? ' liked' : '') + '" id="mLikeBtn" data-act="like" data-img-id="' + d.id + '"><i class="fa-' + (d.user_liked ? 'solid' : 'regular') + ' fa-heart"></i><span class="m-like-count-txt">' + fmtNum(d.like_count) + '</span></button></div>';
   }
   h += '</div>';
-
+  if (d.approved_by && d.approved_by.username) {
+    h += '<p class="gm-rev"><i class="fas fa-circle-check" aria-hidden="true"></i>' + (d.is_curated ? 'Approved and curated by ' : 'Approved by ') + '<a href="' + eh(profileUrl(d.approved_by.username)) + '" target="_blank" rel="noopener">' + eh(d.approved_by.name || d.approved_by.username) + '</a>' +
+      '<small>@' + eh(d.approved_by.username) + (d.approved_by.country ? ' \u00B7 ' + eh(d.approved_by.country) : '') + '</small></p>';
+  }
 
   h += '<dl class="gm-stats"><div><dt>Views</dt><dd data-stat="views">' + fmtCount(d.view_count) + '</dd></div>' +
     '<div><dt>Likes</dt><dd data-stat="likes">' + fmtNum(d.like_count) + '</dd></div>' +

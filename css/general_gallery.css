@@ -222,6 +222,11 @@ ul { list-style: none; }
 .m-likebtn:hover { border-color: var(--red); color: var(--red); }
 .m-likebtn.liked { background: #fdecea; border-color: #f3b8b3; color: var(--red); }
 
+.gm-rev { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: .86rem; color: var(--ink-3); margin-top: -6px; }
+.gm-rev i { color: var(--green); font-size: .9em; }
+.gm-rev a { font-weight: 650; color: var(--ink); }
+.gm-rev a:hover { color: var(--accent); }
+.gm-rev small { font-size: .78rem; color: var(--ink-4); }
 .gm-lede { font-size: .98rem; line-height: 1.65; color: var(--ink-3); }
 .gm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .gm-stats > div { padding: 12px 10px 12px 0; }
