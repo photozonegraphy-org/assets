@@ -548,3 +548,17 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Caption and alt text choices */
+.panel-gap { height: 14px; }
+.cap-ideas { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cap-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 9px 12px; border: 1px solid var(--border, #2a2e36); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cap-chip:hover { border-color: #8a93a3; background: rgba(255,255,255,.04); }
+.cap-chip-k { font-size: .72rem; opacity: .65; }
+.cap-chip-t { font-size: .95rem; font-weight: 600; }
+.cap-note { font-size: .82rem; color: #9aa3b2; }
+.cap-changed { margin-top: 8px; font-size: .82rem; color: #e0b050; }
+.cap-undo { margin-left: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.alt-ai { margin-top: 8px; font-size: .86rem; line-height: 1.5; }
+.alt-ai-text { color: #9aa3b2; margin-bottom: 6px; }
+.alt-ai-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
