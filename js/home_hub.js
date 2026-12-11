@@ -22,7 +22,7 @@
 
   function api(action, body) {
     const opt = body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify(Object.assign({ action: action }, body)) } : { credentials: 'same-origin', cache: 'no-store' };
-    return fetch('/home_api.php?action=' + action, opt).then((r) => r.json()).catch(() => ({ success: false }));
+    return fetch('/home_api?action=' + action, opt).then((r) => r.json()).catch(() => ({ success: false }));
   }
 
   /* ------------------------------------------------------------ what exists */
@@ -403,7 +403,7 @@
   }
   function loadPhotos(sort, append) {
     const off = append && WK ? WK.items.length : 0, n = append ? 5 : (P.photo_n || 3);
-    return fetch('/home_api.php?action=photos&sort=' + encodeURIComponent(sort) + '&offset=' + off + '&n=' + n, { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => {
+    return fetch('/home_api?action=photos&sort=' + encodeURIComponent(sort) + '&offset=' + off + '&n=' + n, { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => {
       if (!j.success) return;
       const w = j.work;
       if (append && WK) { WK.items = WK.items.concat(w.items); WK.more = w.more; WK.total = w.total || WK.total; }
@@ -477,7 +477,7 @@
   function toast(t) { let el = $('#hhToast'); if (!el) { el = document.createElement('p'); el.id = 'hhToast'; el.className = 'hh-toast'; document.body.appendChild(el); } el.textContent = '* ' + t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 5000); }
 
   /* ------------------------------------------------------------ clicks: usage, follow, sort, more */
-  function use(key) { try { fetch('/home_api.php?action=use', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify({ action: 'use', key: key }) }); } catch (e) { } }
+  function use(key) { try { fetch('/home_api?action=use', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': H.csrf }, body: JSON.stringify({ action: 'use', key: key }) }); } catch (e) { } }
   document.addEventListener('click', (e) => {
     const f = e.target.closest('[data-follow]');
     if (f) {
