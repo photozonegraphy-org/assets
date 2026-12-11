@@ -949,7 +949,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     };
     document.addEventListener('pzn:seen', e => { const ids = new Set(e.detail.flatMap(id => id.split(','))); NT.list.forEach(n => { if (n.id && n.id.split(',').every(id => ids.has(id))) n.read = true; }); NT.t = 0; });
     document.addEventListener('pzn:deleted', () => { NT.loaded = false; NT.list = []; NT.t = 0; ntPaint(true); });
-    setInterval(() => { if (!document.hidden) ntCount(); }, 90000);
+    setInterval(() => { if (!document.hidden) ntCount(); }, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ntCount(); });
     document.addEventListener('pzn:count', (e) => { NT.count = +e.detail || 0; ntPaint(); });
 
