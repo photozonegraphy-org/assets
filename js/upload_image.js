@@ -1196,7 +1196,7 @@ function putToStore(url, blob, type, onPct) {
 }
 
 function reportOrig(msg) {      // tells the admin page (Original images > Settings) why an original was not kept
-  try { fetch('original_sign', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: document.getElementById('csrf_token').value, report: String(msg).slice(0, 170) }) }).catch(() => {}); } catch (e) {}
+  try { fetch('original_sign', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: document.getElementById('csrf_token').value, report: String(msg).slice(0, 170) }) }).catch(() => { }); } catch (e) { }
 }
 async function keepOriginal(file, thumbBlob) {
   try {

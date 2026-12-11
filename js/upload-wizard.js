@@ -1160,15 +1160,17 @@ body.pzu-lock{overflow:hidden;}
       });
     }
     function reportOrig(msg) {      // tells the admin page (Original images > Settings) why an original was not kept
-      try { fetch('/original_sign', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: W.csrf, report: String(msg).slice(0, 170) }) }).catch(function () {}); } catch (e) {}
+      try { fetch('/original_sign', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: W.csrf, report: String(msg).slice(0, 170) }) }).catch(function () { }); } catch (e) { }
     }
     async function keepOriginal(file, thumbBlob) {
       try {
         if (!file) return null;
         var fit = await fitOriginal(file);
         if (!fit || !fit.blob || fit.blob.size > ORIG_MAX) { reportOrig('Wizard: could not prepare the file (' + (file.type || 'no type') + ', ' + file.size + ' bytes)'); return null; }
-        var sign = await fetch('/original_sign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ csrf_token: W.csrf, name: fit.name, type: fit.type, size: fit.blob.size }) }).then(function (r) { return r.json(); }).catch(function () { return null; });
+        var sign = await fetch('/original_sign', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csrf_token: W.csrf, name: fit.name, type: fit.type, size: fit.blob.size })
+        }).then(function (r) { return r.json(); }).catch(function () { return null; });
         if (!sign || !sign.ok) { reportOrig('Wizard: signing failed: ' + (sign && sign.error ? sign.error : 'no answer')); return null; }
         await putToStore(sign.put_url, fit.blob, fit.type);
         if (thumbBlob && sign.thumb_put_url) { try { await putToStore(sign.thumb_put_url, thumbBlob, thumbBlob.type || 'image/webp'); } catch (e) { /* the admin page works without it */ } }
@@ -1358,8 +1360,10 @@ body.pzu-lock{overflow:hidden;}
         W.altEdit = t.checked; var al = main.querySelector('#pzuAltIn'); if (al) { al.readOnly = !t.checked; if (t.checked) al.focus(); }
         if (t.checked && W.altAiOriginal !== null) W.altSource = 'ai_edited'; else if (!t.checked && W.altAiOriginal !== null && W.alt === W.altAiOriginal) W.altSource = 'ai_generated';
       }
-      else if (t.getAttribute && t.getAttribute('data-gs')) { W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.aiKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ }
-        fetch('/ai_settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: W.csrf, content: W.ai.settings }) }).catch(function () { }); }
+      else if (t.getAttribute && t.getAttribute('data-gs')) {
+        W.ai.settings[t.getAttribute('data-gs')] = t.checked; try { localStorage.setItem(CONFIG.aiKey, JSON.stringify(W.ai.settings)); } catch (x) { /* ignore */ }
+        fetch('/ai_settings', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: W.csrf, content: W.ai.settings }) }).catch(function () { });
+      }
       else if (id === 'pzuMonthly') { W.monthlyOn = t.checked; if (!t.checked) W.themeId = ''; var b = main.querySelector('#pzuMonthlyBox'); if (b) b.innerHTML = monthlyHtml(); refreshNav(); }
       else if (id === 'pzuTheme') { W.themeId = t.value; refreshNav(); }
     });
