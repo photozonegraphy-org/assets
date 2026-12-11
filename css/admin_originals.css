@@ -53,3 +53,9 @@ html, body { height: auto; min-height: 100%; }
   .or-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .or-pic { height: 130px; }
 }
+.or-diag{margin:22px 0 8px}
+.or-diag-out h3{font-size:.85rem;margin:16px 0 6px}
+.or-diag-row{font-size:.82rem;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.or-diag-row b{display:inline-block;min-width:62px}
+.or-diag-row.ok b{color:#5cd19a}.or-diag-row.bad b{color:#f08078}
+.or-diag-row span{display:block;color:#8a93a0;font-size:.76rem;margin-top:2px}

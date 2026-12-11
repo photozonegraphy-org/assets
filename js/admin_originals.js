@@ -273,5 +273,27 @@
     post({ a: 'settings', days: v }).then(function (d) { if (d.ok) { load(true); alert('Saved. Originals are now deleted after ' + d.days + ' days (unless kept longer by hand).'); } else alert(d.error); });
   });
 
+  /* ------------------------------------------------------------ store test */
+  $('orDiag').addEventListener('click', function () {
+    var out = $('orDiagOut'), btn = this; btn.disabled = true; out.innerHTML = '<p class="or-note">Testing...</p>';
+    function line(ok, name, detail) { return '<div class="or-diag-row ' + (ok ? 'ok' : 'bad') + '"><b>' + (ok ? 'OK' : 'Problem') + '</b> ' + esc(name) + (detail ? '<span>' + esc(detail) + '</span>' : '') + '</div>'; }
+    fetch(EP + '?a=diag', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+      var h = '<h3>From the server</h3>' + d.steps.map(function (s) { return line(s.ok, s.name, s.detail); }).join('');
+      var done = function (extra) {
+        h += extra;
+        h += '<h3>Problems reported by upload pages</h3>' + (d.errors && d.errors.length ? d.errors.map(function (e) { return '<div class="or-diag-row bad"><span>' + esc(e.t) + ' UTC, member ' + esc(e.u) + ': ' + esc(e.m) + '</span></div>'; }).join('') : '<p class="or-note">None reported yet.</p>');
+        out.innerHTML = h; btn.disabled = false;
+      };
+      if (!d.browser_put) { done(''); return; }
+      fetch(d.browser_put, { method: 'PUT', body: 'photozone originals browser test', headers: { 'Content-Type': 'text/plain' } }).then(function (r) {
+        var ok = r.status >= 200 && r.status < 300;
+        var extra = '<h3>From your browser (what an upload does)</h3>' + line(ok, 'Write a test file straight to R2', 'HTTP ' + r.status + (ok ? '' : ' (the R2 key does not allow this bucket, or the signature is wrong)'));
+        post({ a: 'diag_clean', key: d.browser_key }).then(function () { done(extra); });
+      }).catch(function (e) {
+        done('<h3>From your browser (what an upload does)</h3>' + line(false, 'Write a test file straight to R2', 'The browser was blocked before R2 answered. This is the CORS rule of the bucket or the site security policy (CSP). ' + (e && e.message ? e.message : '')));
+      });
+    }).catch(function () { out.innerHTML = '<p class="or-note">The test could not run. Reload the page and try again.</p>'; btn.disabled = false; });
+  });
+
   load(true);
 })();

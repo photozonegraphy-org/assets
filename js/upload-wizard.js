@@ -1159,18 +1159,21 @@ body.pzu-lock{overflow:hidden;}
         x.send(blob);
       });
     }
+    function reportOrig(msg) {      // tells the admin page (Original images > Settings) why an original was not kept
+      try { fetch('/original_sign', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: W.csrf, report: String(msg).slice(0, 170) }) }).catch(function () {}); } catch (e) {}
+    }
     async function keepOriginal(file, thumbBlob) {
       try {
         if (!file) return null;
         var fit = await fitOriginal(file);
-        if (!fit || !fit.blob || fit.blob.size > ORIG_MAX) return null;
+        if (!fit || !fit.blob || fit.blob.size > ORIG_MAX) { reportOrig('Wizard: could not prepare the file (' + (file.type || 'no type') + ', ' + file.size + ' bytes)'); return null; }
         var sign = await fetch('/original_sign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ csrf_token: W.csrf, name: fit.name, type: fit.type, size: fit.blob.size }) }).then(function (r) { return r.json(); }).catch(function () { return null; });
-        if (!sign || !sign.ok) return null;
+        if (!sign || !sign.ok) { reportOrig('Wizard: signing failed: ' + (sign && sign.error ? sign.error : 'no answer')); return null; }
         await putToStore(sign.put_url, fit.blob, fit.type);
         if (thumbBlob && sign.thumb_put_url) { try { await putToStore(sign.thumb_put_url, thumbBlob, thumbBlob.type || 'image/webp'); } catch (e) { /* the admin page works without it */ } }
         return { key: sign.key, name: fit.name, type: fit.type, size: fit.blob.size, width: fit.width, height: fit.height, optimized: fit.optimized, source_size: fit.sourceSize };
-      } catch (e) { console.warn('Original not kept:', e); return null; }
+      } catch (e) { console.warn('Original not kept:', e); reportOrig('Wizard: ' + (e && e.message ? e.message : e)); return null; }
     }
     function runSubmit() {
       if (W.sub.busy || !canStep(0)) return;
