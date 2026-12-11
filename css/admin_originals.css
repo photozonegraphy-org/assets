@@ -59,3 +59,25 @@ html, body { height: auto; min-height: 100%; }
 .or-diag-row b{display:inline-block;min-width:62px}
 .or-diag-row.ok b{color:#5cd19a}.or-diag-row.bad b{color:#f08078}
 .or-diag-row span{display:block;color:#8a93a0;font-size:.76rem;margin-top:2px}
+
+/* ---- polish (plain, no gradients, no shadows) */
+.or-stats { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.or-tabs { margin: 14px 0 16px; }
+.or-tab { font-weight: 600; }
+.or-filters { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.or-filters input, .or-filters select { min-width: 150px; }
+.or-bar { padding: 0 2px; }
+.or-card:hover { border-color: var(--border-hi); }
+.or-pic { background: var(--surface-2, #111); }
+.or-body h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.or-body span, .or-body small { line-height: 1.45; }
+.or-acts { padding-top: 8px; border-top: 1px solid var(--border); }
+.or-btn { font-weight: 600; }
+.or-modal-info { border: 1px solid var(--border); }
+.or-diag { padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.or-diag-row { border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
+.or-diag-row:last-child { border-bottom: 0; }
+.or-diag-row span { color: var(--text-soft); font-size: 12.5px; }
+.or-note::before { content: '* '; }
+.or-empty { font-size: 14px; }
+@media (max-width: 640px) { .or-filters input, .or-filters select { min-width: 0; width: 100%; } .or-filters label { flex: 1 1 140px; } }

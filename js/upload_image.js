@@ -377,7 +377,7 @@ const PZPipeline = (function () {
   return { prepare, readExif, TIERS, THUMB };
 })();
 
-const PREP_LABELS = { exif: 'Reading photo details…', decode: 'Opening photo…', main: 'Optimizing your photo…', thumb: 'Creating thumbnail…' };
+const PREP_LABELS = { exif: 'Reading photo details…', decode: 'Opening photo…', main: 'Preparing your photo…', thumb: 'Preparing your photo…' };
 
 function setCompressStatus(text, done) {
   const el = document.getElementById('compressStatus'), t = document.getElementById('compressText');
@@ -406,7 +406,7 @@ function startPrepare() {
     });
     if (token !== prepareToken) return null;           // the photo changed while this was running
     prepared = r;
-    setCompressStatus('Ready · ' + fmtKB(r.main.size) + ' photo + ' + fmtKB(r.thumb.size) + ' thumbnail', true);
+    setCompressStatus('Photo is ready', true);
     return r;
   })().catch(err => {
     console.warn('[PZ] prepare failed, using the fallback path:', err);
@@ -1209,7 +1209,7 @@ async function keepOriginal(file, thumbBlob) {
     }).then(r => r.json()).catch(() => null);
     if (!sign || !sign.ok) { reportOrig('Page: signing failed: ' + (sign && sign.error ? sign.error : 'no answer')); return null; }
     let last = -10;
-    await putToStore(sign.put_url, fit.blob, fit.type, p => { if (p - last >= 10 || p === 100) { last = p; setUploadStatusText('Saving your original… ' + p + '%'); } });
+    await putToStore(sign.put_url, fit.blob, fit.type, p => { if (p - last >= 10 || p === 100) { last = p; setUploadStatusText('Uploading your photo… ' + p + '%'); } });
     if (thumbBlob && sign.thumb_put_url) { try { await putToStore(sign.thumb_put_url, thumbBlob, thumbBlob.type || 'image/webp'); } catch (e) { /* the admin page works without it */ } }
     return { key: sign.key, name: fit.name, type: fit.type, size: fit.blob.size, width: fit.width, height: fit.height, optimized: fit.optimized, source_size: fit.sourceSize };
   } catch (e) { console.warn('Original not kept:', e); reportOrig('Page: ' + (e && e.message ? e.message : e)); return null; }
@@ -1246,7 +1246,7 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
       }
     }
 
-    if (!prepared) setUploadStatusText('Optimizing your photo…');
+    if (!prepared) setUploadStatusText('Preparing your photo…');
     const p = await (preparing || startPrepare());
 
     setUploadStatusText('Checking your photo…');
@@ -1270,7 +1270,7 @@ async function buildAndUploadImage(sourceFile, title, firstCategory) {
       uploadBlobToWorker(mainBlob, fileKey),
       thumbBlob ? uploadBlobToWorker(thumbBlob, thumbKey) : Promise.resolve(null)
     ]);
-    setUploadStatusText('Saving your original…');
+    setUploadStatusText('Uploading your photo…');
     r2Original = await originalJob;
 
     r2ImageUrl = mainData.url;
