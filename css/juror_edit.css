@@ -115,3 +115,57 @@ a { color: var(--teal) }
 /* plain notes: a star and a different colour, never a box */
 .pe-star{color:#a05a00;font-size:.86rem;margin:6px 0 10px}
 .pe-pill{margin-left:4px}
+
+/* no scrollbars anywhere in the editor; scrolling still works */
+html, body, .pe-side, .pe-main, .pe-prev, .pe-frame, textarea, .pe-ip-g { scrollbar-width: none; -ms-overflow-style: none }
+::-webkit-scrollbar { width: 0; height: 0; display: none }
+
+/* motion */
+@keyframes peIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+.pe-in > * { animation: peIn .38s cubic-bezier(.2, .7, .2, 1) both }
+.pe-in > *:nth-child(2) { animation-delay: .04s } .pe-in > *:nth-child(3) { animation-delay: .08s } .pe-in > *:nth-child(4) { animation-delay: .12s } .pe-in > *:nth-child(n+5) { animation-delay: .16s }
+.pe-btn, .pe-nav, .pe-card, .pe-ip-b, .pe-gi, .pe-row { transition: background .18s, color .18s, border-color .18s, transform .18s, box-shadow .18s }
+.pe-btn:active { transform: scale(.97) }
+.pe-card:hover, .pe-gi:hover { border-color: #bccac3 }
+.pe-nav.on { box-shadow: inset 3px 0 0 var(--teal) }
+@media (prefers-reduced-motion: reduce) { .pe-in > * { animation: none } .pe-btn, .pe-nav, .pe-card, .pe-ip-b { transition: none } }
+
+/* preview pane */
+.pe-prev { display: flex; flex-direction: column }
+.pe-prev-h { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #fff; flex-wrap: wrap }
+.pe-prev-h .pe-seg button { padding: 6px 12px; font-size: .8rem }
+.pe-prev-h .pe-btn { margin-left: auto }
+.pe-frame { flex: 1; min-height: 0; display: flex; justify-content: center; background: var(--bg) }
+.pe-frame iframe { width: 100%; height: 100%; border: 0; background: #fff; transition: width .25s }
+.pe-frame.phone iframe { width: 390px; max-width: 100%; border-left: 1px solid var(--line); border-right: 1px solid var(--line) }
+.pe-shell.pv { grid-template-columns: 220px minmax(0, 1fr) minmax(380px, 46%) }
+.pe-btn.on { background: var(--teal-d); border-color: var(--teal-d); color: #fff }
+.pe-btn.ghost.on { background: var(--sage); color: var(--teal-d); border-color: var(--teal) }
+
+/* icon picker */
+.pe-ip-t { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 11px; border: 1px solid #bccac3; border-radius: 9px; background: #fff; cursor: pointer; font: inherit; text-align: left; color: var(--ink) }
+.pe-ip-t i { width: 26px; text-align: center; font-size: 1.15rem; color: var(--teal) }
+.pe-ip-t span { flex: 1 }
+.pe-ip-t em { font-style: normal; font-size: .8rem; color: var(--teal); font-weight: 700 }
+.pe-ip-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fafcfb; max-height: 300px; overflow-y: auto }
+.pe-ip-b { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px; border: 1.5px solid transparent; border-radius: 10px; background: #fff; cursor: pointer; color: var(--ink2) }
+.pe-ip-b i { font-size: 1.3rem; color: var(--teal) }
+.pe-ip-b small { font-size: .68rem; line-height: 1.15; text-align: center; color: var(--mute) }
+.pe-ip-b:hover { border-color: var(--line); transform: translateY(-1px) }
+.pe-ip-b.on { border-color: var(--teal); background: #eef7f4 }
+
+/* overview tools */
+.pe-meter { height: 8px; border-radius: 99px; background: var(--bg); overflow: hidden; margin: 6px 0 14px }
+.pe-meter i { display: block; height: 100%; background: var(--teal); border-radius: 99px; transition: width .6s cubic-bezier(.2, .7, .2, 1) }
+.pe-ck { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 14px }
+.pe-ck li { display: flex; align-items: center; gap: 9px; font-size: .9rem }
+.pe-ck li i { color: #b7c6be }
+.pe-ck li.ok i { color: var(--teal) }
+.pe-ck button { border: 0; background: none; padding: 0; font: inherit; color: var(--teal); font-weight: 600; text-decoration: underline; cursor: pointer; text-underline-offset: 3px }
+.pe-share { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start }
+.pe-qr { width: 160px; height: 160px; border: 1px solid var(--line); border-radius: 12px; background: #fff }
+.pe-share-r { flex: 1; min-width: 220px; display: grid; gap: 12px }
+.pe-share-r input { width: 100%; padding: 9px 11px; border: 1px solid #bccac3; border-radius: 9px; font: inherit; background: #fff }
+
+@media (max-width: 1100px) { .pe-shell.pv { grid-template-columns: 220px minmax(0, 1fr) } }
+@media (max-width: 760px) { .pe-shell, .pe-shell.pv { grid-template-columns: 1fr } .pe-ip-g { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)) } }

@@ -83,9 +83,10 @@
 .pzr .jv-vcap{margin:16px auto 0;text-align:center}
 
 /* thank you and quotes */
-.pzr .sec:has(>.jv-thin){padding-block:clamp(30px,4.5vw,52px)}
-.pzr .jv-thin .jv-thanks h2{font-size:clamp(1.25rem,2.2vw,1.6rem);margin-bottom:12px}
-.pzr .jv-thin .jv-quote p{font:500 clamp(.98rem,1.6vw,1.12rem)/1.65 var(--f-t);max-width:60ch}
+.pzr .sec:has(>.jv-thin){padding-block:clamp(44px,6vw,76px);overflow:visible}
+.pzr .jv-thin .jv-thanks h2{font-size:clamp(1.3rem,2.4vw,1.75rem);margin-bottom:14px;line-height:1.25}
+.pzr .jv-thin .jv-quote p{font:500 clamp(.98rem,1.6vw,1.1rem)/1.75 var(--f-t);max-width:64ch;height:auto;max-height:none;overflow:visible;overflow-wrap:anywhere;-webkit-line-clamp:none;display:block;white-space:normal}
+.pzr .jv-thin .jv-thanks,.pzr .jv-thin .jv-quote{height:auto;max-height:none;overflow:visible}
 .pzr .jv-thin h2::after{display:none}
 .pzr .jv-quote{margin:0;padding:0;border:0;text-align:center}
 .pzr .jv-quote p{font:500 clamp(1.25rem,2.6vw,1.9rem)/1.5 var(--f-d);color:inherit;max-width:42ch;margin:0 auto}
@@ -139,3 +140,30 @@ html.jv-open{overflow:hidden}
 .pzr .jv-kinds a[aria-current]{background:var(--teal-d);border-color:var(--teal-d);color:#fff}
 
 @media(prefers-reduced-motion:reduce){.pzr .jv-tile img,.pzr .jv-play span{transition:none}}
+
+/* progress bar, back to top, toast */
+.jv-progress{position:fixed;left:0;top:0;height:3px;width:100%;transform:scaleX(0);transform-origin:0 50%;background:var(--teal);z-index:90;pointer-events:none}
+.jv-top{position:fixed;right:18px;bottom:18px;width:44px;height:44px;border-radius:50%;border:0;background:var(--teal);color:#fff;cursor:pointer;z-index:80;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.jv-top.on{opacity:1;transform:none}
+.jv-top:hover{background:var(--teal-d)}
+.jv-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:95;padding:10px 18px;border-radius:99px;background:#0f1a17;color:#fff;font:600 .9rem var(--f-t);transition:opacity .2s,transform .2s}
+.jv-toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* motion: hero arrives softly, tiles and cards lift */
+@keyframes jvHeroIn{from{opacity:.55;filter:blur(8px)}to{opacity:1;filter:none}}
+@keyframes jvUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.pzr .jhero .hero-media img{animation:jvHeroIn 1.3s cubic-bezier(.2,.7,.2,1) backwards}
+.pzr .jhero .hero-cap>*{animation:jvUp .8s cubic-bezier(.2,.7,.2,1) backwards}
+.pzr .jhero .hero-cap>*:nth-child(2){animation-delay:.08s}.pzr .jhero .hero-cap>*:nth-child(3){animation-delay:.16s}.pzr .jhero .hero-cap>*:nth-child(4){animation-delay:.24s}.pzr .jhero .hero-cap>*:nth-child(n+5){animation-delay:.32s}
+.pzr .jhero .actions .btn{transition:transform .2s,background .2s,color .2s,border-color .2s}
+.pzr .jhero .actions .btn:hover{transform:translateY(-2px)}
+.pzr .jv-tile{transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
+.pzr .jv-tile:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(15,26,23,.16)}
+.pzr .jv-tile img{transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.pzr .jv-tile:hover img{transform:scale(1.04)}
+.pzr .jv-cards li,.pzr .jv-links a{transition:transform .25s,box-shadow .25s}
+.pzr .jv-cards li:hover,.pzr .jv-links a:hover{transform:translateY(-3px)}
+.pzr .rv.jv-pop{transform:translateY(18px) scale(.97)}
+.pzr .rv.jv-pop.in{transform:none}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pzr .jhero .hero-media img,.pzr .jhero .hero-cap>*{animation:none}.jv-top,.jv-toast,.pzr .jv-tile,.pzr .jv-tile img{transition:none}}

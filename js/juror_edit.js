@@ -38,7 +38,7 @@
       .catch(function () { return { ok: false, error: 'Network error. Please try again.' }; });
   }
   function busy(btn, p) { if (btn) btn.disabled = true; return p.then(function (r) { if (btn) btn.disabled = false; return r; }); }
-  function refreshPreview() { var f = $('#pvFrame'); if (f && !$('#pvPane').hidden) f.src = E.previewUrl + '&t=' + Date.now(); }
+  function refreshPreview() { var p = $('#pvPane'); if (p && !p.hidden && window.pvLoad) window.pvLoad(); }
   function saveCfg(btn, msg) {
     return busy(btn, api('save_config', { config: cfg })).then(function (r) {
       if (r.ok) { if (r.cfg) { cfg = r.cfg; E.cfg = cfg; } toast(msg || 'Saved'); refreshPreview(); } else toast(r.error || 'Could not save.', 'err');
@@ -86,7 +86,7 @@
       w = Math.round(w * 0.88); hh = Math.round(hh * 0.88);
       if (Math.min(w, hh) < 160) break;
     }
-    throw new Error('Could not get that image under ' + fmtKB(o.maxBytes) + '. Try a simpler or smaller image.');
+    throw new Error('This image could not be used. Please try another one.');
   }
   function uploadBlob(blob, folder, onp) {
     return new Promise(function (resolve, reject) {
@@ -111,11 +111,12 @@
     function say(t, c) { status.textContent = t; status.className = 'st' + (c ? ' ' + c : ''); }
     async function process() {
       if (!st.file) return;
+      if (st.file.size > (E.inputMax || 52428800)) { st.blob = null; go.disabled = true; say('That file is over 50 MB. Please choose a smaller one.', 'err'); return; }
       go.disabled = true; say('Preparing the image…');
       try {
         var r = await fitWebp(st.file, { aspect: o.aspect, focus: focus ? focus.value / 100 : 0.5, maxDim: o.maxDim, maxBytes: o.maxBytes });
         st.blob = r.blob; prev.src = URL.createObjectURL(r.blob); prev.hidden = false;
-        say(r.width + ' × ' + r.height + ' px · ' + fmtKB(r.blob.size) + ' (limit ' + fmtKB(o.maxBytes) + ')', 'ok'); go.disabled = false;
+        say('Ready to upload · ' + r.width + ' × ' + r.height + ' px', 'ok'); go.disabled = false;
       } catch (e) { st.blob = null; say(e.message, 'err'); }
     }
     input.addEventListener('change', function () { st.file = input.files[0] || null; process(); });
@@ -131,6 +132,28 @@
       h('div', { class: 'pe-f' }, [h('span', { text: o.label || 'Choose an image' }), input]),
       focus ? h('div', { class: 'pe-f', style: 'margin-top:10px' }, [h('span', { text: 'Which part to keep when cropping (top ↔ bottom)' }), focus]) : null,
       h('div', { class: 'pe-bar', style: 'border:0;margin:8px 0 0;padding:0' }, [go]), status]);
+  }
+
+var ICONS = [["fas fa-trophy", "Trophy"], ["fas fa-award", "Award"], ["fas fa-medal", "Medal"], ["fas fa-ribbon", "Ribbon"], ["fas fa-certificate", "Certificate"], ["fas fa-crown", "Crown"], ["fas fa-gem", "Gem"], ["fas fa-star", "Star"], ["fas fa-thumbs-up", "Thumbs up"], ["fas fa-heart", "Heart"], ["fas fa-camera", "Camera"], ["fas fa-camera-retro", "Retro camera"], ["fas fa-video", "Video"], ["fas fa-film", "Film"], ["fas fa-image", "Photo"], ["fas fa-images", "Photos"], ["fas fa-palette", "Palette"], ["fas fa-paintbrush", "Brush"], ["fas fa-wand-magic-sparkles", "Magic"], ["fas fa-lightbulb", "Idea"], ["fas fa-eye", "Eye"], ["fas fa-bullseye", "Target"], ["fas fa-compass", "Compass"], ["fas fa-map", "Map"], ["fas fa-location-dot", "Place"], ["fas fa-globe", "Globe"], ["fas fa-earth-americas", "World"], ["fas fa-plane", "Travel"], ["fas fa-mountain-sun", "Landscape"], ["fas fa-sun", "Sun"], ["fas fa-moon", "Night"], ["fas fa-cloud", "Cloud"], ["fas fa-bolt", "Lightning"], ["fas fa-fire", "Fire"], ["fas fa-leaf", "Nature"], ["fas fa-tree", "Tree"], ["fas fa-water", "Water"], ["fas fa-paw", "Wildlife"], ["fas fa-dove", "Bird"], ["fas fa-user", "Person"], ["fas fa-users", "People"], ["fas fa-user-tie", "Professional"], ["fas fa-child", "Child"], ["fas fa-graduation-cap", "Education"], ["fas fa-book", "Book"], ["fas fa-book-open", "Open book"], ["fas fa-newspaper", "News"], ["fas fa-microphone", "Talk"], ["fas fa-chalkboard-user", "Teaching"], ["fas fa-handshake", "Partners"], ["fas fa-briefcase", "Work"], ["fas fa-building", "Building"], ["fas fa-flag", "Flag"], ["fas fa-clock", "Time"], ["fas fa-calendar", "Date"], ["fas fa-check", "Done"], ["fas fa-shield-halved", "Trust"], ["fas fa-rocket", "Launch"], ["fas fa-gift", "Gift"], ["fas fa-music", "Music"], ["fas fa-tv", "Screen"], ["fas fa-print", "Print"], ["fas fa-sliders", "Settings"], ["fas fa-circle-dot", "Lens"], ["fas fa-layer-group", "Layers"], ["fas fa-expand", "Frame"], ["fas fa-chart-line", "Growth"], ["fas fa-hashtag", "Tag"], ["fas fa-envelope", "Mail"], ["fas fa-link", "Link"]];
+  function iconPicker(cur, onPick) {
+    var wrap = h('div', { class: 'pe-ip' }), grid = h('div', { class: 'pe-ip-g', hidden: true });
+    var shown = h('i', { class: cur || 'fas fa-circle', 'aria-hidden': 'true' });
+    var nameEl = h('span', { text: '' });
+    function nameOf(c) { for (var i = 0; i < ICONS.length; i++) if (ICONS[i][0] === c) return ICONS[i][1]; return c ? 'Custom' : 'None'; }
+    nameEl.textContent = nameOf(cur);
+    var tog = h('button', { type: 'button', class: 'pe-ip-t' }, [shown, nameEl, h('em', { text: 'Change' })]);
+    tog.addEventListener('click', function () { grid.hidden = !grid.hidden; });
+    ICONS.forEach(function (ic) {
+      var b = h('button', { type: 'button', class: 'pe-ip-b' + (ic[0] === cur ? ' on' : ''), title: ic[1], 'aria-label': ic[1] }, [h('i', { class: ic[0], 'aria-hidden': 'true' }), h('small', { text: ic[1] })]);
+      b.addEventListener('click', function () {
+        cur = ic[0]; shown.className = cur; nameEl.textContent = ic[1];
+        Array.prototype.forEach.call(grid.children, function (x) { x.classList.remove('on'); }); b.classList.add('on');
+        grid.hidden = true; onPick(cur);
+      });
+      grid.appendChild(b);
+    });
+    wrap.appendChild(tog); wrap.appendChild(grid);
+    return wrap;
   }
 
   /* ───────── layout helpers ───────── */
@@ -233,13 +256,13 @@
 
   /* ═════════════ PANEL: hero & portrait photos ═════════════ */
   function pPhotos(root) {
-    root.appendChild(title('Hero and portrait', 'Images are cropped and compressed in your browser before they are uploaded.'));
-    root.appendChild(card('Hero photo', 'Saved as a 1920 × 1080 WebP of at most 1 MB, at the best quality that fits. Landscape photos work best.', [imageStage({
-      label: 'Choose the hero photo (it is compressed to about 500 to 600 KB)', folder: 'hero', aspect: 16 / 9, maxDim: 1920, maxBytes: E.caps.hero, current: E.hero, button: 'Upload and use as hero',
+    root.appendChild(title('Hero and portrait', 'Choose a photo, then pick which part to keep. Files up to 50 MB are fine.'));
+    root.appendChild(card('Hero photo', 'The big photo at the top of your page. Wide photos work best.', [imageStage({
+      label: 'Choose the hero photo', folder: 'hero', aspect: 16 / 9, maxDim: 1920, maxBytes: E.caps.hero, current: E.hero, button: 'Upload and use as hero',
       onUploaded: function (url) { return api('set_image', { field: 'hero', url: url }).then(function (r) { if (!r.ok) throw new Error(r.error); E.hero = r.url; toast('Hero updated'); refreshPreview(); }); }
     })]));
-    root.appendChild(card('Portrait', 'Saved as a 3:4 WebP of at most 500 KB.', [imageStage({
-      label: 'Choose your portrait', folder: 'portrait', aspect: 3 / 4, maxDim: 1000, maxBytes: E.caps.portrait, current: E.portrait, button: 'Upload and use as portrait',
+    root.appendChild(card('Portrait', 'Your portrait next to your story. Tall photos work best.', [imageStage({
+      label: 'Choose your portrait', folder: 'portrait', aspect: 3 / 4, maxDim: 1400, maxBytes: E.caps.portrait, current: E.portrait, button: 'Upload and use as portrait',
       onUploaded: function (url) { return api('set_image', { field: 'portrait', url: url }).then(function (r) { if (!r.ok) throw new Error(r.error); E.portrait = r.url; toast('Portrait updated'); refreshPreview(); }); }
     })]));
   }
@@ -267,22 +290,22 @@
       fields: [{ k: 'platform', l: 'Platform', t: 'select', o: PLAT }, { k: 'url', l: 'Link', t: 'url', ph: 'https://…' }, { k: 'label', l: 'Custom label (optional)', t: 'text' }, { k: 'is_active', l: 'Show on my page', t: 'check' }] },
     stats: { title: 'Achievements', intro: 'Numbers that count up on your page.', add: 'Add an achievement', sort: true, defaults: { icon: 'fas fa-trophy', suffix: '+', count_value: 0 },
       sum: function (r) { return [r.count_value + (r.suffix || '') + ' ' + r.label, r.icon]; },
-      fields: [{ k: 'label', l: 'Label', t: 'text', full: 1 }, { k: 'count_value', l: 'Number', t: 'number' }, { k: 'suffix', l: 'Suffix', t: 'text', max: 6 }, { k: 'icon', l: 'Icon (Font Awesome class)', t: 'text', full: 1, hint: 'For example: fas fa-trophy' }] },
+      fields: [{ k: 'label', l: 'Label', t: 'text', full: 1 }, { k: 'count_value', l: 'Number', t: 'number' }, { k: 'suffix', l: 'Suffix', t: 'text', max: 6 }, { k: 'icon', l: 'Icon', t: 'icon', full: 1 }] },
     media: { title: 'Featured in', intro: 'Publications and organisations that featured you.', add: 'Add a name', sort: true, defaults: {},
       sum: function (r) { return [r.name, '']; }, fields: [{ k: 'name', l: 'Publication or organisation', t: 'text', full: 1 }] },
     style: { title: 'Photography style', intro: 'Short cards describing how you shoot.', add: 'Add a card', sort: true, defaults: { icon: 'fas fa-camera' },
       sum: function (r) { return [r.title, r.description]; },
-      fields: [{ k: 'title', l: 'Title', t: 'text' }, { k: 'icon', l: 'Icon (Font Awesome class)', t: 'text' }, { k: 'description', l: 'Description', t: 'textarea', full: 1 }] },
+      fields: [{ k: 'title', l: 'Title', t: 'text' }, { k: 'icon', l: 'Icon', t: 'icon' }, { k: 'description', l: 'Description', t: 'textarea', full: 1 }] },
     equip: { title: 'Equipment', intro: 'Cameras, lenses and tools shown with your bio.', add: 'Add equipment', sort: true, defaults: { icon: 'fas fa-camera' },
-      sum: function (r) { return [r.label, r.icon]; }, fields: [{ k: 'label', l: 'Name', t: 'text' }, { k: 'icon', l: 'Icon (Font Awesome class)', t: 'text' }] },
-    awards: { title: 'Awards', intro: 'Awards and recognitions, optionally with a certificate image.', add: 'Add an award', sort: true, defaults: { is_hidden: 0 },
+      sum: function (r) { return [r.label, r.icon]; }, fields: [{ k: 'label', l: 'Name', t: 'text' }, { k: 'icon', l: 'Icon', t: 'icon' }] },
+    awards: { title: 'Awards and certificates', intro: 'Your awards and recognitions. Add a certificate image to each one.', add: 'Add an award', sort: true, defaults: { is_hidden: 0 },
       sum: function (r) { return [(r.award_year ? r.award_year + ' · ' : '') + r.award_title, r.certificate_url ? 'Certificate attached' : '']; },
       fields: [{ k: 'award_year', l: 'Year', t: 'text', max: 10 }, { k: 'is_hidden', l: 'Hide behind “Show more”', t: 'check' }, { k: 'award_title', l: 'Award', t: 'textarea', full: 1 },
-        { k: 'certificate_url', l: 'Certificate image (optional)', t: 'image', folder: 'cert', maxDim: 1600, cap: 'cert', full: 1 }] },
-    talks: { title: 'Talks', intro: 'YouTube or Vimeo videos. The thumbnail is picked up automatically.', add: 'Add a talk', sort: true, defaults: {},
+        { k: 'certificate_url', l: 'Certificate image (optional)', t: 'image', folder: 'cert', maxDim: 2000, cap: 'cert', full: 1 }] },
+    talks: { title: 'Videos', intro: 'YouTube or Vimeo videos. Add your own thumbnail, or leave it empty and we pick one for you.', add: 'Add a video', sort: true, defaults: {},
       sum: function (r) { return [r.title, r.video_embed_url]; },
       fields: [{ k: 'title', l: 'Title', t: 'text', full: 1 }, { k: 'video_embed_url', l: 'YouTube or Vimeo link', t: 'url', full: 1 },
-        { k: 'thumbnail_url', l: 'Custom thumbnail (optional)', t: 'image', folder: 'talk', maxDim: 1280, cap: 'talk', full: 1 }] },
+        { k: 'thumbnail_url', l: 'Thumbnail (optional)', t: 'image', folder: 'talk', maxDim: 1600, cap: 'talk', full: 1 }] },
     faq: { title: 'Questions and answers', intro: 'Shown as an expandable list and used for search engines.', add: 'Add a question', sort: true, defaults: {},
       sum: function (r) { return [r.question, r.answer]; }, fields: [{ k: 'question', l: 'Question', t: 'text', full: 1 }, { k: 'answer', l: 'Answer', t: 'textarea', full: 1 }] },
     sections: { title: 'Custom sections', intro: 'Add your own sections anywhere on the page. Order them in “Page layout”.', add: 'Add a section', sort: true,
@@ -318,6 +341,8 @@
       ctl = h('textarea', { rows: 4, text: vals[f.k] || '' });
       ctl.addEventListener('input', function () { vals[f.k] = ctl.value; });
       el = fld(f.l, ctl, f.hint, f.full);
+    } else if (f.t === 'icon') {
+      el = h('div', { class: 'pe-f' + (f.full ? ' full' : '') }, [h('span', { text: f.l }), iconPicker(vals[f.k] || '', function (v) { vals[f.k] = v; onChange(); })]);
     } else if (f.t === 'image') {
       var cur = vals[f.k] || '';
       var info = h('small', { text: cur ? 'An image is attached. Upload a new one to replace it.' : 'No image yet.' });
@@ -336,6 +361,7 @@
         items.forEach(function (it, i) {
           var rowEl = h('div', { class: 'pe-grid', style: 'padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px' });
           sub.forEach(function (sf) {
+            if (sf[0] === 'icon') { rowEl.appendChild(h('div', { class: 'pe-f full' }, [h('span', { text: 'Icon' }), iconPicker(it.icon || '', function (v) { it.icon = v; sync(); })])); return; }
             var inp = h('input', { type: 'text', value: it[sf[0]] || '', placeholder: sf[1] }); inp.addEventListener('input', function () { it[sf[0]] = inp.value; sync(); });
             rowEl.appendChild(h('label', { class: 'pe-f' + (sf[0] === 'text' ? ' full' : '') }, [h('span', { text: sf[1] }), inp]));
           });
@@ -480,9 +506,45 @@
   }
 
 
+
+  function loadQR(cb) {
+    if (window.QRCode) return cb();
+    var sc = document.createElement('script'); sc.src = 'https://cdn.photozonegraphy.com/vendor/qrcode/1.5.1/qrcode.js'; sc.onload = cb; document.head.appendChild(sc);
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function () { toast('Link copied'); });
+    var i = h('input', { value: t }); document.body.appendChild(i); i.select(); try { document.execCommand('copy'); toast('Link copied'); } catch (e) { } i.remove(); return Promise.resolve();
+  }
+  function checklist() {
+    var d = E.data || {}, bio = (E.text && E.text.bio && E.text.bio[0]) || '';
+    var items = [
+      ['Hero photo', !!E.hero, 'photos'], ['Portrait', !!E.portrait, 'photos'], ['Tagline', !!(E.text && E.text.tagline), 'bio'], ['A short bio', bio.length > 60, 'bio'],
+      ['A social link', (d.socials || []).length > 0, 'socials'], ['An award with a certificate', (d.awards || []).some(function (a) { return a.certificate_url; }), 'awards'],
+      ['A video', (d.talks || []).length > 0, 'talks'], ['Six photos or more', E.gallery.length >= 6, 'gallery'], ['Contact button on', !!cfg.contact && E.contactAdmin, 'overview']];
+    var done = items.filter(function (x) { return x[1]; }).length, pct = Math.round(done / items.length * 100);
+    var list = h('ul', { class: 'pe-ck' }, items.map(function (x) {
+      return h('li', { class: x[1] ? 'ok' : '' }, [h('i', { class: 'fas ' + (x[1] ? 'fa-circle-check' : 'fa-circle'), 'aria-hidden': 'true' }), x[1] ? h('span', { text: x[0] }) : h('button', { type: 'button', text: x[0], onclick: function () { show(x[2]); } })]);
+    }));
+    return card('Your page is ' + pct + '% complete', 'A full page gets more visitors and more messages.', [h('div', { class: 'pe-meter' }, [h('i', { style: 'width:' + pct + '%' })]), list]);
+  }
+  function shareKit() {
+    var url = E.fullUrl, cv = h('canvas', { width: 160, height: 160, class: 'pe-qr', 'aria-label': 'QR code of your page' });
+    loadQR(function () { try { QRCode.toCanvas(cv, url, { width: 160, margin: 1 }); } catch (e) { } });
+    var inp = h('input', { type: 'text', value: url, readonly: true });
+    var enc = encodeURIComponent(url), nm = encodeURIComponent(E.name);
+    function a(label, ic, href) { return h('a', { class: 'pe-btn sm ghost', href: href, target: '_blank', rel: 'noopener' }, [h('i', { class: ic, 'aria-hidden': 'true' }), label]); }
+    return card('Share your page', 'Send your page link or print the QR code.', [h('div', { class: 'pe-share' }, [cv, h('div', { class: 'pe-share-r' }, [
+      h('div', { class: 'pe-f' }, [h('span', { text: 'Page link' }), inp]),
+      h('div', { class: 'pe-bar', style: 'border:0;margin:0;padding:0' }, [
+        h('button', { type: 'button', class: 'pe-btn sm', text: 'Copy link', onclick: function () { copyText(url); } }),
+        h('button', { type: 'button', class: 'pe-btn sm ghost', text: 'Download QR', onclick: function () { var l = h('a', { href: cv.toDataURL('image/png'), download: 'qr-' + E.slug + '.png' }); document.body.appendChild(l); l.click(); l.remove(); } })]),
+      h('div', { class: 'pe-bar', style: 'border:0;margin:0;padding:0' }, [a('Facebook', 'fab fa-facebook-f', 'https://www.facebook.com/sharer/sharer.php?u=' + enc), a('WhatsApp', 'fab fa-whatsapp', 'https://wa.me/?text=' + nm + '%20' + enc), a('X', 'fab fa-x-twitter', 'https://twitter.com/intent/tweet?url=' + enc + '&text=' + nm), a('Email', 'fas fa-envelope', 'mailto:?subject=' + nm + '&body=' + enc)])])])]);
+  }
+
   /* ═════════════ PANEL: overview ═════════════ */
   function pOverview(root) {
     root.appendChild(title('Overview', 'How your page is doing, and the settings that matter most.'));
+    root.appendChild(checklist());
     var box = h('div', {}, [h('p', { class: 'hint', text: 'Loading…' })]);
     var c = E.contact || {}, ck = h('input', { type: 'checkbox', checked: !!cfg.contact, disabled: !E.contactAdmin });
     var sub = !E.contactAdmin ? 'The administration team has turned this off for your page.' : 'Visitors can write to you from a form on your page. They never see your email address or your account name.';
@@ -494,6 +556,7 @@
       h('p', { class: 'hint', style: 'margin:8px 0 0', text: sub }),
       warn ? h('p', { class: 'pe-star', text: '* ' + warn }) : null,
       h('div', { class: 'pe-bar' }, [cs])]));
+    root.appendChild(shareKit());
     root.appendChild(box);
     api('analytics').then(function (r) {
       box.textContent = '';
@@ -524,7 +587,7 @@
     ['Profile', [['photos', 'Hero and portrait', 'fa-image', pPhotos], ['bio', 'Bio and tagline', 'fa-align-left', pBio], ['socials', 'Social links', 'fa-share-nodes', function (r) { listPanel(r, 'socials'); }]]],
     ['Sections', [['stats', 'Achievements', 'fa-chart-simple', function (r) { listPanel(r, 'stats'); }], ['media', 'Featured in', 'fa-newspaper', function (r) { listPanel(r, 'media'); }],
       ['style', 'Photography style', 'fa-wand-magic-sparkles', function (r) { listPanel(r, 'style'); }], ['equip', 'Equipment', 'fa-camera', function (r) { listPanel(r, 'equip'); }],
-      ['awards', 'Awards', 'fa-trophy', function (r) { listPanel(r, 'awards'); }], ['talks', 'Talks', 'fa-video', function (r) { listPanel(r, 'talks'); }],
+      ['awards', 'Awards and certificates', 'fa-trophy', function (r) { listPanel(r, 'awards'); }], ['talks', 'Videos', 'fa-video', function (r) { listPanel(r, 'talks'); }],
       ['faq', 'Questions', 'fa-circle-question', function (r) { listPanel(r, 'faq'); }], ['sections', 'Custom sections', 'fa-puzzle-piece', function (r) { listPanel(r, 'sections'); }]]],
     ['Gallery', [['gallery', 'Photos', 'fa-images', pGallery]]],
     ['Insights', [['analytics', 'Analytics', 'fa-chart-line', pAnalytics]]]
@@ -543,15 +606,49 @@
     current = id;
     Array.prototype.forEach.call(nav.querySelectorAll('.pe-nav'), function (b) { b.classList.toggle('on', b.getAttribute('data-p') === id); });
     pane.textContent = '';
+    pane.classList.remove('pe-in'); void pane.offsetWidth; pane.classList.add('pe-in');
     byId[id][3](pane);
+    if (window.pvApply0) window.pvApply0();
     if (location.hash !== '#' + id) { try { history.replaceState(null, '', '#' + id); } catch (e) { } }
     window.scrollTo({ top: 0 });
   }
-  $('#pvToggle').addEventListener('click', function () {
-    var p = $('#pvPane'), on = p.hidden;
-    p.hidden = !on; $('.pe-shell').classList.toggle('pv', on);
-    if (on) $('#pvFrame').src = E.previewUrl + '&t=' + Date.now();
+  /* ───────── preview: this section, or the full page ───────── */
+  var SECMAP = { photos: 'top', bio: 'about', socials: 'about', stats: 'stats', media: 'media', style: 'style', equip: 'equip', awards: 'awards', talks: 'talks', faq: 'faq', gallery: 'gallery' };
+  var PV = { mode: 'section', dev: 'desktop', loaded: false };
+  var pvPane = $('#pvPane'), pvFrame = $('#pvFrame'), pvWrap = $('#pvWrap');
+  function pvApply() {
+    var d; try { d = pvFrame.contentDocument; } catch (e) { return; }
+    if (!d || !d.body || d.location.href === 'about:blank') return;
+    d.body.classList.add('pv');
+    var old = d.getElementById('pvOnly'); if (old) old.remove();
+    var id = SECMAP[current], el = id && d.getElementById(id), st = d.createElement('style'); st.id = 'pvOnly';
+    st.textContent = '.jv-progress,.jv-top,.jv-toast{display:none!important}';
+    if (PV.mode === 'section' && el) {
+      st.textContent += id === 'top' ? 'section.sec{display:none!important}' : 'section.sec:not(#' + id + '){display:none!important}header.hero{display:' + (id === 'top' ? 'block' : 'none') + '!important}';
+      d.head.appendChild(st); try { pvFrame.contentWindow.scrollTo(0, 0); } catch (e) { }
+    } else {
+      d.head.appendChild(st);
+      if (el) { try { el.scrollIntoView(); } catch (e) { } }
+    }
+  }
+  window.pvLoad = function () { PV.loaded = true; pvFrame.src = E.previewUrl + '&t=' + Date.now(); };
+  pvFrame.addEventListener('load', pvApply);
+  function pvOpen(on) {
+    pvPane.hidden = !on; $('.pe-shell').classList.toggle('pv', on); $('#pvToggle').classList.toggle('on', on);
+    if (on) { if (!PV.loaded) window.pvLoad(); else pvApply(); }
+  }
+  $('#pvToggle').addEventListener('click', function () { pvOpen(pvPane.hidden); });
+  $('#pvReload').addEventListener('click', function () { window.pvLoad(); });
+  $('#pvMode').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; PV.mode = b.getAttribute('data-m');
+    Array.prototype.forEach.call($('#pvMode').children, function (x) { x.classList.toggle('on', x === b); }); pvApply();
+  });
+  $('#pvDev').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; PV.dev = b.getAttribute('data-d');
+    Array.prototype.forEach.call($('#pvDev').children, function (x) { x.classList.toggle('on', x === b); }); pvWrap.classList.toggle('phone', PV.dev === 'phone');
   });
   window.addEventListener('beforeunload', function () { /* all saves are explicit and immediate; nothing is held back */ });
+  window.pvApply0 = pvApply;
   show(location.hash.slice(1) || 'overview');
+  if (window.innerWidth >= 1280) pvOpen(true);
 })();

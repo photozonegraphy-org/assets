@@ -92,3 +92,63 @@
     var n = $('.jv-n', b); if (n) n.textContent = d.lk > 0 ? String(d.lk) : '';
   });
 })();
+
+/* ───── extras: progress bar, back to top, share, hero scroll effect, reveal ───── */
+(function () {
+  var $ = function (q, r) { return (r || document).querySelector(q); }, $$ = function (q, r) { return Array.prototype.slice.call((r || document).querySelectorAll(q)); };
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var prog = $('#jvProg'), top = $('#jvTop'), toastEl = $('#jvToast'), tt;
+  function toast(m) { if (!toastEl) return; toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { toastEl.classList.remove('on'); }, 2000); }
+  var tick = false;
+  function onScroll() {
+    if (tick) return; tick = true;
+    requestAnimationFrame(function () {
+      tick = false;
+      var y = window.pageYOffset || 0, max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      if (prog) prog.style.transform = 'scaleX(' + Math.min(1, y / max).toFixed(4) + ')';
+      if (top) { var on = y > 700; top.hidden = false; top.classList.toggle('on', on); top.tabIndex = on ? 0 : -1; }
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  if (top) top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); });
+  var sh = $('#jvShare');
+  if (sh) sh.addEventListener('click', function () {
+    var data = { title: sh.getAttribute('data-title') || document.title, url: location.href.split('#')[0] };
+    if (navigator.share) { navigator.share(data).catch(function () { }); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data.url).then(function () { toast('Link copied'); }, function () { toast(data.url); });
+    else toast(data.url);
+  });
+  if (reduce) return;
+
+  /* hero: the photo drifts and grows slowly while you scroll away, and settles back when you return (the homepage effect).
+     When home_v3.js is on the page it already does this, so it is skipped here. */
+  if (!document.querySelector('script[src*="home_v3.js"]')) (function () {
+    var hero = $('.hero'); if (!hero) return;
+    var img = $('.hero-media img', hero), cap = $('.hero-cap', hero); if (!img) return;
+    var h = hero.offsetHeight || 700, ticking = false, live = true, lastY = -1;
+    function frame() {
+      ticking = false;
+      var y = Math.min(h, Math.max(0, window.pageYOffset || 0)); if (Math.abs(y - lastY) < 1 && lastY !== -1) return; lastY = y;
+      var p = y / h;
+      img.style.transform = 'translate3d(0,' + (y * 0.3).toFixed(1) + 'px,0) scale(' + (1.04 + p * 0.1).toFixed(3) + ')';
+      if (cap) { cap.style.transform = 'translate3d(0,' + (-y * 0.14).toFixed(1) + 'px,0)'; cap.style.opacity = Math.max(0, 1 - p * 1.15).toFixed(2); }
+    }
+    function on() { if (live && !ticking) { ticking = true; requestAnimationFrame(frame); } }
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', function () { h = hero.offsetHeight || 700; lastY = -1; on(); }, { passive: true });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { live = en[0].isIntersecting; if (live) { lastY = -1; on(); } }, { threshold: 0 }).observe(hero);
+    frame();
+  })();
+
+  /* reveal on scroll for the juror blocks (only what is still below the fold, so nothing blinks) */
+  if ('IntersectionObserver' in window) {
+    var vh = window.innerHeight || 800, n = 0;
+    var io = new IntersectionObserver(function (en) { en.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
+    $$('.jv-tile,.jv-cards li,.jv-links a,.jv-text,.jv-mt>*,.jv-quote,.jv-video,.jv-thanks,.stat-row li,.head').forEach(function (el) {
+      if (el.classList.contains('rv') || el.closest('.cert-track')) return;
+      if (el.getBoundingClientRect().top < vh * 0.95) return;
+      el.classList.add('rv'); if (/jv-tile|jv-cards|jv-links/.test(el.className + ' ' + (el.parentNode && el.parentNode.className))) el.classList.add('jv-pop');
+      el.style.setProperty('--d', ((n++ % 6) * 0.06).toFixed(2) + 's'); io.observe(el);
+    });
+  }
+})();
