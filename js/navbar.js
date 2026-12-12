@@ -2022,3 +2022,36 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
   } catch (e) { }
 })();
+
+/* Scroll lock for photo windows. When a gallery, curated, profile or merit window opens, the page behind must not move, also not when the
+   window's own content reaches its end and a swipe or wheel turn "chains" into the page. The pages mark an open window in different ways
+   (body overflow hidden, html.pzv-open, body.pv-lock), so one watcher fixes the page in place for all of them and puts it back on close. */
+(function () {
+  try {
+    if (window.__pzScrollLock) return; window.__pzScrollLock = true;
+    var d = document, de = d.documentElement, locked = false, y = 0;
+    function wanted() { var b = d.body; return !!b && (b.style.overflow === 'hidden' || de.classList.contains('pzv-open') || b.classList.contains('pv-lock') || de.classList.contains('pz-lock')); }
+    function apply() {
+      var w = wanted(); if (w === locked || !d.body) return; var b = d.body;
+      if (w) {
+        locked = true; y = window.pageYOffset || de.scrollTop || 0;
+        var gap = window.innerWidth - de.clientWidth;
+        b.style.position = 'fixed'; b.style.top = (-y) + 'px'; b.style.left = '0'; b.style.right = '0'; b.style.width = '100%';
+        if (gap > 0) b.style.paddingRight = gap + 'px';
+        de.style.overscrollBehavior = 'none';
+      } else {
+        locked = false;
+        b.style.position = ''; b.style.top = ''; b.style.left = ''; b.style.right = ''; b.style.width = ''; b.style.paddingRight = '';
+        de.style.overscrollBehavior = '';
+        var sb = de.style.scrollBehavior; de.style.scrollBehavior = 'auto'; window.scrollTo(0, y); de.style.scrollBehavior = sb;
+      }
+    }
+    function start() {
+      var mo = new MutationObserver(apply);
+      mo.observe(d.body, { attributes: true, attributeFilter: ['style', 'class'] });
+      mo.observe(de, { attributes: true, attributeFilter: ['class'] });
+      apply();
+    }
+    if (d.body) start(); else d.addEventListener('DOMContentLoaded', start);
+  } catch (e) { }
+})();

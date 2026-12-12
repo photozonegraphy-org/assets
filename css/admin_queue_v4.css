@@ -342,3 +342,7 @@ body.lock{overflow:hidden}
 .pcard .pa{padding:0 12px 12px;margin-top:auto}
 .kvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.kvgrid div{background:var(--raise);border-radius:6px;padding:8px 11px;min-width:0}
 .kvgrid dt{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.07em}.kvgrid dd{margin:2px 0 0;color:var(--tx);font-size:13.5px;word-break:break-word}
+
+/* v6: member picture, Flag button */
+.uav{overflow:hidden}.uav img{width:100%;height:100%;object-fit:cover;display:block}
+.b-flag{background:#3a2f12;border-color:#7a6224;color:#f0cf7a}.b-flag:hover{background:#4a3c16;border-color:#e6bd57}

@@ -508,7 +508,7 @@
             if (current !== token) return;
             if (!d) { V.info.innerHTML = '<p class="pv-hint">This photo is not available.</p>'; return; }
             if (!src) onFull(d.full); renderInfo(d);
-            var u = new URL(location.href); u.searchParams.set('photo', d.code || d.id); (replace || u.searchParams.get('photo') === new URL(location.href).searchParams.get('photo')) ? history.replaceState(null, '', u) : history.pushState(null, '', u);
+            var u = new URL(location.href); u.searchParams.set('photo', d.uid || d.code || d.id); (replace || u.searchParams.get('photo') === new URL(location.href).searchParams.get('photo')) ? history.replaceState(null, '', u) : history.pushState(null, '', u);
         };
         if (detailCache[id]) go(detailCache[id]);
         else getJson('profile_api?action=detail&id=' + encodeURIComponent(id)).then(function (r) { if (r.success) { detailCache[id] = r.image; go(r.image); } else go(null); }).catch(function () { go(null); });
@@ -590,7 +590,7 @@
             post('like_action', { image_id: d.id, action: next ? 'like' : 'unlike' }).then(function (r) { like.disabled = false; if (!r.success) { setLikeUi(d, !next, c0); toast(r.error || 'Could not update like', true); } else if (typeof r.likes_count === 'number') setLikeUi(d, next, r.likes_count); })
                 .catch(function () { like.disabled = false; setLikeUi(d, !next, c0); toast('Network error', true); });
         });
-        var cp = $('#pvCopyPhoto'); if (cp) cp.addEventListener('click', function () { var url = location.origin + (d.gallery_url || ('/@' + CFG.username + '?photo=' + d.id)); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast('Link copied'); }, function () { toast(url); }); });
+        var cp = $('#pvCopyPhoto'); if (cp) cp.addEventListener('click', function () { var url = location.origin + (d.gallery_url || ('/@' + CFG.username + '?photo=' + (d.uid || d.id))); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast('Link copied'); }, function () { toast(url); }); });
         var dl = $('#pvDl'); if (dl) dl.addEventListener('click', function () {
             var slug = function (s, n) { return String(s || '').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, n); };
             var ext = (String(d.download.url).split('?')[0].split('.').pop() || 'jpg').toLowerCase(); if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].indexOf(ext) < 0) ext = 'jpg';
@@ -616,7 +616,28 @@
     var af = $('#pvAppealForm');
     if (af) af.addEventListener('submit', function (e) {
         e.preventDefault(); var msg = $('#pvAppealText').value.trim(), id = +$('#pvAppeal').getAttribute('data-id'); if (msg.length < 10) { toast('Please explain in a few words', true); return; }
-        post('submit_appeal', { image_id: id, appeal_message: msg }).then(function (r) { if (r.success) { toast('Appeal sent'); closeModal($('#pvAppeal')); delete detailCache[id]; if (current === id) showPhoto(id, true); } else toast(r.error || 'Could not send appeal', true); });
+        var fi = $('#pvAppealFile'), file = fi && fi.files && fi.files[0], btn = $('#pvAppealSend'), prog = $('#pvAppealProg');
+        function finish(extra) {
+            var body = { image_id: id, appeal_message: msg }; if (extra) { body.raw_key = extra.key; body.raw_name = extra.name; }
+            post('submit_appeal', body).then(function (r) {
+                if (r.success) { toast('Appeal sent'); closeModal($('#pvAppeal')); delete detailCache[id]; if (current === id) showPhoto(id, true); }
+                else toast(r.error || 'Could not send appeal', true);
+                btn.disabled = false; btn.textContent = 'Send appeal'; if (prog) prog.hidden = true;
+            }).catch(function () { btn.disabled = false; btn.textContent = 'Send appeal'; toast('Could not send appeal', true); });
+        }
+        btn.disabled = true;
+        if (!file) { finish(null); return; }
+        if (file.size > 100 * 1024 * 1024) { btn.disabled = false; toast('The file must be 100 MB or smaller', true); return; }
+        btn.textContent = 'Uploading…';
+        post('appeal_raw', { csrf_token: CFG.csrfToken, image_id: id, name: file.name, size: file.size }).then(function (s) {
+            if (!s.ok) { btn.disabled = false; btn.textContent = 'Send appeal'; toast(s.error || 'Could not upload the file', true); return; }
+            var x = new XMLHttpRequest(); x.open('PUT', s.put_url, true);
+            if (prog) { prog.hidden = false; prog.firstElementChild.style.width = '0%'; }
+            x.upload.onprogress = function (ev) { if (ev.lengthComputable && prog) prog.firstElementChild.style.width = Math.round(ev.loaded * 100 / ev.total) + '%'; };
+            x.onload = function () { if (x.status >= 200 && x.status < 300) finish({ key: s.key, name: file.name }); else { btn.disabled = false; btn.textContent = 'Send appeal'; toast('The file could not be uploaded. You can send the appeal without it.', true); } };
+            x.onerror = function () { btn.disabled = false; btn.textContent = 'Send appeal'; toast('The file could not be uploaded. You can send the appeal without it.', true); };
+            x.send(file);
+        }).catch(function () { btn.disabled = false; btn.textContent = 'Send appeal'; toast('Could not start the upload', true); });
     });
 
     /* ------------------------------------------------------------ certificates, stats */
@@ -730,8 +751,8 @@
     /* ------------------------------------------------------------ open a photo from the address (?photo=CODE or ID) */
     var want = new URL(location.href).searchParams.get('photo');
     if (want) {
-        var isId = /^\d+$/.test(want);
-        getJson('profile_api?action=detail&' + (isId ? 'id=' : 'code=') + encodeURIComponent(want)).then(function (r) {
+        var isUid = /^\d{10,16}$/.test(want), isId = !isUid && /^\d+$/.test(want);   // the permanent Photo ID is the public way in; the old number and short code still work
+        getJson('profile_api?action=detail&' + (isUid ? 'uid=' : isId ? 'id=' : 'code=') + encodeURIComponent(want)).then(function (r) {
             if (!r.success || +r.image.owner.id !== +CFG.profileUid) return; var d = r.image; detailCache[d.id] = d; viewList = [{ id: d.id, thumb: d.thumb, full: d.full, title: d.title, status: d.status }]; openViewer(d.id, true);
         }).catch(function () { });
     }

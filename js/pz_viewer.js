@@ -65,6 +65,11 @@
       }
     }
     if (it.link) { var a = el('a', 'pzv-btn', 'Open photo page'); a.href = it.link; acts.appendChild(a); }
+    if (it.id && it.ent) {
+      var rp = el('button', 'pzv-btn', 'Report'); rp.type = 'button';
+      rp.addEventListener('click', function () { if (W.PZReport) W.PZReport.open({ ent: it.ent, id: it.id }); });
+      acts.appendChild(rp);
+    }
     if (acts.children.length) panel.appendChild(acts);
     panel.scrollTop = 0;
   }
