@@ -65,8 +65,9 @@
   }
   function load(reset) {
     if (state.loading) return;
-    if (reset) { state.page = 1; state.items = {}; $('orGrid').innerHTML = ''; }
-    state.loading = true; $('orMore').hidden = true;
+    if (reset) state.page = 1;
+    state.items = {}; state.order = []; $('orGrid').innerHTML = '';
+    state.loading = true;
     get(Object.assign({ a: 'list', page: state.page }, filters())).then(function (d) {
       state.loading = false;
       if (!d.ok) { $('orGrid').innerHTML = '<p class="or-empty">' + esc(d.error || 'Could not load.') + '</p>'; return; }
@@ -74,14 +75,21 @@
       $('orStats').innerHTML = statsHtml(d.all, d.days);
       $('orCount').textContent = d.count + ' result' + (d.count === 1 ? '' : 's') + ' · ' + fmtBytes(d.bytes) + (state.userId ? ' · one photographer (type in the search box to show everyone)' : '');
       var html = '';
-      d.items.forEach(function (it) { state.items[it.id] = it; html += cardHtml(it); });
+      d.items.forEach(function (it) { state.items[it.id] = it; state.order.push(it.id); html += cardHtml(it); });
       if (reset && !d.items.length) html = '<p class="or-empty">Nothing here yet. Originals appear after the next photo upload, or copy older photos in "Find in profiles".</p>';
       $('orGrid').insertAdjacentHTML('beforeend', html);
-      $('orMore').hidden = !d.more;
+      state.pages = Math.max(1, Math.ceil(d.count / 36));
+      drawPager();
       syncBar();
     }).catch(function () { state.loading = false; $('orGrid').innerHTML = '<p class="or-empty">Could not load. Check your connection and try again.</p>'; });
   }
-  $('orMore').addEventListener('click', function () { state.page++; load(false); });
+  function drawPager() {
+    var h = '';
+    if (state.pages > 1) h = '<button type="button" class="or-pg" data-go="' + (state.page - 1) + '"' + (state.page <= 1 ? ' disabled' : '') + '>Back</button><span class="on">Page ' + state.page + ' of ' + state.pages + '</span><button type="button" class="or-pg" data-go="' + (state.page + 1) + '"' + (state.page >= state.pages ? ' disabled' : '') + '>Next</button>';
+    $('orPager').innerHTML = h; $('orPagerTop').innerHTML = h;
+  }
+  function pgClick(e) { var b = e.target.closest('[data-go]'); if (!b || b.disabled) return; state.page = +b.getAttribute('data-go'); load(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  $('orPager').addEventListener('click', pgClick); $('orPagerTop').addEventListener('click', pgClick);
   var t0 = null;
   $('orQ').addEventListener('input', function () { clearTimeout(t0); t0 = setTimeout(function () { state.userId = ''; load(true); }, 300); });
   ['orBy', 'orStatus', 'orSort'].forEach(function (id) { $(id).addEventListener('change', function () { load(true); }); });
@@ -148,6 +156,8 @@
 
   /* ------------------------------------------------------------ full view */
   function openModal(it) {
+    state.cur = it.id; var ix = (state.order || []).indexOf(it.id);
+    $('orPrev').disabled = ix <= 0; $('orNext').disabled = ix < 0 || ix >= state.order.length - 1;
     $('orModal').hidden = false;
     $('orModalPic').textContent = 'Loading the original…';
     $('orModalInfo').innerHTML = '<span>' + esc(it.title || 'Untitled') + '</span><span>@' + esc(it.username || '') + '</span><span>' + fmtBytes(it.size) + (it.w ? ' · ' + it.w + '×' + it.h : '') + ' · ' + esc(it.ext) + '</span><span class="or-left" data-e="' + it.expires + '"></span>';
@@ -162,10 +172,12 @@
       $('orModalDl').addEventListener('click', function () { get({ a: 'sign', id: it.id, dl: 1 }).then(function (x) { if (x.ok) dlLink(x.download); }); });
     });
   }
+  function stepModal(d) { var ix = (state.order || []).indexOf(state.cur), n = state.items[(state.order || [])[ix + d]]; if (n) openModal(n); }
+  $('orPrev').addEventListener('click', function () { stepModal(-1); }); $('orNext').addEventListener('click', function () { stepModal(1); });
   function closeModal() { $('orModal').hidden = true; $('orModalPic').textContent = ''; }
   $('orClose').addEventListener('click', closeModal);
   $('orModal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('orModal').hidden) closeModal(); });
+  document.addEventListener('keydown', function (e) { if ($('orModal').hidden) return; if (e.key === 'Escape') closeModal(); else if (e.key === 'ArrowLeft') stepModal(-1); else if (e.key === 'ArrowRight') stepModal(1); });
 
   /* ------------------------------------------------------------ zip (built in the browser: nothing heavy runs on the host) */
   var CRC = (function () { var t = new Uint32Array(256), n, k, c; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();

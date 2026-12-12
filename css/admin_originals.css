@@ -1,9 +1,10 @@
 /* admin_originals: a plain grid, used after admin_queue.css */
-html, body { height: auto; min-height: 100%; }
-.or-wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; }
+/* the same colours and spacing as the queue pages (admin_queue_v4.css) */
+.aq { --text: var(--tx); --text-soft: var(--mu); --surface: var(--panel); --border: var(--line); --border-hi: var(--line2); --accent: var(--acc); }
+.or-wrap { padding: 0 0 40px; }
 .or-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--text-soft); }
 .or-stats b { color: var(--text); font-weight: 600; }
-.or-tabs { display: flex; gap: 4px; margin: 16px 0 14px; border-bottom: 1px solid var(--border); }
+.or-tabs { display: flex; gap: 4px; margin: 16px 0 14px; border-bottom: 1px solid var(--border); overflow-x: auto; }
 .or-tab { padding: 9px 14px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-soft); font: inherit; font-size: 13px; cursor: pointer; }
 .or-tab.on { color: var(--text); border-bottom-color: var(--accent); }
 .or-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
@@ -71,3 +72,16 @@ html, body { height: auto; min-height: 100%; }
 .or-diag-row { border-bottom: 1px solid var(--border); font-size: 13px; }
 .or-note::before { content: '* '; }
 .or-acts a { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 10px; border: 1px solid var(--border-hi); border-radius: 6px; color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+
+/* pager and the next / back buttons in the full view */
+.pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 14px 0; }
+.pager:empty { display: none; }
+.pager .on { color: var(--tx2); font-size: 13px; }
+.or-pg { height: 36px; padding: 0 16px; background: var(--raise); color: var(--tx); border: 1px solid var(--line2); border-radius: 10px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.or-pg:hover:not(:disabled) { background: var(--hover); }
+.or-pg:disabled { opacity: .4; cursor: default; }
+.or-card, .or-diag { border-radius: 8px; }
+.or-nv { position: absolute; top: 40%; z-index: 3; width: 42px; height: 56px; border: 1px solid var(--line2); background: rgba(20, 20, 24, .85); color: var(--tx); font-size: 28px; line-height: 1; border-radius: 10px; cursor: pointer; }
+.or-nv:disabled { opacity: .3; cursor: default; }
+.or-prev { left: 8px; } .or-next { right: 8px; }
+.or-modal-box { position: relative; }
