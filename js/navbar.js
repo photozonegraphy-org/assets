@@ -870,7 +870,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
     const ROLE_NAME = { admin: 'Admin', moderator: 'Moderator', scurator: 'Senior curator', curator: 'Curator', jcurator: 'Junior curator', acurator: 'Assistant curator', juror: 'Juror' };
     /* sidebar badges, always in this order: Max, Pro, Verified, Free, then the staff role (only for staff accounts) */
-    const sbPills = (u) => { const t = tierOf(), rn = ROLE_NAME[u && u.role];
+    const sbPills = (u) => { const t = tierOf(), rn = (u && u.roleTitle) || ROLE_NAME[u && u.role];
       return (t === 'max' ? '<span class="pzsb-pill is-max">' + ic('crown', 11) + 'Max</span>' : '') + (t === 'pro' ? '<span class="pzsb-pill is-pro">Pro</span>' : '') +
         (u && u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + (t === 'free' ? '<span class="pzsb-pill">Free</span>' : '') +
         (rn ? '<span class="pzsb-pill is-role" title="Staff role">' + rn + '</span>' : ''); };
@@ -1713,8 +1713,14 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
         const me = isIn() ? U.user : null, g = [{ id: 'home', label: 'Home', h: '/', exact: true, ic: 'home' }];
         if (me) g.push({ id: 'account', label: 'My account', ic: 'user', items: accountLinks().map(l => ({ l: l.l, h: l.h, mine: l.ic === 'user', ch: l.ch })) });
         NAV.forEach(n => g.push({ id: n.id, label: n.title, ic: GICON[n.id] || 'grid', items: n.links.map(l => ({ l: l.l, h: l.h, ch: l.ch, sep: l.sep })) }));
-        if (me && (me.role === 'scurator' || me.role === 'curator' || me.role === 'jcurator' || me.role === 'acurator' || me.role === 'juror')) g.push({ id: 'admin', label: 'Review', ic: 'shield', items: [{ l: 'Moderation Queue', h: '/admin_queue' }] });
-        if (me && (me.role === 'admin' || me.role === 'moderator')) g.push({ id: 'admin', label: 'Admin', ic: 'shield', items: [{ l: 'Moderation Queue', h: '/admin_queue' }, { l: 'Visuals Queue', h: '/admin_visuals_queue' }].concat(me.role === 'admin' ? [{ l: 'Dashboard', h: '/admin' }, { l: 'Merit List', h: '/admin/admin_merit' }] : []) });
+        if (me && me.areas && me.areas.length) { const A = me.areas, it = [];
+            if (A.indexOf('queue') > -1) it.push({ l: 'Moderation Queue', h: '/admin_queue' });
+            if (A.indexOf('visuals') > -1) it.push({ l: 'Visuals Queue', h: '/admin_visuals_queue' });
+            if (A.indexOf('reports') > -1) it.push({ l: 'Reports', h: '/admin_reports' });
+            if (A.indexOf('dashboard') > -1) it.push({ l: 'Dashboard', h: '/admin' });
+            if (A.indexOf('contests') > -1) it.push({ l: 'Merit List', h: '/admin/admin_merit' });
+            if (A.indexOf('contact') > -1) it.push({ l: 'Contact', h: '/admin/admin_contact' });
+            if (it.length) g.push({ id: 'admin', label: (me.role === 'admin' || me.role === 'moderator') ? 'Admin' : 'Review', ic: 'shield', items: it }); }
         return g;
       };
       const walk = (arr, out) => { arr.forEach(n => { out.push(n); walk(tkids(n), out); }); return out; };
