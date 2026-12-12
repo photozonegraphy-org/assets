@@ -538,7 +538,12 @@
             var rb = d.rejection.by, ai = d.appeal_info, who = function (b) { return esc(b.name) + (b.role ? ' (' + esc(b.role) + ')' : '') + (b.country ? ' from ' + esc(b.country) : ''); };
             h += '<div class="gm-reject"><b>Why it was not approved</b>' + esc(d.rejection.note || 'No reason was added.').replace(/\n/g, '<br>') + '<small>' +
                 (rb ? 'Reviewed by ' + who(rb) + ' · ' : '') + esc(dateLabel(d.rejection.at)) + '</small></div>';
-            if (d.appeal === 'pending') {
+            if (d.main_deleted) {
+                h += '<div class="gm-appeal"><b>The full photo was deleted</b><p>The full photo was deleted ' + esc(dateLabel(d.main_deleted_at)) + ', 60 days after it was rejected. The picture you see here is the saved preview. It stays on your profile for your reference, together with the reason above. This decision can no longer be appealed.</p></div>';
+            }
+            if (d.main_deleted) {
+                /* no appeal button once the full photo is gone */
+            } else if (d.appeal === 'pending') {
                 h += '<div class="gm-appeal"><b>Your appeal is waiting</b><p>Sent ' + esc(dateLabel(ai && ai.sent)) + '. A reviewer reads it again. We email you as soon as there is a decision.</p></div>';
             } else if (d.appeal === 'approved') {
                 h += '<div class="gm-appeal ok"><b>Your appeal was approved</b><p>' + (ai && ai.by ? 'Reviewed by ' + who(ai.by) + (ai.at ? ' · ' + esc(dateLabel(ai.at)) : '') + '.' : 'The photo was approved.') + '</p>' +
@@ -547,7 +552,7 @@
                 h += '<div class="gm-appeal no"><b>Your appeal was reviewed</b><p>' + (ai && ai.by ? 'Reviewed by ' + who(ai.by) + (ai.at ? ' · ' + esc(dateLabel(ai.at)) : '') + '. ' : '') + 'The first decision stays. Each photo has one appeal.</p>' +
                     (ai && ai.note ? '<p class="gm-appeal-note">' + esc(ai.note).replace(/\n/g, '<br>') + '</p>' : '') + '</div>';
             } else {
-                h += '<button type="button" class="gm-btn" id="pvAppealBtn" style="align-self:flex-start">Appeal this decision</button><p class="gm-star">* You can appeal once for each photo.</p>';
+                h += '<button type="button" class="gm-btn" id="pvAppealBtn" style="align-self:flex-start">Appeal this decision</button><p class="gm-star">* You can appeal once for each photo. The full photo stays for 60 days after the rejection, then only the saved preview is kept.</p>';
             }
         }
         if (a) {
@@ -568,7 +573,7 @@
                 (d.download ? '<button type="button" class="gm-btn" id="pvDl"><i class="fa-solid fa-download" aria-hidden="true"></i>Download</button>' : '');
         }
         if (d.is_owner) {
-            h += '<a class="gm-btn" href="edit_image?id=' + (+d.id) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit</a>' +
+            h += '<a class="gm-btn" id="pvEditBtn" href="edit_image?id=' + (+d.id) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit</a>' +
                 '<button type="button" class="gm-btn" id="pvArchive"><i class="fa-solid fa-box-archive" aria-hidden="true"></i>Archive</button>' +
                 '<button type="button" class="gm-btn danger" id="pvDelete"><i class="fa-solid fa-trash" aria-hidden="true"></i>Delete</button>';
         }
@@ -597,6 +602,14 @@
             var name = [slug(d.title, 40) || 'photo', 'by_' + slug(d.owner.name, 30), 'id' + d.id].join('_') + '.' + ext;
             var a = document.createElement('a'); a.href = '/download_proxy?url=' + encodeURIComponent(d.download.url) + '&filename=' + encodeURIComponent(name); a.download = name; document.body.appendChild(a); a.click(); a.remove();
             fetch('general_gallery_api?action=download&id=' + d.id, { method: 'POST', credentials: 'same-origin' }).catch(function () { });
+        });
+        var eb = $('#pvEditBtn');
+        if (eb) eb.addEventListener('click', function (e) {
+            e.preventDefault();
+            var go = function () { window.pzgEditRequest.open(d.id); };
+            if (window.pzgEditRequest) { go(); return; }
+            var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261212a'; s.onload = go; s.onerror = function () { location.href = eb.getAttribute('href'); };
+            document.head.appendChild(s);
         });
         var ap = $('#pvAppealBtn'); if (ap) ap.addEventListener('click', function () { $('#pvAppeal').setAttribute('data-id', d.id); $('#pvAppealText').value = ''; openModal('pvAppeal'); });
         var ar = $('#pvArchive'); if (ar) ar.addEventListener('click', function () {

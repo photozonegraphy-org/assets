@@ -925,12 +925,15 @@ function fallbackCopy(text) {
 /* =========================================================================
  * REQUEST-EDIT + REPORT MODALS (members use the session; guests verify with Turnstile)
  * ========================================================================= */
+function pzgLoadEditModal(cb) {
+  if (window.pzgEditRequest) { cb(); return; }
+  var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261212a'; s.onload = cb;
+  s.onerror = function () { if (typeof showToast === 'function') showToast('Could not open the edit window. Please try again.', 'err'); };
+  document.head.appendChild(s);
+}
 function openRequestModal(imageId, currentTitle) {
-  const ri = document.getElementById('request_image_id'), rt = document.getElementById('request_title'), rm = document.getElementById('requestModal');
-  if (ri) ri.value = imageId;
-  if (rt) rt.value = currentTitle || '';
-  if (rm) rm.classList.add('open');
-  document.body.style.overflow = 'hidden';
+  /* the edit request window (title, categories, tags) comes from its own script, loaded when first needed */
+  pzgLoadEditModal(function () { window.pzgEditRequest.open(imageId); });
 }
 function closeRequestModal() {
   const rm = document.getElementById('requestModal');
