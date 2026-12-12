@@ -217,3 +217,8 @@ html{scroll-behavior:smooth}
   .pzr .jv-thin .jv-thanks h2{font-size:1.2rem}
   .pzr .jv-cards li p,.pzr .jv-cards li span{font-size:.88rem;text-align:left}
 }
+
+/* the juror's own text colour on the hero */
+.pzr .jhero.hc-on h1,.pzr .jhero.hc-on .hero-eyebrow,.pzr .jhero.hc-on .hero-sub,.pzr .jhero.hc-on .hero-note,.pzr .jhero.hc-on .hero-note a,.pzr .jhero.hc-on .hero-cap a:not(.btn){color:var(--hc)}
+.pzr .jhero.hc-on .hero-kind{color:var(--hc);border-color:var(--hc)}
+.pzr .jhero.hc-dark h1,.pzr .jhero.hc-dark .hero-sub,.pzr .jhero.hc-dark .hero-eyebrow{text-shadow:0 1px 16px rgba(255,255,255,.6)}

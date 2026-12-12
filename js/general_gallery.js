@@ -28,6 +28,7 @@ let heroStatsLoaded = false;
 let catsReady = Promise.resolve();
 
 if (PZ_CONFIG.initialCategory) selectedCategories = [PZ_CONFIG.initialCategory];
+try { var _t0 = new URLSearchParams(location.search).get('tag'); if (_t0) selectedTags = [_t0.slice(0, 60)]; } catch (e) { }
 
 /* =========================================================================
  * CATEGORIES + TAGS from the database (cached 4h, shared with the upload page)

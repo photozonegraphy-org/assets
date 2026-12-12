@@ -238,11 +238,22 @@ var ICONS = [["fas fa-trophy", "Trophy"], ["fas fa-award", "Award"], ["fas fa-me
     sw.appendChild(color);
     root.appendChild(card('Accent colour', 'Used for buttons, numbers and highlights. Very light colours are darkened automatically so text stays readable.', [sw]));
 
+    function heroColor() {
+      var wrap = h('div', { class: 'pe-swatches' }), cur = cfg.hero.color || '', pick = h('input', { type: 'color', value: cur || '#ffffff' });
+      [['', 'Default', '#ffffff'], ['#111111', 'Black', '#111111'], ['#f2c230', 'Gold', '#f2c230'], ['#8fd3c4', 'Mint', '#8fd3c4'], ['#9ec5ff', 'Sky', '#9ec5ff'], ['#ff9e9e', 'Rose', '#ff9e9e']].forEach(function (c) {
+        var b = h('button', { type: 'button', class: 'pe-sw' + (c[0] === cur ? ' on' : ''), style: 'background:' + c[2], title: c[1], 'aria-label': 'Text colour ' + c[1] });
+        b.addEventListener('click', function () { cfg.hero.color = c[0]; if (c[0]) pick.value = c[0]; Array.prototype.forEach.call(wrap.querySelectorAll('.pe-sw'), function (x) { x.classList.remove('on'); }); b.classList.add('on'); });
+        wrap.appendChild(b);
+      });
+      pick.addEventListener('input', function () { cfg.hero.color = pick.value; Array.prototype.forEach.call(wrap.querySelectorAll('.pe-sw'), function (x) { x.classList.remove('on'); }); });
+      wrap.appendChild(pick); return wrap;
+    }
     var ov = h('input', { type: 'range', min: 0, max: 90, value: cfg.hero.overlay }); ov.addEventListener('input', function () { cfg.hero.overlay = +ov.value; });
     var fo = h('input', { type: 'range', min: 0, max: 100, value: cfg.hero.focus }); fo.addEventListener('input', function () { cfg.hero.focus = +fo.value; });
     root.appendChild(card('Hero', 'The big photo at the top of your page.', [h('div', { class: 'pe-grid' }, [
       fld('Text position', seg([['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], cfg.hero.align, function (v) { cfg.hero.align = v; })),
       fld('Height', seg([['tall', 'Tall'], ['medium', 'Medium']], cfg.hero.height, function (v) { cfg.hero.height = v; })),
+      fld('Text colour on the photo', heroColor()),
       fld('Photo darkening behind the text', ov), fld('Which part of the photo stays in view', fo, 'Top ↔ bottom (for photos that are not 16:9)')])]));
 
     root.appendChild(card('About section', 'Move your portrait to either side and pick its shape.', [h('div', { class: 'pe-grid' }, [

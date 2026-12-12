@@ -76,3 +76,14 @@
 @media (max-width: 520px) {
     .pv-info .gm-facets, .pv-info .gm-specs { grid-template-columns: 1fr; }
 }
+
+/* neutral colours: no cream, no orange */
+.pv-info .gm-cat { background: var(--soft); color: var(--ink); text-decoration: none; border: 1px solid var(--line); }
+.pv-info .gm-cat:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pv-info .gm-status { background: var(--soft-2); color: var(--ink-2); }
+.pv-info .gm-status.rejected { background: var(--danger-soft); color: var(--danger); }
+.pv-info .gm-chips a { padding: 5px 12px; border-radius: 100px; background: var(--soft); border: 1px solid var(--line); font-size: .82rem; color: var(--ink-2); text-decoration: none; }
+.pv-info .gm-chips a:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pv-info .gm-star { margin: 0; font-size: .8rem; color: var(--mx); }
+.pv-info .gm-left { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; font-size: .92rem; color: var(--ink-2); }
+.pv-info .gm-left b { color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }

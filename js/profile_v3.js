@@ -514,10 +514,13 @@
         else getJson('profile_api?action=detail&id=' + encodeURIComponent(id)).then(function (r) { if (r.success) { detailCache[id] = r.image; go(r.image); } else go(null); }).catch(function () { go(null); });
     }
 
-    function exifLine(x) { if (!x) return []; var o = []; if (x.focal_length_mm) o.push(['Focal length', x.focal_length_mm + ' mm']); if (x.aperture) o.push(['Aperture', 'f/' + x.aperture]); if (x.shutter) o.push(['Shutter', x.shutter + (/s$/.test(x.shutter) ? '' : ' s')]); if (x.iso) o.push(['ISO', x.iso]); if (x.taken_at) o.push(['Taken', String(x.taken_at).slice(0, 10)]); return o; }
+    function exifLine(x) { if (!x) return []; var o = []; if (x.focal_length_mm) o.push(['Focal length', x.focal_length_mm + ' mm']); if (x.aperture) o.push(['Aperture', 'f/' + x.aperture]); if (x.shutter) o.push(['Shutter', x.shutter + (/s$/.test(x.shutter) ? '' : ' s')]); if (x.iso) o.push(['ISO', x.iso]); if (x.focal_length_35mm) o.push(['Focal length (35 mm)', x.focal_length_35mm + ' mm']); if (x.exposure_bias) o.push(['Exposure bias', x.exposure_bias + ' EV']); if (x.white_balance) o.push(['White balance', x.white_balance]); if (x.metering) o.push(['Metering', x.metering]); if (x.flash) o.push(['Flash', x.flash]); if (x.color_space) o.push(['Colour space', x.color_space]); if (x.software) o.push(['Software', x.software]); if (x.taken_at) o.push(['Taken', String(x.taken_at).slice(0, 10)]); return o; }
+    function leftTxt(sec) { sec = Math.max(0, +sec || 0); if (sec <= 0) return 'any moment now'; var dd = Math.floor(sec / 86400), hh = Math.floor(sec % 86400 / 3600), mm = Math.floor(sec % 3600 / 60); return (dd ? dd + (dd === 1 ? ' day ' : ' days ') : '') + hh + (hh === 1 ? ' hour' : ' hours') + (dd ? '' : ' ' + mm + ' min'); }
+    function bigSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+    var leftTimer = 0;
     function renderInfo(d) {
-        var by = d.owner || {}, h = '', cats = d.categories || [], a = d.analysis;
-        if (cats.length) h += '<div class="gm-kicker">' + cats.map(function (c) { return '<span class="gm-cat">' + esc(c) + '</span>'; }).join('') + '</div>';
+        var by = d.owner || {}, h = '', cats = d.categories || [];
+        if (cats.length) h += '<div class="gm-kicker">' + cats.map(function (c) { return '<a class="gm-cat" href="/gallery?category=' + encodeURIComponent(c) + '" title="Show this category in the gallery">' + esc(c) + '</a>'; }).join('') + '</div>';
         if (!d.public) h += '<span class="gm-status ' + esc(d.status) + '">' + (d.status === 'pending' ? 'Pending review' : d.status === 'rejected' ? 'Not approved' : esc(d.status)) + '</span>';
         h += '<h2 class="gm-title">' + esc(d.title || 'Untitled') + '</h2>';
         h += '<div class="gm-person"><span class="gm-av">' + (by.avatar ? '<img src="' + esc(by.avatar) + '" alt="">' : '<i class="fa-solid fa-user" aria-hidden="true"></i>') + '</span>' +
@@ -555,16 +558,17 @@
                 h += '<button type="button" class="gm-btn" id="pvAppealBtn" style="align-self:flex-start">Appeal this decision</button><p class="gm-star">* You can appeal once for each photo. The full photo stays for 60 days after the rejection, then only the saved preview is kept.</p>';
             }
         }
-        if (a) {
-            var facets = [['Mood', a.mood], ['Time of day', a.time_of_day], ['Composition', a.composition], ['Palette', a.colors]].filter(function (f) { return f[1]; });
-            h += '<section class="gm-sec"><h3 class="gm-h">About this photograph</h3>' + (a.summary ? '<p>' + esc(a.summary) + '</p>' : '') +
-                (facets.length ? '<ul class="gm-facets">' + facets.map(function (f) { return '<li><span>' + f[0] + '</span>' + esc(f[1]) + '</li>'; }).join('') + '</ul>' : '') +
-                (a.subjects && a.subjects.length ? '<ul class="gm-chips">' + a.subjects.slice(0, 12).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</section>';
-        } else if (d.alt) h += '<section class="gm-sec"><h3 class="gm-h">Description</h3><p>' + esc(d.alt) + '</p></section>';
+        if (d.alt) h += '<section class="gm-sec"><h3 class="gm-h">Alt text</h3><p>' + esc(d.alt) + '</p></section>';
+        var lf = [];
+        if (d.main_left != null) lf.push(['Full photo is deleted in', d.main_left, 'The full photo is removed 60 days after the rejection. The saved preview stays.']);
+        if (d.orig && d.orig.left != null) lf.push(['Original file is kept for', d.orig.left, '']);
+        if (lf.length) h += '<section class="gm-sec"><h3 class="gm-h">Time left</h3>' + lf.map(function (x) { return '<p class="gm-left" data-left="' + (+x[1]) + '" data-at="' + Date.now() + '"><span>' + esc(x[0]) + '</span><b>' + esc(leftTxt(x[1])) + '</b></p>' + (x[2] ? '<p class="gm-star">* ' + esc(x[2]) + '</p>' : ''); }).join('') + '</section>';
         var sp = []; if (d.code) sp.push(['Photo ID', d.code]); if (d.camera) sp.push(['Camera', d.camera]); if (d.lens) sp.push(['Lens', d.lens]); sp = sp.concat(exifLine(d.exif)); if (d.place) sp.push(['Place', d.place]);
-        if (d.w && d.h) sp.push(['Resolution', d.w + ' × ' + d.h + ' px']); if (d.bytes) sp.push(['File size', (d.bytes / 1048576).toFixed(1) + ' MB']);
+        if (d.w && d.h) { sp.push(['Resolution', d.w + ' × ' + d.h + ' px']); sp.push(['Megapixels', (d.w * d.h / 1e6).toFixed(1) + ' MP']); var gg = function (a, b) { return b ? gg(b, a % b) : a; }, g0 = gg(d.w, d.h); sp.push(['Aspect ratio', d.w / g0 > 40 ? (d.w / d.h).toFixed(2) + ' : 1' : (d.w / g0) + ' : ' + (d.h / g0)]); }
+        if (d.orig) { sp.push(['Original file', bigSize(d.orig.bytes) + (d.orig.ext ? ' · ' + d.orig.ext : '')]); if (d.orig.w && d.orig.h) sp.push(['Original size', d.orig.w + ' × ' + d.orig.h + ' px']); }
+        if (d.bytes) sp.push([d.orig ? 'Shown file' : 'File size', (d.bytes / 1048576).toFixed(1) + ' MB']);
         if (sp.length) h += '<section class="gm-sec"><h3 class="gm-h">Photo details</h3><dl class="gm-specs">' + sp.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>';
-        if (d.tags && d.tags.length) h += '<section class="gm-sec"><h3 class="gm-h">Tags</h3><div class="gm-chips">' + d.tags.slice(0, 14).map(function (t) { return '<span>#' + esc(t) + '</span>'; }).join('') + '</div></section>';
+        if (d.tags && d.tags.length) h += '<section class="gm-sec"><h3 class="gm-h">Tags</h3><div class="gm-chips">' + d.tags.slice(0, 14).map(function (t) { return '<a href="/gallery?tag=' + encodeURIComponent(t) + '" title="Show this tag in the gallery">#' + esc(t) + '</a>'; }).join('') + '</div></section>';
         h += '<div class="gm-btns">';
         if (d.public) {
             h += '<button type="button" class="gm-btn pv-like' + (d.liked ? ' is-on' : '') + '" id="pvLike"' + (d.is_owner ? ' disabled title="You cannot like your own photo"' : '') + '><i class="' + (d.liked ? 'fa-solid' : 'fa-regular') + ' fa-heart" aria-hidden="true"></i><span id="pvLikeN">' + fmt(d.likes) + '</span></button>' +
@@ -579,6 +583,8 @@
         }
         h += '</div>';
         V.info.innerHTML = h; wireInfo(d);
+        clearInterval(leftTimer);
+        if (V.info.querySelector('.gm-left')) leftTimer = setInterval(function () { V.info.querySelectorAll('.gm-left').forEach(function (p) { var s = (+p.dataset.left) - Math.floor((Date.now() - (+p.dataset.at)) / 1000); p.lastChild.textContent = leftTxt(s); }); }, 30000);
     }
     function dateLabel(s) { if (!s) return ''; var d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
 
