@@ -3630,6 +3630,12 @@ input.pv-input {
 .pv-appeal-prog{height:4px;background:var(--line,#e6e8ec);border-radius:3px;margin-top:8px;overflow:hidden}.pv-appeal-prog i{display:block;height:100%;width:0;background:#2f9e6a;transition:width .15s}
 
 /* Team role badge on a profile (admin, moderator, curators, juror) */
+.pv-honors{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:10px 0 0;padding:0}
+.pv-honor{display:inline-flex;align-items:center;gap:8px;padding:4px 14px 4px 5px;border:1px solid var(--hc);border-radius:4px;background:#fff;color:#1b1b1b;text-decoration:none;line-height:1.2}
+.pv-honor i{display:grid;place-items:center;width:24px;height:24px;border-radius:3px;background:var(--hc);color:#fff;font-size:.72rem}
+.pv-honor b{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+a.pv-honor:hover{background:color-mix(in srgb,var(--hc) 8%,#fff)}
+a.pv-honor:focus-visible{outline:2px solid var(--hc);outline-offset:2px}
 .pv-role{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px;border-radius:99px;font-size:.74rem;font-weight:700;letter-spacing:.02em;line-height:1.3;color:var(--rc);background:color-mix(in srgb,var(--rc) 14%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--rc) 45%,transparent);animation:pvRoleGlow 2.8s ease-in-out infinite;vertical-align:middle}
 .pv-role i{font-size:.78em}
 .pv-role-admin{--rc:#e5484d}.pv-role-moderator{--rc:#f08a24}.pv-role-scurator{--rc:#8e5bd6}.pv-role-curator{--rc:#3e8ef7}.pv-role-jcurator{--rc:#22a6b3}.pv-role-acurator{--rc:#2fa86a}.pv-role-juror{--rc:#c9a227}
