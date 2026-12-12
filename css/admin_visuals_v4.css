@@ -1,0 +1,5 @@
+/* Visuals pages on the shared admin look (admin_queue_v4.css). Keeps the old variable names the visuals styles use. */
+.aq { --text: var(--tx); --text-soft: var(--mu); --text-dim: var(--dim); --muted: var(--mu); --surface: var(--panel); --border: var(--line); --border-hi: var(--line2); --accent: var(--acc); --radius: 8px; }
+.aq .page-wrap { padding-top: 8px; }
+.vtabs { max-width: 1480px; margin: 0 auto; padding: 14px 22px 0; }
+.vtabs .tabs { margin: 0; }
