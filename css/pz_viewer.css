@@ -53,3 +53,17 @@ html.pzv-open { overflow: hidden }
 .pzv .pzv-btn { border-color: #cfdcd7; border-radius: 10px }
 .pzv .pzv-btn:hover { background: #e9f2ef; border-color: #0b6e5c; color: #07493d }
 .pzv-specs { border-top-color: #e1e8e5 } .pzv-btns { border-top-color: #e1e8e5 }
+/* icon rows (like, copy link, share, QR, report) and the photo facts */
+.pzv-icons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.pzv .pzv-ib { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; height: 40px; padding: 0 11px; border: 1px solid #cfdcd7; border-radius: 99px; background: #fff; color: #0e1714; font-size: 15px; text-decoration: none; cursor: pointer }
+.pzv .pzv-ib:hover { background: #e9f2ef; border-color: #0b6e5c; color: #07493d }
+.pzv .pzv-ib:disabled { opacity: .55; cursor: default; background: #fff; border-color: #cfdcd7; color: inherit }
+.pzv .pzv-like.on { color: #c2334d; border-color: #c2334d }
+.pzv .pzv-like .pzv-n { font: 700 13px 'Manrope', system-ui, sans-serif }
+.pzv .pzv-like .pzv-n:empty { display: none }
+.pzv .pzv-report:hover { color: #b3261e; border-color: #b3261e; background: #fdeceb }
+.pzv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; list-style: none; border-top: 1px solid #e1e8e5; padding-top: 18px }
+.pzv-facts li { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere }
+.pzv-facts li i { flex: none; width: 18px; margin-top: 2px; text-align: center; color: #0b6e5c }
+.pzv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+@media (max-width: 420px) { .pzv-facts { grid-template-columns: 1fr } }

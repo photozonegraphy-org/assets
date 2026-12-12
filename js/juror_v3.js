@@ -38,14 +38,6 @@
     var c = e.target.closest('[data-ct]');
     if (c) track(c.getAttribute('data-ct'), c.getAttribute('data-ci'), 'click');
   });
-  if (P.showViews && $('#pvLine')) {
-    fetch(P.trackUrl + '?q=' + encodeURIComponent('juror:' + P.jurorId), { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (r) { return r.json(); }).then(function (d) {
-        var v = ((d.totals || {})['juror:' + P.jurorId] || {}).v || 0;
-        if (v > 0) { var n = $('#pvLine'); n.textContent = (window.ImgTrack && window.ImgTrack.fmt ? window.ImgTrack.fmt(v) : v) + ' profile view' + (v === 1 ? '' : 's'); n.hidden = false; }
-      }).catch(function () { });
-  }
-
   /* count-up numbers */
   if ('IntersectionObserver' in window && !reduce) {
     var cio = new IntersectionObserver(function (en) {
@@ -79,10 +71,24 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !vm.hidden) closeVid(); });
   }
 
-  /* gallery: a tile opens the photo viewer */
+  /* gallery: a tile opens the photo viewer; the heart on it likes the photo */
   document.addEventListener('click', function (e) {
+    var lk = e.target.closest('.jv-like');
+    if (lk) { e.preventDefault(); e.stopPropagation(); if (window.PZViewer && !lk.disabled) window.PZViewer.like(parseInt(lk.getAttribute('data-like'), 10)); return; }
     var t = e.target.closest('.jv-tile');
     if (!t || !window.PZViewer) return;
     window.PZViewer.open(parseInt(t.getAttribute('data-idx'), 10) || 0);
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('jv-tile') && window.PZViewer) {
+      e.preventDefault(); window.PZViewer.open(parseInt(e.target.getAttribute('data-idx'), 10) || 0);
+    }
+  });
+  window.addEventListener('pzv:like', function (e) {
+    var d = e.detail || {}, b = $('.jv-like[data-like="' + d.i + '"]');
+    if (!b) return;
+    b.classList.toggle('on', !!d.me); b.setAttribute('aria-pressed', d.me ? 'true' : 'false');
+    var ic = $('i', b); if (ic) ic.className = (d.me ? 'fas' : 'far') + ' fa-heart';
+    var n = $('.jv-n', b); if (n) n.textContent = d.lk > 0 ? String(d.lk) : '';
   });
 })();

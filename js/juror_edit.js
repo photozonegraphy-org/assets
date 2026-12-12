@@ -226,8 +226,6 @@
       fld('Portrait position', seg([['left', 'Photo left, text right'], ['right', 'Text left, photo right']], cfg.about.photo_side, function (v) { cfg.about.photo_side = v; })),
       fld('Portrait shape', seg([['arch', 'Arch'], ['round', 'Round'], ['soft', 'Soft'], ['square', 'Square']], cfg.about.photo_shape, function (v) { cfg.about.photo_shape = v; }))])]));
 
-    var sv = h('input', { type: 'checkbox', checked: !!cfg.show_views }); sv.addEventListener('change', function () { cfg.show_views = sv.checked ? 1 : 0; });
-    root.appendChild(card('Visitor numbers', null, [h('label', { class: 'pe-chk' }, [sv, 'Show profile and photo view counts on my page'])]));
     var save = h('button', { type: 'button', class: 'pe-btn', text: 'Save look and feel' });
     save.addEventListener('click', function () { saveCfg(save); });
     root.appendChild(h('div', { class: 'pe-bar' }, [save]));
@@ -237,7 +235,7 @@
   function pPhotos(root) {
     root.appendChild(title('Hero and portrait', 'Images are cropped and compressed in your browser before they are uploaded.'));
     root.appendChild(card('Hero photo', 'Saved as a 1920 × 1080 WebP of at most 1 MB, at the best quality that fits. Landscape photos work best.', [imageStage({
-      label: 'Choose the hero photo', folder: 'hero', aspect: 16 / 9, maxDim: 1920, maxBytes: E.caps.hero, current: E.hero, button: 'Upload and use as hero',
+      label: 'Choose the hero photo (it is compressed to about 500 to 600 KB)', folder: 'hero', aspect: 16 / 9, maxDim: 1920, maxBytes: E.caps.hero, current: E.hero, button: 'Upload and use as hero',
       onUploaded: function (url) { return api('set_image', { field: 'hero', url: url }).then(function (r) { if (!r.ok) throw new Error(r.error); E.hero = r.url; toast('Hero updated'); refreshPreview(); }); }
     })]));
     root.appendChild(card('Portrait', 'Saved as a 3:4 WebP of at most 500 KB.', [imageStage({
@@ -428,46 +426,19 @@
 
   /* ═════════════ PANEL: gallery ═════════════ */
   function pGallery(root) {
-    root.appendChild(title('Gallery', 'Your gallery is built from photos added by the administration team and your approved photos from the upload page.'));
+    root.appendChild(title('Gallery', 'Your gallery is built from photos added by the administration team and your photos from the upload page.'));
+    root.appendChild(h('div', { class: 'pe-bar', style: 'margin:0 0 14px;padding:0;border:0' }, [h('a', { class: 'pe-btn', href: E.uploadUrl, target: '_blank', rel: 'noopener' }, [h('i', { class: 'fas fa-arrow-up-from-bracket', 'aria-hidden': 'true' }), 'Upload a photo'])]));
+    root.appendChild(h('p', { class: 'pe-star', text: '* New uploads appear on your page at once and are also checked in the visuals queue.' }));
     var sync = h('input', { type: 'checkbox', checked: !!cfg.gallery.sync }); sync.addEventListener('change', function () { cfg.gallery.sync = sync.checked ? 1 : 0; });
     var sort = h('select', {}, opts([['pinned', 'Added-by-admin photos first'], ['synced', 'Upload-page photos first']], cfg.gallery.sort)); sort.addEventListener('change', function () { cfg.gallery.sort = sort.value; });
     var sv = h('button', { type: 'button', class: 'pe-btn sm', text: 'Save gallery settings' }); sv.addEventListener('click', function () { saveCfg(sv); });
     root.appendChild(card('Where photos come from', E.hasOwnerUser ? null : 'No account is linked to this page yet, so only administrator-added photos can appear.', [
       h('label', { class: 'pe-chk' }, [sync, 'Show my approved photos from the upload page']), h('div', { class: 'pe-f', style: 'margin-top:12px;max-width:340px' }, [h('span', { text: 'Order' }), sort]), h('div', { class: 'pe-bar' }, [sv])]));
 
-    /* watermark: five choices, each with a tiny diagram of where the mark goes */
-    function mini(k) {
-      var box = h('div', { class: 'pe-mini' });
-      if (k === 'center' || k === 'center_corner') box.appendChild(h('i', { class: 'c' }));
-      if (k === 'center_corner') { box.appendChild(h('i', { class: 'logo' })); box.appendChild(h('i', { class: 'txt' })); }
-      if (k === 'corner_full') { box.appendChild(h('i', { class: 'logo' })); box.appendChild(h('i', { class: 'txt' })); }
-      if (k === 'corner_text') box.appendChild(h('i', { class: 'txt only' }));
-      if (k === 'corner_logo') box.appendChild(h('i', { class: 'logo only' }));
-      if (k === 'none') box.classList.add('none');
-      return box;
-    }
-    var wmWrap = h('div', { class: 'pe-wm' });
-    Object.keys(E.wmStyles).forEach(function (k) {
-      var info = E.wmStyles[k];
-      var rb = h('input', { type: 'radio', name: 'wmstyle', value: k, checked: k === E.wmStyle });
-      var lab = h('label', { class: 'pe-wmc' + (k === E.wmStyle ? ' on' : '') }, [mini(k), h('span', { class: 'pe-wmt' }, [h('b', { text: info[0] }), h('small', { text: info[1] })]), rb]);
-      rb.addEventListener('change', function () {
-        api('set_watermark', { style: k }).then(function (r) {
-          if (!r.ok) { toast(r.error || 'Could not save.', 'err'); return; }
-          E.wmStyle = r.style;
-          Array.prototype.forEach.call(wmWrap.children, function (c) { c.classList.remove('on'); });
-          lab.classList.add('on');
-          toast(k === 'none' ? 'New photos will have no watermark' : 'Watermark saved: ' + info[0]);
-        });
-      });
-      wmWrap.appendChild(lab);
-    });
-    root.appendChild(card('Watermark', 'Your choice. It is added to the full-size image only when a photo is processed on upload; the grid thumbnail is never watermarked. Photos already uploaded keep the style they were made with. Choose “No watermark” and your photos stay clean.', [wmWrap]));
-
     var grid = h('div', { class: 'pe-gal' });
     E.gallery.forEach(function (g) {
       var box = h('div', { class: 'pe-gi' + (g.hidden ? ' off' : '') });
-      var meta = [g.src === 'synced' ? 'From upload page' : 'Added by admin', g.wm === 1 ? 'watermarked' : (g.wm === 0 ? 'no watermark' : ''), g.v + ' views'].filter(Boolean).join(' · ');
+      var meta = [g.src === 'synced' ? 'From upload page' : 'Added by admin', g.v + ' views'].filter(Boolean).join(' · ');
       var btn = h('button', { type: 'button', class: 'pe-btn sm ghost', text: g.hidden ? 'Show on my page' : 'Hide from my page' });
       var body = h('div', { class: 'pe-gi-b' }, [h('b', { text: g.title || 'Photograph' }), h('span', { text: meta }), btn]);
       btn.addEventListener('click', function () {
@@ -508,18 +479,57 @@
     });
   }
 
+
+  /* ═════════════ PANEL: overview ═════════════ */
+  function pOverview(root) {
+    root.appendChild(title('Overview', 'How your page is doing, and the settings that matter most.'));
+    var box = h('div', {}, [h('p', { class: 'hint', text: 'Loading…' })]);
+    var c = E.contact || {}, ck = h('input', { type: 'checkbox', checked: !!cfg.contact, disabled: !E.contactAdmin });
+    var sub = !E.contactAdmin ? 'The administration team has turned this off for your page.' : 'Visitors can write to you from a form on your page. They never see your email address or your account name.';
+    var warn = (E.contactAdmin && cfg.contact && !c.show) ? 'The button is hidden for now because your own contact form is switched off in your Clients settings.' : null;
+    var cs = h('button', { type: 'button', class: 'pe-btn sm', text: 'Save', disabled: !E.contactAdmin });
+    cs.addEventListener('click', function () { cfg.contact = ck.checked ? 1 : 0; saveCfg(cs, 'Contact setting saved'); });
+    root.appendChild(card('Contact button', null, [
+      h('label', { class: 'pe-chk' }, [ck, 'Let visitors contact me through my page ', h('span', { class: 'pe-pill', text: 'Recommended' })]),
+      h('p', { class: 'hint', style: 'margin:8px 0 0', text: sub }),
+      warn ? h('p', { class: 'pe-star', text: '* ' + warn }) : null,
+      h('div', { class: 'pe-bar' }, [cs])]));
+    root.appendChild(box);
+    api('analytics').then(function (r) {
+      box.textContent = '';
+      if (!r.ok) { box.appendChild(h('p', { class: 'hint', text: r.error || 'Could not load.' })); return; }
+      var d = r.data, t = d.totals || {}, n = function (x) { return (x || 0).toLocaleString(); };
+      var last30 = d.daily.reduce(function (a, x) { return a + x.v; }, 0), max = Math.max.apply(null, d.daily.map(function (x) { return x.v; }).concat([1]));
+      function tile(v, l) { return h('div', {}, [h('b', { text: n(v) }), h('span', { text: l })]); }
+      box.appendChild(h('div', { class: 'pe-stat' }, [tile(d.profile.v, 'Page views'), tile(last30, 'Page views, 30 days'), tile(t.photoViews, 'Photo views'), tile(t.photoOpens, 'Photo opens'), tile(t.likes, 'Likes'), tile(t.live, 'Photos on page')]));
+      box.appendChild(card('Page views, last 30 days', null, [h('div', { class: 'pe-bars' }, d.daily.map(function (x) { return h('i', { style: 'height:' + Math.max(2, Math.round(x.v / max * 100)) + '%', title: x.d + ': ' + x.v }); }))]));
+      var tb = h('table', { class: 'pe-table' }, [h('tr', {}, [h('th', { text: 'Photo' }), h('th', { text: 'Views' }), h('th', { text: 'Opens' })])]);
+      d.images.slice(0, 5).forEach(function (i) { tb.appendChild(h('tr', {}, [h('td', { text: i.title }), h('td', { class: 'n', text: i.v }), h('td', { class: 'n', text: i.c })])); });
+      box.appendChild(card('Top photos', null, [d.images.length ? tb : h('p', { class: 'hint', text: 'No photos yet.' })]));
+      if (d.sources.length) {
+        var sb = h('table', { class: 'pe-table' }, [h('tr', {}, [h('th', { text: 'Where visitors came from' }), h('th', { text: 'Views' })])]);
+        d.sources.slice(0, 6).forEach(function (x) { sb.appendChild(h('tr', {}, [h('td', { text: x.s || 'Direct' }), h('td', { class: 'n', text: x.v })])); });
+        box.appendChild(card('Sources', null, [sb]));
+      }
+      box.appendChild(h('div', { class: 'pe-bar', style: 'border:0' }, [
+        h('a', { class: 'pe-btn', href: E.uploadUrl, target: '_blank', rel: 'noopener', text: 'Upload a photo' }),
+        h('button', { type: 'button', class: 'pe-btn ghost', text: 'See all analytics', onclick: function () { show('analytics'); } })]));
+    });
+  }
+
   /* ═════════════ shell: navigation + routing ═════════════ */
   var PANELS = [
+    ['Start', [['overview', 'Overview', 'fa-house', pOverview]]],
     ['Page', [['layout', 'Page layout', 'fa-table-columns', pLayout], ['look', 'Look and feel', 'fa-palette', pLook]]],
     ['Profile', [['photos', 'Hero and portrait', 'fa-image', pPhotos], ['bio', 'Bio and tagline', 'fa-align-left', pBio], ['socials', 'Social links', 'fa-share-nodes', function (r) { listPanel(r, 'socials'); }]]],
     ['Sections', [['stats', 'Achievements', 'fa-chart-simple', function (r) { listPanel(r, 'stats'); }], ['media', 'Featured in', 'fa-newspaper', function (r) { listPanel(r, 'media'); }],
       ['style', 'Photography style', 'fa-wand-magic-sparkles', function (r) { listPanel(r, 'style'); }], ['equip', 'Equipment', 'fa-camera', function (r) { listPanel(r, 'equip'); }],
       ['awards', 'Awards', 'fa-trophy', function (r) { listPanel(r, 'awards'); }], ['talks', 'Talks', 'fa-video', function (r) { listPanel(r, 'talks'); }],
       ['faq', 'Questions', 'fa-circle-question', function (r) { listPanel(r, 'faq'); }], ['sections', 'Custom sections', 'fa-puzzle-piece', function (r) { listPanel(r, 'sections'); }]]],
-    ['Gallery', [['gallery', 'Photos and watermark', 'fa-images', pGallery]]],
+    ['Gallery', [['gallery', 'Photos', 'fa-images', pGallery]]],
     ['Insights', [['analytics', 'Analytics', 'fa-chart-line', pAnalytics]]]
   ];
-  var byId = {}, current = 'layout';
+  var byId = {}, current = 'overview';
   var nav = $('#peNav'), pane = $('#pane');
   PANELS.forEach(function (g) {
     nav.appendChild(h('div', { class: 'pe-grp', text: g[0] }));
@@ -529,7 +539,7 @@
     });
   });
   function show(id) {
-    if (!byId[id]) id = 'layout';
+    if (!byId[id]) id = 'overview';
     current = id;
     Array.prototype.forEach.call(nav.querySelectorAll('.pe-nav'), function (b) { b.classList.toggle('on', b.getAttribute('data-p') === id); });
     pane.textContent = '';
@@ -543,5 +553,5 @@
     if (on) $('#pvFrame').src = E.previewUrl + '&t=' + Date.now();
   });
   window.addEventListener('beforeunload', function () { /* all saves are explicit and immediate; nothing is held back */ });
-  show(location.hash.slice(1) || 'layout');
+  show(location.hash.slice(1) || 'overview');
 })();

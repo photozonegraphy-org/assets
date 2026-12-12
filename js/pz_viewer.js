@@ -30,37 +30,76 @@
     stage.addEventListener('touchend', function (e) { if (x === null) return; var d = x - e.changedTouches[0].clientX; x = null; if (Math.abs(d) > 48) move(d > 0 ? 1 : -1); }, { passive: true });
   }
 
-  function spec(dl, k, v) { if (!v) return; var d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); dl.appendChild(d); }
+  function icon(name) { var i = el('i', 'fas fa-' + name); i.setAttribute('aria-hidden', 'true'); return i; }
+  function fact(ul, ic, label, v) {
+    if (!v) return;
+    var li = el('li'); li.title = label; li.appendChild(icon(ic));
+    var t = el('span', '', String(v)); var sr = el('span', 'pzv-sr', label + ': '); li.append(sr, t); ul.appendChild(li);
+  }
   function link() { var u = new URL(location.href); u.searchParams.set('photo', P.items[at].key); u.hash = ''; return u.toString(); }
+  function ibtn(ic, label, cls) {
+    var b = el('button', 'pzv-ib' + (cls ? ' ' + cls : '')); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.appendChild(icon(ic)); return b;
+  }
+  function login() { location.href = '/auth/login'; }
+
+  /* like: the page that opened the viewer says where to send it (P.likeUrl). A page without it shows no heart. */
+  function like(i) {
+    var it = P.items[i];
+    if (!P.likeUrl || !it || !it.cl || !it.id) return Promise.resolve();
+    var want = it.me ? 'unlike' : 'like';
+    return fetch(P.likeUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ent: it.ent, id: it.id, action: want, page: location.pathname + location.search }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.error === 'login') { login(); return; }
+        if (!d || !d.success) return;
+        it.me = want === 'like'; it.lk = d.likes_count != null ? d.likes_count : Math.max(0, (it.lk || 0) + (it.me ? 1 : -1));
+        try { W.dispatchEvent(new CustomEvent('pzv:like', { detail: { i: i, lk: it.lk, me: it.me } })); } catch (e) { }
+        if (isOpen && at === i) info(it);
+      }).catch(function () { });
+  }
+
+  function shareUrl(kind) {
+    var it = P.items[at], u = encodeURIComponent(link()), t = encodeURIComponent((it.t || 'Photograph') + ' by ' + (P.name || ''));
+    if (kind === 'facebook') return 'https://www.facebook.com/sharer/sharer.php?u=' + u;
+    if (kind === 'whatsapp') return 'https://wa.me/?text=' + t + '%20' + u;
+    if (kind === 'x') return 'https://twitter.com/intent/tweet?url=' + u + '&text=' + t;
+    return '';
+  }
 
   function info(it) {
     panel.textContent = '';
-    panel.appendChild(el('h2', 'pzv-title', it.t || 'Photograph'));
+    var head = el('div', 'pzv-head');
+    head.appendChild(el('h2', 'pzv-title', it.t || 'Photograph'));
+    panel.appendChild(head);
     var person = el('div', 'pzv-person'), av = el('span', 'pzv-av'), who = el('div');
     if (P.avatar) { var i = el('img'); i.src = P.avatar; i.alt = ''; av.appendChild(i); }
     who.append(el('b', '', P.name || ''), el('small', '', P.role || ''));
     person.append(av, who); panel.appendChild(person);
+
     /* the visual description (it.vi) is only for search on the server; it is never shown here */
-    var dl = el('dl', 'pzv-specs');
-    spec(dl, 'Camera', it.cam); spec(dl, 'Lens', it.ln); spec(dl, 'Settings', it.st); spec(dl, 'Location', it.lo); spec(dl, 'Taken', it.cap); spec(dl, 'Photo ID', it.uid); spec(dl, 'Views', it.v > 0 ? (W.ImgTrack && W.ImgTrack.fmt ? W.ImgTrack.fmt(it.v) : String(it.v)) : '');
-    if (dl.children.length) panel.appendChild(dl);
-    var acts = el('div', 'pzv-btns');
-    if (it.key && it.id) {
-      var cp = el('button', 'pzv-btn', 'Copy link'); cp.type = 'button';
-      cp.addEventListener('click', function () {
-        if (!navigator.clipboard) return;
-        navigator.clipboard.writeText(link()).then(function () { cp.textContent = 'Link copied'; act('copy'); }, function () { });
-      });
-      acts.appendChild(cp);
-      if (navigator.share) {
-        var sh = el('button', 'pzv-btn', 'Share'); sh.type = 'button';
-        sh.addEventListener('click', function () { navigator.share({ title: (it.t || 'Photograph') + ' | ' + (P.name || ''), url: link() }).then(function () { act('share'); }, function () { }); });
-        acts.appendChild(sh);
-      }
+    var row = el('div', 'pzv-icons');
+    if (P.likeUrl && it.id) {
+      var lb = ibtn(it.me ? 'heart' : 'heart', it.me ? 'Remove your like' : 'Like this photo', 'pzv-like' + (it.me ? ' on' : ''));
+      lb.firstChild.className = (it.me ? 'fas' : 'far') + ' fa-heart';
+      lb.appendChild(el('span', 'pzv-n', it.lk > 0 ? String(it.lk) : ''));
+      if (!it.cl) { lb.disabled = true; lb.title = 'You cannot like this photo'; }
+      lb.addEventListener('click', function () { like(at); });
+      row.appendChild(lb);
     }
     if (it.key && it.id) {
-      var qb = el('button', 'pzv-btn', 'QR code'); qb.type = 'button'; qb.setAttribute('aria-expanded', 'false');
+      var cp = ibtn('link', 'Copy link');
+      cp.addEventListener('click', function () {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(link()).then(function () { cp.firstChild.className = 'fas fa-check'; cp.title = 'Link copied'; act('copy'); setTimeout(function () { cp.firstChild.className = 'fas fa-link'; cp.title = 'Copy link'; }, 1800); }, function () { });
+      });
+      row.appendChild(cp);
+      [['facebook-f', 'Share on Facebook', 'facebook', 'fab'], ['whatsapp', 'Share on WhatsApp', 'whatsapp', 'fab'], ['x-twitter', 'Share on X', 'x', 'fab']].forEach(function (s) {
+        var a = ibtn(s[0], s[1]); a.firstChild.className = s[3] + ' fa-' + s[0];
+        a.addEventListener('click', function () { W.open(shareUrl(s[2]), '_blank', 'noopener,noreferrer'); act('share'); });
+        row.appendChild(a);
+      });
       var qbox = el('div', 'pzv-qr'); qbox.hidden = true;
+      var qb = ibtn('qrcode', 'Show the QR code'); qb.setAttribute('aria-expanded', 'false');
       qb.addEventListener('click', function () {
         var open = qbox.hidden; qbox.hidden = !open; qb.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open && !qbox.firstChild) {
@@ -74,16 +113,28 @@
           });
         }
       });
-      acts.appendChild(qb); panel.__qr = qbox;
+      row.appendChild(qb);
+      if (navigator.share) {
+        var sh = ibtn('share-nodes', 'More share options');
+        sh.addEventListener('click', function () { navigator.share({ title: (it.t || 'Photograph') + ' | ' + (P.name || ''), url: link() }).then(function () { act('share'); }, function () { }); });
+        row.appendChild(sh);
+      }
+      if (it.link) { var pg = el('a', 'pzv-ib'); pg.href = it.link; pg.title = 'Open the gallery page of this photo'; pg.setAttribute('aria-label', 'Open the gallery page of this photo'); pg.appendChild(icon('up-right-from-square')); row.appendChild(pg); }
+      if (it.id && it.ent && !P.owner) {
+        var rp = ibtn('flag', 'Report this photo', 'pzv-report');
+        rp.addEventListener('click', function () { if (W.PZReport) W.PZReport.open({ ent: it.ent, id: it.id }); });
+        row.appendChild(rp);
+      }
     }
-    if (it.link) { var a = el('a', 'pzv-btn', 'Open photo page'); a.href = it.link; acts.appendChild(a); }
-    if (it.id && it.ent) {
-      var rp = el('button', 'pzv-btn', 'Report'); rp.type = 'button';
-      rp.addEventListener('click', function () { if (W.PZReport) W.PZReport.open({ ent: it.ent, id: it.id }); });
-      acts.appendChild(rp);
-    }
-    if (acts.children.length) panel.appendChild(acts);
-    if (panel.__qr) { panel.appendChild(panel.__qr); panel.__qr = null; }
+    if (row.children.length) panel.appendChild(row);
+    if (qbox) panel.appendChild(qbox);
+
+    var ul = el('ul', 'pzv-facts');
+    fact(ul, 'camera', 'Camera', it.cam); fact(ul, 'circle-dot', 'Lens', it.ln); fact(ul, 'ruler-horizontal', 'Focal length', it.fl);
+    fact(ul, 'circle-half-stroke', 'Aperture', it.ap); fact(ul, 'stopwatch', 'Shutter speed', it.sh); fact(ul, 'gauge-high', 'ISO', it.iso ? 'ISO ' + it.iso : '');
+    fact(ul, 'calendar', 'Taken', it.cap); fact(ul, 'location-dot', 'Place', it.lo); fact(ul, 'expand', 'Resolution', it.res);
+    fact(ul, 'fingerprint', 'Photo ID', it.uid); fact(ul, 'eye', 'Views', it.v > 0 ? (W.ImgTrack && W.ImgTrack.fmt ? W.ImgTrack.fmt(it.v) : String(it.v)) : '');
+    if (ul.children.length) panel.appendChild(ul);
     panel.scrollTop = 0;
   }
 
@@ -149,13 +200,13 @@
     }
   }, true);
 
-  W.PZViewer = { open: open, close: close };
+  W.PZViewer = { open: open, close: close, like: like };
 
   /* a shared link or a search result: /staff/name?photo=12 */
   function fromAddress() {
     var want = new URL(location.href).searchParams.get('photo');
     if (!want) return;
-    for (var i = 0; i < P.items.length; i++) if (String(P.items[i].key) === want) { open(i, true); return; }
+    for (var i = 0; i < P.items.length; i++) if (String(P.items[i].key) === want || String(P.items[i].k2 || '') === want) { open(i, true); return; }
   }
   if (D.readyState === 'complete') fromAddress(); else W.addEventListener('load', fromAddress);
 })(window, document);
