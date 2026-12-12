@@ -385,8 +385,17 @@ body.lock{overflow:hidden}
 .t-special i{background:#e5484d}.qn.t-special::after{background:#e5484d}.chip2.t-special i{background:#e5484d}.uav.t-special{border-color:#e5484d}.tb.t-special{color:#e5484d}
 
 /* ----- small screens: nothing may be wider than the screen (a wide element made phones zoom the whole page out) ----- */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
-body.aq{overflow-x:hidden;max-width:100vw}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overflow-x:clip;width:100%}
+body.aq{overflow-x:hidden;overflow-x:clip;max-width:100%;width:100%;position:relative}
+.aq .head{width:100%;overflow:hidden}
+.aq .top{width:100%}
+.aq .seg{flex:1 1 100%;min-width:0;overflow-x:auto}
+@media (min-width:961px){.aq .seg{flex:0 1 auto}}
+.aq .wrap,.aq main{width:100%;min-width:0}
+.aq .grid2>*,.aq .grid3>*,.aq .cols>*,.aq .or-card,.aq .or-body{min-width:0}
+.aq .or-wrap,.aq .or-grid{max-width:100%;min-width:0}
+.aq [class*="grid"]{min-width:0}
+.aq .dock,.aq .tip,.aq .varo-tip{max-width:100vw}
 .aq .head,.aq .top,.aq .wrap,.aq main,.aq .cols,.aq .ph{max-width:100%;box-sizing:border-box}
 .aq .top>*,.aq .wrap>*{min-width:0}
 .aq .seg,.aq .tabs{max-width:100%}
