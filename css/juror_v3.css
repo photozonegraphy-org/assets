@@ -167,3 +167,37 @@ html.jv-open{overflow:hidden}
 .pzr .rv.jv-pop.in{transform:none}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pzr .jhero .hero-media img,.pzr .jhero .hero-cap>*{animation:none}.jv-top,.jv-toast,.pzr .jv-tile,.pzr .jv-tile img{transition:none}}
+
+/* ───── phone layout ───── */
+@media (max-width:760px){
+  /* the hero keeps only the owner's own buttons; Share and Contact live next to the social links */
+  .pzr .jhero .actions .btn:not([href*="edit"]):not([href*="admin"]){display:none}
+  .pzr .jhero .hero-media{height:min(calc(70svh / var(--z)),560px)}
+  .pzr .jhero.hh-medium .hero-media,.pzr .jhero.hh-mid .hero-media{height:min(calc(58svh / var(--z)),480px)}
+  .pzr .jhero .hero-cap{padding-bottom:30px}
+  .pzr .jhero h1{font-size:clamp(2rem,9vw,2.6rem);line-height:1.05}
+  .pzr .jhero .hero-sub{font-size:1rem}
+  .pzr .sec{padding-block:44px 36px}
+  .pzr .head{margin-bottom:22px}
+  .pzr .head h2{font-size:clamp(1.5rem,6.4vw,1.9rem)}
+  .pzr .jv-about{gap:22px}
+  .pzr .jv-photo{max-width:260px;margin-inline:auto}
+  .pzr .jv-bio{text-align:center}
+  .pzr .jv-bio .actions,.pzr .jv-socials{justify-content:center}
+  .pzr .jv-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .pzr .jv-tile .jv-like{right:6px;bottom:6px}
+  .pzr .jv-masonry{column-gap:6px}.pzr .jv-tile{margin-bottom:6px}
+  /* certificates first, then the years and awards */
+  .pzr .certs-grid{display:flex;flex-direction:column;gap:16px}
+  .pzr .certs-grid .certs-text{display:contents}
+  .pzr .certs-grid .certs-text>h2{order:1;margin:0;text-align:center}
+  .pzr .certs-grid .certs-text>.lede{order:2;text-align:center;margin:0}
+  .pzr .certs-grid .cert-wrap{order:3}
+  .pzr .certs-grid .certs-text>.jv-awards{order:4}
+  .pzr .certs-grid .certs-text>.actions{order:5;justify-content:center}
+  .pzr .jv-award{padding:12px 14px}
+  .jv-top{right:12px;bottom:76px}
+}
+.pzr .jv-bio .jv-share-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.pzr .jv-sharebtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--teal);background:#fff;color:var(--teal-d);font:700 .9rem var(--f-t);cursor:pointer;transition:background .2s,color .2s,transform .2s}
+.pzr .jv-sharebtn:hover{background:var(--teal);color:#fff;transform:translateY(-2px)}

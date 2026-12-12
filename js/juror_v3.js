@@ -111,12 +111,13 @@
   }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   if (top) top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); });
-  var sh = $('#jvShare');
-  if (sh) sh.addEventListener('click', function () {
+  $$('#jvShare,#jvShare2').forEach(function (sh) {
+  sh.addEventListener('click', function () {
     var data = { title: sh.getAttribute('data-title') || document.title, url: location.href.split('#')[0] };
     if (navigator.share) { navigator.share(data).catch(function () { }); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data.url).then(function () { toast('Link copied'); }, function () { toast(data.url); });
     else toast(data.url);
+  });
   });
   if (reduce) return;
 
