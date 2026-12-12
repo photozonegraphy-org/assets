@@ -335,7 +335,12 @@
 
 .pzu-body{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;}
 .pzu-head{flex:none;padding:26px 40px 0;}
-.pzu-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 40px;}
+.pzu-scroll{flex:1;min-height:0;overflow-y:scroll;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 30px 0 40px;}
+.pzu-scroll::-webkit-scrollbar{width:10px;}
+.pzu-scroll::-webkit-scrollbar-track{background:#f1f4f9;border-radius:99px;margin:4px 0;}
+.pzu-scroll::-webkit-scrollbar-thumb{background:#b4c1d6;border-radius:99px;border:2px solid #f1f4f9;}
+.pzu-scroll::-webkit-scrollbar-thumb:hover{background:#8fa2c2;}
+@-moz-document url-prefix(){.pzu-scroll{scrollbar-width:thin;scrollbar-color:#b4c1d6 #f1f4f9;}}
 .pzu-inner{width:100%;max-width:470px;margin:0 auto;padding:6px 0 18px;}
 .pzu-foot{flex:none;padding:14px 40px 22px;border-top:1px solid #edf0f5;background:#fff;}
 .pzu-foot-in{display:flex;align-items:center;gap:10px;width:100%;max-width:470px;margin:0 auto;}
@@ -398,7 +403,26 @@
 .pzu-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;}
 .pzu-link{border:0;background:none;padding:2px 0;cursor:pointer;font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;color:#2855a0;text-decoration:underline;text-underline-offset:2px;}
 
-.pzu-bars{display:grid;gap:10px;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:#f7f9fc;border:1px solid #e5eaf2;}
+.pzu-quota{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px;margin:0 0 16px;}
+.pzu-qt{display:flex;align-items:center;gap:11px;min-width:0;padding:11px 12px;border:1px solid #e5eaf2;border-radius:14px;background:#fff;}
+.pzu-ring{position:relative;flex:none;width:48px;height:48px;}
+.pzu-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg);}
+.pzu-ring circle{fill:none;stroke-width:5;}
+.pzu-r0{stroke:#e6ebf3;}
+.pzu-r1{stroke:#2855a0;stroke-linecap:round;}
+.pzu-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800;color:#121620;}
+.pzu-qt.pzu-near .pzu-r1{stroke:#c98a1b;}
+.pzu-qt.pzu-fullq .pzu-r1{stroke:#c0392b;}
+.pzu-qt.pzu-fullq .pzu-ring b{color:#c0392b;}
+.pzu-qt div{min-width:0;}
+.pzu-qt strong{display:block;font-size:12.5px;font-weight:700;color:#121620;line-height:1.3;}
+.pzu-qt small{display:block;margin-top:1px;font-size:11.5px;color:#6b7686;line-height:1.35;}
+.pzu-working{display:flex;align-items:center;gap:14px;margin:20px 0 14px;padding:16px;border:1px solid #e5eaf2;border-radius:16px;background:#f7f9fc;}
+.pzu-working b{display:block;font-size:15px;font-weight:700;color:#121620;}
+.pzu-working .pzu-spin{width:24px;height:24px;border-width:3px;flex:none;}
+.pzu-working small{display:block;margin-top:2px;font-size:12.5px;color:#6b7686;}
+.pzu-pbar{height:6px;border-radius:99px;background:#e6ebf3;overflow:hidden;}
+.pzu-pbar i{display:block;height:100%;border-radius:99px;background:#2855a0;transition:width .5s ease;}
 .pzu-bar-top{display:flex;justify-content:space-between;margin:0 0 5px;font-size:12px;font-weight:700;color:#566072;}
 .pzu-bar{height:6px;border-radius:99px;background:#e6ebf3;overflow:hidden;}
 .pzu-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2855a0,#4c86e0);}
@@ -484,7 +508,7 @@ body.pzu-lock{overflow:hidden;}
   .pzu-tips,.pzu-vcap{display:none;}
   .pzu-logo{top:14px;left:18px;}
   .pzu-head{padding:16px 22px 0;}
-  .pzu-scroll{padding:0 22px;}
+  .pzu-scroll{padding:0 12px 0 22px;}
   .pzu-foot{padding:12px 22px calc(14px + env(safe-area-inset-bottom));}
   .pzu-input,.pzu-select,.pzu-textarea{font-size:16px;}
 }
@@ -759,12 +783,17 @@ body.pzu-lock{overflow:hidden;}
     function quotaBars() {
       var q = M.quota;
       if (!q) return '';
-      function bar(u, l, t) {
-        var p = l > 0 ? Math.min(100, Math.round(u / l * 100)) : 0;
-        return '<div><div class="pzu-bar-top"><span>' + u + ' / ' + l + ' ' + t + '</span><span>' + Math.max(0, l - u) + ' left</span></div><div class="pzu-bar"><i class="' + (u >= l ? 'pzu-full' : '') + '" style="width:' + p + '%"></i></div></div>';
+      var C = 125.66;
+      function tile(used, lim, title, sub, center) {
+        var p = lim > 0 ? Math.min(1, used / lim) : 0, cls = used >= lim ? ' pzu-fullq' : (p >= 0.8 ? ' pzu-near' : '');
+        return '<div class="pzu-qt' + cls + '"><span class="pzu-ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="pzu-r0" cx="24" cy="24" r="20"/><circle class="pzu-r1" cx="24" cy="24" r="20" stroke-dasharray="' + (p * C).toFixed(1) + ' ' + C + '"/></svg><b>' + center + '</b></span>' +
+          '<div><strong>' + title + '</strong><small>' + sub + '</small></div></div>';
       }
-      var st = q.storageLimit ? '<div class="pzu-bar-top"><span>Storage ' + fmtSize(q.storageUsed) + ' / ' + fmtSize(q.storageLimit) + '</span></div>' : '';
-      return '<div class="pzu-bars">' + bar(q.usedToday, q.dailyLimit, 'today') + bar(q.usedWeek, q.weeklyLimit, 'this week') + st + '</div>';
+      var t = '';
+      if (q.dailyLimit > 0) t += tile(q.usedToday, q.dailyLimit, 'Today', q.usedToday + ' of ' + q.dailyLimit + ' used', Math.max(0, q.dailyLimit - q.usedToday));
+      if (q.weeklyLimit > 0) t += tile(q.usedWeek, q.weeklyLimit, 'This week', q.usedWeek + ' of ' + q.weeklyLimit + ' used', Math.max(0, q.weeklyLimit - q.usedWeek));
+      if (q.storageLimit > 0) t += tile(q.storageUsed, q.storageLimit, 'Storage', fmtSize(q.storageUsed) + ' of ' + fmtSize(q.storageLimit), Math.min(100, Math.round(q.storageUsed / q.storageLimit * 100)) + '%');
+      return t ? '<div class="pzu-quota" aria-label="Your upload limits">' + t + '</div>' : '';
     }
     function viewPhoto() {
       var blocked = quotaBlocked(), h = h2(W.file ? 'Your photo' : 'Choose your photo') + errBox();
@@ -1051,7 +1080,7 @@ body.pzu-lock{overflow:hidden;}
         row('Tags', '<p>' + esc(W.tags.join(', ')) + '</p>', 3) +
         row('Details', '<p>' + (W.loc ? '\ud83d\udccd ' + esc(W.loc.display_name) : 'No location') + '</p>' + ((camVal() || lensVal()) ? '<p style="color:#6b7686;font-size:12px">' + esc([camVal(), lensVal()].filter(Boolean).join(' \u00b7 ')) + '</p>' : ''), 4) +
         (W.monthlyOn ? row('Monthly awards', '<p>' + esc(theme) + '</p>', 4) : '') + '</div>' +
-        '<p class="pzu-fine">By submitting you confirm this is your own original work, as required by <a href="/terms" target="_blank" rel="noopener">PhotoZone Graphy\u2019s Terms</a>.</p>';
+        '<p class="pzu-fine">By submitting you confirm this is your own original work, as required by <a href="/legal/terms" target="_blank" rel="noopener">PhotoZone Graphy\u2019s Terms</a>.</p>';
     }
 
     /* ---- submitting / blocked / done / discard views ---- */
@@ -1061,11 +1090,10 @@ body.pzu-lock{overflow:hidden;}
         return h2('This looks familiar') + '<div style="display:flex;gap:8px"><img width="100" src="' + esc(W.previewUrl) + '" alt="Your selection"><img width="100" src="' + esc(s.dup.match_preview || '') + '" alt="Earlier approved upload"></div>' + '<div class="pzu-note pzu-warn">' + (s.dup.is_exact_duplicate ? 'This looks identical to a photo you\u2019ve already uploaded.' : 'This looks very similar to a photo you\u2019ve already uploaded.') + ' Uploading is paused. Continue only if this is intentional.</div>' +
           '<div class="pzu-row"><button type="button" class="pzu-btn pzu-primary" data-act="dup-continue">Continue anyway</button><button type="button" class="pzu-btn pzu-ghost" data-act="dup-cancel">Cancel upload</button></div>';
       }
-      return h2('Submitting your photo') + '<p class="pzu-lede">Hang tight, this only takes a moment. Please keep this window open.</p><ul class="pzu-phases">' +
-        PHASES.map(function (p, i) {
-          var cls = i < s.idx ? 'pzu-ok' : (i === s.idx ? 'pzu-act' : '');
-          return '<li class="' + cls + '"><span class="pzu-pi">' + (i < s.idx ? svg('check') : (i === s.idx ? '<span class="pzu-spin pzu-dark"></span>' : '')) + '</span>' + p + '</li>';
-        }).join('') + '</ul>';
+      var steps = PHASES.length, pct = Math.min(96, Math.round((s.idx + 0.5) / steps * 100));
+      return h2('Submitting your photo') + '<p class="pzu-lede">This only takes a moment. Please keep this window open.</p>' +
+        '<div class="pzu-working" role="status"><span class="pzu-spin pzu-dark"></span><div><b>' + esc(PHASES[Math.min(s.idx, steps - 1)]) + '</b><small>Please wait</small></div></div>' +
+        '<div class="pzu-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>';
     }
     function viewBlocked() {
       return '<div class="pzu-big pzu-warn">' + svg('alert') + '</div>' + h2('Upload not eligible') +

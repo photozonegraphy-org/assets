@@ -1022,8 +1022,10 @@ function submitReport(event) {
     .then(function (res) { return res.json(); })
     .then(function (data) {
       btn.disabled = false; btn.innerHTML = originalHtml;
-      if (data.success) { showToast('Report submitted. Thank you.', 'ok'); closeReportModal(); }
+      if (data.success) { showToast(data.duplicate ? 'You already reported this photo. Our team is looking at it.' : 'Report sent. Thank you.', 'ok'); closeReportModal(); }
       else if (data.error === 'turnstile_failed') showToast('Verification failed, please try again', 'err');
+      else if (data.error === 'rate_limited') showToast('Too many reports in a short time. Please try again later.', 'err');
+      else if (data.error === 'own_image') showToast("You can't report your own photo", 'err');
       else showToast('Could not submit report (' + (data.error || 'unknown') + ')', 'err');
     })
     .catch(function () { btn.disabled = false; btn.innerHTML = originalHtml; showToast('Network error - please try again', 'err'); });

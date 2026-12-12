@@ -345,10 +345,16 @@
 .pzx-ftxt{min-width:0;flex:1;}
 .pzx-ftxt b{display:block;font-size:13px;font-weight:700;line-height:1.3;color:#121620;}
 .pzx-ftxt small{display:block;font-size:12px;color:#6b7686;margin-top:1px;line-height:1.4;}
-.pzx-bar{height:7px;border-radius:99px;background:#e9eef6;margin:12px 0 9px;overflow:hidden;}
-.pzx-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#e8a93c,#d9622b);
-  transition:width 1.1s cubic-bezier(.2,.8,.2,1) .55s;}
-.pzx-overlay.pzx-in .pzx-bar i{width:var(--w,100%);}
+.pzx-gauge{display:flex;align-items:center;gap:14px;margin:12px 0 10px;padding:10px 12px;border-radius:12px;background:#f7f9fc;border:1px solid #e5eaf2;}
+.pzx-ring{position:relative;flex:none;width:58px;height:58px;}
+.pzx-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg);}
+.pzx-ring circle{fill:none;stroke-width:6;}
+.pzx-g0{stroke:#e6ebf3;}
+.pzx-g1{stroke:#c0522a;stroke-linecap:round;stroke-dasharray:var(--c,150.8);stroke-dashoffset:var(--c,150.8);transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1) .55s;}
+.pzx-overlay.pzx-in .pzx-g1{stroke-dashoffset:calc(var(--c,150.8) * (100 - var(--p,100)) / 100);}
+.pzx-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:13.5px;font-weight:800;color:#121620;}
+.pzx-gtxt{min-width:0;font-size:12px;line-height:1.4;color:#566072;font-weight:600;}
+.pzx-gtxt strong{display:block;font-size:13px;color:#121620;font-weight:800;margin-bottom:1px;}
 .pzx-fmeta{display:flex;align-items:flex-start;gap:6px;font-size:11.5px;line-height:1.45;color:#4b5667;font-weight:600;}
 .pzx-fmeta svg{width:14px;height:14px;margin-top:1px;fill:none;stroke:#9a6412;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none;}
 .pzx-avatar{flex:none;width:40px;height:40px;border-radius:50%;padding:2px;background:conic-gradient(from 210deg,#b7791f,#f2cf84,#9a6412,#d7a24a,#b7791f);display:grid;place-items:center;}
@@ -360,7 +366,11 @@
 .pzx-vcap{position:relative;z-index:2;margin:0;font-size:12.5px;line-height:1.5;color:#fff;text-shadow:0 1px 8px rgba(10,16,30,.5);font-weight:600;max-width:250px;}
 
 /* right content */
-.pzx-body{position:relative;min-height:0;padding:36px 40px 24px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin;}
+.pzx-body{position:relative;min-height:0;padding:36px 30px 24px 40px;overflow-y:scroll;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+.pzx-body::-webkit-scrollbar{width:10px;}
+.pzx-body::-webkit-scrollbar-track{background:#f1f4f9;border-radius:99px;margin:4px 0;}
+.pzx-body::-webkit-scrollbar-thumb{background:#b4c1d6;border-radius:99px;border:2px solid #f1f4f9;}
+@-moz-document url-prefix(){.pzx-body{scrollbar-width:thin;scrollbar-color:#b4c1d6 #f1f4f9;}}
 .pzx-eyebrow{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px;padding:5px 11px 5px 9px;border-radius:999px;background:#fdf0dc;color:#8a5a10;font-size:12.5px;font-weight:700;}
 .pzx-eyebrow svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
 .pzx-title{margin:0 40px 10px 0;font-size:28px;line-height:1.18;font-weight:800;letter-spacing:-.025em;color:#0f1420;outline:none;}
@@ -433,8 +443,8 @@ body.pzx-lock{overflow:hidden;}
   .pzx-btn-ghost{padding:11px 16px;}
 }
 @media (prefers-reduced-motion:reduce){
-  .pzx-overlay,.pzx-card,.pzx-fcard,.pzx-bar i,.pzx-swap{transition:none !important;}
-  .pzx-overlay .pzx-bar i{width:var(--w,100%);}
+  .pzx-overlay,.pzx-card,.pzx-fcard,.pzx-g1,.pzx-swap{transition:none !important;}
+  .pzx-overlay .pzx-g1{stroke-dashoffset:calc(var(--c,150.8) * (100 - var(--p,100)) / 100);}
   .pzx-overlay .pzx-fcard{opacity:1;transform:none;}
 }
 `.replace('__IMG__', CONFIG.imageUrl);
@@ -539,7 +549,7 @@ body.pzx-lock{overflow:hidden;}
           '<div class="pzx-fcard pzx-fa">' +
             '<div class="pzx-frow"><span class="pzx-ficon pzx-warn">' + svg(f.icon) + '</span>' +
               '<div class="pzx-ftxt"><b>' + esc(f.label) + '</b><small>' + esc(usage) + '</small></div></div>' +
-            '<div class="pzx-bar"><i style="--w:' + pct + '%"></i></div>' +
+            '<div class="pzx-gauge"><span class="pzx-ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="pzx-g0" cx="30" cy="30" r="24"/><circle class="pzx-g1" cx="30" cy="30" r="24" style="--p:' + pct + '"/></svg><b>' + pct + '%</b></span><span class="pzx-gtxt"><strong>' + esc(f.short ? 'Limit used' : 'Used') + '</strong>' + esc(usage) + '</span></div>' +
             '<div class="pzx-fmeta">' + svg('lock') + '<span>Paused until it resets. Everything else still works.</span></div>' +
           '</div>' +
           (pro ? '' :

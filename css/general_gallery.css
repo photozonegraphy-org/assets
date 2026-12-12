@@ -337,3 +337,35 @@ textarea.req-input, .report-field textarea { resize: vertical; min-height: 84px;
 .report-reason-chip input { accent-color: var(--red); flex-shrink: 0; }
 .report-fine-print { font-size: .72rem; color: var(--ink-4); text-align: center; margin-top: 10px; line-height: 1.5; }
 @media (max-width: 520px) { .report-reasons-grid, .report-field-row { grid-template-columns: 1fr; } .pz-toast { max-width: calc(100vw - 32px); white-space: normal; text-align: center; } }
+
+/* ---------- report window (v2): same look as the photo window ---------- */
+.report-modal-bg { background: rgba(8,10,14,.55); }
+.report-modal { max-width: 470px; padding: 0; border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; max-height: min(90vh, 720px); font-family: inherit; }
+.report-modal-hdr { margin: 0; padding: 20px 22px 16px; border-bottom: 1px solid var(--line); }
+.report-modal-title { font-size: 1.22rem; font-weight: 700; letter-spacing: -.015em; }
+.report-modal-title i { display: none; }
+.report-modal-title::after { content: ""; }
+.report-modal-close { width: 36px; height: 36px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); transition: transform .15s, background .15s; }
+.report-modal-close:hover { background: var(--soft); transform: scale(1.06); }
+.report-modal-body { padding: 18px 22px 22px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.report-modal-body::-webkit-scrollbar { display: none; }
+.report-modal-body::before { content: "Tell us what is wrong with this photo. Our team looks at every report."; display: block; margin: 0 0 16px; font-size: .94rem; line-height: 1.55; color: var(--ink-3); }
+.report-field > label { font-size: .98rem; font-weight: 650; color: var(--ink); margin-bottom: 10px; }
+.report-optional { font-size: .82rem; color: var(--ink-4); }
+.report-reasons-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.report-reason-chip { position: relative; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 100px; background: #fff; font-size: .86rem; font-weight: 600; color: var(--ink-2); transition: background .15s, border-color .15s, color .15s; }
+.report-reason-chip:hover { background: var(--soft); border-color: var(--ink-4); }
+.report-reason-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.report-reason-chip:has(input:checked) { background: var(--ink); border-color: var(--ink); color: #fff; }
+.report-reason-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.report-field input[type="text"], .report-field input[type="email"], .report-field textarea { width: 100%; border: 1px solid var(--line-2); border-radius: 12px; padding: 11px 13px; font: inherit; font-size: .94rem; background: #fff; color: var(--ink); outline: none; transition: border-color .15s, box-shadow .15s; }
+.report-field input:focus, .report-field textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(15,18,22,.08); }
+.report-submit-btn { height: 48px; border-radius: 100px; font-size: .96rem; margin-top: 4px; }
+.report-submit-btn i { display: none; }
+.report-fine-print { margin-top: 12px; font-size: .78rem; color: var(--ink-4); text-align: left; }
+@media (max-width: 520px) {
+  .report-modal-bg { align-items: flex-end; padding: 0; }
+  .report-modal { max-width: none; border-radius: 22px 22px 0 0; max-height: 92vh; }
+  .report-modal-hdr { padding: 18px 18px 14px; } .report-modal-body { padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .report-submit-btn { height: 50px; }
+}

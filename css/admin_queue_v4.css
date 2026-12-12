@@ -346,3 +346,37 @@ body.lock{overflow:hidden}
 /* v6: member picture, Flag button */
 .uav{overflow:hidden}.uav img{width:100%;height:100%;object-fit:cover;display:block}
 .b-flag{background:#3a2f12;border-color:#7a6224;color:#f0cf7a}.b-flag:hover{background:#4a3c16;border-color:#e6bd57}
+
+/* v7: padlock icon, Varo explanation, four buttons in one row, confirm window, phones */
+.lci{display:none;width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lci rect{fill:currentColor;fill-opacity:.85}
+.qn.lk .lci{display:inline-block}
+.legend .lkd .lci{display:inline-block;width:16px;height:16px;padding:3px;background:#33333d;border-radius:4px;color:#eeeef2}
+.varo{position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px 5px 8px;border-radius:99px;font-size:12px;font-weight:600;line-height:1.2;cursor:help;border:1px solid;background:rgba(12,12,16,.82);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.varo svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.varo b{font-weight:700}
+.varo.ok{color:#6fdca4;border-color:rgba(78,201,138,.55)}.varo.mid{color:#f0cf7a;border-color:rgba(230,189,87,.6)}.varo.hi{color:#ff9d8f;border-color:rgba(240,97,109,.65)}.varo.na{color:#c4c4ce;border-color:rgba(255,255,255,.28)}
+.varo-tip{position:absolute;right:0;top:calc(100% + 8px);width:260px;max-width:78vw;padding:10px 12px;border-radius:10px;background:#1c1c22;border:1px solid var(--line2);color:var(--tx2);font-size:12.5px;font-weight:500;line-height:1.5;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.55);opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .12s,transform .12s,visibility .12s;pointer-events:none;z-index:6}
+.varo-tip strong{display:block;color:var(--tx);font-size:12.5px;margin-bottom:3px}
+.varo:hover .varo-tip,.varo:focus .varo-tip,.varo:focus-visible .varo-tip{opacity:1;visibility:visible;transform:none}
+.btns{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.btns .b{min-height:44px;font-size:13px;padding:0 8px;gap:5px;white-space:nowrap;min-width:0}
+.btns .b span{overflow:hidden;text-overflow:ellipsis}
+.btns .b kbd{font-size:9.5px;padding:0 4px;margin-left:0}
+.mwarn{margin:10px 0 0;padding:10px 12px;border-radius:10px;border:1px solid #6a4f20;background:#e0a45a14;color:#f0cf7a;font-size:13.5px;line-height:1.5}.mwarn a{color:inherit;text-decoration:underline}
+.mb .b-ok,.mb .b-cur{min-height:42px}
+@media (max-width:960px){
+  .btns{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.btns .b{min-height:48px;padding:0 4px;font-size:12.5px}.btns kbd{display:none}
+}
+@media (max-width:420px){
+  .btns{grid-template-columns:repeat(2,minmax(0,1fr))}.btns .b{min-height:46px;font-size:13.5px}
+  .top{flex-wrap:wrap}.seg a{padding:6px 10px;font-size:12.5px}
+  .varo{font-size:11px;padding:4px 8px}.varo-tip{right:auto;left:0}
+  .mb{padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
+}
+@media (max-width:960px){
+  .stage figcaption{flex-wrap:wrap;gap:6px 12px}
+  .pn{overflow-wrap:anywhere}
+  .nums{padding-bottom:8px}
+  .seg{max-width:100%}
+}
