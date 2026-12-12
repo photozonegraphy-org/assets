@@ -528,7 +528,7 @@ var ICONS = [["fas fa-trophy", "Trophy"], ["fas fa-award", "Award"], ["fas fa-me
     return card('Your page is ' + pct + '% complete', 'A full page gets more visitors and more messages.', [h('div', { class: 'pe-meter' }, [h('i', { style: 'width:' + pct + '%' })]), list]);
   }
   function shareKit() {
-    var url = E.fullUrl, cv = h('canvas', { width: 160, height: 160, class: 'pe-qr', 'aria-label': 'QR code of your page' });
+    var url = E.fullUrl || (location.origin + E.pageUrl), cv = h('canvas', { width: 160, height: 160, class: 'pe-qr', 'aria-label': 'QR code of your page' });
     loadQR(function () { try { QRCode.toCanvas(cv, url, { width: 160, margin: 1 }); } catch (e) { } });
     var inp = h('input', { type: 'text', value: url, readonly: true });
     var enc = encodeURIComponent(url), nm = encodeURIComponent(E.name);
@@ -637,15 +637,16 @@ var ICONS = [["fas fa-trophy", "Trophy"], ["fas fa-award", "Award"], ["fas fa-me
     pvPane.hidden = !on; $('.pe-shell').classList.toggle('pv', on); $('#pvToggle').classList.toggle('on', on);
     if (on) { if (!PV.loaded) window.pvLoad(); else pvApply(); }
   }
-  $('#pvToggle').addEventListener('click', function () { pvOpen(pvPane.hidden); });
-  $('#pvReload').addEventListener('click', function () { window.pvLoad(); });
-  $('#pvMode').addEventListener('click', function (e) {
+  on('#pvToggle', function () { pvOpen(pvPane.hidden); });
+  var on = function (q, fn) { var el = $(q); if (el) el.addEventListener('click', fn); return el; };
+  on('#pvReload', function () { window.pvLoad(); });
+  on('#pvMode', function (e) {
     var b = e.target.closest('button'); if (!b) return; PV.mode = b.getAttribute('data-m');
-    Array.prototype.forEach.call($('#pvMode').children, function (x) { x.classList.toggle('on', x === b); }); pvApply();
+    Array.prototype.forEach.call(($('#pvMode') || { children: [] }).children, function (x) { x.classList.toggle('on', x === b); }); pvApply();
   });
-  $('#pvDev').addEventListener('click', function (e) {
+  on('#pvDev', function (e) {
     var b = e.target.closest('button'); if (!b) return; PV.dev = b.getAttribute('data-d');
-    Array.prototype.forEach.call($('#pvDev').children, function (x) { x.classList.toggle('on', x === b); }); pvWrap.classList.toggle('phone', PV.dev === 'phone');
+    Array.prototype.forEach.call(($('#pvDev') || { children: [] }).children, function (x) { x.classList.toggle('on', x === b); }); pvWrap.classList.toggle('phone', PV.dev === 'phone');
   });
   window.addEventListener('beforeunload', function () { /* all saves are explicit and immediate; nothing is held back */ });
   window.pvApply0 = pvApply;
