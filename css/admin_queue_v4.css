@@ -380,3 +380,6 @@ body.lock{overflow:hidden}
   .nums{padding-bottom:8px}
   .seg{max-width:100%}
 }
+
+/* Juror / curator photos, first in line */
+.t-special i{background:#e5484d}.qn.t-special::after{background:#e5484d}.chip2.t-special i{background:#e5484d}.uav.t-special{border-color:#e5484d}.tb.t-special{color:#e5484d}

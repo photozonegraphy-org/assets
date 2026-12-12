@@ -784,7 +784,7 @@ async function fetchQuota() {
     const d = await res.json();
     if (d && d.success) {
       PZ_QUOTA = {
-        loaded: true, tier: d.tier || 'free',
+        loaded: true, special: !!d.special, tier: d.tier || 'free',
         dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit,
         usedToday: d.used_today, usedThisWeek: d.used_this_week,
         storageUsed: d.storage_used || 0, storageLimit: d.storage_limit || 0,
@@ -805,6 +805,7 @@ function renderQuotaPanel() {
   const el = document.getElementById('quotaBar');
   if (!el || !PZ_QUOTA.loaded) return;
   const q = PZ_QUOTA;
+  if (q.special) { el.style.display = 'none'; el.innerHTML = ''; return; }   // juror and curator pages: no limits shown
   const meter = (name, used, limit, text, left) => {
     const pct = limit > 0 ? Math.min(100, Math.round(used * 100 / limit)) : 0;
     const cls = limit > 0 && used >= limit ? ' full' : (pct >= 80 ? ' warn' : '');

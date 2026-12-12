@@ -546,7 +546,7 @@ body.pzu-lock{overflow:hidden;}
   function fetchQuota() {
     return getJson('/get_upload_quota').then(function (d) {
       if (d && d.success) M.quota = {
-        dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit, usedToday: d.used_today, usedWeek: d.used_this_week,
+        special: !!d.special, dailyLimit: d.daily_limit, weeklyLimit: d.weekly_limit, usedToday: d.used_today, usedWeek: d.used_this_week,
         storageUsed: d.storage_used || 0, storageLimit: d.storage_limit || 0,
         clientMax: d.client_max_upload_bytes || CONFIG.defaultMaxBytes,
         ceiling: d.main_ceiling_bytes || d.compress_target_bytes || 3 * MB
@@ -782,7 +782,7 @@ body.pzu-lock{overflow:hidden;}
     }
     function quotaBars() {
       var q = M.quota;
-      if (!q) return '';
+      if (!q || q.special) return '';
       var C = 125.66;
       function tile(used, lim, title, sub, center) {
         var p = lim > 0 ? Math.min(1, used / lim) : 0, cls = used >= lim ? ' pzu-fullq' : (p >= 0.8 ? ' pzu-near' : '');
