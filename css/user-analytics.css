@@ -118,3 +118,47 @@
   .az-tools { width: 100%; } .az-tools > * { flex: 1 1 auto; } .az-sel select { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* ---- Overview: compact dashboard (small cards, many on one screen) ---- */
+.az-ov .az-kpis.sm { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; margin: 0 0 12px; }
+.az-ov .az-kpis.sm .az-kpi { padding: 8px 10px; }
+.az-ov .az-kpis.sm .az-kpi span { font-size: 11.5px; }
+.az-ov .az-kpis.sm .az-kpi strong { font-size: 20px; margin: 1px 0; }
+.az-ov .az-kpis.sm .az-kpi small { font-size: 11px; }
+.az-ov .az-kpis.sm .az-kpi small i { display: none; }
+.az-ovg { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.az-ovg > div { grid-column: span 12; min-width: 0; display: flex; }
+.az-ovg > div:empty { display: none; }
+.az-ovg > .span3 { grid-column: span 3; } .az-ovg > .span4 { grid-column: span 4; } .az-ovg > .span6 { grid-column: span 6; } .az-ovg > .span8 { grid-column: span 8; }
+.az-ovg > div > .az-card { margin: 0; width: 100%; display: flex; flex-direction: column; }
+.az-ovg > div > .az-card > .az-cb { flex: 1 1 auto; }
+.az-card.sm .az-ch { min-height: 34px; padding: 4px 12px; }
+.az-card.sm .az-ch h2 { font-size: 13px; }
+.az-card.sm .az-cb { padding: 10px 12px; }
+.az-more { border: 0; background: none; font: inherit; font-size: 12px; font-weight: 700; color: var(--mute); cursor: pointer; padding: 4px 2px; min-height: 28px; white-space: nowrap; }
+.az-more:hover { color: var(--ink); text-decoration: underline; }
+.az-ov .az-chips { margin: 0 0 8px; gap: 4px; }
+.az-ov .az-chip { padding: 3px 9px; font-size: 12px; min-height: 28px; }
+.az-ov .az-donut { gap: 10px; }
+.az-ov .az-donut svg { width: 84px; height: 84px; }
+.az-ov .az-donut li { font-size: 12px; padding: 2px 0; }
+.az-ov .az-hb li { padding: 3px 0; font-size: 12px; gap: 8px; }
+.az-ov .az-hbar { height: 8px; }
+.az-ov .az-mini { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.az-ov .az-mini b { font-size: 16px; } .az-ov .az-mini span { font-size: 11.5px; }
+.az-ov .az-funnel div { grid-template-columns: 54px 1fr auto; padding: 3px 0; font-size: 12px; }
+.az-ov .az-funnel i { height: 10px; }
+.az-ov .az-star { font-size: 11.5px; margin: 6px 0 0; }
+.az-ov .az-p { font-size: 13px; margin: 8px 0 0; }
+.az-ov .az-h3 { margin: 10px 0 6px; font-size: 12px; }
+.az-map.sm { height: 230px; }
+.az-figs.sm { grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr)); gap: 8px; }
+.az-figs.sm .az-fig figcaption { font-size: 11.5px; margin-top: 3px; }
+.az-tips.sm li { padding: 7px 10px; margin: 0 0 7px; }
+.az-tips.sm b { font-size: 12.5px; } .az-tips.sm p { font-size: 12px; margin: 2px 0 0; }
+.az-hl { list-style: none; margin: 0; padding: 0; } .az-hl li { padding: 5px 0; border-bottom: 1px solid var(--line2); font-size: 12.5px; } .az-hl li:last-child { border-bottom: 0; }
+#ovS { flex-direction: column; gap: 10px; }
+#ovS > .az-card { flex: 0 0 auto; }
+.az-ov .az-chart svg text { font-size: 11px; }
+@media (max-width: 1100px) { .az-ovg > .span3 { grid-column: span 6; } .az-ovg > .span4 { grid-column: span 6; } .az-ovg > .span8, .az-ovg > .span6 { grid-column: span 12; } }
+@media (max-width: 640px) { .az-ovg > div, .az-ovg > .span3, .az-ovg > .span4, .az-ovg > .span6, .az-ovg > .span8 { grid-column: span 12; } .az-ov .az-kpis.sm { grid-template-columns: repeat(2, minmax(0, 1fr)); } .az-map.sm { height: 200px; } }
