@@ -21,8 +21,10 @@
     clearTimeout(qt);
     ['view', 'click'].forEach(function (ev) {
       if (!queue[ev].length) return;
-      fetch(P.trackUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: queue[ev], e: ev, s: 'juror_page' }), keepalive: true }).catch(function () { });
+      fetch(P.trackUrl, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: queue[ev], e: ev, s: 'juror_page' }), keepalive: true
+      }).catch(function () { });
       queue[ev] = [];
     });
   }
@@ -112,12 +114,12 @@
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   if (top) top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); });
   $$('#jvShare,#jvShare2').forEach(function (sh) {
-  sh.addEventListener('click', function () {
-    var data = { title: sh.getAttribute('data-title') || document.title, url: location.href.split('#')[0] };
-    if (navigator.share) { navigator.share(data).catch(function () { }); return; }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data.url).then(function () { toast('Link copied'); }, function () { toast(data.url); });
-    else toast(data.url);
-  });
+    sh.addEventListener('click', function () {
+      var data = { title: sh.getAttribute('data-title') || document.title, url: location.href.split('#')[0] };
+      if (navigator.share) { navigator.share(data).catch(function () { }); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data.url).then(function () { toast('Link copied'); }, function () { toast(data.url); });
+      else toast(data.url);
+    });
   });
   if (reduce) return;
 
