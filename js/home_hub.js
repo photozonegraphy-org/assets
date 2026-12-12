@@ -303,8 +303,8 @@
   function drawStatus() {
     const el = $('#hhStatus'), s = DATA.status; if (!el) return;
     if (!s) { el.innerHTML = ''; return; }
-    const up = s.pct24 != null ? s.pct24 + '% uptime in the last 24 hours' : s.pct != null ? s.pct + '% uptime' : '';
-    el.innerHTML = '<span class="hh-dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + (s.ok ? 'PhotoZone servers are running normally' : esc(s.down.join(', ')) + ' may be slow or down') + (up ? ' · ' + up : '') + ' · Last checked ' + esc(ago(s.ts)) + ' · <a href="https://status.photozonegraphy.com/" target="_blank" rel="noopener">Status page</a>';
+    const up = s.pct24 != null ? s.pct24 + '% uptime (24 h)' : s.pct != null ? s.pct + '% uptime' : '';
+    el.innerHTML = '<span class="hh-st1">' + (s.ok ? 'All servers running normally' : esc(s.down.join(', ')) + ' may be slow or down') + (up ? ' · ' + up : '') + ' · Checked ' + esc(ago(s.ts)) + '</span><a class="hh-st2" href="https://status.photozonegraphy.com/" target="_blank" rel="noopener">Status page</a>';
   }
 
   /* ------------------------------------------------------------ placing sections */
