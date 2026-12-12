@@ -40,15 +40,9 @@
     if (P.avatar) { var i = el('img'); i.src = P.avatar; i.alt = ''; av.appendChild(i); }
     who.append(el('b', '', P.name || ''), el('small', '', P.role || ''));
     person.append(av, who); panel.appendChild(person);
-    if (it.su) panel.appendChild(el('p', 'pzv-sum', it.su));
-    if (it.vi) panel.appendChild(el('p', 'pzv-desc', it.vi));
-    if (it.sj) {
-      var ul = el('ul', 'pzv-chips');
-      it.sj.split(',').forEach(function (s) { s = s.trim(); if (s) ul.appendChild(el('li', '', s)); });
-      if (ul.children.length) panel.appendChild(ul);
-    }
+    /* the visual description (it.vi) is only for search on the server; it is never shown here */
     var dl = el('dl', 'pzv-specs');
-    spec(dl, 'Camera', it.cam); spec(dl, 'Lens', it.ln); spec(dl, 'Views', it.v > 0 ? (W.ImgTrack && W.ImgTrack.fmt ? W.ImgTrack.fmt(it.v) : String(it.v)) : '');
+    spec(dl, 'Camera', it.cam); spec(dl, 'Lens', it.ln); spec(dl, 'Settings', it.st); spec(dl, 'Location', it.lo); spec(dl, 'Taken', it.cap); spec(dl, 'Photo ID', it.uid); spec(dl, 'Views', it.v > 0 ? (W.ImgTrack && W.ImgTrack.fmt ? W.ImgTrack.fmt(it.v) : String(it.v)) : '');
     if (dl.children.length) panel.appendChild(dl);
     var acts = el('div', 'pzv-btns');
     if (it.key && it.id) {
@@ -64,6 +58,24 @@
         acts.appendChild(sh);
       }
     }
+    if (it.key && it.id) {
+      var qb = el('button', 'pzv-btn', 'QR code'); qb.type = 'button'; qb.setAttribute('aria-expanded', 'false');
+      var qbox = el('div', 'pzv-qr'); qbox.hidden = true;
+      qb.addEventListener('click', function () {
+        var open = qbox.hidden; qbox.hidden = !open; qb.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open && !qbox.firstChild) {
+          qbox.textContent = 'Making the code…';
+          loadQR(function () {
+            qbox.textContent = '';
+            if (!W.QRCode || !W.QRCode.toCanvas) { qbox.textContent = 'The QR code is not available. Use Copy link.'; return; }
+            var cv = D.createElement('canvas'); qbox.appendChild(cv);
+            W.QRCode.toCanvas(cv, link(), { width: 176, margin: 2 }, function () { });
+            qbox.appendChild(el('small', '', 'Scan to open this photo'));
+          });
+        }
+      });
+      acts.appendChild(qb); panel.__qr = qbox;
+    }
     if (it.link) { var a = el('a', 'pzv-btn', 'Open photo page'); a.href = it.link; acts.appendChild(a); }
     if (it.id && it.ent) {
       var rp = el('button', 'pzv-btn', 'Report'); rp.type = 'button';
@@ -71,9 +83,16 @@
       acts.appendChild(rp);
     }
     if (acts.children.length) panel.appendChild(acts);
+    if (panel.__qr) { panel.appendChild(panel.__qr); panel.__qr = null; }
     panel.scrollTop = 0;
   }
 
+  var qrLoading = null;
+  function loadQR(done) {
+    if (W.QRCode) return done();
+    if (!qrLoading) { qrLoading = []; var s = D.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/vendor/qrcode/1.5.1/qrcode.js'; s.onload = s.onerror = function () { var q = qrLoading; qrLoading = null; q.forEach(function (f) { f(); }); }; D.head.appendChild(s); }
+    qrLoading.push(done);
+  }
   function act(name) { var it = P.items[at]; if (W.ImgTrack && W.ImgTrack.act && it.id) W.ImgTrack.act(name, it.id, { ent: it.ent, surface: P.surface, src: 'viewer' }); }
 
   function endView() { if (seen) { try { seen.end(); } catch (e) { } seen = null; } }

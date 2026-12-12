@@ -42,3 +42,14 @@ html.pzv-open { overflow: hidden }
   .pzv-panel { padding: 20px 18px 34px }
   .pzv-title { padding-right: 0 }
 }
+
+.pzv-qr { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 14px; color: #6b727c }
+.pzv-qr[hidden] { display: none }
+.pzv-qr canvas { border: 1px solid #e5e7eb; border-radius: 8px }
+/* Same look as the homepage: Bricolage titles, Manrope text, the site green */
+.pzv { font-family: 'Manrope', 'Segoe UI', system-ui, sans-serif }
+.pzv-title { font-family: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif; letter-spacing: -.01em }
+.pzv-box { border-radius: 18px }
+.pzv .pzv-btn { border-color: #cfdcd7; border-radius: 10px }
+.pzv .pzv-btn:hover { background: #e9f2ef; border-color: #0b6e5c; color: #07493d }
+.pzv-specs { border-top-color: #e1e8e5 } .pzv-btns { border-top-color: #e1e8e5 }
