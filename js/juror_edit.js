@@ -644,12 +644,12 @@ var ICONS = [["fas fa-trophy", "Trophy"], ["fas fa-award", "Award"], ["fas fa-me
   }
   window.pvLoad = function () { PV.loaded = true; pvFrame.src = E.previewUrl + '&t=' + Date.now(); };
   pvFrame.addEventListener('load', pvApply);
+  var on = function (q, fn) { var el = $(q); if (el) el.addEventListener('click', fn); return el; };
   function pvOpen(on) {
     pvPane.hidden = !on; $('.pe-shell').classList.toggle('pv', on); $('#pvToggle').classList.toggle('on', on);
     if (on) { if (!PV.loaded) window.pvLoad(); else pvApply(); }
   }
   on('#pvToggle', function () { pvOpen(pvPane.hidden); });
-  var on = function (q, fn) { var el = $(q); if (el) el.addEventListener('click', fn); return el; };
   on('#pvReload', function () { window.pvLoad(); });
   on('#pvMode', function (e) {
     var b = e.target.closest('button'); if (!b) return; PV.mode = b.getAttribute('data-m');
