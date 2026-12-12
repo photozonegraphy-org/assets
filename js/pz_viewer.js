@@ -47,8 +47,10 @@
     var it = P.items[i];
     if (!P.likeUrl || !it || !it.cl || !it.id) return Promise.resolve();
     var want = it.me ? 'unlike' : 'like';
-    return fetch(P.likeUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ent: it.ent, id: it.id, action: want, page: location.pathname + location.search }) })
+    return fetch(P.likeUrl, {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ent: it.ent, id: it.id, action: want, page: location.pathname + location.search })
+    })
       .then(function (r) { return r.json(); }).then(function (d) {
         if (d && d.error === 'login') { login(); return; }
         if (!d || !d.success) return;
