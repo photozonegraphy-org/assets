@@ -85,3 +85,18 @@
 .or-nv:disabled { opacity: .3; cursor: default; }
 .or-prev { left: 8px; } .or-next { right: 8px; }
 .or-modal-box { position: relative; }
+
+/* ----- phones: filters stack, cards in two columns, buttons full width ----- */
+@media (max-width:640px){
+  .or-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .or-pic { height: 120px; }
+  .or-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .or-filters label, .or-grow { flex: 1 1 100%; }
+  .or-filters input, .or-filters select { width: 100%; font-size: 16px; }
+  .or-bar { gap: 8px; }
+  .or-bar .or-btn { flex: 1 1 100%; }
+  .or-tabs { gap: 0; }
+  .or-tab { padding: 9px 11px; white-space: nowrap; }
+  .or-stats { gap: 4px 14px; font-size: 12px; }
+  .or-body h3 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}

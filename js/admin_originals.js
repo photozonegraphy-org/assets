@@ -47,7 +47,7 @@
     var extra = (it.optimized ? '<span>Optimized to fit 50 MB' + (it.source_size ? ' (was ' + fmtBytes(it.source_size) + ')' : '') + '</span>' : '') + (it.source === 'pulled' ? '<span>Copy of the optimized file, not the untouched original</span>' : '');
     return '<article class="or-card' + (state.sel[it.id] ? ' sel' : '') + '" data-id="' + it.id + '">'
       + '<input type="checkbox" class="or-pick" aria-label="Select"' + (state.sel[it.id] ? ' checked' : '') + '>'
-      + '<button type="button" class="or-pic" data-act="view" aria-label="Open the original">' + (it.thumb ? '<img loading="lazy" alt="" src="' + esc(it.thumb) + '">' : 'No thumbnail') + '<span class="or-tag">' + esc(it.ext) + '</span></button>'
+      + '<button type="button" class="or-pic" data-act="view" aria-label="Open the original">' + (it.thumb ? '<img loading="lazy" decoding="async" alt="" src="' + esc(it.thumb) + '">' : 'No thumbnail') + '<span class="or-tag">' + esc(it.ext) + '</span></button>'
       + '<div class="or-body"><h3>' + esc(it.title || 'Untitled') + '</h3>'
       + '<span>' + who + '</span>'
       + '<span>' + (it.photo_uid ? 'Photo ID ' + esc(it.photo_uid) : (it.image_id ? 'Row ' + it.image_id : '')) + ' · ' + esc(status) + '</span>'
@@ -78,7 +78,7 @@
       d.items.forEach(function (it) { state.items[it.id] = it; state.order.push(it.id); html += cardHtml(it); });
       if (reset && !d.items.length) html = '<p class="or-empty">Nothing here yet. Originals appear after the next photo upload, or copy older photos in "Find in profiles".</p>';
       $('orGrid').insertAdjacentHTML('beforeend', html);
-      state.pages = Math.max(1, Math.ceil(d.count / 36));
+      state.pages = Math.max(1, Math.ceil(d.count / 12));
       drawPager();
       syncBar();
     }).catch(function () { state.loading = false; $('orGrid').innerHTML = '<p class="or-empty">Could not load. Check your connection and try again.</p>'; });
@@ -255,7 +255,7 @@
   var t1 = null;
   function pCard(it) {
     var b = it.have ? '<span>Already stored</span>' : '<button type="button" data-pull="' + it.image_id + '">Copy into originals</button>';
-    return '<article class="or-card"><a class="or-pic" href="' + esc(it.file) + '" target="_blank" rel="noopener" aria-label="Open the current file"><img loading="lazy" alt="" src="' + esc(it.thumb) + '"></a>'
+    return '<article class="or-card"><a class="or-pic" href="' + esc(it.file) + '" target="_blank" rel="noopener" aria-label="Open the current file"><img loading="lazy" decoding="async" alt="" src="' + esc(it.thumb) + '"></a>'
       + '<div class="or-body"><h3>' + esc(it.title || 'Untitled') + '</h3><span>@' + esc(it.username || '') + (it.full_name ? ' · ' + esc(it.full_name) : '') + '</span>'
       + '<span>' + (it.photo_uid ? 'Photo ID ' + esc(it.photo_uid) + ' · ' : '') + 'Row ' + it.image_id + ' · ' + esc(it.status || '') + '</span>'
       + '<span>' + (it.w ? it.w + '×' + it.h + ' · ' : '') + fmtBytes(it.size) + ' (optimized file)</span>'

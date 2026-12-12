@@ -383,3 +383,22 @@ body.lock{overflow:hidden}
 
 /* Juror / curator photos, first in line */
 .t-special i{background:#e5484d}.qn.t-special::after{background:#e5484d}.chip2.t-special i{background:#e5484d}.uav.t-special{border-color:#e5484d}.tb.t-special{color:#e5484d}
+
+/* ----- small screens: nothing may be wider than the screen (a wide element made phones zoom the whole page out) ----- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
+body.aq{overflow-x:hidden;max-width:100vw}
+.aq .head,.aq .top,.aq .wrap,.aq main,.aq .cols,.aq .ph{max-width:100%;box-sizing:border-box}
+.aq .top>*,.aq .wrap>*{min-width:0}
+.aq .seg,.aq .tabs{max-width:100%}
+.aq img,.aq video,.aq canvas,.aq iframe{max-width:100%}
+.aq pre,.aq code{max-width:100%;overflow-x:auto}
+.aq .twrap{max-width:100%}
+.aq table{max-width:100%}
+.aq h1,.aq h2,.aq h3,.aq p,.aq td,.aq th,.aq li{overflow-wrap:anywhere}
+@media (max-width:700px){
+  .aq .wrap{padding:14px 12px 56px}
+  .aq .ph h1{font-size:1.4rem;line-height:1.2}
+  .aq .ph p{font-size:13px}
+  .aq .tabs a{padding:9px 12px;font-size:13px}
+  .aq select,.aq input[type=text],.aq input[type=search],.aq input[type=number],.aq input[type=date],.aq input[type=email]{max-width:100%;font-size:16px}
+}
