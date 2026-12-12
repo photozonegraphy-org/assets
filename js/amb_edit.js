@@ -257,7 +257,7 @@
     listEditor(root, { key: 'awards', type: 'awards', addLabel: 'Add an award',
       sum: function (r) { return [r.award_title, (r.award_year || '') + (r.certificate_url ? (r.award_year ? ' · ' : '') + 'certificate attached' : '') + (+r.is_hidden ? ' · hidden' : '')]; },
       fields: [{ k: 'award_year', l: 'Year', max: 10, ph: '2026' }, { k: 'award_title', l: 'Award', max: 400, full: true, ph: 'Name of the award' },
-        { k: 'certificate_url', l: 'Certificate picture (optional)', t: 'image', folder: 'cert', cap: 'cert', maxDim: 1400 }, { k: 'is_hidden', l: 'Hide behind "Show more"', t: 'check' }] });
+        { k: 'certificate_url', l: 'Certificate picture (optional)', t: 'image', folder: 'cert', cap: 'cert', maxDim: 2000 }, { k: 'is_hidden', l: 'Hide behind "Show more"', t: 'check' }] });
   }
 
   function pVideos(root) {

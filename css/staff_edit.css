@@ -1,0 +1,6 @@
+/* PhotoZone Graphy: staff page editor extras. The base look is css/juror_edit.css. */
+.pe-facts{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 4px;padding:0}
+.pe-facts li{background:var(--bg);border-radius:12px;padding:14px}
+.pe-facts b{display:block;font:700 1.7rem/1 var(--f-d)}
+.pe-facts span{font-size:.8rem;color:var(--mute)}
+.pe-chk.full{grid-column:1/-1}
