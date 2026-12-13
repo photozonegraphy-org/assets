@@ -4672,3 +4672,21 @@ html:not(.js) .res {
   background: var(--soft, #f3f4f6);
   color: var(--text);
 }
+
+/* product blocks on the pricing pages (pricing/_shared.php, pz_product_block) */
+.star-note { color: #8a5a00; font-size: .92rem; line-height: 1.55; margin: 12px 0 0; }
+.ext-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0 28px; margin: 8px 0 14px; padding: 0; list-style: none; }
+.ext-list li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--line, #e5e7eb); }
+.ext-list strong { font-weight: 600; }
+.ext-list span { color: var(--muted, #6b7280); font-size: .92rem; }
+.offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 14px 0; }
+.offer-card { display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1px solid var(--line-strong, #d1d5db); border-radius: var(--r-lg, 12px); background: #fff; }
+.offer-card h3 { margin: 0; font-size: 1.15rem; }
+.offer-card ul { margin: 0; padding-left: 18px; }
+.offer-card .offer-price { font-size: 1.5rem; font-weight: 700; }
+.offer-card .offer-price small { font-size: .85rem; font-weight: 500; color: var(--muted, #6b7280); }
+.offer-card .offer-save { color: #0b7a4c; font-size: .9rem; }
+.offer-card .offer-tag { align-self: flex-start; font-size: .75rem; font-weight: 600; color: #8a5a00; }
+.addon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 14px 0; }
+.svc-jump { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0; }
+.svc-jump a { font-size: .95rem; }
