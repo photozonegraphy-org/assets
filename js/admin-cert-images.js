@@ -30,13 +30,26 @@
     busy = false;
   };
 
-  /* ── cloud delivery: PDF and PNG are separate, either one or both. No WebP is sent. ── */
+  /* ── cloud delivery: only from the two pickers below and only when the button is pressed. Nothing is taken from the main upload.
+        The PDF and the PNG are sent exactly as chosen (best quality, no re-compression). If no PNG is chosen, one is made from the PDF at the highest DPI that fits. ── */
   var note = $('certCloudStatus'), pdfIn = $('certPdfInput'), pngIn = $('certPngInput');
   if (!note) return;
   function member() {
-    var s = window.selectedIdentity;
-    return s && s.person && s.person.kind === 'account' ? (+s.person.user_id || +s.person.id || 0) : 0;
+    var s = window.selectedIdentity, p = s && s.person ? s.person : null;
+    var u = p ? (+p.user_id || (p.kind === 'account' ? +p.id : 0) || 0) : 0;
+    return u || (+window.PZ_CERT_OWNER || 0);
   }
+  async function head(file, n) { return new Uint8Array(await file.slice(0, n).arrayBuffer()); }
+  async function checkPdf(f) { var h = await head(f, 5); if (String.fromCharCode.apply(null, h) !== '%PDF-') throw new Error('"' + f.name + '" is not a PDF file.'); }
+  async function checkPng(f) { var h = await head(f, 4); if (!(h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4E && h[3] === 0x47)) throw new Error('"' + f.name + '" is not a PNG file.'); }
+  function showPicked(inp, label) {
+    var f = inp.files[0], el = inp.parentNode.querySelector('.fn');
+    if (!el) return;
+    if (!el.getAttribute('data-d')) el.setAttribute('data-d', el.textContent);
+    el.textContent = f ? label + ' chosen: ' + f.name + ' (' + P.size(f.size) + ')' : el.getAttribute('data-d');
+  }
+  pdfIn.addEventListener('change', function () { showPicked(pdfIn, 'PDF'); });
+  pngIn.addEventListener('change', function () { showPicked(pngIn, 'PNG'); });
   async function cloud(body) {
     if (!token) token = (await (await fetch('/cloud/api/cert-delivery.php?mode=token', { credentials: 'same-origin' })).json()).token;
     var r = await fetch('/cloud/api/cert-delivery.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': token || '' }, body: JSON.stringify(body) });
@@ -50,59 +63,61 @@
       var b = await P.encode(await P.pdfCanvas(file, { dpi: steps[i] }), 'image/png');
       if (b.size < 49 * 1048576) return b;
     }
-    throw new Error('The PNG from this PDF is larger than 49 MB.');
+    throw new Error('The PNG made from this PDF is larger than 49 MB. Choose a PNG file yourself.');
   }
   async function deliver() {
     var uid = member(), id = certId();
     if (!id) throw new Error('Enter the Certificate ID.');
+    if (!window.PZ_CERT_SAVED) throw new Error('Save the certificate first, with the member linked. Then open it again and send the files.');
     if (!uid) throw new Error('Link a member account to this certificate first.');
-    var pdf = pdfIn.files[0] || mainPdf, png = pngIn.files[0] || null;
+    var pdf = pdfIn.files[0] || null, png = pngIn.files[0] || null;
     var wantPdf = $('certSendPdf').checked, wantPng = $('certSendPng').checked;
+    if (!wantPdf && !wantPng) throw new Error('Tick PDF, PNG or both.');
+    if (wantPdf && !pdf) throw new Error('Choose the PDF file in the PDF box above, or untick "Send the PDF".');
+    if (wantPng && !png && !pdf) throw new Error('Choose the PNG file in the PNG box, or choose a PDF to make it from.');
+    if (pdf && (wantPdf || !png)) await checkPdf(pdf);
+    if (png) await checkPng(png);
     var items = [];
-    if (wantPdf) { if (!pdf) throw new Error('Choose the PDF file.'); items.push({ kind: 'pdf', blob: pdf }); }
+    if (wantPdf) items.push({ kind: 'pdf', blob: pdf });
     if (wantPng) {
-      if (!png && !pdf) throw new Error('Choose a PNG file, or a PDF to make it from.');
-      if (!png) say(note, 'Making a 300 DPI PNG from the PDF...');
+      if (!png) say(note, 'Making the PNG from the PDF...');
       items.push({ kind: 'png', blob: png || await pngFrom(pdf) });
     }
-    if (!items.length) throw new Error('Tick PDF, PNG or both.');
     for (var i = 0; i < items.length; i++) {           // a small thumbnail so the file has a picture in the member's Cloud
+      say(note, 'Preparing the ' + items[i].kind.toUpperCase() + '...');
       var c = items[i].kind === 'png' ? await P.imageCanvas(items[i].blob) : await P.pdfCanvas(items[i].blob, { longEdge: 480 });
       items[i].pv = await P.encode(P.scaled(c, 480), 'image/webp', 0.6);
       if (items[i].pv.size > 38 * 1024) items[i].pv = await P.encode(P.scaled(c, 360), 'image/webp', 0.45);
     }
     say(note, 'Reserving space...');
     var plan = (await cloud({ action: 'prepare', user_id: uid, certificate_id: id, files: items.map(function (x) { return { kind: x.kind, size: x.blob.size, preview_size: x.pv.size }; }) })).plan;
-    var ids = [];
-    for (var n = 0; n < plan.length; n++) {
-      var p = plan[n], it = items.filter(function (x) { return x.kind === p.kind; })[0];
-      say(note, 'Uploading the ' + p.kind.toUpperCase() + ' (' + P.size(it.blob.size) + ')...');
-      var up = await fetch(p.upload_url, { method: 'PUT', headers: { 'Content-Type': p.content_type }, body: it.blob });
-      if (!up.ok) throw new Error('Upload of the ' + p.kind.toUpperCase() + ' failed.');
-      if (p.preview_url) await fetch(p.preview_url, { method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: it.pv });
-      ids.push(p.file_id);
+    var ids = plan.map(function (p) { return p.file_id; });
+    try {
+      for (var n = 0; n < plan.length; n++) {
+        var p = plan[n], it = items.filter(function (x) { return x.kind === p.kind; })[0];
+        say(note, 'Uploading the ' + p.kind.toUpperCase() + ' (' + P.size(it.blob.size) + ')...');
+        var up = await fetch(p.upload_url, { method: 'PUT', headers: { 'Content-Type': p.content_type }, body: it.blob });
+        if (!up.ok) throw new Error('Upload of the ' + p.kind.toUpperCase() + ' failed.');
+        if (p.preview_url) { var pr = await fetch(p.preview_url, { method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: it.pv }); if (!pr.ok) throw new Error('Upload of the ' + p.kind.toUpperCase() + ' picture failed.'); }
+      }
+      var done = await cloud({ action: 'finalize', user_id: uid, certificate_id: id, file_ids: ids, notify: true });
+      say(note, 'Delivered: ' + (done.delivered || []).join(', ') + '. The member was told by notification and email.');
+    } catch (e) {
+      try { await cloud({ action: 'abort', user_id: uid, certificate_id: id, file_ids: ids }); } catch (x) { }
+      throw e;
     }
-    var done = await cloud({ action: 'finalize', user_id: uid, certificate_id: id, file_ids: ids });
-    say(note, 'Delivered: ' + (done.delivered || []).join(', '));
   }
   $('certSendNow').addEventListener('click', async function () {
     if (busy) return; busy = true; this.disabled = true;
     try { await deliver(); } catch (e) { say(note, e.message, true); }
     busy = false; this.disabled = false;
   });
-  form.addEventListener('submit', function (e) {
-    if (!$('certSendOnSave').checked) return;
-    e.preventDefault();
-    if (busy) return;
-    busy = true;
-    deliver().then(function () { HTMLFormElement.prototype.submit.call(form); })
-      .catch(function (err) { busy = false; say(note, err.message + ' The certificate was not saved. Untick "Send when I save" to save without sending.', true); note.scrollIntoView({ block: 'center' }); });
-  });
   (async function already() {
     if (!certId()) return;
     try {
       var j = await (await fetch('/cloud/api/cert-delivery.php?mode=status&cert=' + encodeURIComponent(certId()), { credentials: 'same-origin' })).json();
-      if (j.files && j.files.length) say(note, 'Already in the Cloud: ' + j.files.map(function (f) { return f.original_name; }).join(', ') + '. Sending again replaces them.');
+      var fl = j.files || (j.data && j.data.files) || [];
+      if (fl.length) say(note, 'Already in the Cloud: ' + fl.map(function (f) { return f.original_name; }).join(', ') + '. Sending again replaces them.');
     } catch (e) { }
   })();
 })();
