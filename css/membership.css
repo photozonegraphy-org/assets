@@ -4692,9 +4692,25 @@ html:not(.js) .res {
 .svc-jump a { font-size: .95rem; }
 
 /* ---- text flow, justified text, small screens and light effects (pricing, membership and checkout pages) ---- */
-.hero, .block-head, .head, .faq, .hero-sub, .block-lead, .sub-lead, .fine, .lead, .h-sub, .faq-a, .faq p, .cta-band p, .plan-usage-notes, .co-fineprint, .star-note {
-  max-width: none;
+.hero, .block-head, .head, .faq, .hero-sub, .block-lead, .sub-lead, .fine, .star-note, .co-fineprint {
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
+/* never justify text inside cards, boxes, tables, tabs, notices, buttons or accordions */
+.feat, .feat *, .offer-card, .offer-card *, .addon, .addon *, .plan, .plan *, .guide a, .guide a *, .co-tier, .co-tier *, .ext-list, .ext-list *,
+table, table *, .hub-table-wrap, .hub-table-wrap *, .notice-box, .notice-box *, .disclaimer, .disclaimer *, .faq, .faq *, .cta-band, .cta-band *,
+.plan-usage-notes, .plan-usage-notes *, .pt-cta, .ptabs, .ptabs *, .co-now, .co-now *, .co-jump, .co-jump *, .svc-jump, .svc-jump *, .bd-help, .bd-detect {
+  text-align: left;
+  text-justify: auto;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+  text-wrap: wrap;
+}
+.pt-cta { text-align: center; }
 .hero-sub, .block-lead, .sub-lead, .fine, .lead, .h-sub, .faq-a, .faq p, .cta-band p, .plan-usage-notes, .co-fineprint, .star-note,
 .feat p, .offer-card p, .addon-desc, .ext-list span, .plan-fine, .disclaimer p, .co-day, .guide a span {
   text-align: justify;
