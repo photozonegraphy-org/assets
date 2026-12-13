@@ -3666,7 +3666,7 @@ th:last-child {
 
 /* ───────── three plan cards ───────── */
 .plan-cards-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--ncols, 3), minmax(0, 1fr));
 }
 
 .plan-cards-3 .plan-card.plan-pro {
@@ -3767,16 +3767,20 @@ th:last-child {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .plan-cards-3 .plan-card.plan-pro {
+  .plan-cards-3 .plan-plus {
     order: 1;
   }
 
-  .plan-cards-3 .plan-max {
+  .plan-cards-3 .plan-card.plan-pro {
     order: 2;
   }
 
-  .plan-cards-3 .plan-free {
+  .plan-cards-3 .plan-max {
     order: 3;
+  }
+
+  .plan-cards-3 .plan-free {
+    order: 4;
     grid-column: 1 / -1;
   }
 
@@ -3868,16 +3872,17 @@ th:last-child {
   color: var(--text);
 }
 
-.cmp3 td:nth-child(4) {
+.cmp3 td.col-max,
+.cmp3 td[data-col="max"] {
   background: #f7f8fa;
 }
 
-.cmp3 .pt-slim th:nth-child(4) {
+.cmp3 .pt-slim th.col-max {
   background: var(--ink);
   color: #fff;
 }
 
-.cmp3 .pt-slim th:nth-child(3) {
+.cmp3 .pt-slim th.col-pro {
   background: var(--accent-tint);
   color: var(--accent-ink);
 }
@@ -3908,17 +3913,8 @@ th:last-child {
     display: none;
   }
 
-  .js .price-table-wrap.cmp3[data-active3="free"] :is(th, td):nth-child(n+3) {
-    display: none;
-  }
-
-  .js .price-table-wrap.cmp3[data-active3="pro"] :is(th, td):nth-child(2),
-  .js .price-table-wrap.cmp3[data-active3="pro"] :is(th, td):nth-child(4) {
-    display: none;
-  }
-
-  .js .price-table-wrap.cmp3[data-active3="max"] :is(th, td):nth-child(2),
-  .js .price-table-wrap.cmp3[data-active3="max"] :is(th, td):nth-child(3) {
+  /* phones show one plan column at a time: membership.js adds .col-off to every other plan's cells */
+  .js .price-table-wrap.cmp3 .col-off {
     display: none;
   }
 
@@ -3930,7 +3926,7 @@ th:last-child {
     width: 46%;
   }
 
-  .cmp3 td:nth-child(4) {
+  .cmp3 td[data-col="max"] {
     background: #f7f8fa;
   }
 }
@@ -4280,7 +4276,7 @@ html:not(.js) .res {
 
 /* Plan cards: every row lines up across Free, Pro and Max */
 .plan-cards.plan-cards-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--ncols, 3), minmax(0, 1fr));
   grid-template-rows: repeat(8, auto) 1fr;
   row-gap: 0;
   align-items: stretch;
@@ -4656,4 +4652,23 @@ html:not(.js) .res {
 
 .disclaimer-icons .ic {
   display: none;
+}
+
+/* ───────── Plus plan (plain, same look as the other plans) ───────── */
+.plan-plus .plan-name,
+.plan-plus .price-num {
+  color: var(--text);
+}
+
+.allowance-plus {
+  border-color: var(--line);
+}
+
+.allowance-plus strong {
+  color: var(--text);
+}
+
+.cmp3 .pt-slim th.col-plus {
+  background: var(--soft, #f3f4f6);
+  color: var(--text);
 }

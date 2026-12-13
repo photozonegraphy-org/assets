@@ -411,3 +411,8 @@ body.aq{overflow-x:hidden;overflow-x:clip;max-width:100%;width:100%;position:rel
   .aq .tabs a{padding:9px 12px;font-size:13px}
   .aq select,.aq input[type=text],.aq input[type=search],.aq input[type=number],.aq input[type=date],.aq input[type=email]{max-width:100%;font-size:16px}
 }
+/* Plus members: after Max and Pro, before Verified and Free */
+:root{--plus:#c98a4e}
+.t-plus i{background:var(--plus)}.qn.t-plus::after{background:var(--plus)}.chip2.t-plus i{background:var(--plus)}.uav.t-plus{border-color:var(--plus)}.tb.t-plus{--c:var(--plus)}
+.qn.t-plus{background:#a8713d;color:#fff}.qn.on.t-plus{background:#e3b184}.qn.lk.t-plus{background:#4f3822;color:#e5c8a8}
+.legend .t-plus i{background:#c98a4e}.tc .t-plus{background:#c98a4e;color:#1d1206}

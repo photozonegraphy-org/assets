@@ -2458,6 +2458,10 @@ input.pv-input {
     color: #5b4fe0;
 }
 
+.pv-sheet-about[data-tier="plus"] .pv-rows li>i {
+    color: #b9773a;
+}
+
 .pv-sheet-about[data-tier="max"] .pv-visual {
     background-image: linear-gradient(160deg, #0f0c06 0%, #261d0a 55%, #4a3711 100%);
 }

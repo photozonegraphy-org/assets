@@ -500,6 +500,8 @@ html.pz-lock{overflow:hidden}
 .pz-r2:hover{background:var(--pz-soft)}.pz-r2 svg{color:#8a8f8b;flex:none}.pz-r2 span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-r2 em{font-style:normal;font-size:11.5px;font-weight:600;color:#8a8f8b;flex:none}
 .pz-pill{font-style:normal;flex:none;padding:3px 10px;border-radius:99px;background:var(--pz-soft);color:var(--pz-mute);font-size:11px;font-weight:700}
 .pz-pill.is-pro{background:var(--pz-accent);color:#fff}
+.pz-pill.is-plus,.pzsb-pill.is-plus{background:#f3e3d2;color:#7a4a1c}
+.pz-bdg.plus{background:#f3e3d2;color:#7a4a1c}
 .pz-pill.is-max,.pzsb-pill.is-max{background:#14161b;color:#f3d98b}
 .pz-pill.is-max svg,.pzsb-pill.is-max svg{color:#d9b45a;vertical-align:-1px;margin-right:3px}
 .pz-bdg.max{background:#14161b;color:#f3d98b}.pz-bdg.max svg{color:#d9b45a}
@@ -867,14 +869,14 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     const hiLocal = () => { const h = new Date().getHours(), pool = HI[h < 5 ? 'night' : h < 12 ? 'dawn' : h < 17 ? 'day' : h < 21 ? 'eve' : 'night']; let n = sess.get('pzg_hi'); if (typeof n !== 'number') { n = Math.floor(Math.random() * 97); sess.set('pzg_hi', n); } return pool[n % pool.length]; };
     const hi = (s) => (s && GR[s]) || hiLocal();
     const first = () => String((U.user && (U.user.fullName || U.user.username)) || '').trim().split(/\s+/)[0];
-    const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | pro | max
+    const tierOf = () => { const t = U.user && U.user.tier; return (t === 'max' || t === 'pro' || t === 'plus') ? t : ((U.user && U.user.plan === 'pro') ? 'pro' : 'free'); };   // free | plus | pro | max
     const ROLE_NAME = { admin: 'Admin', moderator: 'Moderator', scurator: 'Senior curator', curator: 'Curator', jcurator: 'Junior curator', acurator: 'Assistant curator', juror: 'Juror' };
-    /* sidebar badges, always in this order: Max, Pro, Verified, Free, then the staff role (only for staff accounts) */
+    /* sidebar badges, always in this order: Max, Pro, Plus, Verified, Free, then the staff role (only for staff accounts) */
     const sbPills = (u) => { const t = tierOf(), rn = (u && u.roleTitle) || ROLE_NAME[u && u.role];
-      return (t === 'max' ? '<span class="pzsb-pill is-max">' + ic('crown', 11) + 'Max</span>' : '') + (t === 'pro' ? '<span class="pzsb-pill is-pro">Pro</span>' : '') +
+      return (t === 'max' ? '<span class="pzsb-pill is-max">' + ic('crown', 11) + 'Max</span>' : '') + (t === 'pro' ? '<span class="pzsb-pill is-pro">Pro</span>' : '') + (t === 'plus' ? '<span class="pzsb-pill is-plus">Plus</span>' : '') +
         (u && u.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + (t === 'free' ? '<span class="pzsb-pill">Free</span>' : '') +
         (rn ? '<span class="pzsb-pill is-role" title="Staff role">' + rn + '</span>' : ''); };
-    const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : '')) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : 'Free')) + '</' + tag + '>'; };
+    const tierPill = (tag, cls) => { const t = tierOf(); return '<' + tag + ' class="' + cls + (t === 'max' ? ' is-max' : (t === 'pro' ? ' is-pro' : (t === 'plus' ? ' is-plus' : ''))) + '">' + (t === 'max' ? ic('crown', 11) + 'Max' : (t === 'pro' ? 'Pro' : (t === 'plus' ? 'Plus' : 'Free'))) + '</' + tag + '>'; };
     const accountLinks = () => [
       { l: 'My Profile', h: profileHref(), ic: 'user', d: 'Your public page', k: 'account' },
       { l: 'Analytics', h: '/user/analytics', ic: 'chart', d: 'Views, likes and reach', k: 'stats insights views followers' },
@@ -1442,7 +1444,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
           users: d.users.filter(u => u && typeof u.u === 'string' && /^[\w.\-]{1,40}$/.test(u.u)).map(u => ({
             u: u.u, n: String(u.n || u.u).slice(0, 80), a: /^(https:\/\/|\/(?!\/))/.test(u.a || '') ? u.a : '',
             uid: typeof u.uid === 'string' && /^[1-9]\d{15}$/.test(u.uid) ? u.uid : '', exact: u.exact === true,
-            l: String(u.l || '').slice(0, 80), p: !!u.p, m: !!u.m, v: !!u.v
+            l: String(u.l || '').slice(0, 80), p: !!u.p, m: !!u.m, pl: String(u.pl || '').slice(0, 8), v: !!u.v
           })).sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 5),
           cert: d.cert && safeHref(d.cert.h) ? { l: String(d.cert.l).slice(0, 60), s: String(d.cert.s || '').slice(0, 100), h: d.cert.h } : null,
           legal: (Array.isArray(d.legal) ? d.legal : []).filter(p => p && typeof p.path === 'string' && /^\/legal(?:\/[a-z0-9-]+)*\/?$/.test(p.path)).slice(0, 12).map(p => ({
@@ -1487,7 +1489,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
         else if (r.ai) icon = '<span class="pz-ri-ic pz-ai-ic">' + aiIcon(18) + '</span>';
         else icon = '<span class="pz-ri-ic">' + ic(r.ic || ty.ic, 17) + '</span>';
         const right = r.q ? '<span class="pz-rx" role="button" title="Remove" aria-label="Remove ' + esc(r.l) + ' from recent searches">' + ic('x', 14) + '</span>'
-          : (r.max ? '<i class="pz-bdg max">' + ic('crown', 10) + 'Max</i>' : (r.pro ? '<i class="pz-bdg pro">' + ic('bolt', 10) + 'Pro</i>' : '')) + (r.ver ? '<i class="pz-bdg ver" title="Verified">' + ic('check', 11) + '</i>' : '') + (r.tag !== null && !r.q ? '<em>' + esc(r.tag || ty.n) + '</em>' : '');
+          : (r.max ? '<i class="pz-bdg max">' + ic('crown', 10) + 'Max</i>' : (r.pl === 'plus' ? '<i class="pz-bdg plus">Plus</i>' : (r.pro ? '<i class="pz-bdg pro">' + ic('bolt', 10) + 'Pro</i>' : ''))) + (r.ver ? '<i class="pz-bdg ver" title="Verified">' + ic('check', 11) + '</i>' : '') + (r.tag !== null && !r.q ? '<em>' + esc(r.tag || ty.n) + '</em>' : '');
         const anchor = '<a class="pz-ri ty-' + (r.t === 'user' || TY[r.t] ? r.t : 'page') + (r.cls ? ' ' + r.cls : '') + '" href="' + esc(r.h || '#') + '" data-i="' + i + '">' + icon +
           '<span class="pz-ri-t"><b>' + (r.noHl ? esc(r.l) : hl(r.l, toks)) + '</b>' + (r.s ? '<small>' + esc(r.s) + '</small>' : '') + '</span><span class="pz-ri-r">' + right + '</span></a>';
         if (r.t !== 'user' || r.more) return anchor;
@@ -1537,7 +1539,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
               return {
                 t: 'user', l: u.n, s: subtitle.join(' \u00B7 '),
                 h: u.uid ? '/profile?uid=' + u.uid : '/@' + encodeURIComponent(u.u),
-                exact: u.exact, uid: u.uid, av: u.a, pro: u.p, max: u.m, ver: u.v, tag: null
+                exact: u.exact, uid: u.uid, av: u.a, pro: u.p, max: u.m, pl: u.pl || '', ver: u.v, tag: null
               };
             });
             if (remote.more) ur.push({ t: 'user', l: 'See all photographers for \u201C' + q + '\u201D', h: '/photographers?q=' + encodeURIComponent(q), ic: 'arrowr', more: 1, noHl: 1, tag: null });

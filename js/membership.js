@@ -3,7 +3,7 @@
 
     const $ = (s, r = document) => r.querySelector(s);
     const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-    const RANK = { free: 0, pro: 1, max: 2 };
+    const RANK = { free: 0, plus: 1, pro: 2, max: 3 };
 
     /* Billing period: monthly, every 4 months or yearly. Changes the prices on the cards, in the table header and in every checkout link. */
     function setBilling(mode, remember) {
@@ -77,6 +77,7 @@
         const buttons = $$('.pt-tab', tabs);
         const set = plan => {
             wrap.dataset.active3 = plan;
+            $$('[data-col]', wrap).forEach(c => c.classList.toggle('col-off', c.dataset.col !== plan));
             buttons.forEach(b => {
                 const on = b.dataset.plan === plan;
                 b.classList.toggle('active', on);

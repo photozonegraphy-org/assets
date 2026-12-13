@@ -212,7 +212,7 @@
     var name = user.fullName || user.username || 'Account', ini = esc(name.trim().charAt(0).toUpperCase());
     var av = user.avatar ? '<img class="pzsb-av" src="' + esc(user.avatar) + '" alt="" width="40" height="40" decoding="async">' : '<span class="pzsb-av pzsb-av-i">' + ini + '</span>';
     el.innerHTML = '<a class="pzsb-me" href="/profile/' + encodeURIComponent(user.username || '') + '">' + av +
-      '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills"><span class="pzsb-pill' + (user.plan === 'pro' ? ' is-pro' : '') + '">' + (user.plan === 'pro' ? 'Pro' : 'Free') + '</span>' +
+      '<span class="pzsb-who"><b>' + esc(name) + '</b><span class="pzsb-pills"><span class="pzsb-pill' + (user.tier === 'plus' ? ' is-plus' : (user.plan === 'pro' ? ' is-pro' : '')) + '">' + (user.tier === 'plus' ? 'Plus' : (user.tier === 'max' ? 'Max' : (user.plan === 'pro' ? 'Pro' : 'Free'))) + '</span>' +
       (user.verified ? '<span class="pzsb-pill is-ver">Verified</span>' : '') + '</span></span></a>' +
       '<div class="pzsb-ua"><a href="/user/settings">Settings</a><a href="/auth/logout.php">Sign out</a></div>';
     var im = el.querySelector('img.pzsb-av');   // broken photo -> initial
@@ -248,7 +248,7 @@
   '.pzsb-av{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover;background:#e9eef6}.pzsb-av-i{display:grid;place-items:center;color:#2855a0;font-weight:800;font-size:16px}' +
   '.pzsb-who{min-width:0;display:flex;flex-direction:column;gap:4px}.pzsb-who b{font-size:13.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.pzsb-pills{display:flex;gap:4px;flex-wrap:wrap}.pzsb-pill{padding:2px 7px;border-radius:999px;background:#eef1f6;color:#566072;font-size:11px;font-weight:700;line-height:1.4}' +
-  '.pzsb-pill.is-pro{background:#fff3d6;color:#8a5a00}.pzsb-pill.is-ver{background:#e3f2ea;color:#1d6b43}' +
+  '.pzsb-pill.is-pro{background:#fff3d6;color:#8a5a00}.pzsb-pill.is-plus{background:#f3e3d2;color:#7a4a1c}.pzsb-pill.is-ver{background:#e3f2ea;color:#1d6b43}' +
   '.pzsb-ua{display:flex;gap:4px;margin:4px 0 0 6px}.pzsb-ua a{padding:4px 8px;border-radius:6px;color:#6b7686;font-size:12px;font-weight:600;text-decoration:none}.pzsb-ua a:hover{background:#f1f4f9;color:#1d2433}' +
   '.pzsb-guest{display:grid;gap:8px}.pzsb-btn{display:flex;align-items:center;justify-content:center;height:38px;border:1px solid #d9dfe9;border-radius:9px;color:#1d2433;font-size:13px;font-weight:700;text-decoration:none}' +
   '.pzsb-btn:hover{background:#f6f8fb}.pzsb-btn-p{background:#2855a0;border-color:#2855a0;color:#fff}.pzsb-btn-p:hover{background:#214a8f}' +

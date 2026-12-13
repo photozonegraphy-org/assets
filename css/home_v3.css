@@ -1730,6 +1730,10 @@ body.pv .pzr .hero3 {
     grid-template-columns: repeat(3, minmax(0, 1fr))
 }
 
+.pzr .pr-n4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr))
+}
+
 .pzr .pr-n2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     max-width: 820px;
@@ -1849,6 +1853,7 @@ body.pv .pzr .hero3 {
 
 @media(max-width:900px) {
 
+    .pzr .pr-n4,
     .pzr .pr-n3,
     .pzr .pr-n2 {
         grid-template-columns: 1fr;
@@ -4862,6 +4867,7 @@ body.pv .pzr .rv {
     }
 
     .pzr .pr-grid[data-plan=free] .pr-free,
+    .pzr .pr-grid[data-plan=plus] .pr-plus,
     .pzr .pr-grid[data-plan=pro] .pr-pro,
     .pzr .pr-grid[data-plan=max] .pr-max {
         display: flex

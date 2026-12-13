@@ -114,6 +114,7 @@
     /* ------------------------------------------------------------ followers / following list (signed-in members only, loaded a page at a time) */
     var tierIcon = function (t, v) {
         return (v ? '<span class="pv-ti pv-ti-ver" title="Verified"><svg viewBox="0 0 24 24"><path fill="#1d9bf0" d="M12 1.6l2.6 1.7 3.1-.2 1.3 2.8 2.7 1.6-.5 3.1 1.4 2.8-2 2.3.1 3.1-3 .9-1.8 2.6-2.9-1L9 22.6l-1.8-2.6-3-.9.1-3.1-2-2.3 1.4-2.8-.5-3.1 2.7-1.6 1.3-2.8 3.1.2z"/><path fill="#fff" d="M10.6 15.8l-3.1-3.1 1.3-1.3 1.8 1.8 4.7-4.7 1.3 1.3z"/></svg></span>' : '') +
+            (t === 'plus' ? '<span class="pv-ti pv-ti-plus" title="Plus member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#b9773a"/><path fill="#fff" d="M10.6 5.5h2.8v5.1h5.1v2.8h-5.1v5.1h-2.8v-5.1H5.5v-2.8h5.1z"/></svg></span>' : '') +
             (t === 'max' ? '<span class="pv-ti pv-ti-max" title="Max member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#e9b616" stroke="#a87908" stroke-width="1"/><path fill="#3a2a04" d="M5.4 17 4.6 7.9l4.1 3.3L12 5.8l3.3 5.4 4.1-3.3-.8 9.1z"/><rect x="5.8" y="18" width="12.4" height="1.7" rx=".6" fill="#3a2a04"/><path fill="#ffe7a0" d="M12 9.3l1.9 2.3-1.9 2.7-1.9-2.7z"/></svg></span>' :
                 t === 'pro' ? '<span class="pv-ti pv-ti-pro" title="Pro member"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5b4fe0"/><path fill="#fff" d="M7.4 6.6h9.2l2.8 4.1L12 19.2 4.6 10.7z"/><path fill="#5b4fe0" d="M13.2 7.7 9.1 12.6h2.5l-.7 3.9 4.2-5.1h-2.6z"/></svg></span>' : '');
     };
