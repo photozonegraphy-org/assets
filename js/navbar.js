@@ -1389,7 +1389,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     function openHelpChat(q, restore, photos) {
       const go = () => { if (!aiUI) aiUI = window.PZGAI.create(aiCtx()); aiUI.open(q, restore, photos); };
       if (window.PZGAI) return go();
-      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=chat3', () => !!window.PZGAI).then(go).catch(() => { });
+      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=r1', () => !!window.PZGAI).then(go).catch(() => { });
     }
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) { try { sessionStorage.removeItem(AI_KEY); } catch (err) { } } });
     // Stuck hint: a small dot on the AI button when an error message shows on a Cloud, Transfer or upload page.

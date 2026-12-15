@@ -37,3 +37,15 @@ img{width:60px;height:48px;border-radius:8px;object-fit:cover}
 #selectionList{border:0}#selectionList summary{padding:0 0 9px;color:#5546bc}#clear{margin-top:8px}.tools{justify-content:flex-start;margin:0 0 10px}.tools button{font-size:12px;padding:7px 9px}
 article{padding:12px 0;border-top:1px solid #e6e9f3}article button{margin:3px 2px}
 article .line{justify-content:flex-start}a{color:#4b42c4}h3{font-size:15px}
+
+#plan:empty{display:none}
+#plan{margin-top:10px}
+#plan p{margin:5px 0 9px;color:#475876}
+#plan input{width:100%;margin:8px 0}
+#plan .line{margin:6px 0}
+#plan .result{justify-content:flex-start;gap:5px}
+#plan .result button{padding:8px 10px}
+#plan .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#plan .pair img{width:100%;height:100px;object-fit:contain;background:#e8eaf4;border-radius:10px}
+#msg{white-space:pre-line}
+#msg:empty{display:none}

@@ -9,7 +9,7 @@ const script=(path,key)=>window[key]?Promise.resolve():new Promise((resolve,reje
 const root=el('div','','pza-photo-card');
 root.setAttribute('data-pz-private','');
 const dom=root.attachShadow({mode:'open'});
-const sheet=Object.assign(el('link'),{rel:'stylesheet',href:'https://cdn.photozonegraphy.com/css/photo-studio.css?v=chat3'});
+const sheet=Object.assign(el('link'),{rel:'stylesheet',href:'https://cdn.photozonegraphy.com/css/photo-studio.css?v=r1'});
 dom.innerHTML=`<section>
 <header><strong><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="2"/><path d="M4 18l5-5 3 3 4-5 5 6"/></svg>Photo assistant</strong><button id="close" aria-label="Hide photo details">×</button></header>
 <div class="note" id="msg" role="status"></div><progress id="progress" hidden></progress>
@@ -18,9 +18,9 @@ dom.innerHTML=`<section>
 <div id="empty"><b>Drop your photos here</b><small>Select up to 20 images or paste one into chat.</small></div>
 <div id="selection" hidden>
 <details id="selectionList"><summary id="count"></summary><div id="grid" class="grid"></div><button id="clear">Remove all photos</button></details>
-<div class="line tools"><button id="compare">Compare</button><button id="exif">Camera settings</button><button id="raw">Develop RAW</button><button id="qr">Verify certificate</button></div>
+<div class="line tools" hidden><button id="compare">Compare</button><button id="exif">Camera settings</button><button id="raw">Develop RAW</button><button id="qr">Verify certificate</button></div>
 <div id="analysis"></div></div>
-<div id="controls">
+<div id="plan"></div><div id="controls" hidden>
 <div class="line"><strong>Upload allowance</strong><button id="refresh">Refresh</button></div>
 <div id="quota" role="status">Checking availability…</div>
 <div id="review" hidden>
@@ -61,11 +61,11 @@ function decide(question,value){
   reveal(box);
  });
 }
-$('close').onclick=()=>{root.remove();revision++;};
+$('close').onclick=()=>{pendingPlan=null;root.remove();revision++;};
 function syncRail(){view?.update(items,x=>{
  if(loading)return;
- items=items.filter(i=>i!==x);URL.revokeObjectURL(x.url);$('own').checked=false;redraw();
-},loading);}
+ $('plan').replaceChildren();$('analysis').replaceChildren();items=items.filter(i=>i!==x);URL.revokeObjectURL(x.url);$('own').checked=false;redraw();
+},loading);suggestions();}
 async function api(op,args={}){
  const body=new FormData();body.append('op',op);body.append('csrf',data?.csrf||'');
  Object.entries(args).forEach(([k,v])=>body.append(k,v));
@@ -89,13 +89,13 @@ function redraw(){
  $('save').disabled=!n;
  $('grid').replaceChildren();
  for(const item of items){
-  const l=el('label'),img=el('img'),c=el('input');img.src=item.url;img.alt='';c.type='checkbox';c.checked=item.on;c.onchange=()=>{item.on=c.checked;$('own').checked=false;redraw();};
+  const l=el('label'),img=el('img'),c=el('input');img.src=item.url;img.alt='';c.type='checkbox';c.checked=item.on;c.onchange=()=>{$('plan').replaceChildren();item.on=c.checked;$('own').checked=false;redraw();};
   l.title=item.file.name;l.append(isRaw(item)?el('b','RAW'):img,c,el('span',item.file.name),el('small',item.detail||`${(item.file.size/1048576).toFixed(1)} MB`));$('grid').append(l);
  }
 }
 function add(files){if(loading)return;for(const file of files){if(items.length>=20){note('Select up to 20 at a time.');break;}items.push({file,url:URL.createObjectURL(file),on:true});}redraw();}
 function selected(){const s=items.filter(x=>x.on);if(!s.length)throw Error('Select at least one photograph.');return s;}
-function clear(){items.forEach(i=>URL.revokeObjectURL(i.url));items=[];$('analysis').replaceChildren();$('own').checked=false;redraw();}
+function clear(){$('plan').replaceChildren();items.forEach(i=>URL.revokeObjectURL(i.url));items=[];$('analysis').replaceChildren();$('own').checked=false;redraw();}
 $('add').onclick=()=>view.choose();
 $('clear').onclick=clear;
 $('fit').onclick=()=>{$('selectionList').open=true;$('own').checked=false;items.forEach((x,i)=>x.on=i<data.cap.now);redraw();};
@@ -223,6 +223,8 @@ async function library(before){
 $('openLibrary').onclick=()=>run(()=>library());
 async function save(){
  const list=selected();
+ if($('schedule').open&&!$('date').value)throw Error('Choose a date and time or close Schedule for later.');
+ if($('date').value&&!(due($('date'))>Date.now()/1000))throw Error('Choose a future date and time.');
  if(!$('own').checked)throw Error('Confirm ownership before scheduling.');
  const q=await refresh();
  if(!q.quota?.left||q.monthFull||q.blocked||q.paused)throw Error('No Help AI requests are available.');
@@ -284,8 +286,7 @@ $('raw').onclick=()=>run(async()=>{
   const img=await decode(x),c=el('canvas');c.width=img.width;c.height=img.height;
   c.getContext('2d').drawImage(img,0,0);img.close();
   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('Conversion failed.');
-  x.file=new File([blob],x.file.name.replace(/\.[^.]+$/,'.jpg'),{type:'image/jpeg'});
-  URL.revokeObjectURL(x.url);x.url=URL.createObjectURL(x.file);x.detail='Developed JPEG copy';redraw();
+  record(x,new File([blob],x.file.name.replace(/\.[^.]+$/,'.jpg'),{type:'image/jpeg'}),'Developed JPEG copy');redraw();
  }
  note('JPEG copies prepared. Original RAW files have not been transferred.');
 });
@@ -342,31 +343,305 @@ $('qr').onclick=()=>run(async()=>{
  note(r.found?'Record found for '+id+'. Compare the official details with your certificate.':'Certificate ID not found.');
  if(r.found)$('analysis').append(Object.assign(el('a','View official record'),{href:'/certificates/verify/'+encodeURIComponent(id),target:'_blank',rel:'noopener'}));
 });
+// This state belongs to the current chat only. Never persist photo bytes or URLs in chat history.
+let lastPlan=null, pendingPlan=null, epoch=0;
+function renderFile(x,file,detail){
+ URL.revokeObjectURL(x.url);x.file=file;x.url=URL.createObjectURL(file);x.detail=detail;
+}
+function record(x,file,detail){
+ x.original??=x.file;x.past??=[];x.future=[];
+ x.past.push([x.file,x.detail]);if(x.past.length>4)x.past.shift();
+ renderFile(x,file,detail);
+}
+function move(x,kind){
+ if(kind==='restore'){if(x.original&&x.file!==x.original)record(x,x.original,'Original');return;}
+ const [from,to]=kind==='undo'?['past','future']:['future','past'];
+ if(!x[from]?.length)return;
+ x[to].push([x.file,x.detail]);renderFile(x,...x[from].pop());
+}
+function summary(o){
+ return [
+ o.remote?'Cloud Tools · '+(o.remote==='bg-remover'?'Remove background':'JPEG compression'):o.cutout?'Remove background on this device':null,
+ o.cropRatio?'Centre crop '+o.cropRatio.join(':'):null,o.rotation?'Rotate '+o.rotation+'°':null,
+ o.flipX?'Horizontal flip':o.flipY?'Vertical flip':null,
+ o.width||o.height?'Fit within '+(o.width||'auto')+' × '+(o.height||'auto')+' px':null,
+ o.look&&o.look!=='original'?o.look:null,o.sharpness?'Sharpen':null,
+ o.format?.toUpperCase()||(!o.remote&&(o.compress||o.target)?'JPEG for JPEG input, WebP otherwise':null),o.quality&&o.format!=='png'?'Quality '+o.quality:null,
+ o.percent?'Target '+o.percent+'% of file size':null,o.target?'At most '+(o.target/1000)+' KB':null,o.shrink?'Allow smaller dimensions':null,
+ 'Strip metadata'
+ ].filter(Boolean).join(' · ');
+}
+function presets(){
+ try{return JSON.parse(localStorage.getItem('pz_photo_recipes_v1')||'[]').filter(v=>typeof v?.name==='string'&&typeof v?.command==='string').slice(0,30);}catch{return [];}
+}
+function writePresets(list){
+ try{localStorage.setItem('pz_photo_recipes_v1',JSON.stringify(list));}
+ catch{throw Error('This browser could not save your recipe.');}
+}
+async function remember(name){
+ if(!lastPlan?.command)throw Error('Run an edit first to save its settings.');
+ const value=await decide('Save the command on this browser. '+summary(lastPlan.options),name||'My export');
+ if(!value)return;
+ const title=value.trim().slice(0,50);
+ if(/^#?\d+$/.test(title))throw Error('Include a word in the recipe name. Numbers are reserved for the catalog.');
+ if(!title)return;
+ const old=presets(),remaining=old.filter(x=>x.name.toLowerCase()!==title.toLowerCase());
+ if(remaining.length!==old.length&&!await decide('Replace the saved recipe “'+title+'”?'))return;
+ if(remaining.length>=30)throw Error('Remove a saved recipe before adding another.');
+ writePresets([{name:title,command:lastPlan.command},...remaining]);note('Saved “'+title+'”. Type “use recipe '+title+'” to use it again.');
+}
+function showPresets(){
+ const box=$('plan');box.replaceChildren(el('b','Quick recipes'));
+ const row=el('div','','line result');
+ for(const label of ['Web export','Portfolio','Instagram story','Thumbnail','Quick preview','Noir portrait'])row.append(button(label,()=>dispatch(label)));
+ box.append(row,el('b','My recipes'),el('small','Saved in this browser. Enter a recipe number to preview its settings.'));
+ for(const entry of presets()){
+  const row=el('div','','line');
+  row.append(button(entry.name,()=>dispatch('use recipe '+entry.name)),button('Remove',()=>{
+   writePresets(presets().filter(p=>p.name!==entry.name));showPresets();
+  }));box.append(row);
+ }
+ const input=el('input');input.type='number';input.min=1;input.max=PZGRecipes.total;input.placeholder='Recipe number · 1–'+PZGRecipes.total.toLocaleString();
+ box.append(input,button('Preview recipe',()=>input.value&&input.checkValidity()?dispatch('recipe #'+input.value):note('Enter a number from 1 to '+PZGRecipes.total.toLocaleString()+'.')));
+ if(lastPlan?.command)box.append(button('Save last recipe',()=>run(()=>remember())));
+}
+function recipeTools(){
+ if(window.PZGPhotoTools)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const s=el('script');s.src='https://cdn.photozonegraphy.com/js/photo-recipe-tools.js?v=r1';s.onload=resolve;
+  s.onerror=()=>reject(Error('Could not load image processing.'));document.head.append(s);
+ });
+}
+function scopeFor(scope){
+ const list=selected();
+ if(!scope)return list;
+ const {n,mode}=scope;
+ if(n>list.length)throw Error('Only '+list.length+' photos selected.');
+ const result=mode==='first'?list.slice(0,n):mode==='except first'?list.slice(n):mode==='last'?list.slice(-n):mode==='only'?[list[n-1]]:list.filter((_,i)=>i!==n-1);
+ if(!result.length)throw Error('Choose at least one photo.');
+ return result;
+}
+function resultActions(){
+ const box=$('plan');box.replaceChildren();
+ const row=el('div','','line result');
+ row.append(button('Download',()=>dispatch('download'),'go'),button('Upload',()=>dispatch('upload photos')),button('Save to Cloud',()=>dispatch('save to cloud')));
+ if(lastPlan?.command)row.append(button('Save recipe',()=>run(()=>remember())));
+ box.append(row);
+ for(const x of selected()){
+  if(!x.original)continue;
+  const a=el('article'),compare=el('div','','pair');
+  for(const [src,label] of [[x.original,'Original'],[x.file,'Current']]){
+   const tile=el('div'),img=el('img'),url=URL.createObjectURL(src);
+   img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.alt=label;img.src=url;
+   tile.append(img,el('small',label+' · '+(src.size/1000).toFixed(1)+' KB'));compare.append(tile);
+  }
+  a.append(compare,el('small',x.file.name+' · '+(x.detail||'')));box.append(a);
+ }
+}
+async function execute(plan){
+ const stamp=epoch,list=scopeFor(plan.selection),o=plan.options;
+ if(!root.isConnected)return;
+ if(o.remote){
+  const c=await api('list');
+  const r=await fetch('/cloud-tools/api.php',{method:'POST',body:new URLSearchParams({action:'recipe_limits',csrf_token:c.csrf})});
+  const limits=await r.json().catch(()=>null);
+  const cost=limits?.costs?.[o.remote];
+  if(!r.ok||!cost)throw Error('This server tool is restricted. Use the on-device recipe instead.');
+  if(list.length*cost>limits.left)throw Error('Insufficient Cloud Tools credits for this batch.');
+  if(list.length>5)throw Error('Select up to five photos per minute for Cloud Tools.');
+  if(list.some(x=>(plan.fromOriginal&&x.original||x.file).size>limits.maxBytes))throw Error('An image exceeds your Cloud Tools size limit.');
+  if(epoch!==stamp)return;
+  if(!await decide('Send '+list.length+' photo(s) to Cloud Tools for processing? Uses '+cost*list.length+' of '+limits.left+' available credits. Completed files count even if another file fails.'))return;
+  data=c;
+ }
+ if(epoch!==stamp)return;
+ await recipeTools();
+ const failures=[];let done=0,bytes=0;
+ $('progress').hidden=false;$('progress').max=list.length;
+ try{
+  for(const [i,x] of list.entries()){
+   if(epoch!==stamp)break;
+   $('progress').value=i;
+   const progress=s=>{if(epoch===stamp)note((i+1)+' / '+list.length+' · '+s);};
+   progress(x.file.name);
+   try{
+    const source=plan.fromOriginal&&x.original||x.file;
+    const out=await PZGPhotoTools.process(source,o,decode,progress,data?.csrf);
+    if(epoch!==stamp)break;
+    bytes+=out.file.size;
+    if(bytes>256000000)throw Error('Batch exceeds 256 MB. Select fewer photos.');
+    record(x,out.file,out.detail);done++;
+   }catch(e){failures.push(x.file.name+' · '+e.message);if(o.remote)break;}
+  }
+ }finally{$('progress').hidden=true;}
+ if(epoch!==stamp)return;
+ if(done)lastPlan=plan;
+ $('own').checked=false;$('analysis').replaceChildren();
+ if(plan.selection)items.forEach(x=>x.on=list.includes(x));
+ redraw();resultActions();
+ note([done+' of '+list.length+' edited. Originals kept in this chat.',...failures].join('\n'));
+ if(!done&&o.target&&!o.shrink&&!o.remote&&plan.command&&!plan.selection&&failures.some(x=>x.includes('Size target missed'))){
+  $('plan').prepend(button('Try allowing smaller dimensions',()=>dispatch(plan.command+' allow smaller dimensions')));
+ }
+ if(done===list.length&&plan.launch){
+  if(['schedule','review','draft'].includes(plan.launch))review(plan);
+  else if(plan.launch==='download')await downloadSelection();
+  else if(plan.launch==='cloud')await saveSelection();
+ }
+}
+async function downloadSelection(){
+ const files=selected().map(x=>x.file);await recipeTools();
+ await PZGPhotoTools.download(files,el('a'));
+}
+async function saveSelection(){
+ const files=selected().map(x=>x.file);
+ if(await decide('Save '+files.length+' selected file(s) to your PhotoZone Cloud storage?')){
+  await recipeTools();await PZGPhotoTools.saveCloud(files);
+ }
+}
+function review(plan){
+ $('plan').replaceChildren();$('controls').hidden=false;$('review').hidden=!items.length;
+ if(plan.selection)$('selectionList').open=true;
+ if(items.some(x=>x.on&&x.original&&x.file!==x.original))note('Uploading the current edits. Restore originals to upload the source files instead.');
+ $('draft').checked=plan.launch==='draft';$('own').checked=false;
+ $('schedule').open=plan.launch==='schedule'||!!plan.date;
+ $('date').value=plan.date||'';
+ $('overflow').value='0';
+ $('quota').textContent='Checking allowances…';
+ const version=++revision;
+ refresh(version).then(()=>{if(version===revision)reveal($('controls'));}).catch(e=>{if(version!==revision)return;$('quota').textContent=e.message+' Refresh to check again.';});
+ reveal($('controls'));
+}
+function dispatch(raw){
+ const request=raw;
+ if(loading||!view)return;
+ revision++;
+ $('plan').replaceChildren();$('analysis').replaceChildren();$('controls').hidden=true;
+ const recipes=window.PZGRecipes;
+ $('selectionList').open=false;$('own').checked=false;
+ let plan=recipes.parse(raw,!!items.length,lastPlan?.options);
+ if(plan?.kind==='use'){
+  const saved=presets().find(p=>p.name.toLowerCase()===plan.name);
+  if(!saved){showPresets();note('Choose a saved recipe.');return;}
+  raw=saved.command;plan=recipes.parse(raw,true);
+  if(plan?.kind!=='edit'){note('This saved recipe is unavailable.');return;}
+  plan.launch=null;plan.date=null;plan.selection=null;
+ }
+ if(!plan){note('Try “compress to 500 KB” or “convert to WebP”.');return;}
+ const {kind,options:o}=plan;
+ const fixed=plan.fixes.length?'Interpreted '+plan.fixes.join(', ')+'.\n':'';
+ note(fixed+raw);
+ pendingPlan=null;
+ if(kind==='clarify'){
+  note(fixed+plan.message);
+  const row=el('div','','line result');
+  const choices=plan.message.startsWith('What width')?['Resize to 1080px','Resize to 1600px','Resize to 2048px']:
+   plan.message.startsWith('Choose WebP')?['WebP','JPEG','PNG']:
+   plan.message.startsWith('Choose a crop')?['Crop square','Crop 4:5','Crop 16:9']:
+   plan.message.startsWith('Rotate by')?['Rotate 90','Rotate 180','Rotate 270']:[];
+  for(const cmd of choices)row.append(button(cmd,()=>dispatch(cmd)));
+  if(choices.length)$('plan').append(row);return;
+ }
+ if(kind==='recipes'){showPresets();return;}
+ if(kind==='remember')return run(()=>remember(plan.name));
+ if(kind==='library'||kind==='queue'){
+  $('controls').hidden=false;
+  const dest=kind==='library'?$('openLibrary').closest('details'):$('queue');
+  dest.open=true;
+  return run(async()=>{await refresh();if(kind==='library')await library();reveal(dest);});
+ }
+ if(!items.length||plan.selection?.n>items.filter(x=>x.on).length){pendingPlan=request;note(fixed+'Add photos to continue with “'+request+'”.'+(kind==='edit'?'\n'+summary(o):''));return;}
+ if(['compare','qr','raw','exif'].includes(kind)){if(kind==='compare'&&selected().length<2){pendingPlan=request;note('Add or select two or more photos to compare.');return;}$(kind).click();return;}
+ if(['restore','undo','redo'].includes(kind)){
+  let done=0;
+  for(const x of selected()){
+   const before=x.file;move(x,kind);if(before!==x.file)done++;
+  }
+  note(done?({restore:'Restored originals',undo:'Undid the last edit',redo:'Reapplied the last edit'})[kind]+' · '+done+' photo'+(done===1?'':'s'):'Nothing to '+kind+'.');
+  $('own').checked=false;redraw();resultActions();return;
+ }
+ if(plan.selection&&kind!=='edit'){
+  const chosen=scopeFor(plan.selection);items.forEach(x=>x.on=chosen.includes(x));redraw();
+ }
+ if(['review','schedule','draft'].includes(kind)){review(plan);return;}
+ if(kind==='download')return run(downloadSelection);
+ if(kind==='cloud')return run(saveSelection);
+ if(kind!=='edit')return;
+ plan.command=recipes.parse(raw,true)?.kind==='edit'?raw:null;
+ const group=scopeFor(plan.selection),count=group.length;
+ const box=$('plan'),row=el('div','','line result');
+ box.append(el('b',plan.id?'Recipe #'+plan.id:'Edit '+count+' photo'+(count===1?'':'s')),el('p',summary(o)));
+ if(plan.selection)box.append(el('small','Selected · '+group.map(x=>x.file.name).join(', ')));
+ if(group.some(isRaw))box.append(el('small','RAW edits use half-resolution previews.'));
+ if(o.compress&&!o.target&&!o.percent&&!o.remote&&request===raw){
+  const targets=el('div','','line result');
+  for(const size of ['200 KB','500 KB','1 MB'])targets.append(button(size,()=>dispatch(raw+' under '+size)));
+  box.append(targets);
+ }
+ if(o.format==='jpeg')box.append(el('small','Transparent areas will become white.'));
+ if(o.cutout&&!o.remote)box.append(el('small','On-device background removal downloads a model on first use.'));
+ if(plan.fromOriginal)box.append(el('small','Starting from the originals.'));
+ if(plan.launch)box.append(el('small','Next · '+plan.launch+(plan.date?' · '+plan.date.replace('T',' '):'')));
+ row.append(button(o.remote?'Check credits':'Apply edits',()=>run(()=>execute(plan)),'go'),button('Cancel',()=>{box.replaceChildren();note('');}));
+ box.append(row);reveal();
+}
+function suggestions(){
+ if(!view?.suggest)return;
+ if(loading||!items.length){view.suggest([]);return;}
+ const on=items.filter(x=>x.on);
+ const chips=[];
+ const push=(label,cmd)=>chips.push([label,cmd]);
+ if(on.some(x=>x.past?.length))push('Undo','undo');
+ if(on.some(x=>x.future?.length))push('Redo','redo');
+ if(on.some(x=>x.original)){push('Download','download');push('Restore original','restore');}
+ if(on.some(isRaw))push('Develop RAW','develop raw');
+ if(on.some(x=>/certif|qr[-_]/i.test(x.file.name))||location.pathname.includes('certificates'))push('Verify QR','verify certificate');
+ if(on.length)push(on.length>1?'Upload selected ('+on.length+')':'Upload photo','upload photos');
+
+ push('Schedule upload','schedule photos');
+ push('Compress','compress');push('Remove background','remove background');
+ if(items.length>1)push('Select photos','select');
+ push('Resize','resize');push('Convert','convert');
+ if(on.length>1)push('Best frame','compare photos');
+ push('Crop','crop');push('EXIF','read exif');push('Verify QR','verify certificate');
+ push('Social kit','social kit');
+ view.suggest([...new Map(chips)]);
+}
+
 async function mount(context,files=[],mode){
+ if(loading){if(root.isConnected)reveal();return;}
  view=context;chat=context.ask;
  context.chat.append(root);
- if(loading){reveal();return;}
- note('');
- if(files.length){$('selectionList').open=false;$('own').checked=false;$('analysis').replaceChildren();}
+ revision++;note('');$('controls').hidden=true;$('plan').replaceChildren();
+ $('selectionList').open=mode==='select';$('own').checked=false;$('analysis').replaceChildren();
+ $('prefs').open=mode==='settings';$('queue').open=mode==='queue';
+ const excess=items.length+files.length>20;
  add(files);
- $('prefs').open=mode==='settings';
- $('queue').open=mode==='queue';
- if(mode==='schedule')$('schedule').open=true;
- if(mode==='review')$('selectionList').open=false;
- const target=mode==='settings'?$('prefs'):mode==='queue'?$('queue'):mode==='review'&&items.length?$('review'):root;
- reveal(target);
- const version=++revision;
- try{await refresh(version);if(version===revision&&mode)reveal(target);}
- catch(e){if(version===revision){$('quota').textContent=e.message+' Use Refresh to check again.';}}
+ if(excess){pendingPlan=null;reveal();return;}
+ try{
+  if(mode?.command||files.length&&pendingPlan)return await dispatch(mode?.command||pendingPlan);
+  pendingPlan=null;
+  if(mode==='schedule'||mode==='review')return review({launch:mode});
+  if(mode==='settings'||mode==='queue'){
+   $('controls').hidden=false;
+   const target=mode==='settings'?$('prefs'):$('queue');
+   reveal(target);
+   const version=++revision;
+   try{await refresh(version);if(version===revision)reveal(target);}
+   catch(e){if(version===revision)$('quota').textContent=e.message+' Use Refresh to check again.';}
+  }else if(mode==='select')reveal();
+  else{root.remove();if(items.length)context.ready?.(items.length);}
+ }catch(e){fail(e);}
 }
 function reset(){
- revision++;root.remove();
+ revision++;epoch++;pendingPlan=null;lastPlan=null;view=null;root.remove();
  if(cancelDecision)cancelDecision();
  if(loading){view=null;return;}
+ chat=null;$('decision').replaceChildren();
  clear();data=null;$('jobs').replaceChildren();$('shares').replaceChildren();$('library').replaceChildren();
  $('quota').textContent='Checking availability…';$('date').value='';$('overflow').value='0';$('draft').checked=false;
 }
-window.PhotoZoneStudio={mount,reset};
+window.PhotoZoneStudio={mount,reset,previous:()=>lastPlan?.options};
 function launch(b){
  if(window.PZGNavbar?.openPhotos)window.PZGNavbar.openPhotos(b.dataset.photoStudio==='settings'?'settings':'queue');
  else if(window.PZGNavbar?.openAI)window.PZGNavbar.openAI('Upload these images for me');
