@@ -103,6 +103,17 @@
 .pza-used{margin:8px 0 0;font-size:12px;color:var(--acc)}
 .pza-acts{display:grid;gap:8px;margin-top:10px}.pza-act{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.pza-act b{display:block;font-size:13.5px}.pza-act span{display:block;margin-top:2px;color:var(--mute);font-size:12.5px}.pza-act-r{display:flex;gap:8px;margin-top:8px}.pza-abtn{height:30px;padding:0 12px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:12.5px;cursor:pointer}.pza-abtn.ghost{background:#f3f4f8;color:#4a5160}.pza-abtn:disabled{opacity:.5;cursor:default}.pza-act-m{margin:6px 0 0;font-size:12.5px;color:var(--acc)}
 .pza-act .pza-abtn{background:var(--acc)!important;color:#fff!important;font-weight:600}.pza-act .pza-abtn.ghost{background:#f3f4f8!important;color:#4a5160!important;font-weight:500}
+.pza .pza-photo-row{display:flex;align-items:center;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.pza .pza-photo-row button,.pza .pza-photo-action{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:12px;font-size:13px;line-height:18px;font-weight:600;color:#5141b8;background:#f1efff;border:1px solid #e3ddff;cursor:pointer}
+.pza .pza-photo-row button+button{background:transparent;color:#515f75;border-color:transparent;margin-left:auto;font-size:12px}
+.pza .pza-photo-row button:hover,.pza .pza-photo-action:hover{background:#e8e5ff;color:#4235b7}
+.pza .pza-photo-rail{display:flex;gap:7px;overflow:auto;align-items:center;padding:0 0 6px}
+.pza .pza-photo-rail:empty,.pza .pza-photo-action[hidden]{display:none}
+.pza .pza-photo-rail button{width:52px;height:52px;flex:none;border-radius:11px;position:relative;overflow:hidden;background:#eff2fb;color:#5748b7;cursor:pointer;font-size:11px}
+.pza .pza-photo-rail img{width:100%;height:100%;object-fit:cover}
+.pza .pza-photo-rail button:after{content:'×';position:absolute;top:2px;right:2px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#17203cc9;color:white;font-size:15px}
+.pza .pza-photo-action{margin-bottom:7px;color:white;background:linear-gradient(105deg,#7454ec,#1889dc);border:0}
+.pza .pza-photo-card{display:block;min-width:0;margin:8px 0 12px}
 .pza-foot{padding:4px 14px calc(10px + env(safe-area-inset-bottom));border-top:0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 24%)}
 .pza-comp{position:relative}.pza-comp:before{content:"";position:absolute;inset:-3px;border-radius:22px;background:linear-gradient(120deg,var(--n1),var(--n2),var(--n3),var(--n4));filter:blur(12px);opacity:0;transition:opacity .3s;pointer-events:none}.pza-comp:focus-within:before{opacity:.26}.pza-busy .pza-comp:before{opacity:.5;animation:pzaGlow 1.6s ease-in-out infinite}
 .pza-in{position:relative;z-index:1;display:block;padding:10px 10px 8px 14px;border:1px solid #d9dde4;border-radius:19px;background:#fff;transition:border-color .18s}
@@ -566,22 +577,52 @@
         D.addEventListener('click', function (e) { if (tools.classList.contains('open') && !tools.contains(e.target)) tools.classList.remove('open'); });
 
         /* ---------- asking ---------- */
-        function openPhotos(files) {
-            return ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=1', function(){return !!window.PhotoZoneStudio;})
-                .then(function(){return window.PhotoZoneStudio(files || [], function(q){ta.value=q.slice(0,ctx.len());ta.dispatchEvent(new Event('input'));ta.focus();});})
-                .catch(function(){window.location.href='/upload_image?studio=1';});
+        var picker=mk('input'), row=mk('div','pza-photo-row'), rail=mk('div','pza-photo-rail'), photoSuggestion=mk('button','pza-photo-action','Upload these images for me');
+        picker.type='file';picker.multiple=true;picker.hidden=true;picker.accept='image/*,.cr2,.cr3,.dng,.arw,.nef,.raf,.orf,.rw2';
+        function photoTool(label,svg,click){
+            var b=mk('button');b.type='button';
+            b.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+svg+'</svg>';
+            b.append(D.createTextNode(label));b.onclick=click;row.append(b);return b;
         }
-        var photoButton=mk('button','pza-chip','＋ Photos & scheduled uploads');
-        photoButton.type='button';
-        photoButton.onclick=function(){openPhotos();};
-        form.before(photoButton);
+        var attach=photoTool('Add photos','<rect x="3" y="5" width="16" height="16" rx="4"/><path d="M3 16l5-5 4 4 2-2 5 5M18 2v6m-3-3h6"/>',function(){picker.click();});
+        photoTool('Scheduled','<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h3"/>',function(){openPhotos([],'queue');});
+        photoSuggestion.type='button';photoSuggestion.hidden=true;photoSuggestion.onclick=function(){openPhotos([],'review');};
+        form.querySelector('.pza-in').prepend(row,picker,rail,photoSuggestion);
+        var photoLoad,photoSession=0;
+        function updateFiles(items,remove,working){
+            rail.replaceChildren();
+            attach.disabled=working;
+            items.forEach(function(x){
+                var b=mk('button');b.type='button';b.disabled=working;b.title='Remove '+x.file.name;b.setAttribute('aria-label',b.title);
+                if(x.file.type.startsWith('image/')){var i=mk('img');i.src=x.url;i.alt='';b.append(i);}else b.textContent='RAW';
+                b.onclick=function(){remove(x);};rail.append(b);
+            });
+            var count=items.filter(function(x){return x.on;}).length;
+            photoSuggestion.hidden=!count||working;
+            photoSuggestion.textContent=count>1?'Upload these images for me ('+count+')':'Upload this photo';
+        }
+        function openPhotos(files,mode){
+            setView('chat');
+            var session=photoSession;
+            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=chat3',function(){return !!window.PhotoZoneStudio?.mount;});
+            return photoLoad.then(function(){
+                if(session!==photoSession)return;
+                var hello=chat.querySelector('.pza-hello');if(hello)hello.remove();
+                return window.PhotoZoneStudio.mount({chat:chat,body:body,update:updateFiles,choose:function(){picker.click();},ask:function(q){ta.value=q.slice(0,ctx.len());onInput();ta.focus();}},files||[],mode);
+            }).catch(function(){
+                photoLoad=null;chat.append(errNode('Could not load the photo tools.',function(){openPhotos(files,mode);}));body.scrollTop=body.scrollHeight;
+            });
+        }
+        picker.onchange=function(){var files=Array.from(picker.files);picker.value='';if(files.length)openPhotos(files);};
         panel.addEventListener('dragover',function(e){if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();});
         panel.addEventListener('drop',function(e){if(e.dataTransfer.files.length){e.preventDefault();openPhotos(Array.from(e.dataTransfer.files));}});
         ta.addEventListener('paste',function(e){if(e.clipboardData.files.length){e.preventDefault();openPhotos(Array.from(e.clipboardData.files));}});
         function ask(text, suggestionId) {
             var qs = String(text == null ? ta.value : text).trim();
-            if (/^(?:please )?(?:upload|schedule) (?:these |my |the )?(?:photos|images|pictures)(?: for me)?[.!]?$/i.test(qs)) { ta.value=''; return openPhotos(); }
-            if (/verif.*certificat|certificat.*verif/i.test(qs)) photoButton.textContent='Attach certificate to scan its QR code';
+            if (/^(?:please )?(?:upload|schedule) (?:these |this |my |the )?(?:photos?|images?|pictures?)(?: for me)?[.!]?$/i.test(qs)) {
+                ta.value='';onInput();return openPhotos([],/schedule/i.test(qs)?'schedule':'review');
+            }
+            if (/verif.*certificat|certificat.*verif/i.test(qs)) attach.lastChild.textContent='Add certificate';
             if (!qs || busy || locked || qs.length > ctx.len()) return Promise.resolve();
             setView('chat'); clearFollow();
             var hello = chat.querySelector('.pza-hello'); if (hello) hello.remove();
@@ -632,6 +673,7 @@
             }).then(function () { clearTimeout(to); setBusy(false); if (!locked && matchMedia('(min-width:768px)').matches) ta.focus(); });
         }
         function reset(silent) {
+            photoSession++;window.PhotoZoneStudio?.reset?.();updateFiles([],null,false);attach.lastChild.textContent='Add photos';
             if (busy) return;
             ta.value = ''; onInput(); saveDraft(); thread = ''; turnsMem = []; chat.replaceChildren(); if (!silent) chat.append(welcome());
             setView('chat'); body.scrollTop = 0; persist();
@@ -801,8 +843,8 @@
         panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
         D.addEventListener('visibilitychange', function () { if (!D.hidden && isOpen()) refreshQuota(); });
         function applyBanner() { bannerEl.hidden = !cfg().banner; bannerEl.textContent = cfg().banner || ''; }
-        function open(qs, restore) {
-            if (!Number.isInteger(cfg().userId) && ctx.pending()) { ctx.pending().then(function () { if (Number.isInteger(cfg().userId)) open(qs, restore); }); return; }
+        function open(qs, restore, photos) {
+            if (!Number.isInteger(cfg().userId) && ctx.pending()) { ctx.pending().then(function () { if (Number.isInteger(cfg().userId)) open(qs, restore, photos); }); return; }
             opener = D.activeElement; panel.hidden = false;
             if (!restore) { R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400); }
             R.classList.add('pz-ai-open'); launcher.setAttribute('aria-expanded', 'true'); ta.maxLength = ctx.len(); ta.placeholder = placeholderFor(); applyBanner(); drawTools();
@@ -818,7 +860,7 @@
             requestAnimationFrame(autosize); refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
             if (ctx.blocked()) lockBlocked();
             if (!restore) setTimeout(function () { if (!locked) ta.focus(); }, 60);
-            if (qs) ask(qs);
+            if (photos) openPhotos([],photos);else if (qs) ask(qs);
         }
         function close() {
             clearInterval(poll); panel.hidden = true; R.classList.remove('pz-ai-open'); R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400);

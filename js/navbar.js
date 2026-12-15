@@ -1386,10 +1386,10 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     function aiIcon(s) {
       return '<svg class="ai-ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="url(#pzAiG)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94"/><path d="M9.69 8h11.48"/><path d="m7.38 12 5.74-9.94"/><path d="M9.69 16 3.95 6.06"/><path d="M14.31 16H2.83"/><path d="m16.62 12-5.74 9.94"/></svg>';
     }
-    function openHelpChat(q, restore) {
-      const go = () => { if (!aiUI) aiUI = window.PZGAI.create(aiCtx()); aiUI.open(q, restore); };
+    function openHelpChat(q, restore, photos) {
+      const go = () => { if (!aiUI) aiUI = window.PZGAI.create(aiCtx()); aiUI.open(q, restore, photos); };
       if (window.PZGAI) return go();
-      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=8', () => !!window.PZGAI).then(go).catch(() => { });
+      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=chat3', () => !!window.PZGAI).then(go).catch(() => { });
     }
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) { try { sessionStorage.removeItem(AI_KEY); } catch (err) { } } });
     // Stuck hint: a small dot on the AI button when an error message shows on a Cloud, Transfer or upload page.
@@ -1951,7 +1951,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     }, 800);
     renderAll(); Side.init();
     window.PZGNavbar = {
-      aiRelease: "navbar-ai-5", openAI: (q) => openHelpChat(q || ''),
+      aiRelease: "navbar-ai-5", openPhotos: mode => openHelpChat("", false, mode || "queue"), openAI: (q) => openHelpChat(q || ''),
       closeAI: () => { if (aiUI && aiUI.isOpen()) aiUI.close(); }, setAction(c) {
         if (!c || (typeof c.onClick !== 'function' && !/^\/(?!\/)/.test(c.href || ''))) return;
         ACTION = { label: String(c.label || 'Action').slice(0, 24), short: String(c.short || c.label || 'Action').slice(0, 10), ic: P[c.icon] ? c.icon : 'plus', fn: typeof c.onClick === 'function' ? c.onClick : null, h: typeof c.onClick === 'function' ? '' : c.href };

@@ -6,66 +6,114 @@ const button=(txt,fn,cls='')=>Object.assign(el('button',txt,cls),{type:'button',
 const script=(path,key)=>window[key]?Promise.resolve():new Promise((resolve,reject)=>{
  const s=el('script');s.src='https://cdn.photozonegraphy.com/vendor/'+path;s.onload=resolve;s.onerror=()=>reject(Error('Unable to load photo tools.'));document.head.append(s);
 });
-const dialog=el('dialog'),root=el('div');
-dialog.append(root);document.body.append(dialog);
-dialog.style.cssText='padding:0;border:0;border-radius:22px;width:min(740px,95vw);max-height:92dvh;background:white;color:#142439;box-shadow:0 18px 80px #14243955;z-index:2147483647';
+const root=el('div','','pza-photo-card');
+root.setAttribute('data-pz-private','');
 const dom=root.attachShadow({mode:'open'});
-dom.innerHTML=`<style>
-*{box-sizing:border-box}section{padding:20px;font:14px/1.5 system-ui;color:#24354a}header,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}h2,h3,p{margin:5px 0 10px}h2{font-size:21px}h3{margin-top:20px;font-size:16px}
-button,input,select,textarea{font:inherit;border:1px solid #d7e0eb;border-radius:10px;background:#fff;padding:8px;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600;background:#f6f9fc}button:hover{border-color:#1375ac}button:disabled{opacity:.55;cursor:wait}.go{background:#1457af;color:white;border-color:#1457af}small{display:block;font-size:13px;color:#50647c;margin:7px 0}a{color:#1457af}article{border-top:1px solid #dfe6ed;padding:12px 0;overflow-wrap:anywhere}label{display:block;margin:8px 0}input[type=checkbox]{accent-color:#1457af}textarea{width:100%;display:block}img{width:72px;height:60px;object-fit:cover;border-radius:8px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(123px,1fr));gap:8px}.grid label{background:#f2f6fa;padding:8px;border-radius:12px;overflow-wrap:anywhere;margin:0}.grid img{width:100%;height:94px}.note{white-space:pre-line;background:#eef6ff;padding:12px;border-radius:12px;margin:10px 0}.note:empty{display:none}fieldset{border:0;padding:0;min-width:0}summary{cursor:pointer;font-weight:600;padding:10px 0}
-</style><section><header><h2>PhotoZone AI · Photos</h2><button id="close">Close</button></header>
-<div class="note" id="msg" role="status"></div><fieldset><div class="line"><button id="add">＋ Add photos</button><button id="compare">Compare frames</button><button id="exif">Camera settings</button><button id="raw">Develop RAW</button><button id="qr">Verify certificate</button><input type="file" multiple hidden accept="image/*,.cr2,.cr3,.dng,.arw,.nef,.raf,.orf,.rw2"></div>
-<small>Choose up to 20 files or drop them here. Comparisons, EXIF and QR reading run locally. Only a certificate ID is sent to verify a record.</small>
-<div id="grid" class="grid"></div><div id="analysis"></div>
-<div id="controls"><h3>Schedule for review</h3><p id="quota"></p>
+const sheet=Object.assign(el('link'),{rel:'stylesheet',href:'https://cdn.photozonegraphy.com/css/photo-studio.css?v=chat3'});
+dom.innerHTML=`<section>
+<header><strong><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="2"/><path d="M4 18l5-5 3 3 4-5 5 6"/></svg>Photo assistant</strong><button id="close" aria-label="Hide photo details">×</button></header>
+<div class="note" id="msg" role="status"></div><progress id="progress" hidden></progress>
+<div id="decision" hidden></div><fieldset>
+<button id="add">＋ Choose photos</button>
+<div id="empty"><b>Drop your photos here</b><small>Select up to 20 images or paste one into chat.</small></div>
+<div id="selection" hidden>
+<details id="selectionList"><summary id="count"></summary><div id="grid" class="grid"></div><button id="clear">Remove all photos</button></details>
+<div class="line tools"><button id="compare">Compare</button><button id="exif">Camera settings</button><button id="raw">Develop RAW</button><button id="qr">Verify certificate</button></div>
+<div id="analysis"></div></div>
+<div id="controls">
+<div class="line"><strong>Upload allowance</strong><button id="refresh">Refresh</button></div>
+<div id="quota" role="status">Checking availability…</div>
+<div id="review" hidden>
+<button id="fit">Select what fits today</button>
+<label class="check"><input id="draft" type="checkbox"> Review and edit AI drafts first</label>
+<details id="schedule"><summary>Schedule for later</summary>
 <label>Start in your local time <input id="date" type="datetime-local"></label>
-<label>Overflow <select id="overflow"><option value="0">Next available allowance</option><option value="1">Wait at least a day</option><option value="7">Wait at least a week</option></select></label>
-<label><input id="draft" type="checkbox"> Save as editable AI drafts before submission</label>
-<label><input id="own" type="checkbox"> These are my original photographs. I agree to the gallery licensing terms and authorise AI processing.</label>
-<small>One Help AI request per confirmed batch. Each photo uses upload AI tokens when processed. A resized photo is sent for AI processing. Originals stay in private storage under the site's retention policy. Processing starts when due, subject to quota and moderation. Drafts expire 14 days after their scheduled time.</small>
-<div class="line"><button id="save" class="go">Upload these images for me</button><button id="fit">Select first available</button><button id="clear">Clear</button></div>
-<details id="prefs"><summary>AI upload settings</summary><label>Notify me about delays after <select id="hours"></select></label><label><input id="learn" type="checkbox"> Use examples from my approved draft captions to match my writing style</label><button id="options">Save preferences</button></details>
-<h3>My approved photos</h3><button id="openLibrary">Group by category · Alt text · Social kit</button><div id="library"></div><div id="shares"></div><header><h3>Scheduled uploads and drafts</h3><button id="refresh">Refresh</button></header><div id="jobs"></div></div></fieldset></section>`;
-const $=id=>dom.getElementById(id), field=dom.querySelector('fieldset'),pick=dom.querySelector('[type=file]');
-let items=[],data,chat,loading=false;
-function note(s){$('msg').textContent=s;dialog.scrollTop=0;}
+<label>If I run out of uploads <select id="overflow"><option value="0">Use the next available slot</option><option value="1">Wait at least a day</option><option value="7">Wait at least a week</option></select></label></details>
+<label class="check"><input id="own" type="checkbox"> I own these photos and agree to gallery licensing and AI processing.</label>
+<button id="save" class="go">Upload selected photos</button>
+<small>One Help AI request per batch. Each photo uses upload AI tokens. AI prepares titles, captions, alt text, tags and categories before review.</small>
+<details><summary>Storage and privacy</summary><small>Originals are stored privately under the site retention policy. A resized copy goes to AI. Drafts expire 14 days after the scheduled time. Comparisons and QR scans run locally. Verification sends the certificate ID.</small></details>
+</div>
+<details id="queue"><summary>Scheduled uploads and drafts</summary><div id="jobs"></div></details>
+<details id="prefs"><summary>AI upload settings</summary><label>Remind me about delays after <select id="hours"></select></label><label class="check"><input id="learn" type="checkbox"> Match the style of my approved draft captions</label><button id="options">Save preferences</button></details>
+<details><summary>My approved photos</summary><button id="openLibrary">Group by category · Alt text · Social kit</button><div id="library"></div><div id="shares"></div></details>
+</div></fieldset></section>`;
+dom.prepend(sheet);
+const $=id=>dom.getElementById(id),field=dom.querySelector('fieldset');
+let items=[],data,chat,loading=false,view,revision=0,cancelDecision;
+function reveal(target=root){
+ if(!root.isConnected||!view)return;
+ const b=view.body;
+ b.scrollTop+=target.getBoundingClientRect().top-b.getBoundingClientRect().top-10;
+}
+function note(s){$('msg').textContent=s;reveal();}
 function fail(e){note(e.message||'Please try again.');}
-function lock(v){loading=v;field.disabled=v;$('close').disabled=v;}
+function lock(v){loading=v;field.disabled=v;$('close').disabled=v;syncRail();}
 function leave(e){if(loading){e.preventDefault();e.returnValue=true;}}
 window.addEventListener('beforeunload',leave);
-dialog.oncancel=e=>{if(loading)e.preventDefault();};
-$('close').onclick=()=>dialog.close();
+function decide(question,value){
+ return new Promise(resolve=>{
+  const box=$('decision');box.hidden=false;box.replaceChildren(el('b',question));
+  const input=el('input');if(value!==undefined){input.value=value;box.append(input);}
+  function finish(v){cancelDecision=null;box.hidden=true;box.replaceChildren();resolve(v);}
+  cancelDecision=()=>finish(false);
+  box.append(button('Cancel',()=>finish(false)),button('Continue',()=>finish(value===undefined?true:input.value),'go'));
+  reveal(box);
+ });
+}
+$('close').onclick=()=>{root.remove();revision++;};
+function syncRail(){view?.update(items,x=>{
+ if(loading)return;
+ items=items.filter(i=>i!==x);URL.revokeObjectURL(x.url);$('own').checked=false;redraw();
+},loading);}
 async function api(op,args={}){
  const body=new FormData();body.append('op',op);body.append('csrf',data?.csrf||'');
  Object.entries(args).forEach(([k,v])=>body.append(k,v));
  const r=await fetch('/ai-search/photos',{method:'POST',headers:{'X-PZG-Help':'1'},body});
- const d=await r.json().catch(()=>null);if(!r.ok||!d||d.error)throw Error(d?.error||'Transfer unavailable. Check your file size and refresh the queue.');return d;
+ const d=await r.json().catch(()=>null);if(!r.ok||!d||d.error)throw Error(d?.error||(op==='stage'?'Could not save this photo. Check the file size and refresh the queue.':'Could not load photo details (HTTP '+r.status+').'));return d;
 }
 async function help(action,args={}){
  const r=await fetch('/ai-search/help-ai',{method:'POST',headers:{'X-PZG-Help':'1','Content-Type':'application/json'},body:JSON.stringify({action,...args})});
  const d=await r.json();if(!r.ok||d.error)throw Error(d.error||'AI unavailable.');return d;
 }
 function redraw(){
+ syncRail();
+ $('empty').hidden=$('add').hidden=!!items.length;
+ $('selection').hidden=$('review').hidden=!items.length;
+ $('fit').hidden=!data||items.length<=data.cap.now;
+ $('compare').hidden=items.length<2;
+ $('raw').hidden=!items.some(isRaw);
+ const n=items.filter(i=>i.on).length;
+ $('count').textContent=n+' of '+items.length+' selected · Choose photos';
+ $('save').textContent=n?'Upload '+n+(n===1?' photo':' photos'):'Select photos to upload';
+ $('save').disabled=!n;
  $('grid').replaceChildren();
  for(const item of items){
-  const l=el('label'),img=el('img'),c=el('input');img.src=item.url;img.alt='';c.type='checkbox';c.checked=item.on;c.onchange=()=>item.on=c.checked;
-  l.append(img,c,document.createTextNode(item.file.name),el('small',item.detail||`${(item.file.size/1048576).toFixed(1)} MB`));$('grid').append(l);
+  const l=el('label'),img=el('img'),c=el('input');img.src=item.url;img.alt='';c.type='checkbox';c.checked=item.on;c.onchange=()=>{item.on=c.checked;$('own').checked=false;redraw();};
+  l.title=item.file.name;l.append(isRaw(item)?el('b','RAW'):img,c,el('span',item.file.name),el('small',item.detail||`${(item.file.size/1048576).toFixed(1)} MB`));$('grid').append(l);
  }
 }
 function add(files){if(loading)return;for(const file of files){if(items.length>=20){note('Select up to 20 at a time.');break;}items.push({file,url:URL.createObjectURL(file),on:true});}redraw();}
 function selected(){const s=items.filter(x=>x.on);if(!s.length)throw Error('Select at least one photograph.');return s;}
 function clear(){items.forEach(i=>URL.revokeObjectURL(i.url));items=[];$('analysis').replaceChildren();$('own').checked=false;redraw();}
-$('add').onclick=()=>pick.click();pick.onchange=()=>{add(pick.files);pick.value='';};
+$('add').onclick=()=>view.choose();
 $('clear').onclick=clear;
-dialog.ondragover=e=>e.preventDefault();dialog.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files);};
-dialog.onpaste=e=>{if(e.clipboardData.files.length)add(e.clipboardData.files);};
-$('fit').onclick=()=>{items.forEach((x,i)=>x.on=i<data.cap.now);redraw();};
+$('fit').onclick=()=>{$('selectionList').open=true;$('own').checked=false;items.forEach((x,i)=>x.on=i<data.cap.now);redraw();};
 function due(input){return input.value?Math.floor(new Date(input.value).getTime()/1000):0;}
-async function refresh(){
- const d=await api('list');data=d;
- const c=d.cap,q=await help('quota');
- $('controls').hidden=false;
- $('quota').textContent=`${c.daily} daily · ${c.weekly} rolling weekly · ${c.pending} queued · ${c.now} upload slots available now. ${c.storage===null?'Unlimited':Math.floor(c.storage/1048576)+' MB'} storage left. ${q.quota?.left??0} Help requests · ${c.tokens.toLocaleString()} AI tokens. JPEG, PNG or WebP up to ${Math.floor(c.max/1048576)} MB each.`;
+async function refresh(version=++revision){
+ const d=await api('list');
+ if(version!==revision)return;
+ data=d;
+ const c=d.cap;
+ const q=await help('quota').catch(()=>({}));
+ if(version!==revision)return;
+ $('quota').replaceChildren(el('b',c.now+' uploads available now'),
+  el('small',c.daily+' left today · '+c.weekly+' left in 7 days · '+c.pending+' queued'),
+  el('small',(q.quota?.left??'—')+' Help requests · '+c.tokens.toLocaleString()+' AI tokens · '+(c.storage===null?'Unlimited':Math.floor(c.storage/1048576)+' MB')+' storage left'),
+  el('small','JPEG, PNG or WebP · up to '+Math.floor(c.max/1048576)+' MB each'));
+ $('fit').hidden=items.length<=c.now;
+ $('fit').disabled=!c.now;
+ $('queue').querySelector('summary').textContent='Scheduled uploads and drafts · '+c.pending;
  $('hours').replaceChildren(...c.hours.map(h=>new Option(h+' hours',h,false,h===c.remind)));$('learn').checked=c.learn;
  $('shares').replaceChildren();
  for(const s of d.shares||[]){
@@ -99,7 +147,7 @@ async function refresh(){
     if(j.state==='waiting'&&!date.value)throw Error('Choose a new time.');
     const payload=Object.fromEntries(Object.entries(args).map(([k,v])=>[k,v.value]));
     await api(j.state==='draft'?'approve':'schedule',{id:j.id,due:due(date),...payload});await refresh();
-   }),button('Cancel',async()=>{if(confirm('Cancel this upload and remove the staged files?')){await api('cancel',{id:j.id});await refresh();}}));a.append(controls);
+   }),button('Cancel',async()=>{if(await decide('Cancel this upload and remove the staged files?')){await api('cancel',{id:j.id});await refresh();}}));a.append(controls);
   }else if(j.result.photo_caption)a.append(el('p',j.result.photo_caption));
   $('jobs').append(a);
  }
@@ -119,7 +167,7 @@ async function library(before){
  if(!photos.length)box.append(el('small','No more approved photographs.'));
  for(const [name,group] of groups){
   const h=el('header');h.append(el('h3',name+' · '+group.length),button('Create album',async()=>{
-   const title=prompt('Album title for these '+group.length+' photos',name);if(!title)return;
+   const title=await decide('Album title for these '+group.length+' photos',name);if(!title)return;
    const a=await album('create',{title});let n=0;
    try{for(const p of group){await album('add_image',{album_id:a.album_id,image_id:p.id});n++;}}
    catch(e){throw Error(n+' photos added before stopping. '+e.message);}
@@ -168,7 +216,7 @@ async function library(before){
   }
  }
  if(missing.length)box.prepend(button('Suggest '+missing.length+' missing descriptions',()=>run(async()=>{
-  if(confirm('Generate suggestions using your upload AI tokens? Review each before saving.'))for(const fn of missing)await fn();
+  if(await decide('Generate suggestions using your upload AI tokens? Review each before saving.'))for(const fn of missing)await fn();
  })));
  if(photos.length===20)box.append(button('Older photos',()=>library(photos.at(-1).id)));
 }
@@ -182,11 +230,13 @@ async function save(){
  if(list.some(x=>x.file.size>c.max||!/^image\/(jpeg|png|webp)$/.test(x.file.type)))throw Error('Deselect files outside the displayed format or size limits.');
  const when=due($('date')),days=+$('overflow').value;
  if(when>Date.now()/1000+31*86400)throw Error('Schedule within 31 days.');
- if(!confirm(`Save ${list.length} photos? ${c.now} upload slots available now. ${c.tokens} AI tokens left. Estimated capacity for ${Math.floor(c.tokens/(c.estimate||1))} generations, subject to actual costs. Photos exceeding current allowances will wait for capacity.`))return;
+ if(!await decide(`Save ${list.length} photos? ${c.now} upload slots available now. ${c.tokens} AI tokens left. Estimated capacity for ${Math.floor(c.tokens/(c.estimate||1))} generations, subject to actual costs. Photos exceeding current allowances will wait for capacity.`))return;
  const {ticket}=await help('ask',{photoBatch:true,count:list.length,ownership:true,waitTokens:true,q:'Upload these images for me',request:crypto.randomUUID()});
  if(!ticket)throw Error('Batch request unavailable.');
  const failures=[];let saved=0;
+ $('progress').hidden=false;$('progress').max=list.length;
  for(const [slot,x] of list.entries()){
+  $('progress').value=slot;
   note(`Saving ${slot+1} of ${list.length} · Keep this page open. AI will prepare the title, caption, alt text, tags and categories after storage.`);
   try{
    const time=Math.max(when,slot>=c.now?Math.floor(Date.now()/1000)+days*86400:0);
@@ -195,12 +245,12 @@ async function save(){
    saved++;URL.revokeObjectURL(x.url);items=items.filter(i=>i!==x);redraw();
   }catch(e){failures.push(x.file.name+' · '+e.message);}
  }
- $('own').checked=false;
+ $('own').checked=false;$('progress').hidden=true;$('queue').open=true;
  note([`${saved} of ${list.length} saved and scheduled. You may leave now. Check this queue for progress.`,...failures].join('\n'));
- await refresh();
+ await refresh().catch(()=>{$('quota').textContent='Refresh to see the latest queue.';});
 }
-async function run(fn){if(loading)return;lock(true);try{await fn();}catch(e){fail(e);}finally{lock(false);}}
-$('refresh').onclick=()=>run(refresh);$('save').onclick=()=>run(save);
+async function run(fn){if(loading)return;revision++;lock(true);try{await fn();}catch(e){fail(e);}finally{lock(false);if(!view)reset();}}
+$('refresh').onclick=()=>run(async()=>{note('');await refresh();});$('save').onclick=()=>run(save);
 $('options').onclick=()=>run(async()=>{await api('options',{hours:$('hours').value,learn:+$('learn').checked});note('Preferences saved.');});
 function isRaw(x){return /\.(cr2|cr3|nef|arw|rw2|orf|dng|raf)$/i.test(x.file.name);}
 async function decode(x){
@@ -229,7 +279,7 @@ async function decode(x){
 }
 $('raw').onclick=()=>run(async()=>{
  const files=selected().filter(isRaw);if(!files.length)throw Error('Select a camera RAW file first.');
- if(!confirm('Replace the selected RAW attachments with half-resolution JPEG copies for gallery submission? The camera originals stay on your device. Check Camera settings first to read their metadata.'))return;
+ if(!await decide('Replace the selected RAW attachments with half-resolution JPEG copies for gallery submission? The camera originals stay on your device. Check Camera settings first to read their metadata.'))return;
  for(const x of files){
   const img=await decode(x),c=el('canvas');c.width=img.width;c.height=img.height;
   c.getContext('2d').drawImage(img,0,0);img.close();
@@ -255,7 +305,7 @@ $('compare').onclick=()=>run(async()=>{
   seen.push({p:tiny.data,name:x.file.name});x.detail=`Edge score ${score.toFixed(1)} · ${Math.round(400*clip/p.length)}% near clipping`+(similar?' · Similar to '+similar.name:'');
   if(score>best||!winner){best=score;winner=x;}
  }
- redraw();note('Strongest edge detail adjusted for clipping: '+winner.file.name+'. Compare similar frames by eye. Noise can raise this score.');
+ $('selectionList').open=true;redraw();note('Strongest edge detail adjusted for clipping: '+winner.file.name+'. Compare similar frames by eye. Noise can raise this score.');
 });
 $('exif').onclick=()=>run(async()=>{
  await script('exifr/7.1.3/full.umd.js','exifr');$('analysis').replaceChildren();
@@ -275,7 +325,7 @@ $('exif').onclick=()=>run(async()=>{
    for(const [key,value] of Object.entries(e))if(['number','string','boolean'].includes(typeof value))details.append(el('small',key+' · '+String(value).slice(0,220)));
    a.append(details);
   }
-  if(line&&chat)a.append(button('Ask about these settings',()=>{dialog.close();chat('Search the web for camera settings for this photo and suggest improvements. Explain tradeoffs. '+line);}));
+  if(line&&chat)a.append(button('Ask about these settings',()=>{chat('Search the web for camera settings for this photo and suggest improvements. Explain tradeoffs. '+line);}));
   $('analysis').append(a);
  }
 });
@@ -292,13 +342,38 @@ $('qr').onclick=()=>run(async()=>{
  note(r.found?'Record found for '+id+'. Compare the official details with your certificate.':'Certificate ID not found.');
  if(r.found)$('analysis').append(Object.assign(el('a','View official record'),{href:'/certificates/verify/'+encodeURIComponent(id),target:'_blank',rel:'noopener'}));
 });
-window.PhotoZoneStudio=async(files=[],ask=null,settings=false)=>{
- if(!dialog.open)dialog.showModal();
- if(loading)return;
- chat=ask;add(files);$('prefs').open=settings;
- $('controls').hidden=true;
- await run(async()=>{await refresh();if(settings)$('prefs').scrollIntoView();});
-};
-document.querySelectorAll('[data-photo-studio]').forEach(b=>b.onclick=()=>window.PhotoZoneStudio([],null,b.dataset.photoStudio==='settings'));
-if(document.querySelector('[data-photo-studio]')&&new URLSearchParams(location.search).has('studio'))window.PhotoZoneStudio();
+async function mount(context,files=[],mode){
+ view=context;chat=context.ask;
+ context.chat.append(root);
+ if(loading){reveal();return;}
+ note('');
+ if(files.length){$('selectionList').open=false;$('own').checked=false;$('analysis').replaceChildren();}
+ add(files);
+ $('prefs').open=mode==='settings';
+ $('queue').open=mode==='queue';
+ if(mode==='schedule')$('schedule').open=true;
+ if(mode==='review')$('selectionList').open=false;
+ const target=mode==='settings'?$('prefs'):mode==='queue'?$('queue'):mode==='review'&&items.length?$('review'):root;
+ reveal(target);
+ const version=++revision;
+ try{await refresh(version);if(version===revision&&mode)reveal(target);}
+ catch(e){if(version===revision){$('quota').textContent=e.message+' Use Refresh to check again.';}}
+}
+function reset(){
+ revision++;root.remove();
+ if(cancelDecision)cancelDecision();
+ if(loading){view=null;return;}
+ clear();data=null;$('jobs').replaceChildren();$('shares').replaceChildren();$('library').replaceChildren();
+ $('quota').textContent='Checking availability…';$('date').value='';$('overflow').value='0';$('draft').checked=false;
+}
+window.PhotoZoneStudio={mount,reset};
+function launch(b){
+ if(window.PZGNavbar?.openPhotos)window.PZGNavbar.openPhotos(b.dataset.photoStudio==='settings'?'settings':'queue');
+ else if(window.PZGNavbar?.openAI)window.PZGNavbar.openAI('Upload these images for me');
+}
+const triggers=document.querySelectorAll('[data-photo-studio]');
+triggers.forEach(b=>b.onclick=()=>launch(b));
+if(triggers.length&&new URLSearchParams(location.search).has('studio')){
+ if(window.PZGNavbar)launch(triggers[0]);else window.addEventListener('load',()=>launch(triggers[0]),{once:true});
+}
 })();
