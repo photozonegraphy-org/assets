@@ -6,25 +6,31 @@ const looks=['original','warm','cool','grayscale','sepia','vivid','dramatic','ma
 const axes={format:['webp','jpeg'],quality:Array.from({length:100},(_,i)=>i+1),
  width:Array.from({length:1000},(_,i)=>(i+1)*8),look:looks,rotation:[0,90,180,270]};
 const entries=Object.entries(axes);
-const total=Object.values(axes).reduce((n,a)=>n*a.length,1);
+const block=Object.values(axes).reduce((n,a)=>n*a.length,1);
+const ratios=[null,[1,1],[4,5],[3,2],[16,9],[9,16]];
+const total=block*ratios.length;
 function recipe(id){
  if(!Number.isSafeInteger(id)||id<1||id>total)throw Error('Choose a recipe from 1 to '+total+'.');
  const options={};let n=id-1;
  for(const [key,values] of entries){
   options[key]=values[n%values.length];n=Math.floor(n/values.length);
  }
+ if(n)options.cropRatio=ratios[n].slice();
  return options;
 }
 // Only fill unspecified settings for a numbered preset. Never round an explicit width.
 function match(options){
  const o={look:'original',rotation:0,quality:82,format:'webp',...options};
+ const ratio=o.cropRatio?ratios.findIndex(r=>r&&r.join(':')===o.cropRatio.join(':')):0;
+ if(ratio<0)return null;
+ delete o.cropRatio;
  if(Object.keys(o).some(k=>!Object.hasOwn(axes,k)&&k!=='compress'))return null;
  let index=0,place=1;
  for(const [key,values] of entries){
   const p=values.indexOf(o[key]);if(p<0)return null;
   index+=p*place;place*=values.length;
  }
- return index+1;
+ return index+1+ratio*block;
 }
 const styles=[
  [/^(?:prepare (?:these |photos )?for (?:the )?web|web export|optimize for web)$/, 'resize to 1920px webp quality 82'],
@@ -92,26 +98,55 @@ function normalize(raw){
  }).replace(/\s+/g,' ').trim();
  return {s,fixes};
 }
+// The browser requests only the feature selected by the local command router.
+const chunks={edit:'PZEditPlan',schedule:'PZSchedulePlan',certificate:'PZCertificate'};
+const loading=new Map();
+function load(name){
+ if(!Object.hasOwn(chunks,name))return Promise.reject(Error('Unsupported command.'));
+ const key=chunks[name];
+ if(root[key])return Promise.resolve(root[key]);
+ if(!loading.has(name))loading.set(name,new Promise((resolve,reject)=>{
+  const tag=document.createElement('script');
+  tag.src='https://cdn.photozonegraphy.com/js/photo-commands/'+name+'.js?v=c2';
+  const stop=()=>{tag.remove();loading.delete(name);reject(Error('Could not load this command. Please try again.'));};
+  const timer=setTimeout(stop,12000);
+  tag.onload=()=>{clearTimeout(timer);if(root[key])resolve(root[key]);else stop();};
+  tag.onerror=()=>{clearTimeout(timer);stop();};document.head.append(tag);
+ }));
+ return loading.get(name);
+}
+async function resolve(...args){
+ let plan=parse(...args);
+ while(plan?.kind==='load'){await load(plan.chunk);plan=parse(...args);}
+ return plan;
+}
+const server=typeof module!=='undefined'&&module.exports;
+const local=server?{edit:require('./photo-commands/edit.js'),schedule:require('./photo-commands/schedule.js')}:null;
+function part(name){return server?local[name]:root[chunks[name]];}
 function parse(raw,attached=false,previous=null){
  if(typeof raw!=='string'||!raw.trim()||raw.length>1000)return null;
  const literal=raw.trim().toLowerCase();
+ const clean=literal.replace(/[’‘]/g,"'");
+ const {s,fixes}=normalize(clean);
+ const negative=/\b(?:don't|do not|never|not|stop|avoid|cancel)\b|করো না|koro na/.test(s.replace(/ or not[?! .]*$/,''));
+ const cert=/\b(?:certificate|cert|qr)\b/.test(s);
+ if(!negative&&attached&&/^(?:check|verify|scan|read) (?:the |this )?(?:code|qr code)[.!?]*$/.test(s))return {kind:'qr',fixes};
+ const authenticity=/\b(?:genuine|authentic|authenticity|legit|real|fake|valid|validity|verify|check|confirm|read|decode)\b|আসল|নকল/.test(s);
+ if(!negative && ((cert&&authenticity&&(attached||!/^(where|what|why|is there)\b/.test(s)))||
+    (attached&&/^(?:is (?:it|this) (?:real|genuine|authentic|fake)|verify (?:it|this)|scan (?:it|this)|real or fake)[?.!]*$/.test(s))))return {kind:'qr',fixes};
+ if(attached&&/^(?:select|choose|manage) (?:photos|attachments)$/.test(s))return {kind:'select',fixes};
  if(/^(how|why|when|where|what|who|which|does|is |are |tell me|can i|should|explain|help me|research|search the web|find|suggest|recommend|show me how)\b|কিভাবে|কেন|কীভাবে/.test(literal))return null;
  if(/\b(?:how (?:do|can|to)|tell me|explain|why (?:do|is|did)|what (?:is|are)|is it possible|do you support|want to know)\b/.test(literal))return null;
  const style=styles.find(([pattern])=>pattern.test(literal));
  if(style)return parse(style[1],attached);
- const {s,fixes}=normalize(raw);
+
  const has=re=>re.test(s);
  const result=(kind,extra={})=>({kind,fixes,...extra});
  const issue=message=>result('clarify',{message});
- const named=literal.match(/^(?:use|apply|run) (?:my )?recipe (.+)$/);
- if(named&&!/^#?\d+$/.test(named[1]))return result('use',{name:named[1]});
- if(/^(?:save|remember) (?:this |my )?(?:recipe|settings)(?: as (.+))?$/.test(literal))return result('remember',{name:literal.split(' as ')[1]||''});
- if(/^(?:my recipes|recipes|show my recipes)$/.test(literal))return result('recipes');
- const indexed=s.match(/^(?:(?:use|apply|run) )?recipe #?(\d+)$/);
- if(indexed){try{return result('edit',{options:recipe(+indexed[1]),id:+indexed[1]});}catch(e){return issue(e.message);}}
+ if(/\brecipes?\b/.test(literal))return null;
  if(has(/\b(?:don't|do not|not|never|cancel|stop|avoid|except for me)\b|করো না|koro na/))return null;
  if(has(/^(?:please )?(undo|redo|restore|original|start over|revert)(?: (?:that|last edit|original|the original|photos|all|it))*[.!]?$/))return result(has(/\bundo\b/)?'undo':has(/\bredo\b/)?'redo':'restore');
- if(has(/^(?:do (?:that|it) again|repeat|same settings|apply last recipe)$/))return previous?result('edit',{options:{...previous}}):result('recipes');
+ if(has(/^(?:do (?:that|it) again|repeat|same settings|apply last edit)$/))return previous?result('edit',{options:{...previous}}):issue('Edit a photo first, then ask to repeat the edit.');
  if(/^(?:(?:show|view|open|my) )*(?:scheduled uploads?|upload queue|queue|schedule upload list)$/.test(literal))return result('queue');
  if(!attached&&has(/^(?:show |view |my )*draft$/))return result('queue');
  if(has(/^(?:upload|schedule) (?:limits?|quota|history|status|settings|failed|error|problems?)/))return null;
@@ -156,80 +191,18 @@ function parse(raw,attached=false,previous=null){
   selection={mode:'first',n:requested};
  }
  const launch=cloud?'cloud':submit?(has(/\bdraft\b/)?'draft':has(/\bschedule\b/)?'schedule':'review'):download?'download':null;
- const time=s.replace(/(?:crop|ratio)\s*\d+\s*:\s*\d+/g,'').match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b([01]?\d|2[0-3]):([0-5]\d)\b/);
  let date=null;
- if(submit&&has(/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|week|month|tonight|yesterday)\b|\d+-\d+-\d+/))return issue('Choose a date in Schedule upload, or say “schedule tomorrow at 8 pm”.');
- if(submit&&!time&&has(/\b(?:at \d+|am|pm)\b|\b\d+:\d+\b/)&&!has(/\bcrop\b/))return issue('Check the time, for example 8:30 pm.');
- if(time&&submit){
-  const hh=+(time[1]||time[4]),mm=+(time[2]||time[5]||0);
-  if(mm>59||(time[3]&&(hh<1||hh>12)))return issue('Check the time, for example 8:30 pm.');
-  const d=new Date();if(has(/\btomorrow\b/))d.setDate(d.getDate()+1);
-  d.setHours(time[3]?hh%12+(time[3]==='pm'?12:0):hh,mm,0,0);
-  if(+d<=Date.now()&&has(/\btoday\b/))return issue('Choose a time later today.');
-  if(+d<=Date.now())d.setDate(d.getDate()+1);
-  date=new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ if(submit){
+  if(!part('schedule'))return result('load',{chunk:'schedule'});
+  const timed=part('schedule')({s,has,issue,submit});
+  if(timed.kind)return timed;
+  date=timed.date;
  }
- if(submit&&has(/\btomorrow\b/)&&!time)return issue('Include a time, for example “schedule tomorrow at 8 pm”.');
- const options={};
- const formats=[...new Set(s.match(/\b(?:jpeg|webp|png)\b/g))];
- if(formats.length>1)return issue('Choose one output format per pass.');
- if(formats.length)options.format=formats[0];
- if(hasBG){options.cutout=has(/\bportrait\b/)?'modnet':'u2netp';if(!options.format)options.format='png';}
- if(has(/\b(?:modal|server)\b/)){
-  if(has(/\b(?:local|locally|offline|device|without|no|avoid|private)\b/))return issue('Choose either local processing or a server tool.');
-  if(!hasBG&&!has(/\bcompress\b/))return issue('Cloud Tools supports compression and background removal.');
-  options.remote=hasBG?'bg-remover':'image-compressor';
- }
- if(has(/\b(?:instagram|insta) (?:story|stories)\b/)){options.cropRatio=[9,16];options.width=1080;}
- else if(has(/\b(?:instagram|insta)\b/)){options.cropRatio=[4,5];options.width=1080;}
- const aspect=s.match(/(?:crop|ratio|square)[^\d]{0,25}(\d+)\s*[:/]\s*(\d+)/);
- if(aspect){if(+aspect[1]<1||+aspect[2]<1||+aspect[1]>100||+aspect[2]>100)return issue('Use a crop ratio like 4:5.');options.cropRatio=[+aspect[1],+aspect[2]];}
- if(has(/\bsquare\b/))options.cropRatio=[1,1];
- if(has(/\bcrop\b/)&&!options.cropRatio)return issue('Choose a crop, for example “crop square” or “crop 4:5”.');
- const angle=s.match(/rotate(?: it| photos| by)? (90|180|270)\b/);
- if(angle)options.rotation=has(/\b(?:left|counterclockwise)\b/)?360-Number(angle[1]):Number(angle[1]);
- else if(has(/\brotate\b/))return issue('Rotate by 90, 180 or 270 degrees?');
- if(has(/\bflip\b/))options[has(/\bvertical(?:ly)?\b/)?'flipY':'flipX']=true;
- if(looksRequested.length>1)return issue('Choose one colour treatment.');
- if(looksRequested.length)options.look=looksRequested[0];
- if(has(/\bsharpen\b/))options.sharpness=2;
- const box=s.match(/\b(\d+)×(\d+)\b/);
- const edge=s.match(/\b(\d+)\s*px\b/);
- const size=s.match(/\b(?:resize|width|height)(?: (?:to|these|all|photos|it|the|at|of|is|my|this))* (\d+)(?![\d.:×]|\s*(?:kb|mb|am|pm)\b)/);
- if(box){options.width=+box[1];options.height=+box[2];}
- else if(edge||size)options[has(/\bheight\b|\btall\b/)?'height':'width']=+(edge||size)[1];
- for(const k of ['width','height'])if(k in options&&(options[k]<1||options[k]>16384))return issue('Use a dimension between 1 and 16,384 pixels.');
- if(has(/\bresize\b/)&&!options.width&&!options.height&&!has(/\b(kb|mb)\b/))return issue('What width? Try “resize to 1600px”.');
- if(has(/\b(?:quality|compress)\b/)){
-  const q=s.match(/quality (?:of |at )?(\d+)|(\d+)%? quality/);
-  if(q){options.quality=+(q[1]||q[2]);if(options.quality<1||options.quality>100||formats[0]==='png')return issue('Quality applies to JPEG or WebP, from 1 to 100.');}
- }
- if(has(/\bquality\b/)&&!options.quality)return issue('Set quality between 1 and 100.');
- const targets=Array.from(s.matchAll(/(\d+(?:\.\d+)?)\s*(kb|mb)\b/g));
- if(targets.length>1||has(/-\s*\d/))return issue('Choose one positive size target.');
- if(targets.length){options.unit=targets[0][2]==='mb'?1000000:1000;options.target=Math.floor(+targets[0][1]*options.unit);
- if(options.target<1||options.target>256000000)return issue('Choose a size up to 256 MB.');}
- const pct=s.match(/(\d+(?:\.\d+)?)\s*%/);
- if(pct&&!has(/\bquality\b/)){
-  if(!has(/\bcompress\b/)||options.target||+pct[1]>=100||+pct[1]<=0)return issue('Try “compress to 50%” or “quality 85”.');
-  options.percent=has(/\bby\s+\d/)?100-Number(pct[1]):Number(pct[1]);
- }
- if(has(/\bcompress\b/)){options.compress=true;options.quality??=82;}
- if(options.quality&&!options.format&&!options.compress)options.format='webp';
- if(hasMeta)options.strip=true;
- if(has(/\b(?:shrink dimensions|allow smaller dimensions)\b/))options.shrink=true;
- if(has(/\bconvert\b/)&&!options.format)return issue('Choose WebP, JPEG or PNG.');
- if(has(/\b(?:without resizing|same resolution|keep resolution|without changing resolution)\b/)&&(options.width||options.height||options.cropRatio))return issue('Should I resize the photo or keep its resolution?');
- if(options.remote==='bg-remover'&&(options.percent||options.target))return issue('Use local background removal for size targets.');
- if(options.remote==='image-compressor'&&(options.percent||options.target||options.format&&options.format!=='jpeg'||options.quality<40||options.quality>95))return issue('Server compression uses JPEG quality 40–95. Use local compression for a size target.');
- if(!Object.keys(options).length&&!launch)return null;
- // A full match is reversible. Partial custom edits keep source format and dimensions.
- if(options.width&&options.format&&options.quality){
-  const id=match(options);if(id)return result('edit',{id,options:recipe(id),selection,date,launch,fromOriginal:has(/\boriginal\b/)});
- }
- return result(Object.keys(options).length?'edit':launch,{options,selection,date,launch,fromOriginal:has(/\boriginal\b/)});
+ if(!goal&&!hasBG&&!hasMeta)return result(launch,{selection,date,launch,options:{}});
+ if(!part('edit'))return result('load',{chunk:'edit'});
+ return part('edit')({s,has,issue,result,looksRequested,hasMeta,hasBG,launch,selection,date,match,recipe});
 }
-const api={parse,normalize,recipe,match,total,looks};
+const api={load,resolve,parse,normalize,recipe,match,total,looks};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.PZGRecipes=api;
 })(globalThis);

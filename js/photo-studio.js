@@ -9,7 +9,7 @@ const script=(path,key)=>window[key]?Promise.resolve():new Promise((resolve,reje
 const root=el('div','','pza-photo-card');
 root.setAttribute('data-pz-private','');
 const dom=root.attachShadow({mode:'open'});
-const sheet=Object.assign(el('link'),{rel:'stylesheet',href:'https://cdn.photozonegraphy.com/css/photo-studio.css?v=r1'});
+const sheet=Object.assign(el('link'),{rel:'stylesheet',href:'https://cdn.photozonegraphy.com/css/photo-studio.css?v=c2'});
 dom.innerHTML=`<section>
 <header><strong><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="2"/><path d="M4 18l5-5 3 3 4-5 5 6"/></svg>Photo assistant</strong><button id="close" aria-label="Hide photo details">×</button></header>
 <div class="note" id="msg" role="status"></div><progress id="progress" hidden></progress>
@@ -84,6 +84,7 @@ function redraw(){
  $('compare').hidden=items.length<2;
  $('raw').hidden=!items.some(isRaw);
  const n=items.filter(i=>i.on).length;
+ $('selectionList').hidden=items.length===1&&n===1&&!$('selectionList').open;
  $('count').textContent=n+' of '+items.length+' selected · Choose photos';
  $('save').textContent=n?'Upload '+n+(n===1?' photo':' photos'):'Select photos to upload';
  $('save').disabled=!n;
@@ -326,22 +327,44 @@ $('exif').onclick=()=>run(async()=>{
    for(const [key,value] of Object.entries(e))if(['number','string','boolean'].includes(typeof value))details.append(el('small',key+' · '+String(value).slice(0,220)));
    a.append(details);
   }
-  if(line&&chat)a.append(button('Ask about these settings',()=>{chat('Search the web for camera settings for this photo and suggest improvements. Explain tradeoffs. '+line);}));
+  if(line&&chat)a.append(button('Ask about these settings',()=>{chat('Suggest better camera settings for this photo and explain the tradeoffs. '+line);}));
   $('analysis').append(a);
  }
 });
-$('qr').onclick=()=>run(async()=>{
- const [x]=selected();await script('jsqr/1.4.0/jsQR.js','jsQR');
- const img=await createImageBitmap(x.file);let code;
- try{for(const n of [1600,3200,5200]){const p=pixels(img,n);code=window.jsQR(p.data,p.width,p.height);if(code)break;}}finally{img.close();}
- if(!code)throw Error('No QR code found. Try a clear crop of the certificate.');
- const url=new URL(code.data);
- if(url.protocol!=='https:'||url.port||url.username||url.password||!/(^|\.)(photozonegraphy|photozongraphy)\.com$/i.test(url.hostname))throw Error('Unsupported QR destination. No link opened.');
- const id=url.pathname.match(/^\/certificates\/verify\/([A-Za-z0-9_-]{1,64})\/?$/)?.[1];
- if(!id)throw Error('This QR code does not contain a supported certificate link.');
- const r=await api('certificate',{code:id});$('analysis').replaceChildren();
- note(r.found?'Record found for '+id+'. Compare the official details with your certificate.':'Certificate ID not found.');
+async function lookupCertificate(id,stamp){
+ if(stamp!==epoch)return;
+ if(!/^[A-Za-z0-9_-]{1,64}$/.test(id))throw Error('Enter the printed certificate ID only.');
+ note('Checking the PhotoZone record…');
+ const r=await api('certificate',{code:id});
+ if(stamp!==epoch)return;
+ $('analysis').replaceChildren();
+ note(r.found?'Record found for '+id+'. Check the name, award and date against the official record. A valid code alone cannot prove the image is genuine.':'No record found for '+id+'. Check the printed ID.');
  if(r.found)$('analysis').append(Object.assign(el('a','View official record'),{href:'/certificates/verify/'+encodeURIComponent(id),target:'_blank',rel:'noopener'}));
+ else manualCertificate();
+}
+function manualCertificate(){
+ const input=el('input');input.placeholder='Printed certificate ID';input.maxLength=64;input.setAttribute('aria-label',input.placeholder);
+ const row=el('div','','line result');
+ row.append(input,button('Check ID',()=>run(()=>lookupCertificate(input.value.trim(),epoch)),'go'));
+ $('analysis').replaceChildren(row);
+}
+$('qr').onclick=()=>run(async()=>{
+ const list=selected(),stamp=epoch;
+ if(list.length!==1){$('selectionList').open=true;throw Error('Select one certificate to check.');}
+ note('Reading the QR code on your device. Only the certificate ID goes to PhotoZone.');
+ try{
+  await Promise.all([script('jsqr/1.4.0/jsQR.js','jsQR'),window.PZGRecipes.load('certificate')]);
+  if(stamp!==epoch)return;
+  let id;
+  const {file,original}=list[0];
+  try{id=await window.PZCertificate.read(file,note,()=>stamp===epoch);}
+  catch(e){
+   if(!original||original===file||stamp!==epoch)throw e;
+   note('Checking the original before edits…');
+   id=await window.PZCertificate.read(original,note,()=>stamp===epoch);
+  }
+  if(id&&stamp===epoch)await lookupCertificate(id,stamp);
+ }catch(e){if(stamp===epoch){manualCertificate();fail(e);}}
 });
 // This state belongs to the current chat only. Never persist photo bytes or URLs in chat history.
 let lastPlan=null, pendingPlan=null, epoch=0;
@@ -371,44 +394,10 @@ function summary(o){
  'Strip metadata'
  ].filter(Boolean).join(' · ');
 }
-function presets(){
- try{return JSON.parse(localStorage.getItem('pz_photo_recipes_v1')||'[]').filter(v=>typeof v?.name==='string'&&typeof v?.command==='string').slice(0,30);}catch{return [];}
-}
-function writePresets(list){
- try{localStorage.setItem('pz_photo_recipes_v1',JSON.stringify(list));}
- catch{throw Error('This browser could not save your recipe.');}
-}
-async function remember(name){
- if(!lastPlan?.command)throw Error('Run an edit first to save its settings.');
- const value=await decide('Save the command on this browser. '+summary(lastPlan.options),name||'My export');
- if(!value)return;
- const title=value.trim().slice(0,50);
- if(/^#?\d+$/.test(title))throw Error('Include a word in the recipe name. Numbers are reserved for the catalog.');
- if(!title)return;
- const old=presets(),remaining=old.filter(x=>x.name.toLowerCase()!==title.toLowerCase());
- if(remaining.length!==old.length&&!await decide('Replace the saved recipe “'+title+'”?'))return;
- if(remaining.length>=30)throw Error('Remove a saved recipe before adding another.');
- writePresets([{name:title,command:lastPlan.command},...remaining]);note('Saved “'+title+'”. Type “use recipe '+title+'” to use it again.');
-}
-function showPresets(){
- const box=$('plan');box.replaceChildren(el('b','Quick recipes'));
- const row=el('div','','line result');
- for(const label of ['Web export','Portfolio','Instagram story','Thumbnail','Quick preview','Noir portrait'])row.append(button(label,()=>dispatch(label)));
- box.append(row,el('b','My recipes'),el('small','Saved in this browser. Enter a recipe number to preview its settings.'));
- for(const entry of presets()){
-  const row=el('div','','line');
-  row.append(button(entry.name,()=>dispatch('use recipe '+entry.name)),button('Remove',()=>{
-   writePresets(presets().filter(p=>p.name!==entry.name));showPresets();
-  }));box.append(row);
- }
- const input=el('input');input.type='number';input.min=1;input.max=PZGRecipes.total;input.placeholder='Recipe number · 1–'+PZGRecipes.total.toLocaleString();
- box.append(input,button('Preview recipe',()=>input.value&&input.checkValidity()?dispatch('recipe #'+input.value):note('Enter a number from 1 to '+PZGRecipes.total.toLocaleString()+'.')));
- if(lastPlan?.command)box.append(button('Save last recipe',()=>run(()=>remember())));
-}
 function recipeTools(){
  if(window.PZGPhotoTools)return Promise.resolve();
  return new Promise((resolve,reject)=>{
-  const s=el('script');s.src='https://cdn.photozonegraphy.com/js/photo-recipe-tools.js?v=r1';s.onload=resolve;
+  const s=el('script');s.src='https://cdn.photozonegraphy.com/js/photo-recipe-tools.js?v=c2';s.onload=resolve;
   s.onerror=()=>reject(Error('Could not load image processing.'));document.head.append(s);
  });
 }
@@ -424,8 +413,10 @@ function scopeFor(scope){
 function resultActions(){
  const box=$('plan');box.replaceChildren();
  const row=el('div','','line result');
+ if(selected().some(x=>x.past?.length))row.append(button('Undo',()=>dispatch('undo')));
+ if(selected().some(x=>x.future?.length))row.append(button('Redo',()=>dispatch('redo')));
  row.append(button('Download',()=>dispatch('download'),'go'),button('Upload',()=>dispatch('upload photos')),button('Save to Cloud',()=>dispatch('save to cloud')));
- if(lastPlan?.command)row.append(button('Save recipe',()=>run(()=>remember())));
+
  box.append(row);
  for(const x of selected()){
   if(!x.original)continue;
@@ -446,7 +437,7 @@ async function execute(plan){
   const r=await fetch('/cloud-tools/api.php',{method:'POST',body:new URLSearchParams({action:'recipe_limits',csrf_token:c.csrf})});
   const limits=await r.json().catch(()=>null);
   const cost=limits?.costs?.[o.remote];
-  if(!r.ok||!cost)throw Error('This server tool is restricted. Use the on-device recipe instead.');
+  if(!r.ok||!cost)throw Error('This server tool is restricted. Try processing on this device.');
   if(list.length*cost>limits.left)throw Error('Insufficient Cloud Tools credits for this batch.');
   if(list.length>5)throw Error('Select up to five photos per minute for Cloud Tools.');
   if(list.some(x=>(plan.fromOriginal&&x.original||x.file).size>limits.maxBytes))throw Error('An image exceeds your Cloud Tools size limit.');
@@ -512,25 +503,22 @@ function review(plan){
  refresh(version).then(()=>{if(version===revision)reveal($('controls'));}).catch(e=>{if(version!==revision)return;$('quota').textContent=e.message+' Refresh to check again.';});
  reveal($('controls'));
 }
-function dispatch(raw){
+async function dispatch(raw){
  const request=raw;
  if(loading||!view)return;
  revision++;
  $('plan').replaceChildren();$('analysis').replaceChildren();$('controls').hidden=true;
  const recipes=window.PZGRecipes;
  $('selectionList').open=false;$('own').checked=false;
- let plan=recipes.parse(raw,!!items.length,lastPlan?.options);
- if(plan?.kind==='use'){
-  const saved=presets().find(p=>p.name.toLowerCase()===plan.name);
-  if(!saved){showPresets();note('Choose a saved recipe.');return;}
-  raw=saved.command;plan=recipes.parse(raw,true);
-  if(plan?.kind!=='edit'){note('This saved recipe is unavailable.');return;}
-  plan.launch=null;plan.date=null;plan.selection=null;
- }
+ const stamp=revision;
+ note('Preparing your command…');
+ const plan=await recipes.resolve(raw,!!items.length,lastPlan?.options);
+ if(stamp!==revision||!view)return;
+ if(plan?.kind==='select'){note('');$('selectionList').hidden=false;$('selectionList').open=true;reveal();return;}
  if(!plan){note('Try “compress to 500 KB” or “convert to WebP”.');return;}
  const {kind,options:o}=plan;
  const fixed=plan.fixes.length?'Interpreted '+plan.fixes.join(', ')+'.\n':'';
- note(fixed+raw);
+ note(fixed.trim());
  pendingPlan=null;
  if(kind==='clarify'){
   note(fixed+plan.message);
@@ -542,15 +530,15 @@ function dispatch(raw){
   for(const cmd of choices)row.append(button(cmd,()=>dispatch(cmd)));
   if(choices.length)$('plan').append(row);return;
  }
- if(kind==='recipes'){showPresets();return;}
- if(kind==='remember')return run(()=>remember(plan.name));
  if(kind==='library'||kind==='queue'){
   $('controls').hidden=false;
   const dest=kind==='library'?$('openLibrary').closest('details'):$('queue');
   dest.open=true;
   return run(async()=>{await refresh();if(kind==='library')await library();reveal(dest);});
  }
+ if(kind==='qr'&&!items.length){pendingPlan=request;note('Attach the full certificate image. I’ll read the QR code on this device and check the ID with PhotoZone.');return;}
  if(!items.length||plan.selection?.n>items.filter(x=>x.on).length){pendingPlan=request;note(fixed+'Add photos to continue with “'+request+'”.'+(kind==='edit'?'\n'+summary(o):''));return;}
+ if(kind==='qr')dom.querySelector('header strong').lastChild.textContent='Certificate check';
  if(['compare','qr','raw','exif'].includes(kind)){if(kind==='compare'&&selected().length<2){pendingPlan=request;note('Add or select two or more photos to compare.');return;}$(kind).click();return;}
  if(['restore','undo','redo'].includes(kind)){
   let done=0;
@@ -567,10 +555,10 @@ function dispatch(raw){
  if(kind==='download')return run(downloadSelection);
  if(kind==='cloud')return run(saveSelection);
  if(kind!=='edit')return;
- plan.command=recipes.parse(raw,true)?.kind==='edit'?raw:null;
+ plan.command=raw;
  const group=scopeFor(plan.selection),count=group.length;
  const box=$('plan'),row=el('div','','line result');
- box.append(el('b',plan.id?'Recipe #'+plan.id:'Edit '+count+' photo'+(count===1?'':'s')),el('p',summary(o)));
+ box.append(el('b','Edit '+count+' photo'+(count===1?'':'s')),el('p',summary(o)));
  if(plan.selection)box.append(el('small','Selected · '+group.map(x=>x.file.name).join(', ')));
  if(group.some(isRaw))box.append(el('small','RAW edits use half-resolution previews.'));
  if(o.compress&&!o.target&&!o.percent&&!o.remote&&request===raw){
@@ -588,30 +576,29 @@ function dispatch(raw){
 function suggestions(){
  if(!view?.suggest)return;
  if(loading||!items.length){view.suggest([]);return;}
- const on=items.filter(x=>x.on);
- const chips=[];
- const push=(label,cmd)=>chips.push([label,cmd]);
- if(on.some(x=>x.past?.length))push('Undo','undo');
- if(on.some(x=>x.future?.length))push('Redo','redo');
- if(on.some(x=>x.original)){push('Download','download');push('Restore original','restore');}
- if(on.some(isRaw))push('Develop RAW','develop raw');
- if(on.some(x=>/certif|qr[-_]/i.test(x.file.name))||location.pathname.includes('certificates'))push('Verify QR','verify certificate');
- if(on.length)push(on.length>1?'Upload selected ('+on.length+')':'Upload photo','upload photos');
-
- push('Schedule upload','schedule photos');
- push('Compress','compress');push('Remove background','remove background');
- if(items.length>1)push('Select photos','select');
- push('Resize','resize');push('Convert','convert');
- if(on.length>1)push('Best frame','compare photos');
- push('Crop','crop');push('EXIF','read exif');push('Verify QR','verify certificate');
- push('Social kit','social kit');
- view.suggest([...new Map(chips)]);
+ const on=items.filter(x=>x.on),chips=[];
+ const add=(title,cmd)=>chips.push([title,cmd]);
+ const cert=on.some(x=>/certif|qr[-_]/i.test(x.file.name))||/certificat/i.test(location.pathname);
+ if(!on.length){view.suggest([['Choose photos','select']]);return;}
+ if(on.some(x=>x.past?.length))add('Undo','undo');
+ if(on.some(x=>x.future?.length))add('Redo','redo');
+ if(on.some(x=>x.original))add('Download','download');
+ if(on.some(isRaw))add('Develop RAW','develop raw');
+ if(cert&&on.length===1)add('Verify certificate','verify certificate');
+ add(on.length>1?'Upload selected ('+on.length+')':'Upload photo','upload photos');
+ if(on.length===1&&!cert)add('Verify certificate','verify certificate');
+ add('Schedule upload','schedule photos');
+ add('Compress','compress');
+ if(on.length>1){add('Choose photos','select');add('Compare frames','compare photos');}
+ else add('Remove background','remove background');
+ view.suggest(chips.slice(0,5));
 }
 
 async function mount(context,files=[],mode){
  if(loading){if(root.isConnected)reveal();return;}
  view=context;chat=context.ask;
  context.chat.append(root);
+ dom.querySelector('header strong').lastChild.textContent='Photo assistant';
  revision++;note('');$('controls').hidden=true;$('plan').replaceChildren();
  $('selectionList').open=mode==='select';$('own').checked=false;$('analysis').replaceChildren();
  $('prefs').open=mode==='settings';$('queue').open=mode==='queue';

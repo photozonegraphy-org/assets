@@ -112,14 +112,28 @@
 .pza .pza-photo-rail button{border:1px solid #dbe2ee;padding:0;width:52px;height:52px;flex:none;border-radius:11px;position:relative;overflow:hidden;background:#eff2fb;color:#5748b7;cursor:pointer;font-size:11px}
 .pza .pza-photo-rail img{width:100%;height:100%;object-fit:cover}
 .pza .pza-photo-rail button:after{content:'×';position:absolute;top:2px;right:2px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#17203cc9;color:white;font-size:15px}
-.pza .pza-photo-actions{display:flex;align-items:center;gap:6px;overflow-x:auto;max-width:100%;padding:1px 0 6px;scrollbar-width:thin;scrollbar-color:#c2baef transparent;overscroll-behavior-inline:contain}
-.pza .pza-photo-actions[hidden]{display:none}
-.pza .pza-photo-action{white-space:nowrap;flex:none;border-radius:16px;font-size:12px}
-.pza .pza-photo-action:first-child{color:white;background:linear-gradient(105deg,#7152e3,#197ac4);border:0}
-.pza .pza-photo-action:first-child:hover{color:white;filter:brightness(.93)}
+.pza .pza-photo-actions{display:flex;flex-wrap:wrap;gap:7px;min-width:0;margin-top:8px}
+.pza .pza-photo-actions[hidden],.pza .pza-start[hidden]{display:none}
+.pza .pza-photo-action{white-space:normal;text-align:left;max-width:100%;border-radius:12px;font-size:12px;background:white;border:1px solid #dbdff5}
+.pza .pza-photo-action:first-child,.pza .pza-choice .primary{background:linear-gradient(115deg,#6451d9,#196eb6);border-color:transparent;color:white}
+.pza .pza-photo-action:first-child:hover,.pza .pza-choice .primary:hover{color:white;filter:brightness(.95)}
+.pza .pza-photo-ready{display:grid;gap:6px;margin:12px 0;padding:16px;border:1px solid #dde1f7;border-radius:18px 18px 18px 5px;background:linear-gradient(125deg,#f3efff,#f2faff);font-size:13px;line-height:1.5;color:#485674;overflow-wrap:anywhere}
+.pza [data-new]:disabled,.pza [data-gear]:disabled{visibility:hidden}
+.pza .pza-photo-ready b{color:#202e50;font-size:15px}
+.pza .pza-photo-rail{flex-wrap:wrap;overflow:visible;gap:6px}
+.pza .pza-photo-rail button{width:44px;height:44px}
+.pza .pza-photo-rail button.pza-rest{font-size:13px}
+.pza .pza-photo-rail .pza-rest:after{display:none}
 .pza .pza-photo-rail button.unselected{opacity:.45}
-.pza .pza-photo-ready{display:grid;gap:4px;margin:12px 0;padding:12px 14px;border:1px solid #e0e1fa;border-radius:16px;background:linear-gradient(120deg,#f3efff,#f1faff);font-size:13px;line-height:1.45;color:#4c5f7e}
-.pza .pza-photo-ready b{color:#253559;font-size:14px}
+.pza .pza-choice{display:grid;gap:13px;padding:22px 18px;margin:clamp(0px,7vh,64px) 0 12px;color:#253352;background:linear-gradient(150deg,#f2efff,#fff 47%,#f5fbff);border:1px solid #dfe4f7;border-radius:22px;box-shadow:0 8px 32px #3943820c}
+.pza .pza-choice h2{font-size:21px;line-height:1.25;margin:0;color:#192643}
+.pza .pza-choice p{margin:0;font-size:14px;line-height:1.55}
+.pza .pza-choice small,.pza .pza-fields{color:#546482;font-size:13px;line-height:1.45}
+.pza .pza-fields{background:#f2f5fc;border-radius:12px;padding:10px 12px}
+.pza .pza-choice button,.pza .pza-choice a{border:1px solid #d7deef;background:#fff;color:#394979;border-radius:13px;padding:12px 8px;font-size:14px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+.pza .pza-choice button:disabled{opacity:.65}
+.pza *{scrollbar-width:none}
+.pza *::-webkit-scrollbar{display:none}
 .pza .pza-photo-card{display:block;min-width:0;margin:8px 0 12px}
 .pza-foot{padding:4px 14px calc(10px + env(safe-area-inset-bottom));border-top:0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 24%)}
 .pza-comp{position:relative}.pza-comp:before{content:"";position:absolute;inset:-3px;border-radius:22px;background:linear-gradient(120deg,var(--n1),var(--n2),var(--n3),var(--n4));filter:blur(12px);opacity:0;transition:opacity .3s;pointer-events:none}.pza-comp:focus-within:before{opacity:.26}.pza-busy .pza-comp:before{opacity:.5;animation:pzaGlow 1.6s ease-in-out infinite}
@@ -164,7 +178,7 @@
         D.body.append(panel);
         var $ = function (s) { return panel.querySelector(s); };
         var host = $('[data-host]'), root = host.attachShadow({ mode: 'open' });
-        root.innerHTML = '<style' + (window.pzgNonce ? ' nonce="' + window.pzgNonce + '"' : '') + '>:host{display:block}textarea{display:block;box-sizing:border-box;width:100%;height:36px;min-height:36px;max-height:140px;margin:0;padding:7px 0;border:0;outline:0;background:transparent;color:#1f2328;font:15px/22px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;resize:none;overflow:auto;appearance:none}textarea::placeholder{color:#6e7781;opacity:1}@media(max-width:768px){textarea{font-size:16px}}</style><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything"></textarea>';
+        root.innerHTML = '<style' + (window.pzgNonce ? ' nonce="' + window.pzgNonce + '"' : '') + '>:host{display:block}textarea{scrollbar-width:none;display:block;box-sizing:border-box;width:100%;height:36px;min-height:36px;max-height:140px;margin:0;padding:7px 0;border:0;outline:0;background:transparent;color:#1f2328;font:15px/22px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;resize:none;overflow:auto;appearance:none}textarea::-webkit-scrollbar{display:none}textarea::placeholder{color:#6e7781;opacity:1}@media(max-width:768px){textarea{font-size:16px}}</style><textarea rows="1" enterkeyhint="send" aria-label="Ask PhotoZone AI" placeholder="Ask anything"></textarea>';
         var chat = $('[data-chat]'), setEl = $('[data-set]'), form = $('[data-form]'), ta = root.querySelector('textarea'), sendBtn = $('.pza-send'),
             cnt = $('[data-cnt]'), lockEl = $('[data-lock]'), body = $('[data-body]'), gear = $('[data-gear]'), bannerEl = $('[data-banner]'), tools = $('[data-tools]'), tmenu = $('[data-tmenu]'), pgBtn = $('[data-pg]');
         var thread = '', busy = false, locked = false, lockKind = '', quota = null, quotaAt = 0, opener = null, ctl = null, view = 'chat', pane = 'me',
@@ -247,7 +261,11 @@
             ta.value = ls.get(k) || ''; draftOwner = k; onInput();
         }
         function saveDraft() { if (draftOwner) ls.set(draftOwner, ta.value || null); }
-        window.addEventListener('pzg:auth-changed', function () { draftOwner = ''; ta.value = ''; onInput(); prefsCache = null; });
+        window.addEventListener('pzg:auth-changed', function () { draftOwner = ''; ta.value = ''; onInput(); prefsCache = null;
+            setupVersion++;authVersion++;clearInterval(poll);clearTimeout(saveT);
+            photoSession++;window.PhotoZoneStudio?.reset?.();updateFiles([],null,false);
+            chat.replaceChildren();setEl.replaceChildren();thread='';turnsMem=[];
+            if(isOpen())open('',true); });
 
         /* ---------- width ---------- */
         var grip = $('.pza-grip'), maxW = function () { return Math.min(680, Math.floor(innerWidth * .6)); };
@@ -486,6 +504,7 @@
         /* ---------- layout, input ---------- */
         function photoOnly(){return locked&&(lockKind==='daily'||lockKind==='month')&&ctx.isIn();}
         function layout() {
+            if(settingUp){gate(true);return;}
             var c=view==='chat',local=photoOnly();
             chat.hidden=!c;setEl.hidden=c;form.hidden=!c||(locked&&!local);
             ta.placeholder=local?'Photo commands only · Try “resize to 1600px”':'Ask anything';
@@ -528,7 +547,7 @@
         function setQuota(qt) { paintQuota(qt); if (qt && qt.left <= 0) lockLimit('daily', qt); }
         function isOpen() { return !panel.hidden; }
         function refreshQuota() {
-            if (polling || !isOpen() || D.hidden || busy) return Promise.resolve();
+            if (settingUp || polling || !isOpen() || D.hidden || busy) return Promise.resolve();
             polling = true;
             return api('quota').then(function (d) {
                 if (!isOpen() || busy) return;
@@ -551,12 +570,23 @@
         function webAllowed() { return cfg().web !== 0; }
         function webOn() {
             if (!webAllowed()) return false;
-            if (ctx.isIn()) return !prefsCache || prefsCache.prefs.web !== false;
-            return ls.get('pzg_ai_web') !== '0';
+            if (ctx.isIn()) return prefsCache?.prefs.web === true;
+            return ls.get('pzg_ai_web') === '1';
         }
         function persOn() { return !!(prefsCache && prefsCache.prefs.on); }
-        function ensurePrefs() { return prefsCache ? Promise.resolve(prefsCache) : api('prefs_get').then(function (d) { prefsCache = d; return d; }); }
-        function savePrefs(p) { return api('prefs_set', { prefs: p }).then(function (d) { prefsCache = d; return d; }); }
+        function readPrefs(op,p) {
+            var session=authVersion,owner=cfg().userId;
+            return api(op,p?{prefs:p}:{}).then(function(d){
+                if(owner!==cfg().userId||session!==authVersion)throw Error('Reopen chat to refresh your preferences.');
+                prefsCache=d;return d;
+            });
+        }
+        window.addEventListener('pzg:ai-prefs-saved',function(){
+            prefsCache=null;
+            if(isOpen()&&ctx.isIn())ensurePrefs().then(drawTools).catch(function(){});
+        });
+        function ensurePrefs(){return prefsCache?Promise.resolve(prefsCache):readPrefs('prefs_get');}
+        function savePrefs(p){return readPrefs('prefs_set',p);}
         function setWeb(on) {
             if (!ctx.isIn()) { ls.set('pzg_ai_web', on ? '1' : '0'); return Promise.resolve(); }
             return ensurePrefs().then(function (d) { var p = JSON.parse(JSON.stringify(d.prefs)); p.web = on; return savePrefs(p); });
@@ -564,7 +594,7 @@
         function setPers(on) {
             return ensurePrefs().then(function (d) {
                 var p = JSON.parse(JSON.stringify(d.prefs)); p.on = on;
-                if (on) d.defs.forEach(function (x) { if (!x.basic && x.allowed) p.fields[x.k] = true; });
+                p.setupDone=true;
                 return savePrefs(p);
             });
         }
@@ -602,13 +632,13 @@
         var recipeReady;
         function ensureRecipes(){
             if(window.PZGRecipes)return Promise.resolve();
-            if(!recipeReady)recipeReady=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-recipes.js?v=r1',function(){return !!window.PZGRecipes;}).catch(function(){recipeReady=null;});
+            if(!recipeReady)recipeReady=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-recipes.js?v=c2',function(){return !!window.PZGRecipes;}).catch(function(){recipeReady=null;});
             return recipeReady;
         }
         ensureRecipes();
         function suggestPhotos(chips){
             photoSuggestion.replaceChildren();
-            photoSuggestion.hidden=!chips.length;photoSuggestion.scrollLeft=0;
+            photoSuggestion.hidden=!chips.length;
             chips.forEach(function(pair){
                 var b=mk('button','pza-photo-action',pair[0]);b.type='button';
                 b.onclick=function(){openPhotos([],pair[1]==='select'?'select':{command:pair[1]});};
@@ -616,41 +646,53 @@
             });
         }
         photoSuggestion.setAttribute('role','group');
-        photoSuggestion.setAttribute('aria-label','Photo actions');
-        photoTool('Recipes','<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',function(){openPhotos([],{command:'my recipes'});});
-        if(/certificat/i.test(location.pathname))photoTool('Verify QR','<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4"/>',function(){openPhotos([],{command:'verify certificate'});});
-        suggestPhotos([]);
-        form.querySelector('.pza-in').prepend(row,picker,rail,photoSuggestion);
+        photoSuggestion.setAttribute('aria-label','Suggested photo commands');
+        form.querySelector('.pza-in').prepend(row,picker,rail);
         var photoLoad,photoSession=0;
-        var readyNote=mk('div','pza-photo-ready');
+        var readyNote=mk('div','pza-photo-ready'),lastItems=[];
         readyNote.setAttribute('role','status');
         readyNote.setAttribute('data-pz-private','');
         function updateFiles(items,remove,working){
             rail.replaceChildren();
+            lastItems=items;
             attach.disabled=working;
-            ta.placeholder=working?'Processing photos…':photoOnly()?'Photo commands only':items.length?'Try “compress under 500 KB”':'Ask anything';
-            items.forEach(function(x){
+            ta.placeholder=working?'Processing photos…':photoOnly()?'Photo commands only':items.length?items.length===1?'What should I do with this photo?':'What should I do with these photos?':'Ask anything';
+            items.slice(0,4).forEach(function(x){
                 var b=mk('button');b.type='button';b.disabled=working;b.classList.toggle('unselected',!x.on);b.title='Remove '+x.file.name;b.setAttribute('aria-label',b.title);
                 if(x.file.type.startsWith('image/')){var i=mk('img');i.src=x.url;i.alt='';b.append(i);}else b.textContent='RAW';
                 b.onclick=function(){remove(x);};rail.append(b);
             });
+            if(items.length>4){
+                var more=mk('button','pza-rest','+'+(items.length-4));more.type='button';more.disabled=working;
+                more.title='Manage all photos';more.setAttribute('aria-label',more.title);
+                more.onclick=function(){openPhotos([],'select');};rail.append(more);
+            }
             if(!items.length||working){suggestPhotos([]);readyNote.remove();}
             else if(readyNote.isConnected)photoReady(items.length);
         }
         function photoReady(n){
-            readyNote.replaceChildren(mk('b','',n+' photo'+(n===1?'':'s')+' ready'),mk('span','','Choose an action below or type a command. Try “resize to 1600px and convert to WebP”.'));
-            chat.append(readyNote);
-            body.scrollTop=body.scrollHeight;
+            var cert=lastItems.some(function(x){return /certif|qr[-_]/i.test(x.file.name);})||/certificat/i.test(location.pathname);
+            var copy=cert?'Try “Is this certificate genuine?”':n>1?'Try “Compress the first two to 500 KB” or choose a command.':'Try “Convert to WebP” or choose a command.';
+            readyNote.replaceChildren(mk('b','',n+' photo'+(n===1?'':'s')+' ready'),mk('span','',copy),photoSuggestion);
+            chat.append(readyNote);body.scrollTop=body.scrollHeight;
         }
         function openPhotos(files,mode){
+            if(settingUp||attach.disabled)return;
             setView('chat');
             var session=photoSession;
-            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=r1',function(){return !!window.PhotoZoneStudio?.mount;});
+            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=c2',function(){return !!window.PhotoZoneStudio?.mount;});
             return Promise.all([photoLoad,ensureRecipes()]).then(function(){
-                if(!window.PZGRecipes&&mode?.command)throw Error('Recipes unavailable');
+                if(!window.PZGRecipes&&mode?.command)throw Error('Photo commands unavailable');
                 if(session!==photoSession)return;
                 var hello=chat.querySelector('.pza-hello');if(hello)hello.remove();
                 readyNote.remove();
+                var echo=chat.querySelector('[data-photo-question]');
+                if(echo)echo.remove();
+                if(mode?.typed){
+                    echo=mk('div','pza-q',mode.command);
+                    echo.setAttribute('data-photo-question','');echo.setAttribute('data-pz-private','');
+                    chat.append(echo);
+                }
                 return window.PhotoZoneStudio.mount({chat:chat,body:body,update:updateFiles,ready:photoReady,suggest:suggestPhotos,choose:function(){picker.click();},ask:function(q){ta.value=q.slice(0,ctx.len());onInput();ta.focus();}},files||[],mode);
             }).catch(function(){
                 photoLoad=null;chat.append(errNode('Could not load the photo tools.',function(){openPhotos(files,mode);}));body.scrollTop=body.scrollHeight;
@@ -662,7 +704,7 @@
         ta.addEventListener('paste',function(e){if(e.clipboardData.files.length){e.preventDefault();openPhotos(Array.from(e.clipboardData.files));}});
         function ask(text, suggestionId) {
             var qs = String(text == null ? ta.value : text).trim();
-            if(!qs||busy||attach.disabled||(locked&&!photoOnly())||qs.length>ctx.len())return Promise.resolve();
+            if(settingUp||!qs||busy||attach.disabled||(locked&&!photoOnly())||qs.length>ctx.len())return Promise.resolve();
             if(!window.PZGRecipes&&recipeReady){
                 var current=photoSession;
                 return recipeReady.then(function(){if(current===photoSession&&window.PZGRecipes)return ask(qs,suggestionId);
@@ -670,7 +712,7 @@
             }
             if(window.PZGRecipes?.parse(qs,!!rail.children.length,window.PhotoZoneStudio?.previous?.())){
                 if(text==null||ta.value.trim()===qs){ta.value='';onInput();saveDraft();}
-                return openPhotos([],{command:qs});
+                return openPhotos([],{command:qs,typed:true});
             }
             return sendQuestion(text,suggestionId);
         }
@@ -745,10 +787,10 @@
             if (!ctx.isIn()) { el.innerHTML = '<p>Sign in to personalise answers. Guests share only the page they are on.</p><p><a href="/auth/login">Sign in</a></p>'; return Promise.resolve(); }
             return ensurePrefs().then(function (d) {
                 var p = d.prefs, opt = d.defs.filter(function (x) { return !x.basic && x.allowed; });
-                var h = sw('data-pref="on"', 'Personalised answers', 'Turns on every detail below that PhotoZone allows, so answers fit your profile, for example your camera.', p.on);
+                var h = sw('data-pref="on"', 'Personalised answers', 'Uses only the profile details you select below.', p.on);
                 h += sentHtml(d);
                 if (opt.length) h += '<details class="pza-more"><summary>Choose what is shared</summary>' + opt.map(function (x) { return sw('data-pref="f_' + x.k + '"', x.label, x.desc, p.fields[x.k]); }).join('') + '</details>';
-                h += '<h4>Web search</h4>' + (webAllowed() ? sw('data-pref="web"', 'Search the web when the Help Center has no answer', 'On by default. Web answers are labelled and may not relate to PhotoZone Graphy.', p.web !== false) : '<p class="pza-fineprint">Turned off for everyone by PhotoZone.</p>');
+                h += '<h4>Web search</h4>' + (webAllowed() ? sw('data-pref="web"', 'Search the web when the Help Center has no answer', 'Off by default. Web answers are labelled and may not relate to PhotoZone Graphy.', p.web === true) : '<p class="pza-fineprint">Turned off for everyone by PhotoZone.</p>');
                 if (d.name_on) h += '<h4>How should I address you?</h4>' + rad('data-name', [['first', 'First name'], ['full', 'Full name'], ['none', 'No name']], p.name);
                 h += '<h4>Answer length</h4>' + rad('data-style', [['', 'Default'], ['short', 'Short'], ['balanced', 'Balanced'], ['detailed', 'Detailed']], p.style || '');
                 el.innerHTML = h;
@@ -759,7 +801,7 @@
             prefsCache.defs.forEach(function (x) { var v = g('f_' + x.k); if (v !== undefined) f[x.k] = v; });
             var on = function (s) { return setEl.querySelector(s + ' .on'); };
             var p = { on: !!g('on'), fields: f, name: on('[data-name]') ? on('[data-name]').dataset.v : prefsCache.prefs.name, style: on('[data-style]') ? on('[data-style]').dataset.v : prefsCache.prefs.style };
-            var web = g('web'); p.web = web === undefined ? prefsCache.prefs.web !== false : web;
+            var web = g('web'); p.web = web === undefined ? prefsCache.prefs.web === true : web;
             return p;
         }
         function queueSave() {
@@ -858,7 +900,7 @@
         setEl.addEventListener('change', function (e) {
             var t = e.target;
             if (t.matches('[data-pref]')) {
-                if (t.dataset.pref === 'on' && prefsCache) { setEl.querySelectorAll('[data-pref^="f_"]').forEach(function (c) { if (t.checked) c.checked = true; }); }
+
                 queueSave();
             } else if (t.matches('[data-save]')) {
                 if (t.checked) { ls.set('pzg_ai_nosave', null); ls.set('pzg_ai_consent', '1'); api('enable_history').catch(function () { }); } else { ls.set('pzg_ai_nosave', '1'); ls.set('pzg_ai_consent', null); }
@@ -895,15 +937,63 @@
             else if (b.dataset.fu) ask(b.dataset.fu);
         });
         panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
-        D.addEventListener('visibilitychange', function () { if (!D.hidden && isOpen()) refreshQuota(); });
+        D.addEventListener('visibilitychange', function () { if (!D.hidden && isOpen()&&!settingUp) refreshQuota(); });
         function applyBanner() { bannerEl.hidden = !cfg().banner; bannerEl.textContent = cfg().banner || ''; }
+        var settingUp=false, setupVersion=0, authVersion=0, guestReady=false;
+        var setup=mk('section','pza-start');
+        setup.hidden=true;setup.setAttribute('data-pz-private','');body.prepend(setup);
+        function gate(value){
+            settingUp=value;setup.hidden=!value;
+            gear.disabled=$('[data-new]').disabled=value;
+            if(value){chat.hidden=true;setEl.hidden=true;form.hidden=true;lockEl.hidden=true;body.scrollTop=0;}
+        }
+        function onboard(resume){
+            var token=++setupVersion,member=ctx.isIn(),owner=cfg().userId;
+            function current(){return token===setupVersion&&owner===cfg().userId&&isOpen();}
+            function proceed(){if(!current())return;gate(false);setup.replaceChildren();resume();}
+            if(member&&prefsCache?.prefs.setupDone||!member&&(guestReady||ls.get('pz_ai_guest_start')==='1'))return proceed();
+            gate(true);
+            setup.replaceChildren(mk('p','','Preparing your chat…'));
+            function retry(e){
+                if(current())setup.replaceChildren(errNode(e.message||'Could not load preferences.',function(){onboard(resume);}));
+            }
+            function choose(d){
+                if(!current())return;
+                if(d?.prefs.setupDone)return proceed();
+                var fields=member?d.defs.filter(function(x){return x.allowed&&!x.basic&&d.prefs.fields[x.k];}).map(function(x){return x.label;}):[];
+                var card=mk('div','pza-choice');
+                var canUse=member&&fields.length>0;
+                card.append(mk('div','pza-orb big'),mk('h2','',member?'Make PhotoZone AI yours':'Welcome to PhotoZone AI'),
+                    mk('p','',canUse?'Turn on personalization for help tailored to your photography. You can change what you share in Settings.':
+                        member?'You can use the assistant without sharing profile details.':'Sign in to personalize answers with your profile, or continue as a guest.'));
+                if(canUse)card.append(mk('div','pza-fields','Profile details · '+fields.join(', ')));
+                card.append(mk('small','',webOn()?'You can control web search under Tools.':'Web search is off. You can turn it on under Tools.'));
+                function option(label,on){
+                    var b=mk('button',on?'primary':'',label);b.type='button';
+                    b.onclick=function(){
+                        if(!member){guestReady=true;ls.set('pz_ai_guest_start','1');return proceed();}
+                        card.querySelectorAll('button').forEach(function(x){x.disabled=true;});
+                        savePrefs(Object.assign({},d.prefs,{setupDone:true,on:on,web:d.prefs.web===true})).then(proceed).catch(retry);
+                    };card.append(b);
+                }
+                if(canUse)option('Turn on personalization',true);
+                if(!member){var link=mk('a','primary','Sign in to personalize');link.href='/auth/login';card.append(link);}
+                option(member?'Continue without personalization':'Continue as guest',false);
+                setup.replaceChildren(card);
+                card.querySelector('button,a').focus({preventScroll:true});
+            }
+            if(member)ensurePrefs().then(choose).catch(retry);else choose(null);
+        }
         function open(qs, restore, photos) {
             if (!Number.isInteger(cfg().userId) && ctx.pending()) { ctx.pending().then(function () { if (Number.isInteger(cfg().userId)) open(qs, restore, photos); }); return; }
             opener = D.activeElement; panel.hidden = false;
             if (!restore) { R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400); }
             R.classList.add('pz-ai-open'); launcher.setAttribute('aria-expanded', 'true'); ta.maxLength = ctx.len(); ta.placeholder = placeholderFor(); applyBanner(); drawTools();
             if (Number.isInteger(cfg().userId)) restoreDraft(cfg().userId);
-            if (ctx.isIn()) ensurePrefs().then(drawTools).catch(function () { });
+            onboard(function(){beginChat(qs,restore,photos);});
+        }
+        function beginChat(qs,restore,photos){
+            drawTools();
             if (!chat.children.length) {
                 var s = {}; try { s = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { }
                 if (cfg().persist && uiGet('keep') && Number.isInteger(cfg().userId) && s.owner === cfg().userId && s.turns && s.turns.length) {
@@ -913,11 +1003,11 @@
             setView('chat'); md().then(function () { if (isOpen()) turnsMem.forEach(function (t) { repaint(t); }); });
             requestAnimationFrame(autosize); refreshQuota(); clearInterval(poll); poll = setInterval(refreshQuota, 5000); persist();
             if (ctx.blocked()) lockBlocked();
-            if (!restore) setTimeout(function () { if (!locked) ta.focus(); }, 60);
+            if (!restore) setTimeout(function () { if (isOpen()&&!settingUp&&!locked) ta.focus(); }, 60);
             if (photos) openPhotos([],photos);else if (qs) ask(qs);
         }
         function close() {
-            clearInterval(poll); panel.hidden = true; R.classList.remove('pz-ai-open'); R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400);
+            setupVersion++;clearInterval(poll); panel.hidden = true; R.classList.remove('pz-ai-open'); R.classList.add('pz-ai-anim'); setTimeout(function () { R.classList.remove('pz-ai-anim'); }, 400);
             launcher.setAttribute('aria-expanded', 'false'); if (opener === launcher) launcher.focus(); persist();
         }
         return { open: open, close: close, isOpen: isOpen, sync: function () { applyBanner(); drawTools(); if (!isOpen()) return; if (!ctx.enabled() && lockKind !== 'paused') lockPaused(); else if (ctx.blocked() && lockKind !== 'blocked') lockBlocked(); } };
