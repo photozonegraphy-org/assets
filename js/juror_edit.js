@@ -284,6 +284,12 @@ var ICONS = [["fas fa-trophy", "Trophy"], ["fas fa-award", "Award"], ["fas fa-me
     var tag = h('input', { type: 'text', maxlength: 140, value: E.text.tagline || '' });
     var tas = E.text.bio.map(function (b, i) { return h('textarea', { rows: 4, maxlength: 3000, placeholder: i === 0 ? 'Introduction paragraph' : 'Paragraph ' + (i + 1), text: b || '' }); });
     root.appendChild(card(null, null, [h('div', { class: 'pe-grid' }, [fld('Tagline (under your name)', tag, null, true)].concat(tas.map(function (t, i) { return fld('Paragraph ' + (i + 1), t, null, true); })))]));
+    var draft = h('button', { type:'button',class:'pe-btn',text:'Draft introduction from awards' });
+    draft.onclick=function(){
+      var facts=(E.data.awards||[]).filter(function(a){return !Number(a.is_hidden)&&a.certificate_url;}).map(function(a){return [a.award_year,a.award_title].join(' ');});
+      if(window.pzgWriteDraft)window.pzgWriteDraft('juror',tas[0],facts.join('\n'));
+    };
+    root.appendChild(draft);
     var save = h('button', { type: 'button', class: 'pe-btn', text: 'Save bio' });
     save.addEventListener('click', function () {
       var d = { tagline: tag.value }; tas.forEach(function (t, i) { d['bio_' + (i + 1)] = t.value; });

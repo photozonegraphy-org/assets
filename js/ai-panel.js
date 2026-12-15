@@ -566,8 +566,22 @@
         D.addEventListener('click', function (e) { if (tools.classList.contains('open') && !tools.contains(e.target)) tools.classList.remove('open'); });
 
         /* ---------- asking ---------- */
+        function openPhotos(files) {
+            return ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=1', function(){return !!window.PhotoZoneStudio;})
+                .then(function(){return window.PhotoZoneStudio(files || [], function(q){ta.value=q.slice(0,ctx.len());ta.dispatchEvent(new Event('input'));ta.focus();});})
+                .catch(function(){window.location.href='/upload_image?studio=1';});
+        }
+        var photoButton=mk('button','pza-chip','＋ Photos & scheduled uploads');
+        photoButton.type='button';
+        photoButton.onclick=function(){openPhotos();};
+        form.before(photoButton);
+        panel.addEventListener('dragover',function(e){if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();});
+        panel.addEventListener('drop',function(e){if(e.dataTransfer.files.length){e.preventDefault();openPhotos(Array.from(e.dataTransfer.files));}});
+        ta.addEventListener('paste',function(e){if(e.clipboardData.files.length){e.preventDefault();openPhotos(Array.from(e.clipboardData.files));}});
         function ask(text, suggestionId) {
             var qs = String(text == null ? ta.value : text).trim();
+            if (/^(?:please )?(?:upload|schedule) (?:these |my |the )?(?:photos|images|pictures)(?: for me)?[.!]?$/i.test(qs)) { ta.value=''; return openPhotos(); }
+            if (/verif.*certificat|certificat.*verif/i.test(qs)) photoButton.textContent='Attach certificate to scan its QR code';
             if (!qs || busy || locked || qs.length > ctx.len()) return Promise.resolve();
             setView('chat'); clearFollow();
             var hello = chat.querySelector('.pza-hello'); if (hello) hello.remove();
@@ -629,7 +643,7 @@
         function rad(attr, opts, cur) { return '<div class="pza-rad" ' + attr + '>' + opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '" class="' + (o[0] === cur ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
         function sentHtml(d) {
             return '<div class="pza-sent" data-sent><b>What is shared with the AI</b>' + (d.preview && d.preview.length ? '<dl>' + d.preview.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>' : '<p class="pza-fineprint">Nothing about you is shared right now.</p>') +
-                '<p class="pza-fineprint">Never shared: your full name, email, city, bio, links, payments or uploads. Your name is added by PhotoZone after the answer.</p></div>';
+                '<p class="pza-fineprint">Chat personalisation excludes your full name, email, city, bio, links, payments and uploads. Photos you submit for AI processing are handled separately. Your name is added by PhotoZone after the answer.</p></div>';
         }
         function paneMe(el) {
             if (!ctx.isIn()) { el.innerHTML = '<p>Sign in to personalise answers. Guests share only the page they are on.</p><p><a href="/auth/login">Sign in</a></p>'; return Promise.resolve(); }
