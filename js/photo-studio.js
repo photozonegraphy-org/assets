@@ -15,7 +15,7 @@ dom.innerHTML=`<section>
 <div class="note" id="msg" role="status"></div><progress id="progress" hidden></progress>
 <div id="decision" hidden></div><fieldset>
 <button id="add">＋ Choose photos</button>
-<div id="empty"><b>Drop your photos here</b><small>Select up to 20 images or paste one into chat.</small></div>
+<div id="cloudSources" hidden></div><div id="empty"><b>Drop your photos here</b><small>Select up to 20 images or paste one into chat.</small></div>
 <div id="selection" hidden>
 <details id="selectionList"><summary id="count"></summary><div id="grid" class="grid"></div><button id="clear">Remove all photos</button></details>
 <div class="line tools" hidden><button id="compare">Compare</button><button id="exif">Camera settings</button><button id="raw">Develop RAW</button><button id="qr">Verify certificate</button></div>
@@ -503,13 +503,31 @@ function review(plan){
  refresh(version).then(()=>{if(version===revision)reveal($('controls'));}).catch(e=>{if(version!==revision)return;$('quota').textContent=e.message+' Refresh to check again.';});
  reveal($('controls'));
 }
+let sourcesReady;
+function loadSources(){
+ if(window.PZEntry)return Promise.resolve();
+ return sourcesReady??=new Promise((resolve,reject)=>{
+  const s=el('script');s.src='https://cdn.photozonegraphy.com/js/entry-sources.js?v=cloud2';
+  s.onload=resolve;s.onerror=()=>{sourcesReady=null;reject(Error('Photo sources unavailable.'));};document.head.append(s);
+ });
+}
+function showCloudSources(enabled){
+ const slot=$('cloudSources');
+ slot.hidden=!enabled;
+ slot.replaceChildren();
+ if(!enabled)return;
+ const anchor=document.createElement('span');slot.append(anchor);
+ loadSources().then(()=>{
+  if(anchor.parentNode===slot)window.PZEntry.sources(anchor,file=>{
+   if(loading)throw Error('Wait for the current upload to finish.');
+   add([file]);$('selectionList').open=true;
+  });
+ }).catch(()=>{slot.textContent='Cloud sources unavailable. Choose photos on this device.';});
+}
 async function contestCommands(text){
  const version=revision;
  note('Checking open contests and available places…');
- if(!window.PZEntry)await new Promise((resolve,reject)=>{
-  const s=el('script');s.src='https://cdn.photozonegraphy.com/js/entry-sources.js?v=1';
-  s.onload=resolve;s.onerror=()=>reject(Error('Could not load contests.'));document.head.append(s);
- });
+ await loadSources();
  const d=await window.PZEntry.available(true);
  if(version!==revision)return;
  const files=items.filter(x=>x.on);
@@ -623,6 +641,7 @@ async function mount(context,files=[],mode){
  if(loading){if(root.isConnected)reveal();return;}
  view=context;chat=context.ask;
  context.chat.append(root);
+ showCloudSources(['queue','select','schedule','review'].includes(mode));
  dom.querySelector('header strong').lastChild.textContent='Photo assistant';
  revision++;note('');$('controls').hidden=true;$('plan').replaceChildren();
  $('selectionList').open=mode==='select';$('own').checked=false;$('analysis').replaceChildren();

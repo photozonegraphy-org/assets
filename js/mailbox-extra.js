@@ -370,10 +370,14 @@
   /* ================================================================ files: save to my Cloud and send as one share link */
   var FU = { files: [], busy: false, csrf: '' };
   function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  async function toolCloudFetch(path,options){
+ const {cloudFetch}=await import(location.origin+'/cloud/tool-access.js?v=1');
+ return cloudFetch(path,options);
+}
   function cloudApi(ep, body) {
-    var go = function () { return fetch('/cloud/api/' + ep, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: FU.csrf }, body)) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false || j.error) { var e = new Error(j.error || 'Request failed'); e.data = j; throw e; } return j; }); }); };
+    var go = function () { return toolCloudFetch('/cloud/api/' + ep, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: FU.csrf }, body)) }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false || j.error) { var e = new Error(j.error || 'Request failed'); e.data = j; throw e; } return j; }); }); };
     if (FU.csrf) return go();
-    return fetch('/cloud/api/tool-csrf.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { FU.csrf = j.token || ''; return go(); });
+    return toolCloudFetch('/cloud/api/tool-csrf.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { FU.csrf = j.token || ''; return go(); });
   }
   function putBlob(url, blob, ct, prog) {
     return new Promise(function (res, rej) { var x = new XMLHttpRequest(); x.open('PUT', url); if (ct) x.setRequestHeader('Content-Type', ct); if (prog && x.upload) x.upload.onprogress = function (e) { if (e.lengthComputable) prog(e.loaded); };
@@ -541,7 +545,7 @@
   function transferList(kind) {
     var go = function () { return fetch('/transfer/api.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: FU.csrf, a: 'list', kind: kind, status: 'active' }) }).then(function (r) { return r.json().catch(function () { return {}; }); }); };
     if (FU.csrf) return go();
-    return fetch('/cloud/api/tool-csrf.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { FU.csrf = j.token || ''; return go(); });
+    return toolCloudFetch('/cloud/api/tool-csrf.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { FU.csrf = j.token || ''; return go(); });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-x="trpick"]'), p = e.target.closest('[data-tr]');

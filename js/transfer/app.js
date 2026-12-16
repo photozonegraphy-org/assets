@@ -98,8 +98,12 @@
   }
 
   /* ---------- other services (Google Drive, Dropbox, Google Photos) use the connection made in Cloud ---------- */
+  async function toolCloudFetch(path,options){
+ const {cloudFetch}=await import(location.origin+'/cloud/tool-access.js?v=1');
+ return cloudFetch(path,options);
+}
   async function ext(p, action, data) {
-    let r; try { r = await fetch('/cloud/integrations/' + p + '/import.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action, csrf_token: P.cfg.csrf }, data || {})) }); } catch (e) { throw new Error('You seem to be offline.'); }
+    let r; try { r = await toolCloudFetch('/cloud/integrations/' + p + '/import.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action, csrf_token: P.cfg.csrf }, data || {})) }); } catch (e) { throw e.name==='TypeError'?new Error('Could not reach the service.'):e; }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not reach the service.'); return j;
   }
   async function extBlob(it, token) {

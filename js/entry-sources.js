@@ -14,65 +14,133 @@ function block(){
 .pz-entry button:hover,.pz-entry a:hover{background:#dbf6e9}.pz-entry button:disabled{opacity:.55}
 .pz-entry .primary{color:white;background:#09674f}.pz-entry small{font-size:13px}.pz-entry[hidden],.pz-entry [hidden],.pz-entry:empty{display:none}`));return box;
 }
+async function toolCloudFetch(path,options){
+ const {cloudFetch}=await import(location.origin+'/cloud/tool-access.js?v=1');
+ return cloudFetch(path,options);
+}
 async function request(url,body){
- const res=await fetch(url,{cache:'no-store',credentials:'same-origin',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ const res=await (url.startsWith('/cloud/')?toolCloudFetch:fetch)(url,{cache:'no-store',credentials:'same-origin',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
  const data=await res.json().catch(()=>null);
- if(!res.ok||!data||data.success===false)throw Object.assign(Error(data?.error||'Could not load files.'),{status:res.status});
+ if(!res.ok||!data||data.success===false)throw Object.assign(Error(data?.error||'Could not load files.'),{status:res.status,provider:url.startsWith('/cloud/integrations/')});
  return data;
 }
 function sources(anchor,choose,raw=false){
  const box=block(),buttons=el('div'),picker=el('div');
- anchor.after(box);box.append(buttons,picker);
- let serial=0;
- for(const [service,label] of [['google','Google Drive'],['dropbox','Dropbox']]){
-  const base='/cloud/integrations/'+service+'/';
+ box.classList.add('pz-cloud-sources');
+ box.setAttribute('aria-label','Upload from Clouds');
+ picker.setAttribute('aria-live','polite');
+ box.append(el('style',`
+ .pz-cloud-sources{border:1px solid #97acbe59;border-radius:16px;padding:14px;background:#90c6b00c;max-width:100%;box-sizing:border-box}
+ .pz-cloud-sources>strong{font-size:14px;font-weight:650}
+ .pz-cloud-sources>div{min-width:0}.pz-cloud-sources>div:empty{display:none}
+ .pz-cloud-sources .pz-providers>button{flex:1 1 100px;display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.25;min-height:44px;padding:9px;font-size:13px;font-weight:600}
+ .pz-cloud-sources .pz-providers>button[aria-expanded=true]{background:#09674f;color:white}
+ .pz-cloud-sources select{flex:1 1 170px;min-width:0;text-overflow:ellipsis}
+ .pz-cloud-sources svg{flex:none;width:18px;height:18px}
+ `),el('strong','Upload from Clouds'),buttons,picker);
+ buttons.className='pz-providers';
+ anchor.after(box);
+ let serial=0,active,transfer;
+ function close(){
+  document.removeEventListener('visibilitychange',hide);serial++;transfer?.abort();transfer=null;
+  active?.setAttribute('aria-expanded','false');active=null;picker.replaceChildren();
+ }
+ const providers=[
+  ['photozone','PhotoZone Cloud','<path d="M6 19a5 5 0 0 1-1-9.9A7 7 0 0 1 18.6 8a5.5 5.5 0 0 1-.1 11Z" fill="#0b9971"/><path d="M12 17V9m-3 3 3-3 3 3" stroke="white" fill="none" stroke-width="2"/>'],
+  ['google','Google Drive','<path fill="#18a05e" d="M8 2h8L5 21l-4-7Z"/><path fill="#4285f4" d="M5 21l4-7h14l-4 7Z"/><path fill="#fbbc04" d="M8 2h8l7 12h-8Z"/>'],
+  ['dropbox','Dropbox','<path fill="#4189ff" d="m6 2 6 4-6 4-6-4Zm12 0 6 4-6 4-6-4ZM6 10l6 4-6 4-6-4Zm12 0 6 4-6 4-6-4Zm-6 6 6 4-6 4-6-4Z"/>']
+ ];
+ for(const [service,label,icon] of providers){
+  const local=service==='photozone',base='/cloud/integrations/'+service+'/';
+  const toggle=button(label,()=>{
+   const same=active===toggle;close();if(same)return;
+   document.addEventListener('visibilitychange',hide);active=toggle;toggle.setAttribute('aria-expanded','true');list();
+  });
+  toggle.setAttribute('aria-expanded','false');
+  toggle.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24">'+icon+'</svg>');
+  buttons.append(toggle);
   async function call(action,params={}){
    const {token}=await request('/cloud/api/tool-csrf.php');
+   if(!token)throw Error('Sign in again to use Cloud.');
+   if(local)return request('/cloud/api/download.php',{csrf_token:token,mode:'download',file_id:params.id});
    return request(base+'import.php',{action,csrf_token:token,...params});
   }
-  function close(){serial++;picker.replaceChildren();}
   function error(e){
    picker.replaceChildren(el('small',e.message),button('Close',close));
-   if(e.status===401||e.status===502){
+   if(!local&&e.provider&&(e.status===401||e.status===502)){
     const a=el('a','Connect '+label);a.href=base+'connect.php?mode=import';a.target='_blank';a.rel='noopener';
-    picker.append(a,el('small','After connecting, select '+label+' again.'));
+    picker.append(a,el('small','After connecting, close this list and select '+label+' again.'));
    }
+  }
+  async function contents(folder,cursor){
+   if(!local)return call('list',{folder,cursor});
+   const query=new URLSearchParams({scope:'folder',sort:'added',limit:'60',type:raw?'media':'image',cursor,folder_id:folder});
+   const d=await request('/cloud/api/browse.php?'+query);
+   return {items:[...d.folders.map(f=>({...f,dir:true})),...d.files.map(f=>({id:f.id,name:f.name,size:f.size_bytes}))],next:d.next_cursor};
+  }
+  async function download(f){
+   const op=++serial;
+   picker.replaceChildren(el('small','Reading '+f.name+'…'),button('Cancel',close));
+   try{
+    let url,headers={},method='GET';
+    if(local){
+     const data=await call('download',f),item=data.items?.find(x=>String(x.id)===String(f.id));
+     if(!item||+item.size!==+f.size||new URL(item.url).protocol!=='https:')throw Error('Photo unavailable. Select it again.');
+     url=item.url;
+    }else{
+     const {access}=await call('token');
+     if(!access)throw Error('Reconnect '+label+' and try again.');
+     headers.Authorization='Bearer '+access;
+     if(service==='dropbox'){
+      url='https://content.dropboxapi.com/2/files/download';method='POST';
+      headers['Dropbox-API-Arg']=JSON.stringify({path:f.id});
+     }else url='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media';
+    }
+    if(op!==serial||!box.isConnected)return;
+    transfer=new AbortController();
+    const res=await fetch(url,{headers,method,signal:transfer.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+    if(!res.ok||!res.body)throw Error('Could not download this file. Select it again.');
+    const reader=res.body.getReader(),parts=[];let size=0;
+    for(;;){
+     const {done,value}=await reader.read();if(done)break;
+     size+=value.byteLength;
+     if(size>+f.size){await reader.cancel();throw Error('The file changed. Select it again.');}
+     parts.push(value);
+    }
+    if(size!==+f.size)throw Error('The file changed. Select it again.');
+    if(op!==serial||!box.isConnected)return;
+    const ext=f.name.split('.').pop().toLowerCase();
+    const type=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[ext]||'application/octet-stream';
+    const file=new File(parts,f.name,{type});
+    await choose(file);
+    if(op===serial)close();
+   }catch(e){if(op===serial)error(e);}
   }
   async function list(path=[],cursor=''){
    const id=++serial;
    picker.replaceChildren(el('small','Opening '+label+'…'),button('Cancel',close));
    try{
-    const d=await call('list',{folder:path.at(-1)?.id||'',cursor});
+    const d=await contents(path.at(-1)?.id||'',cursor);
     if(id!==serial||!box.isConnected)return;
     picker.replaceChildren(el('strong',path.at(-1)?.name||label),button('Close',close));
     if(path.length)picker.append(button('Up',()=>list(path.slice(0,-1))));
     const menu=el('select');menu.setAttribute('aria-label','Files in '+label);
     const files=d.items.filter(f=>f.dir||/\.(jpe?g|png|webp)$/i.test(f.name)||raw&&/\.(tiff?|cr[23]|dng|arw|nef|raf|orf|rw2)$/i.test(f.name));
     files.forEach((f,i)=>menu.add(new Option((f.dir?'Folder · ':'')+f.name,i)));
-    if(files.length)picker.append(menu,button('Open',async()=>{
+    if(files.length)picker.append(menu,button('Open',()=>{
      const f=files[+menu.value];if(f.dir)return list([...path,f]);
-     if(!f.size||f.size>(raw?90:50)*1048576)return error(Error('Choose a smaller photo.'));
-     const op=++serial;picker.replaceChildren(el('small','Reading '+f.name+'…'),button('Cancel',close));
-     try{
-      const {access}=await call('token');
-      if(op!==serial)return;
-      const drop=service==='dropbox',headers={Authorization:'Bearer '+access};
-      if(drop)headers['Dropbox-API-Arg']=JSON.stringify({path:f.id});
-      const res=await fetch(drop?'https://content.dropboxapi.com/2/files/download':'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?alt=media',{headers,method:drop?'POST':'GET',credentials:'omit',referrerPolicy:'no-referrer'});
-      if(!res.ok)throw Error('Could not download this file. Reconnect and try again.');
-      const blob=await res.blob();if(!blob.size||blob.size!==+f.size)throw Error('The file changed. Select it again.');
-      if(op!==serial||!box.isConnected)return;
-      const ext=f.name.split('.').pop().toLowerCase();
-      const type=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'})[ext]||blob.type;
-      picker.replaceChildren();await choose(new File([blob],f.name,{type}));
-     }catch(e){if(op===serial)error(e);}
+     if(!Number.isSafeInteger(+f.size)||+f.size<=0||+f.size>(raw?90:50)*1048576)return error(Error('Choose a smaller photo.'));
+     download(f);
     }));
     else picker.append(el('small','No supported photos in this folder.'));
     if(d.next)picker.append(button('More files',()=>list(path,d.next)));
     if(cursor)picker.append(button('First page',()=>list(path)));
    }catch(e){if(id===serial)error(e);}
   }
-  buttons.append(button(label,()=>list()));
+ }
+ function hide(){
+  if(!box.isConnected){document.removeEventListener('visibilitychange',hide);close();}
+  else if(document.hidden&&picker.querySelector('select'))close();
  }
 }
 let cache=null,at=0,flight;

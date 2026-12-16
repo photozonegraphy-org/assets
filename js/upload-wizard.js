@@ -720,7 +720,7 @@ body.pzu-lock{overflow:hidden;}
       const host=document.createElement('div');main.append(host);
       if(!entryLoad)entryLoad=window.PZEntry?Promise.resolve():new Promise((resolve,reject)=>{
         const script=document.createElement('script');
-        script.src='https://cdn.photozonegraphy.com/js/entry-sources.js?v=1';
+        script.src='https://cdn.photozonegraphy.com/js/entry-sources.js?v=cloud2';
         script.onload=resolve;script.onerror=reject;document.head.append(script);
       });
       entryLoad.then(()=>{
@@ -1331,6 +1331,7 @@ body.pzu-lock{overflow:hidden;}
       emit(reason || 'dismissed');
     }
     function onKey(e) {
+      if (document.querySelector('dialog[data-cloud-unlock][open]')) return;
       if (window.__pzgProfileSetupOpen || window.__pzgLocationNudgeOpen) return;   // nudges on top own the keys
       if (e.key === 'Escape') {
         e.preventDefault();
