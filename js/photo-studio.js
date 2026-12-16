@@ -503,6 +503,30 @@ function review(plan){
  refresh(version).then(()=>{if(version===revision)reveal($('controls'));}).catch(e=>{if(version!==revision)return;$('quota').textContent=e.message+' Refresh to check again.';});
  reveal($('controls'));
 }
+async function contestCommands(text){
+ const version=revision;
+ note('Checking open contests and available places…');
+ if(!window.PZEntry)await new Promise((resolve,reject)=>{
+  const s=el('script');s.src='https://cdn.photozonegraphy.com/js/entry-sources.js?v=1';
+  s.onload=resolve;s.onerror=()=>reject(Error('Could not load contests.'));document.head.append(s);
+ });
+ const d=await window.PZEntry.available(true);
+ if(version!==revision)return;
+ const files=items.filter(x=>x.on);
+ const info=(text+' '+files.map(x=>x.file.name).join(' ')).toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!['photo','photos','this','contest','contests','image','jpeg','enter'].includes(w));
+ const score=c=>info.filter(w=>[c.name,...c.categories].join(' ').toLowerCase().includes(w)).length;
+ const rows=[...d.items].sort((a,b)=>score(b)-score(a));
+ note(!rows.length?'No contests available to you right now.':files.length>1?'Choose one photo to enter. Each contest needs separate confirmation.':'Review the contest rules and confirm your entry on the contest page.');
+ if(files.length>1)$('selectionList').open=true;
+ for(const c of rows){
+  const a=el('article');
+  a.append(el('b',c.name),el('small',[c.payment?'Payment required · '+c.fee:c.type==='paid'?'Fee covered':c.type==='pro_only'?'Pro only':'Free',c.left===null?'':c.left+' spots left',new Date(c.deadline*1000).toLocaleString()].filter(Boolean).join(' · ')));
+  if(c.categories.length)a.append(el('small',c.categories.join(', ')));
+  a.append(button('Review contest',()=>{const chosen=items.filter(x=>x.on);if(chosen.length>1)throw Error('Select one photo first.');window.PZEntry.open(c,chosen[0]?.file,'',false);},'go'));
+  $('plan').append(a);
+ }
+ reveal();
+}
 async function dispatch(raw){
  const request=raw;
  if(loading||!view)return;
@@ -530,6 +554,7 @@ async function dispatch(raw){
   for(const cmd of choices)row.append(button(cmd,()=>dispatch(cmd)));
   if(choices.length)$('plan').append(row);return;
  }
+ if(kind==='contests')return contestCommands(raw);
  if(kind==='library'||kind==='queue'){
   $('controls').hidden=false;
   const dest=kind==='library'?$('openLibrary').closest('details'):$('queue');

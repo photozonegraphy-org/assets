@@ -129,6 +129,7 @@ function parse(raw,attached=false,previous=null){
  const clean=literal.replace(/[’‘]/g,"'");
  const {s,fixes}=normalize(clean);
  const negative=/\b(?:don't|do not|never|not|stop|avoid|cancel)\b|করো না|koro na/.test(s.replace(/ or not[?! .]*$/,''));
+ if(!negative&&/\b(?:contests?|competitions?)\b/.test(clean)&&/\b(?:find|recommend|participate|enter|available|open|join|eligible|submit|show|left|upload)\b/.test(clean)&&! /\b(?:delete|withdraw|refund|complaint|failed|error|vote|results|history|rules)\b/.test(clean))return {kind:'contests',fixes};
  const cert=/\b(?:certificate|cert|qr)\b/.test(s);
  if(!negative&&attached&&/^(?:check|verify|scan|read) (?:the |this )?(?:code|qr code)[.!?]*$/.test(s))return {kind:'qr',fixes};
  const authenticity=/\b(?:genuine|authentic|authenticity|legit|real|fake|valid|validity|verify|check|confirm|read|decode)\b|আসল|নকল/.test(s);

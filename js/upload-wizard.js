@@ -714,6 +714,21 @@ body.pzu-lock{overflow:hidden;}
       if (p) p.disabled = W.step === STEPS.length - 1 ? (quotaBlocked() || W.sub.busy) : !canStep(W.step);
       if (W.mode === 'step') renderHead();
     }
+    let entryLoad;
+    function entryOptions(){
+      if(W.mode!=='step'||![0,4,5].includes(W.step))return;
+      const host=document.createElement('div');main.append(host);
+      if(!entryLoad)entryLoad=window.PZEntry?Promise.resolve():new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='https://cdn.photozonegraphy.com/js/entry-sources.js?v=1';
+        script.onload=resolve;script.onerror=reject;document.head.append(script);
+      });
+      entryLoad.then(()=>{
+        if(!host.isConnected)return;
+        PZEntry.chooser(host,W.contestChoice??={},quotaBlocked(),()=>[...W.cats,...W.tags]);
+        if(!W.step&&!W.file&&!quotaBlocked())PZEntry.sources(host,handleFile);
+      }).catch(()=>{entryLoad=null;host.textContent='Cloud and contest choices could not load. Try the full upload page.';});
+    }
     function render(focusTitle) {
       renderVisual(); renderHead(); renderFoot();
       if (W.mode === 'step') {
@@ -724,7 +739,7 @@ body.pzu-lock{overflow:hidden;}
       else if (W.mode === 'done') main.innerHTML = viewDone();
       else if (W.mode === 'discard') main.innerHTML = viewDiscard();
       scrollEl.scrollTop = 0;
-      if (W.mode === 'step') afterRender();
+      if (W.mode === 'step') {afterRender();entryOptions();}
       if (focusTitle !== false) { var t = main.querySelector('#pzuTitle'); if (t) { try { t.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
     }
     function renderIfIdle() {
@@ -1260,7 +1275,7 @@ body.pzu-lock{overflow:hidden;}
         if (W.draftId) { setDrafts(getDrafts().filter(function (d) { return d.id !== W.draftId; })); W.draftId = null; }
         window.removeEventListener('beforeunload', onBeforeUnload);
         refreshCsrf();
-        render(); emit('submitted');
+        render(); emit('submitted');window.PZEntry?.saved(W.contestChoice,W.file,W.title,main);
       }).catch(function (e) {
         if (closed) return;
         W.sub.busy = false;

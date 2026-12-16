@@ -952,6 +952,11 @@ function updateSteps() {
 }
 
 const dropZone = document.getElementById('dropZone');
+const contestChoice={};
+if(window.PZEntry){
+ PZEntry.chooser(dropZone,contestChoice,()=>PZ_QUOTA.loaded && (PZ_QUOTA.dailyLimit>0 && PZ_QUOTA.usedToday>=PZ_QUOTA.dailyLimit || PZ_QUOTA.weeklyLimit>0 && PZ_QUOTA.usedThisWeek>=PZ_QUOTA.weeklyLimit || PZ_QUOTA.storageLimit>0 && PZ_QUOTA.storageUsed>=PZ_QUOTA.storageLimit),()=>[...selectedCategories,...selectedTags]);
+ PZEntry.sources(dropZone,processFile);
+}
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
 dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if (f) processFile(f); });
@@ -1692,7 +1697,7 @@ async function upload() {
       renderQuotaPanel();
       if (currentDraftId) { deleteDraft(currentDraftId); currentDraftId = null; }
       uploadCompleted = true;
-      setTimeout(() => location.reload(), 1800);
+      if(!window.PZEntry?.saved(contestChoice,workingFile,title))setTimeout(() => location.reload(), 1800);
     } else if (result === 'DAILY_LIMIT_REACHED' || result === 'WEEKLY_LIMIT_REACHED' || result === 'STORAGE_LIMIT_REACHED') {
       resetBtn();
       openPaywallModal(result);

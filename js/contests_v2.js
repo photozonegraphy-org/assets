@@ -225,3 +225,38 @@
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
     })();
 })();
+
+// Refresh the rendered list only when a deadline, state or available capacity changes.
+(function(){
+ const cards=[...document.querySelectorAll('.cp[data-watch]')];
+ if(!cards.length)return;
+ let timer,busy=false;
+ async function poll(){
+  clearTimeout(timer);
+  if(document.hidden||busy)return;
+  busy=true;
+  try{
+   const r=await fetch('/contests/submit_api?a=watch',{credentials:'omit',cache:'no-store'});
+   const data=await r.json();if(!r.ok||!data.ok)return;
+   for(const card of cards){
+    const current=data.rows[card.dataset.watch];
+    if(!current||current.state!==card.dataset.state){
+     card.querySelectorAll('a[href*="/contests/upload/"]').forEach(a=>{a.removeAttribute('href');a.textContent='Entries closed';});
+     if(!document.querySelector('dialog[open],input:focus,textarea:focus')){location.reload();return;}
+     continue;
+    }
+    const quota=current.quota;
+    if(current.state!=='open'||!quota?.limit)continue;
+    const action=card.querySelector('[data-enter]');
+    if(action){
+     if(quota.full)action.removeAttribute('href');else action.href=action.dataset.enter;
+     action.setAttribute('aria-disabled',String(quota.full));action.textContent=quota.full?'Quota full':'Participate';
+     action.classList.toggle('is-off',quota.full);
+    }
+    for(const e of card.querySelectorAll('[data-spots]'))e.textContent=quota.full?'Quota full':quota.left+' of '+quota.limit+' left';
+   }
+  }catch{}finally{busy=false;if(!document.hidden)timer=setTimeout(poll,15000);}
+ }
+ document.addEventListener('visibilitychange',poll);
+ timer=setTimeout(poll,15000);
+})();

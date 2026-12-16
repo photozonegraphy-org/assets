@@ -632,7 +632,7 @@
         var recipeReady;
         function ensureRecipes(){
             if(window.PZGRecipes)return Promise.resolve();
-            if(!recipeReady)recipeReady=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-recipes.js?v=c2',function(){return !!window.PZGRecipes;}).catch(function(){recipeReady=null;});
+            if(!recipeReady)recipeReady=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-recipes.js?v=entry1',function(){return !!window.PZGRecipes;}).catch(function(){recipeReady=null;});
             return recipeReady;
         }
         ensureRecipes();
@@ -680,7 +680,7 @@
             if(settingUp||attach.disabled)return;
             setView('chat');
             var session=photoSession;
-            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=c2',function(){return !!window.PhotoZoneStudio?.mount;});
+            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=entry1',function(){return !!window.PhotoZoneStudio?.mount;});
             return Promise.all([photoLoad,ensureRecipes()]).then(function(){
                 if(!window.PZGRecipes&&mode?.command)throw Error('Photo commands unavailable');
                 if(session!==photoSession)return;

@@ -48,6 +48,8 @@ assert.equal(parse('compress and save to cloud').launch,'cloud');
 assert.equal(parse('convert to png then download').launch,'download');
 assert.deepEqual(parse('instagram story').options.cropRatio,[9,16]);
 for(const [s,k] of Object.entries({'schedule photos':'schedule','upload these images for me':'review','bulk upload 10 images':'review','read exif':'exif','verify certificate':'qr','develop raw':'raw','compare photos':'compare','my photo library':'library','save to cloud':'cloud','undo':'undo','redo':'redo','restore original':'restore','scheduled uploads':'queue','upload queue':'queue','social kit':'library','download':'download'}))assert.equal(parse(s)?.kind,k,s);
+for(const q of ['show available contests','enter this photo in a contest','find competitions'])assert.equal(parse(q)?.kind,'contests',q);
+for(const q of ['contest rules','do not enter a contest','contest refund'])assert.notEqual(parse(q)?.kind,'contests',q);
 console.log('Recipe catalog and routing checks passed.');
 
 const {certificateId}=require('../js/photo-commands/certificate.js');

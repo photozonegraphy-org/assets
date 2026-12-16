@@ -1389,7 +1389,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
     function openHelpChat(q, restore, photos) {
       const go = () => { if (!aiUI) aiUI = window.PZGAI.create(aiCtx()); aiUI.open(q, restore, photos); };
       if (window.PZGAI) return go();
-      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=c2', () => !!window.PZGAI).then(go).catch(() => { });
+      loadScript('https://cdn.photozonegraphy.com/js/ai-panel.js?v=entry1', () => !!window.PZGAI).then(go).catch(() => { });
     }
     window.addEventListener('pzg:auth-changed', (e) => { if (e.detail && e.detail.loggedIn === false) { try { sessionStorage.removeItem(AI_KEY); } catch (err) { } } });
     // Stuck hint: a small dot on the AI button when an error message shows on a Cloud, Transfer or upload page.
@@ -1992,7 +1992,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       });
     }
     idle(() => { if (!isIn() && U.ready) nudge().catch(() => { }); });
-    if (!/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname) && !document.querySelector('script[src*="/js/upload-wizard.js"]')) idle(() => loadScript('https://cdn.photozonegraphy.com/js/upload-wizard.js?v=20261212a').catch(() => { }));
+    if (!/^\/(upload_image|cloud|auth|checkout|buy-package|admin)(\/|$|\.)|\/admin_[a-z_]+/i.test(location.pathname) && !document.querySelector('script[src*="/js/upload-wizard.js"]')) idle(() => loadScript('https://cdn.photozonegraphy.com/js/upload-wizard.js?v=entry1').catch(() => { }));
     /* Google Analytics (GA4). One loader for every page that uses this navbar, so pages no longer carry their own tag. Not loaded in admin. */
     if (!window.__pzgGa && !document.querySelector('script[src*="googletagmanager.com/gtag/js"]') && !/^\/admin(\/|$)|\/admin_[a-z_]+/i.test(location.pathname)) {
       window.__pzgGa = 1;
