@@ -74,10 +74,7 @@
         {"l":"Certificate Templates","h":"/tools/certificate-templates","ic":"images","d":"Browse designs by theme, purpose and size, then open one in the editor.","k":"gallery appreciation","group":"Design & motion"},
         {"l":"QR Code Generator","h":"/tools/qr-generator","ic":"images","d":"Create a custom QR code for a link, contact, text or Wi-Fi network.","k":"barcode logo","group":"Design & motion"},
         {"l":"Depth Motion Studio","h":"/tools/depth-motion-studio","ic":"images","d":"Animate a still photo with depth layers and camera movement.","k":"photozone parallax 2.5d gif","group":"Design & motion"},
-        {"l":"Motion FX Studio","h":"/tools/motion-fx-studio","ic":"images","d":"Trigger a crow transformation or particle effect with a hand gesture.","k":"camera animation video","group":"Design & motion"},
-        {"l":"API Key Generator","h":"/tools/api-key-generator","ic":"grid","d":"Generate random keys and tokens with custom lengths and character sets.","k":"password developer random uuid","group":"Apps & utilities","sep":"Apps & utilities"},
-        {"l":"PhotoZone AI for Windows","h":"/tools/photozone-ai","ic":"grid","d":"Download the Windows preview for local English voice commands and dictation.","k":"desktop speech assistant","group":"Apps & utilities"},
-        {"l":"SVG Capture","h":"https://github.com/photozonegraphy-org/open-source/tree/main/PhotoZone-SVG-Capture","ic":"grid","d":"Capture web pages or selected elements as SVG with a browser extension.","k":"developer vector extension","group":"Apps & utilities"}
+        {"l":"API Key Generator","h":"/tools/api-key-generator","ic":"grid","d":"Generate random keys and tokens with custom lengths and character sets.","k":"password developer random uuid","group":"Apps & utilities","sep":"Apps & utilities"}
       ]
     },
     {
