@@ -1966,6 +1966,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
         root.innerHTML = '<div class="pzsb-rail"></div><div class="pzsb-panel"><div class="pzsb-head"><div class="pzsb-top"><div class="pzsb-hi"><span>Explore</span><b>PhotoZone</b></div><button type="button" class="pzsb-fold" data-fold="1" title="Collapse ( [ )" aria-label="Collapse sidebar">' + ic('arrowr', 15).replace('<svg ', '<svg style="transform:rotate(180deg)" ') + '</button></div><input class="pzsb-find" type="search" placeholder="Find a page   ( / )" aria-label="Find a page" autocomplete="off"></div><nav class="pzsb-nav" aria-label="Pages"></nav><div class="pzsb-foot"></div></div><div class="pzsb-fly" role="menu"></div>';
         fly = root.querySelector('.pzsb-fly');
         tab = document.createElement('button'); tab.type = 'button'; tab.className = 'pzsb-tab'; tab.innerHTML = ic('menu', 16) + 'Menu'; tab.setAttribute('aria-label', 'Open navigation');
+        if (isCloudApp) tab.style.zIndex = '2000';   // Cloud has its own sticky toolbar and sidebar: the Menu tab must stay above them whatever the page CSS says
         document.body.appendChild(root); document.body.appendChild(tab);
         tab.addEventListener('click', () => setFold(false));
         let rq = 0; root.querySelector('.pzsb-find').addEventListener('input', function () { query = this.value; cancelAnimationFrame(rq); rq = requestAnimationFrame(() => render(true)); });
