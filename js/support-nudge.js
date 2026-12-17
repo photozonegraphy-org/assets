@@ -106,16 +106,18 @@
    * CONTENT
    * ------------------------------------------------------------------ */
   var PRO_FEATURES;
-  function buildFeatures() { PRO_FEATURES = [
-    ['cloud', PRO.cloudGb + ' GB of Cloud', CLOUD_MULT + '\u00d7 the free amount, with every Cloud tool and client galleries.'],
-    ['send', 'Transfer up to ' + PRO.transferGb + ' GB', PRO.transferMonthGb + ' GB a month. Recipients download without an account.'],
-    ['image', 'No portfolio upload limits', 'Free stops at ' + FREE.daily + ' a day and ' + FREE.total + ' in total. Pro takes files up to ' + PRO.fileMb + ' MB.'],
-    ['sparkles', 'Higher AI allowance', 'More suggested captions, alt text, tags and categories.'],
-    ['star', 'Pro badge and priority', 'Priority in gallery and search, faster approvals and a golden profile highlight.'],
-    ['award', 'Featured eligibility', 'Eligible for Featured Photographer and Photograph of the Month.'],
-    ['chart', 'Analytics and themes', 'Advanced analytics, profile themes and pinned photos.'],
-    ['palette', 'Branded Transfer portals', '3 templates, folders, passwords, QR codes and exportable analytics.']
-  ]; }
+  function buildFeatures() {
+    PRO_FEATURES = [
+      ['cloud', PRO.cloudGb + ' GB of Cloud', CLOUD_MULT + '\u00d7 the free amount, with every Cloud tool and client galleries.'],
+      ['send', 'Transfer up to ' + PRO.transferGb + ' GB', PRO.transferMonthGb + ' GB a month. Recipients download without an account.'],
+      ['image', 'No portfolio upload limits', 'Free stops at ' + FREE.daily + ' a day and ' + FREE.total + ' in total. Pro takes files up to ' + PRO.fileMb + ' MB.'],
+      ['sparkles', 'Higher AI allowance', 'More suggested captions, alt text, tags and categories.'],
+      ['star', 'Pro badge and priority', 'Priority in gallery and search, faster approvals and a golden profile highlight.'],
+      ['award', 'Featured eligibility', 'Eligible for Featured Photographer and Photograph of the Month.'],
+      ['chart', 'Analytics and themes', 'Advanced analytics, profile themes and pinned photos.'],
+      ['palette', 'Branded Transfer portals', '3 templates, folders, passwords, QR codes and exportable analytics.']
+    ];
+  }
   buildFeatures();
 
   var CLOUD_GROUPS = [
@@ -161,15 +163,17 @@
   ];
 
   var CLOUD_COMPARE;
-  function buildCompare() { CLOUD_COMPARE = [
-    ['Included storage', FREE.cloudMb + ' MB', PRO.cloudGb + ' GB'],
-    ['Cloud uploads per day or week', 'No limit', 'No limit'],
-    ['Every Cloud tool and client galleries', true, true],
-    ['Add 100 GB to 1 TB', true, true],
-    ['Transfer size per delivery', 'Up to ' + FREE.transferGb + ' GB', 'Up to ' + PRO.transferGb + ' GB'],
-    ['Monthly Transfer', FREE.transferMonthGb + ' GB', PRO.transferMonthGb + ' GB'],
-    ['Recipient needs an account', 'Yes', 'No']
-  ]; }
+  function buildCompare() {
+    CLOUD_COMPARE = [
+      ['Included storage', FREE.cloudMb + ' MB', PRO.cloudGb + ' GB'],
+      ['Cloud uploads per day or week', 'No limit', 'No limit'],
+      ['Every Cloud tool and client galleries', true, true],
+      ['Add 100 GB to 1 TB', true, true],
+      ['Transfer size per delivery', 'Up to ' + FREE.transferGb + ' GB', 'Up to ' + PRO.transferGb + ' GB'],
+      ['Monthly Transfer', FREE.transferMonthGb + ' GB', PRO.transferMonthGb + ' GB'],
+      ['Recipient needs an account', 'Yes', 'No']
+    ];
+  }
   buildCompare();
 
   // Real numbers from auth/status.php (includes/plans.php). Nothing is typed by hand any more.
@@ -639,10 +643,12 @@ body.pzs-lock{overflow:hidden;}
     var base = tab === 'cloud' ? CONFIG.cloudUrl : CONFIG.membershipUrl;
     return base + '?' + CONFIG.utm + '&utm_content=' + tab + CONFIG.plansHash;
   }
-  function tabCopy() { return {
-    pro: { label: 'See Pro plans', note: PRO_PRICE.trialDays + '-day free trial. Payment details required; cancel before day ' + PRO_PRICE.trialDays + ' and you pay nothing.' },
-    cloud: { label: 'See Cloud plans', note: 'Every account includes ' + FREE.cloudMb + ' MB of Cloud. Extra storage from ' + usd(CLOUD_LOW) + '/month.' }
-  }; }
+  function tabCopy() {
+    return {
+      pro: { label: 'See Pro plans', note: PRO_PRICE.trialDays + '-day free trial. Payment details required; cancel before day ' + PRO_PRICE.trialDays + ' and you pay nothing.' },
+      cloud: { label: 'See Cloud plans', note: 'Every account includes ' + FREE.cloudMb + ' MB of Cloud. Extra storage from ' + usd(CLOUD_LOW) + '/month.' }
+    };
+  }
 
   function buildModal(mode) {
     var feats = PRO_FEATURES.map(function (f) {
