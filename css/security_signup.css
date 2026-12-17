@@ -76,9 +76,13 @@ a:hover { text-decoration: underline; }
     display: grid;
     grid-template-columns: minmax(360px, 47%) minmax(0, 53%);
     grid-template-rows: minmax(0, 1fr);
-    width: 100%;
-    height: 100vh;
-    height: 100dvh;
+    /* Pinned between the site navbar (fixed, --pz-h tall) and the bottom of the window, so the photo and its sentence are never pushed
+       below the fold, whatever else the page adds above. */
+    position: fixed;
+    top: var(--pz-h, 0px);
+    left: 0;
+    right: 0;
+    bottom: 0;
     overflow: hidden;
 }
 
@@ -120,7 +124,7 @@ a:hover { text-decoration: underline; }
     left: clamp(24px, 3.6vw, 52px);
     right: clamp(24px, 3.6vw, 52px);
     bottom: clamp(26px, 4vw, 52px);
-    max-width: 15em;
+    max-width: 17em;
     pointer-events: none;
 }
 
@@ -140,6 +144,7 @@ a:hover { text-decoration: underline; }
 .split-image-caption .cap.is-pre { opacity: 0; transform: translateY(10px); transition: none; }
 
 .split-image-brand {
+    display: none !important;   /* the logo on the photo was removed: the site navbar already shows it */
     position: absolute;
     top: clamp(20px, 3vw, 36px);
     left: clamp(20px, 3.2vw, 44px);
@@ -671,6 +676,12 @@ a:hover { text-decoration: underline; }
     body { min-height: 100vh; min-height: 100dvh; }
 
     .split-shell {
+        position: relative;
+        top: auto;
+        left: auto;
+        right: auto;
+        bottom: auto;
+        margin-top: var(--pz-h, 0px);
         grid-template-columns: 1fr;
         grid-template-rows: clamp(160px, 28vh, 260px) auto;
         height: auto;
