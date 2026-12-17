@@ -145,19 +145,19 @@
 .pzc-overlay *,.pzc-overlay *::before,.pzc-overlay *::after{box-sizing:border-box;}
 .pzc-overlay.pzc-in{opacity:1;}
 .pzc-card{position:relative;display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:860px;
-  min-height:min(500px,92vh);max-height:min(94vh,720px);background:#fff;color:#121620;border-radius:22px;overflow:hidden;outline:none;
+  min-height:min(500px,92vh);max-height:min(94vh,720px);background:#fff;color:#181818;border-radius:22px;overflow:hidden;outline:none;
   box-shadow:0 0 0 1px rgba(18,22,32,.06),0 1px 2px rgba(18,22,32,.04),0 30px 70px -20px rgba(18,28,50,.4);
   transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease;}
 .pzc-overlay.pzc-in .pzc-card{transform:none;opacity:1;}
 
-.pzc-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f1f4f9;color:#566072;
+.pzc-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f5f5f5;color:#5f5f5f;
   display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease;-webkit-tap-highlight-color:transparent;}
-.pzc-close:hover{background:#e6ebf3;color:#121620;}
+.pzc-close:hover{background:#ececec;color:#181818;}
 .pzc-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 
 /* left photo panel (desktop): carries the privacy promise */
 .pzc-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:26px;
-  background:#dfe7f3 url(__IMG__) center top/cover no-repeat;}
+  background:#e8e8e8 url(__IMG__) center top/cover no-repeat;}
 .pzc-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
   background:linear-gradient(180deg,rgba(10,16,30,.2) 0%,rgba(10,16,30,0) 28%,rgba(10,16,30,.86) 100%);}
 .pzc-logo{position:relative;z-index:2;display:block;height:24px;width:auto;max-width:150px;align-self:flex-start;box-sizing:content-box;background:#fff;
@@ -171,76 +171,76 @@
 /* right panel: one centred column, so every step lines up the same way */
 .pzc-body{position:relative;display:flex;min-height:0;padding:34px 40px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
 .pzc-inner{width:100%;max-width:400px;margin:auto;}
-.pzc-title{margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.025em;color:#0f1420;outline:none;}
-.pzc-lede{margin:0 0 16px;font-size:14px;line-height:1.6;color:#4b5667;}
-.pzc-lede strong{color:#121620;}
-.pzc-lede a,.pzc-fine a{color:#2855a0;text-decoration:underline;text-underline-offset:2px;}
+.pzc-title{margin:0 0 8px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-.025em;color:#161616;outline:none;}
+.pzc-lede{margin:0 0 16px;font-size:14px;line-height:1.6;color:#555555;}
+.pzc-lede strong{color:#181818;}
+.pzc-lede a,.pzc-fine a{color:#141414;text-decoration:underline;text-underline-offset:2px;}
 
-.pzc-note{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12.5px;line-height:1.5;color:#4b5667;}
+.pzc-note{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:#f9f9f9;border:1px solid #ebebeb;font-size:12.5px;line-height:1.5;color:#555555;}
 .pzc-note.pzc-warn{background:#fff8ec;border-color:#f3dfb8;color:#7a5410;}
 
 /* the address card: the main thing people want to see */
-.pzc-addrcard{margin:0 0 14px;padding:14px 16px;border-radius:14px;background:linear-gradient(180deg,#f4f8ff,#eef4fd);border:1px solid #d8e4f6;}
-.pzc-addrcard-h{display:flex;align-items:center;gap:8px;margin:0 0 7px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#2855a0;}
+.pzc-addrcard{margin:0 0 14px;padding:14px 16px;border-radius:14px;background:linear-gradient(180deg,#f9f9f9,#f5f5f5);border:1px solid #e3e3e3;}
+.pzc-addrcard-h{display:flex;align-items:center;gap:8px;margin:0 0 7px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#141414;}
 .pzc-addrcard-h svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
-.pzc-addrcard-full{margin:0;font-size:15px;line-height:1.5;font-weight:700;color:#0f1420;overflow-wrap:anywhere;}
+.pzc-addrcard-full{margin:0;font-size:15px;line-height:1.5;font-weight:700;color:#161616;overflow-wrap:anywhere;}
 .pzc-addrcard-meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;}
-.pzc-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #d8e4f6;font-size:12px;font-weight:700;color:#1d3f78;}
+.pzc-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #e3e3e3;font-size:12px;font-weight:700;color:#3c3c3c;}
 
-.pzc-keep{margin:0 0 14px;border:1px solid #e5eaf2;border-radius:14px;background:#fff;overflow:hidden;}
+.pzc-keep{margin:0 0 14px;border:1px solid #ebebeb;border-radius:14px;background:#fff;overflow:hidden;}
 .pzc-keep-row{display:flex;align-items:center;gap:12px;padding:11px 14px;}
-.pzc-keep-row+.pzc-keep-row{border-top:1px solid #edf0f5;}
+.pzc-keep-row+.pzc-keep-row{border-top:1px solid #f1f1f1;}
 .pzc-keep-txt{min-width:0;flex:1;}
-.pzc-keep-txt small{display:block;margin-bottom:2px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#7a8494;}
-.pzc-keep-txt b{display:block;font-size:14px;line-height:1.45;font-weight:700;color:#0f1420;overflow-wrap:anywhere;}
-.pzc-tag{flex:none;padding:3px 9px;border-radius:999px;background:#def3e6;color:#1d6b43;font-size:11.5px;font-weight:800;}
-.pzc-mini{flex:none;padding:7px 12px;border:1px solid #d9dfe9;border-radius:9px;background:#fff;color:#a13434;font:700 12.5px/1 "Manrope",system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease;}
+.pzc-keep-txt small{display:block;margin-bottom:2px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#838383;}
+.pzc-keep-txt b{display:block;font-size:14px;line-height:1.45;font-weight:700;color:#161616;overflow-wrap:anywhere;}
+.pzc-tag{flex:none;padding:3px 9px;border-radius:999px;background:#def3e6;color:#585858;font-size:11.5px;font-weight:800;}
+.pzc-mini{flex:none;padding:7px 12px;border:1px solid #e0e0e0;border-radius:9px;background:#fff;color:#a13434;font:700 12.5px/1 "Manrope",system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease;}
 .pzc-mini:hover:not(:disabled){background:#fdeeee;border-color:#f0c4c4;}
 .pzc-mini:disabled{opacity:.5;cursor:default;}
-.pzc-flash{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#eef3fb;color:#1d3f78;font-size:12.5px;font-weight:700;}
-.pzc-outline{background:#fff;color:#1d3f78;border:1.5px solid #c9d6ec;padding:12px 16px;}
-.pzc-outline:hover:not(:disabled){background:#f4f8ff;border-color:#2855a0;}
+.pzc-flash{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#f4f4f4;color:#3c3c3c;font-size:12.5px;font-weight:700;}
+.pzc-outline{background:#fff;color:#3c3c3c;border:1.5px solid #d5d5d5;padding:12px 16px;}
+.pzc-outline:hover:not(:disabled){background:#f9f9f9;border-color:#141414;}
 .pzc-actions.pzc-wrap{flex-wrap:wrap;}
 .pzc-wrap .pzc-primary{flex:1 1 110px;}
 .pzc-wrap .pzc-outline{flex:2 1 200px;}
 .pzc-promise{display:none;gap:11px;margin:0 0 14px;padding:12px 13px;border-radius:14px;background:#f1f7f3;border:1px solid #d9eadf;}
-.pzc-promise>svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:#1f7a4d;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+.pzc-promise>svg{flex:none;width:20px;height:20px;margin-top:1px;fill:none;stroke:#636363;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
 .pzc-promise b{display:block;margin-bottom:5px;font-size:13px;color:#14402b;}
 .pzc-promise ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;}
 .pzc-promise li{font-size:12.5px;line-height:1.5;color:#2c5a43;padding-left:14px;position:relative;}
-.pzc-promise li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:#1f7a4d;}
+.pzc-promise li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:#636363;}
 
 
 
 .pzc-actions{display:flex;align-items:center;gap:10px;}
 .pzc-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:13px 20px;cursor:pointer;text-decoration:none;
   font:700 14px/1.2 "Manrope",system-ui,sans-serif;transition:background .15s ease,transform .15s ease,opacity .15s ease;-webkit-tap-highlight-color:transparent;}
-.pzc-primary{flex:1;background:#2855a0;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 22px -10px rgba(40,85,160,.7);}
-.pzc-primary:hover:not(:disabled){background:#214a8f;transform:translateY(-1px);}
+.pzc-primary{flex:1;background:#141414;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 10px 22px -10px rgba(17,20,24,.7);}
+.pzc-primary:hover:not(:disabled){background:#464646;transform:translateY(-1px);}
 .pzc-primary:disabled{opacity:.5;cursor:default;box-shadow:none;}
-.pzc-ghost{background:transparent;color:#566072;padding:13px 16px;}
-.pzc-ghost:hover:not(:disabled){background:#f1f4f9;color:#121620;}
-.pzc-link{display:block;margin:10px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer;font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;color:#566072;text-decoration:underline;text-underline-offset:2px;}
-.pzc-link:hover{color:#121620;}
-.pzc-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #edf0f5;font-size:11.5px;line-height:1.6;color:#7a8494;}
+.pzc-ghost{background:transparent;color:#5f5f5f;padding:13px 16px;}
+.pzc-ghost:hover:not(:disabled){background:#f5f5f5;color:#181818;}
+.pzc-link{display:block;margin:10px auto 0;padding:4px 6px;border:0;background:none;cursor:pointer;font:600 12.5px/1.4 "Manrope",system-ui,sans-serif;color:#5f5f5f;text-decoration:underline;text-underline-offset:2px;}
+.pzc-link:hover{color:#181818;}
+.pzc-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #f1f1f1;font-size:11.5px;line-height:1.6;color:#838383;}
 
-.pzc-spin{width:34px;height:34px;border-radius:50%;border:3px solid #dfe6f2;border-top-color:#2855a0;animation:pzc-spin .8s linear infinite;margin:4px 0 16px;}
+.pzc-spin{width:34px;height:34px;border-radius:50%;border:3px solid #e8e8e8;border-top-color:#141414;animation:pzc-spin .8s linear infinite;margin:4px 0 16px;}
 @keyframes pzc-spin{to{transform:rotate(360deg);}}
 
 .pzc-choices{display:grid;gap:10px;margin:0 0 16px;}
 .pzc-choice{position:relative;display:block;cursor:pointer;}
 .pzc-choice input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;}
-.pzc-choice-body{display:block;padding:13px 15px;border:1.5px solid #d9dfe9;border-radius:14px;background:#fff;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;}
-.pzc-choice-body b{display:block;font-size:14px;font-weight:800;color:#0f1420;}
-.pzc-choice-body small{display:block;margin-top:2px;font-size:12.5px;color:#6b7686;}
-.pzc-choice:hover .pzc-choice-body{border-color:#b8c4d8;}
-.pzc-choice input:checked+.pzc-choice-body{border-color:#2855a0;background:#eef3fb;box-shadow:0 0 0 3px rgba(40,85,160,.12);}
-.pzc-choice input:focus-visible+.pzc-choice-body{outline:2px solid #2855a0;outline-offset:2px;}
+.pzc-choice-body{display:block;padding:13px 15px;border:1.5px solid #e0e0e0;border-radius:14px;background:#fff;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;}
+.pzc-choice-body b{display:block;font-size:14px;font-weight:800;color:#161616;}
+.pzc-choice-body small{display:block;margin-top:2px;font-size:12.5px;color:#757575;}
+.pzc-choice:hover .pzc-choice-body{border-color:#c3c3c3;}
+.pzc-choice input:checked+.pzc-choice-body{border-color:#141414;background:#f4f4f4;box-shadow:0 0 0 3px rgba(17,20,24,.12);}
+.pzc-choice input:focus-visible+.pzc-choice-body{outline:2px solid #141414;outline-offset:2px;}
 
-.pzc-badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:0 0 14px;background:#def3e6;color:#1d6b43;}
+.pzc-badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin:0 0 14px;background:#def3e6;color:#585858;}
 .pzc-badge.pzc-warn{background:#fdf0dc;color:#9a6412;}
 .pzc-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
-.pzc-overlay :focus-visible{outline:2px solid #2855a0;outline-offset:2px;}
+.pzc-overlay :focus-visible{outline:2px solid #141414;outline-offset:2px;}
 body.pzc-lock{overflow:hidden;}
 
 /* short laptop screens */
