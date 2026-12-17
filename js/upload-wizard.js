@@ -592,7 +592,7 @@ body.pzu-lock{overflow:hidden;}
         cats: [], tags: [], catQ: '', tagQ: '', catHint: '',
         loc: null, locQ: '', locResults: null, locRecent: null,
         monthlyOn: false, themeId: '',
-        ai: { settings: loadAiSettings(), showSet: false, busy: false, status: '', statusType: '' },
+        ai: { model:'M4', settings: loadAiSettings(), showSet: false, busy: false, status: '', statusType: '' },
         sub: { busy: false, idx: 0, dup: null, dupResolve: null, dupReject: null },
         nsfwAllowed: true, nsfwVerdict: null, nsfwSurety: null, safetyToken: null,
         draftId: null, draftSaved: false, info: '', quotaHit: false, result: null, aiLogIds: []
@@ -910,12 +910,14 @@ body.pzu-lock{overflow:hidden;}
       var a = W.ai, s = a.settings;
       var opt = function (key, label) { return '<label><input type="checkbox" data-gs="' + key + '"' + (s[key] ? ' checked' : '') + '>' + label + '</label>'; };
       return '<div class="pzu-ai" id="pzuAi"><h3><span>\u2726 PhotoZone AI</span><button type="button" class="pzu-link" data-act="ai-opts">' + (a.showSet ? 'Hide options' : 'Options') + '</button></h3>' +
+        '<label style="display:grid;gap:6px;margin:10px 0 14px;font-size:13px;font-weight:600">PhotoZone Vision<select ' + (a.busy ? 'disabled' : '') + ' id="pzuVision" style="font:inherit;padding:10px;border:1px solid #99aaa9;border-radius:10px;width:100%;min-width:0;color:inherit;background:inherit"><option value="M4">M4 · Detailed · 1.5× token rate</option><option value="M3"' + (a.model==='M3'?' selected':'') + '>M3 · Standard · 1× token rate</option></select></label>' +
         (a.showSet ? '<div class="pzu-ai-set">' + opt('altText', 'Alt text') + opt('captions', 'Title suggestions (5 options)') + opt('tags', 'Suggested tags') + opt('categories', 'Suggested categories') + '<span class="pzu-fine" style="margin:0">Saved on this device. You can turn AI off in Settings.</span></div>' : '') +
         '<button type="button" class="pzu-btn pzu-primary" style="width:100%" data-act="ai-gen"' + (a.busy ? ' disabled' : '') + '>' + (a.busy ? '<span class="pzu-spin"></span> Generating\u2026' : 'Generate with PhotoZone AI') + '</button>' +
         (a.status ? '<div class="pzu-status ' + (a.statusType === 'ok' ? 'pzu-ok' : (a.statusType === 'bad' ? 'pzu-bad' : '')) + '">' + esc(a.status) + '</div>' : '') +
         (W.captionOptions.length ? '<div class="pzu-sub" style="margin:12px 0 0">Choose a title</div><div class="pzu-caps">' + W.captionOptions.map(function (c, i) { return '<button type="button" class="pzu-cap" data-act="caption" data-i="' + i + '" aria-pressed="' + (W.captionPick === i) + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
         '<p class="pzu-fine">By using this feature you agree to <a href="/terms#photozone-ai" target="_blank" rel="noopener">PhotoZone AI\u2019s terms of use</a>.</p></div>';
     }
+    main.addEventListener('change',function(e){if(e.target.id==='pzuVision'&&!W.ai.busy)W.ai.model=e.target.value;});
     function renderAi() { var el = main.querySelector('#pzuAi'); if (el) el.outerHTML = aiHtml(); }
     function viewTitle() {
       var aiLocked = W.altAiOriginal !== null && !W.altEdit;
@@ -950,7 +952,7 @@ body.pzu-lock{overflow:hidden;}
       var getBlob = W.aiBlob ? Promise.resolve(W.aiBlob) : compressToWebP(W.file, (M.quota && M.quota.ceiling) || 3 * MB).then(function (b) { W.aiBlob = b; return b; });
       getBlob.then(function (blob) {
         var fd = new FormData();
-        fd.append('file', blob, 'photo.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(','));
+        fd.append('file', blob, 'photo.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(',')); fd.append('vision_model',a.model);
         if (camVal()) fd.append('camera_model', camVal());
         if (lensVal()) fd.append('lens_model', lensVal());
         if (W.loc) fd.append('location_name', W.loc.display_name);

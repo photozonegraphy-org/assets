@@ -576,6 +576,7 @@ async function generateGensokiContent() {
   const btn = document.getElementById('gensokiGenerateBtn');
   const label = document.getElementById('gensokiBtnLabel');
   gensokiIsGenerating = true;
+  const modelSelect=document.getElementById('visionModel');if(modelSelect)modelSelect.disabled=true;
   btn.disabled = true;
   btn.classList.add('loading');
   const originalLabel = label.textContent;
@@ -595,6 +596,7 @@ async function generateGensokiContent() {
     fd.append('file', blob, 'photo.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
     fd.append('components', requested.join(','));
+    fd.append('vision_model',document.getElementById('visionModel')?.value||'M4');
     if (camera) fd.append('camera_model', camera);
     if (lens) fd.append('lens_model', lens);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
@@ -629,6 +631,7 @@ async function generateGensokiContent() {
     setGensokiStatus('Could not reach PhotoZone AI. Please try again.', 'error');
   } finally {
     gensokiIsGenerating = false;
+    if(modelSelect)modelSelect.disabled=false;
     btn.disabled = false;
     btn.classList.remove('loading');
     label.textContent = originalLabel;

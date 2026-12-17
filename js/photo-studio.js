@@ -25,6 +25,7 @@ dom.innerHTML=`<section>
 <div id="quota" role="status">Checking availability…</div>
 <div id="review" hidden>
 <button id="fit">Select what fits today</button>
+<label style="display:grid;gap:6px;margin:10px 0 14px;font-size:13px;font-weight:600">PhotoZone Vision<select id="visionModel" style="font:inherit;padding:10px;border:1px solid #99aaa9;border-radius:10px;width:100%;min-width:0;color:inherit;background:inherit"><option value="M4">M4 · Detailed · 1.5× token rate</option><option value="M3">M3 · Standard · 1× token rate</option></select></label>
 <label class="check"><input id="draft" type="checkbox"> Review and edit AI drafts first</label>
 <details id="schedule"><summary>Schedule for later</summary>
 <label>Start in your local time <input id="date" type="datetime-local"></label>
@@ -183,7 +184,7 @@ async function library(before){
     async function propose(){
      if(ta.value)return;
      const r=await fetch(p.thumb_url||p.image_url,{credentials:'omit'});if(!r.ok)throw Error('Image unavailable.');
-     const body=new FormData();body.append('csrf_token',data.csrf);body.append('components','alt_text');body.append('file',await r.blob(),'photo.webp');
+     const body=new FormData();body.append('csrf_token',data.csrf);body.append('components','alt_text');body.append('vision_model',$('visionModel').value);body.append('file',await r.blob(),'photo.webp');
      const d=await (await fetch('/generate_ai_content',{method:'POST',body})).json();
      if(!d.result?.alt_text)throw Error(d.error||'No alt text received.');ta.value=d.result.alt_text;
     }
@@ -234,7 +235,9 @@ async function save(){
  if(list.some(x=>x.file.size>c.max||!/^image\/(jpeg|png|webp)$/.test(x.file.type)))throw Error('Deselect files outside the displayed format or size limits.');
  const when=due($('date')),days=+$('overflow').value;
  if(when>Date.now()/1000+31*86400)throw Error('Schedule within 31 days.');
- if(!await decide(`Save ${list.length} photos? ${c.now} upload slots available now. ${c.tokens} AI tokens left. Estimated capacity for ${Math.floor(c.tokens/(c.estimate||1))} generations, subject to actual costs. Photos exceeding current allowances will wait for capacity.`))return;
+ const modelChoice=$('visionModel').value;
+ const estimate=modelChoice==='M3'?c.standard_estimate:c.estimate;
+ if(!await decide(`Save ${list.length} photos with PhotoZone Vision ${modelChoice}? ${c.now} upload slots available now. ${c.tokens} AI tokens left. Estimated capacity for ${Math.floor(c.tokens/(estimate||1))} generations, subject to actual costs. Photos exceeding current allowances will wait for capacity.`))return;
  const {ticket}=await help('ask',{photoBatch:true,count:list.length,ownership:true,waitTokens:true,q:'Upload these images for me',request:crypto.randomUUID()});
  if(!ticket)throw Error('Batch request unavailable.');
  const failures=[];let saved=0;
@@ -244,7 +247,7 @@ async function save(){
   note(`Saving ${slot+1} of ${list.length} · Keep this page open. AI will prepare the title, caption, alt text, tags and categories after storage.`);
   try{
    const time=Math.max(when,slot>=c.now?Math.floor(Date.now()/1000)+days*86400:0);
-   const r=await api('stage',{ticket,slot,due:time,draft:+$('draft').checked,file:x.file});
+   const r=await api('stage',{vision_model:modelChoice,ticket,slot,due:time,draft:+$('draft').checked,file:x.file});
    if(r.state!=='waiting')throw Error('Check your queue.');
    saved++;URL.revokeObjectURL(x.url);items=items.filter(i=>i!==x);redraw();
   }catch(e){failures.push(x.file.name+' · '+e.message);}
