@@ -486,13 +486,16 @@
       d.h.forEach(function (h, i) {
         var n = h[1], f = h[2], cls = n === 0 ? 'n' : (f > 0 ? 'b' : '');
         var up = n ? Math.round((n - f) * 1000 / n) / 10 : null;
-        tips[i] = hm(h[0]) + ' to ' + hm(h[0] + 3600) + ' · ' + (n ? n + (n === 1 ? ' check' : ' checks') + ' · ' + up + '% up' : 'no checks');
+        tips[i] = hm(h[0]) + ' to ' + hm(h[0] + 3600) + ' · ' + (n ? n + (n === 1 ? ' check' : ' checks') + ' · ' + up + '% up' : 'no checks') +
+          (h[3] ? ' · our checker was silent for ' + h[3] + ' min (counted as down)' : '') + (h[4] ? ' · the outside checker saw it down for ' + h[4] + ' min' : '');
         bars += '<i class="' + cls + '" data-i="' + i + '" tabindex="0" aria-label="' + tips[i] + '"></i>';
       });
       var pct = (typeof d.p === 'number') ? d.p : null;
+      // the checker itself has gone quiet (it runs every 2 minutes): say so instead of showing old boxes as if all were fine
+      var quiet = (d.age || 0) > 360 ? '<div class="ft-st-quiet" style="color:#b42318;font-size:12px;margin-top:4px">No check was recorded for the last ' + Math.round(d.age / 60) + ' minutes.</div>' : '';
       box.innerHTML = '<div class="ft-st-line"><span>Server uptime <b>' + (pct === null ? '-' : pct + '%') + '</b> in the last 24 hours</span>' +
         '<a class="ft-st-btn" href="https://status.photozonegraphy.com" rel="noopener">Status</a></div>' +
-        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-tip">&nbsp;</div>';
+        '<div class="ft-st-bars">' + bars + '</div><div class="ft-st-tip">&nbsp;</div>' + quiet;
       var tip = box.querySelector('.ft-st-tip'), bx = box.querySelector('.ft-st-bars'), cur = null;
       function show(e) {
         var t = e.target; if (!t || t.tagName !== 'I') return;
