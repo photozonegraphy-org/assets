@@ -12,7 +12,7 @@ function pzgNudgeLoggedIn() { try { var p = location.pathname; if (p === '/' || 
  *
  * DYNAMIC WORDING (v3)
  *   The headline, sub-line, left-panel perks and the "create account" line change with the page the
- *   visitor is on (gallery, certificates, competitions, Transfer, Cloud, profiles, membership, Jennie AI...).
+ *   visitor is on (gallery, certificates, competitions, Transfer, Cloud, profiles, membership...).
  *   All copy lives in the COPY table below: edit it there, nothing else needs touching.
  *   Which page is it?  1) <html data-pzg-login-context="gallery"> (or the same on <body>, or
  *   window.PZG_LOGIN_CONTEXT = 'gallery') wins, 2) otherwise the URL is matched, 3) otherwise the
@@ -361,13 +361,6 @@ function pzgNudgeLoggedIn() { try { var p = location.pathname; if (p === '/' || 
       variants: [
         { title: 'Sign in to PhotoZone Cloud', sub: 'Your files live with your account, ready when you are.' },
         { title: 'Pick up where you left off', sub: 'Sign in to open your PhotoZone Cloud.' }
-      ]
-    },
-    jennie: {
-      match: /^\/(jennie[-_]?ai|jenniiai)(\/|$)/i, freq: 'once',
-      variants: [
-        { title: 'Sign in to use Jennie AI', sub: 'Sign in, or create a free account, to get started.' },
-        { title: 'Jennie is ready when you are', sub: 'Sign in to continue.' }
       ]
     },
     profile: {

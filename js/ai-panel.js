@@ -531,6 +531,7 @@
             layout(); return lockEl.querySelector('[data-left]');
         }
         function lockBlocked() { lockWith('blocked', 'AI help is paused for you', 'PhotoZone AI is switched off for this account or network for now. The Help Center still works.', '<a href="/help/">Open the Help Center</a>'); }
+        function lockAiOff() { lockWith('ai_off', 'AI is turned off', 'You turned off AI features for your account. Turn them on in Settings \u2192 Account \u2192 AI to use PhotoZone AI.', '<a class="go" href="/user/settings?section=ai">Open AI settings</a>'); }
         function lockPaused() { lockWith('paused', 'AI help is paused', 'Answers are paused for now. Help Center search still works.', '<a href="/help/">Open the Help Center</a>'); }
         function lockLimit(kind, qt) {
             var monthly = kind === 'month', has = !!(qt && qt.limit > 0), resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;
@@ -551,6 +552,7 @@
             polling = true;
             return api('quota').then(function (d) {
                 if (!isOpen() || busy) return;
+                if (d.ai_off) { if (lockKind !== 'ai_off') lockAiOff(); return; }
                 if (d.blocked || d.paused) { var r = d.blocked ? 'blocked' : 'paused'; if (lockKind !== r) (d.blocked ? lockBlocked : lockPaused)(); return; }
                 restorePreviews();
                 if (d.ui) {
@@ -759,9 +761,9 @@
             }).catch(function (e) {
                 sb.node.remove(); var dd = e.data || {};
                 if (dd.quota) paintQuota(dd.quota);
-                if (['limit_daily', 'limit_month', 'blocked', 'paused'].indexOf(dd.code) > -1) {
+                if (['limit_daily', 'limit_month', 'blocked', 'paused', 'ai_off'].indexOf(dd.code) > -1) {
                     art.remove(); if (!ta.value && submitted) { ta.value = qs; onInput(); saveDraft(); }
-                    if (dd.code === 'blocked') lockBlocked(); else if (dd.code === 'paused') lockPaused(); else lockLimit(dd.code === 'limit_month' ? 'month' : 'daily', dd.quota);
+                    if (dd.code === 'ai_off') lockAiOff(); else if (dd.code === 'blocked') lockBlocked(); else if (dd.code === 'paused') lockPaused(); else lockLimit(dd.code === 'limit_month' ? 'month' : 'daily', dd.quota);
                 } else {
                     if (submitted && !ta.value) { ta.value = qs; onInput(); saveDraft(); }
                     art.append(errNode(e.name === 'AbortError' ? 'That took too long. Please try again.' : e.message, function () { art.remove(); ask(qs); }));

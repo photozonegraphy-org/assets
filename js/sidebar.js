@@ -66,8 +66,7 @@
         { label: 'Verify Certificate', href: '/certificates/verify', re: /^\/certificates?\/verify/i }] },
       { id: 'services', label: 'Services', items: [
         { label: 'PhotoZone Transfer', href: '/transfer', re: /^\/transfer(\/|$)/i },
-        { label: 'PhotoZone Cloud', href: '/cloud', re: /^\/cloud(\/|$)/i },
-        { label: 'Jennie AI', href: '/jennie-ai', re: /^\/(jennie[-_]?ai|jenniiai)(\/|$)/i }] },
+        { label: 'PhotoZone Cloud', href: '/cloud', re: /^\/cloud(\/|$)/i }] },
       { id: 'tools', label: 'Tools', items: [
         { label: 'PDF to Image', href: '/tools/converter/pdf2img', re: /^\/tools\/converter\/pdf2img/i },
         { label: 'Image to PDF', href: '/tools/converter/img2pdf', re: /^\/tools\/converter\/img2pdf/i },
