@@ -46,7 +46,7 @@
     },
     {
       id: 'tools', side: 'r', title: 'Tools', links: [
-        {"l":"All tools","h":"/tools","ic":"grid","d":"Browse the complete tool directory","k":"photo tools"},
+        {"l":"Tools homepage","h":"/tools","ic":"grid","d":"Browse the complete tool directory","k":"photo tools"},
         {"l":"AI Background Remover","h":"/tools/bg-remover","ic":"wand","d":"Cut out a subject and refine the edges with a brush or color selection.","k":"transparent cutout remove background","group":"Photo editing","sep":"Photo editing"},
         {"l":"Background Blur","h":"/tools/bg-blur","ic":"wand","d":"Separate a subject and apply lens blur, tilt shift or a custom blur mask.","k":"bokeh portrait","group":"Photo editing"},
         {"l":"Content-Aware Fill","h":"/tools/content-aware-fill","ic":"wand","d":"Remove distractions with local inpainting, cloning or texture repair.","k":"object eraser lama","group":"Photo editing"},
@@ -503,7 +503,9 @@ html.pz-lock{overflow:hidden}
 .pz-pn.pz-r.pz-toolbox{min-width:0;width:min(850px,calc(100vw - 32px));right:var(--tool-offset,0px);padding:12px}
 .pz-toolbox .pz-thead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 12px;border-bottom:1px solid var(--pz-line)}
 .pz-toolbox .pz-thead input{width:55%;min-width:0;min-height:38px;background:var(--pz-soft);border:1px solid var(--pz-line);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;color:var(--pz-ink)}
-.pz-toolbox .pz-thead a{font-size:14px;color:var(--pz-accent);font-weight:700;padding:7px}
+.pz-toolbox .pz-thead .pz-thome,.pz-drawer .pz-ag a.tr-a[href="/tools"]{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;font-size:14px;font-weight:700;background:#00694e;color:white;padding:9px 14px;min-height:38px;text-decoration:none}
+.pz-toolbox .pz-thead .pz-thome:hover,.pz-drawer .pz-ag a.tr-a[href="/tools"]:hover{background:#00503b;color:white}
+.pz-toolbox .pz-thead .pz-thome:focus-visible{outline:2px solid var(--pz-accent);outline-offset:3px}
 .pz-toolbox .pz-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:9px 13px;max-height:calc(100dvh - var(--pz-h) - 120px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 0}
 .pz-toolbox .pz-tgrid b{display:block;color:var(--pz-mute);font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:8px 10px 4px}
 .pz-toolbox .pz-tgrid a{display:block;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--pz-ink);padding:7px 10px;border-radius:6px;white-space:normal}
@@ -1027,7 +1029,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       const columns=groups.map(group=>'<div><b>'+esc(group)+'</b>'+tools.filter(t=>t.group===group).map(t=>
         '<a href="'+esc(t.h)+'" data-terms="'+esc([t.l,t.k,group].join(' ').toLowerCase())+'"'+(isCur(t.h)?' class="is-on" aria-current="page"':'')+'>'+esc(t.l)+'</a>').join('')+'</div>').join('');
       return '<div class="pz-dd'+(g.links.some(l=>isCur(l.h))?' is-current':'')+'"><button type="button" class="pz-dd-btn" aria-controls="pzToolsPanel" aria-expanded="false">Tools'+ic('chev',14)+'</button>'+
-        '<div class="pz-pn pz-r pz-toolbox" id="pzToolsPanel"><div class="pz-thead"><input type="search" autocomplete="off" placeholder="Find a tool…" aria-label="Find a tool"><a href="'+directory.h+'">All '+tools.length+' tools →</a></div><div class="pz-tgrid">'+columns+'</div><div role="status" class="pz-tnone" hidden>No matching tools. Try another name.</div></div></div>';
+        '<div class="pz-pn pz-r pz-toolbox" id="pzToolsPanel"><div class="pz-thead"><input type="search" autocomplete="off" placeholder="Find a tool…" aria-label="Find a tool"><a class="pz-thome" href="'+esc(directory.h)+'">'+ic('grid',16)+esc(directory.l)+'</a></div><div class="pz-tgrid">'+columns+'</div><div role="status" class="pz-tnone" hidden>No matching tools. Try another name.</div></div></div>';
     };
     const ddHtml = (g) => g.id === 'tools' ? toolsDropdown(g) : '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.side === 'r' ? ' pz-r' : '') + (g.cols ? ' pz-cols' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
 
