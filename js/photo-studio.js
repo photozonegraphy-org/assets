@@ -183,8 +183,14 @@ async function library(before){
     const ta=el('textarea');ta.placeholder='Missing alt text';ta.maxLength=300;
     async function propose(){
      if(ta.value)return;
-     const r=await fetch(p.thumb_url||p.image_url,{credentials:'omit'});if(!r.ok)throw Error('Image unavailable.');
-     const body=new FormData();body.append('csrf_token',data.csrf);body.append('components','alt_text');body.append('vision_model',$('visionModel').value);body.append('file',await r.blob(),'photo.webp');
+     const model=$('visionModel').value;
+     const url=model==='M4'?p.image_url:(p.thumb_url||p.image_url);
+     if(!url)throw Error('Full photo unavailable. Choose M3 to use the thumbnail.');
+     const r=await fetch(url,{credentials:'omit'});if(!r.ok)throw Error('Image unavailable.');
+     const body=new FormData();body.append('csrf_token',data.csrf);body.append('components','alt_text');body.append('vision_model',model);
+     const original=await r.blob();
+     const copy=model==='M3'&&p.thumb_url?original:await (await import(location.origin+'/vision-copy.js?v=1')).visionCopy(original,model);
+     body.append('file',copy,'photo.webp');
      const d=await (await fetch('/generate_ai_content',{method:'POST',body})).json();
      if(!d.result?.alt_text)throw Error(d.error||'No alt text received.');ta.value=d.result.alt_text;
     }

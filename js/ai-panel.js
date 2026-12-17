@@ -680,7 +680,7 @@
             if(settingUp||attach.disabled)return;
             setView('chat');
             var session=photoSession;
-            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=vision5',function(){return !!window.PhotoZoneStudio?.mount;});
+            if(!photoLoad)photoLoad=ctx.loadScript('https://cdn.photozonegraphy.com/js/photo-studio.js?v=vision7',function(){return !!window.PhotoZoneStudio?.mount;});
             return Promise.all([photoLoad,ensureRecipes()]).then(function(){
                 if(!window.PZGRecipes&&mode?.command)throw Error('Photo commands unavailable');
                 if(session!==photoSession)return;

@@ -584,8 +584,10 @@ async function generateGensokiContent() {
   setGensokiStatus('PhotoZone AI is looking at your photo…', null);
 
   try {
-    const p = await (preparing || startPrepare());            // the optimized MAIN photo, not the thumbnail
-    const blob = p ? p.main.blob : await compressToWebP(workingFile, PZ_QUOTA.main_ceiling_bytes || 4 * MB);
+    const current=workingFile,model=modelSelect?.value||'M4';
+    const thumb=model==='M3'?(await (preparing||startPrepare()))?.thumb?.blob:null;
+    const blob=thumb||await (await import(location.origin+'/vision-copy.js?v=1')).visionCopy(current,model);
+    if(current!==workingFile)return;
 
     const manualCamEl = document.getElementById('manualCamera');
     const manualLensEl = document.getElementById('manualLens');
@@ -596,7 +598,7 @@ async function generateGensokiContent() {
     fd.append('file', blob, 'photo.webp');
     fd.append('csrf_token', document.getElementById('csrf_token').value);
     fd.append('components', requested.join(','));
-    fd.append('vision_model',document.getElementById('visionModel')?.value||'M4');
+    fd.append('vision_model',model);
     if (camera) fd.append('camera_model', camera);
     if (lens) fd.append('lens_model', lens);
     if (selectedLocationName) fd.append('location_name', selectedLocationName);
@@ -620,6 +622,7 @@ async function generateGensokiContent() {
       return;
     }
 
+    if(current!==workingFile)return;
     gensokiLastResult = data.result;
     gensokiUsed = true;
     if (data.log_id) gensokiLogIds.push(data.log_id);

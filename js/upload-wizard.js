@@ -949,10 +949,13 @@ body.pzu-lock{overflow:hidden;}
       if (s.categories) comps.push('categories');
       if (!comps.length) { a.status = 'Nothing is switched on in Options. Enable at least one.'; a.statusType = 'bad'; renderAi(); return; }
       a.busy = true; a.status = 'PhotoZone AI is looking at your photo\u2026'; a.statusType = ''; renderAi();
-      var getBlob = W.aiBlob ? Promise.resolve(W.aiBlob) : compressToWebP(W.file, (M.quota && M.quota.ceiling) || 3 * MB).then(function (b) { W.aiBlob = b; return b; });
+      const source=W.file,model=a.model;
+      const getBlob=model==='M3'?makeThumb(source).then(t=>t.blob)
+        :import(location.origin+'/vision-copy.js?v=1').then(m=>m.visionCopy(source,model));
       getBlob.then(function (blob) {
+        if(closed||source!==W.file)return null;
         var fd = new FormData();
-        fd.append('file', blob, 'photo.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(',')); fd.append('vision_model',a.model);
+        fd.append('file', blob, 'photo.webp'); fd.append('csrf_token', W.csrf); fd.append('components', comps.join(',')); fd.append('vision_model',model);
         if (camVal()) fd.append('camera_model', camVal());
         if (lensVal()) fd.append('lens_model', lensVal());
         if (W.loc) fd.append('location_name', W.loc.display_name);
@@ -965,6 +968,7 @@ body.pzu-lock{overflow:hidden;}
       }).then(function (d) {
         if (closed) return;
         a.busy = false;
+        if(source!==W.file||!d){renderAi();return;}
         if (!d.success && !a._retried && /csrf|security validation/i.test(String(d.error || ''))) {
           a._retried = true; a.busy = false;                  // stale token: fetch the current one and try once more
           refreshCsrf().then(function () { if (!closed) genAi(); });
