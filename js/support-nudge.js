@@ -976,6 +976,7 @@ body.pzs-lock{overflow:hidden;}
 
   function init() {
     if (CONFIG.EXCLUDE.test(window.location.pathname)) return;
+    if (window.__pzgToolsNudge || document.querySelector('script[src*="tools-nudge.js"]')) return;   // the Tools pages have their own once-a-day nudge
     boot(0);
   }
 
