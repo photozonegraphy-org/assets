@@ -928,7 +928,7 @@ function fallbackCopy(text) {
  * ========================================================================= */
 function pzgLoadEditModal(cb) {
   if (window.pzgEditRequest) { cb(); return; }
-  var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261212a'; s.onload = cb;
+  var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261217a'; s.onload = cb;
   s.onerror = function () { if (typeof showToast === 'function') showToast('Could not open the edit window. Please try again.', 'err'); };
   document.head.appendChild(s);
 }

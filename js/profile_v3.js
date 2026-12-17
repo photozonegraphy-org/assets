@@ -615,7 +615,7 @@
             e.preventDefault();
             var go = function () { window.pzgEditRequest.open(d.id); };
             if (window.pzgEditRequest) { go(); return; }
-            var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261212a'; s.onload = go; s.onerror = function () { location.href = eb.getAttribute('href'); };
+            var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261217a'; s.onload = go; s.onerror = function () { location.href = eb.getAttribute('href'); };
             document.head.appendChild(s);
         });
         var ap = $('#pvAppealBtn'); if (ap) ap.addEventListener('click', function () { $('#pvAppeal').setAttribute('data-id', d.id); $('#pvAppealText').value = ''; openModal('pvAppeal'); });
@@ -769,6 +769,12 @@
     /* Profile views are counted by ImgTrack (the data-imgt-view attributes on the name), so nothing is sent from here. */
 
     /* ------------------------------------------------------------ open a photo from the address (?photo=CODE or ID) */
+    var wantEdit = new URL(location.href).searchParams.get('edit');   // old edit_image links land here and open the edit window
+    if (wantEdit && CFG.isOwner) {
+        var es = document.createElement('script'); es.src = 'https://cdn.photozonegraphy.com/js/edit_request_modal.js?v=20261217a';
+        es.onload = function () { window.pzgEditRequest.open(wantEdit); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]edit=[^&]*/, '').replace(/^&/, '?')); };
+        document.head.appendChild(es);
+    }
     var want = new URL(location.href).searchParams.get('photo');
     if (want) {
         var isUid = /^\d{10,16}$/.test(want), isId = !isUid && /^\d+$/.test(want);   // the permanent Photo ID is the public way in; the old number and short code still work
