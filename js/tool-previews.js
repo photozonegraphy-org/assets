@@ -261,8 +261,8 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     const between = (a, b, start, end) => a + (b - a) * f(start, end);
     const show =
       (a, b = 11) =>
-      () =>
-        f(a, a + 0.35) * (1 - f(b, b + 0.35));
+        () =>
+          f(a, a + 0.35) * (1 - f(b, b + 0.35));
     const choose = (...list) => list[cycle % list.length];
     const chip = (x, y, w, label, fill = teal, color = white) =>
       rect(x, y, w, 24, fill, 6) + text(x + w / 2, y + 16, label, 11.5, color);
@@ -345,7 +345,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       const top = () => between(y, y + h, start, end);
       return g(
         rect(x, () => top() - 3, w, 7, "#4bcaff", 2, "none", { opacity: 0.26 }) +
-          rect(x, top, w, 1.7, white, 1),
+        rect(x, top, w, 1.7, white, 1),
         null,
         show(start, end - 0.28),
       );
@@ -353,11 +353,11 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     function complete(x, y, start) {
       return g(
         dot(0, 0, 10, teal, white, { "stroke-width": 1.6 }) +
-          path("M-4 0l3 3 6-6", white, 2.1, "none", {
-            pathLength: 1,
-            "stroke-dasharray": 1,
-            "stroke-dashoffset": () => 1 - f(start + 0.22, start + 0.8),
-          }),
+        path("M-4 0l3 3 6-6", white, 2.1, "none", {
+          pathLength: 1,
+          "stroke-dasharray": 1,
+          "stroke-dashoffset": () => 1 - f(start + 0.22, start + 0.8),
+        }),
         () => at(x, y, 0.6 + 0.4 * f(start, start + 0.5)),
         () => (still ? 0 : f(start, start + 0.35) * (1 - f(9.52, 9.87))),
       );
@@ -431,16 +431,16 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         case "image-forensics":
           return g(
             paper(79, 26, 190, 103) +
-              text(93, 48, "Example scores", 12, ink, "start") +
-              ["Synthetic", "Camera"]
-                .map(
-                  (name, i) =>
-                    text(93, 70 + i * 19, name, 11, muted, "start") +
-                    rect(157, 61 + i * 19, 94, 9, "#e0eaf0", 3) +
-                    rect(157, 61 + i * 19, () => [55, 39][i] * f(6.85, 7.95), 9, i ? teal : blue, 3),
-                )
-                .join("") +
-              text(174, 116, "Scores are not proof", 11, muted),
+            text(93, 48, "Example scores", 12, ink, "start") +
+            ["Synthetic", "Camera"]
+              .map(
+                (name, i) =>
+                  text(93, 70 + i * 19, name, 11, muted, "start") +
+                  rect(157, 61 + i * 19, 94, 9, "#e0eaf0", 3) +
+                  rect(157, 61 + i * 19, () => [55, 39][i] * f(6.85, 7.95), 9, i ? teal : blue, 3),
+              )
+              .join("") +
+            text(174, 116, "Scores are not proof", 11, muted),
             null,
             show(6.4, 9.5),
           );
@@ -450,8 +450,8 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
           return clip(
             g(
               rect(54, 8, 240, 140, "#1c345a") +
-                path("M54 116 119 66 139 73 165 20 246 104 294 70V148H54Z", "none", 0, "#97a7bc") +
-                path("M54 95 118 116 208 135 294 89V148H54Z", "none", 0, "#e1e9ef"),
+              path("M54 116 119 66 139 73 165 20 246 104 294 70V148H54Z", "none", 0, "#97a7bc") +
+              path("M54 95 118 116 208 135 294 89V148H54Z", "none", 0, "#e1e9ef"),
               null,
               show(0.35, 2.1),
             ) + scanner(54, 10, 240, 131, 0.35, 2.25),
@@ -478,8 +478,8 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
             sheets +
             g(
               path("M153 78h18l5 6h28v35h-51Z", ink, 1.5, gold) +
-                path("M154 90h50v29h-50Z", ink, 1.5, "#ffdb86") +
-                text(179, 109, "ZIP", 12, ink),
+              path("M154 90h50v29h-50Z", ink, 1.5, "#ffdb86") +
+              text(179, 109, "ZIP", 12, ink),
               () => at(0, 8 * (1 - zipped())),
               show(8.32),
             ) +
@@ -627,15 +627,15 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         photo("dunes") +
         g(
           path("M128 71l8 21h8l9-21", "#422439", 1) +
-            dot(140, 62, 20, red) +
-            path("M140 42Q119 60 140 82Q161 60 140 42", white, 1, white) +
-            rect(135, 89, 10, 7, ink, 1) +
-            path(mark, "#f72b65", 13, "none", {
-              pathLength: 1,
-              "stroke-dasharray": 1,
-              "stroke-dashoffset": () => 1 - f(0.9, 3.6),
-              opacity: 0.72,
-            }),
+          dot(140, 62, 20, red) +
+          path("M140 42Q119 60 140 82Q161 60 140 42", white, 1, white) +
+          rect(135, 89, 10, 7, ink, 1) +
+          path(mark, "#f72b65", 13, "none", {
+            pathLength: 1,
+            "stroke-dasharray": 1,
+            "stroke-dashoffset": () => 1 - f(0.9, 3.6),
+            opacity: 0.72,
+          }),
           null,
           () => 1 - f(5.7, 6.6),
         ) +
@@ -664,9 +664,9 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       scene =
         clip(
           rect(54, 8, 240, 140, "#142f4f") +
-            repeat(12, (i) =>
-              path(() => curve(5 + i * 12), ["#36b1ab", "#f6b44b", "#ef725e", "#f9edda"][i % 4], 9),
-            ),
+          repeat(12, (i) =>
+            path(() => curve(5 + i * 12), ["#36b1ab", "#f6b44b", "#ef725e", "#f9edda"][i % 4], 9),
+          ),
           rect(54, 8, 240, 140, white, 6),
         ) +
         repeat(
@@ -696,7 +696,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       scene =
         clip(
           g(use("alps"), () => `translate(${174 - width() / 2} 9) scale(${width() / 240} 1)`) +
-            use("person", 54, 9),
+          use("person", 54, 9),
           rect(() => 174 - width() / 2, 9, width, 140, white, 6),
         ) +
         g(
@@ -766,19 +766,19 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       compare(
         "bay",
         photo("bay") +
-          rect(54, 8, 240, 140, "#102866", 4, "none", { opacity: 0.8 }) +
-          dot(131, 68, 65, "url(#pt-hot)") +
-          dot(232, 47, 40, "url(#pt-hot)"),
+        rect(54, 8, 240, 140, "#102866", 4, "none", { opacity: 0.8 }) +
+        dot(131, 68, 65, "url(#pt-hot)") +
+        dot(232, 47, 40, "url(#pt-hot)"),
         "Heatmap",
       );
     features["depth-map-generator"] = () =>
       compare(
         "alps",
         rect(54, 8, 240, 140, "#293342") +
-          path("M54 105 87 46 141 81 236 51 294 98V148H54Z", "none", 0, "#566071") +
-          path("M54 119 110 63 127 70 163 23 215 86 229 77 294 122V148H54Z", "none", 0, "#919ba9") +
-          path("M54 93 120 108 201 130 294 82V148H54Z", "none", 0, "#dae2e7") +
-          '<use href="#pt-trees" x="54" y="8" style="filter:brightness(0) invert(1)"/>',
+        path("M54 105 87 46 141 81 236 51 294 98V148H54Z", "none", 0, "#566071") +
+        path("M54 119 110 63 127 70 163 23 215 86 229 77 294 122V148H54Z", "none", 0, "#919ba9") +
+        path("M54 93 120 108 201 130 294 82V148H54Z", "none", 0, "#dae2e7") +
+        '<use href="#pt-trees" x="54" y="8" style="filter:brightness(0) invert(1)"/>',
         "Depth map",
       );
     features["color-palette-extractor"] = () => {
@@ -796,7 +796,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         repeat(6, (i) =>
           g(
             rect(54 + i * 37, 140, 34, 25, colors[i], 4) +
-              dot(...pts[i], 6, colors[i], white, { "stroke-width": 2 }),
+            dot(...pts[i], 6, colors[i], white, { "stroke-width": 2 }),
             null,
             show(0.6 + i * 0.86),
           ),
@@ -842,15 +842,15 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         photo("bay") +
         g(
           rect(54, 8, 240, 140, "#121a31") +
-            path("M54 73 92 69 129 93 186 86 225 62 294 49M55 92H294M224 47l-6 55 30-6-6-49Z", "#8ebdc4", 1) +
-            dot(131, 69, 31, "none", "#ffaa94") +
-            repeat(15, (i) =>
-              path(
-                `M${226 + (i % 5) * 4} ${37 + 10 * Math.floor(i / 5)}l-2 10`,
-                i % 2 ? "#f9c48d" : "#fc7871",
-                1.8,
-              ),
+          path("M54 73 92 69 129 93 186 86 225 62 294 49M55 92H294M224 47l-6 55 30-6-6-49Z", "#8ebdc4", 1) +
+          dot(131, 69, 31, "none", "#ffaa94") +
+          repeat(15, (i) =>
+            path(
+              `M${226 + (i % 5) * 4} ${37 + 10 * Math.floor(i / 5)}l-2 10`,
+              i % 2 ? "#f9c48d" : "#fc7871",
+              1.8,
             ),
+          ),
           null,
           show(1.4, 8.5),
         ) +
@@ -871,10 +871,10 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     const page = (x, y, kind = "PDF") =>
       g(
         paper(0, 0, 99, 127) +
-          badge(-6, 8, kind) +
-          photo("alps", 13, 38, 73) +
-          photo("bay", 13, 84, 73 * 0.86) +
-          path("M82 1V17H98", line, 1),
+        badge(-6, 8, kind) +
+        photo("alps", 13, 38, 73) +
+        photo("bay", 13, 84, 73 * 0.86) +
+        path("M82 1V17H98", line, 1),
         at(x, y),
       );
     const print = (art, label) =>
@@ -1029,23 +1029,23 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         paper(196, 9, 135, 164) +
         g(
           badge(189, 16, "PDF") +
-            dot(311, 29, 7, teal) +
-            text(209, 58, "Quarterly report", 12, ink, "start") +
-            rect(209, 67, 106, 3, ink),
+          dot(311, 29, 7, teal) +
+          text(209, 58, "Quarterly report", 12, ink, "start") +
+          rect(209, 67, 106, 3, ink),
           null,
           show(1.3),
         ) +
         repeat(4, (i) =>
           g(
             text(209, 90 + i * 17, "Q" + (i + 1), 10, ink, "start") +
-              rect(
-                236,
-                82 + i * 17,
-                () => 80 * bars[i] * f(2 + i * 0.7, 3.4 + i * 0.7),
-                9,
-                () => (t < 6 ? teal : blue),
-                2,
-              ),
+            rect(
+              236,
+              82 + i * 17,
+              () => 80 * bars[i] * f(2 + i * 0.7, 3.4 + i * 0.7),
+              9,
+              () => (t < 6 ? teal : blue),
+              2,
+            ),
             null,
             show(2 + i * 0.7),
           ),
@@ -1180,14 +1180,14 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         g(photo("bay", 0, 0, 240), () => at(54 + 8 * f(1, 3), 9 + 8 * f(1, 3), 1 - 0.065 * f(1, 3))) +
         g(
           text(65, 161, "50 mm", 11, ink, "start") +
-            text(133, 161, "ƒ/2.8   ·   1/250 s   ·   ISO 100", 10, ink, "start"),
+          text(133, 161, "ƒ/2.8   ·   1/250 s   ·   ISO 100", 10, ink, "start"),
           null,
           show(3),
         ) +
         g(
           rect(53, 149, 242, 21, ink, 2) +
-            text(65, 163, "50 mm", 11, white, "start") +
-            text(133, 163, "ƒ/2.8   ·   1/250 s   ·   ISO 100", 10, white, "start"),
+          text(65, 163, "50 mm", 11, white, "start") +
+          text(133, 163, "ƒ/2.8   ·   1/250 s   ·   ISO 100", 10, white, "start"),
           null,
           show(5.7),
         ) +
@@ -1222,7 +1222,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         repeat(3, (i) =>
           g(
             rect(-2, -2, 60, 37, () => (t > i * 1.3 ? teal : line)) +
-              g(use("dunes") + walker(shots[i]), at(0, 0, 0.233)),
+            g(use("dunes") + walker(shots[i]), at(0, 0, 0.233)),
             at(32 + i * 66, 141),
           ),
         ) +
@@ -1253,9 +1253,9 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       scene =
         clip(
           rect(39, 5, 270, 142, "url(#pt-dark)") +
-            stars +
-            path("M39 129 70 95 108 123 154 103 204 133 251 81 309 129V149H39Z", "none", 0, "#111b34") +
-            use("trees", 39, -9, 1.125),
+          stars +
+          path("M39 129 70 95 108 123 154 103 204 133 251 81 309 129V149H39Z", "none", 0, "#111b34") +
+          use("trees", 39, -9, 1.125),
           rect(39, 5, 270, 142, white, 7),
         ) +
         text(40, 172, () => Math.round(1 + 119 * f(1.1, 7.6)) + " frames", 12, ink, "start") +
@@ -1272,8 +1272,8 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       scene =
         clip(
           g(use("sky", -145, -86, 1.22), () => at(174 + phase() * 4, 79)) +
-            g(use("ridge", -142, -83, 1.18), () => at(174 + phase() * 15, 85)) +
-            g(use("trees", -161, -93, 1.34), () => at(174 + phase() * 36, 106)),
+          g(use("ridge", -142, -83, 1.18), () => at(174 + phase() * 15, 85)) +
+          g(use("trees", -161, -93, 1.34), () => at(174 + phase() * 36, 106)),
           rect(53, 8, 242, 141, white, 6),
         ) +
         path("M56 161v14l12-7Z", teal, 1, teal) +
@@ -1370,7 +1370,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     features["qr-generator"] = () => {
       // Fixed QR for the public homepage, rendered once using the project's QR encoder.
       const bits =
-          "1111111001011001110110111111110000010010100000010001000001101110101110101010000010111011011101011010000111100101110110111010100101110111101011101100000101111111111000010000011111111010101010101010111111100000000101111010010000000000101111100000101101001011111001101100011111001101111111000111011011100010000110101010000010010011011001010000011110100011001011100000110000010110011111100001001110111101110001011111110101011111000111011000001000000001101000101110001000000111101010110100100001100101010001010000111111111101011010011011111000000010101010010001001100100101001101000010101111101110000010101111101110000000011110111011010001111111111110000111111101101011100100000101110110101111000100011011101010011011000011111011110111010110101011011000001100101110101010110000110111111101000001000111000100010101101011111110100001001011011011100",
+        "1111111001011001110110111111110000010010100000010001000001101110101110101010000010111011011101011010000111100101110110111010100101110111101011101100000101111111111000010000011111111010101010101010111111100000000101111010010000000000101111100000101101001011111001101100011111001101111111000111011011100010000110101010000010010011011001010000011110100011001011100000110000010110011111100001001110111101110001011111110101011111000111011000001000000001101000101110001000000111101010110100100001100101010001010000111111111101011010011011111000000010101010010001001100100101001101000010101111101110000010101111101110000000011110111011010001111111111110000111111101101011100100000101110110101111000100011011101010011011000011111011110111010110101011011000001100101110101010110000110111111101000001000111000100010101101011111110100001001011011011100",
         n = Math.sqrt(bits.length);
       const modules = repeat(bits.length, (i) =>
         bits[i] === "1" ? `M${i % n} ${Math.floor(i / n)}h1v1h-1Z` : "",
@@ -1546,8 +1546,8 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
   const observer =
     typeof IntersectionObserver === "function"
       ? new IntersectionObserver((entries) => {
-          for (const e of entries) if (!e.isIntersecting && e.target === current?.button) stop();
-        })
+        for (const e of entries) if (!e.isIntersecting && e.target === current?.button) stop();
+      })
       : null;
   for (const card of root.querySelectorAll("article[data-preview]")) {
     const button = card.querySelector(".pzd-demo");

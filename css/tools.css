@@ -1,14 +1,15 @@
 @font-face {
   font-family: Directory;
-  src: url(https://opensource.photozonegraphy.com/bg-remover/assets/manrope-latin-wght-normal.woff2)
-    format("woff2");
+  src: url(https://opensource.photozonegraphy.com/bg-remover/assets/manrope-latin-wght-normal.woff2) format("woff2");
   font-weight: 200 800;
   font-display: swap;
 }
+
 body {
   margin: 0;
   background: #fff;
 }
+
 .pzd {
   margin: 0 auto;
   padding: 25px clamp(15px, 3vw, 52px) 60px;
@@ -21,57 +22,70 @@ body {
     sans-serif;
   box-sizing: border-box;
 }
+
 .pzd * {
   box-sizing: border-box;
   min-width: 0;
 }
+
 .pzd [hidden] {
   display: none !important;
 }
+
 .pzd :is(h1, h2, h3, p) {
   margin: 0;
   color: inherit;
   font: inherit;
 }
+
 .pzd :is(h2, h3) {
   font-size: 15px;
   font-weight: 750;
 }
+
 .pzd h1 {
   font-size: 26px;
   letter-spacing: -0.035em;
   font-weight: 800;
 }
+
 .pzd a {
   color: inherit;
   text-underline-offset: 3px;
 }
+
 .pzd a:hover {
   color: #00684d;
 }
+
 .pzd :focus-visible {
   outline: 2px solid #00684d;
   outline-offset: 3px;
 }
+
 .pzd :is(.pzd-head, .pzd-bar, .pzd-extra, article > div, form) {
   display: flex;
   align-items: center;
   gap: 10px;
   justify-content: space-between;
 }
+
 .pzd .pzd-head {
   flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 19px;
 }
+
 .pzd :is(.pzd-meta, .pzd-bar span, .pzd-head p) {
   font-size: 13px;
   color: #53635e;
 }
+
 .pzd form {
   flex: 1 1 530px;
   max-width: 690px;
 }
+
 .pzd :is(input, button, select, .pzd-open) {
   font: inherit;
   color: inherit;
@@ -81,43 +95,52 @@ body {
   border: 1px solid #ccd5d2;
   min-height: 40px;
 }
+
 .pzd :is(button, select, .pzd-open) {
   cursor: pointer;
 }
+
 .pzd input {
   flex: 1;
   background: #f4f6f5;
   border-color: #e7ebe9;
 }
+
 .pzd section,
 .pzd article {
   border: 1px solid var(--border);
   border-radius: 5px;
   background: #fff;
 }
+
 .pzd .pzd-bar {
   padding: 11px 16px;
   background: #f5f8f7;
   border-bottom: 1px solid var(--border);
 }
+
 .pzd-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 362px), 1fr));
   padding: 16px;
   gap: 12px;
 }
+
 .pzd article {
   display: flex;
   flex-direction: column;
   padding: 13px 14px;
   gap: 10px;
 }
+
 .pzd article p {
   color: #3b4945;
 }
+
 .pzd :is(h3 a, .pzd-open) {
   text-decoration: none;
 }
+
 .pzd .pzd-open {
   padding: 5px 12px;
   min-height: 32px;
@@ -126,42 +149,52 @@ body {
   font-weight: 750;
   flex: none;
 }
+
 .pzd :is(button, .pzd-open):hover {
   background: #eef8f4;
   border-color: #799e91;
 }
+
 .pzd .pzd-meta {
   margin-top: auto;
   padding-top: 9px;
   border-top: 1px solid #e7ebe9;
   flex-wrap: wrap;
 }
+
 .pzd .pzd-meta a {
   color: #21342e;
   font-weight: 650;
 }
+
 .pzd .pzd-empty {
   padding: 0 20px 35px;
   text-align: center;
 }
+
 .pzd .pzd-extra {
   padding: 20px 0;
   flex-wrap: wrap;
 }
+
 @media (max-width: 760px) {
   .pzd form {
     flex-wrap: wrap;
   }
+
   .pzd input {
     flex-basis: 100%;
   }
+
   .pzd select {
     flex: 1;
   }
+
   .pzd-grid {
     padding: 6px;
     gap: 10px;
   }
+
   .pzd .pzd-open {
     min-height: 36px;
   }
@@ -170,6 +203,7 @@ body {
 .pzd article[data-preview] {
   scroll-margin-top: 105px;
 }
+
 .pzd .pzd-demo,
 .pzd .pzd-demo:hover {
   position: relative;
@@ -183,7 +217,8 @@ body {
   color: #172f46;
   touch-action: manipulation;
 }
-.pzd-demo > svg {
+
+.pzd-demo>svg {
   display: block;
   width: 100%;
   height: auto;
@@ -192,6 +227,7 @@ body {
   pointer-events: none;
   user-select: none;
 }
+
 .pzd-demo .pz-caption {
   display: flex;
   justify-content: center;
@@ -204,6 +240,7 @@ body {
   line-height: 1.35;
   font-weight: 700;
 }
+
 .pzd-demo .pz-caption b {
   padding: 2px 6px;
   color: #005741;
@@ -212,9 +249,11 @@ body {
   letter-spacing: 0.04em;
   border-radius: 4px;
 }
+
 .pzd-demo[aria-pressed="true"] .pz-caption {
   color: #075c49;
 }
+
 .pzd-demo .pz-track {
   position: absolute;
   height: 2px;
@@ -223,22 +262,27 @@ body {
   transform-origin: left;
   pointer-events: none;
 }
+
 @media (max-width: 760px) {
   .pzd article {
     padding: 12px 10px;
   }
+
   .pzd .pzd-demo {
     margin-inline: -5px;
     width: calc(100% + 10px);
   }
+
   .pzd .pzd-demo:hover {
     width: calc(100% + 10px);
     margin-inline: -5px;
   }
+
   .pzd-demo .pz-caption {
     font-size: 12px;
   }
 }
+
 .pzd .pzd-extra a:last-child {
   padding: 8px 14px;
   border: 1px solid #b5c9c1;
@@ -247,35 +291,43 @@ body {
   text-decoration: none;
   color: #00694e;
 }
+
 .pzd .pzd-extra a:last-child:hover {
   background: #eef8f4;
 }
+
 .pzd .pzd-help {
   margin-top: 18px;
   padding: 16px;
 }
+
 .pzd .pzd-help h2 {
   margin-bottom: 8px;
   font-size: 18px;
 }
-.pzd .pzd-help details + details {
+
+.pzd .pzd-help details+details {
   border-top: 1px solid var(--border);
 }
+
 .pzd .pzd-help summary {
   font-weight: 700;
   cursor: pointer;
   padding: 12px 0;
 }
+
 .pzd .pzd-help p {
   max-width: 80ch;
   margin-bottom: 16px;
   line-height: 1.7;
   color: #3b4945;
 }
+
 .pzd .pzd-help a {
   color: #00694e;
   font-weight: 700;
 }
+
 @media (max-width: 540px) {
   .pzd h1 {
     font-size: 22px;

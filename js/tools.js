@@ -14,12 +14,12 @@
     hasAI: /\bai\b/i.test(node.dataset.terms),
     terms: norm(
       node.textContent +
-        " " +
-        node.dataset.terms +
-        " " +
-        node.dataset.group +
-        " " +
-        node.querySelector("a").pathname,
+      " " +
+      node.dataset.terms +
+      " " +
+      node.dataset.group +
+      " " +
+      node.querySelector("a").pathname,
     ),
   }));
   function update() {
