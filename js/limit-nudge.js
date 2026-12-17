@@ -80,11 +80,9 @@
     statusTimeoutMs: 2500,
     autoDetect: true,                  // watch fetch() for LIMIT_REACHED answers
 
-    // Prices (USD, Pro Foreign). Keep in sync with /membership and support-nudge.js.
-    monthly: 7.49,
-    yearly: 55.49,
-    trialDays: 7,
-    localMonthlyBdt: 149
+    // Prices, trials and limits are NOT typed here: they come from auth/status.php ("plans"), which reads includes/plans.php,
+    // auth/limits_config.php and the Bangladesh prices (admin overrides included). No plans from the server = no price, just a link to the plans page.
+    maxRows: 6
   };
 
   /* ------------------------------------------------------------------ *
@@ -114,57 +112,48 @@
 
   /* ------------------------------------------------------------------ *
    * COPY (edit the wording here)
-   * Keep promises true: only claim what Pro really includes.
+   * The plan details are not here (they come from the server). Keep these sentences free of numbers and promises.
    * ------------------------------------------------------------------ */
-  var PERKS = {
-    uploads:  { icon: 'image',    title: 'Unlimited uploads',               text: 'No daily or weekly cap, so a whole shoot can go up in one go.' },
-    size:     { icon: 'image',    title: 'Bigger photos',                   text: 'Up to 60 MB per photo (40 MB on Pro Local).' },
-    rank:     { icon: 'rank',     title: 'Priority placement and Pro badge', text: 'Priority in gallery and search, faster approvals, golden profile highlight.' },
-    award:    { icon: 'award',    title: 'Featured Photographer',           text: 'Eligible for Featured Photographer and Photograph of the Month.' },
-    chart:    { icon: 'chart',    title: 'Analytics and profile themes',    text: 'Advanced analytics, custom themes and pinned photos on your profile.' },
-    transfer: { icon: 'transfer', title: 'PhotoZone Transfer',              text: 'Send up to 30 GB per transfer and 150 GB a month. Recipients don\u2019t need an account.' },
-    cloud:    { icon: 'cloud',    title: 'PhotoZone Cloud',                 text: 'Included with your Pro membership.' },
-    // CONFIRM before launch: state the real Pro token allowance here if you want to quote a number.
-    ai:       { icon: 'sparkle',  title: 'A bigger AI allowance',           text: 'More room for GenSoki alt text, captions and tag suggestions.' }
-  };
+  var ROW_ICON = { cloud: 'cloud', transfer: 'transfer', ai: 'sparkle', gallery: 'image', hosting: 'cloud', codespace: 'chart', team: 'lock', rank: 'rank' };
+  var ROW_FOR = { upload_daily: 'gallery', upload_weekly: 'gallery', ai_tokens: 'ai', transfer: 'transfer', cloud: 'cloud' };   // shown first for that limit
 
   // pricing: 'plans' = show the Pro price box, 'page' = point to the pricing page (Transfer, Cloud)
   var FEATURES = {
     upload_daily: {
       label: 'Daily uploads', short: 'daily upload', noun: 'uploads', period: 'today', kind: 'count', icon: 'image', pricing: 'plans',
       title: 'You\u2019ve hit today\u2019s upload limit',
-      lede: 'Free accounts can upload a set number of photos each day. Go Pro to keep sharing your work right now, with no daily or weekly cap.',
-      proLine: 'Unlimited uploads', perks: ['uploads', 'size', 'rank', 'award']
+      lede: 'Free accounts can upload a set number of photos each day. A paid plan raises the limit so you can keep sharing your work right now.',
+      proLine: 'Higher upload limits'
     },
     upload_weekly: {
       label: 'Weekly uploads', short: 'weekly upload', noun: 'uploads', period: 'this week', kind: 'count', icon: 'image', pricing: 'plans',
       title: 'You\u2019ve hit this week\u2019s upload limit',
-      lede: 'You\u2019ve been busy. Go Pro to keep sharing your work right now, with no daily or weekly cap.',
-      proLine: 'Unlimited uploads', perks: ['uploads', 'size', 'rank', 'award']
+      lede: 'You\u2019ve been busy. A paid plan raises the weekly limit so you can keep sharing your work right now.',
+      proLine: 'Higher upload limits'
     },
     ai_tokens: {
       label: 'AI tokens', short: 'AI token', noun: 'tokens', period: 'this cycle', kind: 'count', icon: 'sparkle', pricing: 'plans',
       title: 'You\u2019re out of AI tokens for now',
-      lede: 'GenSoki has been writing your alt text, captions and tags. Go Pro for a bigger AI allowance, or come back when your tokens refill.',
-      proLine: 'A bigger AI allowance', perks: ['ai', 'uploads', 'rank', 'chart']
+      lede: 'GenSoki has been writing your alt text, captions and tags. A paid plan has a bigger AI allowance, or come back when your tokens refill.',
+      proLine: 'A bigger AI allowance'
     },
     transfer: {
       label: 'PhotoZone Transfer', short: 'Transfer', noun: '', period: 'this month', kind: 'bytes', icon: 'transfer', pricing: 'page', pageName: 'Transfer',
       title: 'You\u2019ve reached your Transfer limit',
-      lede: 'Pro members can send much larger files with PhotoZone Transfer, and recipients never need an account.',
-      proLine: 'Up to 30 GB per transfer', perks: ['transfer', 'cloud', 'uploads', 'rank']
+      lede: 'Paid plans can send much larger files with PhotoZone Transfer.',
+      proLine: 'Bigger Transfers'
     },
     cloud: {
       label: 'PhotoZone Cloud', short: 'Cloud storage', noun: '', period: '', kind: 'bytes', icon: 'cloud', pricing: 'page', pageName: 'Cloud',
       title: 'Your PhotoZone Cloud is full',
-      lede: 'Remove a few files to make room, or upgrade for more space. Cloud is included with Pro membership.',
-      proLine: 'Cloud included with Pro', perks: ['cloud', 'transfer', 'uploads', 'rank']
+      lede: 'Remove a few files to make room, or upgrade for more space.',
+      proLine: 'More Cloud space'
     },
     generic: {
       label: 'Usage limit', short: 'usage', noun: '', period: '', kind: 'count', icon: 'lock', pricing: 'plans',
       title: 'You\u2019ve reached a limit',
-      lede: 'Go Pro to lift the limits across PhotoZone and get more from every tool.',
-      proLine: 'Higher limits across PhotoZone', perks: ['uploads', 'transfer', 'cloud', 'rank']
+      lede: 'A paid plan lifts the limits across PhotoZone and gets more from every tool.',
+      proLine: 'Higher limits across PhotoZone'
     }
   };
 
@@ -223,11 +212,30 @@
     try { return /^Asia\/(Dhaka|Dacca)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch (e) { return false; }
   }
   function ctaHref(key) {
-    var u = CONFIG.pricingUrls[key] || CONFIG.pricingUrl, i = u.indexOf('#');
+    var u = CONFIG.pricingUrls[key] || (useBd() && PL.urls && PL.urls.bd ? PL.urls.bd + '?utm_source=site&utm_medium=limit_nudge#plans-grid' : CONFIG.pricingUrl), i = u.indexOf('#');
     var base = i > -1 ? u.slice(0, i) : u, hash = i > -1 ? u.slice(i) : '';
     return base + (base.indexOf('?') > -1 ? '&' : '?') + 'utm_campaign=' + encodeURIComponent('limit_' + key) + hash;
   }
   function money(n) { return n.toFixed(2); }
+
+  // ---- plans from the server (status.php "plans") ----
+  var PL = null, SEL = { plan: '', iv: 'monthly' };
+  function plansOk() { return !!(PL && PL.plans && PL.order && PL.order.length); }
+  function useBd() { return !!PL && (PL.country ? PL.country === 'BD' : isBangladesh()); }
+  function planBd(k) { return useBd() && PL.plans[k] && PL.plans[k].bdt != null; }
+  function hasIv(k, iv) { return !planBd(k) && PL.plans[k].usd && PL.plans[k].usd[iv] != null; }
+  function priceOf(k, iv) {
+    var p = PL.plans[k];
+    if (planBd(k)) return { cur: '\u09f3', amt: fmtNum(p.bdt), per: 'month' };
+    var v = p.usd[iv] != null ? p.usd[iv] : p.usd.monthly;
+    return { cur: 'US$', amt: money(v), per: (p.usd[iv] != null ? iv : 'monthly') === 'yearly' ? 'year' : 'month' };
+  }
+  function rowsFor(k, feature) {
+    var rows = (PL.plans[k].rows || []).slice(), first = ROW_FOR[feature];
+    rows.sort(function (a, b) { return (a[0] === first ? 0 : 1) - (b[0] === first ? 0 : 1); });   // stable for the rest
+    return rows.slice(0, CONFIG.maxRows);
+  }
+  function defaultPlan() { return PL.plans.pro ? 'pro' : PL.order[0]; }
 
   // Whatever shape the caller or the server uses -> one clean detail object
   function normalize(a, b) {
@@ -394,6 +402,10 @@
 .pzx-seg button[aria-checked="true"]{background:#fff;color:#161616;box-shadow:0 1px 2px rgba(18,28,50,.14),0 0 0 1px rgba(18,28,50,.05);}
 .pzx-save{font-size:10.5px;font-weight:800;color:#585858;background:#def3e6;padding:2px 6px;border-radius:999px;}
 
+.pzx-ctl{display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.pzx-ctl .pzx-seg[hidden]{display:none;}
+.pzx-offer{margin:-2px 0 16px;font-size:12.5px;line-height:1.55;color:#5f5f5f;}
+.pzx-offer a{color:#141414;text-decoration:underline;text-underline-offset:2px;}
 .pzx-bd{display:flex;align-items:center;gap:10px;margin:0 0 22px;font-size:12.5px;line-height:1.55;color:#5f5f5f;}
 .pzx-bd p{margin:0;}
 .pzx-bd.pzx-bd-on{padding:11px 14px;border-radius:12px;background:#f1f7f3;border:1px solid #d9eadf;color:#14402b;font-weight:600;}
@@ -435,6 +447,7 @@ body.pzx-lock{overflow:hidden;}
   .pzx-pbox{flex-direction:column;align-items:stretch;gap:14px;}
   .pzx-pbox-page{flex-direction:row;align-items:flex-start;}
   .pzx-seg{align-self:flex-start;}
+  .pzx-ctl{align-items:flex-start;}
 }
 @media (max-width:560px){
   .pzx-overlay{align-items:flex-end;padding:0;}
@@ -496,42 +509,79 @@ body.pzx-lock{overflow:hidden;}
     return 100;
   }
 
-  function priceHtml(plan) {
-    var amt = plan === 'yearly' ? CONFIG.yearly : CONFIG.monthly;
-    return '<span class="pzx-cur">US$</span><span class="pzx-amt">' + money(amt) + '</span><span class="pzx-per">/' + (plan === 'yearly' ? 'year' : 'month') + '</span>';
+  function priceHtml() {
+    var p = priceOf(SEL.plan, SEL.iv);
+    return '<span class="pzx-cur">' + esc(p.cur) + '</span><span class="pzx-amt">' + esc(p.amt) + '</span><span class="pzx-per">/' + p.per + '</span>';
   }
-  function planSub(plan) {
-    if (plan === 'yearly') {
-      var save = CONFIG.monthly * 12 - CONFIG.yearly;
-      return 'About US$' + money(CONFIG.yearly / 12) + ' a month, saving US$' + money(save) + ' a year. ' + CONFIG.trialDays + '-day free trial, plus tax where applicable.';
+  function planSub() {
+    var k = SEL.plan, p = PL.plans[k], tail = ' Plus tax where applicable.';
+    if (planBd(k)) return 'Paid each month with bKash. No free trial for local plans.';
+    var trial = p.trialDays > 0 ? p.trialDays + '-day free trial, then ' : '';
+    if (SEL.iv === 'yearly' && hasIv(k, 'yearly')) {
+      var save = p.usd.monthly != null ? p.usd.monthly * 12 - p.usd.yearly : 0;
+      return trial + 'About US$' + money(p.usd.yearly / 12) + ' a month' + (save > 0 ? ', saving US$' + money(save) + ' a year' : '') + '.' + tail;
     }
-    return CONFIG.trialDays + '-day free trial, then billed monthly. Plus tax where applicable.';
+    return (trial ? trial + 'billed monthly.' : 'Billed monthly.') + tail;
+  }
+  function rowsHtml(feature) {
+    return rowsFor(SEL.plan, feature).map(function (r) {
+      return '<li><span class="pzx-fi">' + svg(ROW_ICON[r[0]] || 'check') + '</span><div><b>' + esc(r[1]) + '</b><span class="pzx-d">' + esc(r[2]) + '</span></div></li>';
+    }).join('');
+  }
+  function ctaText(feature, f) {
+    var p = PL && PL.plans[SEL.plan];
+    if (!p) return 'See plans';
+    if (planBd(SEL.plan)) return 'See ' + p.label + ' for Bangladesh';
+    return p.trialDays > 0 ? 'Start ' + p.trialDays + '-day ' + p.label + ' trial' : 'Get ' + p.label;
   }
   function planBox() {
-    var pct = Math.round(((CONFIG.monthly * 12 - CONFIG.yearly) / (CONFIG.monthly * 12)) * 100);
+    var ks = PL.order, ivs = hasIv(SEL.plan, 'monthly') && hasIv(SEL.plan, 'yearly');
+    var pct = 0;
+    if (ivs) { var u = PL.plans[SEL.plan].usd; pct = Math.round((u.monthly * 12 - u.yearly) / (u.monthly * 12) * 100); }
     return '<div class="pzx-pbox"><div>' +
-        '<p class="pzx-from">Pro starts from</p>' +
-        '<div class="pzx-price pzx-swap" id="pzxPrice">' + priceHtml('monthly') + '</div>' +
-        '<p class="pzx-sub pzx-swap" id="pzxSub">' + planSub('monthly') + '</p></div>' +
-      '<div class="pzx-seg" role="radiogroup" aria-label="Billing period">' +
-        '<button type="button" role="radio" aria-checked="true" data-plan="monthly">Monthly</button>' +
-        '<button type="button" role="radio" aria-checked="false" data-plan="yearly">Yearly<span class="pzx-save">Save ' + pct + '%</span></button>' +
+        '<p class="pzx-from"><span id="pzxPlanName">' + esc(PL.plans[SEL.plan].label) + '</span> starts from</p>' +
+        '<div class="pzx-price pzx-swap" id="pzxPrice">' + priceHtml() + '</div>' +
+        '<p class="pzx-sub pzx-swap" id="pzxSub">' + planSub() + '</p></div>' +
+      '<div class="pzx-ctl">' +
+        (ks.length > 1 ? '<div class="pzx-seg" role="radiogroup" aria-label="Plan">' + ks.map(function (k) {
+          return '<button type="button" role="radio" aria-checked="' + (k === SEL.plan) + '" data-pl="' + esc(k) + '">' + esc(PL.plans[k].label) + '</button>'; }).join('') + '</div>' : '') +
+        '<div class="pzx-seg" id="pzxIv" role="radiogroup" aria-label="Billing period"' + (ivs ? '' : ' hidden') + '>' +
+          '<button type="button" role="radio" aria-checked="' + (SEL.iv === 'monthly') + '" data-plan="monthly">Monthly</button>' +
+          '<button type="button" role="radio" aria-checked="' + (SEL.iv === 'yearly') + '" data-plan="yearly">Yearly' + (pct > 0 ? '<span class="pzx-save">Save ' + pct + '%</span>' : '') + '</button>' +
+        '</div>' +
       '</div></div>';
+  }
+  function offerLine() {
+    var o = PL.offers && PL.offers[0];
+    if (!o || useBd()) return '';
+    var m = o.usd && o.usd.monthly != null ? o.usd.monthly : (o.usd && o.usd.yearly != null ? o.usd.yearly : null);
+    if (m === null) return '';
+    return '<p class="pzx-offer"><b>' + esc(o.label) + '</b> from US$' + money(m) + (o.usd.monthly != null ? '/month' : '/year') + '. ' + esc(o.tagline) + '</p>';
   }
   function pageBox(f) {
     return '<div class="pzx-pbox pzx-pbox-page"><span class="pzx-ficon">' + svg(f.icon) + '</span><div>' +
       '<p class="pzx-from">' + esc(f.pageName || f.label) + ' plans</p>' +
       '<p class="pzx-pagetxt">' + esc(f.pageName || f.label) + ' has its own plans and prices. See what each one includes on our pricing page.</p></div></div>';
   }
-  function bdBox(bd) {
-    var txt = 'Pro Local starts at BDT ' + CONFIG.localMonthlyBdt + ' a month, paid with bKash or Nagad (no free trial).';
-    return bd
-      ? '<div class="pzx-bd pzx-bd-on"><span class="pzx-chip pzx-green">For you</span><p>' + txt + '</p></div>'
-      : '<div class="pzx-bd"><p>In Bangladesh? ' + txt + '</p></div>';
+  function noPlansBox() {
+    return '<div class="pzx-pbox pzx-pbox-page"><span class="pzx-ficon">' + svg('lock') + '</span><div><p class="pzx-from">Plans</p>' +
+      '<p class="pzx-pagetxt">See what each plan includes, and its price, on our membership page.</p></div></div>';
+  }
+  function addonLine(f) {
+    if (f.pricing !== 'page' || !plansOk()) return '';
+    var t = PL.cloudTiers && PL.cloudTiers[0], bd = useBd(), name = esc(f.pageName || f.label);
+    if (f.short === 'Cloud storage' && t) {
+      var pr = bd && t.bdt != null ? '\u09f3' + fmtNum(t.bdt) : 'US$' + money(t.monthly);
+      return '<p class="pzx-offer">Need only space? Extra Cloud storage starts at <b>' + pr + '/month</b> for ' + esc(t.name) + '. <a href="' + esc(bd && PL.urls.cloudBd ? PL.urls.cloudBd : (PL.urls.cloud || '/pricing/cloud')) + '">Cloud storage plans</a></p>';
+    }
+    return '<p class="pzx-offer">' + name + ' also has its own plans. <a href="' + esc(PL.urls.cloud || '/pricing/cloud') + '">See pricing</a></p>';
   }
 
   function build(d, pro) {
-    var f = featOf(d), bd = isBangladesh();
+    var f = featOf(d);
+    if (plansOk()) { if (!PL.plans[SEL.plan]) SEL.plan = defaultPlan(); if (SEL.iv === 'yearly' && !hasIv(SEL.plan, 'yearly')) SEL.iv = 'monthly'; }
+    var topRow = plansOk() ? rowsFor(SEL.plan, d.feature)[0] : null;
+    var proLine = topRow ? topRow[1] : f.proLine;
     var usage = usageSentence(f, d), pct = usagePct(d);
     var left = d.resetsAt ? fmtLeft(d.resetsAt - Date.now()) : '';
     var resetSpan = '<span data-pzx-reset>' + esc(left) + '</span>';
@@ -554,7 +604,7 @@ body.pzx-lock{overflow:hidden;}
           '</div>' +
           (pro ? '' :
           '<div class="pzx-fcard pzx-fb"><div class="pzx-frow"><span class="pzx-avatar"><i>' + svg('sparkle') + '</i></span>' +
-            '<div class="pzx-ftxt"><b>' + esc(f.proLine) + '</b><small>With Pro</small></div><span class="pzx-chip">Pro</span></div></div>') +
+            '<div class="pzx-ftxt"><b>' + esc(proLine) + '</b><small>With ' + esc(plansOk() ? PL.plans[SEL.plan].label : 'a paid plan') + '</small></div><span class="pzx-chip">' + esc(plansOk() ? PL.plans[SEL.plan].label : 'Plans') + '</span></div></div>') +
           (left ? '<div class="pzx-fcard pzx-fc">' + svg('clock') + '<span>Resets in <span data-pzx-reset>' + esc(left) + '</span></span></div>' : '') +
         '</div>' +
         '<p class="pzx-vcap">Your free limit refills on its own. Upgrading just means you never have to wait.</p>' +
@@ -574,19 +624,19 @@ body.pzx-lock{overflow:hidden;}
           '</div>' +
         '</div>';
     } else {
-      var perks = f.perks.map(function (k) { return typeof k === 'string' ? PERKS[k] : k; }).filter(Boolean).map(function (p) {
+      var custom = (f.perks && f.perks.length) ? f.perks.filter(function (p) { return p && typeof p === 'object'; }) : [];
+      var perks = custom.length ? custom.map(function (p) {
         return '<li><span class="pzx-fi">' + svg(p.icon) + '</span><div><b>' + esc(p.title) + '</b><span class="pzx-d">' + esc(p.text) + '</span></div></li>';
-      }).join('');
-      var isPage = f.pricing === 'page';
-      var cta = isPage ? 'See ' + (f.pageName || f.label) + ' pricing' : (bd ? 'See Pro plans' : 'Start ' + CONFIG.trialDays + '-day free trial');
+      }).join('') : (plansOk() ? rowsHtml(d.feature) : '');
+      var cta = ctaText(d.feature, f);
       body =
         '<div class="pzx-body">' +
           '<p class="pzx-eyebrow">' + svg('lock') + 'Limit reached</p>' +
           '<h2 class="pzx-title" id="pzxTitle">' + esc(f.title) + '</h2>' +
           '<p class="pzx-lede" id="pzxLede">' + lede + '</p>' +
-          (isPage ? pageBox(f) : planBox() + bdBox(bd)) +
-          '<p class="pzx-label">' + (isPage ? 'What more gets you' : 'What Pro adds') + '</p>' +
-          '<ul class="pzx-grid">' + perks + '</ul>' +
+          (plansOk() ? planBox() + offerLine() + addonLine(f) : noPlansBox()) +
+          (perks ? '<p class="pzx-label" id="pzxLabel">' + (plansOk() ? 'What ' + esc(PL.plans[SEL.plan].label) + ' includes' : 'What more gets you') + '</p>' +
+          '<ul class="pzx-grid" id="pzxRows">' + perks + '</ul>' : '') +
           '<div class="pzx-actions">' +
             '<a class="pzx-btn pzx-btn-primary" id="pzxCta" href="' + esc(ctaHref(d.feature)) + '">' + esc(cta) + '</a>' +
             '<button type="button" class="pzx-btn pzx-btn-ghost" id="pzxLater">Maybe later</button>' +
@@ -625,18 +675,34 @@ body.pzx-lock{overflow:hidden;}
     var logo = overlay.querySelector('.pzx-logo');
     if (logo) logo.addEventListener('error', function () { logo.style.display = 'none'; });
 
-    // Monthly / yearly toggle
+    // Plan and billing-period toggles: everything shown comes from the server data (PL)
     var priceEl = overlay.querySelector('#pzxPrice'), subEl = overlay.querySelector('#pzxSub');
+    function paint() {
+      if (SEL.iv === 'yearly' && !hasIv(SEL.plan, 'yearly')) SEL.iv = 'monthly';
+      priceEl.classList.add('pzx-fade'); subEl.classList.add('pzx-fade');
+      setTimeout(function () {
+        priceEl.innerHTML = priceHtml(); subEl.textContent = planSub();
+        priceEl.classList.remove('pzx-fade'); subEl.classList.remove('pzx-fade');
+      }, 150);
+      var nm = overlay.querySelector('#pzxPlanName'); if (nm) nm.textContent = PL.plans[SEL.plan].label;
+      var rows = overlay.querySelector('#pzxRows'); if (rows) rows.innerHTML = rowsHtml(d.feature);
+      var lab = overlay.querySelector('#pzxLabel'); if (lab) lab.textContent = 'What ' + PL.plans[SEL.plan].label + ' includes';
+      var iv = overlay.querySelector('#pzxIv');
+      if (iv) {
+        var two = hasIv(SEL.plan, 'monthly') && hasIv(SEL.plan, 'yearly');
+        iv.hidden = !two;
+        iv.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-plan') === SEL.iv ? 'true' : 'false'); });
+        var sv = iv.querySelector('.pzx-save');
+        if (sv && two) { var u = PL.plans[SEL.plan].usd; sv.textContent = 'Save ' + Math.round((u.monthly * 12 - u.yearly) / (u.monthly * 12) * 100) + '%'; }
+      }
+      overlay.querySelectorAll('.pzx-seg button[data-pl]').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-pl') === SEL.plan ? 'true' : 'false'); });
+      var c = overlay.querySelector('#pzxCta'); if (c) c.textContent = ctaText(d.feature, featOf(d));
+    }
     overlay.querySelectorAll('.pzx-seg button').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        if (btn.getAttribute('aria-checked') === 'true') return;
-        overlay.querySelectorAll('.pzx-seg button').forEach(function (b) { b.setAttribute('aria-checked', b === btn ? 'true' : 'false'); });
-        var plan = btn.getAttribute('data-plan');
-        priceEl.classList.add('pzx-fade'); subEl.classList.add('pzx-fade');
-        setTimeout(function () {
-          priceEl.innerHTML = priceHtml(plan); subEl.textContent = planSub(plan);
-          priceEl.classList.remove('pzx-fade'); subEl.classList.remove('pzx-fade');
-        }, 150);
+        if (btn.getAttribute('aria-checked') === 'true' || !plansOk()) return;
+        if (btn.hasAttribute('data-pl')) SEL.plan = btn.getAttribute('data-pl'); else SEL.iv = btn.getAttribute('data-plan');
+        paint();
       });
     });
 
@@ -704,6 +770,8 @@ body.pzx-lock{overflow:hidden;}
     busy = true;
     getStatusSafe().then(function (st) {
       busy = false;
+      PL = st && st.plans && st.plans.plans ? st.plans : null;
+      SEL = { plan: PL ? defaultPlan() : '', iv: 'monthly' };
       if (isOpen) return;
 
       if (st && st.loggedIn === false) {                       // limits only exist for signed-in people
