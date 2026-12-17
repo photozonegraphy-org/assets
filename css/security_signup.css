@@ -2,7 +2,7 @@
    PhotoZone Graphy authentication UI  (login, signup, forgot-password)
    Full-bleed split layout: photo on the left, form on the right.
    Same visual language as support-nudge.js / login-nudge.js:
-   white surface, cobalt accent, Manrope.
+   white surface, black accent (buttons, links, focus), Manrope.
    The rotating sentence on the photo comes from js/auth-captions.js.
    Class names are unchanged from the previous stylesheet.
    ========================================================================== */
@@ -19,16 +19,16 @@
     --ink-2: #2b3342;
     --ink-3: #566072;
     --ink-4: #8a93a3;
-    --accent: #2855a0;
-    --accent-ink: #214a8f;
-    --accent-deep: #16305f;
-    --accent-tint: rgba(40, 85, 160, .07);
-    --accent-tint-strong: rgba(40, 85, 160, .15);
+    --accent: #111418;
+    --accent-ink: #2b3342;
+    --accent-deep: #000000;
+    --accent-tint: rgba(17, 20, 24, .06);
+    --accent-tint-strong: rgba(17, 20, 24, .14);
     --good: #1f7a4d;
     --good-tint: rgba(31, 122, 77, .09);
     --warn: #b3412f;
     --warn-tint: rgba(179, 65, 47, .08);
-    --info-tint: rgba(40, 85, 160, .07);
+    --info-tint: rgba(17, 20, 24, .05);
     --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* one family on purpose */
     --r-sm: 10px;
@@ -764,3 +764,6 @@ a:hover { text-decoration: underline; }
     .otp-input { max-width: 100%; }
     .cf-turnstile { max-width: 100%; overflow: hidden; }
 }
+
+/* Black accent: links inside text stay recognisable as links */
+p a, .terms-label a, .msg-banner a { text-decoration: underline; text-underline-offset: 3px; }
