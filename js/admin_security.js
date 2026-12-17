@@ -154,6 +154,7 @@
     ['remote', 'Remote help', 'M4 5h16v11H4zM9 20h6M12 16v4'],
     ['events', 'Sign-in log', 'M4 6h16M4 12h16M4 18h10'],
     ['users', 'Members', 'M16 11a4 4 0 1 0-8 0M4 20c0-3 4-5 8-5s8 2 8 5'],
+    ['aimod', 'AI moderation', 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 17v4M17 19h4'],
     ['blocks', 'Blocks', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8'],
     ['access', 'Country and watch lists', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
     ['csp', 'CSP reports', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4'],
@@ -309,6 +310,7 @@
         + '<button class="btn sm pri" data-rcstart="view|' + u.id + '|' + e(u.username) + '">Ask to look at their tab</button>'
         + '<button class="btn sm" data-rcstart="control|' + u.id + '|' + e(u.username) + '">Ask to look and control</button>'
         + '<a class="btn sm" href="#remote">Past sessions</a></div></div>';
+      h += amMemberCard(u.id);
       h += '<div class="card flush" style="margin-bottom:14px"><div class="card-h"><h3>Live actions</h3><span>updates live. Done means the member\'s browser carried it out</span></div><div id="uCmds">' + cmdTable(u.cmds, false, 'uCmds') + '</div></div>';
       h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>Counts</h3></div>' + (d.counts.map(function (c) { return '<div class="hc" style="display:flex;gap:10px;justify-content:space-between;padding:4px 0">' + evBadge(c.event) + '<span class="muted">' + n(c.n) + ' - last ' + e(c.last) + '</span></div>'; }).join('') || '<div class="empty">No records.</div>')
         + '<div class="card-h" style="margin-top:14px"><h3>Countries</h3></div><div class="chips">' + (d.countries.map(function (c) { return '<span class="chip">' + flag(c.country) + e(c.country) + ' ' + n(c.n) + '</span>'; }).join('') || '<span class="muted">None</span>') + '</div></div>'
@@ -327,6 +329,7 @@
       }
       h += userMore(d);
       view.innerHTML = h;
+      amMemberFill(u.id, u.username);
     }).catch(function (x) { fail(x.message); });
   }
 
@@ -691,10 +694,10 @@
     buildNav();
     document.getElementById('side').classList.remove('on');
     document.getElementById('scrim').classList.remove('on');
-    rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic') ? '' : 'none';
+    rangeSel.style.display = (cur === 'overview' || cur === 'events' || cur === 'traffic' || cur === 'aimod') ? '' : 'none';
     clearInterval(timer);
     loading();
-    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, links: links, emails: emails, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
+    var run = { home: home, remote: function () { var my = ++reqId; view.innerHTML = '<div class="empty">Loading...</div>'; if (window.PZGRc) window.PZGRc.list(view, head); else fail('Remote help script not loaded.'); }, reports: reports, alts: alts, domains: domains, links: links, emails: emails, imps: imps, recov: recov, access: access, csp: csp, audit: audit, overview: overview, alerts: alerts, aimod: aimod, events: events, users: function () { curArg ? userDetail(curArg) : users(); }, blocks: blocks, traffic: traffic, settings: settings }[cur];
     liveRun = run; liveSig = null; liveUser = null;
     run();
     if (cur === 'home' || cur === 'overview' || cur === 'alerts' || cur === 'blocks' || cur === 'reports') timer = setInterval(function () { if (!document.hidden) run(); }, 60000);
@@ -756,6 +759,168 @@
   mb.addEventListener('click', function () { document.getElementById('side').classList.toggle('on'); document.getElementById('scrim').classList.toggle('on'); });
   document.getElementById('scrim').addEventListener('click', function () { document.getElementById('side').classList.remove('on'); this.classList.remove('on'); });
 
+  /* ---------------------------------------------------------- AI moderation (includes/ai_moderation.php) */
+  var amQ = { tab: 'overview', page: 1, feature: '', verdict: '', source: '', user: '', flagged: '' };
+  var AM_MODE = { off: ['Off', ''], shadow: ['Shadow', 'warn'], live: ['Live', 'good'] };
+  var AM_VERDICT = { approve: ['Approved', 'good'], fix: ['Fixed', 'info'], hold: ['Held', 'warn'], edit: ['Refused', 'bad'] };
+  var AM_SRC = { ai: 'AI', cache: 'Same text seen before', proof: 'AI wrote it, unchanged', local: 'Local rule', budget: 'Cost cap reached', error: 'AI unavailable' };
+  var AM_REF = { comment: '/admin/admin_reports', review: '/admin/admin_reviews', reply: '/admin/admin_reviews' };
+  function usd(v) { v = Number(v || 0); return '$' + (v >= 1 ? v.toFixed(2) : v.toFixed(4)); }
+  function pillB(txt, tone) { return '<span class="badge' + (tone ? ' b-' + tone : '') + '">' + e(txt) + '</span>'; }
+  function amTabs() {
+    var t = [['overview', 'Overview'], ['log', 'Decisions'], ['held', 'Held for review'], ['pauses', 'Pauses'], ['settings', 'Settings']];
+    return '<div class="btnrow" style="margin-bottom:14px">' + t.map(function (x) { return '<button class="btn sm' + (amQ.tab === x[0] ? ' pri' : '') + '" data-amtab="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  function amTile(label, val, sub, tone) { return '<div class="card kpi"><div class="k-l">' + e(label) + '</div><div class="k-v"' + (tone ? ' style="color:var(--' + tone + ')"' : '') + '>' + e(val) + '</div><div class="k-s">' + e(sub || '') + '</div></div>'; }
+  function aimod() {
+    var my = ++reqId;
+    var hd = head('AI moderation', 'Checks text only at the moment a member submits it: comments, photo titles, captions and alt text, reviews, replies, usernames and bios. It never runs on its own.');
+    if (amQ.tab === 'log') return amLog(my, hd);
+    if (amQ.tab === 'held') return amHeld(my, hd);
+    if (amQ.tab === 'pauses') return amPauses(my, hd);
+    api('aimod', { range: rangeSel.value }).then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = hd + amTabs() + (amQ.tab === 'settings' ? amSettings(d) : amOverview(d));
+    }).catch(function (x) { fail(x.message); });
+  }
+  function amOverview(d) {
+    var t = d.tot || {}, c = d.cfg || {};
+    var modes = d.features.map(function (f) { var m = c['f.' + f.key + '.mode'] || 'off'; return e(f.label) + ' ' + pillB(AM_MODE[m][0], AM_MODE[m][1]); }).join(' &nbsp; ');
+    var h = '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Where it is switched on</h3><span>change this on the Settings tab</span></div><div style="line-height:2.1">' + modes + '</div>'
+      + (c['g.kill'] === '1' ? '<div class="banner bad" style="margin-top:10px"><b>The master switch is OFF. Nothing is being checked.</b></div>' : '') + '</div>';
+    var capD = Number(c['g.cap_day']), capM = Number(c['g.cap_month']);
+    h += '<div class="grid g4">' + amTile('Checks', n(t.checks), n(t.shadow) + ' in shadow mode')
+      + amTile('Cost (this range)', usd(t.cost), 'today ' + usd(d.spend.day) + ' of ' + usd(capD) + ' / month ' + usd(d.spend.month) + ' of ' + usd(capM), (d.spend.day >= capD || d.spend.month >= capM) ? 'bad' : (d.spend.day >= capD * 0.8 || d.spend.month >= capM * 0.8) ? 'warn' : 'good')
+      + amTile('Tokens', n(Number(t.tin) + Number(t.tout)), n(t.tin) + ' in, ' + n(t.tout) + ' out')
+      + amTile('Average speed', Math.round(t.ms) + ' ms', n(t.ai) + ' AI calls, ' + n(t.fb) + ' used the backup model') + '</div>';
+    h += '<div class="grid g4">' + amTile('Approved', n(t.approve), n(t.fixed) + ' with spelling fixed', 'good')
+      + amTile('Held for review', n(t.hold), n(d.held) + ' waiting now (bios)', Number(t.hold) ? 'warn' : '')
+      + amTile('Asked to change', n(t.edit), 'unusable text')
+      + amTile('Skipped the AI', n(Number(t.cache) + Number(t.proof) + Number(t.local)), n(t.cache) + ' same text, ' + n(t.proof) + ' AI-written, ' + n(t.local) + ' local rules') + '</div>';
+    h += '<div class="grid g4">' + amTile('Errors', n(t.errors), 'both models failed, so a person decides', Number(t.errors) ? 'bad' : '')
+      + amTile('Cost cap reached', n(t.budget), 'sent to a person instead', Number(t.budget) ? 'warn' : '')
+      + amTile('Strikes', n(t.strikes), 'rule breaks counted against members', Number(t.strikes) ? 'warn' : '')
+      + amTile('Active pauses', n(d.blocks), 'members paused right now', Number(d.blocks) ? 'warn' : '') + '</div>';
+    h += '<div class="grid g4">' + amTile('Admin said right', n(t.agree), 'decisions you marked correct', 'good')
+      + amTile('Admin said too strict', n(t.fp), 'false rejections', Number(t.fp) ? 'warn' : '') + amTile('Admin said it missed', n(t.fn), 'bad text that got through', Number(t.fn) ? 'bad' : '') + '<div></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Checks and cost over time</h3><span>' + (rangeSel.value === 'today' || rangeSel.value === '24h' ? 'per hour' : 'per day') + '</span></div>'
+      + lineChart(d.series, ['checks', 'ai', 'hold'], ['#5aa9ff', '#3ecf8e', '#e9b44c'], ['Checks', 'AI calls', 'Held'], (rangeSel.value === 'today' || rangeSel.value === '24h') ? 'hour' : 'day') + '</div>';
+    h += tcard('By feature', 'what each part of the site sent', ['Feature', 'Mode', 'Checks', 'AI calls', 'Approved', 'Fixed', 'Held', 'Refused', 'Tokens in', 'Tokens out', 'Cost', 'Marked wrong'],
+      d.features.map(function (f) {
+        var r = (d.feat || []).filter(function (x) { return x.feature === f.key; })[0] || {}, m = c['f.' + f.key + '.mode'] || 'off';
+        return [e(f.label), pillB(AM_MODE[m][0], AM_MODE[m][1]), n(r.checks), n(r.ai), n(r.approve), n(r.fixed), n(r.hold), n(r.edit), n(r.tin), n(r.tout), usd(r.cost), n(Number(r.fp || 0) + Number(r.fn || 0))];
+      }), 'No features.');
+    h += tcard('By model', 'real tokens reported by Cloudflare, cost estimated from the prices on the Settings tab', ['Model', 'Calls', 'Errors', 'Tokens in', 'Tokens out', 'Cost', 'Average speed'],
+      (d.models || []).map(function (r) { return [mono(r.model), n(r.calls), n(r.errors), n(r.tin), n(r.tout), usd(r.cost), Math.round(r.ms) + ' ms']; }), 'No AI calls yet.');
+    h += '<div class="grid g2"><div class="card"><div class="card-h"><h3>What was flagged</h3><span>categories</span></div>' + barList(d.cats || [], 'k', 'n') + '</div>'
+      + '<div class="card flush"><div class="card-h"><h3>Members with the most flagged text</h3></div><div class="tw"><table class="t"><thead><tr><th>Member</th><th class="r">Checks</th><th class="r">Flagged</th><th class="r">Strikes</th><th class="r">Tokens</th><th></th></tr></thead><tbody>'
+      + ((d.top || []).length ? d.top.map(function (r) { return '<tr><td><a href="#users/' + e(r.user_id) + '">' + e(r.username || ('#' + r.user_id)) + '</a></td><td class="r">' + n(r.checks) + '</td><td class="r">' + n(r.flagged) + '</td><td class="r">' + n(r.strikes) + '</td><td class="r">' + n(r.tokens)
+        + '</td><td><button class="btn sm" data-ampause="' + e(r.user_id) + '|' + e(r.username || '') + '">Pause</button></td></tr>'; }).join('') : '<tr><td colspan="6" class="muted">Nothing yet.</td></tr>') + '</tbody></table></div></div></div>';
+    return h;
+  }
+  function amFilterBar() {
+    var o = function (v, cur, t) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + t + '</option>'; };
+    return '<div class="fbar"><input id="amUser" class="grow" type="search" placeholder="Member name or id" value="' + e(amQ.user) + '">'
+      + '<select id="amFeature">' + o('', amQ.feature, 'All features') + ['comment', 'caption', 'alt_text', 'review', 'review_reply', 'username', 'bio'].map(function (k) { return o(k, amQ.feature, k.replace('_', ' ')); }).join('') + '</select>'
+      + '<select id="amVerdict">' + o('', amQ.verdict, 'Any result') + o('approve', amQ.verdict, 'Approved') + o('fix', amQ.verdict, 'Fixed') + o('hold', amQ.verdict, 'Held') + o('edit', amQ.verdict, 'Refused') + '</select>'
+      + '<select id="amSource">' + o('', amQ.source, 'Any source') + o('ai', amQ.source, 'AI') + o('cache', amQ.source, 'Same text') + o('proof', amQ.source, 'AI-written') + o('local', amQ.source, 'Local rule') + o('error', amQ.source, 'Errors') + o('budget', amQ.source, 'Cost cap') + '</select>'
+      + '<button class="btn sm pri" id="amGo">Filter</button></div>';
+  }
+  function amLog(my, hd) {
+    var p = { page: amQ.page, feature: amQ.feature, verdict: amQ.verdict, source: amQ.source, user: amQ.user };
+    api('aimod_log', p).then(function (d) {
+      if (my !== reqId) return;
+      var pages = Math.max(1, Math.ceil(d.total / d.per));
+      var rows = d.rows.map(function (r) {
+        var v = AM_VERDICT[r.verdict] || [r.verdict, ''];
+        var act = ['agree|Right', 'false_positive|Too strict', 'false_negative|Missed it'].map(function (a) { var x = a.split('|'); return '<button class="btn sm' + (r.label === x[0] ? ' pri' : '') + '" data-amlab="' + r.id + '|' + x[0] + '">' + x[1] + '</button>'; }).join(' ');
+        var ref = r.ref_id > 0 && AM_REF[r.ref_type] ? ' <a href="' + AM_REF[r.ref_type] + '" target="_blank" rel="noopener">open</a>' : '';
+        return ['<span class="muted">' + e(r.created_at) + '</span>', '<a href="#users/' + e(r.user_id) + '">' + e(r.username || ('#' + r.user_id)) + '</a>', e(r.feature.replace('_', ' ')) + (Number(r.is_edit) ? ' <span class="muted">(edit)</span>' : ''),
+          pillB(v[0], v[1]) + (r.mode === 'shadow' ? ' ' + pillB('shadow', 'warn') : '') + (Number(r.strike) ? ' ' + pillB('strike', 'bad') : ''),
+          '<span class="muted">' + e(AM_SRC[r.source] || r.source) + '</span>', e(r.categories || '-') + (r.reason ? '<div class="muted">' + e(r.reason) + '</div>' : ''),
+          Number(r.confidence) ? e(r.confidence) + '%' : '-', n(r.in_tokens) + ' / ' + n(r.out_tokens), usd(r.cost_usd) + (r.latency_ms ? '<div class="muted">' + n(r.latency_ms) + ' ms</div>' : ''),
+          '<div style="max-width:340px;white-space:pre-wrap;word-break:break-word">' + e(r.excerpt) + '</div>' + (r.fixed_text ? '<div style="margin-top:4px;color:var(--good)">&rarr; ' + e(r.fixed_text) + '</div>' : '') + ref,
+          act + (r.label_note ? '<div class="muted">' + e(r.label_note) + '</div>' : '')];
+      });
+      view.innerHTML = hd + amTabs() + amFilterBar() + tcard('Decisions', n(d.total) + ' found. Mark each one right or wrong: it is saved to improve the rules later.',
+        ['When', 'Member', 'Feature', 'Result', 'Decided by', 'Flags', 'Sure', 'Tokens in / out', 'Cost', 'Text', 'Your verdict'], rows, 'No decisions yet.')
+        + '<div class="btnrow"><button class="btn sm" id="amPrev"' + (amQ.page <= 1 ? ' disabled' : '') + '>Previous</button><span class="muted">Page ' + amQ.page + ' of ' + pages + '</span><button class="btn sm" id="amNext"' + (amQ.page >= pages ? ' disabled' : '') + '>Next</button></div>';
+    }).catch(function (x) { fail(x.message); });
+  }
+  function amHeld(my, hd) {
+    api('aimod_held').then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = hd + amTabs() + tcard('Held for review', 'New profile bios wait here. The member\'s current bio stays until you decide.', ['Member', 'Since', 'New bio', 'Current bio', ''],
+        d.rows.map(function (r) {
+          return ['<a href="#users/' + e(r.user_id) + '">' + e(r.username || ('#' + r.user_id)) + '</a>', '<span class="muted">' + e(r.created_at) + '</span>', '<div style="max-width:300px;white-space:pre-wrap;word-break:break-word">' + e(r.body) + '</div>',
+            '<div class="muted" style="max-width:260px;white-space:pre-wrap;word-break:break-word">' + e(r.current_bio || '(empty)') + '</div>',
+            '<button class="btn sm pri" data-amheld="' + r.id + '|approve">Approve</button> <button class="btn sm danger" data-amheld="' + r.id + '|reject">Reject</button>'];
+        }), 'Nothing is waiting. Held comments, reviews and replies are in their usual admin panels.');
+    }).catch(function (x) { fail(x.message); });
+  }
+  function amPauseForm(scopes, who) {
+    return '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Pause a member</h3><span>works at once, even if the AI checks are off. The member also sees a notice on any page they have open.</span></div>'
+      + '<div class="fbar"><input id="amWho" class="grow" placeholder="Username or member id" value="' + e(who || '') + '">'
+      + '<select id="amScope">' + Object.keys(scopes).map(function (k) { return '<option value="' + e(k) + '">' + e(scopes[k]) + '</option>'; }).join('') + '</select>'
+      + '<select id="amMins"><option value="60">1 hour</option><option value="1440" selected>24 hours</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="0">Until I lift it</option></select>'
+      + '<input id="amWhy" class="grow" placeholder="Reason (only admins see it)"><button class="btn sm danger" id="amPause">Pause</button></div></div>';
+  }
+  function amPauses(my, hd) {
+    api('aimod_blocks').then(function (d) {
+      if (my !== reqId) return;
+      view.innerHTML = hd + amTabs() + amPauseForm(d.scopes, amQ.who) + tcard('Active pauses and the last 7 days', 'A pause blocks only the chosen kind of content. Sign-in and everything else keep working.',
+        ['Member', 'Paused', 'Until', 'By', 'Reason', 'Status', ''], d.rows.map(function (r) {
+          return ['<a href="#users/' + e(r.user_id) + '">' + e(r.username || ('#' + r.user_id)) + '</a>', e(d.scopes[r.scope] || r.scope), r.until_at ? e(r.until_at) : 'Until lifted', Number(r.auto) ? pillB('Automatic', 'warn') : e(r.admin_name || 'admin'), e(r.reason),
+            Number(r.active) ? pillB('Active', 'bad') : pillB(r.ended_at ? 'Lifted' : 'Expired', ''), Number(r.active) ? '<button class="btn sm" data-amunblock="' + r.id + '">Lift</button>' : ''];
+        }), 'No pauses.');
+      amQ.who = '';
+    }).catch(function (x) { fail(x.message); });
+  }
+  function amNum(k, v, w) { return '<input class="btn sm" style="width:' + (w || 78) + 'px" data-amk="' + k + '" value="' + e(v) + '" inputmode="decimal">'; }
+  function amSel(k, v, opts) { return '<select class="btn sm" data-amk="' + k + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(v) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
+  function amSettings(d) {
+    var c = d.cfg;
+    var h = '<div class="banner warn"><div><b>Start in Shadow mode.</b><span>Shadow checks real submissions and records what the AI would have done, but changes nothing for members. Compare it with your own decisions on the Decisions tab, then switch a feature to Live.</span></div></div>';
+    h += tcard('Per feature', 'limits are per member account. Edits count as checks too. "30 days" is a rolling month.', ['Feature', 'Mode', 'Strictness', 'Per hour', 'Per day', 'Per 30 days'],
+      d.features.map(function (f) {
+        var k = 'f.' + f.key + '.';
+        return [e(f.label) + '<div class="muted">' + (f.fix ? 'fixes spelling' : 'never rewritten') + '; if held: ' + (f.hold === 'queue' ? 'waits for a person' : f.hold === 'image' ? 'photo queue reviews it' : 'member must change it') + '</div>',
+          amSel(k + 'mode', c[k + 'mode'], [['off', 'Off'], ['shadow', 'Shadow (log only)'], ['live', 'Live']]), amSel(k + 'strict', c[k + 'strict'], [['1', '1 Lenient'], ['2', '2 Balanced'], ['3', '3 Strict']]),
+          amNum(k + 'hour', c[k + 'hour']), amNum(k + 'day', c[k + 'day']), amNum(k + 'month', c[k + 'month'])];
+      }), '');
+    h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Models and cost</h3><span>prices are US$ per million tokens; they only affect the cost shown here, not what Cloudflare charges</span></div><div class="fbar">'
+      + '<label class="muted">Master switch ' + amSel('g.kill', c['g.kill'], [['0', 'On'], ['1', 'OFF: check nothing']]) + '</label></div><div class="fbar">'
+      + '<label class="muted">Main model <input class="btn sm" style="width:300px" data-amk="g.model1" value="' + e(c['g.model1']) + '"></label>'
+      + '<label class="muted">in ' + amNum('g.price1_in', c['g.price1_in'], 64) + '</label><label class="muted">out ' + amNum('g.price1_out', c['g.price1_out'], 64) + '</label></div><div class="fbar">'
+      + '<label class="muted">Backup model <input class="btn sm" style="width:300px" data-amk="g.model2" value="' + e(c['g.model2']) + '"></label>'
+      + '<label class="muted">in ' + amNum('g.price2_in', c['g.price2_in'], 64) + '</label><label class="muted">out ' + amNum('g.price2_out', c['g.price2_out'], 64) + '</label></div><div class="fbar">'
+      + '<label class="muted">Spend cap per day US$ ' + amNum('g.cap_day', c['g.cap_day'], 64) + '</label><label class="muted">per month US$ ' + amNum('g.cap_month', c['g.cap_month'], 64) + '</label>'
+      + '<span class="muted">When a cap is reached, new text goes to a person instead of the AI. Today: ' + usd(d.spend.day) + ', this month: ' + usd(d.spend.month) + '.</span></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Abuse rules and housekeeping</h3></div><div class="fbar">'
+      + '<label class="muted">Pause automatically after ' + amNum('g.strikes', c['g.strikes'], 54) + ' strikes</label><label class="muted">within ' + amNum('g.strike_hours', c['g.strike_hours'], 54) + ' hours</label>'
+      + '<label class="muted">for ' + amNum('g.block_minutes', c['g.block_minutes'], 70) + ' minutes</label></div><div class="fbar">'
+      + '<label class="muted">Keep the log for ' + amNum('g.retention_days', c['g.retention_days'], 60) + ' days</label><label class="muted">Reuse a decision for the same text for ' + amNum('g.cache_hours', c['g.cache_hours'], 54) + ' hours (0 = never)</label>'
+      + '<label class="muted">AI time limit ' + amNum('g.timeout', c['g.timeout'], 50) + ' s</label></div></div>';
+    h += '<div class="btnrow"><button class="btn pri" id="amSave">Save settings</button><span class="muted">Changes apply to the next submission.</span></div>';
+    return h;
+  }
+  function amMemberCard(uid) {
+    return '<div class="card" style="margin-bottom:14px" id="amMem"><div class="card-h"><h3>AI moderation</h3><span>pause comments, reviews, AI tools and more for this member</span></div><div class="muted">Loading...</div></div>';
+  }
+  function amMemberFill(uid, uname) {
+    var box = document.getElementById('amMem'); if (!box) return;
+    api('aimod_blocks', { uid: uid }).then(function (d) {
+      var act = d.rows.filter(function (r) { return Number(r.active); });
+      var h = '<div class="card-h"><h3>AI moderation</h3><span>pausing works at once and the member gets a notice on any open page</span></div>';
+      h += act.length ? act.map(function (r) { return '<div class="banner bad"><div><b>Paused: ' + e(d.scopes[r.scope] || r.scope) + '</b><span>' + (r.until_at ? 'until ' + e(r.until_at) : 'until you lift it') + (r.reason ? '. ' + e(r.reason) : '') + '</span></div><button class="btn sm" data-amunblock="' + r.id + '">Lift</button></div>'; }).join('') : '<p class="muted" style="margin:0 0 10px">Nothing is paused for this member.</p>';
+      h += '<div class="fbar"><select id="amScope">' + Object.keys(d.scopes).map(function (k) { return '<option value="' + e(k) + '">' + e(d.scopes[k]) + '</option>'; }).join('') + '</select>'
+        + '<select id="amMins"><option value="60">1 hour</option><option value="1440" selected>24 hours</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="0">Until I lift it</option></select>'
+        + '<input id="amWhy" class="grow" placeholder="Reason (only admins see it)"><input id="amWho" type="hidden" value="' + e(uid) + '"><button class="btn sm danger" id="amPause" data-amhere="1">Pause</button></div>';
+      h += '<div class="muted">Last 30 days: ' + ((d.member || []).length ? d.member.map(function (m) { return e(m.feature.replace('_', ' ')) + ' ' + n(m.n) + ' (' + n(m.flagged) + ' flagged, ' + n(m.tokens) + ' tokens)'; }).join(' &middot; ') : 'no checks') + '. <a href="#aimod" data-amuser="' + e(uname) + '">See all decisions</a></div>';
+      box.innerHTML = h;
+    }).catch(function () { box.innerHTML = '<div class="muted">Could not load.</div>'; });
+  }
+
   /* ---------------------------------------------------------- clicks */
   function applyFilter(str) {
     var p = new URLSearchParams(str); logF = { event: '', q: '', ip: '', country: '', auto: '', uid: '', device: '', page: 1 };
@@ -765,7 +930,7 @@
     promise.then(function () { toast(okMsg); (again || route)(); }).catch(function (x) { toast(x.message, true); });
   }
   view.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-cmdmore],[data-rmdev],[data-seen],[data-mail],button,tr.evr');
+    var t = ev.target.closest('[data-f],[data-blockip],[data-blockdev],[data-blockacct],[data-unblock],[data-signout],[data-lcmd],[data-cmdmore],[data-rmdev],[data-seen],[data-mail],[data-amuser],button,tr.evr');
     if (!t) return;
     if (t.matches('tr.evr')) { var nx = t.nextElementSibling; if (nx) nx.hidden = !nx.hidden; return; }
     if (t.dataset.altsave) { var as = t.dataset.altsave.split('|'); var ai = document.getElementById((as[0] === 'pfp' ? 'ap' : 'ab') + as[1]); act(post('alt_save', { user_id: Number(as[1]), kind: as[0], alt: ai ? ai.value : '' }), 'Saved', alts); return; }
@@ -805,7 +970,24 @@
     if (t.dataset.quick) { var pq = t.dataset.quick.split('|'); if (!confirm('Stop sign-in from ' + pq[1] + ' on devices the account does not know? Known devices can still sign in.')) return; act(post('rule_add', { kind: pq[0], value: pq[1], note: 'added from the country table' }), 'Saved', access); return; }
     if (t.dataset.ruledel) { act(post('rule_del', { id: Number(t.dataset.ruledel) }), 'Removed', route); return; }
     if (t.dataset.watchadd) { act(post('rule_add', { kind: 'watch', value: t.dataset.watchadd, note: 'from member page' }), 'Member is on the watch list', route); return; }
+    if (t.dataset.amtab) { amQ.tab = t.dataset.amtab; amQ.page = 1; aimod(); return; }
+    if (t.dataset.amlab) { var al = t.dataset.amlab.split('|'), anote = ''; if (al[1] !== 'agree') { anote = prompt('What was wrong? (optional)', ''); if (anote === null) return; } act(post('aimod_label', { id: Number(al[0]), label: al[1], note: anote }), 'Saved', aimod); return; }
+    if (t.dataset.ampause) { var ap = t.dataset.ampause.split('|'); amQ.tab = 'pauses'; amQ.who = ap[1] || ap[0]; if (location.hash !== '#aimod') location.hash = '#aimod'; else aimod(); return; }
+    if (t.dataset.amunblock) { act(post('aimod_unblock', { id: Number(t.dataset.amunblock) }), 'Lifted', function () { if (cur === 'aimod') aimod(); else if (liveUser) amMemberFill(liveUser.id, liveUser.username); }); return; }
+    if (t.dataset.amheld) { var ah = t.dataset.amheld.split('|'); if (ah[1] === 'reject' && !confirm('Reject this bio? The member keeps their current bio.')) return; act(post('aimod_held_do', { id: Number(ah[0]), do: ah[1] }), ah[1] === 'approve' ? 'Bio published' : 'Rejected', aimod); return; }
+    if (t.dataset.amuser !== undefined) { ev.preventDefault(); amQ.tab = 'log'; amQ.user = t.dataset.amuser; amQ.page = 1; if (location.hash !== '#aimod') location.hash = '#aimod'; else aimod(); return; }
     switch (t.id) {
+      case 'amGo': amQ.user = document.getElementById('amUser').value.trim(); amQ.feature = document.getElementById('amFeature').value; amQ.verdict = document.getElementById('amVerdict').value; amQ.source = document.getElementById('amSource').value; amQ.page = 1; aimod(); break;
+      case 'amPrev': amQ.page = Math.max(1, amQ.page - 1); aimod(); break;
+      case 'amNext': amQ.page += 1; aimod(); break;
+      case 'amSave': { var sv = {}; [].forEach.call(view.querySelectorAll('[data-amk]'), function (i) { sv[i.getAttribute('data-amk')] = i.value; }); act(post('aimod_set', { settings: sv }), 'Saved. It applies to the next submission.', aimod); break; }
+      case 'amPause': {
+        var who = document.getElementById('amWho').value.trim(); if (!who) { toast('Enter a username or member id first.', true); break; }
+        var mins = Number(document.getElementById('amMins').value), sc = document.getElementById('amScope').value;
+        if (!confirm('Pause ' + sc + ' for this member' + (mins ? '' : ' until you lift it') + '? They get a notice right away.')) break;
+        act(post('aimod_block', { user: who, scope: sc, minutes: mins, reason: document.getElementById('amWhy').value }), 'Paused. The member was told.', function () { if (cur === 'aimod') aimod(); else if (liveUser) amMemberFill(liveUser.id, liveUser.username); });
+        break;
+      }
       case 'seenAll': act(post('seen', { all: true }), 'All marked as seen'); break;
       case 'fGo': logF.event = document.getElementById('fEvent').value; logF.q = document.getElementById('fQ').value.trim(); logF.country = document.getElementById('fCountry').value.trim(); logF.auto = document.getElementById('fAuto').checked ? '1' : ''; logF.page = 1; events(); break;
       case 'fClear': applyFilter(''); events(); break;
