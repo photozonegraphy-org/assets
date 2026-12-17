@@ -45,14 +45,40 @@
         { l: 'Reviews', h: '/site/reviews', ic: 'star', d: 'What photographers say about us', k: 'review rating feedback testimonials rate write' }]
     },
     {
-      id: 'tools', side: 'r', cols: true, title: 'Tools', links: [
-        { l: 'PDF to Image', h: '/tools/converter/pdf2img', ic: 'swap', d: 'Turn PDF pages into images', k: 'convert pdf2img' },
-        { l: 'Image to PDF', h: '/tools/converter/img2pdf', ic: 'file', d: 'Combine images into a PDF', k: 'convert img2pdf' },
-        { l: 'Image Compressor', h: '/tools/imagecompressor', ic: 'minimize', d: 'Shrink file size', k: 'compress reduce size' },
-        { l: 'AI Background Remover', h: '/tools/bg-remover', ic: 'wand', d: 'Cut out backgrounds', k: 'remove transparent cutout' },
-        { l: 'Watermark Studio', h: '/tools/watermark', ic: 'image', d: 'Add signatures and logos', k: 'watermark copyright proof text batch logo' },
-        { l: 'QR Code Generator', h: '/tools/qr-generator', ic: 'qr', d: 'Make a QR code', k: 'qr' },
-        { l: 'EXIF Extractor', h: '/tools/exif-extractor', ic: 'camera', d: 'Read photo metadata', k: 'metadata camera settings' }]
+      id: 'tools', side: 'r', title: 'Tools', links: [
+        {"l":"All tools","h":"/tools","ic":"grid","d":"Browse the complete tool directory","k":"photo tools"},
+        {"l":"AI Background Remover","h":"/tools/bg-remover","ic":"wand","d":"Cut out a subject and refine the edges with a brush or color selection.","k":"transparent cutout remove background","group":"Photo editing","sep":"Photo editing"},
+        {"l":"Background Blur","h":"/tools/bg-blur","ic":"wand","d":"Separate a subject and apply lens blur, tilt shift or a custom blur mask.","k":"bokeh portrait","group":"Photo editing"},
+        {"l":"Content-Aware Fill","h":"/tools/content-aware-fill","ic":"wand","d":"Remove distractions with local inpainting, cloning or texture repair.","k":"object eraser lama","group":"Photo editing"},
+        {"l":"Mesh Warping","h":"/tools/mesh-warping","ic":"wand","d":"Reshape an image with a control grid and pin areas to protect them.","k":"distort perspective liquify","group":"Photo editing"},
+        {"l":"Seam Carving","h":"/tools/seam-carving","ic":"wand","d":"Resize around a subject with content-aware seams and protection masks.","k":"smart resize","group":"Photo editing"},
+        {"l":"Watermark Studio","h":"/tools/watermark","ic":"wand","d":"Place a signature, text or logo across a batch of images.","k":"copyright proof stamp","group":"Photo editing"},
+        {"l":"Saliency Map Generator","h":"/tools/saliency-map-generator","ic":"camera","d":"Find areas that stand out, inspect a heatmap and compare possible crops.","k":"attention focus visual salience heat map","group":"Image analysis","sep":"Image analysis"},
+        {"l":"Color Palette Extractor","h":"/tools/color-palette-extractor","ic":"camera","d":"Sample colors from a photo or region and export swatches and color codes.","k":"hex rgb histogram eyedropper","group":"Image analysis"},
+        {"l":"EXIF Extractor","h":"/tools/exif-extractor","ic":"camera","d":"Inspect camera and GPS metadata or remove sensitive details from a copy.","k":"metadata privacy camera settings","group":"Image analysis"},
+        {"l":"Image Forensics Studio","h":"/tools/image-forensics","ic":"camera","d":"Examine noise, compression, metadata and differences between photographs.","k":"ela clone jpeg","group":"Image analysis"},
+        {"l":"Depth Map Generator","h":"/tools/depth-map-generator","ic":"camera","d":"Generate a depth map, refine distances and simulate changes in focus.","k":"PhotoZone Depth Studio 3d relief bokeh","group":"Image analysis"},
+        {"l":"Image Compressor","h":"/tools/imagecompressor","ic":"image","d":"Reduce file size with live quality controls, cropping and a target size.","k":"compress resize reduce shrink kb","group":"Photo workflows","sep":"Photo workflows"},
+        {"l":"Universal Image Converter","h":"/tools/image-converter","ic":"image","d":"Convert supported photos, RAW files, graphics and PDF pages in batches.","k":"jpg png webp cr2 heic svg","group":"Photo workflows"},
+        {"l":"Passport Photo Maker","h":"/tools/passport-photo","ic":"image","d":"Crop an ID photo and adjust print size, framing and file size.","k":"visa id","group":"Photo workflows"},
+        {"l":"EXIF Photo Border","h":"/tools/exif-photo-border","ic":"image","d":"Frame a photograph with its camera, lens and exposure details.","k":"metadata caption","group":"Photo workflows"},
+        {"l":"Median Stacking","h":"/tools/median-stacking","ic":"image","d":"Combine matching shots to reduce moving objects in a scene.","k":"tourist remover clean plate","group":"Photo workflows"},
+        {"l":"Star Trail Stacking","h":"/tools/star-trail-stacking","ic":"image","d":"Layer night exposures to form star trails and adjust their brightness.","k":"astrophotography stars","group":"Photo workflows"},
+        {"l":"PDF to Image","h":"/tools/converter/pdf2img","ic":"file","d":"Render selected PDF pages as images and download them together.","k":"convert pdf2img jpg png","group":"PDF & documents","sep":"PDF & documents"},
+        {"l":"Image to PDF","h":"/tools/converter/img2pdf","ic":"file","d":"Arrange photos, adjust page margins and export a combined PDF.","k":"convert img2pdf jpg png","group":"PDF & documents"},
+        {"l":"PDF Compressor","h":"/tools/compress-pdf","ic":"file","d":"Compare optimization settings and check the resulting PDF size.","k":"reduce shrink compress pdf","group":"PDF & documents"},
+        {"l":"CSV to PDF","h":"/tools/csv-to-pdf","ic":"file","d":"Turn spreadsheet data into a branded report with a formatted table.","k":"print table","group":"PDF & documents"},
+        {"l":"PDF & Image Studio","h":"https://opensource.photozonegraphy.com/pdf-image-studio/","ic":"file","d":"Crop and rotate images or PDF pages before exporting a combined file.","k":"open source zip","group":"PDF & documents"},
+        {"l":"Text Case Converter","h":"https://opensource.photozonegraphy.com/text-case-converter/","ic":"file","d":"Switch capitalization and count words, characters and lines.","k":"text format uppercase lowercase","group":"PDF & documents"},
+        {"l":"Certificate Maker","h":"/tools/certificate-maker","ic":"images","d":"Design certificates with recipient lists, signatures and QR codes.","k":"badge award batch","group":"Design & motion","sep":"Design & motion"},
+        {"l":"Certificate Templates","h":"/tools/certificate-templates","ic":"images","d":"Browse designs by theme, purpose and size, then open one in the editor.","k":"gallery appreciation","group":"Design & motion"},
+        {"l":"QR Code Generator","h":"/tools/qr-generator","ic":"images","d":"Create a custom QR code for a link, contact, text or Wi-Fi network.","k":"barcode logo","group":"Design & motion"},
+        {"l":"Depth Motion Studio","h":"/tools/depth-motion-studio","ic":"images","d":"Animate a still photo with depth layers and camera movement.","k":"photozone parallax 2.5d gif","group":"Design & motion"},
+        {"l":"Motion FX Studio","h":"/tools/motion-fx-studio","ic":"images","d":"Trigger a crow transformation or particle effect with a hand gesture.","k":"camera animation video","group":"Design & motion"},
+        {"l":"API Key Generator","h":"/tools/api-key-generator","ic":"grid","d":"Generate random keys and tokens with custom lengths and character sets.","k":"password developer random uuid","group":"Apps & utilities","sep":"Apps & utilities"},
+        {"l":"PhotoZone AI for Windows","h":"/tools/photozone-ai","ic":"grid","d":"Download the Windows preview for local English voice commands and dictation.","k":"desktop speech assistant","group":"Apps & utilities"},
+        {"l":"SVG Capture","h":"https://github.com/photozonegraphy-org/open-source/tree/main/PhotoZone-SVG-Capture","ic":"grid","d":"Capture web pages or selected elements as SVG with a browser extension.","k":"developer vector extension","group":"Apps & utilities"}
+      ]
     },
     {
       id: 'help', side: 'r', t: 'help', title: 'Help', links: [
@@ -477,6 +503,16 @@ html.pz-lock{overflow:hidden}
 @media(min-width:1600px){.pz-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,460px) minmax(0,1fr);column-gap:20px}.pz-search{max-width:none;width:100%;margin:0}.pz-actions{justify-self:end;margin-left:0}}
 .pz-logo{display:flex;align-items:center;flex:none;margin-right:10px}.pz-logo img{height:28px;width:auto;display:block}
 .pz-nav{display:flex;align-items:center;gap:1px}
+.pz-pn.pz-r.pz-toolbox{min-width:0;width:min(850px,calc(100vw - 32px));right:var(--tool-offset,0px);padding:12px}
+.pz-toolbox .pz-thead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 12px;border-bottom:1px solid var(--pz-line)}
+.pz-toolbox .pz-thead input{width:55%;min-width:0;min-height:38px;background:var(--pz-soft);border:1px solid var(--pz-line);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;color:var(--pz-ink)}
+.pz-toolbox .pz-thead a{font-size:14px;color:var(--pz-accent);font-weight:700;padding:7px}
+.pz-toolbox .pz-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:9px 13px;max-height:calc(100dvh - var(--pz-h) - 120px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:6px 0}
+.pz-toolbox .pz-tgrid b{display:block;color:var(--pz-mute);font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:8px 10px 4px}
+.pz-toolbox .pz-tgrid a{display:block;font-size:13.5px;line-height:1.35;font-weight:600;color:var(--pz-ink);padding:7px 10px;border-radius:6px;white-space:normal}
+.pz-toolbox .pz-tgrid a:hover,.pz-toolbox .pz-tgrid a:focus-visible,.pz-toolbox .pz-tgrid a.is-on{background:var(--pz-tint);color:var(--pz-accent)}
+.pz-toolbox [hidden]{display:none!important}
+.pz-toolbox .pz-tnone{padding:12px 8px;color:var(--pz-mute);font-size:14px}
 .pz-dd{position:relative}
 .pz-dd-btn{position:relative;display:flex;align-items:center;gap:5px;height:40px;padding:0 11px;border:0;border-radius:9px;background:none;color:#323733;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
 .pz-dd-btn svg{opacity:.5;transition:transform .18s}
@@ -527,6 +563,12 @@ html.pz-lock{overflow:hidden}
 .pz-copy-note{font:500 12px var(--pz-font);padding:5px;color:var(--pz-mute)}.pz-copy-note:empty{display:none}
 
 .pz-search{position:relative;flex:1 1 200px;min-width:0;max-width:440px;margin:0 auto}
+@media(min-width:1024px) and (max-width:1240px){
+.pz-bar{padding:0 12px;gap:6px}.pz-bar .pz-dd-btn{padding-inline:7px;gap:2px}.pz-bar .pz-logo{margin-right:2px}
+.pz-bar .pz-logo img{max-width:115px;object-fit:contain}.pz-bar .pz-btn{padding-inline:10px}.pz-bar .pz-sep{margin-inline:2px}
+.pz-bar .pz-actions,.pz-bar .pz-auth{gap:3px}.pz-bar .pz-search input{padding-left:30px;padding-right:3px}.pz-bar .pz-search .pz-si{left:7px}
+.pz-bar .pz-search{min-width:52px}.pz-bar .pz-actions{flex:none}
+}
 .pz-search .pz-si{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--pz-mute);display:flex;pointer-events:none}
 .pz-search input{width:100%;height:42px;padding:0 14px 0 40px;border:1px solid transparent;border-radius:11px;background:var(--pz-soft);color:var(--pz-ink);font-size:14px;outline:0;transition:background .15s,border-color .15s,box-shadow .15s}
 .pz-search input::-webkit-search-cancel-button,.pz-sov-in input::-webkit-search-cancel-button{display:none}
@@ -981,7 +1023,16 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       '<span class="pz-it-ic">' + ic(l.ic, 18) + '</span>' +
       '<span><b>' + esc(l.l) + (l.n ? ' <i class="pz-pill is-pro">' + l.n + '</i>' : '') + '</b>' + (l.d ? '<small>' + esc(l.d) + '</small>' : '') + '</span>' +
       '</a>' + subHtml(l);
-    const ddHtml = (g) => '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.side === 'r' ? ' pz-r' : '') + (g.cols ? ' pz-cols' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
+    // The mobile drawer, sidebar and site search also consume this group's flat links.
+    const toolsDropdown = g => {
+      const [directory,...tools]=g.links;
+      const groups=[...new Set(tools.map(t=>t.group))];
+      const columns=groups.map(group=>'<div><b>'+esc(group)+'</b>'+tools.filter(t=>t.group===group).map(t=>
+        '<a href="'+esc(t.h)+'" data-terms="'+esc([t.l,t.k,group].join(' ').toLowerCase())+'"'+(isCur(t.h)?' class="is-on" aria-current="page"':'')+'>'+esc(t.l)+'</a>').join('')+'</div>').join('');
+      return '<div class="pz-dd'+(g.links.some(l=>isCur(l.h))?' is-current':'')+'"><button type="button" class="pz-dd-btn" aria-controls="pzToolsPanel" aria-expanded="false">Tools'+ic('chev',14)+'</button>'+
+        '<div class="pz-pn pz-r pz-toolbox" id="pzToolsPanel"><div class="pz-thead"><input type="search" autocomplete="off" placeholder="Find a tool…" aria-label="Find a tool"><a href="'+directory.h+'">All '+tools.length+' tools →</a></div><div class="pz-tgrid">'+columns+'</div><div role="status" class="pz-tnone" hidden>No matching tools. Try another name.</div></div></div>';
+    };
+    const ddHtml = (g) => g.id === 'tools' ? toolsDropdown(g) : '<div class="pz-dd' + (g.links.some(l => isCur(l.h)) ? ' is-current' : '') + '"><button type="button" class="pz-dd-btn" aria-expanded="false" aria-haspopup="true">' + g.title + ic('chev', 14) + '</button><div class="pz-pn' + (g.side === 'r' ? ' pz-r' : '') + (g.cols ? ' pz-cols' : '') + '">' + g.links.map(itemHtml).join('') + '</div></div>';
 
     /* Pricing button, shown to logged-out visitors */
     const PRICING = {
@@ -1121,8 +1172,52 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
 
     /* ---------- dropdowns ---------- */
     const fine = window.matchMedia('(hover:hover) and (pointer:fine)');
-    const openDd = (dd) => { header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); if (dd.classList.contains('pz-notif') && !dd._watching) { dd._watching = true; window.PZGNotifUI?.watchList(dd.querySelector('.pz-nl'), true); ntLoad(); } };
-    const closeDd = (dd) => { if (dd._watching) { dd._watching = false; window.PZGNotifUI?.watchList(dd.querySelector('.pz-nl'), false); } delete dd.dataset.pin; dd.classList.remove('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); };
+    const toolsPanel = header.querySelector('#pzToolsPanel');
+    const positionTools = () => {
+      const box=toolsPanel.parentElement.getBoundingClientRect();
+      const left=Math.max(16,Math.min(box.right-toolsPanel.offsetWidth,document.documentElement.clientWidth-16-toolsPanel.offsetWidth));
+      toolsPanel.style.setProperty('--tool-offset',(box.right-left-toolsPanel.offsetWidth)+'px');
+    };
+    if(toolsPanel){
+      const field=toolsPanel.querySelector('input'), grid=toolsPanel.querySelector('.pz-tgrid');
+      const filterTools=()=>{
+        const words=field.value.toLowerCase().trim().split(/\s+/);
+        let any=false;
+        for(const column of grid.children){
+          let match=false;
+          for(const link of column.querySelectorAll('a')){
+            link.hidden=!words.every(word=>link.dataset.terms.includes(word));
+            if(!link.hidden)match=true;
+          }
+          column.hidden=!match;
+          if(match)any=true;
+        }
+        toolsPanel.querySelector('.pz-tnone').hidden=any;
+        grid.scrollTop=0;
+      };
+      field.addEventListener('input',filterTools);
+      field.addEventListener('focus',()=>{toolsPanel.parentElement.dataset.pin='1'});
+      field.addEventListener('keydown',e=>{
+        const first=grid.querySelector('a:not([hidden])');
+        if(first&&(e.key==='ArrowDown'||e.key==='Enter')){
+          e.preventDefault();e.stopPropagation();
+          if(e.key==='Enter')first.click();else first.focus();
+        }
+      });
+      toolsPanel.parentElement.addEventListener('focusout',e=>{
+        if(e.relatedTarget&&!toolsPanel.parentElement.contains(e.relatedTarget))closeDd(toolsPanel.parentElement);
+      });
+      toolsPanel.parentElement.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){
+          e.preventDefault();e.stopPropagation();
+          if(field.value){field.value='';filterTools();field.focus();}
+          else{closeDd(toolsPanel.parentElement);toolsPanel.previousElementSibling.focus();}
+        }
+      });
+      window.addEventListener('resize',()=>{if(toolsPanel.parentElement.classList.contains('is-open'))positionTools()});
+    }
+    const openDd = (dd) => { if (toolsPanel && dd === toolsPanel.parentNode) positionTools(); header.querySelectorAll('.pz-dd.is-open').forEach(x => { if (x !== dd) closeDd(x); }); dd.classList.add('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'true'); if (dd.classList.contains('pz-notif') && !dd._watching) { dd._watching = true; window.PZGNotifUI?.watchList(dd.querySelector('.pz-nl'), true); ntLoad(); } };
+    const closeDd = (dd) => { if(toolsPanel && dd===toolsPanel.parentNode){const field=toolsPanel.querySelector('input');if(field.value){field.value='';field.dispatchEvent(new Event('input'));} } if (dd._watching) { dd._watching = false; window.PZGNotifUI?.watchList(dd.querySelector('.pz-nl'), false); } delete dd.dataset.pin; dd.classList.remove('is-open'); dd.firstElementChild.setAttribute('aria-expanded', 'false'); };
     const closeAllDd = () => header.querySelectorAll('.pz-dd.is-open').forEach(closeDd);
     header.addEventListener('mouseover', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'), pn = header.querySelector('.pz-dd[data-pin="1"]'); if (dd && (!pn || pn === dd)) { clearTimeout(dd._t); openDd(dd); } });
     header.addEventListener('mouseout', (e) => { if (!fine.matches) return; const dd = e.target.closest('.pz-dd'); if (dd && dd.dataset.pin !== '1' && !dd.contains(e.relatedTarget)) dd._t = setTimeout(() => closeDd(dd), 160); });
@@ -1795,7 +1890,7 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
           const items = q ? (g.label.toLowerCase().indexOf(q) > -1 ? g.items : filt(g.items, q)) : g.items;
           if (!items.length) return;
           const open = q ? true : openG.has(g.id);
-          h += '<div class="pzsb-g' + (open ? ' is-open' : '') + '" data-g="' + esc(g.id) + '"><button type="button" class="pzsb-gh" aria-expanded="' + open + '"><span class="pzsb-gi0">' + ic(g.ic, 16) + '</span><span class="t">' + esc(g.label) + '</span><span class="pzsb-n">' + g.items.length + '</span><i class="pzsb-caret" aria-hidden="true"></i></button><div class="pzsb-gc"><div class="pzsb-gi">' +
+          h += '<div class="pzsb-g' + (open ? ' is-open' : '') + '" data-g="' + esc(g.id) + '"><button type="button" class="pzsb-gh" aria-expanded="' + open + '"><span class="pzsb-gi0">' + ic(g.ic, 16) + '</span><span class="t">' + esc(g.label) + '</span><span class="pzsb-n">' + (g.id === 'tools' ? g.items.filter(item => item.h !== '/tools').length : g.items.length) + '</span><i class="pzsb-caret" aria-hidden="true"></i></button><div class="pzsb-gc"><div class="pzsb-gi">' +
             treeHtml(items, { os, pin: true, pins, force: !!q, afterN: (!q && a && a.g === g) ? a.n : null, afterHtml: subHtml }) + '</div></div></div>';
         });
         nv.innerHTML = h || '<p class="pzsb-none">Nothing matches \u201C' + esc(query) + '\u201D.</p>';
@@ -1919,6 +2014,10 @@ html[data-pzc-theme=dark].pz-cloud .pz-logo img{filter:invert(1) hue-rotate(180d
       }
       function unmount() {
         if (!root) return;
+        clearTimeout(openT);
+        clearTimeout(flyT);
+        clearTimeout(animT);
+        document.documentElement.classList.remove('pzsb-anim');
         root.remove(); tab.remove(); if (sbScrim) sbScrim.remove();
         root = tab = sbScrim = fly = null;
         document.documentElement.classList.remove('pzsb-open', 'pzsb-rail');
