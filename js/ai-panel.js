@@ -531,7 +531,7 @@
             layout(); return lockEl.querySelector('[data-left]');
         }
         function lockBlocked() { lockWith('blocked', 'AI help is paused for you', 'PhotoZone AI is switched off for this account or network for now. The Help Center still works.', '<a href="/help/">Open the Help Center</a>'); }
-        function lockAiOff() { lockWith('ai_off', 'AI is turned off', 'You turned off AI features for your account. Turn them on in Settings \u2192 Account \u2192 AI to use PhotoZone AI.', '<a class="go" href="/user/settings?section=ai">Open AI settings</a>'); }
+        function lockAiOff() { lockWith('ai_off', 'AI is turned off', 'You turned off AI features for your account. Turn them on in Settings \u2192 Account \u2192 AI to use PhotoZone AI.', '<a class="go" href="/user/settings/ai">Open AI settings</a>'); }
         function lockPaused() { lockWith('paused', 'AI help is paused', 'Answers are paused for now. Help Center search still works.', '<a href="/help/">Open the Help Center</a>'); }
         function lockLimit(kind, qt) {
             var monthly = kind === 'month', has = !!(qt && qt.limit > 0), resetAt = Date.now() + ((qt && qt.reset) || 0) * 1000;

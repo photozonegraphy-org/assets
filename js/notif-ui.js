@@ -327,7 +327,7 @@
 
   /* ---------------------------------------------------------------- full page */
   async function mountPage(root) {
-    root.innerHTML = '<div class="pzn-page"><div class="pzn-h"><h1>Notifications</h1><a class="pzn-btn" href="/user/settings?section=notifications" id="pznSet"></a></div>' +
+    root.innerHTML = '<div class="pzn-page"><div class="pzn-h"><h1>Notifications</h1><a class="pzn-btn" href="/user/settings/notifications" id="pznSet"></a></div>' +
       '<div id="pznPushCard"></div><div class="pzn-tabs" id="pznTabs"></div><div class="pzn-card" id="pznList">' + skeleton(6) + '</div><div class="pzn-more" id="pznMore"></div></div>';
     await meta();
     root.querySelector('#pznSet').innerHTML = icon('wrench', 15) + ' Preferences';

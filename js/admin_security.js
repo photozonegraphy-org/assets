@@ -790,7 +790,7 @@
       var lk = t.dataset.lcmd, lm = '';
       if (lk === 'notice') { lm = prompt('Write the notice. The member sees it in a window on any page they have open.', ''); if (!lm || !lm.trim()) return; }
       else if (lk === 'banner') { lm = prompt('Write the banner text. It shows at the bottom of the page for a few seconds.', ''); if (!lm || !lm.trim()) return; }
-      else if (lk === 'goto') { lm = prompt('Which page of the site? For example /pricing or /user/settings?section=security', '/'); if (!lm || !lm.trim()) return; }
+      else if (lk === 'goto') { lm = prompt('Which page of the site? For example /pricing or /user/settings/security', '/'); if (!lm || !lm.trim()) return; }
       else if (lk === 'refresh') { if (!confirm('Refresh the page the member has open now? Unsaved work on that page is lost.')) return; }
       else if (lk === 'hardrefresh') { if (!confirm('Hard refresh: clear the saved copies of the site in their browser and reload the open page? Unsaved work on that page is lost.')) return; }
       else if (lk === 'clearsite') { if (!confirm('Clear the site data in their browser (saved copies, local and session storage, local databases) and reload? They stay signed in, but local choices like the cookie banner and saved drafts are lost.')) return; }

@@ -108,7 +108,7 @@
   ];
 
   // Account settings: [label, section, icon, search words]  (signed-in members only)
-  const ST = '/user/settings?section=';
+  const ST = '/user/settings/';
   const SETTINGS = [
     ['Cancel membership', 'billing', 'card', 'cancel subscription unsubscribe stop renewal end pro max'],
     ['Billing and invoices', 'billing', 'card', 'invoice receipt payment history billing portal'],
@@ -1380,7 +1380,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       EXTRA.forEach(e => { if (!(e.guest && isIn())) add(e); });
       if (isIn()) {
         accountLinks().forEach(l => add({ t: 'set', l: l.l, h: l.h, ic: l.ic, w: l.k || '', s: l.d }));
-        SETTINGS.forEach(s => add({ t: 'set', l: s[0], h: s[4] || (ST + s[1]), ic: s[2], w: s[3], s: s[1] ? 'Settings \u203A ' + s[1].charAt(0).toUpperCase() + s[1].slice(1) : 'Account' }));
+        SETTINGS.forEach(s => add({ t: 'set', l: s[0], h: s[4] || (s[1] ? ST + s[1] : '/user/settings'), ic: s[2], w: s[3], s: s[1] ? 'Settings \u203A ' + s[1].charAt(0).toUpperCase() + s[1].slice(1) : 'Account' }));
       }
       add({ t: 'set', l: 'Start your 7-day free trial', h: isIn() ? '/checkout' : '/membership', ic: 'crown', w: 'trial free 7 days pro try', s: 'Membership' });
       if (isCloudApp) CLOUD_VIEWS.forEach(v => add({ t: 'page', l: 'Cloud: ' + v[1], h: '#/' + v[0], ic: v[2], w: 'cloud files', s: 'Cloud' }));

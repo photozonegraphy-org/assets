@@ -119,7 +119,8 @@
     $$('.st-panel').forEach(function (p) { p.classList.toggle('active', p.dataset.panel === name); });
     if (push !== false) {
       var u = new URL(location.href);
-      u.searchParams.set('section', name);
+      u.searchParams.delete('section');
+      u.pathname = '/user/settings/' + name;   // the address people share: /user/settings/contact
       history.replaceState({}, '', u);
       var head = $('.st-head');
       if (head && window.scrollY > 140) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
