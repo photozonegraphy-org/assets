@@ -1794,7 +1794,7 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
       let wasShown = false, openT = 0, animT = 0, root = null, tab = null, sbScrim = null, fly = null, flyT = 0, groups = [], subs = [], subActive = '', sio = null, openG = new Set(Array.isArray(sess.get(K.open)) ? sess.get(K.open) : []), seeded = false, tOpen = false, query = '';
       const enough = () => window.innerWidth >= 768, wide = () => window.innerWidth >= 1024;
       const folded = () => wide() ? localStorage.getItem(K.fold) === '1' : !tOpen;   // desktop: open unless YOU closed it; tablet overlay: closed until opened
-      const allowed = () => window.top === window.self && !QUIET.test(location.pathname) && !isCloudApp && !/^\/clients(\/|$)/i.test(location.pathname) && enough() && !(U.user && U.user.enabled === false);
+      const allowed = () => window.top === window.self && !QUIET.test(location.pathname) && !/^\/clients(\/|$)/i.test(location.pathname) && enough() && !(U.user && U.user.enabled === false);
       const n2 = (h) => String(h || '').split('?')[0].replace(/\/+$/, '').toLowerCase().replace(/_/g, '-') || '/';
 
       const build = () => {
