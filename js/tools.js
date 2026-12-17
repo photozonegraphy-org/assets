@@ -34,23 +34,6 @@
     root.querySelector("[role=status]").textContent = n + " of " + cards.length + " tools";
     root.querySelector(".pzd-empty").hidden = n !== 0;
   }
-  for (const demo of root.querySelectorAll(".pzd-demo")) {
-    const card = demo.closest("article");
-    const play = () => {
-      demo.classList.remove("is-playing");
-      // Restart a single pass, including when replay is pressed mid-animation.
-      void demo.offsetWidth;
-      demo.classList.add("is-playing");
-    };
-    demo.disabled = false;
-    card.addEventListener("pointerenter", (e) => {
-      if (e.pointerType === "mouse" && !matchMedia("(prefers-reduced-motion: reduce)").matches) play();
-    });
-    demo.addEventListener("click", play);
-    demo.addEventListener("animationend", (e) => {
-      if (e.target.matches(".pd-two")) demo.classList.remove("is-playing");
-    });
-  }
   form.hidden = false;
   const params = new URLSearchParams(location.search);
   q.value = (params.get("q") || "").slice(0, 120);
