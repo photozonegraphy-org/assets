@@ -1806,9 +1806,10 @@ html.pzsb-anim body{transition:padding-left .34s cubic-bezier(.22,1,.36,1)}
           if (A.indexOf('queue') > -1) it.push({ l: 'Moderation Queue', h: '/admin_queue' });
           if (A.indexOf('visuals') > -1) it.push({ l: 'Visuals Queue', h: '/admin_visuals_queue' });
           if (A.indexOf('reports') > -1) it.push({ l: 'Reports', h: '/admin_reports' });
-          if (A.indexOf('dashboard') > -1) it.push({ l: 'Dashboard', h: '/admin' });
+          if (A.indexOf('dashboard') > -1) it.push({ l: 'Dashboard', h: '/admin/' });
           if (A.indexOf('contests') > -1) it.push({ l: 'Merit List', h: '/admin/admin_merit' });
           if (A.indexOf('contact') > -1) it.push({ l: 'Contact', h: '/admin/admin_contact' });
+          if (A.indexOf('dashboard') === -1) it.push({ l: 'All admin panels', h: '/admin/' });
           if (it.length) g.push({ id: 'admin', label: (me.role === 'admin' || me.role === 'moderator') ? 'Admin' : 'Review', ic: 'shield', items: it });
         }
         return g;
