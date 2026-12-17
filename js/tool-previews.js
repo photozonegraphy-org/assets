@@ -62,6 +62,144 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
 </g></defs></svg>`,
   );
 
+  // Only the marked steps use models in the real editor. The directory draws local SVGs.
+  const stories = {
+    "bg-remover": ["*Subject cutout", "*Find the subject", "*Clear the background", "Choose a new color"],
+    "bg-blur": ["*Portrait isolation", "*Separate the subject", "Soften the background", "Fine-tune the blur"],
+    "content-aware-fill": [
+      "*Object removal",
+      "Brush over the object",
+      "*Rebuild the missing area",
+      "Inspect the repair",
+    ],
+    "mesh-warping": ["Drag a control point", "Select the center point", "Bend the stripes", "Refine the curve"],
+    "seam-carving": [
+      "*Subject protection",
+      "*Protect the portrait",
+      "Remove background seams",
+      "Adjust the width",
+    ],
+    watermark: [
+      "*Logo background removal",
+      "*Cut out the signature",
+      "Position the watermark",
+      "Adjust opacity",
+    ],
+    "saliency-map-generator": [
+      "Compare visual contrast",
+      "Reveal the heatmap",
+      "Locate bright regions",
+      "Compare with the photo",
+    ],
+    "color-palette-extractor": [
+      "Sample colors from a photo",
+      "Sample the sky",
+      "Sample the landscape",
+      "Read the HEX value",
+    ],
+    "exif-extractor": [
+      "Inspect camera and GPS data",
+      "Inspect metadata",
+      "Strip the tags",
+      "Save a clean copy",
+    ],
+    "image-forensics": [
+      "*Synthetic image analysis",
+      "Inspect JPEG errors",
+      "Inspect the selected region",
+      "*Compare model scores",
+    ],
+    "depth-map-generator": [
+      "*Depth estimation",
+      "*Estimate distance",
+      "Inspect near and far layers",
+      "Compare depth with color",
+    ],
+    imagecompressor: ["Compare file sizes", "Check the original", "Reduce quality", "Compare output size"],
+    "image-converter": [
+      "Convert photos in batches",
+      "Choose a photo",
+      "Convert to {format}",
+      "Check the {format} file",
+    ],
+    "passport-photo": [
+      "*Portrait isolation",
+      "*Isolate the background",
+      "Crop to 35 × 45 mm",
+      "Arrange the print sheet",
+    ],
+    "exif-photo-border": [
+      "Frame a photo with EXIF",
+      "Add a border",
+      "Place camera settings",
+      "Switch the border color",
+    ],
+    "median-stacking": [
+      "*Foreground exclusion",
+      "Compare source frames",
+      "*Mask moving subjects",
+      "Blend the clear areas",
+    ],
+    "star-trail-stacking": [
+      "*Sky detection",
+      "*Isolate the sky",
+      "Build star trails",
+      "Keep the foreground still",
+    ],
+    "pdf-to-image": [
+      "JPG, PNG or WebP",
+      "Select pages and {format}",
+      "Render each page",
+      "Save the {format} files as ZIP",
+    ],
+    "image-to-pdf": ["Combine photos into a PDF", "Reorder photos", "Arrange the pages", "Save a PDF"],
+    "pdf-compressor": [
+      "Balance size and quality",
+      "Check the PDF size",
+      "Optimize images",
+      "Compare output size",
+    ],
+    "csv-to-pdf": ["Turn rows into a report", "Open the spreadsheet", "Format the rows", "Change the theme"],
+    "pdf-image-studio": [
+      "Combine documents and photos",
+      "Select a photo",
+      "Rotate and crop",
+      "Add it to the PDF",
+    ],
+    "text-case-converter": [
+      "Change capitalization",
+      "Apply title case",
+      "Switch to uppercase",
+      "Switch to lowercase",
+    ],
+    "certificate-maker": [
+      "*Signature isolation",
+      "Personalize the name",
+      "*Clean the signature",
+      "Position the signature",
+    ],
+    "certificate-templates": [
+      "Explore certificate designs",
+      "Find a design",
+      "Preview a template",
+      "Choose this design",
+    ],
+    "qr-generator": ["A custom QR for your link", "Enter a link", "Generate a QR code", "Change the color"],
+    "depth-motion-studio": [
+      "*Depth-based parallax",
+      "*Separate depth layers",
+      "Move through the scene",
+      "Export the animation",
+    ],
+    "api-key-generator": [
+      "Generate a one-time key",
+      "Choose the key length",
+      "Generate a demo key",
+      "Clear the result",
+    ],
+  };
+  const cycleMs = 6200;
+
   function createScene(host, id) {
     let t = 0,
       cycle = 0,
@@ -167,16 +305,267 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         }
         return route[route.length - 1][dim];
       }
-      const age = () => Math.min(2, ...route.filter((p) => p[3] && t >= p[0]).map((p) => t - p[0]));
+      const clicks = route.filter((point) => point[3]);
+      const age = () => {
+        for (let i = clicks.length - 1; i >= 0; i--)
+          if (t >= clicks[i][0]) return Math.min(2, t - clicks[i][0]);
+        return 2;
+      };
       return g(
         dot(0, 0, () => 4 + age() * 28, "none", blue, {
           "stroke-width": 2,
           opacity: () => clamp(1 - age() * 2),
         }) + path("M0 0 2 20 7 15 12 23 16 21 11 13 19 12Z", white, 1.8, ink),
-        () => at(coord(1), coord(2), age() < 0.17 ? 0.82 : 1),
-        () => still ? 0 : f(0.05, 0.38) * (1 - f(8.9, 9.5)),
+        () =>
+          at(
+            Math.min(327 - inset, coord(1)),
+            Math.min(166, coord(2)),
+            1 - 0.18 * Math.sin(Math.PI * clamp(age() / 0.42)),
+          ),
+        () => (still ? 0 : f(0.05, 0.38) * (1 - f(8.9, 9.5))),
       );
     }
+
+    // Trace the edge of the illustrated subject without repainting the photo.
+    const silhouette = "M53 140Q56 111 84 101Q66 86 77 53C76 0 158-6 161 46Q177 78 155 105Q181 105 187 140Z";
+    function isolate(start, end, y = 8) {
+      const edge = () => 1 - f(start, end - 0.45);
+      return g(
+        path(silhouette, "#5bffca", 2.2, "#18edb8", {
+          pathLength: 1,
+          "stroke-dasharray": 1,
+          "stroke-dashoffset": edge,
+          "fill-opacity": 0.2,
+        }),
+        at(54, y),
+        show(start, end),
+      );
+    }
+    function scanner(x, y, w, h, start, end) {
+      const top = () => between(y, y + h, start, end);
+      return g(
+        rect(x, () => top() - 3, w, 7, "#4bcaff", 2, "none", { opacity: 0.26 }) +
+          rect(x, top, w, 1.7, white, 1),
+        null,
+        show(start, end - 0.28),
+      );
+    }
+    function complete(x, y, start) {
+      return g(
+        dot(0, 0, 10, teal, white, { "stroke-width": 1.6 }) +
+          path("M-4 0l3 3 6-6", white, 2.1, "none", {
+            pathLength: 1,
+            "stroke-dasharray": 1,
+            "stroke-dashoffset": () => 1 - f(start + 0.22, start + 0.8),
+          }),
+        () => at(x, y, 0.6 + 0.4 * f(start, start + 0.5)),
+        () => (still ? 0 : f(start, start + 0.35) * (1 - f(9.52, 9.87))),
+      );
+    }
+    function detail() {
+      switch (id) {
+        case "bg-remover":
+          return isolate(0.12, 2.85) + scanner(55, 12, 238, 130, 0.1, 1.8);
+        case "bg-blur":
+          return (
+            isolate(0.1, 2.45) +
+            g(
+              repeat(8, (i) =>
+                dot(
+                  i < 4 ? 78 + i * 6 : 254 + i * 3,
+                  30 + (i % 4) * 28,
+                  () => 6 + 5 * Math.sin(i + t * 0.8),
+                  white,
+                  white,
+                  { opacity: 0.2 },
+                ),
+              ),
+              null,
+              () => (still ? 0 : 0.9 * f(1.2, 4) - 0.4 * f(4.5, 6)),
+            )
+          );
+        case "content-aware-fill":
+          return (
+            scanner(110, 36, 61, 66, 4.7, 6.8) +
+            g(
+              clip(
+                use("dunes", 54, 8),
+                dot(139, 65, () => 42 * f(4.8, 6.6), white),
+              ),
+              null,
+              show(4.7, 7.4),
+            ) +
+            complete(276, 130, 7.5)
+          );
+        case "seam-carving":
+          return isolate(0.35, 4, 9);
+        case "watermark":
+          return scanner(66, 25, 70, 30, 0.25, 1.85);
+        case "median-stacking":
+          return (
+            g(
+              repeat(3, (i) =>
+                g(
+                  path("M-6-31a6 6 0 1 1 12 0l3 20-3 12h-12l-3-12Z", "#91ffda", 1.5, "#18edb8", {
+                    "fill-opacity": 0.55,
+                  }),
+                  at([112, 160, 219][i], 120),
+                  () => (Math.min(2, Math.floor(t / 1.3)) === i ? 1 : 0),
+                ),
+              ),
+              null,
+              show(0.38, 5.25),
+            ) + complete(261, 24, 6.6)
+          );
+        case "star-trail-stacking":
+          return clip(
+            g(
+              path("M39 5H309V129L251 81 204 133 154 103 108 123 70 95 39 129Z", "#78f2d5", 1.6, "#20e6bf", {
+                "fill-opacity": 0.24,
+              }),
+              null,
+              show(0.3, 2.35),
+            ) + scanner(39, 7, 270, 103, 0.15, 2.1),
+            rect(39, 5, 270, 142, white, 7),
+          );
+        case "image-forensics":
+          return g(
+            paper(79, 26, 190, 103) +
+              text(93, 48, "Example scores", 12, ink, "start") +
+              ["Synthetic", "Camera"]
+                .map(
+                  (name, i) =>
+                    text(93, 70 + i * 19, name, 11, muted, "start") +
+                    rect(157, 61 + i * 19, 94, 9, "#e0eaf0", 3) +
+                    rect(157, 61 + i * 19, () => [55, 39][i] * f(6.85, 7.95), 9, i ? teal : blue, 3),
+                )
+                .join("") +
+              text(174, 116, "Scores are not proof", 11, muted),
+            null,
+            show(6.4, 9.5),
+          );
+        case "depth-map-generator":
+          return scanner(56, 12, 236, 130, 0.2, 2.35);
+        case "depth-motion-studio":
+          return clip(
+            g(
+              rect(54, 8, 240, 140, "#1c345a") +
+                path("M54 116 119 66 139 73 165 20 246 104 294 70V148H54Z", "none", 0, "#97a7bc") +
+                path("M54 95 118 116 208 135 294 89V148H54Z", "none", 0, "#e1e9ef"),
+              null,
+              show(0.35, 2.1),
+            ) + scanner(54, 10, 240, 131, 0.35, 2.25),
+            rect(53, 8, 242, 141, white, 6),
+          );
+        case "certificate-maker":
+          return scanner(43, 153, 51, 20, 3.8, 5.15);
+        case "pdf-to-image": {
+          const zipped = () => f(7.85, 8.98);
+          const sheets = repeat(2, (i) =>
+            g(
+              photo(i ? "bay" : "alps", 0, 0, 77),
+              () =>
+                at(
+                  205 + 19 * i - 75 * zipped(),
+                  19 + i * 62 + (60 - i * 62) * zipped(),
+                  1 - 0.85 * zipped(),
+                  i ? 4 : -4,
+                ),
+              () => f(7.75, 7.96) * (1 - f(8.45, 8.98)),
+            ),
+          );
+          return (
+            sheets +
+            g(
+              path("M153 78h18l5 6h28v35h-51Z", ink, 1.5, gold) +
+                path("M154 90h50v29h-50Z", ink, 1.5, "#ffdb86") +
+                text(179, 109, "ZIP", 12, ink),
+              () => at(0, 8 * (1 - zipped())),
+              show(8.32),
+            ) +
+            complete(203, 86, 8.86)
+          );
+        }
+        case "mesh-warping":
+          return g(
+            repeat(2, (i) =>
+              dot(
+                174,
+                () => 78 + 34 * f(1, 3) - 70 * f(4, 6) + 18 * f(8, 9),
+                () => 10 + 12 * ((t + i * 0.6) % 1.2),
+                "none",
+                white,
+                { "stroke-width": 1.4, opacity: () => 1 - ((t + i * 0.6) % 1.2) / 1.2 },
+              ),
+            ),
+            null,
+            () => (still ? 0 : f(0.9, 1.25) * (1 - f(8.9, 9.25))),
+          );
+        case "saliency-map-generator":
+          return g(
+            dot(131, 69, () => 15 + 14 * f(1.8, 3.3), "none", white, {
+              "stroke-dasharray": "5 4",
+              "stroke-width": 1.7,
+            }) + dot(231, 46, 14, "none", white, { "stroke-dasharray": "4 3" }),
+            null,
+            show(3.2, 4.7),
+          );
+        case "api-key-generator":
+          return (
+            g(
+              rect(49, 60, 250, 45, ink, 6) + text(61, 87, "Key cleared", 14, "#99f0ce", "start"),
+              null,
+              show(7.1),
+            ) + complete(282, 82, 7.35)
+          );
+        case "text-case-converter":
+          return (
+            g(
+              path("M46 153h168", teal, 2, "none", {
+                pathLength: 1,
+                "stroke-dasharray": 1,
+                "stroke-dashoffset": () => 1 - f(7.1, 8.3),
+              }),
+              null,
+              show(7.1),
+            ) + complete(292, 139, 8.1)
+          );
+        case "certificate-templates":
+          return complete(275, 26, 6.15);
+        case "exif-photo-border":
+          return g(
+            path("M63 146V18h222v128H63Z", white, 2, "none", {
+              pathLength: 1,
+              "stroke-dasharray": 1,
+              "stroke-dashoffset": () => 1 - f(1.1, 3),
+            }),
+            null,
+            show(1, 3),
+          );
+        case "image-to-pdf":
+          return complete(308, 27, 7.95);
+        case "pdf-compressor":
+        case "imagecompressor":
+          return complete(129, 28, 8);
+        case "qr-generator":
+          return scanner(201, 35, 118, 115, 3.95, 5.55) + complete(319, 151, 7.6);
+        case "image-converter":
+          return complete(310, 41, 6.1);
+        case "csv-to-pdf":
+          return complete(306, 30, 7.2);
+        case "passport-photo":
+          return isolate(0.1, 2.4, 13);
+        case "color-palette-extractor":
+          return complete(282, 151, 6.8);
+        case "exif-extractor":
+          return complete(133, 45, 7.15);
+        case "pdf-image-studio":
+          return complete(113, 25, 8.15);
+        default:
+          return "";
+      }
+    }
+
     const features = {};
 
     features["bg-remover"] = () => {
@@ -248,7 +637,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
               opacity: 0.72,
             }),
           null,
-          () => 1 - f(5, 6.6),
+          () => 1 - f(5.7, 6.6),
         ) +
         chip(56, 158, 76, "Brush") +
         chip(140, 158, 76, "Fill", () => (t > 4.7 ? teal : ink)) +
@@ -334,6 +723,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
       const stamp = () => at(73 + 150 * f(2, 4), 29 + 82 * f(2, 4));
       scene =
         photo("alps") +
+        g(rect(-4, -1, 64, 25, ink, 2), stamp, () => 1 - f(0.5, 1.85)) +
         g(signature, stamp, () => 1 - 0.58 * f(5, 6) + 0.44 * f(7, 8)) +
         g(border(-4, -1, 64, 25), stamp, show(0.5, 8.3)) +
         label(55, 174, "Opacity") +
@@ -464,7 +854,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
           null,
           show(1.4, 8.5),
         ) +
-        g(border(201, 23, 65, 86), null, show(4, 8.4)) +
+        g(border(201, 23, 65, 86), null, show(4, 6.2)) +
         label(56, 171, "JPEG error level") +
         range(185, 167, 104, () => 0.1 + 0.7 * f(2, 4));
       route = [
@@ -687,9 +1077,9 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
         chip(116, 158, 58, "Crop", ink) +
         chip(182, 158, 119, "Combine PDF") +
         g(
-          clip(use("bay", 17, 39, 0.45),rect(29, 50, 81, 65, white, 3)),
+          clip(use("bay", 17, 39, 0.45), rect(29, 50, 81, 65, white, 3)),
           () => at(155 * (1 - f(7.1, 8.2)), 0),
-          show(7)
+          show(7),
         );
       route = [
         [0, 57, 83],
@@ -746,7 +1136,8 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
 
     features["passport-photo"] = () => {
       const a = () => f(3.4, 5.5);
-      const portrait = rect(0, 0, 240, 140, "#c7e2f0", 4) + use("person");
+      const portrait =
+        use("bay") + g(rect(0, 0, 240, 140, "#c7e2f0", 0), null, () => f(0.65, 2.45)) + use("person");
       scene =
         clip(
           g(portrait, () => at(54 - 75 * a(), 13 - 7 * a())),
@@ -848,7 +1239,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     };
     features["star-trail-stacking"] = () => {
       frame = 5.2;
-      const sweep = () => 0.04 + f(1.1, 7.6) * 2.5;
+      const sweep = () => 0.02 + f(1.9, 8.5) * 2.5;
       const stars = repeat(102, (i) => {
         const r = 6 + ((i * 41) % 153),
           start = i * 2.399;
@@ -922,7 +1313,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
           at(65, 7),
         ) +
         g(border(97, 65, 154, 26, blue), null, show(0.8, 4.1)) +
-        g(rect(43, 153, 51, 20, ink), null, show(3.8, 5)) +
+        g(rect(43, 153, 51, 20, ink), null, show(3.55, 4.8)) +
         g(signature, () => at(46 + 53 * f(5, 7), 155 - 56 * f(5, 7), 0.72), show(4, 6.7)) +
         g(
           path("M0 19Q17-6 18 4T8 16T23 12Q18 30 36 4Q23 23 41 12L56 10", blue, 1.8),
@@ -1053,7 +1444,54 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     };
     if (!features[id]) return null;
     features[id]();
-    host.innerHTML = `<svg viewBox="0 0 348 190" aria-hidden="true" focusable="false">${scene}${cursor()}</svg>`;
+
+    const story = stories[id];
+    const inset =
+      {
+        "bg-remover": 32,
+        "bg-blur": 32,
+        "content-aware-fill": 32,
+        "mesh-warping": 32,
+        "seam-carving": 25,
+        watermark: 32,
+        "saliency-map-generator": 32,
+        "color-palette-extractor": 32,
+        "exif-extractor": 6,
+        "image-forensics": 32,
+        "depth-map-generator": 32,
+        "passport-photo": 17,
+        "median-stacking": 15,
+        "star-trail-stacking": 24,
+        "pdf-to-image": 16,
+        "image-to-pdf": 12,
+        "text-case-converter": 16,
+        "certificate-maker": 32,
+        "certificate-templates": 32,
+        "depth-motion-studio": 32,
+        "api-key-generator": 20,
+      }[id] || 0;
+    const stageWidth = 348 - inset * 2;
+    host.innerHTML = `<svg viewBox="${inset} 0 ${stageWidth} 190" aria-hidden="true" focusable="false">${scene}${detail()}${cursor()}</svg>
+<span class="pz-caption" aria-hidden="true"><b hidden></b><span></span></span><span class="pz-track" aria-hidden="true"></span>`;
+    const caption = host.querySelector(".pz-caption"),
+      words = caption.querySelector("span"),
+      flag = caption.querySelector("b"),
+      track = host.querySelector(".pz-track");
+    let lastLabel = "";
+    function describeFrame(poster) {
+      const entry = story[poster ? 0 : t < 2.85 ? 1 : t < 6.35 ? 2 : 3].replace(
+        "{format}",
+        choose("JPG", "PNG", "WebP"),
+      );
+      if (entry !== lastLabel) {
+        flag.hidden = !entry.startsWith("*");
+        flag.textContent = flag.hidden ? "" : "AI";
+        words.textContent = entry.replace(/^\*/, "");
+        lastLabel = entry;
+      }
+      track.style.transform = `scaleX(${poster ? 0 : t / 10})`;
+    }
+
     for (const node of host.querySelectorAll("[data-track]")) {
       const attrs = bindings[+node.dataset.track];
       node.removeAttribute("data-track");
@@ -1070,11 +1508,12 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     }
     return {
       poster: frame,
-      draw: (seconds, poster = false) => {
-        still = poster;
+      draw: (seconds, poster = false, manual = false) => {
+        still = poster || manual;
         cycle = Math.floor(seconds / 10);
         t = seconds % 10;
         for (const update of updates) update();
+        describeFrame(poster);
       },
     };
   }
@@ -1096,9 +1535,9 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     item.button.setAttribute("aria-pressed", "true");
     function tick(now) {
       if (current !== item) return;
-      if (now - last >= 32) {
+      if (now - last >= 1000 / 60 - 1) {
         last = now;
-        item.draw((now - start) / 1000);
+        item.draw(((now - start) / cycleMs) * 10);
       }
       animation = requestAnimationFrame(tick);
     }
@@ -1113,7 +1552,10 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
   for (const card of root.querySelectorAll("article[data-preview]")) {
     const button = card.querySelector(".pzd-demo");
     const item = { button };
-    const name = card.querySelector("h3").textContent.trim();
+    const name =
+      card.querySelector("h3").textContent.trim() +
+      ". " +
+      stories[card.dataset.preview]?.[0].replace("*", "AI ");
     const scene = createScene(button, card.dataset.preview);
     if (!scene) continue;
     item.draw = scene.draw;
@@ -1145,7 +1587,7 @@ ${gradient("day", "#4b8db9", "#fae7cc") + gradient("dusk", "#dc6673", "#ffd479")
     button.addEventListener("click", () => {
       if (reduced.matches) {
         const frames = [0.6, 3, 5, 8.4];
-        item.draw(frames[step % 4] + 10 * Math.floor(step / 4), true);
+        item.draw(frames[step % 4] + 10 * Math.floor(step / 4), false, true);
         step++;
       } else if (current === item) stop();
       else play(item);

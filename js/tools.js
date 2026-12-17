@@ -11,6 +11,7 @@
       .trim();
   const cards = Array.from(root.querySelectorAll("article"), (node) => ({
     node,
+    hasAI: /\bai\b/i.test(node.dataset.terms),
     terms: norm(
       node.textContent +
         " " +
@@ -24,10 +25,10 @@
   function update() {
     const tokens = norm(q.value).split(" ").filter(Boolean);
     let n = 0;
-    for (const { node, terms } of cards) {
+    for (const { node, terms, hasAI } of cards) {
       node.hidden = !!(
         (group.value && group.value !== node.dataset.group) ||
-        !tokens.every((t) => terms.includes(t))
+        !tokens.every((t) => (t === "ai" ? hasAI : terms.includes(t)))
       );
       if (!node.hidden) n++;
     }
