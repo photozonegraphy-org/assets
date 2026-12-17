@@ -405,6 +405,35 @@
     return { open: open, close: close };
   })();
 
+  /* ───────────── Report a review or reply ───────────── */
+  var REPORT_REASONS = [['spam', 'Spam or promotion'], ['harassment', 'Harassment or bullying'], ['hate_speech', 'Hate speech'], ['nudity', 'Sexual or explicit'], ['misleading', 'Fake or misleading'], ['self_harm', 'Self-harm'], ['other', 'Something else']];
+  function openReport(kind, id) {
+    if (!CFG.isLoggedIn) { toast('Please log in to report.', true); return; }
+    var old = $('#pzgReportBox'); if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'pzgReportBox'; box.className = 'rpt-ov'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Report');
+    box.innerHTML = '<div class="rpt-card"><h3>Report this ' + (kind === 'reply' ? 'reply' : 'review') + '</h3>' +
+      '<p>Tell us what is wrong. Our team checks every report.</p><div class="rpt-list">' +
+      REPORT_REASONS.map(function (r, i) { return '<label><input type="radio" name="rptReason" value="' + r[0] + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(r[1]) + '</label>'; }).join('') +
+      '</div><textarea maxlength="500" placeholder="More details (optional)"></textarea>' +
+      '<div class="rpt-act"><button type="button" class="btn-out rpt-x">Cancel</button><button type="button" class="btn-fill rpt-go">Send report</button></div></div>';
+    document.body.appendChild(box);
+    function close() { box.remove(); }
+    box.addEventListener('click', function (e) { if (e.target === box || e.target.closest('.rpt-x')) close(); });
+    $('.rpt-go', box).addEventListener('click', function () {
+      var btn = this; btn.disabled = true;
+      api('POST', 'report', { kind: kind, id: id, reason: ($('input[name=rptReason]:checked', box) || {}).value, notes: $('textarea', box).value }).then(function (d) {
+        btn.disabled = false;
+        if (!d.ok) { toast(d.error || 'Could not send the report.', true); return; }
+        close(); toast(d.message || 'Thank you.');
+      });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.js-report');
+    if (b) openReport(b.dataset.kind, parseInt(b.dataset.id, 10));
+  });
+
   document.addEventListener('click', function (e) {
     var b = e.target.closest('.js-open-thread');
     if (!b) return;
