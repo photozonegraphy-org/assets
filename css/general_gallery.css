@@ -418,3 +418,6 @@ html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display
 .hc-txt { min-width: 0; flex: 1; }
 .hc-cap b { font-size: 9.5px; }
 .hc-cap span { font-size: 8.5px; }
+
+/* no loading ring: the 1-second wait is silent, the caption simply appears */
+.hc-ring { display: none !important; }

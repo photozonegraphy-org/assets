@@ -1092,7 +1092,7 @@ const PZGal = {
 };
 window.PZGal = PZGal;   // top-level const is not a window property
 const LAYOUT_KEY = 'pzGalleryLayout';
-const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218b';
+const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218c';
 const phoneMQ = window.matchMedia ? window.matchMedia('(max-width: 760px)') : { matches: false };
 let hcLoad = null;
 function ensureHoney() {

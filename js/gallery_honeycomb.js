@@ -276,7 +276,7 @@
     if (af && af.classList.contains('show')) b = Math.max(b, af.getBoundingClientRect().bottom);
     wrap.style.top = Math.max(0, Math.round(b)) + 'px';
     var r = wrap.getBoundingClientRect(); W = r.width; H = r.height;
-    BASE = Math.max(92, Math.min(138, Math.round(Math.min(W, H) * 0.29)));
+    BASE = Math.max(112, Math.min(176, Math.round(Math.min(W, H) * 0.37)));
     DX = BASE * 1.1; DY = DX * 0.866;
     wrap.style.setProperty('--hc', BASE + 'px');
     wake();
