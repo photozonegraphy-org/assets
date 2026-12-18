@@ -107,6 +107,15 @@
 .pza .pza-photo-row button,.pza .pza-photo-action{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:12px;font-size:13px;line-height:18px;font-weight:600;color:#5141b8;background:#f1efff;border:1px solid #e3ddff;cursor:pointer}
 .pza .pza-photo-row button+button{background:transparent;color:#515f75;border-color:transparent;margin-left:auto;font-size:12px}
 .pza .pza-photo-row button:hover,.pza .pza-photo-action:hover{background:#e8e5ff;color:#4235b7}
+.pza .pza-photo-row button.pza-askimg{background:#f1efff;color:#5141b8;border:1px solid #e3ddff;margin-left:0;font-size:13px}
+.pza .pza-photo-row button.pza-askimg:hover{background:#e8e5ff;color:#4235b7}
+.pza-imgcard{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid #e3ddff;background:#faf9ff;border-radius:14px;margin:6px 0}
+.pza-imgcard img{width:92px;height:92px;object-fit:cover;border-radius:10px;flex:none;background:#eee}
+.pza-imgside{min-width:0;flex:1}.pza-imgttl{margin:0 0 6px;font-weight:600;font-size:13px}
+.pza-imgchips{display:flex;flex-wrap:wrap;gap:6px}.pza-imgchips button{padding:6px 10px;border-radius:999px;border:1px solid #e3ddff;background:#fff;color:#5141b8;font-size:12.5px;font-weight:600;cursor:pointer}
+.pza-imgchips button:hover:not(:disabled){background:#e8e5ff}.pza-imgchips button:disabled,.pza-imgcustom button:disabled{opacity:.5;cursor:default}
+.pza-imgcustom{display:flex;gap:6px;margin-top:8px}.pza-imgcustom input{flex:1;min-width:0;height:32px;border:1px solid #d9d4f5;border-radius:10px;padding:0 10px;font:inherit;font-size:13px;background:#fff;color:inherit}
+.pza-imgnote{margin:6px 0 0;font-size:11.5px;color:#6b7280}
 .pza .pza-photo-rail{display:flex;gap:7px;overflow:auto;align-items:center;padding:0 0 6px}
 .pza .pza-photo-rail:empty,.pza .pza-photo-action[hidden]{display:none}
 .pza .pza-photo-rail button{border:1px solid #dbe2ee;padding:0;width:52px;height:52px;flex:none;border-radius:11px;position:relative;overflow:hidden;background:#eff2fb;color:#5748b7;cursor:pointer;font-size:11px}
@@ -630,6 +639,12 @@
             b.append(D.createTextNode(label));b.onclick=click;row.append(b);return b;
         }
         var attach=photoTool('Add photos','<rect x="3" y="5" width="16" height="16" rx="4"/><path d="M3 16l5-5 4 4 2-2 5 5M18 2v6m-3-3h6"/>',function(){picker.click();});
+        var imgPick=mk('input');imgPick.type='file';imgPick.accept='image/jpeg,image/png,image/webp';imgPick.hidden=true;
+        var askImg=photoTool('Ask about a photo','<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',function(){
+            if(!curUser()){var hello0=chat.querySelector('.pza-hello');if(hello0)hello0.remove();setView('chat');chat.append(errNode('Please sign in to ask about a photo.'));return;}
+            imgPick.click();
+        });
+        askImg.className='pza-askimg';
         photoTool('Scheduled','<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-14 5h3"/>',function(){openPhotos([],'queue');});
         var recipeReady;
         function ensureRecipes(){
@@ -699,6 +714,48 @@
             }).catch(function(){
                 photoLoad=null;chat.append(errNode('Could not load the photo tools.',function(){openPhotos(files,mode);}));body.scrollTop=body.scrollHeight;
             });
+        }
+        /* Ask about a photo: alt text, a detailed description, a summary, captions, keywords or a question of your own. One picture, nothing is saved. */
+        var IMG_TASKS=[['alt','Alt text'],['visuals','Detailed description'],['summary','Short summary'],['captions','Caption ideas'],['tags','Keywords']];
+        imgPick.onchange=function(){var f=imgPick.files[0];imgPick.value='';if(f)askAboutImage(f);};
+        function askAboutImage(file){
+            if(busy||locked)return;
+            if(!/^image\/(jpeg|png|webp)$/.test(file.type)){chat.append(errNode('Use a JPEG, PNG or WebP picture.'));return;}
+            if(file.size>12*1048576){chat.append(errNode('That picture is over 12 MB. Use a smaller one.'));return;}
+            setView('chat');clearFollow();
+            var hello=chat.querySelector('.pza-hello');if(hello)hello.remove();
+            var art=mk('article','pza-turn'),card=mk('div','pza-imgcard'),im=D.createElement('img'),side=mk('div','pza-imgside'),chips=mk('div','pza-imgchips');
+            im.src=URL.createObjectURL(file);im.alt='The photo you attached';card.append(im);
+            side.append(mk('p','pza-imgttl','What do you want from this photo?'));
+            var cust=D.createElement('input'),go=mk('button','pza-btn sm','Ask'),box=mk('div','pza-imgcustom'),btns=[];
+            cust.type='text';cust.maxLength=300;cust.placeholder='Or ask your own question about it';go.type='button';go.disabled=true;
+            function lockAll(on){btns.forEach(function(b){b.disabled=on;});go.disabled=on||cust.value.trim().length<3;}
+            function run(task,text,label){
+                if(busy)return;
+                art.append(mk('div','pza-q',label));
+                lockAll(true);setBusy(true);
+                var sb=statusBox();sb.add('Looking at your photo');art.append(sb.node);var o=mk('div');art.append(o);art.scrollIntoView({block:'end'});
+                var fd=new FormData();fd.append('image',file,file.name||'photo');fd.append('task',task);if(text)fd.append('text',text);
+                Promise.all([
+                    fetch('/ai-search/image-ask',{method:'POST',credentials:'same-origin',headers:{'X-PZG-Help':'1'},body:fd})
+                        .catch(function(){throw new Error('Could not reach PhotoZone. Check your connection and try again.');})
+                        .then(function(r){return r.json().catch(function(){return null;}).then(function(d){if(!r.ok||!d||d.error)throw new Error((d&&d.error)||'Something went wrong. Please try again.');return d;});}),
+                    md()
+                ]).then(function(res){
+                    var d=res[0];sb.node.remove();
+                    var an=answerNode({answer:d.text,sources:[]});an.classList.add('pza-new');o.append(an);
+                    if(d.quota&&d.quota.day_limit!=null)o.append(mk('p','pza-imgnote','Photo questions left today: '+Math.max(0,d.quota.day_limit-d.quota.day_used)));
+                    if(task==='custom'){cust.value='';}
+                }).catch(function(e){sb.node.remove();o.append(errNode(e.message));})
+                  .then(function(){setBusy(false);lockAll(false);body.scrollTop=body.scrollHeight;});
+            }
+            IMG_TASKS.forEach(function(t){var b=mk('button','',t[1]);b.type='button';b.onclick=function(){run(t[0],'',t[1]);};btns.push(b);chips.append(b);});
+            function custom(){var v=cust.value.trim();if(v.length<3||busy)return;run('custom',v,v);}
+            cust.oninput=function(){go.disabled=busy||cust.value.trim().length<3;};
+            cust.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();custom();}};
+            go.onclick=custom;
+            box.append(cust,go);side.append(chips,box);side.append(mk('p','pza-imgnote','Only this picture is sent to the AI. It is not saved.'));card.append(side);
+            art.append(card);chat.append(art);art.scrollIntoView({block:'start'});
         }
         picker.onchange=function(){var files=Array.from(picker.files);picker.value='';if(files.length)openPhotos(files);};
         panel.addEventListener('dragover',function(e){if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();});

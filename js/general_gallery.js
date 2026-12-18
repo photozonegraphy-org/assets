@@ -219,6 +219,7 @@ async function fetchImages(reset) {
     currentPage = 1; allImages = []; hasMore = true; isLoading = false;
     initMasonryColumnsForced();
     renderSkeleton();
+    if (PZGal.hc) PZGal.hc.reset();
   }
   if (isLoading || !hasMore) return;
   isLoading = true;
@@ -258,6 +259,7 @@ async function fetchImages(reset) {
     if (seq === reqSeq) { showToast('Failed to load images', 'err'); clearSkeleton(); }
   } finally {
     if (seq === reqSeq) { isLoading = false; recheckSentinel(); }
+    if (PZGal.hc) PZGal.hc.wake();
   }
 }
 
@@ -1075,9 +1077,68 @@ async function openDeepLink() {
 }
 
 /* =========================================================================
+ * LAYOUT: grid (default) or honeycomb (phones only). The honeycomb engine is a separate file, loaded on demand;
+ * it reads the same allImages list, so filters, search, feeds and infinite loading are shared with the grid.
+ * ========================================================================= */
+const PZGal = {
+  hc: null,
+  images: function () { return allImages; },
+  hasMore: function () { return hasMore; },
+  loading: function () { return isLoading; },
+  more: function () { if (!isLoading && hasMore) fetchImages(false); },
+  open: function (id) { openModalByImageId(id); },
+  modalOpen: function () { return isModalOpen(); },
+  feed: function () { return feedMode; }
+};
+window.PZGal = PZGal;   // top-level const is not a window property
+const LAYOUT_KEY = 'pzGalleryLayout';
+const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218a';
+const phoneMQ = window.matchMedia ? window.matchMedia('(max-width: 760px)') : { matches: false };
+let hcLoad = null;
+function ensureHoney() {
+  if (PZGal.hc) return Promise.resolve(PZGal.hc);
+  if (!hcLoad) hcLoad = new Promise(function (ok, bad) {
+    const s = document.createElement('script');
+    s.src = HC_URL;
+    s.onload = function () { PZGal.hc ? ok(PZGal.hc) : bad(); };
+    s.onerror = function () { hcLoad = null; bad(); };
+    document.head.appendChild(s);
+  });
+  return hcLoad;
+}
+function storedLayout() { try { return localStorage.getItem(LAYOUT_KEY) === 'honey' ? 'honey' : 'grid'; } catch (e) { return 'grid'; } }
+function paintLayoutButtons(l) {
+  document.querySelectorAll('#layToggle [data-lay]').forEach(function (b) {
+    const on = b.dataset.lay === l;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function applyLayout(l, save) {
+  if (save) { try { localStorage.setItem(LAYOUT_KEY, l); } catch (e) { } }
+  if (l === 'honey' && phoneMQ.matches) {
+    paintLayoutButtons('honey');
+    ensureHoney().then(function (hc) { hc.enable(); }).catch(function () {
+      document.documentElement.classList.remove('gx-honey');   // never leave a blank page if the file did not load
+      paintLayoutButtons('grid');
+      showToast('Could not load the honeycomb view', 'err');
+    });
+  } else {
+    paintLayoutButtons('grid');
+    if (PZGal.hc) PZGal.hc.disable(); else document.documentElement.classList.remove('gx-honey');
+  }
+}
+
+/* =========================================================================
  * START
  * ========================================================================= */
 document.addEventListener('DOMContentLoaded', function () {
+  const lay = document.getElementById('layToggle');
+  if (lay) lay.addEventListener('click', function (e) { const b = e.target.closest('[data-lay]'); if (b) applyLayout(b.dataset.lay, true); });
+  if (storedLayout() === 'honey') applyLayout('honey', false);
+  else paintLayoutButtons('grid');
+  const onPhoneChange = function () { applyLayout(phoneMQ.matches ? storedLayout() : 'grid', false); };
+  if (phoneMQ.addEventListener) phoneMQ.addEventListener('change', onPhoneChange); else if (phoneMQ.addListener) phoneMQ.addListener(onPhoneChange);
+
   const requestModalEl = document.getElementById('requestModal');
   const reportModalEl = document.getElementById('reportModal');
 
