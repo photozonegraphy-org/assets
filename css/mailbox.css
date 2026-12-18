@@ -2396,3 +2396,24 @@ html[data-bg="1"] .mb-empty {
 .mb-schrow:first-of-type { border-top: 0 }
 .mb-schrow small { display: block; color: var(--mb-mute); margin-top: 2px; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mb-schrow.bad b { color: var(--mb-bad) }
+
+/* ---- files sent with a message: cards instead of a link ---- */
+.mb-files{margin:12px 0}
+.mb-fh{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--mb-mute)}.mb-fh b{color:var(--mb-ink)}.mb-fh svg{width:15px;height:15px}
+.mb-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px}
+.mb-fc{display:block;min-width:0;padding:6px;border:1px solid var(--mb-line);border-radius:12px;background:var(--mb-card);color:var(--mb-ink);text-decoration:none;transition:border-color .15s,transform .15s,box-shadow .15s}
+.mb-fc:hover{border-color:var(--mb-acc);transform:translateY(-1px);box-shadow:0 6px 16px -10px rgba(0,0,0,.35)}
+.mb-fth{position:relative;display:grid;place-items:center;aspect-ratio:4/3;overflow:hidden;border-radius:8px;background:var(--mb-chip)}
+.mb-fth img{width:100%;height:100%;object-fit:cover;display:block}.mb-fth em{font-style:normal;font-weight:800;font-size:13px;letter-spacing:.06em;color:var(--mb-mute)}
+.mb-play{position:absolute;inset:0;margin:auto;width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.55);box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.mb-play::after{content:"";position:absolute;left:15px;top:11px;border-left:12px solid #fff;border-top:8px solid transparent;border-bottom:8px solid transparent}
+.mb-tagpdf{position:absolute;right:6px;bottom:6px;padding:1px 6px;border-radius:5px;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.05em}
+.mb-fc b{display:block;margin:6px 2px 0;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mb-fc small{display:block;margin:1px 2px 2px;font-size:11.5px;color:var(--mb-mute)}
+.mb-fall{display:inline-block;margin:10px 0 0;font-size:13px;font-weight:650;color:var(--mb-acc);text-decoration:none}.mb-fall:hover{text-decoration:underline}
+.mb-fnote{display:block;margin:6px 0 0;color:var(--mb-mute);font-size:12px}
+/* ---- review of a hired photographer ---- */
+.mb-rev p{margin:6px 0;font-size:13.5px;color:var(--mb-mute)}.mb-rev.due{border-color:var(--mb-acc)}
+.mb-stars span,.mb-starpick button{color:#c9ced6}.mb-stars span.on,.mb-starpick button.on{color:var(--mb-gold)}
+.mb-stars{font-size:20px;letter-spacing:2px}
+.mb-starpick{display:flex;gap:4px;margin:8px 0}.mb-starpick button{border:0;background:none;padding:0 2px;font-size:30px;line-height:1;cursor:pointer;transition:transform .12s}.mb-starpick button:hover{transform:scale(1.15)}
+#mbRevT{width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px 12px;border:1px solid var(--mb-line);border-radius:10px;background:var(--mb-card);color:var(--mb-ink);font:inherit;resize:vertical}

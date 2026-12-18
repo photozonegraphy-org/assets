@@ -41,7 +41,7 @@
     return '<div class="mb-bub' + (t.mine ? ' me' : '') + '"><div class="mb-bh"><b>' + esc(t.mine ? 'You' : t.name) + '</b><span>' + esc(H.tlong(t.ts)) + '</span>' +
       (t.via === 'gmail' ? '<span class="mb-via">Sent from Gmail</span>' : '') + (t.label ? '<span class="mb-bstat">' + esc(t.label) + '</span>' : '') + '</div>' +
       '<div>' + esc(t.body).replace(/\n/g, '<br>') + '</div>' +
-      (t.attach ? '<a class="mb-attach" style="margin:8px 0 0" href="' + esc(t.attach) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(t.attach).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>' : '') + shareInfo(t.attach_info) + '</div>';
+      (t.attach ? '<div style="margin:8px 0 0">' + H.attachHtml(t.attach) + '</div>' : '') + shareInfo(t.attach_info) + '</div>';
   }
   function schedListHtml(rows) {
     rows = rows || []; if (!rows.length) return '';
@@ -83,11 +83,12 @@
       else if (r.reply.why) h += '<div class="mb-warn">' + esc(r.reply.why) + '</div>';
     }
     box.innerHTML = h;
-    var anchor = vb.querySelector('.mb-attach') || vb.querySelector('.mb-body') || vb.querySelector('details.mb-card');
+    var anchor = vb.querySelector('.mb-files') || vb.querySelector('.mb-attach') || vb.querySelector('.mb-body') || vb.querySelector('details.mb-card');
     if (anchor && anchor.parentNode === vb) anchor.insertAdjacentElement('afterend', box); else vb.appendChild(box);
     X.panels.forEach(function (fn) { try { fn(r, vb); } catch (e) { /* a panel must never break the message */ } });
     if (r.reply && r.reply.can) wireComposer(r);
     muteButton(r);
+    if (H.fillFiles) H.fillFiles(vb);
   };
   function muteButton(r) {
     var bar = view().querySelector('.mb-vbar'); if (!bar || !r.reply || bar.querySelector('[data-x="mute"]')) return;

@@ -3604,17 +3604,23 @@ input.pv-input {
         transition-duration: .001ms !important;
     }
 }
-/* Open for hiring (plain, no gradient) */
-.hire-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:#e3f5ea;color:#17653f;font-size:12.5px;font-weight:700}
-.hire-badge::before{content:"";width:8px;height:8px;border-radius:50%;background:#2fb36b}
-.hire-card{margin:0 0 18px;padding:0 0 16px;border-bottom:1px solid #e4e7ea}
-.hire-card-h p{margin:8px 0 0;font-size:15px;line-height:1.55}
+/* Open for hiring: uses the profile's own tokens (ink, line, soft) so it matches the rest of the page */
+.hire-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--ok-soft,#e8f5ee);color:var(--ok,#1d7a47);font-size:12.5px;font-weight:700}
+.hire-badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok,#1d7a47)}
+.hire-card{margin:0 0 18px;padding:16px;border:1px solid var(--line,#e6e8ec);border-radius:12px;background:var(--paper,#fff)}
+.hire-card-h p{margin:8px 0 0;font-size:14.5px;line-height:1.55;color:var(--ink,#121417)}
 .hire-card-svc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none}
-.hire-card-svc li{padding:3px 10px;border-radius:99px;border:1px solid #d5dad9;font-size:13px;font-weight:600;color:#17653f}
-.hire-card-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 18px;margin:14px 0 0}
-.hire-card-kv dt{font-size:12px;color:#667385}.hire-card-kv dd{margin:2px 0 0;font-weight:600}
-.hire-card-btn{margin-top:14px;padding:9px 16px;border:0;border-radius:9px;background:#0b6e5c;color:#fff;font-weight:700;cursor:pointer}
-.hire-card-btn:hover{background:#085748}
+.hire-card-svc li{padding:3px 10px;border-radius:99px;background:var(--soft,#f4f5f7);border:1px solid var(--line,#e6e8ec);font-size:12.5px;font-weight:600;color:var(--ink-2,#4a505a)}
+.hire-card-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin:14px 0 0}
+.hire-card-kv dt{font-size:12px;color:var(--ink-3,#79808b)}.hire-card-kv dd{margin:2px 0 0;font-weight:600;color:var(--ink,#121417)}
+.hire-card-btn{display:inline-flex;align-items:center;justify-content:center;width:100%;height:40px;margin-top:14px;padding:0 18px;border:1px solid var(--accent,#121417);border-radius:8px;background:var(--accent,#121417);color:var(--on-accent,#fff);font:700 14px var(--f,inherit);cursor:pointer;transition:filter .15s,transform .15s}
+.hire-card-btn:hover{filter:brightness(1.14);transform:translateY(-1px)}
+.hire-rev{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line,#e6e8ec)}
+.hire-rev-h{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3,#79808b)}.hire-rev-h b{font-size:16px;color:var(--ink,#121417)}
+.hire-stars{letter-spacing:1px;font-size:15px}.hire-stars span{color:#d3d7de}.hire-stars span.on{color:#f0a400}
+.hire-rev blockquote{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft,#f4f5f7)}
+.hire-rev blockquote p{margin:4px 0;font-size:13.5px;line-height:1.5;color:var(--ink,#121417)}.hire-rev cite{font-style:normal;font-size:12px;color:var(--ink-3,#79808b)}
+.hire-rev-none{margin:12px 0 0;font-size:12.5px;color:var(--ink-3,#79808b)}
 
 /* Appeal states on the photo window (plain, one colour per state, no boxes with icons). */
 .gm-appeal{border-left:3px solid var(--line,#d8d8de);padding:2px 0 2px 12px;margin:0 0 14px;font-size:13.5px}

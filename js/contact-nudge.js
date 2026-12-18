@@ -29,7 +29,8 @@
     api: '/auth/contact-ajax.php',
     locationScriptUrl: 'https://cdn.photozonegraphy.com/js/location-nudge.js',
     logoUrl: 'https://img.photozonegraphy.com/assets/dark_logo.png',
-    loginUrl: '/auth/login', signupUrl: '/auth/signup', cloudUrl: '/cloud', membershipUrl: '/membership'
+    loginUrl: '/auth/login', signupUrl: '/auth/signup', cloudUrl: '/cloud', membershipUrl: '/membership',
+    sendScriptUrl: 'https://cdn.photozonegraphy.com/js/pz-cloud-send.js?v=1'
   };
   var isOpen = false;
   var MT = { online: ['Online meeting', 'Video call on the platform you choose'], call: ['Phone call', 'A voice call'], offline: ['In person', 'Meet face to face'] };
@@ -98,18 +99,18 @@
 
   /* ---------------- styles ---------------- */
   var CSS = `
-.pzb-overlay{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(16,22,34,.46);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.pzb-overlay{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(16,22,34,.46);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s ease;font-family:'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .pzb-overlay *,.pzb-overlay *::before,.pzb-overlay *::after{box-sizing:border-box;scrollbar-width:none;-ms-overflow-style:none}
 .pzb-overlay *::-webkit-scrollbar{display:none;width:0;height:0}
 .pzb-overlay [hidden]{display:none!important}
 .pzb-overlay.pzb-in{opacity:1}
-.pzb-card{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:920px;min-height:min(600px,92vh);max-height:min(94vh,780px);background:#fff;color:#181818;border-radius:14px;overflow:hidden;outline:0;box-shadow:0 24px 60px -24px rgba(18,28,50,.45);transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+.pzb-card{position:relative;display:grid;grid-template-columns:310px minmax(0,1fr);grid-template-rows:minmax(0,1fr);width:100%;max-width:920px;min-height:min(600px,92vh);max-height:min(94vh,780px);background:#fff;color:#121417;border-radius:14px;overflow:hidden;outline:0;box-shadow:0 24px 60px -24px rgba(18,28,50,.45);transform:translateY(16px) scale(.985);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
 .pzb-overlay.pzb-in .pzb-card{transform:none;opacity:1}
-.pzb-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f5f5f5;color:#5f5f5f;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease}
-.pzb-close:hover{background:#ececec;color:#181818}
+.pzb-close{position:absolute;top:14px;right:14px;z-index:5;width:34px;height:34px;border:0;border-radius:50%;background:#f4f5f7;color:#4a505a;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .15s ease,color .15s ease}
+.pzb-close:hover{background:#eaecf0;color:#121417}
 .pzb-close svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-.pzb-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;background-color:#c6c6c6;background-image:linear-gradient(160deg,#b2b2b2 0%,#7c7c7c 55%,#505050 100%);background-size:cover;background-position:center;background-repeat:no-repeat}
+.pzb-visual{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:24px;background-color:#1b1e24;background-image:linear-gradient(160deg,#2a2e36 0%,#1b1e24 60%,#121417 100%);background-size:cover;background-position:center;background-repeat:no-repeat}
 .pzb-bgi{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;background-repeat:no-repeat}
 .pzb-ini{position:absolute;z-index:0;left:50%;top:30%;transform:translate(-50%,-50%);font-size:110px;font-weight:800;color:rgba(255,255,255,.35)}
 .pzb-visual::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(10,16,30,.18) 0%,rgba(10,16,30,0) 22%,rgba(10,16,30,.5) 52%,rgba(10,16,30,.92) 100%)}
@@ -127,73 +128,73 @@
 
 .pzb-body{position:relative;display:flex;min-height:0;padding:30px 38px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .pzb-inner{width:100%;max-width:440px;margin:auto}
-.pzb-strip{display:none;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#f7f7f7;border:1px solid #e5e5e5;font-size:12.5px;line-height:1.5;color:#3c3c3c}
-.pzb-strip b{color:#161616}
-.pzb-progress{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 36px 2px 0;font-size:12.5px;font-weight:700;color:#5f5f5f}
-.pzb-tag{padding:3px 10px;border-radius:999px;background:#f5f5f5;font-size:11.5px;font-weight:700;color:#5f5f5f;white-space:nowrap}
+.pzb-strip{display:none;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#f4f5f7;border:1px solid #e6e8ec;font-size:12.5px;line-height:1.5;color:#3c3c3c}
+.pzb-strip b{color:#121417}
+.pzb-progress{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 36px 2px 0;font-size:12.5px;font-weight:700;color:#4a505a}
+.pzb-tag{padding:3px 10px;border-radius:999px;background:#f4f5f7;font-size:11.5px;font-weight:700;color:#4a505a;white-space:nowrap}
 .pzb-dots{display:flex;gap:6px;margin:0 0 14px}
 .pzb-dot{flex:1;height:16px;padding:6px 0;border:0;background:none;cursor:pointer}
-.pzb-dot::before{content:"";display:block;height:4px;border-radius:99px;background:#ececec;transition:background .15s ease}
-.pzb-dot.d::before{background:#141414}.pzb-dot.c::before{background:#adadad}.pzb-dot.d.c::before{background:#141414;box-shadow:0 0 0 2px #dbdbdb}
+.pzb-dot::before{content:"";display:block;height:4px;border-radius:99px;background:#eaecf0;transition:background .15s ease}
+.pzb-dot.d::before{background:#121417}.pzb-dot.c::before{background:#adadad}.pzb-dot.d.c::before{background:#121417;box-shadow:0 0 0 2px #dbdbdb}
 .pzb-dot:disabled{cursor:default}
-.pzb-title{margin:0 0 8px;font-size:23px;line-height:1.2;font-weight:800;letter-spacing:-.025em;color:#161616;outline:0}
-.pzb-lede{margin:0 0 14px;font-size:14px;line-height:1.6;color:#555555}.pzb-lede strong{color:#181818}
-.pzb-lede a,.pzb-note a,.pzb-fine a,.pzb-link{color:#141414;text-decoration:underline;text-underline-offset:2px}
-.pzb-link{border:0;background:none;padding:0;font:600 13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
-.pzb-note{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#f9f9f9;border:1px solid #ebebeb;font-size:12.5px;line-height:1.5;color:#555555}
+.pzb-title{font-family:'Plus Jakarta Sans','Inter',system-ui,sans-serif;margin:0 0 8px;font-size:23px;line-height:1.2;font-weight:800;letter-spacing:-.025em;color:#121417;outline:0}
+.pzb-lede{margin:0 0 14px;font-size:14px;line-height:1.6;color:#4a505a}.pzb-lede strong{color:#121417}
+.pzb-lede a,.pzb-note a,.pzb-fine a,.pzb-link{color:#121417;text-decoration:underline;text-underline-offset:2px}
+.pzb-link{border:0;background:none;padding:0;font:600 13px/1.3 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;cursor:pointer}
+.pzb-note{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#f4f5f7;border:1px solid #e6e8ec;font-size:12.5px;line-height:1.5;color:#4a505a}
 .pzb-note.w{background:#f3f3f3;border-color:#dedede;color:#444444}.pzb-note.g{background:#f1f7f3;border-color:#d9eadf;color:#14402b}
-.pzb-share{margin:0 0 12px;padding:12px 13px;border-radius:12px;background:#f9f9f9;border:1px solid #ebebeb;font-size:12.5px;line-height:1.55;color:#555555}
-.pzb-share b{color:#181818}.pzb-share p{margin:0 0 6px}.pzb-share p:last-child{margin:0}
-.pzb-me{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px;padding:10px 13px;border:1px solid #ebebeb;border-radius:12px;background:#f9f9f9;font-size:13px;color:#555555}
-.pzb-me b{color:#181818}
-.pzb-label{margin:14px 0 7px;font-size:12.5px;font-weight:700;color:#181818}.pzb-label small{font-weight:600;color:#838383}
-.pzb-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:12px;background:#f5f5f5;margin:0 0 4px}
-.pzb-seg button{border:0;border-radius:9px;background:transparent;padding:9px 8px;font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#5f5f5f;cursor:pointer}
-.pzb-seg button.on{background:#fff;color:#161616;box-shadow:0 1px 3px rgba(18,22,32,.14)}
+.pzb-share{margin:0 0 12px;padding:12px 13px;border-radius:12px;background:#f4f5f7;border:1px solid #e6e8ec;font-size:12.5px;line-height:1.55;color:#4a505a}
+.pzb-share b{color:#121417}.pzb-share p{margin:0 0 6px}.pzb-share p:last-child{margin:0}
+.pzb-me{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 12px;padding:10px 13px;border:1px solid #e6e8ec;border-radius:12px;background:#f4f5f7;font-size:13px;color:#4a505a}
+.pzb-me b{color:#121417}
+.pzb-label{margin:14px 0 7px;font-size:12.5px;font-weight:700;color:#121417}.pzb-label small{font-weight:600;color:#79808b}
+.pzb-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:12px;background:#f4f5f7;margin:0 0 4px}
+.pzb-seg button{border:0;border-radius:9px;background:transparent;padding:9px 8px;font:600 13px/1.2 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#4a505a;cursor:pointer}
+.pzb-seg button.on{background:#fff;color:#121417;box-shadow:0 1px 3px rgba(18,22,32,.14)}
 .pzb-chips{display:flex;flex-wrap:wrap;gap:7px}
-.pzb-chip{border:1px solid #e0e0e0;border-radius:999px;background:#fff;padding:7px 13px;font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#363636;cursor:pointer}
-.pzb-chip:hover{border-color:#c3c3c3}.pzb-chip.on{border-color:#141414;background:#f4f4f4;color:#3c3c3c}
+.pzb-chip{border:1px solid #d3d7de;border-radius:999px;background:#fff;padding:7px 13px;font:600 13px/1.2 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#2b3037;cursor:pointer}
+.pzb-chip:hover{border-color:#c3c3c3}.pzb-chip.on{border-color:#121417;background:#f4f4f4;color:#3c3c3c}
 .pzb-cards{display:grid;gap:8px}
-.pzb-opt{display:block;width:100%;text-align:left;padding:11px 14px;border:1.5px solid #e0e0e0;border-radius:12px;background:#fff;font-family:inherit;cursor:pointer}
-.pzb-opt b{display:block;font-size:14px;color:#161616}.pzb-opt small{display:block;margin-top:2px;font-size:12.5px;color:#757575}
-.pzb-opt:hover{border-color:#c3c3c3}.pzb-opt.on{border-color:#141414;background:#f4f4f4;box-shadow:0 0 0 3px rgba(17,20,24,.12)}.pzb-opt:disabled{opacity:.5;cursor:not-allowed}
-.pzb-cal{border:1px solid #ebebeb;border-radius:14px;padding:12px}
+.pzb-opt{display:block;width:100%;text-align:left;padding:11px 14px;border:1.5px solid #d3d7de;border-radius:12px;background:#fff;font-family:inherit;cursor:pointer}
+.pzb-opt b{display:block;font-size:14px;color:#121417}.pzb-opt small{display:block;margin-top:2px;font-size:12.5px;color:#79808b}
+.pzb-opt:hover{border-color:#c3c3c3}.pzb-opt.on{border-color:#121417;background:#f4f4f4;box-shadow:0 0 0 3px rgba(17,20,24,.12)}.pzb-opt:disabled{opacity:.5;cursor:not-allowed}
+.pzb-cal{border:1px solid #e6e8ec;border-radius:14px;padding:12px}
 .pzb-calh{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}.pzb-calh b{font-size:14px}
-.pzb-calh button{width:30px;height:30px;border:1px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;font-size:15px;color:#363636}.pzb-calh button:disabled{opacity:.35;cursor:default}
+.pzb-calh button{width:30px;height:30px;border:1px solid #d3d7de;border-radius:8px;background:#fff;cursor:pointer;font-size:15px;color:#2b3037}.pzb-calh button:disabled{opacity:.35;cursor:default}
 .pzb-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.pzb-dow{font-size:11px;font-weight:700;color:#838383;padding:4px 0}
-.pzb-day{aspect-ratio:1;min-height:34px;border:0;border-radius:9px;background:transparent;font:600 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#bdbdbd;cursor:default}
-.pzb-day.av{background:#f7f7f7;color:#3c3c3c;cursor:pointer}.pzb-day.av:hover{background:#e9e9e9}.pzb-day.on{background:#141414;color:#fff}
+.pzb-dow{font-size:11px;font-weight:700;color:#79808b;padding:4px 0}
+.pzb-day{aspect-ratio:1;min-height:34px;border:0;border-radius:9px;background:transparent;font:600 13px/1 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#bdbdbd;cursor:default}
+.pzb-day.av{background:#f4f5f7;color:#3c3c3c;cursor:pointer}.pzb-day.av:hover{background:#e9e9e9}.pzb-day.on{background:#121417;color:#fff}
 .pzb-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px;margin-top:10px}
-.pzb-time{border:1px solid #e0e0e0;border-radius:10px;background:#fff;padding:9px 6px;font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#363636;cursor:pointer}
-.pzb-time small{display:block;font-weight:500;font-size:11px;color:#838383}.pzb-time:hover{border-color:#c3c3c3}.pzb-time.on{border-color:#141414;background:#141414;color:#fff}.pzb-time.on small{color:#e5e5e5}
-.pzb-tz{margin:8px 0 0;font-size:12px;color:#757575}
-.pzb-tzrow{margin:0 0 10px;font-size:12.5px;color:#555555}.pzb-tzrow b{color:#181818}
-.pzb-field{margin:0 0 12px}.pzb-field label{display:flex;justify-content:space-between;margin:0 0 6px;font-size:12.5px;font-weight:700}.pzb-field label small{font-weight:600;color:#838383}
-.pzb-field input,.pzb-field textarea,.pzb-field select{display:block;width:100%;border:1px solid #e0e0e0;border-radius:12px;background:#fff;color:#181818;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;transition:border-color .15s ease,box-shadow .15s ease}
+.pzb-time{border:1px solid #d3d7de;border-radius:10px;background:#fff;padding:9px 6px;font:600 13px/1.2 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#2b3037;cursor:pointer}
+.pzb-time small{display:block;font-weight:500;font-size:11px;color:#79808b}.pzb-time:hover{border-color:#c3c3c3}.pzb-time.on{border-color:#121417;background:#121417;color:#fff}.pzb-time.on small{color:#e6e8ec}
+.pzb-tz{margin:8px 0 0;font-size:12px;color:#79808b}
+.pzb-tzrow{margin:0 0 10px;font-size:12.5px;color:#4a505a}.pzb-tzrow b{color:#121417}
+.pzb-field{margin:0 0 12px}.pzb-field label{display:flex;justify-content:space-between;margin:0 0 6px;font-size:12.5px;font-weight:700}.pzb-field label small{font-weight:600;color:#79808b}
+.pzb-field input,.pzb-field textarea,.pzb-field select{display:block;width:100%;border:1px solid #d3d7de;border-radius:12px;background:#fff;color:#121417;font:15px/1.5 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;transition:border-color .15s ease,box-shadow .15s ease}
 .pzb-field input,.pzb-field select{height:44px;padding:0 14px}.pzb-field textarea{padding:11px 14px;resize:vertical;min-height:150px}
-.pzb-field input:focus,.pzb-field textarea:focus,.pzb-field select:focus{outline:0;border-color:#141414;box-shadow:0 0 0 3px rgba(17,20,24,.14)}
+.pzb-field input:focus,.pzb-field textarea:focus,.pzb-field select:focus{outline:0;border-color:#121417;box-shadow:0 0 0 3px rgba(17,20,24,.14)}
 .pzb-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pzb-help{margin:5px 0 0;font-size:12px;line-height:1.5;color:#757575}.pzb-help.bad{color:#a13434}
-.pzb-chk2{display:flex;gap:9px;align-items:center;margin:8px 0;font-size:13.5px;color:#363636}.pzb-chk2 input{width:16px;height:16px;accent-color:#141414}
-.pzb-sum{margin:0 0 12px;border:1px solid #ebebeb;border-radius:12px;overflow:hidden}
-.pzb-sum div{display:flex;gap:12px;justify-content:space-between;padding:9px 13px;font-size:13.5px}.pzb-sum div+div{border-top:1px solid #f1f1f1}
-.pzb-sum span{color:#757575;flex:none}.pzb-sum b{text-align:right;overflow-wrap:anywhere;font-weight:700}
-.pzb-check{display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:13px;line-height:1.5;color:#555555}.pzb-check input{margin:3px 0 0;flex:none;width:16px;height:16px;accent-color:#141414}
+.pzb-help{margin:5px 0 0;font-size:12px;line-height:1.5;color:#79808b}.pzb-help.bad{color:#a13434}
+.pzb-chk2{display:flex;gap:9px;align-items:center;margin:8px 0;font-size:13.5px;color:#2b3037}.pzb-chk2 input{width:16px;height:16px;accent-color:#121417}
+.pzb-sum{margin:0 0 12px;border:1px solid #e6e8ec;border-radius:12px;overflow:hidden}
+.pzb-sum div{display:flex;gap:12px;justify-content:space-between;padding:9px 13px;font-size:13.5px}.pzb-sum div+div{border-top:1px solid #e6e8ec}
+.pzb-sum span{color:#79808b;flex:none}.pzb-sum b{text-align:right;overflow-wrap:anywhere;font-weight:700}
+.pzb-check{display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:13px;line-height:1.5;color:#4a505a}.pzb-check input{margin:3px 0 0;flex:none;width:16px;height:16px;accent-color:#121417}
 .pzb-err{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:#fdeeee;border:1px solid #f4cfcf;color:#a13434;font-size:13px;line-height:1.45}
 .pzb-nav{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
-.pzb-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;text-decoration:none;font:700 14px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;transition:background .15s ease,transform .15s ease,opacity .15s ease}
-.pzb-pri{flex:1;min-width:130px;background:#141414;color:#fff;}
+.pzb-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:13px 18px;cursor:pointer;text-decoration:none;font:700 14px/1.2 'Inter',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;transition:background .15s ease,transform .15s ease,opacity .15s ease}
+.pzb-pri{flex:1;min-width:130px;background:#121417;color:#fff;}
 .pzb-pri:hover:not(:disabled){background:#464646;transform:translateY(-1px)}.pzb-pri:disabled{opacity:.5;cursor:default;box-shadow:none}
-.pzb-ghost{background:transparent;color:#5f5f5f;padding:13px 12px}.pzb-ghost:hover:not(:disabled){background:#f5f5f5;color:#181818}
-.pzb-out{flex:1;min-width:130px;background:#fff;color:#3c3c3c;border:1.5px solid #d5d5d5}.pzb-out:hover{background:#f9f9f9;border-color:#141414}
-.pzb-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #f1f1f1;font-size:11.5px;line-height:1.6;color:#838383}
+.pzb-ghost{background:transparent;color:#4a505a;padding:13px 12px}.pzb-ghost:hover:not(:disabled){background:#f4f5f7;color:#121417}
+.pzb-out{flex:1;min-width:130px;background:#fff;color:#3c3c3c;border:1.5px solid #d5d5d5}.pzb-out:hover{background:#f4f5f7;border-color:#121417}
+.pzb-fine{margin:12px 0 0;padding-top:12px;border-top:1px solid #e6e8ec;font-size:11.5px;line-height:1.6;color:#79808b}
 .pzb-badge{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;margin:0 0 12px;background:#def3e6;color:#585858}.pzb-badge.w{background:#efefef;color:#515151}
 .pzb-badge svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.pzb-ref{display:inline-block;margin:2px 0 12px;padding:7px 14px;border-radius:10px;background:#f5f5f5;font:700 15px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:#161616}
-.pzb-spin{width:32px;height:32px;margin:60px auto;border-radius:50%;border:3px solid #e8e8e8;border-top-color:#141414;animation:pzb-sp .8s linear infinite}@keyframes pzb-sp{to{transform:rotate(360deg)}}
+.pzb-ref{display:inline-block;margin:2px 0 12px;padding:7px 14px;border-radius:10px;background:#f4f5f7;font:700 15px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:#121417}
+.pzb-spin{width:32px;height:32px;margin:60px auto;border-radius:50%;border:3px solid #e8e8e8;border-top-color:#121417;animation:pzb-sp .8s linear infinite}@keyframes pzb-sp{to{transform:rotate(360deg)}}
 .pzb-hp{position:absolute;left:-9999px;opacity:0;height:0;width:0}
-.pzb-overlay :focus-visible{outline:2px solid #141414;outline-offset:2px}
+.pzb-overlay :focus-visible{outline:2px solid #121417;outline-offset:2px}
 body.pzb-lock{overflow:hidden}
 @media (min-width:861px) and (max-height:760px){.pzb-body{padding:22px 38px}.pzb-title{font-size:21px}}
 @media (max-width:860px){
@@ -204,6 +205,20 @@ body.pzb-lock{overflow:hidden}
 }
 @media (max-width:560px){.pzb-overlay{align-items:flex-end;padding:0}.pzb-card{max-width:none;max-height:94vh;border-radius:22px 22px 0 0;transform:translateY(100%)}.pzb-title{font-size:20px}.pzb-pri{flex-basis:100%;order:-1}.pzb-row2{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.pzb-overlay,.pzb-card{transition:none!important}.pzb-spin{animation-duration:1.6s}}
+
+.pzb-card{border-radius:16px;border:1px solid #e6e8ec}
+.pzb-btn{border-radius:10px}.pzb-field input,.pzb-field textarea,.pzb-field select,.pzb-opt,.pzb-chip,.pzb-time{border-radius:10px}
+.pzb-chip.on,.pzb-opt.on{background:#f4f5f7;border-color:#121417}
+.pzb-drop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px 14px;border:1.5px dashed #d3d7de;border-radius:12px;background:#f4f5f7;text-align:center;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.pzb-drop:hover,.pzb-drop.on,.pzb-drop:focus-visible{border-color:#121417;background:#eaecf0}
+.pzb-drop b{font-size:14px;color:#121417}.pzb-drop span{font-size:13px;color:#4a505a}.pzb-drop small{margin-top:4px;font-size:11.5px;color:#79808b}
+.pzb-flist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px}
+.pzb-flist li{display:flex;align-items:center;gap:11px;padding:7px 8px;border:1px solid #e6e8ec;border-radius:10px;background:#fff}
+.pzb-flist i{flex:none;width:44px;height:44px;border-radius:8px;overflow:hidden;background:#eaecf0;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.04em;color:#4a505a}
+.pzb-flist i img{width:100%;height:100%;object-fit:cover;display:block}
+.pzb-flist div{min-width:0;flex:1}.pzb-flist b{display:block;font-size:13px;font-weight:600;color:#121417;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pzb-flist small{font-size:11.5px;color:#79808b}
+.pzb-x{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:#79808b;display:grid;place-items:center;cursor:pointer}.pzb-x:hover{background:#f4f5f7;color:#121417}
+.pzb-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 `;
   function injectCss() {
     if (document.getElementById('pzb-css')) return;
@@ -234,6 +249,7 @@ body.pzb-lock{overflow:hidden}
     emit('shown', { preview: !!opts.preview });
 
     var S = {
+      files: [], upMsg: '', upUrl: '', upKey: '', linkOpen: false,
       api: null, cfg: null, hire: null, ph: null, mode: 'load', stepI: 0, reached: 0, err: '', busy: false, result: null, cal: null, sent: false, blocked: null, pub: null, tz: myTz(), tzOpen: false,
       d: { kind: 'meeting', topic: '', mtype: '', plat: '', dur: 0, day: '', ts: 0, custom: false, cDate: '', cTime: '', area: '', lcity: '', mode: 'template', tpl: '', tplText: '', tplEdited: false, msg: '', subjKey: 'p0', subject: '', phone: '', budget: '', attach: '', consent: false, deadline: '', hloc: '', remote: true }
     };
@@ -401,10 +417,45 @@ body.pzb-lock{overflow:hidden}
         '<h2 class="pzb-title" id="pzbTitle" tabindex="-1">' + TITLES[k] + '</h2>';
     }
     function banner() {
+      if (!S.preview && S.api && S.api.review_due) return '<p class="pzb-note w">You have a finished hire with ' + esc(S.ph.name) + ' waiting for your review. <a href="/clients/sent">Open Sent</a> and rate them \u2014 it shows on their profile.</p>';
       if (!S.preview) return '';
       return '<p class="pzb-note w">' + (S.locked ? 'Locked preview. Contact and booking is available to Pro, Max and Verified members. <a href="' + CONFIG.membershipUrl + '">View plans</a>' : 'This is how visitors see your form. Nothing is sent from here.') + '</p>';
     }
-    function errBox() { return S.err ? '<div class="pzb-err" role="alert">' + esc(S.err) + '</div>' : ''; }
+    function errBox() { return (S.busy && S.files.length ? '<div class="pzb-note" id="pzbUp" role="status">' + esc(S.upMsg || 'Preparing\u2026') + '</div>' : '') + (S.err ? '<div class="pzb-err" role="alert">' + esc(S.err) + '</div>' : ''); }
+    function upSay(t) { S.upMsg = t; var e = main.querySelector('#pzbUp'); if (e) e.textContent = t; }
+    function fsize(n) { return n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+    function fcfg() { return (S.api && S.api.attach) || { files: 3, mb: 25, days: 30, folder: 'clients-upload' }; }
+    function filesKey() { return S.files.map(function (f) { return f.name + ':' + f.size + ':' + f.lastModified; }).join('|'); }
+    function addFiles(list) {
+      var c = fcfg(), say = '', arr = Array.prototype.slice.call(list || []);
+      arr.forEach(function (f) {
+        var k = window.PZCloudSend ? window.PZCloudSend.kind(f) : ((/\.(jpe?g|png|webp|gif|avif|mp4|m4v|mov|webm|pdf)$/i.test(f.name)) ? 'x' : '');
+        if (!k) { say = 'Only pictures, videos and PDF files can be added here.'; return; }
+        if (!f.size) return;
+        if (S.files.some(function (x) { return x.name === f.name && x.size === f.size; })) return;
+        if (S.files.length >= c.files) { say = 'You can add up to ' + c.files + ' files here' + (c.files < 50 ? '. Pro and Max members can add 50' : '') + '. For more, share a Cloud link instead.'; return; }
+        var tot = S.files.reduce(function (a, x) { return a + x.size; }, 0) + f.size;
+        if (tot > c.mb * 1048576) { say = 'That is over the ' + c.mb + ' MB limit for one request: ' + f.name; return; }
+        S.files.push(f);
+      });
+      if (S.files.length) { S.d.attach = ''; S.upUrl = ''; }
+      S.err = say; render(false);
+    }
+    function thumbOf(f) {
+      if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name)) { if (!f.__u) { try { f.__u = URL.createObjectURL(f); } catch (e) { f.__u = ''; } } if (f.__u) return '<img src="' + f.__u + '" alt="">'; }
+      return '<span>' + (/\.pdf$/i.test(f.name) ? 'PDF' : (f.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase()) + '</span>';
+    }
+    function dropZone() {
+      var c = fcfg(), h = '<div class="pzb-label">Files <small>optional \u00b7 pictures, videos and PDF</small></div>';
+      h += '<div class="pzb-drop" id="pzbDrop" tabindex="0" role="button" aria-label="Add files"><b>Drop files here</b><span>or <u>choose files</u></span><small>Up to ' + c.files + ' files, ' + c.mb + ' MB in total. Saved in your own Cloud, original quality.</small><input type="file" id="pzbFile" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/quicktime,video/webm,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.avif,.mp4,.m4v,.mov,.webm,.pdf"></div>';
+      if (S.files.length) h += '<ul class="pzb-flist">' + S.files.map(function (f, i) { return '<li><i>' + thumbOf(f) + '</i><div><b>' + esc(f.name) + '</b><small>' + fsize(f.size) + '</small></div><button type="button" class="pzb-x" data-act="rmfile" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">' + svg('x') + '</button></li>'; }).join('') + '</ul>' +
+        '<p class="pzb-help">They are saved in your Cloud, in the folder \u201c' + esc(c.folder) + '\u201d (made for you automatically), and ' + esc(S.ph.name.split(' ')[0]) + ' sees them as pictures, not as a link. If your Cloud is full, delete that folder.</p>';
+      if (!S.files.length) {
+        if (S.linkOpen || S.d.attach) h += '<div class="pzb-field" style="margin-top:10px"><label for="pzbAttach">Share link <small>optional</small></label><input id="pzbAttach" type="url" inputmode="url" placeholder="https://photozonegraphy.com/s/..." value="' + esc(S.d.attach) + '"><p class="pzb-help" id="pzbAttachHelp">PhotoZone Cloud, Google Drive and Google Docs links are accepted. Other links are not.</p></div>';
+        else h += '<p class="pzb-help"><button type="button" class="pzb-link" data-act="linkopen">Have more files? Paste a Cloud or Google Drive link instead</button></p>';
+      }
+      return h;
+    }
     function nav(label, act, back, disabled) {
       return '<div class="pzb-nav">' + (back ? '<button type="button" class="pzb-btn pzb-ghost" data-act="back">Back</button>' : '<button type="button" class="pzb-btn pzb-ghost" data-act="close">Cancel</button>') +
         '<button type="button" class="pzb-btn pzb-pri" data-act="' + act + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button></div>';
@@ -549,7 +600,7 @@ body.pzb-lock{overflow:hidden}
         h += '<div class="pzb-field" style="margin-top:12px"><label for="pzbMsg">Your message <small id="pzbCount"></small></label><textarea id="pzbMsg" maxlength="' + S.api.max_msg + '" style="min-height:190px" placeholder="Say who you are and what you need.">' + esc(d.msg) + '</textarea>' +
           '<p class="pzb-help">Short, clear messages get more replies, but you can write as much as you need.' + (c.instant ? '' : ' Custom messages may be checked by our team first, so delivery can take up to ' + S.api.review_hours + ' hours.') + '</p></div>';
       }
-      h += '<div class="pzb-field"><label for="pzbAttach">Share link for files <small>optional</small></label><input id="pzbAttach" type="url" inputmode="url" placeholder="https://photozonegraphy.com/s/..." value="' + esc(d.attach) + '"><p class="pzb-help" id="pzbAttachHelp">Want to send photos or documents? Upload them to <a href="' + CONFIG.cloudUrl + '" target="_blank" rel="noopener">PhotoZone Cloud</a>, create a share link and paste it here. Google Drive and Google Docs links work too. Other links are not accepted here.</p></div>';
+      h += dropZone();
       if (c.ask_budget && d.kind !== 'hire') h += '<div class="pzb-field"><label for="pzbBudget">Budget <small>' + (c.require_budget ? 'required' : 'optional') + '</small></label><input id="pzbBudget" maxlength="60" value="' + esc(d.budget) + '"></div>';
       return h + errBox() + nav('Review', 'next', true);
     }
@@ -588,7 +639,7 @@ body.pzb-lock{overflow:hidden}
       }
       var cu = curTpl(), txt = d.mode === 'custom' ? d.msg : d.tplText;
       row('Message', d.mode === 'template' && !d.tplEdited ? (cu ? cu.label + ' template' : '') : (txt.slice(0, 90) + (txt.length > 90 ? '\u2026' : '')));
-      if (d.attach) row('Files', d.attach); if (d.phone) row('Phone', d.phone); if (d.budget && d.kind !== 'hire') row('Budget', d.budget);
+      if (S.files.length) row('Files', S.files.length + (S.files.length === 1 ? ' file' : ' files') + ' from your device'); else if (d.attach) row('Files', d.attach); if (d.phone) row('Phone', d.phone); if (d.budget && d.kind !== 'hire') row('Budget', d.budget);
       var l = a.limits, review = !S.cfg.instant && (isCustomSend() || a.me.new_account), first = S.ph.name.split(' ')[0];
       return '<div class="pzb-sum">' + rows + '</div>' + meBar() +
         '<div class="pzb-share"><p><b>What ' + esc(first) + ' receives:</b> your name, username, profile picture, city and country, public links' + (d.phone ? ', phone number' : '') + ' and your account email (' + esc(a.me.email_masked) + ').</p>' +
@@ -643,7 +694,21 @@ body.pzb-lock{overflow:hidden}
       if (S.busy) return;
       var d = S.d;
       if (!d.consent) { S.err = 'Please confirm that you agree to share your details.'; render(false); return; }
-      S.busy = true; S.err = ''; render(false);
+      S.busy = true; S.err = ''; S.upMsg = ''; render(false);
+      if (!S.files.length) { submit(); return; }
+      var key = filesKey();
+      if (S.upUrl && S.upKey === key) { d.attach = S.upUrl; submit(); return; }      // already saved on a first try
+      loadSend().then(function () {
+        return window.PZCloudSend.upload({ files: S.files, path: fcfg().folder + '/' + username, label: 'Request to ' + S.ph.name, days: fcfg().days, onStatus: upSay });
+      }).then(function (r) { if (closed) return; S.upUrl = r.url; S.upKey = key; d.attach = r.url; submit(); })
+        .catch(function (e) { if (closed) return; S.busy = false; S.err = (e && e.message) || 'The files could not be saved to your Cloud.'; render(false); });
+    }
+    function loadSend() {
+      if (window.PZCloudSend) return Promise.resolve();
+      return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = CONFIG.sendScriptUrl; s.onload = ok; s.onerror = function () { no(new Error('Could not load the file uploader. Check your connection.')); }; document.head.appendChild(s); });
+    }
+    function submit() {
+      var d = S.d;
       var hp = main.querySelector('#pzbHp'), fd = new FormData();
       fd.append('action', 'submit'); fd.append('csrf_token', S.csrf); fd.append('u', username);
       fd.append('kind', d.kind); fd.append('subject_key', d.subjKey); if (d.subjKey === 'custom') fd.append('subject', d.subject); fd.append('topic', d.topic); fd.append('meeting_type', d.kind === 'meeting' ? d.mtype : 'none');
@@ -690,6 +755,8 @@ body.pzb-lock{overflow:hidden}
       if (a === 'back') { S.stepI = Math.max(0, S.stepI - 1); render(true); return; }
       if (a === 'goto') { if (i <= S.reached) { S.stepI = i; render(true); } return; }
       if (a === 'send') { send(); return; }
+      if (a === 'rmfile') { S.files.splice(i, 1); S.upUrl = ''; render(false); return; }
+      if (a === 'linkopen') { S.linkOpen = true; render(false); var ai = main.querySelector('#pzbAttach'); if (ai) ai.focus(); return; }
       if (a === 'kind') {
         d.kind = v; d.subjKey = 'p0'; S.stepI = 0; S.reached = 0;
         if (v !== 'meeting') { d.mtype = ''; d.ts = 0; d.day = ''; d.custom = false; }
@@ -725,8 +792,14 @@ body.pzb-lock{overflow:hidden}
       else if (id === 'pzbCDate' || id === 'pzbCTime') { if (id === 'pzbCDate') d.cDate = e.target.value; else d.cTime = e.target.value; d.ts = customTs(); var nb = main.querySelector('#pzbCNote'); if (nb) nb.innerHTML = customNote(); drawSide(); return; }
       updMsgUi();
     });
+    card.addEventListener('click', function (e) { if (S.busy || e.target.id === 'pzbFile') return; var z = e.target.closest ? e.target.closest('#pzbDrop') : null; if (z) { var fi = main.querySelector('#pzbFile'); if (fi) fi.click(); } });
+    card.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'pzbDrop') { e.preventDefault(); var fi = main.querySelector('#pzbFile'); if (fi) fi.click(); } });
+    card.addEventListener('dragover', function (e) { var z = e.target.closest ? e.target.closest('#pzbDrop') : null; if (z) { e.preventDefault(); z.classList.add('on'); } });
+    card.addEventListener('dragleave', function (e) { var z = e.target.closest ? e.target.closest('#pzbDrop') : null; if (z) z.classList.remove('on'); });
+    card.addEventListener('drop', function (e) { var z = e.target.closest ? e.target.closest('#pzbDrop') : null; if (z && !S.busy) { e.preventDefault(); addFiles(e.dataTransfer && e.dataTransfer.files); } });
     card.addEventListener('change', function (e) {
       var id = e.target.id;
+      if (id === 'pzbFile') { var fl = e.target.files; addFiles(fl); try { e.target.value = ''; } catch (x) { /* ignore */ } return; }
       if (id === 'pzbSubj') { S.d.subjKey = e.target.value; render(false); }
       else if (id === 'pzbConsent') S.d.consent = e.target.checked;
       else if (id === 'pzbRemote') { S.d.remote = e.target.checked; render(false); }
