@@ -787,7 +787,7 @@
     var t = d.tot || {}, c = d.cfg || {};
     var modes = d.features.map(function (f) { var m = c['f.' + f.key + '.mode'] || 'off'; return e(f.label) + ' ' + pillB(AM_MODE[m][0], AM_MODE[m][1]); }).join(' &nbsp; ');
     var h = '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Where it is switched on</h3><span>change this on the Settings tab</span></div><div style="line-height:2.1">' + modes + '</div>'
-      + (c['g.kill'] === '1' ? '<div class="banner bad" style="margin-top:10px"><b>The master switch is OFF. Nothing is being checked.</b></div>' : '') + '</div>';
+      + (c['g.kill'] === '1' ? '<div class="banner bad" style="margin-top:10px"><b>The master switch is OFF. The AI is not checking anything. The plain word check still runs for reviews and replies.</b></div>' : '') + '</div>';
     var capD = Number(c['g.cap_day']), capM = Number(c['g.cap_month']);
     h += '<div class="grid g4">' + amTile('Checks', n(t.checks), n(t.shadow) + ' in shadow mode')
       + amTile('Cost (this range)', usd(t.cost), 'today ' + usd(d.spend.day) + ' of ' + usd(capD) + ' / month ' + usd(d.spend.month) + ' of ' + usd(capM), (d.spend.day >= capD || d.spend.month >= capM) ? 'bad' : (d.spend.day >= capD * 0.8 || d.spend.month >= capM * 0.8) ? 'warn' : 'good')
@@ -889,7 +889,8 @@
           amNum(k + 'hour', c[k + 'hour']), amNum(k + 'day', c[k + 'day']), amNum(k + 'month', c[k + 'month'])];
       }), '');
     h += '<div class="card" style="margin-bottom:14px"><div class="card-h"><h3>Models and cost</h3><span>prices are US$ per million tokens; they only affect the cost shown here, not what Cloudflare charges</span></div><div class="fbar">'
-      + '<label class="muted">Master switch ' + amSel('g.kill', c['g.kill'], [['0', 'On'], ['1', 'OFF: check nothing']]) + '</label></div><div class="fbar">'
+      + '<label class="muted">Master switch ' + amSel('g.kill', c['g.kill'], [['0', 'On'], ['1', 'OFF: the AI checks nothing']]) + '</label>'
+      + '<label class="muted">When the AI is not deciding (off, shadow, cap reached, error) ' + amSel('g.local_auto', c['g.local_auto'], [['1', 'publish reviews and replies that pass the word check'], ['0', 'send everything to a person']]) + '</label></div><div class="fbar">'
       + '<label class="muted">Main model <input class="btn sm" style="width:300px" data-amk="g.model1" value="' + e(c['g.model1']) + '"></label>'
       + '<label class="muted">in ' + amNum('g.price1_in', c['g.price1_in'], 64) + '</label><label class="muted">out ' + amNum('g.price1_out', c['g.price1_out'], 64) + '</label></div><div class="fbar">'
       + '<label class="muted">Backup model <input class="btn sm" style="width:300px" data-amk="g.model2" value="' + e(c['g.model2']) + '"></label>'
