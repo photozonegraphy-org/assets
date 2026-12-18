@@ -371,18 +371,16 @@ textarea.req-input, .report-field textarea { resize: vertical; min-height: 84px;
 }
 
 /* ===== Layout switch + honeycomb (phones only; engine in js/gallery_honeycomb.js) ===== */
-.gx-lay { display: none; margin-left: auto; background: var(--soft); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px; }
+.gx-lay { display: inline-flex; margin-left: auto; background: var(--soft); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px; }
 .gx-lay button { width: 38px; height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); display: inline-grid; place-items: center; cursor: pointer; font-size: .9rem; }
 .gx-lay button.on { background: var(--ink); color: #fff; }
-@media (max-width: 760px) { .gx-lay { display: inline-flex; } }
 
 html.gx-honey, html.gx-honey body { overflow: hidden !important; height: 100%; }
 html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display: none !important; }
-@media (min-width: 761px) { html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display: revert !important; } html.gx-honey, html.gx-honey body { overflow: visible !important; } }
 
 .hc-wrap { position: fixed; left: 0; right: 0; bottom: 0; top: 120px; z-index: 40; overflow: hidden; background: var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; --hc: 92px; }
 .hc-wrap[hidden] { display: none; }
-.hc-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0) 52%, rgba(255,255,255,.55) 78%, #fff 100%); }
+.hc-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 62%, rgba(255,255,255,.5) 88%, #fff 108%); }
 .hc-t { position: absolute; left: 0; top: 0; width: var(--hc); height: var(--hc); border-radius: 28%; overflow: hidden; background: var(--soft-2); will-change: transform, opacity; contain: layout paint; }
 .hc-i, .hc-d { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
 .hc-i { opacity: 0; transition: opacity .35s var(--ease); }
@@ -403,10 +401,11 @@ html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display
 .hc-hint.off { opacity: 0; }
 
 /* honeycomb mode: a slim bar (small search + layout switch); feeds, sorting, categories and tags step aside */
-@media (max-width: 760px) {
+@media all {
   html.gx-honey .gx-tabs, html.gx-honey .gx-select, html.gx-honey #tagsToggle, html.gx-honey .gx-chips-wrap, html.gx-honey #tagsPanel { display: none !important; }
   html.gx-honey .gx-bar-in { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
-  html.gx-honey .gx-search { flex: 1 1 auto; max-width: none; min-width: 0; }
+  html.gx-honey .gx-search { flex: 1 1 auto; max-width: 420px; min-width: 0; }
+  html.gx-honey .gx-bar-in { justify-content: flex-start; }
   html.gx-honey .gx-search input { height: 34px; font-size: .85rem; padding-left: 32px; border-radius: 17px; }
   html.gx-honey .gx-search i { left: 12px; font-size: .72rem; }
   html.gx-honey .gx-lay { margin-left: 0; flex: none; }

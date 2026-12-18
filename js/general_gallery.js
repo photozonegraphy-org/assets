@@ -1077,7 +1077,7 @@ async function openDeepLink() {
 }
 
 /* =========================================================================
- * LAYOUT: grid (default) or honeycomb (phones only). The honeycomb engine is a separate file, loaded on demand;
+ * LAYOUT: grid (default) or honeycomb (phones and computers). The honeycomb engine is a separate file, loaded on demand;
  * it reads the same allImages list, so filters, search, feeds and infinite loading are shared with the grid.
  * ========================================================================= */
 const PZGal = {
@@ -1092,8 +1092,7 @@ const PZGal = {
 };
 window.PZGal = PZGal;   // top-level const is not a window property
 const LAYOUT_KEY = 'pzGalleryLayout';
-const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218c';
-const phoneMQ = window.matchMedia ? window.matchMedia('(max-width: 760px)') : { matches: false };
+const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218d';
 let hcLoad = null;
 function ensureHoney() {
   if (PZGal.hc) return Promise.resolve(PZGal.hc);
@@ -1115,7 +1114,7 @@ function paintLayoutButtons(l) {
 }
 function applyLayout(l, save) {
   if (save) { try { localStorage.setItem(LAYOUT_KEY, l); } catch (e) { } }
-  if (l === 'honey' && phoneMQ.matches) {
+  if (l === 'honey') {
     paintLayoutButtons('honey');
     ensureHoney().then(function (hc) { hc.enable(); }).catch(function () {
       document.documentElement.classList.remove('gx-honey');   // never leave a blank page if the file did not load
@@ -1136,8 +1135,6 @@ document.addEventListener('DOMContentLoaded', function () {
   if (lay) lay.addEventListener('click', function (e) { const b = e.target.closest('[data-lay]'); if (b) applyLayout(b.dataset.lay, true); });
   if (storedLayout() === 'honey') applyLayout('honey', false);
   else paintLayoutButtons('grid');
-  const onPhoneChange = function () { applyLayout(phoneMQ.matches ? storedLayout() : 'grid', false); };
-  if (phoneMQ.addEventListener) phoneMQ.addEventListener('change', onPhoneChange); else if (phoneMQ.addListener) phoneMQ.addListener(onPhoneChange);
 
   const requestModalEl = document.getElementById('requestModal');
   const reportModalEl = document.getElementById('reportModal');

@@ -1,5 +1,5 @@
-/* gallery_honeycomb.js: the mobile "honeycomb" layout of the gallery.
- * Loaded by general_gallery.js only on phones, only when the person picks honeycomb (or already did before).
+/* gallery_honeycomb.js: the "honeycomb" layout of the gallery (phones and computers).
+ * Loaded by general_gallery.js only when the person picks honeycomb (or already did before).
  *
  *   layout     photos sit on a hexagon lattice, best-ranked photo in the middle, spiralling outwards. The lattice is
  *              filled from the SAME list the grid uses (allImages), so filters, search, feeds and sorting just work.
@@ -20,12 +20,13 @@
 
   var D = document, HTML = D.documentElement;
   var DWELL = 1000, MAX_HD = 4, MORE_AHEAD = 14;
+  var OMEGA = 9, FAST = 320;                     // spring stiffness (1/s); "fast" = faster than this many px/s
   var DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   var wrap, bar, af, msg, hint;
   var on = false, raf = 0, lastT = 0;
-  var W = 0, H = 0, BASE = 92, DX = 101, DY = 87.7;
+  var W = 0, H = 0, BASE = 92, DX = 92, DY = 79.7;
   var cam = { x: 0, y: 0 }, vel = { x: 0, y: 0 }, target = null, dragging = false;
   var cells = [], ringK = 0;                     // spiral order: cells[i] = [q, r] is where allImages[i] lives
   var pool = new Map();                          // cell index -> tile
@@ -169,17 +170,19 @@
       return;                                       // the modal observer wakes us when it closes
     }
 
-    /* physics */
+    /* physics: time based (same feel at 60 and 120 Hz). After a flick the camera is pulled to the nearest photo by a
+       critically damped spring that starts with the finger's speed, so there is no jump between "gliding" and "snapping". */
+    var dt = lastT ? Math.min(0.034, (now - lastT) / 1000) : 0.016; lastT = now;
     if (!dragging) {
+      if (!target && speed() > 0) target = nearestCell(cam.x, cam.y);
       if (target) {
-        var k = REDUCE ? 1 : 0.16;
-        cam.x += (target.x - cam.x) * k; cam.y += (target.y - cam.y) * k;
-        if (Math.hypot(target.x - cam.x, target.y - cam.y) < 0.3) { cam.x = target.x; cam.y = target.y; target = null; }
-      } else if (speed() > 0.25) {
-        cam.x += vel.x; cam.y += vel.y; vel.x *= 0.94; vel.y *= 0.94;
-      } else if (speed() > 0) {
-        vel.x = vel.y = 0;
-        target = nearestCell(cam.x, cam.y);
+        if (REDUCE) { cam.x = target.x; cam.y = target.y; vel.x = vel.y = 0; target = null; }
+        else {
+          var w = OMEGA;
+          vel.x += (-w * w * (cam.x - target.x) - 2 * w * vel.x) * dt; vel.y += (-w * w * (cam.y - target.y) - 2 * w * vel.y) * dt;
+          cam.x += vel.x * dt; cam.y += vel.y * dt;
+          if (Math.hypot(target.x - cam.x, target.y - cam.y) < 0.4 && speed() < 12) { cam.x = target.x; cam.y = target.y; vel.x = vel.y = 0; target = null; }
+        }
       }
     }
     if (n) {                                        // stay near the photos that exist
@@ -188,14 +191,14 @@
     }
 
     /* render */
-    var R = Math.min(W, H) * 0.66, cx = W / 2, cy = H / 2, seen = {}, fast = speed() > 5 || dragging;
+    var R = DX * 2.6, cx = W / 2, cy = H / 2, seen = {}, fast = speed() > FAST;
     var center = -1, cd = 1e12, needMore = false;
     for (var i = 0; i < n; i++) {
       var p = posOf(i), sx = cx + p[0] - cam.x, sy = cy + p[1] - cam.y;
       if (sx < -BASE || sx > W + BASE || sy < -BASE || sy > H + BASE) continue;
       if (i >= n - MORE_AHEAD) needMore = true;
-      var d = Math.hypot(sx - cx, sy - cy), tt = Math.min(1, d / R), s = 1.62 - 1.18 * sm(tt);
-      var op = 1 - 0.85 * sm(Math.max(0, (tt - 0.55) / 0.45));
+      var d = Math.hypot(sx - cx, sy - cy), tt = Math.min(1, d / R), s = 1.35 - 0.7 * sm(tt);   // neighbours stay close to full size, so the lattice stays packed
+      var op = 1 - 0.8 * sm(Math.max(0, (tt - 0.7) / 0.3));
       var img = imgs[i], t = pool.get(i);
       if (!t) { t = mkTile(i); pool.set(i, t); wrap.appendChild(t.el); t.id = -1; }
       if (t.id !== img.id) bind(t, img);
@@ -204,14 +207,14 @@
       t.el.style.opacity = op.toFixed(2);
       t.el.style.zIndex = Math.round(s * 100);
       if (!t.want && !fast && BASE * s >= 44) { t.want = true; t.thumb.src = thumbOf(img); }
-      var seeable = t.loaded && s >= (t.cnt ? 0.75 : 0.85) && op >= (t.cnt ? 0.6 : 0.7);
+      var seeable = t.loaded && s >= (t.cnt ? 0.9 : 1.0) && op >= (t.cnt ? 0.7 : 0.8);
       setCnt(t, seeable, img, i);
       if (d < cd) { cd = d; center = i; }
     }
     pool.forEach(function (t, i) { if (!seen[i]) { killTile(t); pool.delete(i); } });
 
     /* stay still on the middle photo: ring fills, then caption + full picture */
-    var still = !dragging && !target && speed() <= 0.25, keepGoing = false;
+    var still = !dragging && !target && speed() < 15, keepGoing = false;
     if (center >= 0 && still && cd < DX * 0.3) {
       var ct = pool.get(center);
       if (dwellI !== center) { clearDwell(); dwellI = center; dwellAt = now; ct.el.classList.add('dw'); }
@@ -227,7 +230,7 @@
     msg.textContent = 'No photos found. Try a different filter or search.';
     wrap.classList.toggle('hc-wait', n === 0 && G.loading());
 
-    if (dragging || target || speed() > 0 || keepGoing) raf = requestAnimationFrame(frame);
+    if (dragging || target || keepGoing) raf = requestAnimationFrame(frame);
   }
 
   /* ---------------------------------------------------------------- pointer */
@@ -235,7 +238,7 @@
   function onDown(e) {
     if (pid !== null) return;
     pid = e.pointerId; try { wrap.setPointerCapture(pid); } catch (er) { }
-    dragging = true; moved = 0; target = null; vel.x = vel.y = 0; px = e.clientX; py = e.clientY;
+    dragging = true; moved = 0; target = null; vel.x = vel.y = 0; px = e.clientX; py = e.clientY; wheelT && clearTimeout(wheelT);
     hist = [[performance.now(), e.clientX, e.clientY]];
     wake();
   }
@@ -244,6 +247,7 @@
     var dx = e.clientX - px, dy = e.clientY - py; px = e.clientX; py = e.clientY;
     cam.x -= dx; cam.y -= dy; moved += Math.abs(dx) + Math.abs(dy);
     hist.push([performance.now(), e.clientX, e.clientY]); if (hist.length > 6) hist.shift();
+    liveVel();
     if (!hintShown && moved > 20) { hintShown = true; hint.classList.add('off'); try { localStorage.setItem('pzHoneyHint', '1'); } catch (er) { } }
     wake();
   }
@@ -261,11 +265,28 @@
       } else target = nearestCell(cam.x, cam.y);
       wake(); return;
     }
-    var a = hist[0], b = hist[hist.length - 1], dt = Math.max(1, b[0] - a[0]);
-    vel.x = -(b[1] - a[1]) / dt * 16; vel.y = -(b[2] - a[2]) / dt * 16;
-    if (REDUCE) { vel.x = vel.y = 0; }
-    var sp = speed(); if (sp > 28) { vel.x *= 28 / sp; vel.y *= 28 / sp; }
-    if (speed() < 0.3) { vel.x = vel.y = 0; target = nearestCell(cam.x, cam.y); }
+    liveVel();
+    if (hist.length && performance.now() - hist[hist.length - 1][0] > 90) { vel.x = vel.y = 0; }   // finger rested before lifting
+    var lx = cam.x + vel.x * 0.16, ly = cam.y + vel.y * 0.16;                                      // where the momentum is heading
+    target = nearestCell(lx, ly) || nearestCell(cam.x, cam.y);
+    wake();
+  }
+  function liveVel() {                            // finger speed in px/s from the last ~80 ms
+    var b = hist[hist.length - 1], a = hist[0];
+    for (var i = hist.length - 1; i >= 0; i--) { if (b[0] - hist[i][0] <= 80) a = hist[i]; else break; }
+    var dt = Math.max(16, b[0] - a[0]);
+    vel.x = -(b[1] - a[1]) / dt * 1000; vel.y = -(b[2] - a[2]) / dt * 1000;
+    var sp = speed(); if (sp > 2600) { vel.x *= 2600 / sp; vel.y *= 2600 / sp; }
+  }
+  var wheelT = 0;                                 // laptops: two-finger scroll / mouse wheel moves the camera, then it settles
+  function onWheel(e) {
+    e.preventDefault();
+    if (G.modalOpen()) return;
+    var k = e.deltaMode === 1 ? 16 : 1;
+    cam.x += e.deltaX * k; cam.y += e.deltaY * k; target = null; vel.x = vel.y = 0;
+    if (!hintShown) { hintShown = true; hint.classList.add('off'); try { localStorage.setItem('pzHoneyHint', '1'); } catch (er) { } }
+    clearTimeout(wheelT);
+    wheelT = setTimeout(function () { target = nearestCell(cam.x, cam.y); wake(); }, 140);
     wake();
   }
 
@@ -276,8 +297,8 @@
     if (af && af.classList.contains('show')) b = Math.max(b, af.getBoundingClientRect().bottom);
     wrap.style.top = Math.max(0, Math.round(b)) + 'px';
     var r = wrap.getBoundingClientRect(); W = r.width; H = r.height;
-    BASE = Math.max(112, Math.min(176, Math.round(Math.min(W, H) * 0.37)));
-    DX = BASE * 1.1; DY = DX * 0.866;
+    BASE = Math.max(112, Math.min(190, Math.round(Math.min(W, H) * 0.37)));
+    DX = BASE; DY = DX * 0.866;
     wrap.style.setProperty('--hc', BASE + 'px');
     wake();
   }
@@ -285,9 +306,9 @@
   /* ---------------------------------------------------------------- public */
   function build() {
     wrap = el('div', 'hc-wrap'); wrap.id = 'hcWrap'; wrap.hidden = true;
-    wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Photos in honeycomb view. Drag to explore, tap the centre photo to open it. Switch to grid with the layout buttons.');
+    wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Photos in honeycomb view. Drag or scroll to explore, click the centre photo to open it. Switch to grid with the layout buttons.');
     msg = el('div', 'hc-msg'); msg.hidden = true;
-    hint = el('div', 'hc-hint'); hint.textContent = 'Drag in any direction';
+    hint = el('div', 'hc-hint'); hint.textContent = 'Drag or scroll in any direction';
     try { if (localStorage.getItem('pzHoneyHint') === '1') { hint.className += ' off'; hintShown = true; } } catch (e) { }
     wrap.appendChild(msg); wrap.appendChild(hint);
     D.body.appendChild(wrap);
@@ -295,6 +316,7 @@
     wrap.addEventListener('pointermove', onMove);
     wrap.addEventListener('pointerup', onUp);
     wrap.addEventListener('pointercancel', onUp);
+    wrap.addEventListener('wheel', onWheel, { passive: false });
     wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     bar = D.getElementById('gxBar'); af = D.getElementById('afBar');
     if (window.ResizeObserver) { ro = new ResizeObserver(function () { if (on) place(); }); if (bar) ro.observe(bar); if (af) ro.observe(af); }
