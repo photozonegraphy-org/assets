@@ -123,7 +123,7 @@
     t.cnt = flag;
     var e = t.el;
     if (flag) {
-      e.dataset.imgtVariant = 'thumb'; e.dataset.imgtSurface = 'gallery'; e.dataset.imgtSrc = G.feed(); e.dataset.imgtPos = idx;
+      e.dataset.imgtVariant = G.variant ? G.variant(img) : 'thumb'; e.dataset.imgtSurface = G.surface ? G.surface() : 'gallery'; e.dataset.imgtSrc = G.feed(); e.dataset.imgtPos = idx;
       e.dataset.imgtId = img.id;
     } else {
       delete e.dataset.imgtId;
@@ -191,14 +191,16 @@
     }
 
     /* render */
-    var R = DX * 2.6, cx = W / 2, cy = H / 2, seen = {}, fast = speed() > FAST;
+    var cx = W / 2, cy = H / 2, seen = {}, fast = speed() > FAST, PUSH = 0.52;
     var center = -1, cd = 1e12, needMore = false;
     for (var i = 0; i < n; i++) {
-      var p = posOf(i), sx = cx + p[0] - cam.x, sy = cy + p[1] - cam.y;
-      if (sx < -BASE || sx > W + BASE || sy < -BASE || sy > H + BASE) continue;
+      var p = posOf(i), ox = p[0] - cam.x, oy = p[1] - cam.y, od = Math.hypot(ox, oy);
+      /* lens: photos near the middle are pushed slightly outwards so the big middle photo has room and nothing overlaps oddly */
+      var m = 1 + PUSH * (1 - sm(Math.min(1, od / (2.2 * DX)))), sx = cx + ox * m, sy = cy + oy * m;
+      if (sx < -BASE * 1.3 || sx > W + BASE * 1.3 || sy < -BASE * 1.3 || sy > H + BASE * 1.3) continue;
       if (i >= n - MORE_AHEAD) needMore = true;
-      var d = Math.hypot(sx - cx, sy - cy), tt = Math.min(1, d / R), s = 1.35 - 0.7 * sm(tt);   // neighbours stay close to full size, so the lattice stays packed
-      var op = 1 - 0.8 * sm(Math.max(0, (tt - 0.7) / 0.3));
+      var d = od * m, s = 1.5 - 0.65 * sm(Math.min(1, d / (2 * DX)));
+      var op = 1 - 0.75 * sm(Math.max(0, Math.min(1, (d / DX - 1.9) / 1.6)));
       var img = imgs[i], t = pool.get(i);
       if (!t) { t = mkTile(i); pool.set(i, t); wrap.appendChild(t.el); t.id = -1; }
       if (t.id !== img.id) bind(t, img);
@@ -297,8 +299,9 @@
     if (af && af.classList.contains('show')) b = Math.max(b, af.getBoundingClientRect().bottom);
     wrap.style.top = Math.max(0, Math.round(b)) + 'px';
     var r = wrap.getBoundingClientRect(); W = r.width; H = r.height;
-    BASE = Math.max(112, Math.min(190, Math.round(Math.min(W, H) * 0.37)));
-    DX = BASE; DY = DX * 0.866;
+    DX = Math.max(150, Math.min(300, Math.round(Math.min(W, H) * 0.46)));   // slot size: big on laptops too
+    BASE = Math.round(DX * 0.84);                                          // tile size: leaves a thin even gap between neighbours
+    DY = DX * 0.866;
     wrap.style.setProperty('--hc', BASE + 'px');
     wake();
   }
