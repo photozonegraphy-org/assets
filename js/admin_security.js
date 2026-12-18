@@ -835,6 +835,11 @@
         var v = AM_VERDICT[r.verdict] || [r.verdict, ''];
         var act = ['agree|Right', 'false_positive|Too strict', 'false_negative|Missed it'].map(function (a) { var x = a.split('|'); return '<button class="btn sm' + (r.label === x[0] ? ' pri' : '') + '" data-amlab="' + r.id + '|' + x[0] + '">' + x[1] + '</button>'; }).join(' ');
         var ref = r.ref_id > 0 && AM_REF[r.ref_type] ? ' <a href="' + AM_REF[r.ref_type] + '" target="_blank" rel="noopener">open</a>' : '';
+        if (r.ref_id > 0 && r.cur) {   // the item is published (or was): the admin can still take it down, or bring it back
+          var cb = function (d, t, c) { return ' <button class="btn sm' + (c ? ' bad' : '') + '" data-amcont="' + r.ref_type + '|' + r.ref_id + '|' + d + '">' + t + '</button>'; };
+          var gone = ['hidden', 'deleted', 'removed'].indexOf(r.cur) >= 0, ok = r.cur === 'visible' || r.cur === 'approved';
+          ref += '<div style="margin-top:6px">' + pillB(gone ? 'taken down' : (ok ? 'published' : r.cur), gone ? 'bad' : (ok ? 'good' : 'warn')) + (gone ? cb('restore', 'Restore') : (r.ref_type === 'comment' ? cb('hide', 'Hide') + cb('delete', 'Delete', 1) : cb('hide', 'Remove', 1))) + '</div>';
+        }
         return ['<span class="muted">' + e(r.created_at) + '</span>', '<a href="#users/' + e(r.user_id) + '">' + e(r.username || ('#' + r.user_id)) + '</a>', e(r.feature.replace('_', ' ')) + (Number(r.is_edit) ? ' <span class="muted">(edit)</span>' : ''),
           pillB(v[0], v[1]) + (r.mode === 'shadow' ? ' ' + pillB('shadow', 'warn') : '') + (Number(r.strike) ? ' ' + pillB('strike', 'bad') : ''),
           '<span class="muted">' + e(AM_SRC[r.source] || r.source) + '</span>', e(r.categories || '-') + (r.reason ? '<div class="muted">' + e(r.reason) + '</div>' : ''),
@@ -972,6 +977,7 @@
     if (t.dataset.ruledel) { act(post('rule_del', { id: Number(t.dataset.ruledel) }), 'Removed', route); return; }
     if (t.dataset.watchadd) { act(post('rule_add', { kind: 'watch', value: t.dataset.watchadd, note: 'from member page' }), 'Member is on the watch list', route); return; }
     if (t.dataset.amtab) { amQ.tab = t.dataset.amtab; amQ.page = 1; aimod(); return; }
+    if (t.dataset.amcont) { var ac = t.dataset.amcont.split('|'); if (ac[2] !== 'restore' && !confirm((ac[2] === 'delete' ? 'Delete' : 'Take down') + ' this ' + ac[0] + '? You can restore it from this list.')) return; act(post('aimod_content', { type: ac[0], id: Number(ac[1]), do: ac[2] }), 'Done', aimod); return; }
     if (t.dataset.amlab) { var al = t.dataset.amlab.split('|'), anote = ''; if (al[1] !== 'agree') { anote = prompt('What was wrong? (optional)', ''); if (anote === null) return; } act(post('aimod_label', { id: Number(al[0]), label: al[1], note: anote }), 'Saved', aimod); return; }
     if (t.dataset.ampause) { var ap = t.dataset.ampause.split('|'); amQ.tab = 'pauses'; amQ.who = ap[1] || ap[0]; if (location.hash !== '#aimod') location.hash = '#aimod'; else aimod(); return; }
     if (t.dataset.amunblock) { act(post('aimod_unblock', { id: Number(t.dataset.amunblock) }), 'Lifted', function () { if (cur === 'aimod') aimod(); else if (liveUser) amMemberFill(liveUser.id, liveUser.username); }); return; }
