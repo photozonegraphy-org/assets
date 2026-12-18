@@ -2417,3 +2417,6 @@ html[data-bg="1"] .mb-empty {
 .mb-stars{font-size:20px;letter-spacing:2px}
 .mb-starpick{display:flex;gap:4px;margin:8px 0}.mb-starpick button{border:0;background:none;padding:0 2px;font-size:30px;line-height:1;cursor:pointer;transition:transform .12s}.mb-starpick button:hover{transform:scale(1.15)}
 #mbRevT{width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px 12px;border:1px solid var(--mb-line);border-radius:10px;background:var(--mb-card);color:var(--mb-ink);font:inherit;resize:vertical}
+.mb-seen{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12.5px;color:var(--mb-mute)}.mb-seen svg{width:14px;height:14px;color:var(--mb-acc)}
+.mb-due{margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--mb-chip);color:var(--mb-mute);font-size:11.5px;font-weight:700}.mb-due.soon{background:#fff3e0;color:#9a5a00}.mb-due.late{background:#fdeceb;color:#b3322f}
+.mb-help kbd{display:inline-block;min-width:24px;padding:2px 7px;border:1px solid var(--mb-line);border-bottom-width:2px;border-radius:6px;background:var(--mb-soft);font:600 12px ui-monospace,Menlo,Consolas,monospace;text-align:center}

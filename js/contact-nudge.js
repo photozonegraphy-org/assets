@@ -807,6 +807,34 @@ body.pzb-lock{overflow:hidden}
     });
   }
 
+  /* ---------------- report a review shown on a profile ---------------- */
+  var REV_WHY = [['abuse', 'Rude or abusive language'], ['fake', 'Not a real client or a fake review'], ['private', 'Shares private details'], ['spam', 'Spam or advertising'], ['untrue', 'Untrue or misleading'], ['other', 'Something else']];
+  function reportReview(id) {
+    injectCss();
+    fetch(CONFIG.api + '?action=token', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
+      if (!j || !j.success) { location.href = CONFIG.loginUrl + '?next=' + encodeURIComponent(location.pathname + location.search); return; }
+      var ov = document.createElement('div'); ov.className = 'pzb-overlay';
+      ov.innerHTML = '<div class="pzb-card" style="grid-template-columns:1fr;max-width:440px;min-height:0" role="dialog" aria-modal="true" aria-label="Report a review"><button type="button" class="pzb-close" data-r="x" aria-label="Close">' + svg('x') + '</button><div class="pzb-body"><div class="pzb-inner">' +
+        '<h2 class="pzb-title">Report this review</h2><p class="pzb-lede">Tell us what is wrong. Our team reads every report. The review stays visible until we have looked at it.</p>' +
+        '<div class="pzb-field"><label for="pzrWhy">Reason</label><select id="pzrWhy">' + REV_WHY.map(function (w) { return '<option value="' + w[0] + '">' + esc(w[1]) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="pzb-field"><label for="pzrNote">More details <small>optional</small></label><textarea id="pzrNote" maxlength="300" style="min-height:90px"></textarea></div><div id="pzrErr"></div>' +
+        '<div class="pzb-nav"><button type="button" class="pzb-btn pzb-ghost" data-r="x">Cancel</button><button type="button" class="pzb-btn pzb-pri" data-r="go">Send report</button></div></div></div></div>';
+      document.body.appendChild(ov); requestAnimationFrame(function () { ov.classList.add('pzb-in'); });
+      function shut() { ov.classList.remove('pzb-in'); setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, 300); }
+      ov.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-r]') : null;
+        if (e.target === ov || (b && b.getAttribute('data-r') === 'x')) { shut(); return; }
+        if (!b || b.getAttribute('data-r') !== 'go') return;
+        b.disabled = true; var fd = new FormData(); fd.append('action', 'rev_report'); fd.append('csrf_token', j.csrf); fd.append('id', id); fd.append('reason', ov.querySelector('#pzrWhy').value); fd.append('note', ov.querySelector('#pzrNote').value);
+        fetch(CONFIG.api, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return { success: false, error: 'Unexpected server response.' }; }); }).then(function (r) {
+          if (r.success) { ov.querySelector('.pzb-inner').innerHTML = '<div class="pzb-badge">' + svg('check') + '</div><h2 class="pzb-title">' + (r.already ? 'Already reported' : 'Report sent') + '</h2><p class="pzb-lede">Thank you. Our team will look at this review.</p><div class="pzb-nav"><button type="button" class="pzb-btn pzb-pri" data-r="x">Close</button></div>'; }
+          else { b.disabled = false; ov.querySelector('#pzrErr').innerHTML = '<div class="pzb-err">' + esc(r.error || 'Could not send the report.') + '</div>'; }
+        }).catch(function () { b.disabled = false; ov.querySelector('#pzrErr').innerHTML = '<div class="pzb-err">Network error. Please try again.</div>'; });
+      });
+    }).catch(function () { /* ignore */ });
+  }
+  document.addEventListener('click', function (e) { var t = e.target.closest ? e.target.closest('[data-pzb-rev]') : null; if (t) { e.preventDefault(); reportReview(+t.getAttribute('data-pzb-rev')); } });
+
   /* ---------------- entry points ---------------- */
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target.closest('[data-pzb-open]') : null;

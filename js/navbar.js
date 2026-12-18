@@ -71,6 +71,7 @@
         {"l":"PDF & Image Studio","h":"https://opensource.photozonegraphy.com/pdf-image-studio/","ic":"file","d":"Crop and rotate images or PDF pages before exporting a combined file.","k":"open source zip","group":"PDF & documents"},
         {"l":"Text Case Converter","h":"https://opensource.photozonegraphy.com/text-case-converter/","ic":"file","d":"Switch capitalization and count words, characters and lines.","k":"text format uppercase lowercase","group":"PDF & documents"},
         {"l":"Certificate Maker","h":"/tools/certificate-maker","ic":"images","d":"Design certificates with recipient lists, signatures and QR codes.","k":"badge award batch","group":"Design & motion","sep":"Design & motion"},
+        {"l":"Business Card Studio","h":"/tools/business-card-maker","ic":"images","d":"Design double-sided cards with contact QR codes and print-ready layouts.","k":"visiting card logo CSV team AI vCard PDF","group":"Design & motion"},
         {"l":"Certificate Templates","h":"/tools/certificate-templates","ic":"images","d":"Browse designs by theme, purpose and size, then open one in the editor.","k":"gallery appreciation","group":"Design & motion"},
         {"l":"QR Code Generator","h":"/tools/qr-generator","ic":"images","d":"Create a custom QR code for a link, contact, text or Wi-Fi network.","k":"barcode logo","group":"Design & motion"},
         {"l":"Depth Motion Studio","h":"/tools/depth-motion-studio","ic":"images","d":"Animate a still photo with depth layers and camera movement.","k":"photozone parallax 2.5d gif","group":"Design & motion"},

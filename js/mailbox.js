@@ -276,39 +276,22 @@
   function refreshAll() { cclear(); loadCounts(); if (!special()) loadList(); }
 
   /* ---------------- message view ---------------- */
-  /* ---- files sent with a message: pictures, videos and PDFs show as cards (read from the Cloud share), anything else stays a link ---- */
-  function attachHtml(u) {
-    var link = '<a class="mb-attach" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(u).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>';
-    var m = /^https:\/\/(?:www\.)?photozonegraphy\.com\/cloud\/share\/([A-Za-z0-9_-]{8,160})\/?$/.exec(String(u || ''));
-    return m ? '<div class="mb-files" data-tok="' + m[1] + '" data-u="' + esc(u) + '">' + link + '</div>' : link;
-  }
-  var FC = {};
+  /* ---- files sent with a message: pictures, videos and PDFs show as cards (the server reads the Cloud share), anything else stays a link ---- */
   function fsz(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
-  function fcards(el, d) {
-    var u = el.getAttribute('data-u'), items = d.items || [], h = '';
-    items.forEach(function (x) {
-      var ext = (String(x.name).split('.').pop() || '').toUpperCase().slice(0, 4), pdf = /\.pdf$/i.test(x.name), vid = x.file_type === 'video';
-      h += '<a class="mb-fc" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.name) + '"><span class="mb-fth">' +
-        (x.preview_url ? '<img src="' + esc(x.preview_url) + '" alt="" loading="lazy" decoding="async">' : '<em>' + esc(pdf ? 'PDF' : ext || 'FILE') + '</em>') +
-        (vid ? '<i class="mb-play" aria-hidden="true"></i>' : '') + (pdf && x.preview_url ? '<i class="mb-tagpdf">PDF</i>' : '') + '</span><b>' + esc(x.name) + '</b><small>' + fsz(x.size_bytes || 0) + '</small></a>';
-    });
-    var more = (d.total || items.length) - items.length;
-    el.innerHTML = '<div class="mb-fh">' + ic('clip') + '<b>' + (d.total || items.length) + (d.total === 1 ? ' file' : ' files') + '</b><small>' + fsz(d.total_bytes || 0) + '</small>' + (d.expires_ts ? '<small>open until ' + esc(new Date(d.expires_ts * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) + '</small>' : '') + '</div>' +
-      '<div class="mb-fgrid">' + h + '</div><a class="mb-fall" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + (more > 0 ? 'Open all files (+' + more + ' more)' : 'Open and download') + '</a>';
+  function attachHtml(u, f) {
+    var link = '<a class="mb-attach" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(u).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>';
+    if (!f) return link;
+    if (f.state !== 'open' || !f.items || !f.items.length) return '<div class="mb-files">' + ic('clip') + ' <small class="mb-fnote">These files are no longer available. The link ' + (f.state === 'gone' ? 'was removed.' : 'has ended.') + '</small></div>';
+    var h = f.items.map(function (x) {
+      var ext = (String(x.name).split('.').pop() || '').toUpperCase().slice(0, 4);
+      return '<a class="mb-fc" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.name) + '"><span class="mb-fth">' + (x.thumb ? '<img src="' + esc(x.thumb) + '" alt="" loading="lazy" decoding="async">' : '<em>' + esc(x.type === 'pdf' ? 'PDF' : ext || 'FILE') + '</em>') +
+        (x.type === 'video' ? '<i class="mb-play" aria-hidden="true"></i>' : '') + (x.type === 'pdf' && x.thumb ? '<i class="mb-tagpdf">PDF</i>' : '') + '</span><b>' + esc(x.name) + '</b><small>' + fsz(x.size || 0) + '</small></a>';
+    }).join('');
+    var more = f.total - f.items.length;
+    return '<div class="mb-files"><div class="mb-fh">' + ic('clip') + '<b>' + f.total + (f.total === 1 ? ' file' : ' files') + '</b><small>' + fsz(f.bytes || 0) + '</small>' + (f.exp ? '<small>open until ' + esc(new Date(f.exp * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) + '</small>' : '') + '</div>' +
+      '<div class="mb-fgrid">' + h + '</div><a class="mb-fall" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + (more > 0 ? 'Open all files (+' + more + ' more)' : 'Open and download') + '</a></div>';
   }
-  function fillFiles(scope) {
-    Array.prototype.forEach.call((scope || root).querySelectorAll('.mb-files:not([data-done])'), function (el) {
-      el.setAttribute('data-done', '1'); var tok = el.getAttribute('data-tok'), hit = FC[tok];
-      if (hit && Date.now() - hit.at < 240000) { fcards(el, hit.d); return; }
-      fetch('/cloud/api/share-public.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok, action: 'open' }) })
-        .then(function (r) { return r.json().catch(function () { return {}; }); })
-        .then(function (d) {
-          if (d && d.items && d.items.length) { FC[tok] = { at: Date.now(), d: d }; if (document.body.contains(el)) fcards(el, d); }
-          else if (d && d.requires_password) { /* keep the plain link */ }
-          else if (document.body.contains(el)) el.insertAdjacentHTML('beforeend', '<small class="mb-fnote">These files are no longer available. The link may have ended or been turned off.</small>');
-        }).catch(function () { /* keep the plain link */ });
-    });
-  }
+  function fillFiles() { /* the server draws the cards now; kept so older callers do not break */ }
   /* ---- review of a photographer I hired (shown under my sent hiring request once they have answered) ---- */
   function starsTxt(n) { var s = ''; for (var i = 1; i <= 5; i++) s += '<span class="' + (i <= n ? 'on' : '') + '">\u2605</span>'; return s; }
   function reviewCard(d) {
@@ -319,7 +302,7 @@
     return '<section class="mb-card mb-rev due"><h3>' + ic('star') + 'How was working with ' + nm + '?</h3><p>Your review is shown on their profile and helps others choose. It takes a minute.</p>' +
       '<div class="mb-starpick" id="mbRate" role="radiogroup" aria-label="Rating">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" class="' + (v.rating >= i ? 'on' : '') + '" data-act="rate" data-v="' + i + '" role="radio" aria-label="' + i + ' star' + (i > 1 ? 's' : '') + '">\u2605</button>'; }).join('') + '</div>' +
       '<textarea id="mbRevT" maxlength="700" rows="3" placeholder="What went well? (optional, no links or contact details)">' + esc(v.text || '') + '</textarea>' +
-      '<div class="mb-lrow"><button class="mb-btn pri" data-act="revsave">Post review</button><span class="mb-hint" id="mbRevSt"></span></div></section>';
+      '<div class="mb-lrow"><button class="mb-btn pri" data-act="revsave">Post review</button><button class="mb-btn" data-act="revfix" title="Fixes spelling and hides strong words. Your meaning stays.">Improve my writing</button><span class="mb-hint" id="mbRevSt"></span></div></section>';
   }
   function paintMsg(r) {
     S.cur = r; $('#mbView').innerHTML = r.side === 'in' ? viewIn(r) : viewOut(r); fillFiles($('#mbView'));
@@ -365,9 +348,14 @@
     if (q.time_custom) h += '<p class="mb-warn">They suggested this time themselves. It may be outside the usual hours.</p>';
     return h + '<button class="mb-btn sm" data-act="ics">' + ic('cal') + 'Add to calendar</button></section>';
   }
+  function dleft(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return '';
+    var p = d.split('-'), t = Date.UTC(+p[0], +p[1] - 1, +p[2]), n = new Date(), td = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()), k = Math.round((t - td) / 864e5);
+    return k < 0 ? ' <span class="mb-due late">' + (-k) + (k === -1 ? ' day' : ' days') + ' ago</span>' : k === 0 ? ' <span class="mb-due soon">today</span>' : ' <span class="mb-due' + (k <= 3 ? ' soon' : '') + '">' + k + (k === 1 ? ' day' : ' days') + ' left</span>';
+  }
   function hireCard(q) {
     var x = q.hire; if (q.kind !== 'hire' || !x) return '';
-    return '<section class="mb-card"><h3>' + ic('brief') + 'About the job</h3>' + kvs([['Service', esc(q.topic)], ['Needed by', esc(x.deadline || '')], ['Where', esc(x.location || '')], ['Remote work', x.remote === undefined ? '' : (x.remote ? 'Yes' : 'No')], ['Budget', esc(q.budget || '')]]) + '</section>';
+    return '<section class="mb-card"><h3>' + ic('brief') + 'About the job</h3>' + kvs([['Service', esc(q.topic)], ['Needed by', x.deadline ? esc(x.deadline) + dleft(x.deadline) : ''], ['Where', esc(x.location || '')], ['Remote work', x.remote === undefined ? '' : (x.remote ? 'Yes' : 'No')], ['Budget', esc(q.budget || '')]]) + '</section>';
   }
   function chipsFor(q, extra) {
     return '<div class="mb-chips big"><span class="mb-chip">' + esc(KIND[q.kind] || 'Message') + '</span><span class="mb-chip mono">' + esc(q.ref) + '</span>' + (q.edited ? '<span class="mb-chip mb-edit">Edited for clarity</span>' : '') + (extra || '') + '</div>';
@@ -380,7 +368,7 @@
     h += '<div class="mb-vb"><h2 class="mb-vsub">' + esc(q.subject) + '</h2>' + chipsFor(q);
     h += '<div class="mb-from">' + av(o, 'lg') + '<div><b>' + esc(o.name) + '</b> <span class="mb-mail">&lt;' + esc(o.email) + '&gt;</span><small>@' + esc(o.username) + (loc ? ' &middot; ' + esc(loc) : '') + ' &middot; ' + esc(tlong(q.sent_ts)) + '</small></div></div>';
     h += q.spam ? '<details class="mb-card"><summary style="cursor:pointer;font-weight:650">Show the message</summary><div class="mb-body" style="margin:10px 0 0">' + linkify(q.message, []).replace(/\n/g, '<br>') + '</div></details>' : '<div class="mb-body">' + linkify(q.message, q.links).replace(/\n/g, '<br>') + '</div>';
-    if (q.attach) h += attachHtml(q.attach);
+    if (q.attach) h += attachHtml(q.attach, q.attach_files);
     h += hireCard(q) + meetingCard(q, q.photographer_tz, q.sender_tz || q.photographer_tz, o.name);
     h += '<section class="mb-card"><h3>' + ic('user') + 'About ' + esc(o.name.split(' ')[0]) + '</h3>' + kvs([
       ['Username', '<a href="/@' + encodeURIComponent(o.username) + '" target="_blank" rel="noopener">@' + esc(o.username) + '</a>'], ['Email', '<a href="mailto:' + esc(o.email) + '">' + esc(o.email) + '</a>'], ['Phone', esc(o.phone || '')],
@@ -430,10 +418,11 @@
     else if (q.status === 'scanning') h += '<div class="mb-alert">We are checking the links in your message. This usually takes a minute or two, then it is sent automatically.</div>';
     else if (q.status === 'pending') h += '<div class="mb-alert">Our team is checking your message. You will get an email and a notification when it is sent, usually within a few hours.</div>';
     else if (q.status === 'sent') h += '<div class="mb-alert ok"><b>Delivered.</b> ' + esc(o.name.split(' ')[0]) + ' can answer you directly at your account email. Replies can take a few days, so check your spam folder too.</div>';
+    if (d.seen) h += '<div class="mb-seen">' + ic('check') + 'Seen by ' + esc(o.name.split(' ')[0]) + ' &middot; ' + esc(tlong(d.seen)) + '</div>';
     h += reviewCard(d);
     h += '<section class="mb-card"><h3>' + ic('clock') + 'Status</h3><ol class="mb-tl">' + d.timeline.map(function (t, i) { return '<li class="' + (i === d.timeline.length - 1 ? 'now' : '') + '"><span></span><div>' + esc(t[0]) + '<small>' + esc(tlong(t[1])) + '</small></div></li>'; }).join('') + '</ol></section>';
     h += '<div class="mb-body">' + esc(q.message).replace(/\n/g, '<br>') + '</div>';
-    if (q.attach) h += attachHtml(q.attach);
+    if (q.attach) h += attachHtml(q.attach, q.attach_files);
     h += compareCard(q) + hireCard(q) + meetingCard(q, q.sender_tz || q.photographer_tz, q.photographer_tz, o.name);
     h += '<div class="mb-foot"><button class="mb-link" data-act="report">Contact the team about this message</button></div></div>';
     return h;
@@ -442,6 +431,15 @@
     'in': [['spam', 'Spam or unwanted promotion'], ['scam', 'Scam or phishing'], ['adult', 'Adult or inappropriate content'], ['harassment', 'Harassment or threats'], ['impersonation', 'Pretending to be someone else'], ['other', 'Something else']],
     out: [['delivery', 'My message was not delivered'], ['edit', 'I disagree with an edit by the team'], ['question', 'I have a question about this message'], ['other', 'Something else']]
   };
+  function helpModal() {
+    if (document.querySelector('.mb-modal.mb-help')) return;
+    var rows = [['j / k', 'Next / previous message'], ['Enter', 'Open the selected message'], ['Esc', 'Close the message'], ['c', 'Write a new message'], ['/', 'Search'], ['e', 'Archive (or move back)'], ['#', 'Delete'], ['s', 'Star'], ['u', 'Mark as unread'], ['Ctrl + Enter', 'Send a reply'], ['?', 'This help']];
+    var el = document.createElement('div'); el.className = 'mb-modal mb-help';
+    el.innerHTML = '<div class="mb-mcard" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts"><h3>Keyboard shortcuts</h3><dl class="mb-kv">' + rows.map(function (r) { return '<dt><kbd>' + esc(r[0]) + '</kbd></dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl><div class="mb-mact"><button type="button" class="mb-btn pri" data-r="x">Close</button></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('[data-r="x"]')) el.remove(); });
+    document.addEventListener('keydown', function esc2(e) { if (e.key === 'Escape') { el.remove(); document.removeEventListener('keydown', esc2); } });
+  }
   function reportModal() {
     var d = S.cur; if (!d) return; var side = d.side === 'in' ? 'in' : 'out', el = document.createElement('div'); el.className = 'mb-modal';
     el.innerHTML = '<div class="mb-mcard" role="dialog" aria-modal="true" aria-labelledby="mbRt"><h3 id="mbRt">' + (side === 'in' ? 'Report this sender' : 'Contact the team about this message') + '</h3><p class="mb-hint">Your report goes straight to our team. We never open your mailbox or your email.</p><div class="mb-radios">' +
@@ -521,12 +519,17 @@
     else if (A === 'reopen') openMsg(S.open);
     else if (A === 'rate' && S.cur && S.cur.review) { S.cur.review.rating = +a.getAttribute('data-v'); Array.prototype.forEach.call(root.querySelectorAll('#mbRate button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-v') <= S.cur.review.rating); }); }
     else if (A === 'reved' && S.cur && S.cur.review) { S.cur.review.due = true; var y0 = $('#mbView').scrollTop; paintMsg(S.cur); if (window.MBX && window.MBX.afterOpen) { /* thread is redrawn by paintMsg */ } $('#mbView').scrollTop = y0; }
+    else if (A === 'revfix' && S.cur && S.cur.review) {
+      var ta = $('#mbRevT'), st1 = $('#mbRevSt'); if (!ta || !ta.value.trim()) { if (st1) st1.textContent = 'Write a few words first.'; return; }
+      if (st1) st1.textContent = 'Checking...';
+      api('review_check', {}, { text: ta.value }).then(function (r) { var s3 = $('#mbRevSt'); if (!r.success) { if (s3) s3.textContent = r.error || 'Could not check this.'; return; } ta.value = r.text; if (s3) s3.textContent = r.held ? 'Some words need a person to look at them, so your review may appear a little later.' : (r.changed ? (r.note || 'Improved. Read it once more, then post.') : 'Looks good.'); }).catch(function () { var s4 = $('#mbRevSt'); if (s4) s4.textContent = 'Network error. Try again.'; });
+    }
     else if (A === 'revsave' && S.cur && S.cur.review) {
       var rv = S.cur.review, tx = $('#mbRevT') ? $('#mbRevT').value : '', st0 = $('#mbRevSt'); if (!rv.rating) { if (st0) st0.textContent = 'Please choose a star rating first.'; return; }
       if (st0) st0.textContent = 'Saving...';
       api('review_save', {}, { id: S.cur.req.id, rating: rv.rating, text: tx }).then(function (r) {
         if (!r.success) { var s1 = $('#mbRevSt'); if (s1) s1.textContent = r.error || 'Could not save your review.'; return; }
-        S.cur.review = { due: false, rating: rv.rating, text: tx.trim(), status: r.status }; cclear(); toast(r.status === 'pending' ? 'Thanks. Your review will appear after a quick check.' : 'Thanks. Your review is on their profile.'); paintMsg(S.cur);
+        S.cur.review = { due: false, rating: rv.rating, text: (r.text || tx).trim(), status: r.status }; cclear(); toast((r.status === 'pending' ? 'Thanks. Your review will appear after a quick check.' : 'Thanks. Your review is on their profile.') + (r.note ? ' ' + r.note : '')); paintMsg(S.cur);
       }).catch(function () { var s2 = $('#mbRevSt'); if (s2) s2.textContent = 'Network error. Try again.'; });
     }
     else if (A === 'readall') api('act', {}, { op: 'read_all' }).then(function () { toast('All marked as read'); refreshAll(); });
@@ -548,6 +551,7 @@
     else if (k === 'Enter' && document.activeElement && document.activeElement.classList.contains('mb-row')) go(S.f, +document.activeElement.getAttribute('data-id'));
     else if (k === 'Escape') { if (S.open) go(S.f, 0); }
     else if (k === 'c') { go('compose'); }
+    else if (k === '?') { helpModal(); }
     else if (k === '/') { e.preventDefault(); var q = $('#mbQ'); if (q) q.focus(); }
     else if (S.cur && !special()) {
       var id = S.cur.req.id;

@@ -3647,3 +3647,6 @@ a.pv-honor:focus-visible{outline:2px solid var(--hc);outline-offset:2px}
 .pv-role-admin{--rc:#e5484d}.pv-role-moderator{--rc:#f08a24}.pv-role-scurator{--rc:#8e5bd6}.pv-role-curator{--rc:#3e8ef7}.pv-role-jcurator{--rc:#22a6b3}.pv-role-acurator{--rc:#2fa86a}.pv-role-juror{--rc:#c9a227}
 @keyframes pvRoleGlow{0%,100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--rc) 45%,transparent),0 0 0 0 transparent}50%{box-shadow:0 0 0 1px color-mix(in srgb,var(--rc) 70%,transparent),0 0 12px 1px color-mix(in srgb,var(--rc) 45%,transparent)}}
 @media(prefers-reduced-motion:reduce){.pv-role{animation:none}}
+.hire-ver{margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--ok-soft,#e8f5ee);color:var(--ok,#1d7a47);font-style:normal;font-size:11px;font-weight:700}
+.hire-resp{margin:12px 0 0;font-size:12.5px;color:var(--ink-2,#4a505a)}
+.hire-rev-rp{margin-left:8px;padding:0;border:0;background:none;color:var(--ink-3,#79808b);font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}.hire-rev-rp:hover{color:var(--danger,#c4372d)}

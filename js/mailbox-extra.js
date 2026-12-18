@@ -41,7 +41,7 @@
     return '<div class="mb-bub' + (t.mine ? ' me' : '') + '"><div class="mb-bh"><b>' + esc(t.mine ? 'You' : t.name) + '</b><span>' + esc(H.tlong(t.ts)) + '</span>' +
       (t.via === 'gmail' ? '<span class="mb-via">Sent from Gmail</span>' : '') + (t.label ? '<span class="mb-bstat">' + esc(t.label) + '</span>' : '') + '</div>' +
       '<div>' + esc(t.body).replace(/\n/g, '<br>') + '</div>' +
-      (t.attach ? '<div style="margin:8px 0 0">' + H.attachHtml(t.attach) + '</div>' : '') + shareInfo(t.attach_info) + '</div>';
+      (t.attach ? '<div style="margin:8px 0 0">' + H.attachHtml(t.attach, t.attach_files) + '</div>' : '') + shareInfo(t.attach_info) + '</div>';
   }
   function schedListHtml(rows) {
     rows = rows || []; if (!rows.length) return '';
@@ -64,7 +64,7 @@
       '<button type="button" class="mb-btn" data-x="sched" id="mbxSchedBtn" title="Choose a time to send this reply">' + ic('clock') + 'Send later</button>' +
       '<button type="button" class="mb-btn pri" data-x="send" id="mbxSend">' + ic('send') + 'Send reply</button></div>' +
       '<div class="mb-card mb-schedbox" id="mbxSchedBox" hidden><h3>' + ic('clock') + 'Send this reply later</h3><div class="mb-quick">' +
-      '<button type="button" class="mb-btn sm" data-q="1h">In 1 hour</button><button type="button" class="mb-btn sm" data-q="tom">Tomorrow 9:00</button><button type="button" class="mb-btn sm" data-q="mon">Monday 9:00</button></div>' +
+      '<button type="button" class="mb-btn sm" data-q="1h">In 1 hour</button><button type="button" class="mb-btn sm" data-q="tom">Tomorrow ' + (r.reply.sched_hour || 9) + ':00</button><button type="button" class="mb-btn sm" data-q="mon">Monday ' + (r.reply.sched_hour || 9) + ':00</button></div>' +
       '<div class="mb-inl" style="margin-top:10px"><input type="datetime-local" id="mbxSchedAt" aria-label="Date and time"><button type="button" class="mb-btn pri sm" data-x="schedgo">Schedule</button><button type="button" class="mb-btn sm" data-x="schedx">Close</button></div>' +
       '<p class="mb-hint" style="margin:8px 0 0">Your time zone: <b id="mbxSchedTz"></b>. The reply is checked and sent at that time. If it cannot be sent you get a notification.</p></div>' +
       '<div class="mb-cnote" id="mbxNote">' + esc(p.used + ' of ' + p.max + ' replies used in the last 24 hours. Replies with links are scanned for about a minute before they go out.') + '</div>' +
@@ -115,7 +115,9 @@
         var x = (cache.snippets.rows || []).filter(function (q) { return String(q.id) === sel.value; })[0]; if (!x) return;
         var first = (r.other && r.other.name ? r.other.name : '').split(' ')[0];
         var txt = fill(x.body, { name: first, first: first, ref: r.req.ref, subject: r.req.subject });
-        var cur = ta.value.trim(); ta.value = (cur ? cur + '\n\n' : '') + txt; sel.value = ''; ta.focus(); save();
+        var cur = ta.value.trim(); ta.value = (cur ? cur + '\n\n' : '') + txt; sel.value = ''; ta.focus();
+        if (x.attach) { if (x.attach_state === 'ended' || x.attach_state === 'gone') toast('The files saved with this reply are no longer available. Add them again in Settings.'); else X.pickAttach(x.attach); }
+        save();
       });
     });
     var undoT = 0, undoOn = false;
@@ -124,8 +126,8 @@
     function quick(k) {
       var d = new Date();
       if (k === '1h') d = new Date(Date.now() + 3600e3);
-      else if (k === 'tom') { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); }
-      else { var add = (8 - d.getDay()) % 7 || 7; d.setDate(d.getDate() + add); d.setHours(9, 0, 0, 0); }
+      else if (k === 'tom') { d.setDate(d.getDate() + 1); d.setHours(r.reply.sched_hour || 9, 0, 0, 0); }
+      else { var add = (8 - d.getDay()) % 7 || 7; d.setDate(d.getDate() + add); d.setHours(r.reply.sched_hour || 9, 0, 0, 0); }
       $('#mbxSchedAt').value = localStr(d);
     }
     function schedule() {
@@ -331,6 +333,10 @@
     } else if (t === 'notify') {
       h += sw('notify_web', p.notify_web, 'Notifications on PhotoZone Graphy', 'A notification when a new request or reply arrives.') + sw('notify_email_replies', p.notify_email_replies, 'Email me about new replies') + sw('email_received', p.email_received, 'Email me when a request is delivered to me') +
         sw('email_sent', p.email_sent, 'Email me when my message is delivered', 'Status emails for messages you send.') + sw('email_rejected', p.email_rejected, 'Email me when my message could not be sent') + sw('web_sender_updates', p.web_sender_updates, 'Notifications for the status of my messages');
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Privacy and reminders</h3>' + sw('share_seen', p.share_seen, 'Let people see when I opened their message', 'They see \u201cSeen\u201d with the date. Turn it off and nobody knows when you read it.') +
+        '<div class="mb-sr"><div><b>Remind me about requests I have not answered</b><small>One reminder, after this many days.</small></div><select data-sel="remind_new_days">' + [[0, 'Never'], [1, 'After 1 day'], [2, 'After 2 days'], [3, 'After 3 days'], [5, 'After 5 days'], [7, 'After 7 days']].map(function (o) { return '<option value="' + o[0] + '"' + (+p.remind_new_days === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+        sw('remind_deadline', p.remind_deadline, 'Remind me before a hiring deadline', 'A notification 3 days before the date the person needs the work.') + sw('remind_review', p.remind_review, 'Ask me to review photographers I hired', 'A reminder a week after they answered or you accepted a quote.') +
+        '<div class="mb-sr"><div><b>Time for \u201cTomorrow\u201d and \u201cMonday\u201d when scheduling</b></div><select data-sel="sched_hour">' + [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20].map(function (o) { return '<option value="' + o + '"' + (+p.sched_hour === o ? ' selected' : '') + '>' + o + ':00</option>'; }).join('') + '</select></div>';
       h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Quiet hours</h3><p class="mb-hint">No emails from the Clients system during these hours. New messages still arrive in your mailbox.</p>' + sw('quiet_on', p.quiet_on, 'Turn on quiet hours');
       if (p.quiet_on) h += '<div class="mb-sr"><div><b>From</b></div><input type="time" data-sel="quiet_from" value="' + esc(p.quiet_from) + '"></div><div class="mb-sr"><div><b>Until</b></div><input type="time" data-sel="quiet_to" value="' + esc(p.quiet_to) + '"></div><div class="mb-sr"><div><b>Time zone</b><small>' + esc(p.quiet_tz || tz() || 'UTC') + '</small></div></div>';
     } else {
@@ -349,11 +355,25 @@
     view().innerHTML = h;
     if (SP.tab === 'reply') drawSnippets(); if (SP.tab === 'data' && !SP.prot) api('protection').then(function (j) { if (j.success) { SP.prot = j.p; if (S.f === 'settings' && SP.tab === 'data') { $('#mbxSB').innerHTML = settingsBody(); } } });
   }
+  function snNote(t) { var e = $('#mbxSnAt'); if (e) e.textContent = t || 'No files.'; }
+  function snLoadSend() { if (window.PZCloudSend) return Promise.resolve(); return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.photozonegraphy.com/js/pz-cloud-send.js?v=1'; s.onload = ok; s.onerror = function () { no(new Error('Could not load the uploader.')); }; document.head.appendChild(s); }); }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'mbxSnF') return;
+    var fl = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (!fl.length) return;
+    var cfg = (cache.snippets && cache.snippets.attach_cfg) || { files: 3, mb: 25, days: 30, folder: 'Client files' };
+    if (fl.length > cfg.files) { toast('Your plan allows up to ' + cfg.files + ' files here.'); return; }
+    if (fl.reduce(function (a, f) { return a + f.size; }, 0) > cfg.mb * 1048576) { toast('That is over your ' + cfg.mb + ' MB limit.'); return; }
+    snLoadSend().then(function () {
+      if (fl.some(function (f) { return !window.PZCloudSend.kind(f); })) throw new Error('Only pictures, videos and PDF files can be added.');
+      return window.PZCloudSend.upload({ files: fl, path: cfg.folder + '/Saved replies', label: 'Saved reply files', days: cfg.days, onStatus: snNote });
+    }).then(function (r) { $('#mbxSnA').value = r.url; snNote(r.n + (r.n === 1 ? ' file' : ' files') + ' attached. Press Save reply to keep them.'); })
+      .catch(function (err) { snNote(''); toast((err && err.message) || 'Could not upload the files.'); });
+  });
   function drawSnippets() {
     loadSnippets(true).then(function (s) {
       var el = $('#mbxSn'); if (!el) return;
-      el.innerHTML = (s.rows || []).map(function (x) { return '<div class="mb-snip-row"><div><b>' + esc(x.title) + '</b><small>' + esc(x.body) + '</small></div><button class="mb-btn sm" data-n="edit" data-id="' + x.id + '">Edit</button><button class="mb-ibtn" data-n="del" data-id="' + x.id + '" aria-label="Delete">' + ic('trash') + '</button></div>'; }).join('') +
-        '<div class="mb-card" style="margin-top:12px"><div class="mb-fld"><label for="mbxSnT">Name</label><input id="mbxSnT" maxlength="60" type="text"></div><div class="mb-fld"><label for="mbxSnB">Text</label><textarea id="mbxSnB" maxlength="2000"></textarea></div><input type="hidden" id="mbxSnId" value="0"><button class="mb-btn pri" data-n="save">Save reply</button> <small class="mb-hint">' + (s.rows || []).length + ' of ' + s.max + ' used</small></div>';
+      el.innerHTML = (s.rows || []).map(function (x) { return '<div class="mb-snip-row"><div><b>' + esc(x.title) + (x.attach ? ' <span class="mb-ctag">' + (x.attach_state === 'open' ? x.attach_n + (x.attach_n === 1 ? ' file' : ' files') : x.attach_state === 'link' ? 'link' : 'files ended') + '</span>' : '') + '</b><small>' + esc(x.body) + '</small></div><button class="mb-btn sm" data-n="edit" data-id="' + x.id + '">Edit</button><button class="mb-ibtn" data-n="del" data-id="' + x.id + '" aria-label="Delete">' + ic('trash') + '</button></div>'; }).join('') +
+        '<div class="mb-card" style="margin-top:12px"><div class="mb-fld"><label for="mbxSnT">Name</label><input id="mbxSnT" maxlength="60" type="text"></div><div class="mb-fld"><label for="mbxSnB">Text</label><textarea id="mbxSnB" maxlength="2000"></textarea></div><div class="mb-fld"><label>Files <small>optional: pictures, videos or PDF, sent every time you use this reply</small></label><div id="mbxSnAt" class="mb-hint">No files.</div><input type="file" id="mbxSnF" multiple hidden accept="image/*,video/*,application/pdf"><button type="button" class="mb-btn sm" data-n="snpick">Add files</button> <button type="button" class="mb-lk" data-n="snclear">Remove files</button></div><input type="hidden" id="mbxSnId" value="0"><input type="hidden" id="mbxSnA" value=""><button class="mb-btn pri" data-n="save">Save reply</button> <small class="mb-hint">' + (s.rows || []).length + ' of ' + s.max + ' used</small></div>';
     });
   }
   function encodeWebp(img) {
@@ -395,9 +415,11 @@
       var a = n.getAttribute('data-n'), id = +n.getAttribute('data-id');
       if (a === 'save') {
         var t = $('#mbxSnT').value.trim(), bd = $('#mbxSnB').value.trim(); if (!t || !bd) { toast('Give it a name and some text.'); return; }
-        api('snippet_save', {}, { id: +$('#mbxSnId').value, title: t, body: bd }).then(function (j) { if (j.success) { toast('Saved.'); cache.snippets = null; drawSnippets(); } else toast(j.error || 'Could not save.'); });
+        api('snippet_save', {}, { id: +$('#mbxSnId').value, title: t, body: bd, attach: $('#mbxSnA').value }).then(function (j) { if (j.success) { toast('Saved.'); cache.snippets = null; drawSnippets(); } else toast(j.error || 'Could not save.'); });
       } else if (a === 'del') api('snippet_delete', {}, { id: id }).then(function () { cache.snippets = null; drawSnippets(); });
-      else if (a === 'edit') { var x = (cache.snippets.rows || []).filter(function (q) { return +q.id === id; })[0]; if (x) { $('#mbxSnT').value = x.title; $('#mbxSnB').value = x.body; $('#mbxSnId').value = x.id; $('#mbxSnT').focus(); } }
+      else if (a === 'edit') { var x = (cache.snippets.rows || []).filter(function (q) { return +q.id === id; })[0]; if (x) { $('#mbxSnT').value = x.title; $('#mbxSnB').value = x.body; $('#mbxSnId').value = x.id; $('#mbxSnA').value = x.attach_state === 'ended' || x.attach_state === 'gone' ? '' : (x.attach || ''); snNote(x.attach_state === 'open' ? x.attach_n + ' file(s) attached.' : x.attach_state === 'link' ? 'A link is attached.' : x.attach ? 'The saved files ended. Add them again.' : ''); $('#mbxSnT').focus(); } }
+      else if (a === 'snpick') { var fi0 = $('#mbxSnF'); if (fi0) fi0.click(); }
+      else if (a === 'snclear') { $('#mbxSnA').value = ''; snNote(''); }
     }
   });
   document.addEventListener('change', function (e) {
