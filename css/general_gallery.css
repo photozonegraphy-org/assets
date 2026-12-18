@@ -401,3 +401,20 @@ html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display
 @keyframes hcspin { to { transform: rotate(360deg); } }
 .hc-hint { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10000; background: rgba(30,30,30,.92); color: #fff; border-radius: 20px; padding: 9px 14px; font-weight: 600; font-size: 13px; white-space: nowrap; transition: opacity .4s; pointer-events: none; }
 .hc-hint.off { opacity: 0; }
+
+/* honeycomb mode: a slim bar (small search + layout switch); feeds, sorting, categories and tags step aside */
+@media (max-width: 760px) {
+  html.gx-honey .gx-tabs, html.gx-honey .gx-select, html.gx-honey #tagsToggle, html.gx-honey .gx-chips-wrap, html.gx-honey #tagsPanel { display: none !important; }
+  html.gx-honey .gx-bar-in { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
+  html.gx-honey .gx-search { flex: 1 1 auto; max-width: none; min-width: 0; }
+  html.gx-honey .gx-search input { height: 34px; font-size: .85rem; padding-left: 32px; border-radius: 17px; }
+  html.gx-honey .gx-search i { left: 12px; font-size: .72rem; }
+  html.gx-honey .gx-lay { margin-left: 0; flex: none; }
+  html.gx-honey .gx-lay button { width: 34px; height: 30px; }
+  html.gx-honey .af-bar { padding: 6px 12px 0; }
+}
+.hc-cap { left: 5px; right: 5px; bottom: 5px; padding: 4px 6px; border-radius: 9px; font-size: 9px; display: flex; align-items: center; gap: 5px; }
+.hc-ava { flex: none; width: 18px; height: 18px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.25); display: grid; place-items: center; font-size: 8px; }
+.hc-txt { min-width: 0; flex: 1; }
+.hc-cap b { font-size: 9.5px; }
+.hc-cap span { font-size: 8.5px; }

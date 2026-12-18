@@ -6,7 +6,7 @@
  *   motion     drag with inertia, then snap to the nearest photo. Size and opacity depend on the distance from the middle.
  *   loading    only tiles on screen exist (a recycled pool). A tile loads its small picture (thumb_url) once it is big
  *              enough to see and the camera is slow. The full picture (image_url) loads ONLY for the middle tile,
- *              after DWELL ms of stillness, and never on data saver / 2G. At most 4 full pictures are kept.
+ *              after DWELL ms (1 second) of stillness, and never on data saver / 2G. At most 4 full pictures are kept.
  *              The next page is requested when the lattice runs low (same call the grid's infinite scroll uses).
  *   analytics  nothing new is invented. A tile gets the usual data-imgt-* attributes (surface "gallery", same lane and
  *              position as the grid) only while it is big, clear and its small picture has loaded; img_track.js then
@@ -19,7 +19,7 @@
   if (!G) return;
 
   var D = document, HTML = D.documentElement;
-  var DWELL = 2000, MAX_HD = 4, MORE_AHEAD = 14;
+  var DWELL = 1000, MAX_HD = 4, MORE_AHEAD = 14;
   var DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -94,9 +94,14 @@
     t.ring.setAttribute('stroke-dasharray', '0 100');
     t.thumb.alt = altOf(img);
     t.cap.textContent = '';
+    var av;                                         // photographer's picture; its file is fetched only when the caption shows
+    if (img.profile_image) { av = el('img', 'hc-ava'); av.alt = ''; av.decoding = 'async'; av.setAttribute('data-src', img.profile_image); }
+    else { av = el('span', 'hc-ava'); av.textContent = (img.full_name || '?').charAt(0).toUpperCase(); }
+    var tx = el('div', 'hc-txt');
     var b = el('b'); b.textContent = img.title || 'Untitled';
     var s = el('span'); s.textContent = img.full_name || '';
-    t.cap.appendChild(b); t.cap.appendChild(s);
+    tx.appendChild(b); tx.appendChild(s);
+    t.cap.appendChild(av); t.cap.appendChild(tx);
   }
   function dropPics(t) {                          // stop downloads nobody needs any more
     if (t.thumb.getAttribute('src')) t.thumb.removeAttribute('src');
@@ -135,6 +140,10 @@
       old.el.classList.remove('hd');
       if (old.det.getAttribute('src')) old.det.removeAttribute('src');
     }
+  }
+  function showAva(t) {
+    var a = t.cap.firstChild;
+    if (a && a.tagName === 'IMG' && !a.getAttribute('src')) a.src = a.getAttribute('data-src');
   }
   function clearDwell() {
     if (dwellI >= 0) {
@@ -206,10 +215,10 @@
     if (center >= 0 && still && cd < DX * 0.3) {
       var ct = pool.get(center);
       if (dwellI !== center) { clearDwell(); dwellI = center; dwellAt = now; ct.el.classList.add('dw'); }
-      var pr = Math.min(1, (now - dwellAt) / (REDUCE ? 600 : DWELL));
+      var pr = Math.min(1, (now - dwellAt) / (REDUCE ? 400 : DWELL));
       ct.ring.setAttribute('stroke-dasharray', (pr * 100).toFixed(1) + ' 100');
       if (pr >= 1) {
-        if (!ct.dw) { ct.dw = true; ct.el.classList.remove('dw'); ct.el.classList.add('cp'); startDetail(ct, imgs[center]); }
+        if (!ct.dw) { ct.dw = true; ct.el.classList.remove('dw'); ct.el.classList.add('cp'); showAva(ct); startDetail(ct, imgs[center]); }
       } else keepGoing = true;
     } else if (dwellI >= 0) clearDwell();
 
@@ -267,7 +276,7 @@
     if (af && af.classList.contains('show')) b = Math.max(b, af.getBoundingClientRect().bottom);
     wrap.style.top = Math.max(0, Math.round(b)) + 'px';
     var r = wrap.getBoundingClientRect(); W = r.width; H = r.height;
-    BASE = Math.max(74, Math.min(112, Math.round(Math.min(W, H) * 0.236)));
+    BASE = Math.max(92, Math.min(138, Math.round(Math.min(W, H) * 0.29)));
     DX = BASE * 1.1; DY = DX * 0.866;
     wrap.style.setProperty('--hc', BASE + 'px');
     wake();
