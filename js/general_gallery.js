@@ -1092,7 +1092,7 @@ const PZGal = {
 };
 window.PZGal = PZGal;   // top-level const is not a window property
 const LAYOUT_KEY = 'pzGalleryLayout';
-const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218e';
+const HC_URL = 'https://cdn.photozonegraphy.com/js/gallery_honeycomb.js?v=20261218f';
 let hcLoad = null;
 function ensureHoney() {
   if (PZGal.hc) return Promise.resolve(PZGal.hc);

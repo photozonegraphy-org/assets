@@ -381,7 +381,7 @@ html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display
 .hc-wrap { position: fixed; left: 0; right: 0; bottom: 0; top: 120px; z-index: 40; overflow: hidden; background: var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; --hc: 92px; }
 .hc-wrap[hidden] { display: none; }
 .hc-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 9999; background: radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0) 62%, rgba(255,255,255,.5) 88%, #fff 108%); }
-.hc-t { position: absolute; left: 0; top: 0; width: var(--hc); height: var(--hc); border-radius: 28%; overflow: hidden; background: var(--soft-2); will-change: transform, opacity; contain: layout; }
+.hc-t { position: absolute; left: 0; top: 0; width: var(--hc); height: var(--hc); border-radius: 26%; overflow: hidden; background: var(--soft-2); will-change: transform, opacity; contain: layout; }
 .hc-i, .hc-d { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
 .hc-i { opacity: 0; transition: opacity .35s var(--ease); }
 .hc-t.ld .hc-i { opacity: 1; }
@@ -420,3 +420,8 @@ html.gx-honey .gx-head, html.gx-honey .gx-res, html.gx-honey .gal-wrap { display
 
 /* no loading ring: the 1-second wait is silent, the caption simply appears */
 .hc-ring { display: none !important; }
+
+/* caption sits clear of the rounded corners so the photographer's picture and name are never clipped */
+.hc-cap { left: 12%; right: 12%; bottom: 8%; padding: 4px 8px 4px 5px; background: rgba(15,18,22,.74); border-radius: 999px; }
+.hc-ava { width: 20px; height: 20px; font-size: 9px; color: #fff; }
+.hc-cap b, .hc-cap span { text-shadow: 0 1px 2px rgba(0,0,0,.4); }

@@ -191,7 +191,7 @@
     }
 
     /* render */
-    var cx = W / 2, cy = H / 2, seen = {}, fast = speed() > FAST, PUSH = 0.52;
+    var cx = W / 2, cy = H / 2, seen = {}, fast = speed() > FAST, PUSH = 0.45;
     var center = -1, cd = 1e12, needMore = false;
     for (var i = 0; i < n; i++) {
       var p = posOf(i), ox = p[0] - cam.x, oy = p[1] - cam.y, od = Math.hypot(ox, oy);
@@ -199,7 +199,7 @@
       var m = 1 + PUSH * (1 - sm(Math.min(1, od / (2.2 * DX)))), sx = cx + ox * m, sy = cy + oy * m;
       if (sx < -BASE * 1.3 || sx > W + BASE * 1.3 || sy < -BASE * 1.3 || sy > H + BASE * 1.3) continue;
       if (i >= n - MORE_AHEAD) needMore = true;
-      var d = od * m, s = 1.5 - 0.65 * sm(Math.min(1, d / (2 * DX)));
+      var d = od * m, s = 1.45 - 0.45 * sm(Math.min(1, d / (2 * DX)));
       var op = 1 - 0.75 * sm(Math.max(0, Math.min(1, (d / DX - 1.9) / 1.6)));
       var img = imgs[i], t = pool.get(i);
       if (!t) { t = mkTile(i); pool.set(i, t); wrap.appendChild(t.el); t.id = -1; }
@@ -299,8 +299,8 @@
     if (af && af.classList.contains('show')) b = Math.max(b, af.getBoundingClientRect().bottom);
     wrap.style.top = Math.max(0, Math.round(b)) + 'px';
     var r = wrap.getBoundingClientRect(); W = r.width; H = r.height;
-    DX = Math.max(150, Math.min(300, Math.round(Math.min(W, H) * 0.46)));   // slot size: big on laptops too
-    BASE = Math.round(DX * 0.84);                                          // tile size: leaves a thin even gap between neighbours
+    DX = Math.max(160, Math.min(340, Math.round(Math.min(W, H) * 0.5)));    // slot size: big on laptops too
+    BASE = Math.round(DX * 0.92);                                          // tile size: nearly fills its slot, so the lattice looks like a mosaic
     DY = DX * 0.866;
     wrap.style.setProperty('--hc', BASE + 'px');
     wake();
