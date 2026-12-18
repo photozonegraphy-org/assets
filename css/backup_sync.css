@@ -1,0 +1,69 @@
+/* Settings: Backup and Sync (panel-backup). Uses the settings colours; works on phones. */
+#panel-backup{--bs-line:var(--st-line,#d5dbd8);--bs-ink:var(--st-ink,#16191a);--bs-mute:var(--st-mute,#5d6662);--bs-acc:var(--st-accent,#0b6e5c)}
+#panel-backup .bs-bar-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px}
+#panel-backup .bs-conn{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--bs-ink);flex:1 1 260px;line-height:1.4}
+#panel-backup .bs-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#b8bfbc;margin-top:5px}
+#panel-backup .bs-conn.on .bs-dot{background:#1a9b5b;box-shadow:0 0 0 4px #1a9b5b22}
+#panel-backup .bs-conn.off .bs-dot{background:#d08a1a}
+#panel-backup .bs-card{border:1px solid var(--bs-line);border-radius:14px;padding:14px 16px;margin:0 0 14px;background:#fff}
+#panel-backup .bs-card p{margin:6px 0;font-size:14px;color:var(--bs-mute)}
+#panel-backup .bs-warn{border-color:#e4c98a;background:#fff9ec}
+#panel-backup .bs-sub{font-size:13px;color:var(--bs-mute)}
+#panel-backup .bs-setup>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+#panel-backup .bs-steps{margin:12px 0 4px;padding-left:20px;display:grid;gap:14px;font-size:14px;line-height:1.5}
+#panel-backup .bs-steps code,#panel-backup .bs-card code{background:#f1f3f2;border-radius:6px;padding:1px 6px;font-size:12.5px;word-break:break-all}
+#panel-backup .bs-os{display:flex;gap:6px;margin:8px 0 6px;flex-wrap:wrap}
+#panel-backup .bs-tab{border:1px solid var(--bs-line);background:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}
+#panel-backup .bs-tab.on{background:var(--bs-ink);color:#fff;border-color:var(--bs-ink)}
+#panel-backup .bs-cmd{display:flex;gap:8px;align-items:center;background:#f6f8f7;border:1px solid var(--bs-line);border-radius:10px;padding:8px 10px}
+#panel-backup .bs-cmd[hidden]{display:none}
+#panel-backup .bs-cmd code{flex:1;background:none;padding:0;font-size:12.5px}
+#panel-backup .bs-head{display:flex;align-items:center;justify-content:space-between;margin:20px 0 10px}
+#panel-backup .bs-head h3{margin:0;font-size:16px}
+#panel-backup .bs-empty{border:1px dashed var(--bs-line);border-radius:12px;padding:18px;text-align:center;color:var(--bs-mute);font-size:14px}
+#panel-backup .bs-jobs,#panel-backup .bs-runs{display:grid;gap:10px}
+#panel-backup .bs-job,#panel-backup .bs-run{border:1px solid var(--bs-line);border-radius:14px;padding:14px 16px;background:#fff}
+#panel-backup .bs-job-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#panel-backup .bs-name{font-weight:600;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#panel-backup .bs-btns{display:flex;gap:8px}
+#panel-backup .bs-info{font-size:13px;color:var(--bs-mute);margin-top:4px;line-height:1.45}
+#panel-backup .bs-last{font-size:13px;color:var(--bs-mute);margin-top:2px}
+#panel-backup .bs-acts{display:flex;gap:16px;margin-top:10px}
+#panel-backup .bs-link{background:none;border:0;padding:0;font:inherit;font-size:13px;color:var(--bs-ink);text-decoration:underline;cursor:pointer}
+#panel-backup .bs-link:disabled{opacity:.45;cursor:default}
+#panel-backup .bs-del{color:#b3392c}
+#panel-backup .bs-live{margin-top:12px;padding:12px;border-radius:12px;background:#f6f8f7;border:1px solid var(--bs-line)}
+#panel-backup .bs-live[hidden]{display:none}
+#panel-backup .bs-live.good{background:#effaf3;border-color:#bfe3cc}
+#panel-backup .bs-live.bad{background:#fff3f1;border-color:#efc4be}
+#panel-backup .bs-ltop{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+#panel-backup .bs-prog{height:8px;border-radius:99px;background:#dfe5e2;overflow:hidden;margin:8px 0;position:relative}
+#panel-backup .bs-prog i{display:block;height:100%;width:0;background:var(--bs-ink);border-radius:99px;transition:width .6s ease}
+#panel-backup .bs-prog.full i{width:100%}
+#panel-backup .bs-prog.ind i{width:35%;position:absolute;animation:bsInd 1.3s ease-in-out infinite}
+@keyframes bsInd{0%{left:-35%}100%{left:100%}}
+#panel-backup .bs-meta{font-size:13px;color:var(--bs-mute);line-height:1.45}
+#panel-backup .bs-file{font-size:12px;color:var(--bs-mute);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel-backup .bs-form h3{margin:0 0 6px;font-size:16px}
+#panel-backup .bs-form[hidden]{display:none}
+#panel-backup .bs-l{display:block;font-weight:600;font-size:13px;margin:14px 0 6px}
+#panel-backup .bs-form .input{width:100%}
+#panel-backup .bs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#panel-backup .bs-row>.input{flex:1 1 200px;width:auto}
+#panel-backup .bs-row>.input[hidden]{display:none}
+#panel-backup .bs-more{margin:12px 0}
+#panel-backup .bs-more>summary{cursor:pointer;font-weight:500;padding:4px 0}
+#panel-backup .bs-more-in{padding-top:8px;display:grid;gap:4px}
+#panel-backup .bs-cap{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--bs-mute)}
+#panel-backup .bs-cap .input{width:auto;flex:0 1 auto}
+#panel-backup .bs-days{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:6px 0}
+#panel-backup .bs-days .bs-cap{flex:1 0 100%}
+#panel-backup .bs-chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0;cursor:pointer}
+#panel-backup .bs-chk input{width:16px;height:16px;margin:0}
+#panel-backup .bs-chart{display:flex;align-items:flex-end;gap:3px;height:70px;margin:8px 0}
+#panel-backup .bs-chart>div{flex:1;min-width:4px}
+#panel-backup .bs-table{width:100%;border-collapse:collapse;font-size:13px}
+#panel-backup .bs-table th{text-align:left;font-weight:600}
+#panel-backup .bs-notes ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--bs-mute);display:grid;gap:6px}
+@media (max-width:560px){#panel-backup .bs-btns{width:100%}#panel-backup .bs-btns .btn{flex:1}}
+@media (prefers-reduced-motion:reduce){#panel-backup .bs-prog i{transition:none}#panel-backup .bs-prog.ind i{animation:none;width:100%;opacity:.4}}

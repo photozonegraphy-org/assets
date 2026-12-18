@@ -15,7 +15,7 @@
  * Every action is written to a log file in the config folder and one summary line is sent to your Backups page in Settings. */
 'use strict';
 const fs = require('fs'), fsp = fs.promises, os = require('os'), path = require('path'), cp = require('child_process');
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 if (!/^https:\/\//i.test(API) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(API)) { console.error('PZ_API must start with https:// (your token is never sent over plain http).'); process.exit(1); }
@@ -63,6 +63,20 @@ async function api(r, body, query) {
     if (!res.ok || j.success === false) { const e = new Error(j.error || j.message || 'Request failed (' + res.status + ')'); e.status = res.status; throw e; }
     return j.data !== undefined ? j.data : j;
   }
+}
+/* live progress for the website (Settings, Backup and Sync): one small update about every 2 seconds. It never slows a run and a failed update is ignored. The answer says whether you pressed Stop there. */
+const PG = { on: false, last: 0, busy: false, stop: false, name: '', s: {}, sb: 0, st: 0 };
+function progBegin(name) { Object.assign(PG, { on: true, last: 0, busy: false, stop: false, name, sb: 0, st: Date.now(), s: { phase: 'scanning', file: '', files_total: 0, files_done: 0, bytes_total: 0, bytes_done: 0, skipped: 0, failed: 0, speed: 0, note: '' } }); progSend(true, true); }
+function prog(patch, force) { if (!PG.on) return; Object.assign(PG.s, patch); progSend(force, false); }
+function progEnd(phase, note) { if (!PG.on) return Promise.resolve(); PG.s.phase = phase; PG.s.note = String(note || '').slice(0, 190); PG.s.file = ''; PG.s.speed = 0; return progSend(true, false).finally(() => { PG.on = false; }); }
+async function progSend(force, begin) {
+  const now = Date.now(); if (!force && (PG.busy || now - PG.last < 2000)) return; if (PG.busy) { await sleep(500); if (PG.busy) return; }
+  PG.busy = true; PG.last = now;
+  try {
+    const dt = (now - PG.st) / 1000; if (dt >= 1) { const inst = Math.max(0, (PG.s.bytes_done - PG.sb) / dt); PG.s.speed = Math.round(PG.s.speed ? PG.s.speed * 0.6 + inst * 0.4 : inst); PG.sb = PG.s.bytes_done; PG.st = now; }
+    const res = await fetch(API + '?r=sync_progress', { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json', 'User-Agent': 'photozone-sync/' + VERSION }, body: JSON.stringify(Object.assign({ r: 'sync_progress', job: PG.name, begin: !!begin }, PG.s)), signal: AbortSignal.timeout(8000) });
+    const j = await res.json().catch(() => null); const d = j && (j.data !== undefined ? j.data : j); if (d && d.stop) PG.stop = true;
+  } catch (_) { /* progress is only for the display */ } finally { PG.busy = false; }
 }
 const RETRY_MS = Number(process.env.PZ_RETRY_MS) || 2000;
 async function putBytes(url, contentType, buf) {
@@ -125,7 +139,8 @@ async function pool(items, n, fn) { let i = 0; const run = async () => { while (
 async function runJob(name, job, opts) {
   jobName = name; const t0 = Date.now();
   const S = { up: 0, down: 0, skip: 0, fail: 0, bytesUp: 0, bytesDown: 0, firstError: '' };
-  const fail = (rel, e) => { S.fail++; if (!S.firstError) S.firstError = rel + ': ' + e.message; log('error', 'Failed', { path: rel, error: e.message }); };
+  if (!opts.dry && !opts.quick) progBegin(name);
+  const fail = (rel, e) => { if (e.message === 'Stopped by you') return; S.fail++; prog({ failed: S.fail }); if (!S.firstError) S.firstError = rel + ': ' + e.message; log('error', 'Failed', { path: rel, error: e.message }); };
   const local = path.resolve(job.local);
   if (!fs.existsSync(local) || !fs.statSync(local).isDirectory()) throw new Error('Local folder not found: ' + local);
   if (job.encrypt && job.mode === 'sync') throw new Error('Encrypted jobs support backup or restore, not two-way sync');
@@ -139,6 +154,8 @@ async function runJob(name, job, opts) {
   if (M) here = new Map([...here].map(([r, v]) => [r + '.pze', { size: encSize(v.size), mtime: v.mtime, plain: v.size, src: r }]));
   /* frequent jobs: if nothing on this computer changed since the last run, stop here without asking the server anything */
   if (opts.quick && !opts.dry && !job.prune && mode === 'backup' && [...here].every(([r, v]) => { const st = state.files[r]; return st && st.size === v.size && st.mtime === v.mtime && st.cloudId; })) { S.quiet = true; return S; }
+  if (!opts.dry && opts.quick) progBegin(name);
+  prog({ phase: 'comparing', note: here.size + ' files on this computer' }, true);
   const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
   const cloud = new Map(); let cursor = 0;
   for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
@@ -174,11 +191,13 @@ async function runJob(name, job, opts) {
     log('info', 'Space check: ' + human(upBytes) + ' to upload, ' + human(downBytes) + ' to download' + (info ? ', ' + human(info.free) + ' free in the Cloud' : ''));
     if (pre.length) { const msg = pre.join(' '); log('error', 'Stopped before transferring anything', { reason: msg }); S.fail++; S.firstError = 'Stopped before transferring: ' + msg; if (opts.dry) console.log('  ! ' + msg); toUp.length = 0; toDown.length = 0; }
   }
+  prog({ phase: toUp.length ? 'uploading' : 'downloading', files_total: toUp.length + toDown.length, files_done: 0, bytes_total: toUp.reduce((n, [, l]) => n + l.size, 0) + toDown.reduce((n, [, c]) => n + c.size, 0), skipped: S.skip, note: '' }, true);
   if (opts.dry) { toUp.forEach(([r]) => console.log('  upload   ' + r)); toDown.forEach(([r]) => console.log('  download ' + r)); return S; }
   const conc = Math.min(4, Math.max(1, Number(job.threads) || Number(job.concurrency) || 2)), made = new Map();
   let lastSave = Date.now(); const save = () => { writeJson(stFile, state); lastSave = Date.now(); };
   /* uploads */
   await pool(toUp, conc, async ([rel, l, old]) => {
+    if (PG.stop) return; prog({ file: rel });
     try {
       const dir = path.posix.dirname(rel); let full = path.join(local, l.src || rel), tmpEnc = '';
       let folderId = rootId;
@@ -205,31 +224,34 @@ async function runJob(name, job, opts) {
               const urls = (await api('upload_parts', { file_id: start.file_id, parts: nums })).urls;
               for (const k of nums) {
                 const buf = Buffer.alloc(Math.min(start.part_size, l.size - (k - 1) * start.part_size)); await fh.read(buf, 0, buf.length, (k - 1) * start.part_size);
-                const tp = Date.now(); parts.push({ part_number: k, etag: (await putBytes(urls[String(k)], start.content_type, buf)).replace(/"/g, '') }); await throttle(buf.length, tp);
+                const tp = Date.now(); parts.push({ part_number: k, etag: (await putBytes(urls[String(k)], start.content_type, buf)).replace(/"/g, '') }); prog({ bytes_done: PG.s.bytes_done + buf.length }); await throttle(buf.length, tp);
+                if (PG.stop) throw new Error('Stopped by you');
                 if (keepOpen) { state.pending[rel].parts = parts; save(); }
               }
             }
           } finally { await fh.close(); }
           parts.sort((x, y) => x.part_number - y.part_number);
           await api('upload_complete', { file_id: start.file_id, parts });
-        } else { const tp = Date.now(), data = await fsp.readFile(full); await putBytes(start.upload_url, start.content_type, data); await throttle(data.length, tp); }
+        } else { const tp = Date.now(), data = await fsp.readFile(full); await putBytes(start.upload_url, start.content_type, data); prog({ bytes_done: PG.s.bytes_done + data.length }); await throttle(data.length, tp); }
         const done = await api('upload_finish', { file_id: start.file_id });
         if (done.size && done.size !== l.size) throw new Error('Size on the Cloud differs');
         if (old) await api('trash', { ids: [old.id] }).catch(() => { /* the old copy stays; harmless */ });
         delete state.pending[rel];
         state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: start.file_id, cloudSize: l.size };
-        S.up++; S.bytesUp += l.size; log('info', 'Uploaded', { path: rel, bytes: l.size });
+        S.up++; S.bytesUp += l.size; prog({ files_done: PG.s.files_done + 1 }); log('info', 'Uploaded', { path: rel, bytes: l.size });
       } catch (e) { if (keepOpen && e.status !== 404 && !/refused|Incomplete|Invalid/i.test(e.message)) { save(); log('warn', 'Upload stopped, it continues at the next run', { path: rel, partsDone: parts.length }); } else { delete state.pending[rel]; await api('upload_abort', { file_id: start.file_id }).catch(() => {}); } throw e; }
       } finally { if (tmpEnc) await fsp.unlink(tmpEnc).catch(() => {}); }
     } catch (e) { fail(rel, e); if (e.status === 429 && /refused/i.test(e.message)) throw e; }
     if (Date.now() - lastSave > 30000) save();
   }).catch((e) => { log('error', 'Stopped early', { error: e.message }); S.firstError = S.firstError || e.message; });
   /* downloads, 50 links at a time */
-  for (let i = 0; i < toDown.length; i += 25) {
+  if (toDown.length) prog({ phase: 'downloading' }, true);
+  for (let i = 0; i < toDown.length && !PG.stop; i += 25) {
     const batch = toDown.slice(i, i + 25); let links = [];
     try { links = (await api('download', { ids: batch.map((b) => b[1].id) })).files; } catch (e) { batch.forEach((b) => fail(b[0], e)); continue; }
     const byId = new Map(links.map((x) => [x.id, x.url]));
     await pool(batch, conc, async ([rel, c, conflict]) => {
+      if (PG.stop) return; prog({ file: rel });
       try {
         const safe0 = safeRel(rel); if (!safe0) throw new Error('unsafe path'); if (M && !/\.pze$/.test(safe0)) { S.skip++; return; }
         const safe = M ? safe0.replace(/\.pze$/, '') : safe0;
@@ -239,17 +261,21 @@ async function runJob(name, job, opts) {
         const url = byId.get(c.id); if (!url) throw new Error('no download link');
         ensureDir(path.dirname(target)); const tmp = target + '.pzpart';
         const res = await fetch(url); if (!res.ok) throw new Error('Download refused (' + res.status + ')');
-        const buf = Buffer.from(await res.arrayBuffer()); if (buf.length !== c.size) throw new Error('Downloaded size differs');
-        await fsp.writeFile(tmp, M ? decryptBuf(buf, M) : buf); await fsp.rename(tmp, target);
+        if (M) { const buf = Buffer.from(await res.arrayBuffer()); if (buf.length !== c.size) throw new Error('Downloaded size differs'); await fsp.writeFile(tmp, decryptBuf(buf, M)); }
+        else {   // straight to disk, so a very big file never has to fit in memory
+          try { await require('stream/promises').pipeline(require('stream').Readable.fromWeb(res.body), fs.createWriteStream(tmp)); if ((await fsp.stat(tmp)).size !== c.size) throw new Error('Downloaded size differs'); } catch (e) { await fsp.unlink(tmp).catch(() => {}); throw e; }
+        }
+        await fsp.rename(tmp, target);
         if (c.mtime) { const t = new Date(c.mtime * 1000); await fsp.utimes(target, t, t).catch(() => {}); }
         if (!conflict) { const st = await fsp.stat(target); state.files[rel] = { size: M ? encSize(st.size) : st.size, mtime: Math.floor(st.mtimeMs), cloudId: c.id, cloudSize: c.size }; }
-        S.down++; S.bytesDown += c.size; log('info', conflict ? 'Downloaded as Cloud copy' : 'Downloaded', { path: rel, bytes: c.size });
+        S.down++; S.bytesDown += c.size; prog({ files_done: PG.s.files_done + 1, bytes_done: PG.s.bytes_done + c.size }); log('info', conflict ? 'Downloaded as Cloud copy' : 'Downloaded', { path: rel, bytes: c.size });
       } catch (e) { fail(rel, e); }
     });
   }
   /* prune: only ever moves things to a trash */
   const guardOk = (n, total) => { const g = job.guardPct == null ? 25 : Number(job.guardPct); if (S.fail) { S.warn = 'Nothing was moved to the trash because some files failed.'; } else if (n && (!total || (g > 0 && n * 100 / total > g))) { S.warn = 'Nothing was moved to the trash: ' + n + ' of ' + total + ' files would go, which is more than the safety limit' + (g > 0 ? ' of ' + g + '%' : '') + '. Check that the right folder (and drive) is connected.'; } else return true; log('warn', S.warn); return false; };
-  if (job.prune) {
+  if (job.prune && !PG.stop) {
+    prog({ phase: 'cleaning', file: '' }, true);
     if (push) { const gone = [...cloud].filter(([r]) => !here.has(r)).map(([, c]) => c.id); if (gone.length && guardOk(gone.length, cloud.size)) for (let i = 0; i < gone.length; i += 100) await api('trash', { ids: gone.slice(i, i + 100) }).then(() => log('info', 'Moved to the Cloud trash', { count: gone.slice(i, i + 100).length })).catch((e) => fail('prune', e)); }
     if (pull && !push) { const extra = [...here].filter(([r]) => !cloud.has(r)).length; if (extra && guardOk(extra, here.size) && cloud.size) for (const [rel] of here) if (!cloud.has(rel)) { try { const to = path.join(local, '.photozone-trash', day(), rel); ensureDir(path.dirname(to)); await fsp.rename(path.join(local, (here.get(rel) || {}).src || rel), to); log('info', 'Moved to .photozone-trash', { path: rel }); } catch (e) { fail(rel, e); } } }
   }
@@ -309,7 +335,8 @@ async function runNamed(c, n, dry, defs, quick) {
     if (!def.enabled) { log('info', 'Paused on the website, skipped'); return { fail: 0 }; }
     job = applyServer(job, def);
   }
-  const s = await runJob(n, job, { dry, quick: !!quick });
+  let s; try { s = await runJob(n, job, { dry, quick: !!quick }); } catch (e) { await progEnd('error', e.message); throw e; }
+  await progEnd('done', s.fail ? s.firstError : PG.stop ? 'Stopped by you. What was already copied is kept.' : (s.warn || ''));
   if (job.server && !dry) await api('sync_job_done', { name: n }).catch(() => {});
   return s;
 }
@@ -329,7 +356,7 @@ async function watch(c) {
     const defs = await serverJobs();   // null while offline (just after waking up, for example): tried again in a minute
     if (defs) for (const [n, job] of Object.entries(cfg().jobs)) {
       if (!job.server || !defs.has(n)) continue; const d = defs.get(n); if (!d.enabled) continue;
-      const nowMs = Date.now(), every = Number(d.every) || 0;
+      const nowMs = Date.now(), every = Number(d.every) > 0 ? Math.max(30, Number(d.every)) : 0;   // never more often than every 30 minutes
       if (!every && d.at && !lastRun[n] && !d.runNow) { lastRun[n] = nowMs; save(); continue; }   // a new job waits for its first time
       const days = Array.isArray(d.days) ? d.days : [];
       if (!d.runNow && (quietNow(d.quietFrom, d.quietTo, new Date(nowMs)) || (every && days.length && !days.includes(new Date(nowMs).getDay())))) continue;
@@ -338,10 +365,10 @@ async function watch(c) {
       if (pidAlive(LOCK)) continue;                                  // a run started by hand is still going: next minute
       fs.writeFileSync(LOCK, String(process.pid)); const before = lastRun[n] || 0; lastRun[n] = nowMs; save();
       try { const s = await runNamed(cfg(), n, false, defs, every > 0 && !d.runNow); if (s && s.fail) { lastRun[n] = before; cool[n] = Date.now() + 10 * 60000; save(); } }
-      catch (e) { lastRun[n] = before; cool[n] = Date.now() + 10 * 60000; save(); log('error', 'Job failed, trying again in 10 minutes', { error: e.message }); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
+      catch (e) { lastRun[n] = before; cool[n] = Date.now() + 10 * 60000; save(); log('error', 'Job failed, trying again in 10 minutes', { error: e.message }); await api('sync_job_done', { name: n }).catch(() => {}); await api('sync_report', { job: n, failed: 1, host: os.hostname(), version: VERSION, note: e.message }).catch(() => {}); }
       finally { try { fs.unlinkSync(LOCK); } catch (_) { /* gone */ } }
     }
-    await sleep(60000);
+    await sleep(15000);   // short, so "Run now" on the website starts within seconds
   }
 }
 
@@ -371,7 +398,7 @@ function service(action) {
     const plist = path.join(os.homedir(), 'Library', 'LaunchAgents', 'com.photozone.sync.plist');
     if (action === 'remove') { try { cp.execFileSync('launchctl', ['unload', plist]); } catch (_) { /* not loaded */ } try { fs.unlinkSync(plist); } catch (_) { /* none */ } return console.log('Removed.'); }
     ensureDir(path.dirname(plist));
-    fs.writeFileSync(plist, '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>Label</key><string>com.photozone.sync</string><key>ProgramArguments</key><array><string>' + node + '</string><string>' + me + '</string><string>watch</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>StandardErrorPath</key><string>' + path.join(HOME, 'service.err') + '</string></dict></plist>\n');
+    fs.writeFileSync(plist, '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>Label</key><string>com.photozone.sync</string><key>ProgramArguments</key><array><string>' + node + '</string><string>' + me + '</string><string>watch</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>30</integer><key>ProcessType</key><string>Background</string><key>StandardErrorPath</key><string>' + path.join(HOME, 'service.err') + '</string></dict></plist>\n');
     try { cp.execFileSync('launchctl', ['unload', plist], { stdio: 'ignore' }); } catch (_) { /* not loaded */ } cp.execFileSync('launchctl', ['load', plist]);
     return console.log('Done. PhotoZone Sync starts when you sign in and restarts if it stops.');
   }
@@ -456,7 +483,7 @@ async function main() {
   }
   if (cmd === 'link') {
     const name = args[0]; if (!name || name.startsWith('--')) die('Usage: link NAME   (a window opens to choose the folder)  or  link NAME --local DIR');
-    const defs = await serverJobs(); if (!defs || !defs.has(name)) die('The website has no job called "' + name + '". Make it in Settings, PhotoZone Cloud, Backups and sync.');
+    const defs = await serverJobs(); if (!defs || !defs.has(name)) die('The website has no job called "' + name + '". Make it in Settings, Backup and Sync.');
     const local = arg(args, 'local') || await chooseLocal(name);
     if (path.resolve(local) === path.parse(path.resolve(local)).root) die('Choose a folder, not a whole drive.');
     c.jobs[name] = { local: path.resolve(local), server: true, concurrency: 2, keyfile: arg(args, 'keyfile') ? path.resolve(arg(args, 'keyfile')) : undefined };
@@ -464,7 +491,7 @@ async function main() {
     return console.log('Linked "' + name + '". Everything else (Cloud folder, mode, time, filters) comes from the website. Test: photozone-sync run ' + name + ' --dry-run   Keep it running: photozone-sync watch');
   }
   if (cmd === 'setup') {
-    const defs = await serverJobs(); if (!defs || !defs.size) die('No jobs on the website yet. Make one in Settings, PhotoZone Cloud, Backups and sync, then run this again.');
+    const defs = await serverJobs(); if (!defs || !defs.size) die('No jobs on the website yet. Make one in Settings, Backup and Sync, then run this again.');
     let n = 0;
     for (const [name, d] of defs) {
       const cur = cfg(); if (cur.jobs[name] && cur.jobs[name].server && fs.existsSync(cur.jobs[name].local)) { console.log('"' + name + '" is already linked to ' + cur.jobs[name].local); continue; }

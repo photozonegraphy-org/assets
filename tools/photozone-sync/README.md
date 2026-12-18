@@ -18,11 +18,11 @@ Replaced versions of a file stay in the Cloud trash, so you can bring an older o
 
 Options on `add`: `--exclude "*.tmp,Cache/"`, `--include "*.cr3,*.jpg"`, `--max-mb 500`, `--limit-mbps 20`, `--threads 3`, `--prune`. A `.pzignore` file inside the folder (one pattern per line) works too.
 
-Jobs made on the website (Settings, PhotoZone Cloud, Backups and sync): `photozone-sync link NAME --local "D:\Photos"` links one to a folder on this computer. The website then controls the Cloud folder, mode, time and filters, and has a Run now button. `photozone-sync watch` stays open and starts those jobs at their time or when you press Run now.
+Jobs made on the website (Settings, Backup and Sync): `photozone-sync link NAME --local "D:\Photos"` links one to a folder on this computer. The website then controls the Cloud folder, mode, time and filters, and has a Run now button. `photozone-sync watch` stays open and starts those jobs at their time or when you press Run now.
 
 Encryption: add `--encrypt` (with `--keyfile FILE`, or set `PZ_PASSPHRASE`) to a backup or restore job. Files are locked on this computer with AES-256-GCM before upload and stored as `.pze` files; restore unlocks them. Lose the passphrase and nobody can open the backup, not even us. `photozone-sync decrypt FILE.pze OUT` opens one file. Encrypted jobs cannot be two-way sync.
 
-Repeat times: a website job can run once a day, or every 5 minutes, 15 minutes, hour, 6 hours or 12 hours. Frequent jobs first check your folder for changes and only contact the server when something is new, so most runs cost nothing. Keep `photozone-sync watch` running.
+Repeat times: a website job can run once a day, or every 30 minutes, hour, 6 hours or 12 hours. Frequent jobs first check your folder for changes and only contact the server when something is new, so most runs cost nothing. Keep `photozone-sync watch` running.
 
 Keep it running by itself: `photozone-sync service install` makes it start when you sign in (no window), restart if it stops, and make up any run that was missed while the computer was off or asleep. `service status` shows if it is watching, `service remove` turns it off. It runs while you are signed in to the computer.
 
@@ -38,6 +38,13 @@ Logs are kept on your computer (60 days) and a summary of every run shows in Set
 - `photozone-sync doctor` checks Node, the token, the jobs, the folders, the free disk space and whether the watcher is running, and says what to fix.
 - Job options set on the website: skip hidden files, wait until a file has not changed for N minutes, files at the same time, max files per run, quiet hours, chosen weekdays, a safety stop for removals and failure alerts.
 - Safety stop: files are never moved to the trash when any file failed in the run, when the folder looks empty or disconnected, or when more than the chosen share of files would go.
+
+## New in 1.8
+
+- Live progress: while a job runs, Settings, Backup and Sync shows the step, the current file, files and size done, speed and time left, and has a Stop button. Run now starts within about 15 seconds.
+- The shortest repeat is 30 minutes (older 5 and 15 minute jobs became 30).
+- Big downloads go straight to disk instead of through memory.
+- Mac: the installer adds the command to your PATH; the background service waits 30 s before a restart. Give Terminal / node access to your folders (see the guide).
 
 ## New in 1.7
 

@@ -36,7 +36,7 @@
     picks: { t: 'Picked for you', p: 2, more: ['Open the gallery', '/gallery'] },
     community: { t: 'People and posts', p: 2, more: ['Find photographers', '/photographers'] },
     limits: { t: 'Your services and what is left', p: 1 },
-    backup: { t: 'Backup and sync', p: 1, more: ['Open settings', '/user/settings/cloud'] },
+    backup: { t: 'Backup and sync', p: 1, more: ['Open settings', '/user/settings/backup'] },
     perks: { t: 'Your plan and features', p: 1, more: ['Plans', '/membership'] },
     security: { t: 'Account security', p: 1, more: ['Settings', '/user/settings/security'] },
     clients: { t: 'Clients', p: 1, more: ['Open Clients', '/clients/inbox'] },
