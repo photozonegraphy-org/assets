@@ -43,6 +43,13 @@
       '<div>' + esc(t.body).replace(/\n/g, '<br>') + '</div>' +
       (t.attach ? '<a class="mb-attach" style="margin:8px 0 0" href="' + esc(t.attach) + '" target="_blank" rel="noopener noreferrer">' + ic('clip') + '<span>Shared files</span><small>' + esc(String(t.attach).replace(/^https?:\/\//, '').slice(0, 60)) + '</small></a>' : '') + shareInfo(t.attach_info) + '</div>';
   }
+  function schedListHtml(rows) {
+    rows = rows || []; if (!rows.length) return '';
+    return '<div class="mb-sched"><h4>' + ic('clock') + 'Scheduled for this conversation</h4>' + rows.map(function (x) {
+      return '<div class="mb-schrow' + (x.status === 'failed' ? ' bad' : '') + '"><div><b>' + esc(H.tlong(x.send_ts)) + '</b>' + (x.status === 'failed' ? ' <span class="mb-bstat">Not sent</span>' : '') +
+        '<small>' + esc(x.body) + (x.has_attach ? ' · with a link' : '') + (x.error ? ' · ' + esc(x.error) : '') + '</small></div><button type="button" class="mb-btn sm bad" data-x="schedcancel" data-id="' + x.id + '">' + (x.status === 'failed' ? 'Dismiss' : 'Cancel') + '</button></div>';
+    }).join('') + '</div>';
+  }
   function composerHtml(r) {
     var p = r.reply, g = p.gmail || {}, canG = g.enabled && g.connected && p.email_known;
     var via = canG && p.default_via === 'gmail' ? 'gmail' : 'pz';
@@ -54,8 +61,14 @@
       '<button type="button" class="mb-btn sm" data-x="trpick">' + ic('send') + 'From Transfer</button>' +
       '<button type="button" class="mb-btn sm" data-x="cloudpick" id="mbxCloudBtn" hidden>' + ic('brief') + 'From my Cloud</button><span class="sp"></span>' +
       (canG ? '<select id="mbxVia" aria-label="Send from"><option value="pz"' + (via === 'pz' ? ' selected' : '') + '>Send through PhotoZone</option><option value="gmail"' + (via === 'gmail' ? ' selected' : '') + '>Send from ' + esc(g.email) + '</option></select>' : '<input type="hidden" id="mbxVia" value="pz">') +
+      '<button type="button" class="mb-btn" data-x="sched" id="mbxSchedBtn" title="Choose a time to send this reply">' + ic('clock') + 'Send later</button>' +
       '<button type="button" class="mb-btn pri" data-x="send" id="mbxSend">' + ic('send') + 'Send reply</button></div>' +
-      '<div class="mb-cnote" id="mbxNote">' + esc(p.used + ' of ' + p.max + ' replies used in the last 24 hours. Replies with links are scanned for about a minute before they go out.') + '</div></div>';
+      '<div class="mb-card mb-schedbox" id="mbxSchedBox" hidden><h3>' + ic('clock') + 'Send this reply later</h3><div class="mb-quick">' +
+      '<button type="button" class="mb-btn sm" data-q="1h">In 1 hour</button><button type="button" class="mb-btn sm" data-q="tom">Tomorrow 9:00</button><button type="button" class="mb-btn sm" data-q="mon">Monday 9:00</button></div>' +
+      '<div class="mb-inl" style="margin-top:10px"><input type="datetime-local" id="mbxSchedAt" aria-label="Date and time"><button type="button" class="mb-btn pri sm" data-x="schedgo">Schedule</button><button type="button" class="mb-btn sm" data-x="schedx">Close</button></div>' +
+      '<p class="mb-hint" style="margin:8px 0 0">Your time zone: <b id="mbxSchedTz"></b>. The reply is checked and sent at that time. If it cannot be sent you get a notification.</p></div>' +
+      '<div class="mb-cnote" id="mbxNote">' + esc(p.used + ' of ' + p.max + ' replies used in the last 24 hours. Replies with links are scanned for about a minute before they go out.') + '</div>' +
+      '<div id="mbxSchedList">' + schedListHtml(p.scheduled) + '</div></div>';
     return h;
   }
   X.afterOpen = function (r) {
@@ -104,13 +117,50 @@
         var cur = ta.value.trim(); ta.value = (cur ? cur + '\n\n' : '') + txt; sel.value = ''; ta.focus(); save();
       });
     });
+    var undoT = 0, undoOn = false;
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function localStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function quick(k) {
+      var d = new Date();
+      if (k === '1h') d = new Date(Date.now() + 3600e3);
+      else if (k === 'tom') { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); }
+      else { var add = (8 - d.getDay()) % 7 || 7; d.setDate(d.getDate() + add); d.setHours(9, 0, 0, 0); }
+      $('#mbxSchedAt').value = localStr(d);
+    }
+    function schedule() {
+      var body = ta.value.trim(), at = $('#mbxSchedAt').value; if (body.length < 2) { note.className = 'mb-cnote bad'; note.textContent = 'Write something first.'; return; }
+      if (!at) { note.className = 'mb-cnote bad'; note.textContent = 'Pick a date and time.'; return; }
+      var ts = Math.floor(new Date(at).getTime() / 1000);
+      api('schedule_create', {}, { id: id, body: body, via: ($('#mbxVia') || {}).value || 'pz', attach: ($('#mbxAttach') || {}).value || '', ts: ts, tz: tz() }).then(function (j) {
+        if (!j.success) { note.className = 'mb-cnote bad'; note.textContent = j.error || 'Could not schedule.'; return; }
+        toast('Reply scheduled for ' + H.tlong(ts) + '.'); ta.value = ''; $('#mbxSchedBox').hidden = true; note.className = 'mb-cnote'; r.reply.scheduled = j.scheduled; $('#mbxSchedList').innerHTML = schedListHtml(j.scheduled);
+      }).catch(function () { note.className = 'mb-cnote bad'; note.textContent = 'Network error. Your text is still here.'; });
+    }
     $('#mbxComposer').addEventListener('click', function (e) {
+      var q = e.target.closest('[data-q]'); if (q) { quick(q.getAttribute('data-q')); return; }
       var b = e.target.closest('[data-x]'); if (!b) return; var k = b.getAttribute('data-x');
       if (k === 'attach') { X.filePanel(); }
       if (k === 'send') send();
+      if (k === 'sched') { var bx = $('#mbxSchedBox'); bx.hidden = !bx.hidden; if (!bx.hidden) { $('#mbxSchedTz').textContent = tz() || 'your device time'; if (!$('#mbxSchedAt').value) quick('1h'); } }
+      if (k === 'schedx') $('#mbxSchedBox').hidden = true;
+      if (k === 'schedgo') schedule();
+      if (k === 'schedcancel') api('schedule_cancel', {}, { id: +b.getAttribute('data-id'), thread: id }).then(function (j) { if (j.success) { toast('Removed.'); r.reply.scheduled = j.scheduled; $('#mbxSchedList').innerHTML = schedListHtml(j.scheduled); } else toast(j.error || 'Could not remove that.'); });
+      if (k === 'undo') { clearInterval(undoT); undoOn = false; sending = false; var sb = $('#mbxSend'); sb.disabled = false; note.className = 'mb-cnote'; note.textContent = 'Not sent. Your text is still here.'; }
     });
     function send() {
       if (sending) return; var body = ta.value.trim(); if (body.length < 2) { note.className = 'mb-cnote bad'; note.textContent = 'Write something first.'; return; }
+      var us = +r.reply.undo_sec || 0;
+      if (us > 0) {          // a few seconds to change your mind (Settings > Replies > Undo send)
+        sending = true; undoOn = true; $('#mbxSend').disabled = true; var left = us; note.className = 'mb-cnote';
+        var tick = function () { note.innerHTML = 'Sending in <b>' + left + '</b>s... <button type="button" class="mb-lk" data-x="undo">Undo</button>'; };
+        tick(); clearInterval(undoT);
+        undoT = setInterval(function () { left--; if (left <= 0) { clearInterval(undoT); if (undoOn) { undoOn = false; sending = false; doSend(); } } else tick(); }, 1000);
+        return;
+      }
+      doSend();
+    }
+    function doSend() {
+      var body = ta.value.trim();
       sending = true; var btn = $('#mbxSend'); btn.disabled = true; note.className = 'mb-cnote'; note.textContent = 'Sending...';
       api('reply', {}, { id: id, body: body, via: ($('#mbxVia') || {}).value || 'pz', attach: ($('#mbxAttach') || {}).value || '', tz: tz() }).then(function (j) {
         sending = false; btn.disabled = false;
@@ -263,6 +313,7 @@
     } else if (t === 'reply') {
       h += '<div class="mb-sr"><div><b>Send replies through</b><small>Gmail works once you connect it and when you know the other person’s email.</small></div><select data-sel="default_via"><option value="pz"' + (p.default_via === 'pz' ? ' selected' : '') + '>PhotoZone</option><option value="gmail"' + (p.default_via === 'gmail' ? ' selected' : '') + '>My Gmail</option></select></div>';
       h += sw('enter_send', p.enter_send, 'Press Enter to send', 'Shift and Enter makes a new line. Ctrl and Enter always sends.');
+      h += '<div class="mb-sr"><div><b>Undo send</b><small>A few seconds to change your mind after you press Send.</small></div><select data-sel="undo_send_sec">' + [[0, 'Off'], [5, '5 seconds'], [10, '10 seconds'], [30, '30 seconds']].map(function (x) { return '<option value="' + x[0] + '"' + (+p.undo_send_sec === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>';
       h += '<div class="mb-fld" style="margin-top:14px"><label for="mbxSig">Signature <small>added to the start of every new reply box</small></label><input id="mbxSig" type="text" maxlength="200" value="' + esc(p.signature) + '" data-sig="1"></div>';
       h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Away notice</h3><p class="mb-hint">People who write to you see this in their conversation, so they know to expect a slower answer.</p>' + sw('away_on', p.away_on, 'I am away');
       h += '<div class="mb-fld"><label for="mbxAw">Message</label><input id="mbxAw" type="text" maxlength="300" value="' + esc(p.away_text) + '" data-aw="1" placeholder="e.g. I am travelling and will reply after the 20th."></div><div class="mb-fld"><label for="mbxAu">Back on (optional)</label><input id="mbxAu" type="date" value="' + esc(p.away_until) + '" data-au="1"></div>';
@@ -279,6 +330,8 @@
     } else if (t === 'notify') {
       h += sw('notify_web', p.notify_web, 'Notifications on PhotoZone Graphy', 'A notification when a new request or reply arrives.') + sw('notify_email_replies', p.notify_email_replies, 'Email me about new replies') + sw('email_received', p.email_received, 'Email me when a request is delivered to me') +
         sw('email_sent', p.email_sent, 'Email me when my message is delivered', 'Status emails for messages you send.') + sw('email_rejected', p.email_rejected, 'Email me when my message could not be sent') + sw('web_sender_updates', p.web_sender_updates, 'Notifications for the status of my messages');
+      h += '<h3 style="margin:22px 0 6px;font-size:14.5px">Quiet hours</h3><p class="mb-hint">No emails from the Clients system during these hours. New messages still arrive in your mailbox.</p>' + sw('quiet_on', p.quiet_on, 'Turn on quiet hours');
+      if (p.quiet_on) h += '<div class="mb-sr"><div><b>From</b></div><input type="time" data-sel="quiet_from" value="' + esc(p.quiet_from) + '"></div><div class="mb-sr"><div><b>Until</b></div><input type="time" data-sel="quiet_to" value="' + esc(p.quiet_to) + '"></div><div class="mb-sr"><div><b>Time zone</b><small>' + esc(p.quiet_tz || tz() || 'UTC') + '</small></div></div>';
     } else {
       var pr = SP.prot;
       h += '<h3 style="margin:0 0 6px;font-size:14.5px">How the filters protected you</h3>' + (pr ? '<ul class="mb-prev"><li><span>Requests received in total</span><small>' + pr.total + '</small></li><li><span>Delivered to you</span><small>' + pr.delivered + '</small></li><li><span>Stopped before reaching your inbox</span><small>' + pr.rejected + ' (' + pr.rejected30 + ' in the last 30 days)</small></li><li><span>Stopped for risky words</span><small>' + pr.r_words + '</small></li><li><span>Stopped for risky links</span><small>' + pr.r_links + '</small></li><li><span>Stopped from new accounts</span><small>' + pr.r_new + '</small></li><li><span>Checked automatically and cleared</span><small>' + pr.cleared + '</small></li></ul>' : '<div class="sk-l w55"></div>');
@@ -351,7 +404,7 @@
     if (t.id === 'mbxBgFile') { var f = t.files && t.files[0]; t.value = ''; uploadBg(f); return; }
     if (t.getAttribute('data-au') !== null && t.id === 'mbxAu') { savePrefs({ away_until: t.value }); return; }
     var p = t.getAttribute('data-p'), s = t.getAttribute('data-sel'), r = t.getAttribute('data-range');
-    if (p) { var o = {}; o[p] = t.checked; savePrefs(o); }
+    if (p) { var o = {}; o[p] = t.checked; if (p === 'quiet_on' && t.checked && !SP.prefs.quiet_tz) o.quiet_tz = tz(); savePrefs(o).then(function () { if (p === 'quiet_on' && S.f === 'settings') { var sb = $('#mbxSB'); if (sb) sb.innerHTML = settingsBody(); } }); }
     else if (s) { var q = {}; q[s] = t.value; savePrefs(q); }
     else if (r) { var w = {}; w[r] = +t.value; savePrefs(w); }
   });

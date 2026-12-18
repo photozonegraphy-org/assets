@@ -2385,3 +2385,14 @@ html[data-bg="1"] .mb-empty {
 .mb-dl small{display:block;color:var(--mb-mute,#666);font-size:12px}
 .mb-rep{margin-bottom:18px}
 .mb-sel{font:inherit;padding:6px 8px;border:1px solid var(--mb-line,#ccc);border-radius:6px;background:transparent;color:inherit}
+
+/* ===== v6: send later, scheduled list, undo send ===== */
+.mb-schedbox { margin: 10px 0 0 }
+.mb-schedbox .mb-quick { display: flex; gap: 6px; flex-wrap: wrap }
+.mb-schedbox input[type="datetime-local"], .mb-sr input[type="time"] { font: inherit; padding: 8px 10px; border: 1px solid var(--mb-line); border-radius: 8px; background: var(--mb-card); color: var(--mb-ink) }
+.mb-sched { margin: 12px 0 0; border: 1px solid var(--mb-line); border-radius: 12px; background: var(--mb-soft); padding: 10px 12px }
+.mb-sched h4 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; color: var(--mb-mute); font-weight: 650 }
+.mb-schrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--mb-line) }
+.mb-schrow:first-of-type { border-top: 0 }
+.mb-schrow small { display: block; color: var(--mb-mute); margin-top: 2px; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mb-schrow.bad b { color: var(--mb-bad) }

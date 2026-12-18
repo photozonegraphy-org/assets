@@ -821,7 +821,7 @@
   function amFilterBar() {
     var o = function (v, cur, t) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + t + '</option>'; };
     return '<div class="fbar"><input id="amUser" class="grow" type="search" placeholder="Member name or id" value="' + e(amQ.user) + '">'
-      + '<select id="amFeature">' + o('', amQ.feature, 'All features') + ['comment', 'caption', 'alt_text', 'review', 'review_reply', 'username', 'bio'].map(function (k) { return o(k, amQ.feature, k.replace('_', ' ')); }).join('') + '</select>'
+      + '<select id="amFeature">' + o('', amQ.feature, 'All features') + ['comment', 'caption', 'alt_text', 'review', 'review_reply', 'username', 'bio', 'client_msg'].map(function (k) { return o(k, amQ.feature, k.replace('_', ' ')); }).join('') + '</select>'
       + '<select id="amVerdict">' + o('', amQ.verdict, 'Any result') + o('approve', amQ.verdict, 'Approved') + o('fix', amQ.verdict, 'Fixed') + o('hold', amQ.verdict, 'Held') + o('edit', amQ.verdict, 'Refused') + '</select>'
       + '<select id="amSource">' + o('', amQ.source, 'Any source') + o('ai', amQ.source, 'AI') + o('cache', amQ.source, 'Same text') + o('proof', amQ.source, 'AI-written') + o('local', amQ.source, 'Local rule') + o('error', amQ.source, 'Errors') + o('budget', amQ.source, 'Cost cap') + '</select>'
       + '<button class="btn sm pri" id="amGo">Filter</button></div>';
