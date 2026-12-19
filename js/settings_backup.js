@@ -104,7 +104,7 @@
       if (stalled) { ph.textContent = 'No news from your computer for ' + dur(L.age); meta.textContent = 'It may be asleep, offline or PhotoZone Sync was closed. The job carries on from where it stopped when the computer is back.'; pct.textContent = ''; file.textContent = ''; return; }
       if (L.phase === 'queued') {
         ph.textContent = L.stopping ? 'Cancelling...' : PH.queued; pct.textContent = '';
-        meta.textContent = L.age > 120 && !state.online ? 'Your computer is not connected. Start PhotoZone Sync on it (photozone-sync watch, or photozone-sync service install to make it automatic) and this job begins by itself.' : 'It starts within about 15 seconds while PhotoZone Sync is running on your computer.';
+        meta.textContent = L.age > 120 && !state.online ? 'Your computer is not connected. Start PhotoZone Sync on it (photozone-sync watch, or photozone-sync service install to make it automatic) and this job begins by itself.' : 'It starts within about 15 seconds while PhotoZone Sync is running on your computer. If nothing happens, check the job is linked on that computer (photozone-sync setup).';
         file.textContent = ''; return;
       }
       ph.textContent = (L.stopping && act ? 'Stopping... ' : '') + (PH[L.phase] || L.phase);
@@ -256,7 +256,7 @@
   function pinMsg(t) { $('bsPinMsg').textContent = t || ''; }
   $('bsPinForm').addEventListener('submit', function (e) {
     e.preventDefault(); var pin = $('bsPin').value.trim(), b = $('bsUnlock');
-    if (!/^(\d{4}|\d{6})$/.test(pin)) { pinMsg('Enter your 4 or 6 digit PIN.'); return; }
+    if (!/^\d{4,6}$/.test(pin)) { pinMsg('Enter your 4 or 6 digit PIN.'); return; }
     b.disabled = true; pinMsg('Checking...');
     fetch('/cloud/api/pin.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ csrf_token: CFG.csrf, action: 'verify', pin: pin }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && !j.error, j: j }; }); })

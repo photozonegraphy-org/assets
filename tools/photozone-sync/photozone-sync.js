@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const API = process.env.PZ_API || 'https://photozonegraphy.com/cloud/api/v1.php';
 if (!/^https:\/\//i.test(API) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(API)) { console.error('PZ_API must start with https:// (your token is never sent over plain http).'); process.exit(1); }
 const HOME = process.env.PZ_HOME || path.join(os.homedir(), '.photozone-sync');
+try { fs.mkdirSync(HOME, { recursive: true, mode: 0o700 }); if (process.platform !== 'win32') fs.chmodSync(HOME, 0o700); } catch (_) { /* made later; the token file itself is 0600 */ }
 const CFG = path.join(HOME, 'config.json'), LOGS = path.join(HOME, 'logs'), STATE = path.join(HOME, 'state'), LOCK = path.join(HOME, 'run.lock'), WLOCK = path.join(HOME, 'watch.lock'), BEAT = path.join(HOME, 'watch.beat');
 const TOKEN_RE = /^[0-9]{5}-pzg-[A-Za-z0-9]{54}$/;
 const IGNORE = [/^\.DS_Store$/, /^Thumbs\.db$/i, /^desktop\.ini$/i, /^~\$/, /\.(tmp|part|pzpart|crdownload)$/i, /^\.photozone-trash$/, /^\.git$/, /^node_modules$/, /^\$RECYCLE\.BIN$/i, /^System Volume Information$/i];
@@ -68,7 +69,8 @@ async function api(r, body, query) {
 const PG = { on: false, last: 0, busy: false, stop: false, name: '', s: {}, sb: 0, st: 0 };
 function progBegin(name) { Object.assign(PG, { on: true, last: 0, busy: false, stop: false, name, sb: 0, st: Date.now(), s: { phase: 'scanning', file: '', files_total: 0, files_done: 0, bytes_total: 0, bytes_done: 0, skipped: 0, failed: 0, speed: 0, note: '' } }); progSend(true, true); }
 function prog(patch, force) { if (!PG.on) return; Object.assign(PG.s, patch); progSend(force, false); }
-function progEnd(phase, note) { if (!PG.on) return Promise.resolve(); PG.s.phase = phase; PG.s.note = String(note || '').slice(0, 190); PG.s.file = ''; PG.s.speed = 0; return progSend(true, false).finally(() => { PG.on = false; }); }
+function progEnd(phase, note) { if (!PG.on) return Promise.resolve();   PG.s.phase = phase; PG.s.note = String(note || '').slice(0, 190); PG.s.file = ''; PG.s.speed = 0; return progFinal().finally(() => { PG.on = false; }); }
+async function progFinal() { for (let i = 0; i < 20 && PG.busy; i++) await sleep(500); PG.busy = false; return progSend(true, false); }   // the last update must not be dropped
 async function progSend(force, begin) {
   const now = Date.now(); if (!force && (PG.busy || now - PG.last < 2000)) return; if (PG.busy) { await sleep(500); if (PG.busy) return; }
   PG.busy = true; PG.last = now;
@@ -128,7 +130,7 @@ async function walk(root, flt) {
       if (e.isSymbolicLink()) continue;
       if (flt && flt.skip(r + (e.isDirectory() ? '/' : ''))) { walkStats.filtered++; continue; }
       if (e.isDirectory()) stack.push(r);
-      else if (e.isFile()) { if (flt && !flt.want(r)) { walkStats.filtered++; continue; } try { const st = await fsp.stat(path.join(root, r)); if (st.size === 0) walkStats.empty++; if (st.size > 0) { if (flt && flt.tooBig(st.size)) { log('warn', 'Skipped, bigger than the limit', { path: r }); continue; } if (flt && flt.fresh(st.mtimeMs)) { walkStats.fresh = (walkStats.fresh || 0) + 1; continue; } out.set(r, { size: st.size, mtime: Math.floor(st.mtimeMs) }); } } catch (_) { /* vanished */ } }
+      else if (e.isFile()) { if (flt && !flt.want(r)) { walkStats.filtered++; continue; } try { const st = await fsp.stat(path.join(root, r)); if (st.size === 0) walkStats.empty++; if (st.size > 0) { if (flt && flt.tooBig(st.size)) { log('warn', 'Skipped, bigger than the limit', { path: r }); continue; } if (flt && flt.fresh(st.mtimeMs)) { walkStats.fresh = (walkStats.fresh || 0) + 1; continue; } out.set(r.normalize('NFC'), { size: st.size, mtime: Math.floor(st.mtimeMs), src: r.normalize('NFC') !== r ? r : undefined }); } } catch (_) { /* vanished */ } }
     }
   }
   return out;
@@ -151,14 +153,14 @@ async function runJob(name, job, opts) {
   const state = readJson(stFile, { files: {} });
   limitMbps = Number(job.limitMbps) || 0;
   let here = await walk(local, filters(job, local));
-  if (M) here = new Map([...here].map(([r, v]) => [r + '.pze', { size: encSize(v.size), mtime: v.mtime, plain: v.size, src: r }]));
+  if (M) here = new Map([...here].map(([r, v]) => [r + '.pze', { size: encSize(v.size), mtime: v.mtime, plain: v.size, src: v.src || r }]));
   /* frequent jobs: if nothing on this computer changed since the last run, stop here without asking the server anything */
   if (opts.quick && !opts.dry && !job.prune && mode === 'backup' && [...here].every(([r, v]) => { const st = state.files[r]; return st && st.size === v.size && st.mtime === v.mtime && st.cloudId; })) { S.quiet = true; return S; }
   if (!opts.dry && opts.quick) progBegin(name);
   prog({ phase: 'comparing', note: here.size + ' files on this computer' }, true);
   const rootId = await api('ensure_path', { path: job.cloud }).then((d) => d.id);
   const cloud = new Map(); let cursor = 0;
-  for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path, f)); cursor = d.next; if (d.done) break; }
+  for (;;) { const d = await api('tree', null, { folder: rootId, cursor }); d.files.forEach((f) => cloud.set(f.path.normalize('NFC'), f)); cursor = d.next; if (d.done) break; }
   log('info', 'Found ' + here.size + ' local and ' + cloud.size + ' Cloud files' + (walkStats.filtered || walkStats.ignored || walkStats.empty ? ' (left out: ' + walkStats.filtered + ' by your skip/only filters, ' + walkStats.ignored + ' system or temporary files, ' + walkStats.empty + ' empty files)' : ''), { skip: (job.exclude || []).join(','), only: (job.include || []).join(','), maxMb: job.maxMb || 0 });
   const toUp = [], toDown = [], conflicts = [];
   for (const [rel, l] of here) {
@@ -361,7 +363,7 @@ async function watch(c) {
       const days = Array.isArray(d.days) ? d.days : [];
       if (!d.runNow && (quietNow(d.quietFrom, d.quietTo, new Date(nowMs)) || (every && days.length && !days.includes(new Date(nowMs).getDay())))) continue;
       const due = d.runNow || (every ? nowMs - (lastRun[n] || 0) >= every * 60000 : d.at && (lastRun[n] || 0) < lastDue(d.at, nowMs, days));   // a missed time is made up as soon as the computer is awake
-      if (!due || (cool[n] && nowMs < cool[n])) continue;
+      if (!due || (cool[n] && nowMs < cool[n] && !d.runNow)) continue;   // Run now ignores the 10 minute wait after a failure
       if (pidAlive(LOCK)) continue;                                  // a run started by hand is still going: next minute
       fs.writeFileSync(LOCK, String(process.pid)); const before = lastRun[n] || 0; lastRun[n] = nowMs; save();
       try { const s = await runNamed(cfg(), n, false, defs, every > 0 && !d.runNow); if (s && s.fail) { lastRun[n] = before; cool[n] = Date.now() + 10 * 60000; save(); } }

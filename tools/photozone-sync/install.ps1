@@ -8,7 +8,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $js = Join-Path $dir 'photozone-sync.js'
 (New-Object System.Net.WebClient).DownloadFile("$base/photozone-sync.js", $js)
 $wc = New-Object System.Net.WebClient
-$want = $wc.DownloadString("$base/photozone-sync.js.sha256").Trim().ToLower()   # text, whatever type the server labels it with
+$want = $wc.DownloadString('https://photozonegraphy.com/tools/photozone-sync.sha256').Trim().ToLower()   # from the main website, not the CDN that holds the program
+if ($want.Length -ne 64) { Remove-Item $js -Force; Write-Host 'Could not read the checksum from photozonegraphy.com. Nothing was installed.'; exit 1 }
 $got = (Get-FileHash $js -Algorithm SHA256).Hash.ToLower()
 if ($want -ne $got) { Remove-Item $js -Force; Write-Host 'The download did not match its checksum. Nothing was installed.'; exit 1 }
 Set-Content -Path (Join-Path $dir 'photozone-sync.cmd') -Value "@echo off`r`nnode `"$js`" %*" -Encoding ASCII
