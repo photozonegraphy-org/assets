@@ -32,18 +32,18 @@
     var opt = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: CFG.csrf }, body)) };
     var plain = function () { return fetch(URL_, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opt)); };
     if (quiet) return plain();
-    return import('/cloud/tool-access.js').then(function (m) { return m.cloudFetch(URL_, opt); }, plain);   // the PIN / passkey window opens here when Cloud is locked
+    return import('/cloud/tool-access.js').then(function (m) { return m.cloudFetch(URL_, opt); }, function (e) { toast('Could not load the unlock window: ' + ((e && e.message) || e), 'err'); return plain(); });   // the PIN / passkey window opens here when Cloud is locked
   }
   function setLocked(v) { state.locked = v; $('bsLocked').hidden = !v; }
   function post(body, quiet) {
     return rawPost(body, quiet).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.ok) { if (state.locked) setLocked(false); return j; }
-        if (r.status === 423) { setLocked(true); var e = new Error('Cloud is locked. Press Unlock.'); e.status = 423; throw e; }
+        if (r.status === 423) { if (!quiet) toast('Cloud is still locked (' + ((j && (j.code || j.error)) || '423') + '). If no PIN window opened, tell support what this says.', 'err'); setLocked(true); var e = new Error('Cloud is locked. Press Unlock.'); e.status = 423; throw e; }
         if (j && j.reauth && window.__pzsCall) return window.__pzsCall(URL_, body);   // "confirm with your PIN" for save and delete
         var x = new Error((j && j.error) || 'Something went wrong.'); x.status = r.status; throw x;
       });
-    }, function (e) { if (e && e.name === 'AbortError') { setLocked(true); } throw e; });
+    }, function (e) { if (e && e.name === 'AbortError') { setLocked(true); } else if (!quiet) { toast((e && e.message) || 'Request failed.', 'err'); } throw e; });
   }
 
   /* ---- connection line, setup box */
