@@ -31,7 +31,7 @@
   function rawPost(body, quiet) {
     var opt = { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(Object.assign({ csrf_token: CFG.csrf }, body)) };
     var plain = function () { return fetch(URL_, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opt)); };
-    if (quiet) return plain();
+    if (true) return plain();   // the PIN is asked in the lock card on this page, never in a pop-up
     return import('/cloud/tool-access.js').then(function (m) { return m.cloudFetch(URL_, opt); }, function (e) { toast('Could not load the unlock window: ' + ((e && e.message) || e), 'err'); return plain(); });   // the PIN / passkey window opens here when Cloud is locked
   }
   function setLocked(v) { state.locked = v; $('bsLocked').hidden = !v; }
@@ -253,7 +253,22 @@
     if (started) return; started = true; refresh(); liveStart();
     post({ action: 'digest' }, true).then(function (d) { var c = $('sjDigest'); if (c) c.checked = !!d.on; }).catch(function () { });
   }
-  $('bsUnlock').addEventListener('click', function () { started = false; start(); });
+  function pinMsg(t) { $('bsPinMsg').textContent = t || ''; }
+  $('bsPinForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var pin = $('bsPin').value.trim(), b = $('bsUnlock');
+    if (!/^(\d{4}|\d{6})$/.test(pin)) { pinMsg('Enter your 4 or 6 digit PIN.'); return; }
+    b.disabled = true; pinMsg('Checking...');
+    fetch('/cloud/api/pin.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ csrf_token: CFG.csrf, action: 'verify', pin: pin }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && !j.error, j: j }; }); })
+      .then(function (x) { if (!x.ok) { pinMsg(x.j.error || 'That PIN did not work.'); return; } $('bsPin').value = ''; pinMsg(''); setLocked(false); started = false; start(); })
+      .catch(function () { pinMsg('Could not reach the server. Try again.'); }).then(function () { b.disabled = false; });
+  });
+  $('bsPasskey').addEventListener('click', function () {
+    pinMsg('Opening the passkey check...');
+    import('/cloud/tool-access.js').then(function (m) { return m.cloudFetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf_token: CFG.csrf, action: 'pulse' }) }); })
+      .then(function (r) { if (r.ok) { pinMsg(''); setLocked(false); started = false; start(); } else pinMsg('Still locked.'); })
+      .catch(function (e) { pinMsg((e && e.message) || 'Passkey check failed.'); });
+  });
   var dg = $('sjDigest'); if (dg) dg.addEventListener('change', function () { var on = dg.checked; post({ action: 'digest', on: on }).then(function () { toast(on ? 'The daily summary email is on.' : 'The daily summary email is off.', 'ok'); }).catch(function (x) { dg.checked = !on; toast(x.message, 'err'); }); });
 
   /* ---- the quick check (about every 8 seconds, slower when nothing changes) */
