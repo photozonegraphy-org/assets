@@ -179,6 +179,11 @@ async function runJob(name, job, opts) {
     else if (push) { if (conflicts.includes(rel)) toDown.push([rel, c, true]); }
     else { const same = l.size === c.size; if (same) { S.skip++; state.files[rel] = { size: l.size, mtime: l.mtime, cloudId: c.id, cloudSize: c.size }; } else if (s && s.size === l.size && s.mtime === l.mtime) toDown.push([rel, c, false, true]); else toDown.push([rel, c, true]); }
   }
+  /* Windows and Mac treat "Photo.JPG" and "photo.jpg" as one file, the Cloud does not: a name that would land on another file only differing in capitals is saved as a "Cloud copy" instead of overwriting it */
+  if (pull && (process.platform === 'win32' || process.platform === 'darwin')) {
+    const low = new Map([...here.keys()].map((k) => [k.toLowerCase(), k])), seen = new Set();
+    for (const t of toDown) { const k = t[0].toLowerCase(); if (!t[2] && ((low.has(k) && low.get(k) !== t[0]) || seen.has(k))) { t[2] = true; log('warn', 'Same name apart from capitals, saved as a Cloud copy', { path: t[0] }); } seen.add(k); }
+  }
   const cap = Number(job.maxFiles) || 0;
   if (cap > 0 && toUp.length + toDown.length > cap) { toUp.length = Math.min(toUp.length, cap); toDown.length = Math.min(toDown.length, cap - toUp.length); S.warn = 'Limited to ' + cap + ' files in this run. The rest follows in the next run.'; log('info', S.warn); }
   log('info', 'Plan: ' + toUp.length + ' to upload, ' + toDown.length + ' to download, ' + S.skip + ' unchanged');
